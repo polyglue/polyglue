@@ -1,0 +1,43 @@
+from collections.abc import Iterable, Mapping
+from types import MappingProxyType
+
+from polyglue.dependency_graph import dependency_closure
+from polyglue.semantic_error import SemanticError
+from polyglue.source_analysis import SourceAnalysis
+from polyglue.source_discovery import discover_sources
+from polyglue.source_loader import load_source_units
+from polyglue.source_module import SourceModule
+from polyglue.source_scope import SourceScope
+from polyglue.source_span import SourceSpan
+from polyglue.symbol_table import index_symbols
+
+
+def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iterable[tuple[str, ...]], *, max_file_bytes: int = 16 * 1024 * 1024, max_total_bytes: int = 256 * 1024 * 1024, max_depth: int = 256, max_declarations: int = 100_000) -> SourceAnalysis:
+    selected_roots = sorted(set(roots))
+    if not selected_roots:
+        raise ValueError("Select at least one source module")
+
+    graph = MappingProxyType({name: frozenset(module.dependencies) for name, module in modules.items()})
+    selected = set()
+
+    for name in selected_roots:
+        if name not in modules:
+            raise SemanticError("UNKNOWN_MODULE", f"Unknown selected module: {'.'.join(name)}", SourceSpan("<selection>", 1, 1, 1, 1, 0, 0))
+
+        manifest = modules[name].manifest
+        span = SourceSpan(manifest.as_posix(), 1, 1, 1, 1, 0, 0)
+        selected.update(dependency_closure(graph, name, span))
+        selected.add(name)
+
+    selected_graph = MappingProxyType({name: graph[name] for name in sorted(selected)})
+    sources = {}
+
+    for name in selected_graph:
+        module = modules[name]
+        sources[name] = discover_sources(module.manifest, module.sources, excludes=module.excludes)
+
+    units = load_source_units(sources, max_file_bytes=max_file_bytes, max_total_bytes=max_total_bytes, max_depth=max_depth)
+    symbols = index_symbols(units, max_declarations=max_declarations)
+    scopes = tuple(SourceScope.from_graph(unit.header, symbols, selected_graph) for unit in units)
+
+    return SourceAnalysis(units, symbols, scopes)
