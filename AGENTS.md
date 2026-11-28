@@ -2,7 +2,7 @@
 
 ## Purpose and capabilities
 
-PolyGlue is a planned Python interface compiler and source generator for typed, bidirectional interoperability between native and managed runtimes. The current development version is 0.0.1. The repository currently contains the specification, project documentation and original branding, not a working compiler or native runtime.
+PolyGlue is a planned Python interface compiler and source generator for typed, bidirectional interoperability between native and managed runtimes. The current development version is 0.0.1. The repository contains the specification, project documentation, original branding and initial IDL syntax and typed module-header parsing. The full compiler, generator and native runtime are not implemented.
 
 Read [PROJECT.md](PROJECT.md) before implementation. It defines product scope, all target languages and platforms, IDL semantics, module-first configuration, template overrides, ABI, native packaging, examples, test matrix and acceptance gates. Do not claim a planned capability has been implemented.
 
@@ -12,15 +12,27 @@ Always write the product name as PolyGlue, with an uppercase P and G, in documen
 
 Follow the owner's [skills collection](https://github.com/paulocoutinhox/skills), initially reviewed at [fcca67d](https://github.com/paulocoutinhox/skills/tree/fcca67d378ee025d646aa70c2b6f514c151fa5c4). Read the current applicable skill and its relevant references before modifying the corresponding area. Do not install or update the collection automatically.
 
-- Code Developer: general engineering and the profiles for every changed language.
+- [Code Developer](https://github.com/paulocoutinhox/skills/blob/main/skills/code-developer/SKILL.md): mandatory general engineering and the profiles for every changed language.
 - Code Review: impact tracing, evidence-based findings and verification.
-- Git: task-aware naming, reviewed snapshots, human author and explicit delivery authorization.
+- [Git](https://github.com/paulocoutinhox/skills/blob/main/skills/git/SKILL.md): mandatory task-aware naming, reviewed snapshots, human author and explicit delivery authorization.
+- [Cloud Batch](https://github.com/paulocoutinhox/skills/blob/main/skills/cloud-batch/SKILL.md): mandatory for native platform test scheduling, shared cloud batches, evidence, cost control and cleanup.
+- [Markdown Kanban](https://github.com/paulocoutinhox/skills/blob/main/skills/markdown-kanban/SKILL.md): maintain the versioned [KANBAN.md](KANBAN.md), explicitly authorized by the owner.
 - Editor Config and Git Ignore: consistent formatting and privacy boundaries.
 - Security Audit: threat model, authorization, negative tests, evidence and remediation.
 - PyPI Library: package architecture, installed consumer checks and trusted publication.
 - NPM Library, Android App Testing and Apple App Testing: use for the relevant targets and artifacts.
 
 For C, Objective-C, Java, Dart, C# and other languages without a dedicated profile, follow the other-languages research procedure and the actual compiler/SDK contract. Owner conventions are not universal language requirements. Do not force invalid syntax to imitate another language. The project-specific release and Git restrictions in this file override optional general workflows.
+
+## Continuous implementation and cloud batches
+
+Resume from the current main HEAD, PROJECT.md section 22, KANBAN.md and actual CI results. Prioritize P0, then P1 and P2. Work in tested vertical slices. Read current Code Developer, Git and applicable Cloud Batch references before work. Use one board writer per revision; commit card and board changes together with related verified work. The specification remains normative; the board tracks work and does not replace acceptance evidence. Check the remote HEAD and use a non-forced, expected-HEAD update for direct connector commits. Never claim an unexecuted check or overwrite concurrent work.
+
+Use available local machines and GitHub-hosted CI first, with native toolchains on their actual host platforms; keep mandatory platform-specific CI and final acceptance gates intact. Separate build-only, simulator/emulator, browser and physical-device evidence. Coordinate shared batches on fresh exact-SHA trees, collect actual step exit codes and logs, keep independent jobs running after failures where safe, and size parallelism by measured memory. Never retry tests to manufacture a pass. Do not attach self-hosted runners to this public repository or expose privileged credentials to untrusted PRs.
+
+No paid batch, new account, credential, bucket, budget or quota change is authorized without an explicit owner-approved plan and hard monthly limit. Before any authorized paid batch, read the provider, controller, budget and cleanup references, verify credentials read-only, prepare and dry-run bundles, estimate all costs, tag session resources, set a teardown timer, sync results each minute, wait for attached jobs, and delete only session-owned resources with an empty tag-based listing as proof. Report actual cost, cache hits and unresolved cleanup separately; never store credentials or private machine data in Git. Missing tools, quotas, devices or budget block only the affected batch and are not passing evidence. Do not introduce a second product build system for cloud coordination.
+
+At final stabilization, complete at least ten distinct full reviews of the implementation against the specification, fixing confirmed issues and rerunning relevant tests. Do not end the development cycle until every applicable mandatory gate is proven for the exact final revision. Maintain version 0.0.1; no releases, registry publication or external deployment are authorized.
 
 ## Architecture and repository map
 
@@ -31,6 +43,9 @@ Current files:
 - PROJECT.md: planned architecture, specification and release acceptance.
 - README.md: concise public product introduction.
 - AGENTS.md: working rules.
+- KANBAN.md: versioned implementation work queue.
+- src/polyglue/: initial grammar, parser and typed module-header representation.
+- tests/: syntax and module-header regression tests.
 - extras/images/logo.svg: original vector logo used by the README.
 
 Planned implementation map (create directories when they contain actual functionality):

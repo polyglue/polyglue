@@ -1,9 +1,9 @@
 start: module_decl import_decl* declaration*
 module_decl: DOC* annotation* "module" qualified_name ";"
-import_decl: "import" IDENTIFIER import_suffix ";"
-import_suffix: "as" IDENTIFIER -> import_alias
-             | "." IDENTIFIER import_suffix? -> import_segment
-             | "." "{" IDENTIFIER ("," IDENTIFIER)* "}" -> import_group
+import_decl: "import" IDENTIFIER (import_segment+ (import_alias | import_group)? | import_alias | import_group) ";"
+import_segment: "." IDENTIFIER
+import_alias: "as" IDENTIFIER
+import_group: "." "{" IDENTIFIER ("," IDENTIFIER)* "}"
 
 declaration: DOC* annotation* visibility? (record_decl | enum_decl | flags_decl | variant_decl | interface_decl | callback_decl | const_decl | specialization)
 visibility: "public" -> public_visibility
