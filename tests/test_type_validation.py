@@ -70,3 +70,41 @@ def test_frontend_rejects_unknown_nested_type_in_real_file(tmp_path: Path):
         analyze_sources({("app",): SourceModule(manifest)}, [("app",)])
     assert raised.value.code == "UNKNOWN_SYMBOL"
     assert raised.value.span.source_name == source.as_posix()
+
+
+def test_legal_value_positions_and_deferred_generic_arguments():
+    validate('''enum Key { First = 0 }
+        interface Service { ping(): void; }
+        record Items<T> { value: array<T>; }
+        record Value { nested: optional<list<optional<string>>>; mapValue: map<Key, string>; ids: set<uuid>; data: array<bool>; ref: WeakRef<Service>; outcome: Result<void, string>; }
+        callback Sync(input: DataView, output: MutableDataView): void;
+        interface Reader { read(input: DataView): Stream<Value>; async readAsync(): Result<void, string>; }
+        record Wrapper<T> { value: Result<T, string>; }
+        specialize Wrapper<void> as Outcome;
+        record Holder { values: Items<int32>; outcome: Outcome; }
+    ''')
+
+
+@pytest.mark.parametrize(("source", "code"), [
+    ("record A { x: void; }", "INVALID_VALUE_POSITION"),
+    ("variant A { X: list<void>; }", "INVALID_VALUE_POSITION"),
+    ("interface A { read(x: optional<DataView>): void; }", "INVALID_VALUE_POSITION"),
+    ("interface A { async read(x: MutableDataView): void; }", "INVALID_VALUE_POSITION"),
+    ("callback A(): DataView;", "INVALID_VALUE_POSITION"),
+    ("callback A(x: Stream<string>): void;", "INVALID_VALUE_POSITION"),
+    ("interface A { read(): optional<Stream<int32>>; }", "INVALID_VALUE_POSITION"),
+    ("record A { x: optional<optional<int32>>; }", "INVALID_VALUE_POSITION"),
+    ("record A { x: Result<string, void>; }", "INVALID_VALUE_POSITION"),
+    ("record A { x: array<string>; }", "INVALID_ARRAY_ELEMENT"),
+    ("enum E { X = 0 } record A { x: array<E>; }", "INVALID_ARRAY_ELEMENT"),
+    ("record A { x: map<float32, int32>; }", "INVALID_KEY_TYPE"),
+    ("record K {} record A { x: set<K>; }", "INVALID_KEY_TYPE"),
+    ("flags K { A = 1 } record A { x: map<K, string>; }", "INVALID_KEY_TYPE"),
+    ("record A { x: WeakRef<int32>; }", "INVALID_WEAK_TARGET"),
+    ("record B {} record A { x: WeakRef<B>; }", "INVALID_WEAK_TARGET"),
+])
+def test_invalid_value_positions(source, code):
+    with pytest.raises(SemanticError) as raised:
+        validate(source)
+    assert raised.value.code == code
+    assert raised.value.span.source_name == "app.idl"

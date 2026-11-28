@@ -12,6 +12,7 @@ from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
 from polyglue.specialization_body import SpecializationBody
 from polyglue.type_expression import TypeExpression
+from polyglue.type_position import TypePosition
 from polyglue.variant_body import VariantBody
 
 
@@ -28,7 +29,7 @@ def validate_declaration_types(declaration: Declaration, scope: SourceScope) -> 
     body = declaration.body
     public = declaration.public
     parameters: dict[tuple[str, ...], SourceSpan] = {}
-    expressions = []
+    expressions: list[tuple[TypeExpression, TypePosition]] = []
 
     if isinstance(body, RecordBody):
         for parameter in body.parameters:
@@ -48,33 +49,36 @@ def validate_declaration_types(declaration: Declaration, scope: SourceScope) -> 
 
             parameters[name] = parameter.span
 
-        expressions.extend(field.type for field in body.fields)
+        expressions.extend((field.type, TypePosition.VALUE) for field in body.fields)
     elif isinstance(body, VariantBody):
-        expressions.extend(case.payload for case in body.cases if case.payload is not None)
+        expressions.extend((case.payload, TypePosition.VALUE) for case in body.cases if case.payload is not None)
     elif isinstance(body, InterfaceBody):
         if body.base is not None:
             _check_types(body.base, scope, parameters, public, interface_base=True)
 
         for method in body.methods:
-            expressions.extend(parameter.type for parameter in method.parameters)
-            expressions.append(method.return_type)
+            expressions.extend(_callable_types(method))
     elif isinstance(body, CallableSignature):
-        expressions.extend(parameter.type for parameter in body.parameters)
-        expressions.append(body.return_type)
+        expressions.extend(_callable_types(body))
     elif isinstance(body, ConstantBody):
-        expressions.append(body.type)
+        expressions.append((body.type, TypePosition.VALUE))
     elif isinstance(body, SpecializationBody):
-        expressions.append(body.target)
+        expressions.append((body.target, TypePosition.VALUE))
 
-    for expression in expressions:
-        _check_types(expression, scope, parameters, public)
+    for expression, position in expressions:
+        _check_types(expression, scope, parameters, public, position=position)
 
 
-def _check_types(expression: TypeExpression, scope: SourceScope, parameters: Mapping[tuple[str, ...], SourceSpan], public: bool, *, interface_base: bool = False) -> None:
-    pending = [expression]
+def _callable_types(signature: CallableSignature) -> list[tuple[TypeExpression, TypePosition]]:
+    position = TypePosition.VALUE if signature.asynchronous else TypePosition.SYNC_PARAMETER
+    return [(parameter.type, position) for parameter in signature.parameters] + [(signature.return_type, TypePosition.RETURN)]
+
+
+def _check_types(expression: TypeExpression, scope: SourceScope, parameters: Mapping[tuple[str, ...], SourceSpan], public: bool, *, interface_base: bool = False, position: TypePosition = TypePosition.VALUE) -> None:
+    pending = [(expression, position)]
 
     while pending:
-        node = pending.pop()
+        node, position = pending.pop()
         if node.builtin:
             arity = _BUILTIN_ARITIES[node.name[0]]
         elif node.name in parameters:
@@ -98,4 +102,63 @@ def _check_types(expression: TypeExpression, scope: SourceScope, parameters: Map
             name = ".".join(node.name)
             raise SemanticError("TYPE_ARITY", f"Type {name} expects {arity} arguments, found {len(node.arguments)}", node.span)
 
-        pending.extend(reversed(node.arguments))
+        if node.builtin:
+            _check_builtin_position(node, position)
+        elif node.name not in parameters:
+            _check_nominal_position(target, node, position)
+
+        for index in range(len(node.arguments) - 1, -1, -1):
+            pending.append((node.arguments[index], _argument_position(node, index)))
+
+
+_ARRAY_ELEMENTS = frozenset({"bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"})
+_KEY_TYPES = (_ARRAY_ELEMENTS - {"float32", "float64"}) | {"string", "uuid"}
+
+
+def _argument_position(node: TypeExpression, index: int) -> TypePosition:
+    if not node.builtin:
+        return TypePosition.GENERIC_ARGUMENT
+
+    name = node.name[0]
+    if name == "Result" and index == 0:
+        return TypePosition.RESULT_SUCCESS
+    if name == "optional":
+        return TypePosition.OPTIONAL_PAYLOAD
+    if name == "array":
+        return TypePosition.ARRAY_ELEMENT
+    if name in ("map", "set") and index == 0:
+        return TypePosition.KEY
+    if name == "WeakRef":
+        return TypePosition.WEAK_TARGET
+
+    return TypePosition.VALUE
+
+
+def _check_builtin_position(node: TypeExpression, position: TypePosition) -> None:
+    name = node.name[0]
+    if name == "void" and position not in (TypePosition.RETURN, TypePosition.RESULT_SUCCESS, TypePosition.GENERIC_ARGUMENT):
+        raise SemanticError("INVALID_VALUE_POSITION", "void is only valid as a return type or Result success", node.span)
+    if name in ("DataView", "MutableDataView") and position not in (TypePosition.SYNC_PARAMETER, TypePosition.GENERIC_ARGUMENT):
+        raise SemanticError("INVALID_VALUE_POSITION", f"{name} requires a direct synchronous parameter", node.span)
+    if name == "Stream" and position not in (TypePosition.RETURN, TypePosition.GENERIC_ARGUMENT):
+        raise SemanticError("INVALID_VALUE_POSITION", "Stream requires a direct return position", node.span)
+    if name == "optional" and position == TypePosition.OPTIONAL_PAYLOAD:
+        raise SemanticError("INVALID_VALUE_POSITION", "Directly nested optional types are invalid", node.span)
+    if position == TypePosition.ARRAY_ELEMENT and name not in _ARRAY_ELEMENTS:
+        raise SemanticError("INVALID_ARRAY_ELEMENT", "array requires a fixed-width numeric or bool element", node.span)
+    if position == TypePosition.KEY and name not in _KEY_TYPES:
+        raise SemanticError("INVALID_KEY_TYPE", "Collection key is not a portable key type", node.span)
+    if position == TypePosition.WEAK_TARGET:
+        raise SemanticError("INVALID_WEAK_TARGET", "WeakRef requires a concrete interface type", node.span)
+
+
+def _check_nominal_position(target: Declaration, node: TypeExpression, position: TypePosition) -> None:
+    # Specializations and generic parameters require concrete expansion before final validation.
+    if target.kind == DeclarationKind.SPECIALIZATION:
+        return
+    if position == TypePosition.ARRAY_ELEMENT:
+        raise SemanticError("INVALID_ARRAY_ELEMENT", "array requires a fixed-width numeric or bool element", node.span, (target.span,))
+    if position == TypePosition.KEY and target.kind != DeclarationKind.ENUM:
+        raise SemanticError("INVALID_KEY_TYPE", "Collection key is not a portable key type", node.span, (target.span,))
+    if position == TypePosition.WEAK_TARGET and target.kind != DeclarationKind.INTERFACE:
+        raise SemanticError("INVALID_WEAK_TARGET", "WeakRef requires a concrete interface type", node.span, (target.span,))

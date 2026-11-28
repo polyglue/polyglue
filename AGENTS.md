@@ -2,7 +2,7 @@
 
 ## Purpose and capabilities
 
-PolyGlue is a planned Python interface compiler and source generator for typed, bidirectional interoperability between native and managed runtimes. The current development version is 0.0.1. The repository contains the specification, project documentation, original branding and initial IDL syntax, typed immutable module and declaration syntax trees, and deterministic source symbol predeclaration and file-local import/top-level declaration binding against validated closure of supplied logical dependency edges, and bounded strict UTF-8 loading of explicitly selected source files across modules and local module-relative source discovery with supplied overrides/exclusions, integrated through a source-only analysis entry point accepting explicit module descriptors and performing initial semantic source type-reference and arity validation. The full compiler, generator and native runtime are not implemented.
+PolyGlue is a planned Python interface compiler and source generator for typed, bidirectional interoperability between native and managed runtimes. The current development version is 0.0.1. The repository contains the specification, project documentation, original branding and initial IDL syntax, typed immutable module and declaration syntax trees, and deterministic source symbol predeclaration and file-local import/top-level declaration binding against validated closure of supplied logical dependency edges, and bounded strict UTF-8 loading of explicitly selected source files across modules and local module-relative source discovery with supplied overrides/exclusions, integrated through a source-only analysis entry point accepting explicit module descriptors and performing initial semantic source type-reference, arity and syntactic value-position validation. The full compiler, generator and native runtime are not implemented.
 
 Read [PROJECT.md](PROJECT.md) before implementation. It defines product scope, all target languages and platforms, IDL semantics, module-first configuration, template overrides, ABI, native packaging, examples, test matrix and acceptance gates. Do not claim a planned capability has been implemented.
 
@@ -44,8 +44,8 @@ Current files:
 - README.md: concise public product introduction.
 - AGENTS.md: working rules.
 - KANBAN.md: versioned implementation work queue.
-- src/polyglue/: initial grammar, parser, typed immutable source syntax trees, read-only source symbol index, source import resolver, iterative dependency closure, file-local source scopes, bounded explicit source loading, local source discovery, selected source-module analysis and source type-reference validation.
-- tests/: syntax, source-header, symbol-index, import-resolution and dependency-graph, source-file, source-discovery and source-frontend integration and AST and semantic type-reference regression tests.
+- src/polyglue/: initial grammar, parser, typed immutable source syntax trees, read-only source symbol index, source import resolver, iterative dependency closure, file-local source scopes, bounded explicit source loading, local source discovery, selected source-module analysis and source type-reference and value-position validation.
+- tests/: syntax, source-header, symbol-index, import-resolution and dependency-graph, source-file, source-discovery and source-frontend integration and AST and semantic type-reference and value-position regression tests.
 - extras/images/logo.svg: original vector logo used by the README.
 
 Planned implementation map (create directories when they contain actual functionality):
