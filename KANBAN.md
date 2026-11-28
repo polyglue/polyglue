@@ -2,13 +2,13 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (4 tasks, 30 days) |
+| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (5 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | — |
+| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-008 · Complete CI matrix and ten final reviews](#kb-008)**<br>🔴 critical · `test` · 10/10 | — | — | — | — | — |
 | **[KB-012 · P0 · 3.1 Project usage](#kb-012)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | — |
 | **[KB-013 · P0 · 3.2 Official and local generator](#kb-013)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | — |
@@ -1159,6 +1159,10 @@ Source import binding and top-level symbol reference resolution are implemented 
 - [ ] L3439 — Canonical identity, semantic descriptor and ABI plans are derived once; target projections reference those identities rather than reconstructing types. Use stable ordering for independent declarations, imports…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Progress
+
+[KB-333](#kb-333) loads an explicit module-to-source-path inventory deterministically, reusing the existing parser and symbol index. Manifest loading, glob discovery and full compiler integration remain open.
+
 #### Attachments
 
 - None
@@ -1204,6 +1208,10 @@ Source import binding and top-level symbol reference resolution are implemented 
 - [ ] L3621 — The compiler and build orchestrator process project-owned input, but malformed or imported input must fail without uncontrolled recursion, memory use or filesystem access. Define a single typed compiler.limits…
 - [ ] L3623 — Use the generation ownership transaction defined in section 11.4 for all writers. Acquire interprocess ownership locks on normalized overlapping output/staging roots in deterministic order before mutating them;…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Progress
+
+[KB-333](#kb-333) enforces strict UTF-8, positive integer per-file and cumulative IDL budgets across selected modules, bounded reads, and parser depth. YAML/manifest input budgets, cumulative invocation accounting beyond IDL and transactional generation remain open.
 
 #### Attachments
 
@@ -4483,6 +4491,10 @@ Source import binding and top-level symbol reference resolution are implemented 
 - [ ] L1625 — module.name is required and matches every IDL module declaration in its source roots. module.version is optional for local source-only modules; absence is recorded as unversioned, not 0.0.0 or the tool version.…
 - [ ] L1627 — Source IDL and prebuilt manifests are two inputs to the same canonical declaration graph. Decode manifests into validated immutable canonical nodes and actual artifact references; run one symbol, import,…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Progress
+
+[KB-333](#kb-333) verifies that every loaded IDL declaration matches the selected canonical module name and rejects conflicting ownership of a canonical source path. Manifest and version validation remain open.
 
 #### Attachments
 
@@ -8826,6 +8838,35 @@ Local Linux, Python 3.13.5: 55 pytest cases passed, 276/276 statements and 82/82
 
 - None
 
+### KB-333
+
+- **Title:** P0 · Load bounded UTF-8 source files across modules
+- **Status:** done
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 4
+- **Finished:** 2026-11-28
+- **Parent gate:** [KB-002](#kb-002)
+
+#### Description
+
+Verified slice of PROJECT.md sections 6.2.1, 11.1 and 11.7. Load the selected explicit inventory of source files, reject conflicting source ownership, preserve module identity and enforce bounded strict UTF-8 decoding before parsing.
+
+#### Acceptance criteria
+
+- [x] Resolve canonical paths and load unique selected source files in stable path order.
+- [x] Reject missing or nonregular files, read errors, conflicting module ownership and mismatched case-sensitive module names.
+- [x] Reject invalid UTF-8 and nonpositive or noninteger limits; read at most the remaining byte budget plus one byte and enforce the cumulative IDL budget across modules.
+- [x] Reuse the existing parser, preserve original syntax/depth failures and verify the full source regression suite.
+
+#### Verification
+
+Local Linux, Python 3.13.5 and Lark 1.3.1: 67 pytest cases passed, 330/330 statements and 100/100 branches covered. Tested source and test blobs match the committed files. The loader accepts explicitly selected local paths; it does not discover globs, load YAML/prebuilt manifests, authorize external roots, or implement the complete invocation budget across all input formats. The read-failure fixture uses a simulated permission error, and other file tests use real temporary files. No other host or device execution is claimed.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -8848,7 +8889,7 @@ Local Linux, Python 3.13.5: 55 pytest cases passed, 276/276 statements and 82/82
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-333. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-334. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
