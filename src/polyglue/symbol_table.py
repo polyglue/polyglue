@@ -1,11 +1,12 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from types import MappingProxyType
 
 from polyglue.declaration_header import DeclarationHeader
 from polyglue.semantic_error import SemanticError
 from polyglue.source_unit import SourceUnit
 
 
-def index_symbols(units: Iterable[SourceUnit], *, max_declarations: int = 100_000) -> dict[tuple[str, ...], DeclarationHeader]:
+def index_symbols(units: Iterable[SourceUnit], *, max_declarations: int = 100_000) -> Mapping[tuple[str, ...], DeclarationHeader]:
     if max_declarations <= 0:
         raise ValueError("The declaration limit must be positive")
 
@@ -25,4 +26,4 @@ def index_symbols(units: Iterable[SourceUnit], *, max_declarations: int = 100_00
 
             symbols[identity] = declaration
 
-    return symbols
+    return MappingProxyType(symbols)

@@ -2,12 +2,12 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (3 tasks, 30 days) |
+| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (4 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | — |
+| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | — |
 | **[KB-008 · Complete CI matrix and ten final reviews](#kb-008)**<br>🔴 critical · `test` · 10/10 | — | — | — | — | — |
 | **[KB-012 · P0 · 3.1 Project usage](#kb-012)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | — |
@@ -978,7 +978,7 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: all 29 pytest cases passed, 148/148 s
 
 #### Progress
 
-Source import binding and top-level symbol reference resolution are implemented and tested in [KB-331](#kb-331), including scope, ambiguity, visibility and supplied dependency reachability. The full section remains open until manifests and lexical/type resolution are integrated.
+Source import binding and top-level symbol reference resolution are implemented and tested in [KB-331](#kb-331), including scope, ambiguity, visibility and supplied dependency reachability. [KB-332](#kb-332) integrates reachability from declared logical dependency edges and shared read-only source symbol scopes. The full section remains open until manifest loading and lexical/type resolution are integrated.
 
 #### Attachments
 
@@ -4456,6 +4456,10 @@ Source import binding and top-level symbol reference resolution are implemented 
 - [ ] L1619 — A prebuilt manifest includes canonical contract definitions (not just hashes), public include/import locations and ABI compatibility information. Distinguish source-generated artifact reuse from native binary…
 - [ ] L1621 — Use the fully qualified case-sensitive logical module and symbol name as identity, independent of physical directory, output names and version. Module names use dot-separated ASCII identifier segments;…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Progress
+
+[KB-332](#kb-332) validates the selected logical dependency closure, rejects missing dependencies and cycles, and binds file-local scopes. Actual source/prebuilt manifest discovery, identity and artifact validation remain pending.
 
 #### Attachments
 
@@ -8792,6 +8796,36 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: all 46 pytest cases passed, with exac
 
 - None
 
+### KB-332
+
+- **Title:** P0 · Resolve dependency closure and bind source scopes
+- **Status:** done
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 4
+- **Finished:** 2026-11-28
+- **Parent gate:** [KB-002](#kb-002)
+
+#### Description
+
+Verified slice of [KB-021](#kb-021), [KB-160](#kb-160) and PROJECT.md sections 4.3, 4.7.1 and 6.2. Resolve the selected closure of supplied logical dependency edges, with no new dependency created by importing a name.
+
+#### Acceptance criteria
+
+- [x] Traverse transitive and diamond dependencies deterministically, without recursive Python calls.
+- [x] Reject missing roots, missing transitive dependencies and direct/indirect cycles with the dependency chain and source span.
+- [x] Bind and resolve imports against the validated closure, preserving file-local scope and visibility.
+- [x] Reuse a single read-only source symbol index across file scopes, without cloning the whole index for each file.
+- [x] Verify the complete existing and new regression suite with exact statement and branch coverage.
+
+#### Verification
+
+Local Linux, Python 3.13.5: 55 pytest cases passed, 276/276 statements and 82/82 branches covered, zero missing. Regression coverage includes a 2,500-module chain. The input graph is supplied by the caller and must remain immutable for the lifetime of scopes; manifest loading, graph identity validation, prebuilt artifact validation, full compiler integration and native CI remain pending. No other host or device execution is claimed.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -8814,7 +8848,7 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: all 46 pytest cases passed, with exac
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-332. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-333. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
