@@ -1,6 +1,7 @@
 from lark import Tree
 
 from polyglue.import_declaration import ImportDeclaration
+from polyglue.metadata_parser import parse_metadata
 from polyglue.module_header import ModuleHeader
 from polyglue.source_span import SourceSpan
 
@@ -27,4 +28,4 @@ def parse_module_header(tree: Tree, source_name: str) -> ModuleHeader:
         span = SourceSpan.from_tree(source_name, declaration)
         imports.append(ImportDeclaration(tuple(path), alias, members, span))
 
-    return ModuleHeader(name, tuple(imports), SourceSpan.from_tree(source_name, module))
+    return ModuleHeader(name, tuple(imports), parse_metadata(module, source_name))

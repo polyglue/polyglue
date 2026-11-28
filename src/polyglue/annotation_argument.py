@@ -1,12 +1,11 @@
 from dataclasses import dataclass
 
-from polyglue.declaration_kind import DeclarationKind
+from polyglue.literal_expression import LiteralExpression
 from polyglue.source_span import SourceSpan
 
 
 @dataclass(frozen=True, slots=True)
-class DeclarationHeader:
-    name: str
-    kind: DeclarationKind
-    public: bool
+class AnnotationArgument:
+    name: str | None
+    value: LiteralExpression
     span: SourceSpan

@@ -24,7 +24,8 @@ async_modifier: "async"
 parameters: parameter ("," parameter)*
 parameter: annotation* IDENTIFIER ":" type_expr
 const_decl: "const" IDENTIFIER ":" type_expr "=" literal ";"
-specialization: "specialize" qualified_name type_arguments "as" IDENTIFIER ";"
+specialization: "specialize" specialization_target "as" IDENTIFIER ";"
+specialization_target: qualified_name type_arguments
 
 type_expr: (BUILTIN | qualified_name) type_arguments?
 type_arguments: "<" type_expr ("," type_expr)* ">"
