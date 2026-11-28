@@ -2,11 +2,11 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (2 tasks, 30 days) |
+| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (3 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | — |
+| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | — |
 | **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | — |
 | **[KB-008 · Complete CI matrix and ten final reviews](#kb-008)**<br>🔴 critical · `test` · 10/10 | — | — | — | — | — |
@@ -386,6 +386,10 @@ PROJECT.md 22.2: finish typed AST, imports, declarations, resolution, diagnostic
 #### Acceptance criteria
 
 - [ ] Resolve valid modules and reject invalid contracts with precise source diagnostics.
+
+#### Verified implementation slices
+
+[KB-009](#kb-009), [KB-011](#kb-011), [KB-331](#kb-331). These partial source slices do not close the formal compiler gate.
 
 #### Detailed work and formal closure gates
 
@@ -971,6 +975,10 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: all 29 pytest cases passed, 148/148 s
 - [ ] L541–546 — Verify the text example/fixture against the contract: import domain.User;
 - [ ] L548 — Imports are explicit: qualified symbol, grouped symbols, module alias or symbol alias. Imports and their aliases are scoped to the IDL file; all files declaring the same module share the module's declaration…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Progress
+
+Source import binding and top-level symbol reference resolution are implemented and tested in [KB-331](#kb-331), including scope, ambiguity, visibility and supplied dependency reachability. The full section remains open until manifests and lexical/type resolution are integrated.
 
 #### Attachments
 
@@ -8754,6 +8762,36 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: all 29 pytest cases passed, 148/148 s
 
 - None
 
+### KB-331
+
+- **Title:** P0 · Bind source imports and resolve top-level names
+- **Status:** done
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 4
+- **Finished:** 2026-11-28
+- **Parent gate:** [KB-002](#kb-002)
+
+#### Description
+
+A verified implementation slice of [KB-021](#kb-021) and [PROJECT.md §4.3](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L539-L549). Bind explicit imports against predeclared source symbols and caller-supplied module reachability; resolve direct module members and canonical top-level declaration IDs without inventing dependencies.
+
+#### Acceptance criteria
+
+- [x] Bind direct and grouped symbol imports and explicit module and symbol aliases.
+- [x] Preserve file-local scope, module-wide declaration scope, case sensitivity and related source spans.
+- [x] Reject missing modules/symbols, undeclared dependencies, cross-module private declarations, conflicting bindings and ambiguous identities.
+- [x] Keep aliases separate from canonical IDs, reject treating a module alias as a symbol and prevent traversal through an alias to unrelated submodules.
+- [x] Execute the existing and new regression tests with exact 100% statement and branch coverage.
+
+#### Verification
+
+Local Linux, Python 3.13.5 and Lark 1.3.1: all 46 pytest cases passed, with exact coverage JSON reporting 221/221 statements and 70/70 branches, zero missing or excluded lines. Source and test files were reconstructed from and hash-checked against the base Git tree. This slice consumes caller-supplied known modules and reachable dependencies; manifest graph loading/validation, prebuilt symbols, lexical generic scopes, member/constant resolution and full semantic integration are not implemented. No GitHub Actions or device test evidence is claimed.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -8776,7 +8814,7 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: all 29 pytest cases passed, 148/148 s
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-331. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-332. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

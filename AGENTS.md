@@ -2,7 +2,7 @@
 
 ## Purpose and capabilities
 
-PolyGlue is a planned Python interface compiler and source generator for typed, bidirectional interoperability between native and managed runtimes. The current development version is 0.0.1. The repository contains the specification, project documentation, original branding and initial IDL syntax, typed module and declaration headers, and deterministic source symbol predeclaration. The full compiler, generator and native runtime are not implemented.
+PolyGlue is a planned Python interface compiler and source generator for typed, bidirectional interoperability between native and managed runtimes. The current development version is 0.0.1. The repository contains the specification, project documentation, original branding and initial IDL syntax, typed module and declaration headers, and deterministic source symbol predeclaration and file-local import/top-level declaration binding against supplied module reachability. The full compiler, generator and native runtime are not implemented.
 
 Read [PROJECT.md](PROJECT.md) before implementation. It defines product scope, all target languages and platforms, IDL semantics, module-first configuration, template overrides, ABI, native packaging, examples, test matrix and acceptance gates. Do not claim a planned capability has been implemented.
 
@@ -44,8 +44,8 @@ Current files:
 - README.md: concise public product introduction.
 - AGENTS.md: working rules.
 - KANBAN.md: versioned implementation work queue.
-- src/polyglue/: initial grammar, parser, typed source headers, and source symbol index.
-- tests/: syntax, source-header and symbol-index regression tests.
+- src/polyglue/: initial grammar, parser, typed source headers, source symbol index and source import resolver.
+- tests/: syntax, source-header, symbol-index and import-resolution regression tests.
 - extras/images/logo.svg: original vector logo used by the README.
 
 Planned implementation map (create directories when they contain actual functionality):
