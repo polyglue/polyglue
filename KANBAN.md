@@ -2,14 +2,14 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (5 tasks, 30 days) |
+| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (6 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-008 · Complete CI matrix and ten final reviews](#kb-008)**<br>🔴 critical · `test` · 10/10 | — | — | — | — | — |
+| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-008 · Complete CI matrix and ten final reviews](#kb-008)**<br>🔴 critical · `test` · 10/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-012 · P0 · 3.1 Project usage](#kb-012)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | — |
 | **[KB-013 · P0 · 3.2 Official and local generator](#kb-013)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | — |
 | **[KB-014 · P0 · 3.3 Tooling](#kb-014)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | — |
@@ -1160,6 +1160,8 @@ Source import binding and top-level symbol reference resolution are implemented 
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Progress
+
+[KB-334](#kb-334) adds deterministic discovery from a local module manifest path and explicitly supplied patterns, feeding the existing bounded source loader. The manifest itself is not parsed yet.
 
 [KB-333](#kb-333) loads an explicit module-to-source-path inventory deterministically, reusing the existing parser and symbol index. Manifest loading, glob discovery and full compiler integration remain open.
 
@@ -4770,6 +4772,10 @@ Source import binding and top-level symbol reference resolution are implemented 
 - [ ] L2015–2018 — Implement/verify every table row: Optional formatting tools; Package versions; Deployment; Tests
 - [ ] L2020 — Derived defaults are deterministic and schema-validated. Required business intent, target selection, public release coordinates, credentials, platform capability and safe executor choice are not guessed. Every…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Progress
+
+[KB-334](#kb-334) implements module-relative default and explicitly supplied IDL globs, files and exclusions. YAML schema integration and fail-closed glob traversal diagnostics are still pending.
 
 #### Attachments
 
@@ -8867,6 +8873,35 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: 67 pytest cases passed, 330/330 state
 
 - None
 
+### KB-334
+
+- **Title:** P0 · Discover module-relative IDL sources and exclusions
+- **Status:** done
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 4
+- **Finished:** 2026-11-28
+- **Parent gate:** [KB-002](#kb-002)
+
+#### Description
+
+Verified local discovery slice of PROJECT.md sections 7.6.2 and 11.1: derive the default IDL inventory from the module manifest's directory, accept supplied file/glob overrides and subtract exclusions.
+
+#### Acceptance criteria
+
+- [x] Discover default recursive IDL sources independently of invocation directory; support explicit relative/absolute files and glob patterns.
+- [x] Deduplicate canonical paths, apply exclusions and return stable ordering.
+- [x] Reject missing explicit sources and invalid manifest paths/pattern values; avoid interpreting literal characters in the manifest directory as glob syntax.
+- [x] Verify integration with the bounded IDL loader and regression suite.
+
+#### Verification
+
+Local Linux, Python 3.13.5: 74 tests passed, 371/371 statements and 116/116 branches covered. Tested code hashes match the committed files. Discovery takes trusted local configuration arguments, not parsed manifests. The standard pathlib glob implementation can suppress directory traversal errors; fail-closed traversal, configuration schema, global discovery budgets and cross-platform validation remain open. No GitHub Actions or physical-device evidence is claimed.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -8889,7 +8924,7 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: 67 pytest cases passed, 330/330 state
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-334. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-335. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

@@ -1,0 +1,54 @@
+from collections.abc import Iterable
+from glob import has_magic
+from pathlib import Path
+
+from polyglue.semantic_error import SemanticError
+from polyglue.source_span import SourceSpan
+
+
+def discover_sources(manifest: Path, sources: Iterable[str] = ("idl/**/*.idl",), *, excludes: Iterable[str] = ()) -> tuple[Path, ...]:
+    span = SourceSpan(manifest.as_posix(), 1, 1, 1, 1, 0, 0)
+    try:
+        canonical_manifest = manifest.resolve(strict=True)
+    except (OSError, RuntimeError) as error:
+        raise SemanticError("SOURCE_PATH", f"Cannot resolve module manifest: {manifest}", span) from error
+
+    if not canonical_manifest.is_file():
+        raise SemanticError("SOURCE_PATH", f"Module manifest is not a regular file: {manifest}", span)
+
+    root = canonical_manifest.parent
+    selected = _expand_paths(root, sources, span, required=True)
+    excluded = _expand_paths(root, excludes, span, required=False)
+    return tuple(sorted(selected - excluded, key=lambda path: path.as_posix()))
+
+
+def _expand_paths(root: Path, patterns: Iterable[str], span: SourceSpan, *, required: bool) -> set[Path]:
+    result: set[Path] = set()
+
+    for pattern in patterns:
+        if not isinstance(pattern, str) or not pattern or "\x00" in pattern:
+            raise SemanticError("SOURCE_PATTERN", "Source patterns must be nonempty path strings", span)
+
+        path = root / pattern
+        try:
+            if has_magic(pattern):
+                glob_path = Path(pattern)
+                base = Path(glob_path.anchor) if glob_path.is_absolute() else root
+                relative = glob_path.relative_to(base) if glob_path.is_absolute() else glob_path
+                for candidate in base.glob(relative.as_posix(), case_sensitive=True, recurse_symlinks=False):
+                    if candidate.suffix == ".idl" and candidate.is_file():
+                        result.add(candidate.resolve(strict=True))
+                continue
+
+            if not required and not path.exists():
+                continue
+
+            canonical = path.resolve(strict=True)
+            if not canonical.is_file() or path.suffix != ".idl":
+                raise SemanticError("SOURCE_PATH", f"Not an IDL source file: {path}", span)
+
+            result.add(canonical)
+        except (OSError, RuntimeError) as error:
+            raise SemanticError("SOURCE_PATH", f"Cannot resolve source pattern: {pattern}", span) from error
+
+    return result
