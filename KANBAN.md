@@ -2,10 +2,10 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (8 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (1 task, 30 days) |
+| TODO (8 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (2 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | — |
+| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | — |
 | **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | — |
 | **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | — |
@@ -227,6 +227,32 @@ Use Cloud Batch after local and GitHub-hosted capacity is insufficient.
 
 - None
 
+### KB-011
+
+- **Title:** Predeclare source symbols
+- **Status:** done
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 4
+- **Finished:** 2026-11-28
+
+#### Description
+
+PROJECT.md 4.7.1, 4.8 and 22.2: extract typed declaration headers for all grammar declaration kinds and build a case-sensitive source symbol table before resolving imports or types.
+
+#### Acceptance criteria
+
+- [x] Preserve declaration name, kind, visibility and source span, including async callbacks and specialization aliases.
+- [x] Detect duplicate logical identities across files with both source locations; enforce a positive declaration limit and deterministic ordering.
+
+#### Verification
+
+Local Linux, Python 3.13.5 and Lark 1.3.1: all 29 pytest cases passed, 148/148 statements and 36/36 branches covered. This is source predeclaration only; full AST bodies, prebuilt symbols, import resolution and semantic validation remain pending under KB-002. No GitHub Actions execution or other platform verification is claimed.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -247,7 +273,7 @@ Use Cloud Batch after local and GitHub-hosted capacity is insufficient.
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-011. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-012. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
