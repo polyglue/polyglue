@@ -21,6 +21,7 @@ from polyglue.syntax_metadata import SyntaxMetadata
 from polyglue.type_expression import TypeExpression
 
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
+_FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 
 
 def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_async: bool) -> NativePlan:
@@ -168,6 +169,10 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
     if node.builtin:
         if node.name == ("bool",):
             return NativeType(node.name, "uint8_t", "bool", boolean=True)
+
+        if node.name in _FLOAT_TYPES:
+            name, width = _FLOAT_TYPES[node.name]
+            return NativeType(node.name, name, name, float_width=width)
 
         c_name = _INTEGER_TYPES.get(node.name)
 

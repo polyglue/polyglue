@@ -68,7 +68,7 @@ _KEYWORDS = frozenset(
     ]
 )
 _RESERVED_TYPES = {"Any", "AnyObject", "Error", "MemoryLayout", "PolyGlueNativeABI", "PolyGlueProvider", "PolyGlueProviderStorage", "PolyGlueRuntimeError", "Self", "Swift", "Unmanaged", "UnsafeMutablePointer", "UnsafeMutableRawPointer"}
-_INTEGER_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)}
+_SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)} | {"float": "Float", "double": "Double"}
 
 
 def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
@@ -90,4 +90,4 @@ def swift_type(native_type: NativeType) -> str:
     if native_type.record:
         return native_type.cpp_name
 
-    return f"Swift.{_INTEGER_NAMES[native_type.c_name]}"
+    return f"Swift.{_SCALAR_NAMES[native_type.c_name]}"

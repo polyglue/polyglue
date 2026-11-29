@@ -8,6 +8,8 @@ record Operands {
 record Answer {
     value: int64;
     nonnegativeRight: bool;
+    ratio: float32;
+    precision: float64;
 }
 
 interface Calculator {

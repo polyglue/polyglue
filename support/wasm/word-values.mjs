@@ -1,5 +1,7 @@
 import { PolyGlueError } from "./polyglue-error.mjs";
 
+const floatBits = new DataView(new ArrayBuffer(8));
+
 export function requireBoolean(value) {
     if (typeof value !== "boolean") {
         throw new TypeError("Expected a boolean");
@@ -42,4 +44,44 @@ export function requireInteger(value, width, signed) {
 export function decodeInteger(word, width, signed) {
     const value = signed ? BigInt.asIntN(width, word) : BigInt.asUintN(width, word);
     return width === 64 ? value : Number(value);
+}
+
+export function requireFloat(value, width) {
+    if (typeof value !== "number") {
+        throw new TypeError("Expected a floating-point number");
+    }
+
+    const rounded = width === 32 ? Math.fround(value) : value;
+
+    if (Number.isFinite(value) && !Number.isFinite(rounded)) {
+        throw new RangeError("Finite value is outside the float32 range");
+    }
+
+    return rounded;
+}
+
+export function encodeFloat(value, width) {
+    const checked = requireFloat(value, width);
+
+    if (width === 32) {
+        floatBits.setFloat32(0, checked);
+        return BigInt(floatBits.getUint32(0));
+    }
+
+    floatBits.setFloat64(0, checked);
+    return floatBits.getBigUint64(0);
+}
+
+export function decodeFloat(word, width) {
+    if (width === 32) {
+        if (word < 0n || word > 0xffffffffn) {
+            throw new PolyGlueError(2);
+        }
+
+        floatBits.setUint32(0, Number(word));
+        return floatBits.getFloat32(0);
+    }
+
+    floatBits.setBigUint64(0, word);
+    return floatBits.getFloat64(0);
 }

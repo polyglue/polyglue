@@ -1,3 +1,6 @@
+#include <float.h>
+#include <math.h>
+
 @import Calculator;
 
 #include <stdio.h>
@@ -34,8 +37,13 @@ static void verifyCppProvider(pg_token context) {
     }
 
     PGCalculatorAnswer *answer = [calculator sum:operands error:&error];
-    PGCalculatorAnswer *expected = [[PGCalculatorAnswer alloc] initWithValue:INT64_C(2147483670) nonnegativeRight:YES];
+    PGCalculatorAnswer *expected = [[PGCalculatorAnswer alloc] initWithValue:INT64_C(2147483670) nonnegativeRight:YES ratio:-0.0f precision:DBL_TRUE_MIN];
     require([answer isEqual:expected] && answer.hash == expected.hash && error == nil);
+    PGCalculatorAnswer *positiveZero = [[PGCalculatorAnswer alloc] initWithValue:INT64_C(2147483670) nonnegativeRight:YES ratio:0.0f precision:DBL_TRUE_MIN];
+    require(![answer isEqual:positiveZero]);
+    PGCalculatorAnswer *firstNaN = [[PGCalculatorAnswer alloc] initWithValue:1 nonnegativeRight:NO ratio:INFINITY precision:nan("1")];
+    PGCalculatorAnswer *secondNaN = [[PGCalculatorAnswer alloc] initWithValue:1 nonnegativeRight:NO ratio:INFINITY precision:nan("2")];
+    require([firstNaN isEqual:secondNaN] && firstNaN.hash == secondNaN.hash);
     require([calculator resetWithError:&error]);
 
     PGCalculatorOperands *invalid = [[PGCalculatorOperands alloc] initWithLeftValue:-1 rightValue:0];

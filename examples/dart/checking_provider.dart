@@ -15,7 +15,10 @@ final class CheckingProvider implements Probe {
       throw StateError('The Dart provider received incorrect values');
     }
 
-    return Sample(Integers(signedMax, input.values.unsignedValue), input.index, !input.enabled);
+    if (!input.ratio.isNegative || input.ratio != 0 || input.precision != double.infinity) {
+      throw StateError('The provider lost floating-point classification');
+    }
+    return Sample(Integers(signedMax, input.values.unsignedValue), input.index, !input.enabled, 1.401298464324817e-45, double.nan);
   }
 
   @override

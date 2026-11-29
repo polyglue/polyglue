@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <stdexcept>
@@ -20,7 +21,7 @@ class CalculatorImplementation final : public Calculator {
             throw std::domain_error("Negative operands are rejected");
         }
 
-        return {static_cast<std::int64_t>(input.leftValue) + input.rightValue, input.rightValue >= 0};
+        return {static_cast<std::int64_t>(input.leftValue) + input.rightValue, input.rightValue >= 0, -0.0f, std::numeric_limits<double>::denorm_min()};
     }
 
     void reset() override { ++resets; }

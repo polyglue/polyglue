@@ -1,6 +1,6 @@
 # Generate C and C++ bindings
 
-PolyGlue's C and C++ backends accept one source module with public records and synchronous or async interface operations. Fields, arguments and results use booleans, fixed-width integers or nonempty records made from those values. Operations can also return `void`. Unsupported declarations produce a diagnostic before publication.
+PolyGlue's C and C++ backends accept one source module with public records and synchronous or async interface operations. Fields, arguments and results use booleans, fixed-width integers, floating-point scalars or nonempty records made from those values. Operations can also return `void`. Unsupported declarations produce a diagnostic before publication.
 
 Use the [calculator IDL](../examples/native/idl/calculator.idl) to try the implementation.
 

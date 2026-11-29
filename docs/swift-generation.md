@@ -1,6 +1,6 @@
 # Generate Swift bindings
 
-The initial Swift backend accepts synchronous contracts over booleans, fixed-width integers and records. Swift owns the public value structs and throwing instance protocols. The generated Clang module connects them to the same C ABI used by [C and C++](native-generation.md).
+The initial Swift backend accepts synchronous contracts over booleans, fixed-width integers, floating-point scalars and records. Swift owns the public value structs and throwing instance protocols. The generated Clang module connects them to the same C ABI used by [C and C++](native-generation.md).
 
 ```bash
 uv sync --locked

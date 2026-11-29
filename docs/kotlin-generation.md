@@ -1,6 +1,6 @@
 # Generate Kotlin bindings for Android
 
-The initial Kotlin backend emits immutable data classes, typed interfaces and a JNI adapter for synchronous boolean, integer and record contracts. It shares the C ABI and native ownership runtime used by [C and C++](native-generation.md). The generated Kotlin files use the `polyglue.generated` package prefix followed by the normalized module name.
+The initial Kotlin backend emits immutable data classes, typed interfaces and a JNI adapter for synchronous boolean, integer, floating-point and record contracts. It shares the C ABI and native ownership runtime used by [C and C++](native-generation.md). The generated Kotlin files use the `polyglue.generated` package prefix followed by the normalized module name.
 
 The example uses JDK 17, the checked-in Gradle wrapper, Android SDK 36, NDK r30 and CMake 4.1.2. Start an emulator matching the selected ABI and use its serial in the installation commands.
 
@@ -25,4 +25,4 @@ Pass an explicit native context to `CalculatorBinding.bind`. The returned owner 
 
 Complete provider teardown before unloading the native image. After stopping new work and releasing all owners, call `PolyGlueProvider.drainDeferredReleases()` from the owning JVM. The drain allows an attached thread to dispose of any provider references whose final native release could not attach to the JVM.
 
-This profile covers booleans, fixed-width integers, records, and synchronous instance operations. Android device, Android XR, desktop JVM packaging, minified builds, and asynchronous operations remain open.
+This profile covers booleans, fixed-width integers, floating-point scalars, records, and synchronous instance operations. Android device, Android XR, desktop JVM packaging, minified builds, and asynchronous operations remain open.

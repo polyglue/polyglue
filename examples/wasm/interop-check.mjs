@@ -58,32 +58,43 @@ export async function verifyInterop(createModule, { Integers, Sample, PolyGlueEr
         const words = [0, 8, 16, 24].map((offset) => view.getBigUint64(offset, true));
         check(other._pg_wasm_provider_release(...words) === 3, "The core must reject a ticket from another WASM instance");
 
-        const scratch = wasm._malloc(64);
+        const scratch = wasm._malloc(96);
         check(scratch !== 0, "The boolean boundary check needs a word buffer");
 
         try {
-            const input = new DataView(wasm.HEAPU8.buffer, scratch, 32);
+            const input = new DataView(wasm.HEAPU8.buffer, scratch, 48);
             input.setBigUint64(0, 0n, true);
             input.setBigUint64(8, 0n, true);
             input.setBigUint64(16, 17n, true);
             input.setBigUint64(24, 256n, true);
-            check(wasm._pg_wasm_invoke_pg_arithmetic_call_probe_echo(address, scratch, scratch + 32) === 1, "A noncanonical boolean must fail before narrowing");
+            check(wasm._pg_wasm_invoke_pg_arithmetic_call_probe_echo(address, scratch, scratch + 48) === 1, "A noncanonical boolean must fail before narrowing");
+            input.setBigUint64(24, 1n, true);
+            input.setBigUint64(32, 1n << 32n, true);
+            input.setBigUint64(40, 0n, true);
+            check(wasm._pg_wasm_invoke_pg_arithmetic_call_probe_echo(address, scratch, scratch + 48) === 1, "A float32 carrier with high bits must fail");
         } finally {
             wasm._free(scratch);
         }
     });
     nativeOwner.close();
 
-    const input = new Sample(new Integers(signedMin, unsignedMax), 17, true);
+    const input = new Sample(new Integers(signedMin, unsignedMax), 17, true, -0, Infinity);
     const echoed = native.echo(input);
     check(echoed.values.signedValue === signedMin && echoed.values.unsignedValue === unsignedMax && echoed.index === 17 && echoed.enabled === true, "The native record round trip lost precision");
+    check(Object.is(echoed.ratio, -0) && echoed.precision === Infinity, "The native call lost negative zero or infinity");
+    const rounded = native.echo(new Sample(input.values, 17, true, 1 + 2 ** -24, NaN));
+    check(rounded.ratio === 1 && Number.isNaN(rounded.precision), "The midpoint must round to even and preserve NaN");
+    const subnormal = native.echo(new Sample(input.values, 17, true, 2 ** -149, -0));
+    check(subnormal.ratio === 2 ** -149 && Object.is(subnormal.precision, -0), "Float32 subnormals and float64 signed zero must survive");
+    rejects(() => new Sample(input.values, 17, true, 2 ** 128, 0), (error) => error instanceof RangeError);
+    rejects(() => new Sample(input.values, 17, true, false, 0), (error) => error instanceof TypeError);
     check(Object.isFrozen(echoed) && Object.isFrozen(echoed.values), "Returned records must be immutable");
     check(native.select(unsignedMax) === signedMax, "The scalar round trip lost the unsigned high bit");
     rejects(() => native.select(1), (error) => error instanceof TypeError);
     rejects(() => native.select(1n << 64n), (error) => error instanceof RangeError);
     rejects(() => native.echo({ values: input.values, index: 17 }), (error) => error instanceof TypeError);
-    rejects(() => native.echo(new Sample(input.values, -1, false)), hasStatus(13));
-    rejects(() => new Sample(input.values, 17, 1), (error) => error instanceof TypeError);
+    rejects(() => native.echo(new Sample(input.values, -1, false, 0, 0)), hasStatus(13));
+    rejects(() => new Sample(input.values, 17, 1, 0, 0), (error) => error instanceof TypeError);
     native.reset();
     native.close();
     rejects(() => native.reset(), hasStatus(4));
@@ -94,7 +105,8 @@ export async function verifyInterop(createModule, { Integers, Sample, PolyGlueEr
             check(value.values.signedValue === signedMin && value.values.unsignedValue === unsignedMax, "The host provider lost exact values");
             const memory = wasm.HEAPU8.buffer;
             check(wasm._pg_fixture_grow() === 1 && wasm.HEAPU8.buffer !== memory, "The provider must grow linear memory during the call");
-            return new Sample(new Integers(signedMax, value.values.unsignedValue), value.index, !value.enabled);
+            check(Object.is(value.ratio, -0) && value.precision === Infinity, "The host provider lost floating-point classification");
+            return new Sample(new Integers(signedMax, value.values.unsignedValue), value.index, !value.enabled, 2 ** -149, NaN);
         },
         select(value) {
             check(value === highBit, "The host provider lost the high bit");

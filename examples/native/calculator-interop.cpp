@@ -1,6 +1,8 @@
 #include "calculator-interop.h"
 
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <stdexcept>
@@ -17,7 +19,10 @@ class NativeCalculator final : public Calculator {
             throw std::domain_error("Negative operands are rejected");
         }
 
-        return {static_cast<std::int64_t>(input.leftValue) + input.rightValue, input.rightValue >= 0};
+        const bool nonnegative = input.rightValue >= 0;
+        const float ratio = nonnegative ? -0.0f : std::numeric_limits<float>::infinity();
+        const double precision = nonnegative ? std::numeric_limits<double>::denorm_min() : std::numeric_limits<double>::quiet_NaN();
+        return {static_cast<std::int64_t>(input.leftValue) + input.rightValue, nonnegative, ratio, precision};
     }
 
     void reset() override {}
@@ -41,7 +46,9 @@ pg_status verify_calculator(pg_token owner) {
         const auto calculator = calculator::Calculator::connect(owner);
         const auto response = calculator->sum({INT32_MAX, 23});
 
-        if (response.value != INT64_C(2147483670) || !response.nonnegativeRight || calculator->sum({10, -1}).nonnegativeRight) {
+        const auto special = calculator->sum({10, -1});
+
+        if (response.value != INT64_C(2147483670) || !response.nonnegativeRight || !std::signbit(response.ratio) || response.precision != std::numeric_limits<double>::denorm_min() || special.nonnegativeRight || !std::isinf(special.ratio) || !std::isnan(special.precision)) {
             return PG_INTERNAL_ERROR;
         }
 

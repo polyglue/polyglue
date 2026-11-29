@@ -1,15 +1,17 @@
-{% from "word-codecs.cpp.jinja" import check_booleans %}
+{% from "word-codecs.cpp.jinja" import check_words %}
 #include "polyglue-native.h"
+
+#include <polyglue/float-word.hpp>
 
 #include <polyglue/jni-provider.hpp>
 
 namespace pg_jni = polyglue::jni;
 
 {% macro read_value(type, words, offset) -%}
-{% if type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}){% else %}pg_jni::decode<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
+{% if type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}){% elif type.float_width %}polyglue::decode_float<{{ type.c_name }}>(pg_jni::decode<std::uint64_t>({{ words }}[{{ offset }}])){% else %}pg_jni::decode<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
 {%- endmacro %}
 {% macro write_value(type, value, words, offset) -%}
-{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% else %}{{ words }}[{{ offset }}] = pg_jni::encode({{ value }}){% endif %}
+{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% elif type.float_width %}{{ words }}[{{ offset }}] = pg_jni::encode(polyglue::encode_float({{ value }})){% else %}{{ words }}[{{ offset }}] = pg_jni::encode({{ value }}){% endif %}
 {%- endmacro %}
 namespace {
 
@@ -39,7 +41,7 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
 {% if operation.result.c_name != "void" %}
 
     if (status == PG_OK) {
-{{ check_booleans("output", profile.layout.boolean_offsets(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}        *result = {{ read_value(operation.result, "output.data()" if operation.result.record else "output", 0) }};
+{{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}        *result = {{ read_value(operation.result, "output.data()" if operation.result.record else "output", 0) }};
     }
 {% endif %}
 
@@ -58,7 +60,7 @@ pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArr
     {{ operation.result.c_name }} native_result{};
 {% endif %}
 
-{{ check_booleans("input", profile.layout.field_booleans(operation.arguments), "PG_INVALID_ARGUMENT") }}    const auto status = {{ operation.function }}(owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input.data()" if arg.type.record else "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &native_result{% endif %});
+{{ check_words("input", profile.layout.field_checks(operation.arguments), "PG_INVALID_ARGUMENT") }}    const auto status = {{ operation.function }}(owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input.data()" if arg.type.record else "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &native_result{% endif %});
 
     if (status != PG_OK) {
         return status;

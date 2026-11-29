@@ -8,7 +8,10 @@ internal class KotlinCalculator(private val registrationThread: Thread) : Calcul
     override fun sum(input: Operands): Answer {
         check(Thread.currentThread() !== registrationThread)
         require(input.leftValue >= 0)
-        return Answer(input.leftValue.toLong() + input.rightValue, input.rightValue >= 0)
+        val nonnegative = input.rightValue >= 0
+        val ratio = if (nonnegative) -0.0f else Float.POSITIVE_INFINITY
+        val precision = if (nonnegative) Double.MIN_VALUE else Double.NaN
+        return Answer(input.leftValue.toLong() + input.rightValue, nonnegative, ratio, precision)
     }
 
     override fun reset() {

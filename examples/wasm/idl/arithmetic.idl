@@ -9,6 +9,8 @@ record Sample {
     values: Integers;
     index: int16;
     enabled: bool;
+    ratio: float32;
+    precision: float64;
 }
 
 interface Probe {

@@ -11,7 +11,8 @@ final class SwiftCalculator: Calculator, Sendable {
             throw PolyGlueRuntimeError(status: PG_PROVIDER_FAILED)
         }
 
-        return Answer(value: Int64(input.leftValue) + Int64(input.rightValue), nonnegativeRight: input.rightValue >= 0)
+        let nonnegative = input.rightValue >= 0
+        return Answer(value: Int64(input.leftValue) + Int64(input.rightValue), nonnegativeRight: nonnegative, ratio: nonnegative ? -0.0 : .infinity, precision: nonnegative ? .leastNonzeroMagnitude : .nan)
     }
 
     func reset() {

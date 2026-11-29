@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 
 #include "polyglue-native.h"
@@ -52,8 +53,17 @@ static pg_status PG_CALL apply(void* cookie, pg_token completion, pg_token execu
     return PG_OK;
 }
 
+static pg_status PG_CALL widen(void* cookie, pg_token completion, pg_token execution, float value) {
+    (void)cookie;
+    CHECK(pg_async_example_async_toggle_widen_complete(completion, value) == PG_OK);
+    CHECK(pg_async_execution_end(execution) == PG_OK);
+    CHECK(pg_async_execution_release(execution) == PG_OK);
+    CHECK(pg_async_completion_release(completion) == PG_OK);
+    return PG_OK;
+}
+
 int main(void) {
-    const pg_async_example_interface_toggle_table table = {{PG_ABI_VERSION, sizeof(table)}, accepts, inspect, apply};
+    const pg_async_example_interface_toggle_table table = {{PG_ABI_VERSION, sizeof(table)}, accepts, inspect, apply, widen};
     Fixture fixture = {0};
     pg_token context = {0};
     pg_token owner = {0};
@@ -86,6 +96,11 @@ int main(void) {
     fixture.raw_result = 0;
     CHECK(pg_async_example_call_toggle_apply(context, owner, 0, &operation) == PG_OK);
     CHECK(pg_async_example_async_toggle_apply_take(operation, &value) == PG_OK && value == 0);
+    CHECK(pg_async_operation_release(operation) == PG_OK);
+    operation = (pg_token){0};
+    double wide = 1.0;
+    CHECK(pg_async_example_call_toggle_widen(context, owner, -0.0f, &operation) == PG_OK);
+    CHECK(pg_async_example_async_toggle_widen_take(operation, &wide) == PG_OK && wide == 0.0 && signbit(wide));
     CHECK(pg_async_operation_release(operation) == PG_OK);
     CHECK(pg_provider_release(owner) == PG_OK);
     CHECK(pg_context_close(context) == PG_OK);

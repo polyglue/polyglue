@@ -1,6 +1,6 @@
 # Generate Objective-C bindings
 
-The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous boolean, integer and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md). The Clang module uses the normalized IDL module name. Swift imports the public types and operations without the Objective-C symbol prefix.
+The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous boolean, integer, floating-point and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md). The Clang module uses the normalized IDL module name. Swift imports the public types and operations without the Objective-C symbol prefix.
 
 ```bash
 uv sync --locked

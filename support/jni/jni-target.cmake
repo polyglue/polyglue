@@ -2,7 +2,7 @@ add_library(polyglue-jni OBJECT "${CMAKE_CURRENT_LIST_DIR}/owner.cpp")
 add_library(PolyGlue::jni ALIAS polyglue-jni)
 target_include_directories(polyglue-jni PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include")
 target_compile_features(polyglue-jni PUBLIC cxx_std_20)
-target_link_libraries(polyglue-jni PUBLIC PolyGlue::runtime)
+target_link_libraries(polyglue-jni PUBLIC PolyGlue::cpp)
 set_target_properties(polyglue-jni PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 
 if(NOT ANDROID)

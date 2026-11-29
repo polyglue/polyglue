@@ -24,4 +24,5 @@ interface Toggle {
     accepts(count: int32, enabled: bool): bool;
     inspect(reading: SwitchReading): SwitchReading;
     async apply(enabled: bool): bool;
+    async widen(value: float32): float64;
 }

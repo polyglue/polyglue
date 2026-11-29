@@ -1,8 +1,8 @@
 {% macro read_value(type, words, offset) -%}
-{% if type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}){% else %}static_cast<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
+{% if type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}){% elif type.float_width %}polyglue::decode_float<{{ type.c_name }}>({{ words }}[{{ offset }}]){% else %}static_cast<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
 {%- endmacro %}
 {% macro write_value(type, value, words, offset) -%}
-{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% else %}{{ words }}[{{ offset }}] = static_cast<std::uint64_t>({{ value }}){% endif %}
+{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% elif type.float_width %}{{ words }}[{{ offset }}] = polyglue::encode_float({{ value }}){% else %}{{ words }}[{{ offset }}] = static_cast<std::uint64_t>({{ value }}){% endif %}
 {%- endmacro %}
 {% macro record_codecs(plan, profile) %}
 {% for record in plan.records %}
@@ -18,10 +18,10 @@
 
 {% endfor %}
 {% endmacro %}
-{% macro check_booleans(words, offsets, failure) %}
-{% if offsets %}
+{% macro check_words(words, checks, failure) %}
+{% if checks %}
 
-    if ({% for offset in offsets %}({{ words }}[{{ offset }}] != 0 && {{ words }}[{{ offset }}] != 1){% if not loop.last %} || {% endif %}{% endfor %}) {
+    if ({% for offset, maximum in checks %}static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ maximum }}ULL{% if not loop.last %} || {% endif %}{% endfor %}) {
         return {{ failure }};
     }
 {% endif %}

@@ -1,4 +1,6 @@
+#include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <memory>
 
 #include "polyglue-native.hpp"
@@ -11,6 +13,12 @@ class ToggleProvider final : public async_example::Toggle::Provider {
 
     void apply(bool enabled, polyglue::Completion<bool> completion) override {
         if (completion.complete(!enabled) != PG_OK) {
+            std::abort();
+        }
+    }
+
+    void widen(float value, polyglue::Completion<double> completion) override {
+        if (completion.complete(static_cast<double>(value)) != PG_OK) {
             std::abort();
         }
     }
@@ -30,6 +38,13 @@ int main() {
     const auto reading = client->inspect({{true, 255}});
 
     if (!client->accepts(55, true) || client->accepts(55, false) || !reading.state.enabled || reading.state.level != 255 || client->apply(true).get() || !client->apply(false).get()) {
+        return 1;
+    }
+
+    const auto subnormal = std::numeric_limits<float>::denorm_min();
+    const auto zero = client->widen(-0.0f).get();
+
+    if (zero != 0.0 || !std::signbit(zero) || client->widen(subnormal).get() != subnormal) {
         return 1;
     }
 

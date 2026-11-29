@@ -105,6 +105,17 @@ def test_boolean_positions_use_native_target_types(tmp_path, declarations):
         assert any(spelling in source for source in sources)
 
 
+def test_floating_types_are_lowered_in_all_existing_profiles(tmp_path):
+    source = "module demo; record Measurement { ratio: float32; precision: float64; } interface Store { recordValue(input: Measurement): Measurement; scalar(narrow: float32): float64; }"
+    compiler = Compiler.from_file(project(tmp_path, source))
+
+    for target in ("c", "cpp", "dart", "kotlin", "objc", "swift", "wasm"):
+        bundle = tmp_path / target
+        compiler.generate(target, bundle)
+        header = (bundle / "polyglue-native.h").read_text(encoding="utf-8")
+        assert "float ratio;" in header and "double precision;" in header
+
+
 def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, capsys):
     config = project(tmp_path)
     destination = tmp_path / "generated"

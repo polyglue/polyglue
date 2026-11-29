@@ -1,3 +1,6 @@
+#include <float.h>
+#include <math.h>
+
 #import "objc-calculator.h"
 
 @implementation ObjcCalculator {
@@ -20,7 +23,8 @@
         [NSException raise:NSInvalidArgumentException format:@"Invalid calculator call"];
     }
 
-    return [[PGCalculatorAnswer alloc] initWithValue:(int64_t)input.leftValue + input.rightValue nonnegativeRight:input.rightValue >= 0];
+    const BOOL nonnegative = input.rightValue >= 0;
+    return [[PGCalculatorAnswer alloc] initWithValue:(int64_t)input.leftValue + input.rightValue nonnegativeRight:nonnegative ratio:nonnegative ? -0.0f : INFINITY precision:nonnegative ? DBL_TRUE_MIN : NAN];
 }
 
 - (BOOL)resetWithError:(NSError **)error {

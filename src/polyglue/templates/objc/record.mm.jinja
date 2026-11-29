@@ -1,5 +1,6 @@
 {% from "objc/record-method.jinja" import initializer %}
 #import "records-private.h"
+#include <polyglue/float-word.hpp>
 
 @implementation {{ profile.prefix }}{{ record.type.cpp_name }}
 {{ initializer(record, profile) }} {
@@ -35,13 +36,13 @@
     }
 
     {{ profile.type(record.type) }}other = object;
-    return {% for field in record.fields %}{% if field.type.record %}[_{{ field.cpp_name }} isEqual:other.{{ field.cpp_name }}]{% else %}_{{ field.cpp_name }} == other.{{ field.cpp_name }}{% endif %}{% if not loop.last %} && {% endif %}{% endfor %};
+    return {% for field in record.fields %}{% if field.type.record %}[_{{ field.cpp_name }} isEqual:other.{{ field.cpp_name }}]{% elif field.type.float_width %}polyglue::comparable_float(_{{ field.cpp_name }}) == polyglue::comparable_float(other.{{ field.cpp_name }}){% else %}_{{ field.cpp_name }} == other.{{ field.cpp_name }}{% endif %}{% if not loop.last %} && {% endif %}{% endfor %};
 }
 
 - (NSUInteger)hash {
     NSUInteger value = 0;
 {% for field in record.fields %}
-    value = value * 31 + {% if field.type.record %}_{{ field.cpp_name }}.hash{% else %}static_cast<NSUInteger>(_{{ field.cpp_name }}){% endif %};
+    value = value * 31 + {% if field.type.record %}_{{ field.cpp_name }}.hash{% elif field.type.float_width %}static_cast<NSUInteger>(polyglue::comparable_float(_{{ field.cpp_name }})){% else %}static_cast<NSUInteger>(_{{ field.cpp_name }}){% endif %};
 {% endfor %}
     return value;
 }

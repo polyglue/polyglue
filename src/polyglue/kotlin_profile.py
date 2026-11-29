@@ -7,7 +7,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
-_INTEGER_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))}
+_SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))} | {"float": "kotlin.Float", "double": "kotlin.Double"}
 _RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueContext", "PolyGlueProvider", "PolyGlueRuntimeError"}
 _OBJECT_MEMBERS = {"clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
 _MAX_JVM_PARAMETER_SLOTS = 240
@@ -55,7 +55,7 @@ class KotlinProfile:
 
     @staticmethod
     def validate_parameters(fields: tuple[NativeField, ...], span: SourceSpan) -> None:
-        slots = len(fields) + sum(field.type.c_name in {"int64_t", "uint64_t"} for field in fields)
+        slots = len(fields) + sum(field.type.c_name in {"int64_t", "uint64_t", "double"} for field in fields)
 
         if slots > _MAX_JVM_PARAMETER_SLOTS:
             raise SemanticError("KOTLIN_PARAMETER_LIMIT", f"Kotlin declarations may use at most {_MAX_JVM_PARAMETER_SLOTS} JVM parameter slots", span)
@@ -75,11 +75,15 @@ class KotlinProfile:
         if native_type.record:
             return native_type.cpp_name
 
-        return _INTEGER_TYPES[native_type.c_name]
+        return _SCALAR_TYPES[native_type.c_name]
 
     def decode(self, native_type: NativeType, words: str, offset: str | int) -> str:
         if native_type.boolean:
             return f"polyglue.support.decodeBoolean({words}[{offset}])"
+
+        if native_type.float_width:
+            word = f"{words}[{offset}]"
+            return f"kotlin.Float.fromBits({word}.toInt())" if native_type.float_width == 32 else f"kotlin.Double.fromBits({word})"
 
         if native_type.record:
             return f"_pgRead{native_type.cpp_name}({words}, {offset})"
@@ -90,6 +94,10 @@ class KotlinProfile:
     def encode(native_type: NativeType, value: str, words: str, offset: str | int) -> str:
         if native_type.boolean:
             return f"{words}[{offset}] = if ({value}) 1L else 0L"
+
+        if native_type.float_width:
+            bits = f"{value}.toRawBits()"
+            return f"{words}[{offset}] = {bits}.toUInt().toLong()" if native_type.float_width == 32 else f"{words}[{offset}] = {bits}"
 
         if native_type.record:
             return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset})"

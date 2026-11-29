@@ -1,6 +1,6 @@
 # Generate Dart Native bindings
 
-The Dart target emits a source package and a C++ FFI adapter for synchronous boolean, integer and record contracts. It uses the same [native runtime](native-support.md) as C and C++. Dart models use `BigInt` for both signed and unsigned 64-bit integers and retain exact values in nested records.
+The Dart target emits a source package and a C++ FFI adapter for synchronous boolean, integer, floating-point and record contracts. It uses the same [native runtime](native-support.md) as C and C++. Dart models use `BigInt` for both signed and unsigned 64-bit integers and retain exact values in nested records. Floating-point fields use `double`. Conversion to float32 rounds to nearest with ties to even and rejects finite overflow.
 
 The example uses Dart 3.14.1 and CMake. The command below uses the macOS library name. On Linux use `libarithmetic-dart.so`. With the Visual Studio generator use `Release/arithmetic-dart.dll` inside the native build directory.
 

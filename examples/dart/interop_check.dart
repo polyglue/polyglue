@@ -70,11 +70,28 @@ Future<void> main(List<String> args) async {
   final signedMin = -highBit;
   final signedMax = highBit - BigInt.one;
   final unsignedMax = (BigInt.one << 64) - BigInt.one;
-  final input = Sample(Integers(signedMin, unsignedMax), 17, true);
+  final input = Sample(Integers(signedMin, unsignedMax), 17, true, -0.0, double.infinity);
   final escaped = bindings.connectProbe(owner, (proxy) {
     check(proxy.echo(input) == input, 'The native return must preserve the nested record');
     check(proxy.select(unsignedMax) == signedMax, 'The native return must preserve the high bit');
-    rejects(13, () => proxy.echo(Sample(input.values, -1, false)));
+    final echoed = proxy.echo(input);
+    check(echoed.ratio == 0.0 && echoed.ratio.isNegative, 'The native return must preserve negative zero');
+    final subnormal = proxy.echo(Sample(input.values, 17, false, 1.401298464324817e-45, -0.0));
+    check(subnormal.ratio == 1.401298464324817e-45 && subnormal.precision == 0.0 && subnormal.precision.isNegative, 'The bridge preserves float32 subnormals and float64 signed zero');
+    final rounded = proxy.echo(Sample(input.values, 17, false, 1.0000000596046448, double.nan));
+    check(rounded.ratio == 1.0 && rounded.precision.isNaN, 'The float32 midpoint rounds to even and NaN survives');
+    final expected = Sample(input.values, 17, false, 1.0, double.nan);
+    check(rounded == expected && rounded.hashCode == expected.hashCode, 'Records compare and hash NaNs canonically');
+    check(input != Sample(input.values, 17, true, 0.0, double.infinity), 'Record equality distinguishes signed zero');
+
+    try {
+      Sample(input.values, 17, true, 4e38, 0);
+      throw StateError('Finite float32 overflow must fail');
+    } on RangeError {
+      // The finite input cannot be represented as float32.
+    }
+
+    rejects(13, () => proxy.echo(Sample(input.values, -1, false, 0, 0)));
     proxy.reset();
     return proxy;
   });

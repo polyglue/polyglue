@@ -4,7 +4,7 @@ import 'dart:ffi';
 import '{{ name }}.dart';
 {% endfor %}
 {% if record.fields | rejectattr("type.record") | list %}
-import 'support/integer_values.dart';
+import 'support/scalar_values.dart';
 {% endif %}
 
 final class {{ record.type.cpp_name }} {
@@ -15,10 +15,10 @@ final class {{ record.type.cpp_name }} {
 {% endfor %}
 
     @override
-    bool operator ==(Object other) => other is {{ record.type.cpp_name }}{% for field in record.fields %} && {{ field.cpp_name }} == other.{{ field.cpp_name }}{% endfor %};
+    bool operator ==(Object other) => other is {{ record.type.cpp_name }}{% for field in record.fields %} && {% if field.type.float_width %}sameFloat({{ field.cpp_name }}, other.{{ field.cpp_name }}){% else %}{{ field.cpp_name }} == other.{{ field.cpp_name }}{% endif %}{% endfor %};
 
     @override
-    int get hashCode => Object.hashAll([{% for field in record.fields %}{{ field.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}]);
+    int get hashCode => Object.hashAll([{% for field in record.fields %}{% if field.type.float_width %}floatHash({{ field.cpp_name }}){% else %}{{ field.cpp_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}]);
 }
 
 {{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset) {

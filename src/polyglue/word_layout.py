@@ -10,11 +10,11 @@ _MAX_WORDS = 256
 class WordLayout:
     def __init__(self, plan: NativePlan, span: SourceSpan, target: str) -> None:
         self.records = {}
-        self.record_booleans: dict[str, tuple[int, ...]] = {}
+        self.record_checks: dict[str, tuple[tuple[int, int], ...]] = {}
 
         for record in plan.records:
             self.records[record.type.c_name] = self.checked_width(record.fields, span, target)
-            self.record_booleans[record.type.c_name] = self.field_booleans(record.fields)
+            self.record_checks[record.type.c_name] = self.field_checks(record.fields)
 
         for interface in plan.interfaces:
             for operation in interface.operations:
@@ -39,14 +39,17 @@ class WordLayout:
     def field_width(self, fields: tuple[NativeField, ...]) -> int:
         return sum(self.width(field.type) for field in fields)
 
-    def boolean_offsets(self, native_type: NativeType) -> tuple[int, ...]:
+    def checks(self, native_type: NativeType) -> tuple[tuple[int, int], ...]:
         if native_type.boolean:
-            return (0,)
+            return ((0, 1),)
 
-        return self.record_booleans.get(native_type.c_name, ())
+        if native_type.float_width == 32:
+            return ((0, (1 << 32) - 1),)
 
-    def field_booleans(self, fields: tuple[NativeField, ...]) -> tuple[int, ...]:
-        return tuple(offset + leaf for field, offset in self.fields(fields) for leaf in self.boolean_offsets(field.type))
+        return self.record_checks.get(native_type.c_name, ())
+
+    def field_checks(self, fields: tuple[NativeField, ...]) -> tuple[tuple[int, int], ...]:
+        return tuple((offset + leaf, maximum) for field, offset in self.fields(fields) for leaf, maximum in self.checks(field.type))
 
     def checked_width(self, fields: tuple[NativeField, ...], span: SourceSpan, target: str) -> int:
         width = self.field_width(fields)

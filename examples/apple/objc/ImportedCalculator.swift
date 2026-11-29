@@ -12,7 +12,8 @@ final class ImportedCalculator: NSObject, Calculator {
             throw NSError(domain: PGObjcErrorDomain, code: Int(PG_PROVIDER_FAILED))
         }
 
-        return Answer(value: Int64(input.leftValue) + Int64(input.rightValue), nonnegativeRight: input.rightValue >= 0)
+        let nonnegative = input.rightValue >= 0
+        return Answer(value: Int64(input.leftValue) + Int64(input.rightValue), nonnegativeRight: nonnegative, ratio: nonnegative ? -0.0 : .infinity, precision: nonnegative ? .leastNonzeroMagnitude : .nan)
     }
 
     func reset() throws {

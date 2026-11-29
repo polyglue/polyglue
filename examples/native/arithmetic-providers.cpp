@@ -1,5 +1,8 @@
 #include "arithmetic-providers.h"
 
+#include <cmath>
+#include <limits>
+
 namespace {
 
 pg_status PG_CALL echo(void*, pg_arithmetic_value_sample input, pg_arithmetic_value_sample* output) {
@@ -31,7 +34,7 @@ pg_status bind_arithmetic_provider(pg_token context, pg_token* owner) {
 }
 
 pg_status verify_arithmetic_provider(pg_token owner) {
-    const pg_arithmetic_value_sample sample{{INT64_MIN, UINT64_MAX}, -17, 1};
+    const pg_arithmetic_value_sample sample{{INT64_MIN, UINT64_MAX}, -17, 1, -0.0f, std::numeric_limits<double>::infinity()};
     pg_arithmetic_value_sample result{};
     const auto echoed = pg_arithmetic_call_probe_echo(owner, sample, &result);
 
@@ -39,7 +42,7 @@ pg_status verify_arithmetic_provider(pg_token owner) {
         return echoed;
     }
 
-    if (result.values.signed_value != INT64_MAX || result.values.unsigned_value != UINT64_MAX || result.index != -17 || result.enabled != 0) {
+    if (result.values.signed_value != INT64_MAX || result.values.unsigned_value != UINT64_MAX || result.index != -17 || result.enabled != 0 || result.ratio != std::numeric_limits<float>::denorm_min() || !std::isnan(result.precision)) {
         return PG_INTERNAL_ERROR;
     }
 

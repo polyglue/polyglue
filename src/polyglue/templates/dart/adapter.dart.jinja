@@ -6,7 +6,7 @@ import '{{ name }}.dart';
 import '{{ interface.c_name }}.dart';
 import 'support/dart_bridge.dart';
 {% if profile.operation_types(interface) | rejectattr("record") | rejectattr("c_name", "equalto", "void") | list %}
-import 'support/integer_values.dart';
+import 'support/scalar_values.dart';
 {% endif %}
 import 'support/polyglue_error.dart';
 
