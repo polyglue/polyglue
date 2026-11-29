@@ -138,3 +138,14 @@ auto later = store->later("x", {std::string("a\0b", 3), ""}).get();
 ```
 
 C inputs use a generated descriptor containing an array of `pg_bytes_view` and its element count. The adapter captures the descriptors and their payloads before dispatch. Read an owning result with `pg_list_read` and release it with `pg_value_clear` or the enclosing value's generated cleanup function. [List IDL](../examples/native-lists/lists.idl) · [C fixture](../examples/native-lists/list-fixture.c) · [C++ fixture](../examples/native-lists/list-cpp.cpp)
+
+## Scalar lists
+
+C++ uses `std::vector<T>` for lists of booleans and fixed-width numbers. A boolean list uses `std::vector<bool>`. The adapter copies each boolean to a checked byte before passing the list to C. Scalar lists support optional values and C++ record defaults.
+
+```cpp
+auto choices = store->bits({true, false, true}).get();
+auto scalars = store->scalars(lists::Scalars{});
+```
+
+C uses a generated descriptor with a typed pointer and count. Read a scalar list ticket with `pg_array_read` and the matching `PG_LIST_*` kind. A scalar list and an array of the same element type carry distinct kinds. [List IDL](../examples/native-lists/lists.idl) · [Interop fixture](../examples/native-lists/list-cpp.cpp)

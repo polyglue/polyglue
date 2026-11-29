@@ -35,6 +35,7 @@ _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
 _VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
+_SCALAR_SEQUENCES = {(kind,) for kind in _ARRAY_KINDS}
 
 
 def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str) -> NativePlan:
@@ -76,7 +77,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
             if span in analysis.scalar_values or (collection is not None and collection.kind == "array"):
                 continue
 
-            if collection is not None and collection.kind == "list" and declaration.body.type.arguments[0].name in _VALUE_TYPES:
+            if collection is not None and collection.kind == "list" and declaration.body.type.arguments[0].name in (_VALUE_TYPES.keys() | _SCALAR_SEQUENCES):
                 continue
 
         if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody, EnumBody)):
@@ -173,8 +174,8 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
                 candidates = (operation.result, *operation.result.result_arguments, *(arg.type for arg in operation.arguments))
                 _collect_layouts(layouts, arrays, lists, candidates)
 
-    if lists and target not in {"c", "cpp"}:
-        raise _unsupported("Lists of text and bytes currently require the C or C++ target", source_span)
+    if (lists or any(sequence.identity[0] == "list" for sequence in arrays.values())) and target not in {"c", "cpp"}:
+        raise _unsupported("Lists currently require the C or C++ target", source_span)
 
     return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()))
 
@@ -312,11 +313,15 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
             c_name = f"{prefix}_optional_{payload_name}"
             return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload, captures_list=payload.captures_list)
 
-        if node.name == ("array",):
+        sequence = node.name[0]
+
+        if sequence in {"array", "list"} and node.arguments[0].name in _SCALAR_SEQUENCES:
             element = _lower_type(node.arguments[0], scope, types, prefix)
             name = element.identity[0]
-            cpp_name = "::polyglue::BoolArray" if element.boolean else f"::std::vector<{element.cpp_name}>"
-            return NativeType(("array", name), f"{prefix}_array_{name}", cpp_name, value_kind=f"PG_SCALAR_{_ARRAY_KINDS[name]}", owned_name="pg_token", array_element=element)
+            scalar_list = sequence == "list"
+            cpp_name = "::polyglue::BoolArray" if element.boolean and not scalar_list else f"::std::vector<{element.cpp_name}>"
+            kind = f"PG_{'LIST' if scalar_list else 'SCALAR'}_{_ARRAY_KINDS[name]}"
+            return NativeType((sequence, name), f"{prefix}_{sequence}_{name}", cpp_name, value_kind=kind, owned_name="pg_token", array_element=element, captures_list=scalar_list and element.boolean)
 
         if node.name == ("list",) and node.arguments[0].name in _VALUE_TYPES:
             element = _VALUE_TYPES[node.arguments[0].name]

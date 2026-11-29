@@ -54,8 +54,22 @@ static void PG_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
+static pg_status PG_CALL scalars(void* cookie, pg_lists_value_scalars input, polyglue_submit_pg_lists_call_store_scalars submit, void* output) {
+    (void)cookie;
+    return submit(output, input);
+}
+
+static pg_status PG_CALL bits(void* cookie, pg_token completion, pg_token execution, pg_lists_list_bool input) {
+    (void)cookie;
+    CHECK(pg_lists_async_store_bits_complete(completion, input) == PG_OK);
+    CHECK(pg_async_execution_end(execution) == PG_OK);
+    CHECK(pg_async_execution_release(execution) == PG_OK);
+    CHECK(pg_async_completion_release(completion) == PG_OK);
+    return PG_OK;
+}
+
 pg_status bind_c_list_store(pg_token context, pg_token* owner) {
-    static const pg_lists_interface_store_table table = {{PG_ABI_VERSION, sizeof(table)}, echo, names, check, later};
+    static const pg_lists_interface_store_table table = {{PG_ABI_VERSION, sizeof(table)}, echo, names, check, later, scalars, bits};
     return pg_lists_interface_store_bind(context, &table, NULL, destroy, owner);
 }
 
@@ -108,4 +122,27 @@ void check_c_list_capture(pg_token context, pg_token owner) {
     CHECK(pg_async_operation_release(operation) == PG_OK);
     CHECK(pg_list_read(result, PG_LIST_UTF8, check_items, NULL) == PG_OK);
     pg_value_clear(&result);
+}
+
+static pg_status PG_CALL check_bits(void* cookie, pg_array_view view) {
+    (void)cookie;
+    const uint8_t* values = view.data;
+    CHECK(view.count == 3 && values[0] == 1 && values[1] == 0 && values[2] == 1);
+    return PG_OK;
+}
+
+void check_c_scalar_lists(pg_token context, pg_token owner) {
+    uint8_t values[] = {1, 0, 1};
+    pg_token operation = {0};
+    CHECK(pg_lists_call_store_bits(context, owner, (pg_lists_list_bool){values, 3}, &operation) == PG_OK);
+    values[0] = 2;
+    pg_token output = {0};
+    CHECK(pg_lists_async_store_bits_take(operation, &output) == PG_OK);
+    CHECK(pg_async_operation_release(operation) == PG_OK);
+    CHECK(pg_array_read(output, PG_LIST_BOOL, check_bits, NULL) == PG_OK);
+    CHECK(pg_array_read(output, PG_SCALAR_BOOL, check_bits, NULL) == PG_INVALID_DESCRIPTOR);
+    pg_value_clear(&output);
+    operation = (pg_token){0};
+    CHECK(pg_lists_call_store_bits(context, owner, (pg_lists_list_bool){values, 3}, &operation) == PG_INVALID_ARGUMENT);
+    CHECK(pg_value_is_empty(operation));
 }

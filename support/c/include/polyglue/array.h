@@ -19,6 +19,18 @@ extern "C" {
 #define PG_SCALAR_F32 12u
 #define PG_SCALAR_F64 13u
 
+#define PG_LIST_BOOL 16u
+#define PG_LIST_I8 17u
+#define PG_LIST_U8 18u
+#define PG_LIST_I16 19u
+#define PG_LIST_U16 20u
+#define PG_LIST_I32 21u
+#define PG_LIST_U32 22u
+#define PG_LIST_I64 23u
+#define PG_LIST_U64 24u
+#define PG_LIST_F32 25u
+#define PG_LIST_F64 26u
+
 typedef uint32_t pg_scalar_kind;
 
 typedef struct pg_array_view {

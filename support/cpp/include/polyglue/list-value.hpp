@@ -23,10 +23,7 @@ class ListValue {
             return {};
         }
 
-        if (values.size() > PG_DEFAULT_MAX_VALUE_BYTES / sizeof(pg_bytes_view) || values.size() > (PG_DEFAULT_MAX_CONVERSION_BYTES - bytes_) / sizeof(pg_bytes_view)) {
-            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
-        }
-
+        reserve(values.size(), sizeof(pg_bytes_view));
         auto& descriptors = buffers_.emplace_back();
         descriptors.reserve(values.size());
 
@@ -34,8 +31,23 @@ class ListValue {
             descriptors.push_back(Value::view(element));
         }
 
-        bytes_ += values.size() * sizeof(pg_bytes_view);
         return {descriptors.data(), descriptors.size()};
+    }
+
+    pg_array_view view(const std::vector<bool>& values) {
+        if (values.empty()) {
+            return {};
+        }
+
+        reserve(values.size(), 1);
+        auto& bytes = boolean_buffers_.emplace_back();
+        bytes.reserve(values.size());
+
+        for (const bool element : values) {
+            bytes.push_back(element ? 1 : 0);
+        }
+
+        return {bytes.data(), bytes.size()};
     }
 
     template <typename Element>
@@ -93,6 +105,14 @@ class ListValue {
     }
 
    private:
+    void reserve(std::size_t count, std::size_t width) {
+        if (count > PG_DEFAULT_MAX_VALUE_BYTES / width || count > (PG_DEFAULT_MAX_CONVERSION_BYTES - bytes_) / width) {
+            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+        }
+
+        bytes_ += count * width;
+    }
+
     template <typename Element>
     static constexpr bool supported = std::is_same_v<Element, std::string> || std::is_same_v<Element, std::vector<std::uint8_t>>;
 
@@ -112,6 +132,7 @@ class ListValue {
     }
 
     std::vector<std::vector<pg_bytes_view>> buffers_;
+    std::vector<std::vector<std::uint8_t>> boolean_buffers_;
     std::uint64_t bytes_{};
 };
 

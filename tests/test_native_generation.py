@@ -181,12 +181,12 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
     [
         ("", "NATIVE_EMPTY"),
         ("private record Hidden { id: int32; }", "NATIVE_UNSUPPORTED"),
-        ("private const Sizes: list<int32> = [1];", "NATIVE_UNSUPPORTED"),
+        ("private const Sizes: list<list<int32>> = [[1]];", "NATIVE_UNSUPPORTED"),
         ("record Empty {}", "NATIVE_UNSUPPORTED"),
         ("record Generic<T> { id: T; }", "NATIVE_UNSUPPORTED"),
         ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
         ("@other record Value { id: int32; }", "NATIVE_UNSUPPORTED"),
-        ("record Value { items: list<int32>; }", "NATIVE_UNSUPPORTED"),
+        ("record Value { items: list<date>; }", "NATIVE_UNSUPPORTED"),
         ("interface Service { load(): Service; }", "NATIVE_UNSUPPORTED"),
         ("interface Service { static load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
         ("interface Parent { id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
@@ -387,7 +387,7 @@ interface Store {
     assert "references->copy_array<double>" in dart_bridge
 
 
-def test_lists_of_text_and_bytes_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
+def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     fixture = Path(__file__).resolve().parents[1] / "examples/native-lists/module.yaml"
     compiler = Compiler.from_file(fixture)
     compiler.generate("c", tmp_path / "c")
@@ -401,15 +401,35 @@ def test_lists_of_text_and_bytes_share_a_c_contract_and_preserve_cpp_ownership(t
     assert "pg_list_measure(PG_LIST_UTF8," in c
     assert "pg_list_capture(polyglue_private_view_pg_lists_list_string" in c
     assert "pg_list_copy(scope, PG_LIST_BYTES," in c
+    assert "pg_array_measure(PG_LIST_BOOL," in c
+    assert "pg_array_copy(scope, PG_LIST_U64," in c
+    assert "typedef struct pg_lists_list_float32" in c
+    assert "typedef struct pg_lists_array_float32" in c
     assert "virtual ::std::vector<::std::string> names(::std::vector<::std::string> input)" in cpp
     assert "::std::vector<::std::string>{::std::string" in cpp
     assert "::polyglue::ListValue::copy<::std::vector<::std::uint8_t>>" in cpp
+    assert "::polyglue::ScalarArray::copy<bool, true>" in cpp
+    assert "::std::vector<bool> choices;" in cpp
+    assert "to_native_pg_lists_optional_array_float32" in cpp
+    assert "to_native_pg_lists_optional_list_float32" in cpp
     assert "to_native((*value), listValues)" in cpp
 
-    with pytest.raises(SemanticError, match=r"Lists of text and bytes currently require the C or C\+\+ target"):
+    with pytest.raises(SemanticError, match=r"Lists currently require the C or C\+\+ target"):
         compiler.generate("swift", tmp_path / "swift")
 
     assert not (tmp_path / "swift").exists()
+
+
+def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_path):
+    source = "module demo; interface Probe { bits(input: list<bool>): list<bool>; }"
+    compiler = Compiler.from_file(project(tmp_path / "input", source))
+    output = tmp_path / "cpp"
+    compiler.generate("cpp", output)
+
+    assert "#include <polyglue/list-value.hpp>" in (output / "polyglue-native.hpp").read_text(encoding="utf-8")
+
+    with pytest.raises(SemanticError, match=r"Lists currently require the C or C\+\+ target"):
+        compiler.validate("wasm")
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])

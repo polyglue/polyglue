@@ -32,6 +32,10 @@ pg_status validate_shape(pg_bytes_view view) noexcept {
 }
 
 std::pair<std::size_t, std::size_t> scalar_layout(pg_scalar_kind kind) noexcept {
+    if (kind >= PG_LIST_BOOL && kind <= PG_LIST_F64) {
+        kind -= PG_LIST_BOOL - PG_SCALAR_BOOL;
+    }
+
     switch (kind) {
         case PG_SCALAR_BOOL:
         case PG_SCALAR_I8:
@@ -100,7 +104,7 @@ pg_status polyglue::validate_value_payload(pg_value_kind kind, pg_bytes_view vie
         return valid_utf8({view.data, static_cast<std::size_t>(view.size)}) ? PG_OK : PG_INVALID_ARGUMENT;
     }
 
-    if (kind == PG_SCALAR_BOOL && !std::all_of(view.data, view.data + view.size, [](std::uint8_t value) { return value <= 1; })) {
+    if ((kind == PG_SCALAR_BOOL || kind == PG_LIST_BOOL) && !std::all_of(view.data, view.data + view.size, [](std::uint8_t value) { return value <= 1; })) {
         return PG_INVALID_ARGUMENT;
     }
 

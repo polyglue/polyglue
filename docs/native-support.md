@@ -32,6 +32,8 @@ The candidate C11 API in `polyglue/value.h` provides independent copies of binar
 
 Generated C, C++, Dart Native, Kotlin, Objective-C, Swift and WebAssembly bindings use these functions for IDL arrays. [C and C++ bindings](native-generation.md#scalar-arrays) · [Dart bindings](dart-generation.md#scalar-arrays) · [Kotlin bindings](kotlin-generation.md#scalar-arrays) · [Objective-C bindings](objc-generation.md#scalar-arrays) · [Swift bindings](swift-generation.md#scalar-arrays) · [WebAssembly bindings](wasm-generation.md#scalar-arrays)
 
+The same functions support scalar lists with the `PG_LIST_*` scalar kinds defined in `polyglue/array.h`. These kinds share the element layouts and validation rules of the corresponding `PG_SCALAR_*` array kinds. Each owning ticket accepts only the kind that created it. [Generated scalar lists](native-generation.md#scalar-lists)
+
 ## Owned lists of text and bytes
 
 The candidate C11 API in `polyglue/list.h` copies ordered lists of strict UTF-8 text or binary data. Pass an array of `pg_bytes_view` descriptors and its element count. Keep the descriptors and their data valid until the copy returns. The list preserves empty elements and duplicates. The 64 MiB value limit includes the internal table and the payload.

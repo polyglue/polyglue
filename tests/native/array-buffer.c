@@ -1,5 +1,5 @@
 #include <math.h>
-#include <polyglue/array.h>
+#include <polyglue/array-capture.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,14 +59,24 @@ static void validate_shapes(void) {
     const uint64_t input[] = {UINT64_MAX, 0};
     const uint8_t boolean[] = {0, 1, 2};
     const pg_scalar_kind kinds[] = {PG_SCALAR_BOOL, PG_SCALAR_I8, PG_SCALAR_U8, PG_SCALAR_I16, PG_SCALAR_U16, PG_SCALAR_I32, PG_SCALAR_U32, PG_SCALAR_I64, PG_SCALAR_U64, PG_SCALAR_F32, PG_SCALAR_F64};
+    const pg_scalar_kind list_kinds[] = {PG_LIST_BOOL, PG_LIST_I8, PG_LIST_U8, PG_LIST_I16, PG_LIST_U16, PG_LIST_I32, PG_LIST_U32, PG_LIST_I64, PG_LIST_U64, PG_LIST_F32, PG_LIST_F64};
+    _Alignas(max_align_t) const uint64_t zero = 0;
 
     for (size_t index = 0; index < sizeof(kinds) / sizeof(kinds[0]); ++index) {
         CHECK(pg_array_validate(kinds[index], (pg_array_view){NULL, 0}) == PG_OK);
+        uint64_t array_size = 0;
+        uint64_t list_size = 0;
+        CHECK(pg_array_measure(kinds[index], (pg_array_view){&zero, 1}, &array_size) == PG_OK);
+        CHECK(pg_array_measure(list_kinds[index], (pg_array_view){&zero, 1}, &list_size) == PG_OK && list_size == array_size);
     }
 
     CHECK(pg_array_validate(PG_VALUE_BYTES, (pg_array_view){NULL, 0}) == PG_INVALID_ARGUMENT);
     CHECK(pg_array_validate(PG_SCALAR_BOOL, (pg_array_view){boolean, 2}) == PG_OK);
     CHECK(pg_array_validate(PG_SCALAR_BOOL, (pg_array_view){boolean, 3}) == PG_INVALID_ARGUMENT);
+    CHECK(pg_array_validate(PG_LIST_BOOL, (pg_array_view){boolean, 2}) == PG_OK);
+    CHECK(pg_array_validate(PG_LIST_BOOL, (pg_array_view){boolean, 3}) == PG_INVALID_ARGUMENT);
+    CHECK(pg_array_validate(PG_LIST_U64, (pg_array_view){input, 2}) == PG_OK);
+    CHECK(pg_array_validate(PG_LIST_U64, (pg_array_view){(const uint8_t*)input + 1, 1}) == PG_INVALID_ARGUMENT);
     CHECK(pg_array_validate(PG_SCALAR_U8, (pg_array_view){boolean, 3}) == PG_OK);
     CHECK(pg_array_validate(PG_SCALAR_U64, (pg_array_view){NULL, 1}) == PG_INVALID_ARGUMENT);
     CHECK(pg_array_validate(PG_SCALAR_U64, (pg_array_view){input, UINT64_MAX}) == PG_RESOURCE_EXHAUSTED);

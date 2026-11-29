@@ -14,8 +14,8 @@ namespace polyglue {
 
 class ScalarArray {
    public:
-    template <typename Element>
-    using Value = std::conditional_t<std::is_same_v<Element, bool>, BoolArray, std::vector<Element>>;
+    template <typename Element, bool List = false>
+    using Value = std::conditional_t<std::is_same_v<Element, bool> && !List, BoolArray, std::vector<Element>>;
 
     template <typename Element>
     static pg_array_view view(const std::vector<Element>& input) noexcept {
@@ -24,23 +24,23 @@ class ScalarArray {
 
     static pg_array_view view(const BoolArray& input) noexcept { return view(input.bytes_); }
 
-    template <typename Element>
-    static Value<Element> copy(pg_array_view source) {
-        const auto status = pg_array_validate(kind<Element>(), source);
+    template <typename Element, bool List = false>
+    static Value<Element, List> copy(pg_array_view source) {
+        const auto status = pg_array_validate(sequence_kind<Element, List>(), source);
 
         if (status != PG_OK) {
             throw RuntimeError(status);
         }
 
-        return materialize<Element>(source);
+        return materialize<Element, List>(source);
     }
 
-    template <typename Element>
-    static Value<Element> copy(pg_token owner) {
-        Value<Element> result;
+    template <typename Element, bool List = false>
+    static Value<Element, List> copy(pg_token owner) {
+        Value<Element, List> result;
         const auto reader = [](void* cookie, pg_array_view source) noexcept -> pg_status {
             try {
-                *static_cast<Value<Element>*>(cookie) = materialize<Element>(source);
+                *static_cast<Value<Element, List>*>(cookie) = materialize<Element, List>(source);
                 return PG_OK;
             } catch (const std::bad_alloc&) {
                 return PG_RESOURCE_EXHAUSTED;
@@ -48,7 +48,7 @@ class ScalarArray {
                 return PG_INVALID_DESCRIPTOR;
             }
         };
-        const auto status = pg_array_read(owner, kind<Element>(), reader, &result);
+        const auto status = pg_array_read(owner, sequence_kind<Element, List>(), reader, &result);
 
         if (status != PG_OK) {
             throw RuntimeError(status);
@@ -58,6 +58,11 @@ class ScalarArray {
     }
 
    private:
+    template <typename Element, bool List>
+    static consteval pg_scalar_kind sequence_kind() {
+        return kind<Element>() + (List ? PG_LIST_BOOL - PG_SCALAR_BOOL : 0);
+    }
+
     template <typename Element>
     static consteval pg_scalar_kind kind() {
         if constexpr (std::is_same_v<Element, bool>) {
@@ -86,17 +91,21 @@ class ScalarArray {
         }
     }
 
-    template <typename Element>
-    static Value<Element> materialize(pg_array_view source) {
+    template <typename Element, bool List>
+    static Value<Element, List> materialize(pg_array_view source) {
         if (source.count == 0) {
             return {};
         }
 
         if constexpr (std::is_same_v<Element, bool>) {
             const auto* data = static_cast<const std::uint8_t*>(source.data);
-            BoolArray value;
-            value.bytes_.assign(data, data + source.count);
-            return value;
+            if constexpr (List) {
+                return std::vector<bool>(data, data + source.count);
+            } else {
+                BoolArray value;
+                value.bytes_.assign(data, data + source.count);
+                return value;
+            }
         } else {
             const auto* data = static_cast<const Element*>(source.data);
             return {data, data + source.count};

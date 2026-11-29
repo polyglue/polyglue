@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -21,6 +22,11 @@ class ListStore final : public lists::Store::Provider {
     lists::Envelope echo(lists::Envelope input) override { return input; }
     Names names(Names input) override { return input; }
     Check check(Bytes input) override { return input.empty() ? Check::success({"ok"}) : Check::failure(std::move(input)); }
+    lists::Scalars scalars(lists::Scalars input) override { return input; }
+
+    void bits(std::vector<bool> input, polyglue::Completion<std::vector<bool>> completion) override {
+        CHECK(completion.complete(input) == PG_OK);
+    }
 
     void later(std::string label, Names values, polyglue::Completion<Names> completion) override {
         if (label == "invalid") {
@@ -45,6 +51,8 @@ int main() {
     check_c_list_consumer(cOwner);
     check_c_list_consumer(cppOwner);
     check_c_list_capture(context, cOwner);
+    check_c_scalar_lists(context, cOwner);
+    check_c_scalar_lists(context, cppOwner);
 
     const ListStore::Names names{std::string("a\0b", 3), ""};
     const ListStore::Bytes blobs{{0xff, 0}, {}, {0xff, 0}};
@@ -68,6 +76,16 @@ int main() {
             complete_c_list_call();
         }
         CHECK(pending.get() == names);
+
+        const std::vector<bool> choices{true, false, true};
+        const std::vector<std::uint64_t> exact{UINT64_MAX, UINT64_C(9007199254740993)};
+        const auto scalarDefaults = store->scalars(lists::Scalars{});
+        CHECK(scalarDefaults.choices == choices && scalarDefaults.values == exact && !scalarDefaults.readings && !scalarDefaults.reference);
+        const auto withReadings = store->scalars(lists::Scalars{choices, exact, std::vector<float>{-0.0f, 1.5f}, std::vector<float>{2.5f}});
+        CHECK(withReadings.readings && withReadings.readings->size() == 2 && std::signbit(withReadings.readings->front()));
+        CHECK(withReadings.readings->back() == 1.5f && withReadings.reference == std::vector<float>{2.5f});
+        CHECK(store->bits(choices).get() == choices);
+        CHECK(store->bits({}).get().empty());
     }
 
     {

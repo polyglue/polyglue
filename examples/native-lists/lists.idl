@@ -1,6 +1,7 @@
 module lists;
 
 private const ExampleNames: list<string> = ["first", "", "first"];
+private const Exact: list<uint64> = [18446744073709551615, 9007199254740993];
 
 record Batch {
     label: string;
@@ -12,9 +13,18 @@ record Envelope {
     payload: optional<Batch>;
 }
 
+record Scalars {
+    choices: list<bool> = [true, false, true];
+    values: list<uint64> = Exact;
+    readings: optional<list<float32>> = null;
+    reference: optional<array<float32>> = null;
+}
+
 interface Store {
     echo(input: Envelope): Envelope;
     names(input: list<string>): list<string>;
     check(input: list<bytes>): Result<list<string>, list<bytes>>;
     async later(label: string, values: list<string>): list<string>;
+    scalars(input: Scalars): Scalars;
+    async bits(input: list<bool>): list<bool>;
 }
