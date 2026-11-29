@@ -253,7 +253,7 @@ interface Store { load(input: Settings): Settings; }
     compiler.generate("c", tmp_path / "c")
     baseline = (tmp_path / "c/polyglue-native.h").read_bytes()
 
-    for target in ("cpp", "swift", "kotlin"):
+    for target in ("cpp", "swift", "kotlin", "wasm"):
         compiler.generate(target, tmp_path / target)
         assert (tmp_path / target / "polyglue-native.h").read_bytes() == baseline
 
@@ -280,7 +280,15 @@ interface Store { load(input: Settings): Settings; }
     assert "Rights? = Rights." in kotlin
     assert "val `required`: kotlin.Int," in kotlin
 
-    for target in ("dart", "objc", "wasm"):
+    wasm = (tmp_path / "wasm/polyglue-wasm.mjs").read_text(encoding="utf-8")
+    assert r'options.label : "\u0000\ud83d\udca1\"$"' in wasm
+    assert "options.maximum : 18446744073709551615n" in wasm
+    assert "options.negativeZero : -0.0" in wasm
+    assert "options.tiny : 5e-324" in wasm
+    assert "options.mode : 4" in wasm
+    assert "options.rights : 2147483648" in wasm
+
+    for target in ("dart", "objc"):
         with pytest.raises(SemanticError, match="Record defaults currently require"):
             compiler.validate(target)
 

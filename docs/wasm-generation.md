@@ -37,12 +37,16 @@ Binary fields copy the array at construction and on field access. Calls copy bin
 
 ## Optional values
 
-JavaScript and TypeScript use `null` for IDL `optional<T>`. Pass it explicitly in a call. A record accepts an options object after its required constructor arguments. Omitted optional fields become `null`, and `undefined` is rejected.
+JavaScript and TypeScript use `null` for IDL `optional<T>`. Pass it explicitly in a call. On records, supply required fields without defaults as positional arguments. Use the options object for optional fields and fields with declared defaults.
 
 ```typescript
 const missing = preferences.lookup(null);
 const empty = preferences.lookup("");
 const selected = preferences.select(new Selection("Example", { enabled: false }));
+const withDefaults = new Selection("Example");
+const cleared = new Selection("Example", { biography: null, accountId: 0n });
 ```
+
+Omitting `biography` uses its declared string default. Passing `null` keeps it absent. The non-nullable `accountId` uses its declared `bigint` default when omitted and accepts explicit values like `0n`. Explicit `undefined` is rejected. An optional field without a default becomes `null` when omitted.
 
 The fixture runs both call directions in Node and Chromium and checks the declarations with `strictNullChecks` and `exactOptionalPropertyTypes`. [Preferences IDL](../examples/wasm/optional/preferences.idl) · [JavaScript checks](../examples/wasm/optional/interop-check.mjs) · [TypeScript checks](../examples/wasm/optional/types-check.mts)

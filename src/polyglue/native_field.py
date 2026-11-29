@@ -11,3 +11,7 @@ class NativeField:
     cpp_name: str
     type: NativeType
     default: ScalarValue | None = None
+
+    @property
+    def omittable(self) -> bool:
+        return self.default is not None or self.type.optional_payload is not None

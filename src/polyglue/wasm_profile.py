@@ -1,6 +1,7 @@
 from jinja2 import Environment
 
 from polyglue.native_contract import contract_words
+from polyglue.native_defaults import wasm_default
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
@@ -28,6 +29,7 @@ class WasmProfile:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript method name: {operation.cpp_name}", span)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        environment.filters["wasm_default"] = wasm_default
         return {f"polyglue-wasm.{extension}": environment.get_template(f"wasm/bindings.{extension}.jinja").render(plan=plan, profile=self).encode("utf-8") for extension in ("cpp", "mjs", "d.mts")}
 
     @staticmethod

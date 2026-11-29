@@ -63,13 +63,15 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_check_host(std::uint32_t in
     try {
         const auto provider = web_preferences::Preferences::connect(owner);
         const std::vector<std::uint8_t> bytes{0, 255};
-        const auto selection = provider->select(web_preferences::Selection{false, "", bytes});
+        const auto selection = provider->select(web_preferences::Selection{"", false, bytes, std::nullopt, 0});
 
         if (provider->select(std::nullopt) || provider->lookup(std::nullopt) || provider->lookup("") != "" || provider->limit(std::nullopt) || provider->limit(0) != 0) {
             return PG_INVALID_DESCRIPTOR;
         }
 
-        return selection && selection->enabled == false && selection->label == "" && selection->attachment == bytes ? PG_OK : PG_INVALID_DESCRIPTOR;
+        const bool correct = selection && selection->enabled == false && selection->label.empty() && selection->attachment == bytes &&
+                             !selection->biography && selection->accountId == 0 && selection->mode == web_preferences::Mode::Ready;
+        return correct ? PG_OK : PG_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();
     }

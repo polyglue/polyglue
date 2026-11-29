@@ -1,9 +1,19 @@
 module web_preferences;
 
+private const Greeting: string = "New user\u0000💡";
+
+enum Mode {
+    Ready = 4
+}
+
 record Selection {
-    enabled: optional<bool>;
+    enabled: optional<bool> = false;
     label: string;
     attachment: optional<bytes>;
+    biography: optional<string> = Greeting;
+    account_id: uint64 = 18446744073709551615;
+    scale: float32 = -0.0;
+    mode: Mode = Mode.Ready;
 }
 
 interface Preferences {

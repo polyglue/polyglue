@@ -133,7 +133,7 @@ Objective-C uses `nil` with nullable objects and boxes scalars in `NSNumber`. A 
 | --- | --- | --- | --- |
 | `biography: optional<string> = "New user";` | ✅ `ProfileSettings{7}` | ✅ `ProfileSettings(accountId = 7uL)` | ✅ `ProfileSettings(accountId: 7)` |
 
-An omitted field uses its declared default. Pass `std::nullopt`, `null` or `nil` to set the biography to absent. Scalar literals, enum and flags members, private scalar constants and optional `null` defaults are supported in C++, Kotlin and Swift. [Record defaults fixture](../examples/native-optional/record-defaults.idl)
+An omitted field uses its declared default. Pass `std::nullopt`, `null` or `nil` to set the biography to absent. C++, Kotlin, Swift and JavaScript/TypeScript on WebAssembly support scalar literals, enum and flags members, private scalar constant references and optional `null` defaults. [Record defaults fixture](../examples/native-optional/record-defaults.idl) · [WebAssembly example](wasm-generation.md#optional-values)
 
 ## 📦 Values with planned bindings
 

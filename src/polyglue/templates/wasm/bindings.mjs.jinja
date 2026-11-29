@@ -10,8 +10,8 @@ export { PolyGlueError };
 {% include "wasm/enums.mjs.jinja" %}
 {% for record in plan.records %}
 {% set all_fields = profile.layout.fields(record.fields) %}
-{% set required_fields = all_fields | rejectattr("0.type.optional_payload") | list %}
-{% set optional_fields = all_fields | selectattr("0.type.optional_payload") | list %}
+{% set required_fields = all_fields | rejectattr("0.omittable") | list %}
+{% set option_fields = all_fields | selectattr("0.omittable") | list %}
 const _pg{{ record.type.cpp_name }}Instances = new WeakSet();
 
 export class {{ record.type.cpp_name }} {
@@ -23,8 +23,8 @@ export class {{ record.type.cpp_name }} {
     }
 
 {% endfor %}
-    constructor({% for field, offset in required_fields %}_field{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}{% if optional_fields %}{{ ", " if required_fields }}_options{% endif %}) {
-{% if optional_fields %}
+    constructor({% for field, offset in required_fields %}_field{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}{% if option_fields %}{{ ", " if required_fields }}_options{% endif %}) {
+{% if option_fields %}
         const options = arguments.length > {{ required_fields | length }} ? _options : {};
 
         if (options === null || typeof options !== "object" || Array.isArray(options)) {
@@ -35,9 +35,9 @@ export class {{ record.type.cpp_name }} {
 {% for field, offset in required_fields %}
         this.{% if field.type.value_kind == "PG_VALUE_BYTES" %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "_field" ~ loop.index) }};
 {% endfor %}
-{% for field, offset in optional_fields %}
-        const _optional{{ loop.index }} = Object.hasOwn(options, "{{ field.cpp_name }}") ? options.{{ field.cpp_name }} : null;
-        this.{% if field.type.optional_payload.value_kind == "PG_VALUE_BYTES" %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "_optional" ~ loop.index) }};
+{% for field, offset in option_fields %}
+        const _option{{ loop.index }} = Object.hasOwn(options, "{{ field.cpp_name }}") ? options.{{ field.cpp_name }} : {{ field | wasm_default }};
+        this.{% if (field.type.optional_payload or field.type).value_kind == "PG_VALUE_BYTES" %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "_option" ~ loop.index) }};
 {% endfor %}
         _pg{{ record.type.cpp_name }}Instances.add(this);
         Object.freeze(this);
@@ -45,7 +45,7 @@ export class {{ record.type.cpp_name }} {
 }
 
 function _pgRead{{ record.type.cpp_name }}(words, offset{% if record.type.owned_name %}, values{% endif %}) {
-    return new {{ record.type.cpp_name }}({% for field, offset in required_fields %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %}{% if optional_fields %}{{ ", " if required_fields }}{ {% for field, offset in optional_fields %}{{ field.cpp_name }}: {{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endif %});
+    return new {{ record.type.cpp_name }}({% for field, offset in required_fields %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %}{% if option_fields %}{{ ", " if required_fields }}{ {% for field, offset in option_fields %}{{ field.cpp_name }}: {{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endif %});
 }
 
 function _pgWrite{{ record.type.cpp_name }}(input, words, offset{% if record.type.owned_name %}, values, invalid{% endif %}) {

@@ -12,7 +12,7 @@ function rejects(action, predicate) {
         return;
     }
 
-    throw new Error("Expected a rejected optional value");
+    throw new Error("Expected a rejected value");
 }
 
 export async function verifyInterop(createModule, api) {
@@ -34,7 +34,14 @@ export async function verifyInterop(createModule, api) {
         check(selection.enabled === false && selection.label === "" && selection.attachment[1] === 255, "Fields preserve false, empty and copied values");
         selection.attachment.fill(9);
         check(selection.attachment[1] === 255, "Binary getter returns an independent copy");
-        check(native.select(new api.Selection("")).attachment === null, "Omitted nullable field becomes null");
+        const defaults = native.select(new api.Selection(""));
+        check(defaults.attachment === null, "Omitted nullable field without a default becomes null");
+        check(defaults.enabled === false && defaults.biography === "New user\0💡", "Omitted nullable fields use their declared defaults");
+        check(defaults.accountId === 18446744073709551615n && Object.is(defaults.scale, -0) && defaults.mode === api.Mode.Ready, "Default values preserve exact numbers and nominal types");
+        const overrides = native.select(new api.Selection("", { enabled: null, biography: "", accountId: 0n }));
+        check(overrides.enabled === null && overrides.biography === "" && overrides.accountId === 0n, "Explicit absence, empty text and zero override defaults");
+        const inherited = Object.create({ biography: "ignored" });
+        check(new api.Selection("", inherited).biography === "New user\0💡", "An inherited property does not count as a supplied field");
         check(native.select(new api.Selection("", { attachment: new Uint8Array() })).attachment.length === 0, "Present empty bytes remain present");
         check(native.select(null) === null && native.lookup(null) === null && native.lookup("") === "", "Absent and empty return values stay distinct");
         check(native.limit(null) === null && native.limit(0) === 0, "Optional scalar needs no byte values allocation");
@@ -44,6 +51,9 @@ export async function verifyInterop(createModule, api) {
         rejects(() => native.limit(undefined), (error) => error instanceof TypeError);
         rejects(() => new api.Selection("", { enabled: undefined }), (error) => error instanceof TypeError);
         rejects(() => new api.Selection("", undefined), (error) => error instanceof TypeError);
+        rejects(() => new api.Selection("", { accountId: null }), (error) => error instanceof TypeError);
+        rejects(() => new api.Selection("", { accountId: undefined }), (error) => error instanceof TypeError);
+        rejects(() => new api.Selection(), (error) => error instanceof api.PolyGlueError && error.status === 1);
 
         nativeOwner.withNativeOwner((owner) => {
             const scratch = wasm._malloc(32) >>> 0;

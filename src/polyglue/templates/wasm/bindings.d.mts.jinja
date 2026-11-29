@@ -19,12 +19,12 @@ export interface ProviderOwner {
 
 {% include "wasm/enums.d.mts.jinja" %}
 {% for record in plan.records %}
-{% set required_fields = record.fields | rejectattr("type.optional_payload") | list %}
-{% set optional_fields = record.fields | selectattr("type.optional_payload") | list %}
+{% set required_fields = record.fields | rejectattr("omittable") | list %}
+{% set option_fields = record.fields | selectattr("omittable") | list %}
 export class {{ record.type.cpp_name }} {
     constructor({% for field in required_fields %}_field{{ loop.index }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %});
-{% if optional_fields %}
-    constructor({% for field in required_fields %}_field{{ loop.index }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ ", " if required_fields }}options: { {% for field in optional_fields %}{{ field.cpp_name }}?: {{ profile.js_type(field.type) }}{% if not loop.last %}; {% endif %}{% endfor %} });
+{% if option_fields %}
+    constructor({% for field in required_fields %}_field{{ loop.index }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ ", " if required_fields }}options: { {% for field in option_fields %}{{ field.cpp_name }}?: {{ profile.js_type(field.type) }}{% if not loop.last %}; {% endif %}{% endfor %} });
 {% endif %}
 {% for field in record.fields %}
     readonly {{ field.cpp_name }}: {{ profile.js_type(field.type) }};

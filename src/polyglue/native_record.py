@@ -18,4 +18,4 @@ class NativeRecord:
         if not self.has_defaults:
             return self.fields
 
-        return tuple(sorted(self.fields, key=lambda field: field.default is not None or field.type.optional_payload is not None))
+        return tuple(sorted(self.fields, key=lambda field: field.omittable))
