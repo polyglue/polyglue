@@ -222,7 +222,7 @@ jobs:
           java-version: "17.0.21.1.2"
       - name: Generate bindings and assemble Android APKs
         run: |
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.16248370' 'cmake;4.1.2'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.16248370' 'cmake;4.1.2'
           uv sync --locked
           work="$PWD/build/android"
           mkdir -p "$work"
