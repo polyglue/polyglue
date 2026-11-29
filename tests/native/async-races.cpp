@@ -8,6 +8,8 @@
 #include <semaphore>
 #include <thread>
 
+#include "callback-gate.hpp"
+
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
         if (!(condition)) {                                                              \
@@ -28,7 +30,7 @@ struct Fixture {
 
 struct Readiness {
     pg_token operation;
-    std::barrier<>* gate = nullptr;
+    polyglue::test::CallbackGate* gate = nullptr;
     unsigned signals = 0;
     unsigned destroys = 0;
     pg_status observed = PG_INTERNAL_ERROR;
@@ -56,8 +58,7 @@ void PG_CALL notify(void* value) {
     ready.observed = pg_async_observe(ready.operation, &ready.terminal);
 
     if (ready.gate != nullptr) {
-        ready.gate->arrive_and_wait();
-        ready.gate->arrive_and_wait();
+        ready.gate->hold_callback();
     }
 }
 
@@ -176,7 +177,7 @@ void verify_notification_release_race() {
     pg_token operation{};
     CHECK(pg_async_start(prepared, &operation) == PG_OK);
     CHECK(pg_async_prepared_release(prepared) == PG_OK);
-    std::barrier gate(2);
+    polyglue::test::CallbackGate gate;
     Readiness ready{operation, &gate};
     pg_notification notification{&ready, notify, destroy_notification};
     CHECK(pg_async_watch(operation, &notification) == PG_OK);
@@ -188,13 +189,13 @@ void verify_notification_release_race() {
     });
     // clang-format on
 
-    gate.arrive_and_wait();
+    gate.wait_until_entered();
     CHECK(ready.signals == 1 && ready.observed == PG_NOT_READY);
     CHECK(pg_async_operation_release(operation) == PG_OK);
     end_execution(fixture);
     CHECK(pg_context_close(context) == PG_DRAIN_PENDING);
     CHECK(pg_context_release(context) == PG_DRAIN_PENDING && ready.destroys == 0);
-    gate.arrive_and_wait();
+    gate.allow_return();
     producer.join();
 
     CHECK(ready.signals == 1 && ready.destroys == 1);

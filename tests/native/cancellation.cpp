@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <thread>
 
+#include "callback-gate.hpp"
+
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
         if (!(condition)) {                                                              \
@@ -19,7 +21,7 @@
 namespace {
 
 struct Signal {
-    std::barrier<>* gate = nullptr;
+    polyglue::test::CallbackGate* gate = nullptr;
     unsigned calls = 0;
     unsigned destroys = 0;
 };
@@ -29,8 +31,7 @@ void PG_CALL notify(void* data) {
     ++signal.calls;
 
     if (signal.gate != nullptr) {
-        signal.gate->arrive_and_wait();
-        signal.gate->arrive_and_wait();
+        signal.gate->hold_callback();
     }
 }
 
@@ -88,7 +89,7 @@ void verify_removal_race() {
     CHECK(pg_context_open(&context) == PG_OK);
     CHECK(pg_cancel_source_create(context, &source) == PG_OK);
     CHECK(pg_cancel_source_token(source, &token) == PG_OK);
-    std::barrier gate(2);
+    polyglue::test::CallbackGate gate;
     Signal entered{&gate};
     Signal removed;
     Signal late;
@@ -101,7 +102,7 @@ void verify_removal_race() {
     });
     // clang-format on
 
-    gate.arrive_and_wait();
+    gate.wait_until_entered();
     CHECK(requested(token));
     CHECK(pg_cancel_source_request(source) == PG_OK);
     CHECK(pg_cancel_observer_release(active) == PG_DRAIN_PENDING);
@@ -114,7 +115,7 @@ void verify_removal_race() {
     CHECK(pg_cancel_source_release(source) == PG_OK);
     CHECK(pg_cancel_token_release(token) == PG_OK);
     CHECK(pg_context_close(context) == PG_DRAIN_PENDING);
-    gate.arrive_and_wait();
+    gate.allow_return();
     worker.join();
     CHECK(entered.calls == 1 && entered.destroys == 1);
     CHECK(pg_cancel_observer_release(active) == PG_OK);
@@ -180,7 +181,7 @@ void verify_shared_operations() {
     CHECK(pg_context_open(&context) == PG_OK);
     CHECK(pg_cancel_source_create(context, &source) == PG_OK);
     CHECK(pg_cancel_source_token(source, &token) == PG_OK);
-    std::barrier gate(2);
+    polyglue::test::CallbackGate gate;
     Signal signal{&gate};
     const auto blocking_observer = subscribe(token, signal);
 
@@ -208,12 +209,12 @@ void verify_shared_operations() {
     });
     // clang-format on
 
-    gate.arrive_and_wait();
+    gate.wait_until_entered();
     CHECK(pg_async_delivery_commit(delivery.owner, PG_OK) == PG_CANCELLED);
     CHECK(pg_async_delivery_release(delivery.owner) == PG_OK);
     CHECK(pg_async_complete(calls[2].completion, contract, PG_OK, &empty) == PG_CANCELLED);
     CHECK(pg_async_complete(calls[3].completion, contract, PG_OK, &empty) == PG_OK);
-    gate.arrive_and_wait();
+    gate.allow_return();
     worker.join();
 
     for (std::size_t index = 0; index < operations.size(); ++index) {
