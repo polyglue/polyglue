@@ -1,3 +1,4 @@
+{% from "word-codecs.cpp.jinja" import read_value, write_value, record_codecs %}
 #include "polyglue-native.h"
 
 #include <emscripten.h>
@@ -11,26 +12,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_check_contract(std::uint64_t f
     return supplied == expected ? PG_OK : PG_INCOMPATIBLE_CONTRACT;
 }
 
-{% macro read_value(type, words, offset) -%}
-{% if type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}){% else %}static_cast<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
-{%- endmacro %}
-{% macro write_value(type, value, words, offset) -%}
-{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% else %}{{ words }}[{{ offset }}] = static_cast<std::uint64_t>({{ value }}){% endif %}
-{%- endmacro %}
 namespace {
 
-{% for record in plan.records %}
-[[maybe_unused]] {{ record.type.c_name }} read_{{ record.type.c_name }}(std::span<const std::uint64_t> words, std::size_t offset) noexcept {
-    return {{ "{" }}{% for field, offset in profile.layout.fields(record.fields) %}{{ read_value(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %}};
-}
-
-[[maybe_unused]] void write_{{ record.type.c_name }}(const {{ record.type.c_name }}& value, std::span<std::uint64_t> words, std::size_t offset) noexcept {
-{% for field, offset in profile.layout.fields(record.fields) %}
-    {{ write_value(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset) }};
-{% endfor %}
-}
-
-{% endfor %}
+{{ record_codecs(plan, profile) }}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
 pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {

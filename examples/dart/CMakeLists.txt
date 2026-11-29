@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueDartFixture LANGUAGES C CXX)
+
+add_subdirectory("${POLYGLUE_DART_BUNDLE}/support" support)
+include("${POLYGLUE_DART_BUNDLE}/support/dart/dart-target.cmake")
+
+add_library(arithmetic-dart SHARED arithmetic-fixture.cpp ../native/arithmetic-providers.cpp "${POLYGLUE_DART_BUNDLE}/polyglue-dart.cpp")
+target_include_directories(arithmetic-dart PRIVATE "${POLYGLUE_DART_BUNDLE}" ../native)
+target_link_libraries(arithmetic-dart PRIVATE PolyGlue::dart)
+if(MSVC)
+    target_compile_options(arithmetic-dart PRIVATE /W4 /WX)
+else()
+    target_compile_options(arithmetic-dart PRIVATE -Wall -Wextra -Werror)
+endif()
+set_target_properties(arithmetic-dart PROPERTIES CXX_EXTENSIONS OFF)

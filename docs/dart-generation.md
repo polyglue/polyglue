@@ -1,0 +1,30 @@
+# Generate Dart Native bindings
+
+The Dart target emits a source package and a C++ FFI adapter for synchronous integer and record contracts. It uses the same [native runtime](native-support.md) as C and C++. Dart models use `BigInt` for both signed and unsigned 64-bit integers and retain exact values in nested records.
+
+The example uses Dart 3.14.1 and CMake. The command below uses the macOS library name. On Linux use `libarithmetic-dart.so`. With the Visual Studio generator use `Release/arithmetic-dart.dll` inside the native build directory.
+
+```bash
+uv sync --locked
+work="$PWD/build/dart"
+mkdir -p "$work/app/bin"
+uv run --locked polyglue generate --target dart --config examples/wasm/module.yaml --output "$work/bundle"
+cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$work/native" --config Release --parallel
+dart analyze --fatal-infos "$work/bundle/dart/lib"
+cp examples/dart/pubspec.yaml examples/dart/pubspec.lock "$work/app/"
+cp examples/dart/*.dart "$work/app/bin/"
+cd "$work/app"
+dart pub get --offline --enforce-lockfile
+dart run bin/interop_check.dart ../native/libarithmetic-dart.dylib
+dart compile exe bin/interop_check.dart -o interop-check
+./interop-check ../native/libarithmetic-dart.dylib
+```
+
+Add the generated `dart/` package as a path dependency in the consuming Dart project. Use the bundled native support project and include `support/dart/dart-target.cmake` in the consumer's CMake build. Compile `polyglue-dart.cpp` into the application-owned shared library and link `PolyGlue::dart`.
+
+Each isolate explicitly opens its library, calls `NativeBindings.attach` to check the generated contract and opens its own context. `bindProbe` registers a Dart provider in that attachment. `connectProbe(owner, use)` retains a separate ticket for the synchronous scope and releases it before returning. Close provider owners explicitly.
+
+A synchronous Dart provider runs only inside an admitted FFI call on the isolate's originating thread. Foreign native threads receive a status before reaching Dart. The separately rooted release listener delivers native release notifications to the owning isolate. After stopping native work and releasing the last tickets, await `drainCallbacks()`, close the contexts and then close the attachment. Attachment close reports pending resources if native release or delivery is still outstanding.
+
+This profile covers Dart Native. Dart Web, Flutter plugins, async IDL operations, streams, and forced isolate teardown remain open.

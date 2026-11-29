@@ -1,0 +1,59 @@
+#ifndef POLYGLUE_DART_ATTACHMENT_HPP
+#define POLYGLUE_DART_ATTACHMENT_HPP
+
+#include <polyglue/abi.h>
+
+#include <atomic>
+#include <cstdint>
+#include <thread>
+
+#if defined(_WIN32)
+#define PG_DART_EXPORT __declspec(dllexport)
+#else
+#define PG_DART_EXPORT __attribute__((visibility("default")))
+#endif
+
+namespace polyglue::dart {
+
+using Invoke = pg_status(PG_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, std::uint64_t*);
+using Notify = void(PG_CALL*)(std::uint32_t);
+
+class Attachment {
+   public:
+    Attachment(Invoke invoke, Notify notify) noexcept : invoke_(invoke), notify_(notify), owner_(std::this_thread::get_id()) {}
+
+    bool on_owner_thread() const noexcept {
+        return std::this_thread::get_id() == owner_;
+    }
+
+    void add_provider() noexcept {
+        pending_.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    void remove_provider(std::uint32_t key) noexcept {
+        notify_(key);
+        discard_provider();
+    }
+
+    void discard_provider() noexcept {
+        pending_.fetch_sub(1, std::memory_order_release);
+    }
+
+    bool drained() const noexcept {
+        return pending_.load(std::memory_order_acquire) == 0;
+    }
+
+    pg_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, std::uint64_t* output) const noexcept {
+        return invoke_(key, operation, input, output);
+    }
+
+   private:
+    Invoke invoke_;
+    Notify notify_;
+    std::thread::id owner_;
+    std::atomic<std::uint32_t> pending_{0};
+};
+
+}  // namespace polyglue::dart
+
+#endif

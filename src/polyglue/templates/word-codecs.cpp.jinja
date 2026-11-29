@@ -1,0 +1,20 @@
+{% macro read_value(type, words, offset) -%}
+{% if type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}){% else %}static_cast<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
+{%- endmacro %}
+{% macro write_value(type, value, words, offset) -%}
+{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% else %}{{ words }}[{{ offset }}] = static_cast<std::uint64_t>({{ value }}){% endif %}
+{%- endmacro %}
+{% macro record_codecs(plan, profile) %}
+{% for record in plan.records %}
+[[maybe_unused]] {{ record.type.c_name }} read_{{ record.type.c_name }}(std::span<const std::uint64_t> words, std::size_t offset) noexcept {
+    return {{ "{" }}{% for field, offset in profile.layout.fields(record.fields) %}{{ read_value(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %}};
+}
+
+[[maybe_unused]] void write_{{ record.type.c_name }}(const {{ record.type.c_name }}& value, std::span<std::uint64_t> words, std::size_t offset) noexcept {
+{% for field, offset in profile.layout.fields(record.fields) %}
+    {{ write_value(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset) }};
+{% endfor %}
+}
+
+{% endfor %}
+{% endmacro %}

@@ -111,7 +111,7 @@ def test_rejects_wrong_targets_empty_selection_and_multi_module_plan(tmp_path):
     first = tmp_path / "first"
     config = project(first)
     with pytest.raises(SemanticError) as raised:
-        Compiler.from_file(config).validate("dart")
+        Compiler.from_file(config).validate("java")
     assert raised.value.code == "TARGET_UNSUPPORTED"
 
     (first / "main.idl").unlink()

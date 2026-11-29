@@ -1,0 +1,85 @@
+from collections.abc import Iterable
+
+from jinja2 import Environment
+
+from polyglue.native_contract import contract_words
+from polyglue.native_interface import NativeInterface
+from polyglue.native_plan import NativePlan
+from polyglue.native_type import NativeType
+from polyglue.semantic_error import SemanticError
+from polyglue.source_span import SourceSpan
+from polyglue.word_layout import WordLayout
+
+_TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
+_RESERVED_TYPES = {"BigInt", "DartBridge", "DynamicLibrary", "Function", "Future", "Native", "NativeBindings", "NativeContext", "Never", "Null", "Object", "Pointer", "PolyGlueError", "ProviderOwner", "Uint64"}
+_RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "external", "factory", "get", "hashCode", "in", "is", "late", "noSuchMethod", "null", "operator", "required", "rethrow", "runtimeType", "set", "toString", "with", "yield"}
+
+
+class DartProfile:
+    def __init__(self, plan: NativePlan, span: SourceSpan) -> None:
+        self.package = "polyglue_generated_" + plan.namespace.replace("::", "_")
+        self.layout = WordLayout(plan, span, "DART")
+        self.contract = contract_words(plan)
+        names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces}
+        members = {field.cpp_name for record in plan.records for field in record.fields} | {operation.cpp_name for interface in plan.interfaces for operation in interface.operations}
+
+        if names & _RESERVED_TYPES:
+            raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the type name: {min(names & _RESERVED_TYPES)}", span)
+
+        if members & _RESERVED_MEMBERS:
+            raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the member name: {min(members & _RESERVED_MEMBERS)}", span)
+
+    def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        paths = {"bindings.cpp": "polyglue-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": "dart/lib/polyglue.dart", "bindings.dart": "dart/lib/src/native_bindings.dart"}
+        files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan).encode("utf-8") for template, path in paths.items()}
+        record_template = environment.get_template("dart/record.dart.jinja")
+        interface_template = environment.get_template("dart/interface.dart.jinja")
+        adapter_template = environment.get_template("dart/adapter.dart.jinja")
+
+        for record in plan.records:
+            files[f"dart/lib/src/{record.type.c_name}.dart"] = record_template.render(record=record, profile=self).encode("utf-8")
+
+        for interface in plan.interfaces:
+            files[f"dart/lib/src/{interface.c_name}.dart"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
+            files[f"dart/lib/src/{interface.c_name}_adapter.dart"] = adapter_template.render(interface=interface, profile=self).encode("utf-8")
+
+        return files
+
+    @staticmethod
+    def operation_types(interface: NativeInterface) -> list[NativeType]:
+        return [operation.result for operation in interface.operations] + [argument.type for operation in interface.operations for argument in operation.arguments]
+
+    @staticmethod
+    def record_imports(types: Iterable[NativeType]) -> list[str]:
+        return sorted({native_type.c_name for native_type in types if native_type.record})
+
+    @staticmethod
+    def type(native_type: NativeType) -> str:
+        if native_type.record:
+            return native_type.cpp_name
+
+        if native_type.c_name == "void":
+            return "void"
+
+        return "BigInt" if _TYPES[native_type.c_name][0] == 64 else "int"
+
+    @staticmethod
+    def validate(native_type: NativeType, value: str) -> str:
+        width, signed = _TYPES[native_type.c_name]
+        return f"checkedBigInt({value}, {signed})" if width == 64 else f"checkedInt({value}, {width}, {signed})"
+
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int) -> str:
+        if native_type.record:
+            return f"write{native_type.cpp_name}({value}, {words}, {offset})"
+
+        checked = self.validate(native_type, value)
+        carrier = f"{checked}.toSigned(64).toInt()" if _TYPES[native_type.c_name][0] == 64 else checked
+        return f"{words}[{offset}] = {carrier}"
+
+    @staticmethod
+    def decode(native_type: NativeType, words: str, offset: str | int) -> str:
+        if native_type.record:
+            return f"read{native_type.cpp_name}({words}, {offset})"
+
+        width, signed = _TYPES[native_type.c_name]
+        return f"decodeBigInt({words}[{offset}], {signed})" if width == 64 else f"decodeInt({words}[{offset}], {width}, {signed})"

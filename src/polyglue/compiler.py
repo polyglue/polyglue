@@ -3,6 +3,7 @@ from pathlib import Path
 
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
+from polyglue.dart_profile import DartProfile
 from polyglue.generated_output import publish_native
 from polyglue.kotlin_profile import KotlinProfile
 from polyglue.native_lowering import lower_native
@@ -28,10 +29,10 @@ class Compiler:
         plan, _, _ = self._prepare(target)
         return plan
 
-    def _prepare(self, target: str) -> tuple[NativePlan, SourceSpan, KotlinProfile | ObjcProfile | WasmProfile | None]:
+    def _prepare(self, target: str) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None]:
         span = SourceSpan(self.config.as_posix(), 1, 1, 1, 1, 0, 0)
 
-        if target not in {"c", "cpp", "swift", "kotlin", "objc", "wasm"}:
+        if target not in {"c", "cpp", "dart", "swift", "kotlin", "objc", "wasm"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
         plan = lower_native(analyze_source_config(self.config), span)
@@ -40,6 +41,9 @@ class Compiler:
             validate_swift(plan, span)
 
         profile = None
+
+        if target == "dart":
+            profile = DartProfile(plan, span)
 
         if target == "kotlin":
             profile = KotlinProfile(plan, span)

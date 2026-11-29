@@ -22,6 +22,7 @@ __pycache__/
 /examples/android/build/
 /examples/android/local.properties
 /examples/wasm/node_modules/
+/examples/dart/.dart_tool/
 /dist/
 /tmp/
 /.aws/

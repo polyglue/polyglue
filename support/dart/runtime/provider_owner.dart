@@ -1,0 +1,49 @@
+part of 'dart_bridge.dart';
+
+final class ProviderOwner {
+  ProviderOwner._(this._bridge, this._token);
+
+  final DartBridge _bridge;
+  Pointer<PgToken> _token;
+  int _borrows = 0;
+  bool _closing = false;
+
+  R withNativeOwner<R>(R Function(Pointer<DartAttachment>, Pointer<PgToken>) use) {
+    final token = _token;
+    if (token == nullptr || _closing) {
+      throw const PolyGlueError(4);
+    }
+
+    _borrows++;
+    try {
+      final result = use(_bridge._attachment, token);
+      if (result is Future) {
+        throw ArgumentError('Native owner access must be synchronous');
+      }
+      return result;
+    } finally {
+      _borrows--;
+    }
+  }
+
+  void close() {
+    final token = _token;
+    if (token == nullptr || _closing) {
+      return;
+    }
+
+    if (_borrows != 0) {
+      throw const PolyGlueError(9);
+    }
+
+    _closing = true;
+    try {
+      PolyGlueError.check(_bridge._release(token));
+      _bridge._free(token.cast());
+      _bridge._owners--;
+      _token = nullptr;
+    } finally {
+      _closing = false;
+    }
+  }
+}

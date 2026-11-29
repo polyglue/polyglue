@@ -1,8 +1,6 @@
-import json
-from hashlib import sha256
-
 from jinja2 import Environment
 
+from polyglue.native_contract import contract_words
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
@@ -16,11 +14,7 @@ _RESERVED_TYPES = {"BigInt", "BigUint64Array", "Bindings", "Context", "Error", "
 class WasmProfile:
     def __init__(self, plan: NativePlan, span: SourceSpan) -> None:
         self.layout = WordLayout(plan, span, "WASM")
-        records = [(record.type.identity, [(field.logical_name, field.type.identity) for field in record.fields]) for record in plan.records]
-        interfaces = [interface.contract.hex() for interface in plan.interfaces]
-        descriptor = json.dumps((plan.module, records, interfaces), separators=(",", ":")).encode("ascii")
-        digest = sha256(descriptor).digest()
-        self.contract = tuple(int.from_bytes(digest[index : index + 8], "little") for index in range(0, len(digest), 8))
+        self.contract = contract_words(plan)
 
         names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces}
         conflicts = names & _RESERVED_TYPES

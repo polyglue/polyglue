@@ -6,7 +6,7 @@ from pathlib import Path
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-_COMPONENT_TARGETS = {"jni": {"kotlin"}, "kotlin": {"kotlin"}, "objc": {"objc"}, "swift": {"swift"}, "wasm": {"wasm"}}
+_COMPONENT_TARGETS = {"dart": {"dart"}, "jni": {"kotlin"}, "kotlin": {"kotlin"}, "objc": {"objc"}, "swift": {"swift"}, "wasm": {"wasm"}}
 
 
 def load_native_support(span: SourceSpan, *, target: str = "c") -> dict[str, bytes]:
@@ -54,6 +54,7 @@ def load_native_support(span: SourceSpan, *, target: str = "c") -> dict[str, byt
         if len(contents) != size or expected is None or expected.mode != "sha256" or expected.value != encoded:
             raise SemanticError("SUPPORT_RESOURCES", f"Installed support resource hash mismatch: {relative}", span)
 
-        resources[f"support/{relative.as_posix()}"] = contents
+        name = f"dart/lib/src/support/{relative.name}" if component == "dart" and relative.suffix == ".dart" else f"support/{relative.as_posix()}"
+        resources[name] = contents
 
     return resources

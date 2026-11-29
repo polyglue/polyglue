@@ -6298,9 +6298,17 @@ Source import binding and top-level symbol reference resolution are implemented 
 - [ ] L5480 — **CI:** dart.yml runs dart analyze, format checks where configured, dart test on Linux/macOS/Windows, native library load/architecture tests, Dart↔C++, callback from worker thread, multiple isolates, isolate…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Progress
+
+The phase 2 Dart Native prerequisite emits a package and a C++ FFI adapter using the shared runtime. Portable BigInt values cross in both directions through immutable nested records. Synchronous Dart providers admit calls only in an explicit FFI scope on the originating thread. Native releases post to the owning isolate and the attachment remains live through native release and delivery. Dart Web, Flutter, async IDL operations and the remaining type and memory contracts are open.
+
+#### Verification
+
+Dart 3.14.1 on macOS arm64 passed analyzer checks and JIT and AOT execution against a CMake 4.4.3 and AppleClang 21.0.0 build. The bindings came from an isolated installed wheel. The fixture proved both call directions, exact signed and unsigned 64-bit values, rejection of foreign synchronous entry, native worker release delivered to the Dart isolate, closed-context rejection, separate worker-isolate attachment and final teardown. The same C++ fixture continued passing in Node and Chromium with Emscripten 7.0.1. Python passed 367 tests with 2375/2375 statements and 888/888 branches in 79 files. The workflow passed actionlint. Linux, macOS and Windows hosted execution remains open.
+
 #### Attachments
 
-- None
+- [Dart Native generation and consumer tests](docs/dart-generation.md)
 
 ### KB-239
 
@@ -8491,7 +8499,7 @@ The source suite checks imported alias resolution, canonical overload collisions
 
 The calculator IDL emits C11, C++20, Swift, Objective-C and Kotlin/JNI bindings with version-matched support. Swift imports a separately built bindings module. The Objective-C module also imports into Swift with native operation and type names. The Android app compiles generated Kotlin sources and links the JNI adapter with the shared C++ runtime. The managed consumers call a C++ provider and expose their own provider to an application-owned C++ thread.
 
-The local phase 2 proof for the shared WASM32 core and its JavaScript host is recorded under [KB-243](#kb-243).
+The local phase 2 proofs for the Dart Native isolate and the shared WASM32 core are recorded under [KB-238](#kb-238) and [KB-243](#kb-243).
 
 #### Verification
 
@@ -8515,7 +8523,7 @@ Objective-C and Swift importer consumers passed with the same generated Clang mo
 
 ### Scope and flow
 
-- **Scope:** [PROJECT.md](PROJECT.md), blob `7067cb0047b97a0186cf448b8af84630d5308b35`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
+- **Scope:** [PROJECT.md](PROJECT.md), blob `ee46759c61dc24b50be40009754b18076ee4a37c`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
 - **Traceability:** Active records point to the applicable specification sections and exact line ranges. Unchanged historical ranges use immutable links. The revised section 22 integration gates belong to KB-006. Closed scope is preserved in the archive.
 - **Execution order:** Use the active acceptance gates to pick prerequisites. Start with [KB-352](#kb-352) and prove C/C++ and mobile consumer/provider slices before freezing the ABI or expanding target coverage. Use actual local and GitHub-hosted CI evidence. Ten distinct full reviews remain mandatory at final stabilization.
 - **Start boundary:** First actual entry into doing.

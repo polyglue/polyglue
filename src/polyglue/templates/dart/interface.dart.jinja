@@ -1,0 +1,9 @@
+{% for name in profile.record_imports(profile.operation_types(interface)) %}
+import '{{ name }}.dart';
+{% endfor %}
+
+abstract interface class {{ interface.cpp_name }} {
+{% for operation in interface.operations %}
+    {{ profile.type(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% endfor %}
+}
