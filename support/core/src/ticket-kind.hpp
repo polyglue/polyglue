@@ -9,6 +9,11 @@ enum class TicketKind : std::uint64_t {
     context = 1,
     provider = 2,
     invocation = 3,
+    prepared = 4,
+    operation = 5,
+    completion = 6,
+    execution = 7,
+    delivery = 8,
 };
 
 }  // namespace polyglue

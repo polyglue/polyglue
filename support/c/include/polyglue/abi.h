@@ -28,6 +28,10 @@ extern "C" {
 #define PG_DRAIN_PENDING 11u
 #define PG_INTERNAL_ERROR 12u
 #define PG_PROVIDER_FAILED 13u
+#define PG_CANCELLED 14u
+#define PG_HOST_LOST 15u
+#define PG_NOT_READY 16u
+#define PG_SCHEDULER_REJECTED 17u
 
 typedef uint32_t pg_status;
 

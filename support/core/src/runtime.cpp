@@ -9,6 +9,9 @@
 namespace polyglue {
 namespace {
 
+constexpr auto ticket_kind_bits = 4;
+constexpr auto ticket_kind_mask = (std::uint64_t{1} << ticket_kind_bits) - 1;
+
 std::array<std::uint64_t, 2> new_origin() {
     std::random_device source;
     std::uniform_int_distribution<std::uint64_t> draw;
@@ -38,19 +41,6 @@ pg_status Runtime::open(pg_token& control) {
     return PG_OK;
 }
 
-pg_status Runtime::close(pg_token control) {
-    const std::lock_guard lock(mutex_);
-    std::shared_ptr<Context> context;
-    const auto status = find_context(control, context);
-
-    if (status != PG_OK) {
-        return status;
-    }
-
-    context->closing = true;
-    return context->live_providers.load(std::memory_order_acquire) == 0 ? PG_OK : PG_DRAIN_PENDING;
-}
-
 pg_status Runtime::release_context(pg_token control) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<Context> context;
@@ -64,7 +54,7 @@ pg_status Runtime::release_context(pg_token control) {
         return PG_INVALID_STATE;
     }
 
-    if (context->live_providers.load(std::memory_order_acquire) != 0) {
+    if (!context->drained()) {
         return PG_DRAIN_PENDING;
     }
 
@@ -137,12 +127,10 @@ pg_status Runtime::enter(pg_token owner, pg_contract_id contract, std::uint32_t 
 
     const auto& descriptor = provider->descriptor();
 
-    if (!std::equal(std::begin(contract.digest), std::end(contract.digest), std::begin(descriptor.contract.digest))) {
-        return PG_INCOMPATIBLE_CONTRACT;
-    }
+    const auto compatible = validate_contract(*provider, contract, table_size);
 
-    if (descriptor.table->struct_size != table_size) {
-        return PG_INCOMPATIBLE_ABI;
+    if (compatible != PG_OK) {
+        return compatible;
     }
 
     const auto pin = issue(owner.context, TicketKind::invocation);
@@ -153,6 +141,20 @@ pg_status Runtime::enter(pg_token owner, pg_contract_id contract, std::uint32_t 
 
     tickets_.emplace(pin.ticket, Ticket{pin.context, provider});
     call = {pin, descriptor.table, descriptor.cookie};
+    return PG_OK;
+}
+
+pg_status Runtime::validate_contract(const Provider& provider, pg_contract_id contract, std::uint32_t table_size) {
+    const auto& descriptor = provider.descriptor();
+
+    if (!std::equal(std::begin(contract.digest), std::end(contract.digest), std::begin(descriptor.contract.digest))) {
+        return PG_INCOMPATIBLE_CONTRACT;
+    }
+
+    if (descriptor.table->struct_size != table_size) {
+        return PG_INCOMPATIBLE_ABI;
+    }
+
     return PG_OK;
 }
 
@@ -182,7 +184,7 @@ pg_status Runtime::check(pg_token token, TicketKind kind) const {
         return PG_INVALID_ORIGIN;
     }
 
-    if ((token.ticket & 3) != static_cast<std::uint64_t>(kind)) {
+    if ((token.ticket & ticket_kind_mask) != static_cast<std::uint64_t>(kind)) {
         return PG_WRONG_HANDLE_KIND;
     }
 
@@ -224,12 +226,12 @@ pg_status Runtime::find_provider(pg_token token, TicketKind kind, std::shared_pt
 }
 
 pg_token Runtime::issue(std::uint64_t context, TicketKind kind) {
-    if (serial_ == std::numeric_limits<std::uint64_t>::max() >> 2) {
+    if (serial_ == std::numeric_limits<std::uint64_t>::max() >> ticket_kind_bits) {
         return {};
     }
 
     ++serial_;
-    const auto ticket = (serial_ << 2) | static_cast<std::uint64_t>(kind);
+    const auto ticket = (serial_ << ticket_kind_bits) | static_cast<std::uint64_t>(kind);
     return {{origin_[0], origin_[1]}, context, ticket};
 }
 

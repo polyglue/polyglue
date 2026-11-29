@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.25)
 
 add_library(polyglue-runtime STATIC
     core/src/abi.cpp
+    core/src/async-abi.cpp
+    core/src/async-operation.cpp
+    core/src/async-runtime.cpp
     core/src/provider.cpp
     core/src/runtime.cpp
 )

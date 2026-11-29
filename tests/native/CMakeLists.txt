@@ -14,4 +14,20 @@ add_executable(concurrent-close concurrent-close.cpp)
 set_target_properties(concurrent-close PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(concurrent-close PRIVATE PolyGlue::cpp Threads::Threads)
 add_test(NAME concurrent-close COMMAND concurrent-close)
-set_tests_properties(provider-lifetime concurrent-close PROPERTIES TIMEOUT 10)
+
+add_executable(async-inline async-inline.c)
+set_target_properties(async-inline PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_link_libraries(async-inline PRIVATE PolyGlue::runtime)
+add_test(NAME async-inline COMMAND async-inline)
+
+add_executable(async-races async-races.cpp)
+set_target_properties(async-races PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(async-races PRIVATE PolyGlue::runtime Threads::Threads)
+add_test(NAME async-races COMMAND async-races)
+
+add_executable(async-allocations async-allocations.cpp)
+set_target_properties(async-allocations PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(async-allocations PRIVATE PolyGlue::runtime)
+add_test(NAME async-allocations COMMAND async-allocations)
+
+set_tests_properties(provider-lifetime concurrent-close async-inline async-races async-allocations PROPERTIES TIMEOUT 10)
