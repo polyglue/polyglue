@@ -109,8 +109,8 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
                 fields_with_defaults.append(field)
                 continue
 
-            if target not in {"c", "cpp", "swift", "kotlin", "wasm"}:
-                raise _unsupported("Record defaults currently require the C, C++, Kotlin, Swift or WebAssembly target", literal.span)
+            if target == "objc":
+                raise _unsupported("Objective-C record defaults are not implemented", literal.span)
 
             value = analysis.scalar_values.get(literal.span)
 

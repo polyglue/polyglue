@@ -3,6 +3,8 @@ from collections.abc import Iterable
 from jinja2 import Environment
 
 from polyglue.native_contract import contract_words
+from polyglue.native_defaults import dart_default
+from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
@@ -22,14 +24,18 @@ class DartProfile:
         self.contract = contract_words(plan)
         names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
         members = {field.cpp_name for record in plan.records for field in record.fields} | {operation.cpp_name for interface in plan.interfaces for operation in interface.operations}
+        self.uses_field_value = any(self.wraps_default(field) for record in plan.records for field in record.fields)
+        reserved = _RESERVED_TYPES | {"FieldValue"} if self.uses_field_value else _RESERVED_TYPES
 
-        if names & _RESERVED_TYPES:
-            raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the type name: {min(names & _RESERVED_TYPES)}", span)
+        if names & reserved:
+            raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the type name: {min(names & reserved)}", span)
 
         if members & _RESERVED_MEMBERS:
             raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the member name: {min(members & _RESERVED_MEMBERS)}", span)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        environment.filters["dart_default"] = dart_default
+        members = plan.enum_member_names
         paths = {"bindings.cpp": "polyglue-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": "dart/lib/polyglue.dart", "bindings.dart": "dart/lib/src/native_bindings.dart"}
         files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan).encode("utf-8") for template, path in paths.items()}
         record_template = environment.get_template("dart/record.dart.jinja")
@@ -41,7 +47,7 @@ class DartProfile:
             files[f"dart/lib/src/{definition.type.c_name}.dart"] = template.render(definition=definition).encode("utf-8")
 
         for record in plan.records:
-            files[f"dart/lib/src/{record.type.c_name}.dart"] = record_template.render(record=record, profile=self).encode("utf-8")
+            files[f"dart/lib/src/{record.type.c_name}.dart"] = record_template.render(record=record, profile=self, members=members).encode("utf-8")
 
         for interface in plan.interfaces:
             files[f"dart/lib/src/{interface.c_name}.dart"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
@@ -72,6 +78,11 @@ class DartProfile:
     @staticmethod
     def uses_binary(types: Iterable[NativeType]) -> bool:
         return any((native_type.optional_payload or native_type).value_kind == "PG_VALUE_BYTES" for native_type in types)
+
+    @staticmethod
+    def wraps_default(field: NativeField) -> bool:
+        native_type = field.type.optional_payload or field.type
+        return field.default is not None and field.default.payload is not None and native_type.c_name in {"int64_t", "uint64_t"}
 
     @staticmethod
     def type(native_type: NativeType) -> str:

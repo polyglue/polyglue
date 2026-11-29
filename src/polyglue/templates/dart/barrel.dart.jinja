@@ -1,6 +1,9 @@
 export 'src/native_bindings.dart';
 export 'src/support/dart_attachment.dart';
 export 'src/support/dart_bridge.dart' show NativeContext, ProviderOwner;
+{% if profile.uses_field_value %}
+export 'src/support/field_value.dart' show FieldValue;
+{% endif %}
 export 'src/support/pg_token.dart';
 export 'src/support/polyglue_error.dart';
 export 'src/support/result.dart';

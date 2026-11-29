@@ -1,5 +1,5 @@
 {% from "dart/result.dart.jinja" import decode_result, encode_result %}
-{% if not interface.has_async or profile.result_imports(interface) or profile.needs_scalar_codec(profile.operation_types(interface)) or profile.operation_types(interface) | selectattr("nominal") | list or profile.operation_types(interface) | selectattr("optional_payload") | list %}
+{% if profile.result_imports(interface) or profile.needs_scalar_codec(profile.operation_types(interface)) or profile.operation_types(interface) | selectattr("nominal") | list or profile.operation_types(interface) | selectattr("optional_payload") | list %}
 import 'dart:ffi';
 {% endif %}
 {% if profile.uses_binary(profile.operation_types(interface)) %}

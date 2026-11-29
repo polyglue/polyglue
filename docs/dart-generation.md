@@ -70,7 +70,7 @@ Dart can return a business result from a synchronous provider using the `success
 
 ## Optional values
 
-IDL `optional<T>` becomes `T?`. Pass `null` explicitly to an operation. Optional record fields are named constructor arguments and default to `null` when omitted.
+IDL `optional<T>` becomes `T?`. Pass `null` explicitly to an operation. Optional record fields and fields with a declared default are named constructor arguments. Omitting an optional field without a default gives it `null`.
 
 ```dart
 final missing = await preferences.lookup(null);
@@ -80,3 +80,14 @@ final selected = preferences.select(input);
 ```
 
 A present empty string or byte array keeps its value. A successful absent result, a business failure with an absent payload and a runtime failure each keep their own state. The fixture runs with Dart JIT and AOT and uses both a C++ provider and a synchronous Dart provider. [Preferences IDL](../examples/native-optional/preferences.idl) · [Dart fixture](../examples/dart/optional/optional_check.dart)
+
+## Record defaults
+
+Omit a field to use its declared default. For an optional field like `biography`, passing `null` overrides the default with absence. Dart requires parameter defaults to be compile-time constants. For a non-null `BigInt` default, use `FieldValue` to supply an explicit constructor argument. The constructed properties are still `BigInt` or `BigInt?`. [Dart named parameters](https://dart.dev/language/functions#named-parameters) · [BigInt API](https://api.dart.dev/dart-core/BigInt-class.html)
+
+```dart
+final defaults = ProfileSettings(BigInt.from(7));
+final cleared = ProfileSettings(BigInt.from(7), biography: null, maximum: FieldValue(BigInt.zero), revision: const FieldValue(null));
+```
+
+The fixture checks signed and unsigned 64-bit limits and passes explicit absence through the FFI bridge. [Settings IDL](../examples/native-optional/record-defaults.idl) · [Dart fixture](../examples/dart/optional/optional_check.dart)

@@ -84,7 +84,7 @@ def test_enum_only_artifact_digest_tracks_assignments_but_not_declaration_order(
     assert contract_words(compiler.validate("dart")) != original
 
 
-@pytest.mark.parametrize("source", ["record NativeBindings { id: int64; }", "record Value { hashCode: int32; }", "interface Probe { toString(): int32; }", "enum NativeBindings { Default = 0 }"])
+@pytest.mark.parametrize("source", ["record NativeBindings { id: int64; }", "record Value { hashCode: int32; }", "interface Probe { toString(): int32; }", "enum NativeBindings { Default = 0 }", "record FieldValue { id: uint64 = 1; }"])
 def test_dart_rejects_generated_name_collisions_before_publication(tmp_path, source):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")

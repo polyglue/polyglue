@@ -150,8 +150,8 @@ jobs:
         run: |
           work="$PWD/build/dart-optional"
           mkdir -p "$work/app/bin"
-          uv run --locked polyglue generate --target dart --config examples/native-optional/module.yaml --output "$work/bundle"
-          uv run --locked polyglue generate --target cpp --config examples/native-optional/module.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target dart --config examples/native-optional/record-defaults.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/native-optional/record-defaults.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_OPTIONAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           dart analyze --fatal-infos "$work/bundle/dart/lib"

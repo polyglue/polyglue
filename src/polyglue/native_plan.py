@@ -25,6 +25,10 @@ class NativePlan:
         return tuple(value for value in self.value_layouts if isinstance(value, NativeType))
 
     @property
+    def enum_member_names(self) -> dict[tuple[str, int], str]:
+        return {(definition.type.c_name, member.value): member.cpp_name for definition in self.enums for member in definition.members}
+
+    @property
     def has_async(self) -> bool:
         return any(interface.has_async for interface in self.interfaces)
 

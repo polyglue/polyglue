@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -8,8 +9,40 @@
 #include "managed-fixture.h"
 #include "polyglue-native.hpp"
 
+namespace {
+
+class SettingsEcho final : public preferences::ProfileSettingsStore {
+   public:
+    preferences::ProfileSettings echo(preferences::ProfileSettings input) override { return input; }
+};
+
+}
+
 extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_bind_preferences(const pg_token* context, pg_token* owner) {
     return pg_optional_fixture_bind(*context, owner);
+}
+
+extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_bind_settings(const pg_token* context, pg_token* owner) {
+    std::unique_ptr<preferences::ProfileSettingsStore> provider = std::make_unique<SettingsEcho>();
+    return preferences::ProfileSettingsStore::bind(*context, provider, owner);
+}
+
+extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify_settings(polyglue::dart::Attachment* attachment, const pg_token* owner) {
+    const polyglue::dart::Entry entry(attachment);
+
+    try {
+        const auto provider = preferences::ProfileSettingsStore::connect(*owner);
+        auto input = preferences::ProfileSettings{7};
+        input.biography = std::nullopt;
+        input.revision = std::nullopt;
+        input.maximum = 0;
+        const auto echoed = provider->echo(input);
+        return !echoed.biography && !echoed.revision && echoed.maximum == 0 && echoed.accountId == 7 ? PG_OK : PG_INVALID_DESCRIPTOR;
+    } catch (const polyglue::RuntimeError& error) {
+        return error.status();
+    } catch (...) {
+        return PG_INTERNAL_ERROR;
+    }
 }
 
 extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify_selection(polyglue::dart::Attachment* attachment, const pg_token* owner) {

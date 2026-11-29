@@ -14,4 +14,10 @@ record ProfileSettings {
     scale: float32 = -0.0;
     mode: ProfileMode = ProfileMode.Ready;
     attachment: optional<bytes> = null;
+    maximum: uint64 = 18446744073709551615;
+    revision: optional<int64> = -9223372036854775808;
+}
+
+interface ProfileSettingsStore {
+    echo(input: ProfileSettings): ProfileSettings;
 }

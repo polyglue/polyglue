@@ -245,7 +245,7 @@ record Settings {
     rights: optional<Rights> = Rights.High;
     absent: optional<int32> = null;
     attachment: optional<bytes> = null;
-    required: int32;
+    account: int32;
 }
 interface Store { load(input: Settings): Settings; }
 """
@@ -253,7 +253,7 @@ interface Store { load(input: Settings): Settings; }
     compiler.generate("c", tmp_path / "c")
     baseline = (tmp_path / "c/polyglue-native.h").read_bytes()
 
-    for target in ("cpp", "swift", "kotlin", "wasm"):
+    for target in ("cpp", "dart", "swift", "kotlin", "wasm"):
         compiler.generate(target, tmp_path / target)
         assert (tmp_path / target / "polyglue-native.h").read_bytes() == baseline
 
@@ -278,7 +278,7 @@ interface Store { load(input: Settings): Settings; }
     assert "kotlin.Float.fromBits(0x80000000u.toInt())" in kotlin
     assert "kotlin.Double.fromBits(0x0000000000000001uL.toLong())" in kotlin
     assert "Rights? = Rights." in kotlin
-    assert "val `required`: kotlin.Int," in kotlin
+    assert "val `account`: kotlin.Int," in kotlin
 
     wasm = (tmp_path / "wasm/polyglue-wasm.mjs").read_text(encoding="utf-8")
     assert r'options.label : "\u0000\ud83d\udca1\"$"' in wasm
@@ -288,9 +288,18 @@ interface Store { load(input: Settings): Settings; }
     assert "options.mode : 4" in wasm
     assert "options.rights : 2147483648" in wasm
 
-    for target in ("dart", "objc"):
-        with pytest.raises(SemanticError, match="Record defaults currently require"):
-            compiler.validate(target)
+    dart = (tmp_path / "dart/dart/lib/src/pg_demo_value_settings.dart").read_text(encoding="utf-8")
+    assert r'String? label = "\u0000\ud83d\udca1\"\$"' in dart
+    assert "FieldValue<BigInt> maximum = _pgFields.omittedFieldValue" in dart
+    assert "BigInt.parse('18446744073709551615')" in dart
+    assert "double negativeZero = -0.0" in dart
+    assert "this.mode = Mode.Ready" in dart
+    assert "Rights? rights = Rights.High" in dart
+    assert "Uint8List? attachment = null" in dart
+    assert "show FieldValue" in (tmp_path / "dart/dart/lib/polyglue.dart").read_text(encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="Objective-C record defaults"):
+        compiler.validate("objc")
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])

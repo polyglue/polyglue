@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:polyglue_generated_preferences/polyglue.dart';
 
+import 'profile_settings_provider.dart';
 import 'selection_provider.dart';
 
 typedef _BindNative = Uint32 Function(Pointer<PgToken>, Pointer<PgToken>);
@@ -60,6 +61,7 @@ Future<void> main(List<String> args) async {
         .timeout(const Duration(seconds: 10));
 
     selectionOwner.withNativeOwner((attachment, token) => PolyGlueError.check(verify(attachment, token)));
+    verifySettings(library, bindings, context);
   } finally {
     selectionOwner.close();
     nativeOwner.close();
@@ -69,4 +71,34 @@ Future<void> main(List<String> args) async {
   }
 
   print('Dart optional values passed');
+}
+
+void verifySettings(DynamicLibrary library, NativeBindings bindings, NativeContext context) {
+  final bind = library.lookupFunction<_BindNative, _BindDart>('pg_fixture_bind_settings');
+  final verify = library.lookupFunction<_VerifyNative, _VerifyDart>('pg_fixture_verify_settings');
+  final nativeOwner = bindings.bindNative(context, bind);
+
+  try {
+    bindings.connectProfileSettingsStore(nativeOwner, (settings) {
+      final defaults = ProfileSettings(BigInt.from(7));
+      check(defaults.biography == 'New user\u0000💡' && defaults.mode == ProfileMode.Ready, 'Text and enum defaults changed');
+      check(!defaults.disabled && defaults.scale.isNegative && defaults.attachment == null, 'Scalar and null defaults changed');
+      check(defaults.maximum == BigInt.parse('18446744073709551615'), 'Unsigned default lost precision');
+      check(defaults.revision == BigInt.parse('-9223372036854775808'), 'Optional signed default lost precision');
+      check(settings.echo(defaults) == defaults, 'Defaults did not survive the FFI boundary');
+
+      final cleared = settings.echo(ProfileSettings(BigInt.from(8), biography: null, maximum: FieldValue(BigInt.zero), revision: const FieldValue(null)));
+      check(cleared.biography == null && cleared.maximum == BigInt.zero && cleared.revision == null, 'Explicit null and zero must survive decoding');
+    });
+  } finally {
+    nativeOwner.close();
+  }
+
+  final managedOwner = bindings.bindProfileSettingsStore(context, ProfileSettingsProvider());
+
+  try {
+    managedOwner.withNativeOwner((attachment, token) => PolyGlueError.check(verify(attachment, token)));
+  } finally {
+    managedOwner.close();
+  }
 }
