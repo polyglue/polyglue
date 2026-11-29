@@ -4962,7 +4962,7 @@ flowchart TD
 
 ### 16.1 Flutter calling Kotlin or Swift
 
-For an application walkthrough covering direct C++ calls and platform providers, see the [Flutter repository guide](docs/flutter-repository.md).
+For an application walkthrough covering direct C++ calls and platform providers, see the [cross-layer calls guide](docs/cross-layer-calls.md).
 
 The Dart application imports generated typed bindings. A Flutter plugin initializes the shared native runtime and platform adapters. Kotlin or Swift registers an implementation or passes an interface reference to Dart. The C/C++ support runtime routes the typed function table. It does not implement the business logic.
 

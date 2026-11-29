@@ -19,11 +19,11 @@
 
 ## 🚀 Project
 
-PolyGlue is a code generator that lets different languages call each other and exchange typed data in the same process.
+PolyGlue generates bindings for typed calls between languages in one process.
 
-Define your data types and interfaces in an interface definition language (IDL). PolyGlue generates bindings for the targets you select. Compile the bindings and the matching PolyGlue support library with your existing toolchain.
+Describe your API in an interface definition language (IDL). Generate bindings for your targets. Compile them with the PolyGlue support library.
 
-For example, a Swift app on iOS and a Kotlin app on Android can each compile and call the same C++ logic. The C++ code can also call implementations supplied by either app.
+For example, two apps can call the same native logic. That logic can also call services supplied by each app.
 
 <p align="center">
     <img width="740" src="extras/images/how-it-works.svg" alt="PolyGlue generates Swift and Kotlin bindings so iOS and Android apps can each use the same C++ source code.">
@@ -31,10 +31,10 @@ For example, a Swift app on iOS and a Kotlin app on Android can each compile and
 
 ## ✨ Features
 
-- Reuse records, enums, flags and interfaces across IDL modules.
-- Call and implement interfaces using the generated types for your language.
-- Configure generated names through the settings for each target.
-- Run asynchronous operations with cancellation through the C and C++ bindings.
+- Reuse types and interfaces across modules.
+- Call and implement typed interfaces.
+- Configure generated names per target.
+- Cancel async calls in C and C++.
 
 ## 💻 Languages
 
@@ -72,18 +72,20 @@ For example, a Swift app on iOS and a Kotlin app on Android can each compile and
     <img src="extras/images/languages/webassembly.svg" width="88" height="88" alt="WebAssembly" title="WebAssembly">
 </p>
 
-Check generation, runtime and build coverage in the [target matrix](PROJECT.md#2-supported-languages-and-platforms).
+See the [target matrix](PROJECT.md#2-supported-languages-and-platforms) for coverage.
 
 ## 📚 Documentation
 
-- Explore IDL features, examples and binding support in the [IDL feature guide](docs/idl-feature-guide.md).
-- See how one layer calls a shared interface and the application chooses which implementation handles the call. [Cross-layer calls guide](docs/flutter-repository.md)
-- Generate, compile and run the calculator example with the [native bindings guide](docs/native-generation.md).
-- Find the type system, runtime contracts and target matrix in the [project specification](PROJECT.md).
+- [IDL features and examples](docs/idl-feature-guide.md)
+- [Call services across layers](docs/cross-layer-calls.md)
+- [Build the calculator example](docs/native-generation.md)
+- [Project specification](PROJECT.md)
 
 ## 🤝 Contributing
 
-Report bugs or suggest improvements through [GitHub Issues](https://github.com/polyglue/polyglue/issues). For development setup and contribution rules, see the [engineering guidelines](AGENTS.md).
+[Report bugs or suggest changes](https://github.com/polyglue/polyglue/issues).
+
+[Read the engineering guidelines](AGENTS.md).
 
 ## ☕ Support
 

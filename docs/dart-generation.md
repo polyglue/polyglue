@@ -31,7 +31,7 @@ A synchronous Dart provider runs only inside an admitted FFI call on the isolate
 
 This profile covers Dart Native. Dart Web, Flutter plugins, async IDL operations, streams, and forced isolate teardown remain open.
 
-The [Flutter repository guide](flutter-repository.md) shows how the Dart API connects to C++, Kotlin or Swift in a native app.
+The [cross-layer calls guide](cross-layer-calls.md) uses a login service and an audio player to show how a native app connects typed Dart interfaces to their providers.
 
 ## Text and bytes
 
