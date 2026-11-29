@@ -52,3 +52,18 @@ final greeting = await bindings.connectMessages(owner, (messages) async {
 The call captures its arguments before returning a `Future`. A provider can complete inline or on an application-owned worker. The bridge wakes the originating Dart isolate and decodes the result before committing delivery. Wait for accepted calls before closing the connection and attachment. To stop the context with work pending, begin context close, handle cancellation on the awaiting futures and finish provider cleanup before retrying the close.
 
 The provider owns where its work runs. Schedule blocking work on an application-owned executor so it does not hold the Dart isolate during the initial FFI call. [Async Dart fixture](../examples/dart/async/async_check.dart) · [C++ provider](../examples/dart/async/async-fixture.cpp) · [Build commands](../.github/workflows/dart.yml)
+
+## Business results
+
+An IDL return of `Result<T, E>` maps to Dart `Result<T, E>`. Use `isSuccess` before reading `value` or `error`. A return of `Result<void, E>` maps to `VoidResult<E>`, whose success has no payload.
+
+```dart
+final outcome = await login.login(email, password);
+if (outcome.isSuccess) {
+  showSession(outcome.value);
+} else {
+  showLoginError(outcome.error);
+}
+```
+
+Dart can return a business result from a synchronous provider using the `success` and `failure` constructors. Binary payloads are copied into independent read-only values. Runtime failures such as a stale provider or a failed invocation raise `PolyGlueError`. [Login IDL](../examples/native-result/login.idl) · [Dart and C++ fixture](../examples/dart/result/result_check.dart)

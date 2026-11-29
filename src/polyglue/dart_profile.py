@@ -11,7 +11,7 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 _TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-_RESERVED_TYPES = {"BigInt", "DartBridge", "DartByteValues", "DynamicLibrary", "Function", "Future", "FutureOr", "Native", "NativeBindings", "NativeContext", "Never", "Null", "Object", "Pointer", "PolyGlueError", "ProviderOwner", "String", "Uint8List", "Uint64"}
+_RESERVED_TYPES = {"BigInt", "DartBridge", "DartByteValues", "DynamicLibrary", "Function", "Future", "FutureOr", "Native", "NativeBindings", "NativeContext", "Never", "Null", "Object", "Pointer", "PolyGlueError", "ProviderOwner", "Result", "String", "Uint8List", "Uint64", "VoidResult"}
 _RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "external", "factory", "get", "hashCode", "in", "is", "late", "noSuchMethod", "null", "operator", "required", "rethrow", "runtimeType", "set", "toString", "with", "yield"}
 
 
@@ -51,7 +51,13 @@ class DartProfile:
 
     @staticmethod
     def operation_types(interface: NativeInterface) -> list[NativeType]:
-        return [operation.result for operation in interface.operations] + [argument.type for operation in interface.operations for argument in operation.arguments]
+        returns = [native_type for operation in interface.operations for native_type in (operation.result.result_arguments or (operation.result,))]
+        return returns + [argument.type for operation in interface.operations for argument in operation.arguments]
+
+    @staticmethod
+    def result_imports(interface: NativeInterface) -> list[str]:
+        successes = [operation.result.result_arguments[0] for operation in interface.operations if operation.result.result_arguments]
+        return sorted({"void_result" if branch.c_name == "void" else "result" for branch in successes})
 
     @staticmethod
     def model_imports(types: Iterable[NativeType]) -> list[str]:
@@ -67,6 +73,15 @@ class DartProfile:
 
     @staticmethod
     def type(native_type: NativeType) -> str:
+        if native_type.result_arguments:
+            success, failure = native_type.result_arguments
+            error_type = DartProfile.type(failure)
+
+            if success.c_name == "void":
+                return f"VoidResult<{error_type}>"
+
+            return f"Result<{DartProfile.type(success)}, {error_type}>"
+
         if native_type.boolean:
             return "bool"
 

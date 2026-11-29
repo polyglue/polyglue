@@ -14,3 +14,7 @@ interface LoginService {
     async logout(): Result<void, string>;
     validate(email: string): Result<int32, int32>;
 }
+
+interface LoginProof {
+    verify(proof: bytes): Result<bytes, LoginError>;
+}

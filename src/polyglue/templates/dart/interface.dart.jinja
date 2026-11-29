@@ -2,6 +2,9 @@
 import 'dart:typed_data';
 
 {% endif %}
+{% for name in profile.result_imports(interface) %}
+import 'support/{{ name }}.dart';
+{% endfor %}
 {% for name in profile.model_imports(profile.operation_types(interface)) %}
 import '{{ name }}.dart';
 {% endfor %}

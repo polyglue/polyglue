@@ -27,7 +27,9 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_take_{{ operation.function }
         const auto deliver = *static_cast<pg_dart::Materialize*>(cookie);
 {% if output_width and not operation.result.value_kind %}
         std::array<std::uint64_t, {{ output_width }}> words{};
+{% if not operation.result.result_arguments %}
         {{ write_value(operation.result, "value", "words", 0) }};
+{% endif %}
 {% endif %}
 {% if output_slots %}
         auto values = polyglue::ByteValues::create({{ output_width }});
@@ -36,6 +38,7 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_take_{{ operation.function }
             return PG_RESOURCE_EXHAUSTED;
         }
 
+{% if not operation.result.result_arguments %}
 {% for index, path, kind in output_slots %}
         const auto captured{{ index }} = values->borrow({{ index }}, value{{ path }});
 
@@ -44,6 +47,15 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_take_{{ operation.function }
         }
 
 {% endfor %}
+{% endif %}
+{% endif %}
+{% if operation.result.result_arguments %}
+        const auto written = write_result(value, words, {{ "values.get()" if output_slots else "nullptr" }});
+
+        if (written != PG_OK) {
+            return written;
+        }
+
 {% endif %}
         return deliver({{ "words.data()" if output_width and not operation.result.value_kind else "nullptr" }}, {{ "values.get()" if output_slots else "nullptr" }});
     };

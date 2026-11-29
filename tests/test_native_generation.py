@@ -456,8 +456,10 @@ def test_result_specializations_share_one_c_type_and_track_payload_shape(tmp_pat
     assert "::polyglue::Result<void, ::demo::Fault> end()" in header
     assert "typedef struct pg_demo_result_13_value_session_enum_fault" in (cpp / "polyglue-native.h").read_text(encoding="utf-8")
 
+    unsupported = Compiler.from_file(project(tmp_path / "managed", source.replace("async ", "")))
+
     with pytest.raises(SemanticError, match="Result operations"):
-        compiler.validate("dart")
+        unsupported.validate("kotlin")
 
     other = tmp_path / "other"
     other.mkdir()

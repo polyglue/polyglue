@@ -122,3 +122,24 @@ jobs:
           dart run bin/async_check.dart "$library"
           dart compile exe bin/async_check.dart -o async-check.exe
           ./async-check.exe "$library"
+      - name: Results
+        shell: bash
+        env:
+          NATIVE_LIBRARY: ${{ matrix.library }}
+        run: |
+          work="$PWD/build/dart-result"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/native-result/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/native-result/module.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_RESULT_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/dart/result/pubspec.yaml examples/dart/result/pubspec.lock "$work/app/"
+          cp examples/dart/result/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          library="../native/${NATIVE_LIBRARY/arithmetic/result}"
+          dart run bin/result_check.dart "$library"
+          dart compile exe bin/result_check.dart -o result-check.exe
+          ./result-check.exe "$library"

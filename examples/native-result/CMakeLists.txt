@@ -14,7 +14,7 @@ add_test(NAME result-c COMMAND result-c)
 set_tests_properties(result-c PROPERTIES TIMEOUT 10)
 
 if(POLYGLUE_CPP_SAMPLE)
-    add_executable(result-cpp result-cpp.cpp)
+    add_executable(result-cpp result-cpp.cpp login-provider.cpp)
     set_target_properties(result-cpp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
     target_include_directories(result-cpp PRIVATE "${POLYGLUE_GENERATED_DIR}")
     target_link_libraries(result-cpp PRIVATE PolyGlue::cpp)

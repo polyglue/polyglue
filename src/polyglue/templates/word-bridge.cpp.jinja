@@ -12,7 +12,7 @@
 {% set output_width = profile.layout.width(operation.result) %}
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
-pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if output_slots %}, polyglue_submit_{{ operation.function }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
     std::array<std::uint64_t, {{ input_width }}> input{};
     std::array<std::uint64_t, {{ output_width }}> output{};
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
@@ -49,6 +49,9 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
 
 {% endif %}
 
+{% if operation.result.result_arguments %}
+    output[0] = 2;
+{% endif %}
     const auto* provider = static_cast<const {{ backend }}::Provider*>(cookie);
     const auto status = provider->call({{ operation_index }}, input, output{% if input_slots or output_slots %}, {{ "input_values.get()" if input_slots else "nullptr" }}, {{ "output_values.get()" if output_slots else "nullptr" }}{% endif %});
 {% if output_width %}
@@ -56,6 +59,11 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
     if (status != PG_OK) {
         return status;
     }
+{% if operation.result.result_arguments %}
+    {{ operation.result.c_name }} result{};
+    const auto converted = read_{{ operation.result.c_name }}(output, {{ "output_values.get()" if output_slots else "nullptr" }}, result);
+    return converted == PG_OK ? submit(result_cookie, result) : converted;
+{% else %}
 {{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") }}
 {% if output_slots %}
 {{ verify_slots("output_values", output_slots, "PG_INVALID_DESCRIPTOR") }}
@@ -65,7 +73,8 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
     *result = {{ read_value(operation.result, "output", 0) }};
 {% endif %}
 {% endif %}
-{% if not output_slots %}
+{% endif %}
+{% if not (output_slots or operation.result.result_arguments) %}
 
     return status;
 {% endif %}

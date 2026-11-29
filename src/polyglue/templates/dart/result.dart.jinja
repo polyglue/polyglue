@@ -1,0 +1,21 @@
+{% macro decode_result(result, profile) -%}
+{% set success, failure = result.result_arguments %}
+{% set type = profile.type(result) %}
+switch (output[0]) {
+            0 => {{ type }}.success({% if success.c_name != "void" %}{{ profile.decode(success, "output", 1, "outputValues") }}{% endif %}),
+            1 => {{ type }}.failure({{ profile.decode(failure, "output", 1, "outputValues") }}),
+            _ => throw const PolyGlueError(2),
+        }
+{%- endmacro %}
+{% macro encode_result(result, profile) %}
+{% set success, failure = result.result_arguments %}
+                if (value.isSuccess) {
+{% if success.c_name != "void" %}
+                    {{ profile.encode(success, "value.value", "output", 1, "outputValues", "2") }};
+{% endif %}
+                    output[0] = 0;
+                } else {
+                    {{ profile.encode(failure, "value.error", "output", 1, "outputValues", "2") }};
+                    output[0] = 1;
+                }
+{% endmacro %}

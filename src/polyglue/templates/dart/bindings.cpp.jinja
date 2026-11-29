@@ -20,6 +20,10 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_check_contract(std::uint64_t
 namespace {
 
 {{ record_codecs(plan, profile, "polyglue::ByteValues") }}
+{% for result in plan.results %}
+{% include "dart/result.cpp.jinja" %}
+
+{% endfor %}
 {% for interface in plan.interfaces if not interface.has_async %}
 {% for operation in interface.operations %}
 {{ provide(operation, loop.index0, profile, "pg_dart") -}}
@@ -79,6 +83,10 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_{{ operation.function
         return status;
     }
 {% endif %}
+{% if operation.result.result_arguments %}
+    const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ operation.result.owned_name }}_clear)> owned(&value, {{ operation.result.owned_name }}_clear);
+    return write_result(value, {result, {{ output_width }}}, output_values);
+{% else %}
 {{ materialize_result(operation, output_slots) -}}
 {% if output_width and not operation.result.value_kind %}
 
@@ -87,6 +95,7 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_{{ operation.function
 {% endif %}
 
     return status;
+{% endif %}
 }
 
 {% endif %}

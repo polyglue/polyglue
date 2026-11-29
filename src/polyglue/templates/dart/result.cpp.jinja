@@ -1,0 +1,51 @@
+{% set branches = (("success", result.result_arguments[0]), ("failure", result.result_arguments[1])) %}
+{% for owned in (false, true) %}
+[[maybe_unused]] pg_status write_result(const {{ result.owned_name if owned else result.c_name }}& value, std::span<std::uint64_t> output, [[maybe_unused]] polyglue::ByteValues* values) noexcept {
+    switch (value.tag) {
+{% for label, branch in branches %}
+        case {{ loop.index0 }}: {
+{% for index, path, kind in profile.layout.byte_slots(branch) %}
+            const auto captured{{ index }} = values->{% if owned %}copy({{ index + 1 }}, {{ kind }}, {% else %}borrow({{ index + 1 }}, {% endif %}value.payload.{{ label }}{{ path }});
+
+            if (captured{{ index }} != PG_OK) {
+                return captured{{ index }};
+            }
+
+{% endfor %}
+{% if branch.c_name != "void" and not branch.value_kind %}
+            {{ write_value(branch, "value.payload." ~ label, "output", 1) }};
+{% endif %}
+            output[0] = {{ loop.index0 }};
+            return PG_OK;
+        }
+{% endfor %}
+        default:
+            return PG_INVALID_DESCRIPTOR;
+    }
+}
+
+{% endfor %}
+[[maybe_unused]] pg_status read_{{ result.c_name }}(std::span<const std::uint64_t> output, [[maybe_unused]] const polyglue::ByteValues* values, {{ result.c_name }}& result) noexcept {
+    switch (output[0]) {
+{% for label, branch in branches %}
+        case {{ loop.index0 }}: {
+{% for index, maximum in profile.layout.checks(branch) %}
+            if (output[{{ index + 1 }}] > {{ maximum }}ULL) {
+                return PG_INVALID_DESCRIPTOR;
+            }
+
+{% endfor %}
+{% for index, path, kind in profile.layout.byte_slots(branch) %}
+            if (!values->has({{ index + 1 }})) {
+                return PG_INVALID_DESCRIPTOR;
+            }
+
+{% endfor %}
+            result = {{ result.c_name }}_{{ label }}({% if branch.c_name != "void" %}{{ read_value(branch, "output", 1, "values") }}{% endif %});
+            return PG_OK;
+        }
+{% endfor %}
+        default:
+            return PG_INVALID_DESCRIPTOR;
+    }
+}

@@ -147,3 +147,41 @@ def test_dart_async_consumers_use_the_shared_native_contract(tmp_path):
     assert "pg_dart_start_pg_demo_call_probe_send" in bridge
     assert "pg_dart_take_pg_demo_call_probe_send" in bridge
     assert "polyglue_private_pg_demo_async_probe_send_deliver" in bridge
+
+
+def test_dart_result_preserves_native_tags_for_both_binding_directions(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; record Session { id: string; } enum Fault { Invalid = 1 } interface Login { async start(): Result<Session, Fault>; async end(): Result<void, string>; } interface Proof { verify(input: bytes): Result<bytes, Fault>; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    dart = tmp_path / "dart"
+    native = tmp_path / "c"
+    compiler.generate("dart", dart)
+    compiler.generate("c", native)
+
+    assert (dart / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    src = dart / "dart/lib/src"
+    interface = (src / "pg_demo_interface_login.dart").read_text(encoding="utf-8")
+    adapter = (src / "pg_demo_interface_proof_adapter.dart").read_text(encoding="utf-8")
+    bridge = (dart / "polyglue-dart.cpp").read_text(encoding="utf-8")
+    assert "Future<Result<Session, Fault>> start()" in interface
+    assert "Future<VoidResult<String>> end()" in interface
+    assert "outputValues.writeBytes(1, value.value)" in adapter
+    assert "output[0] = 1" in adapter
+    assert "switch (output[0])" in adapter
+    assert "values->borrow(1, value.payload.success.id)" in bridge
+    assert "values->copy(1, PG_VALUE_BYTES, value.payload.success)" in bridge
+
+
+def test_dart_result_tag_counts_against_the_bridge_limit(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    fields = " ".join(f"f{index}: int32;" for index in range(256))
+    source = f"module demo; record Wide {{ {fields} }} interface Probe {{ fetch(): Result<Wide, int32>; }}"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+
+    with pytest.raises(SemanticError) as raised:
+        Compiler.from_file(config).validate("dart")
+
+    assert raised.value.code == "DART_BRIDGE_LIMIT"

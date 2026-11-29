@@ -21,8 +21,12 @@ class WordLayout:
         for interface in plan.interfaces:
             for operation in interface.operations:
                 self.checked_width(operation.arguments, span, target)
+                self.check_width(self.width(operation.result), span, target)
 
     def width(self, native_type: NativeType) -> int:
+        if native_type.result_arguments:
+            return 1 + max(self.width(branch) for branch in native_type.result_arguments)
+
         if native_type.record:
             return self.records[native_type.c_name]
 
@@ -54,6 +58,10 @@ class WordLayout:
         return tuple((offset + leaf, maximum) for field, offset in self.fields(fields) for leaf, maximum in self.checks(field.type))
 
     def byte_slots(self, native_type: NativeType) -> tuple[tuple[int, str, str], ...]:
+        if native_type.result_arguments:
+            names = ("success", "failure")
+            return tuple((index + 1, f".payload.{name}{path}", kind) for name, branch in zip(names, native_type.result_arguments, strict=True) for index, path, kind in self.byte_slots(branch))
+
         if native_type.value_kind:
             return ((0, "", native_type.value_kind),)
 
@@ -64,8 +72,10 @@ class WordLayout:
 
     def checked_width(self, fields: tuple[NativeField, ...], span: SourceSpan, target: str) -> int:
         width = self.field_width(fields)
+        self.check_width(width, span, target)
+        return width
 
+    @staticmethod
+    def check_width(width: int, span: SourceSpan, target: str) -> None:
         if width > _MAX_WORDS:
             raise SemanticError(f"{target}_BRIDGE_LIMIT", f"{target} bridge values may contain at most {_MAX_WORDS} scalar fields", span)
-
-        return width
