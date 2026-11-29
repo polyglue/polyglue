@@ -21,6 +21,8 @@ The Objective-C test imports the generated module and calls a C++ provider. An a
 
 IDL enums become `NS_CLOSED_ENUM` with an `int32_t` raw value. Flags become `NS_OPTIONS` with a `uint32_t` mask. Swift imports the same public types as a closed enum and an `OptionSet`. Unknown values and bits fail at the call boundary, including in nested records. For example, Objective-C combines `PGModesAccessRead | PGModesAccessRemote`, and Swift forms `let access: Access = [.Read, .Remote]`. [Shared IDL](../examples/nominal/modes.idl) · [Objective-C and Swift fixtures](../examples/apple/objc/nominal) · [CI build commands](../.github/workflows/objective-c.yml)
 
+The Swift compiler owns the raw-value initializer of an imported Objective-C enum. PolyGlue checks the actual value at the generated call boundary on every toolchain.
+
 In your native project, enable Objective-C and Objective-C++, include the generated support CMake project and its `support/objc/objc-target.cmake`, and link `PolyGlue::objc`. Compile the generated `.mm` files with ARC and add the generated `objc/` directory to the module search path.
 
 Binding requires an explicit native context. The returned `PGObjcProvider` owns a ticket and can explicitly close it. Connecting returns an ARC-managed proxy with a separate ticket. A ticket obtained with `retainNativeOwner:error:` requires one explicit native release. Providers must permit invocation and final release on the admitted native thread. Generated callbacks open a local autorelease pool and translate provider failures to PolyGlue status codes. The Objective-C proxy exposes those statuses as NSError.

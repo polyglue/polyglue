@@ -21,10 +21,16 @@ struct ImportedNominalCheck {
             let flags: Access = [.Read, .Remote]
             let result = try api.configure(Envelope(settings: Settings(mode: .Default, access: flags)))
             precondition(result.settings.mode.rawValue == Int32.min && result.settings.access.rawValue == 2_147_483_649)
-            precondition(Mode(rawValue: 42) == nil)
             var selected = Mode.Default
             try api.select(.Default, access: [], result: &selected)
             precondition(selected == .Current)
+
+            do {
+                try api.invalidResult(result: &selected)
+                preconditionFailure("Accepted an unknown enum result")
+            } catch let error as NSError {
+                precondition(error.domain == PGObjcErrorDomain && error.code == Int(PG_INVALID_DESCRIPTOR) && selected == .Current)
+            }
 
             do {
                 _ = try api.configure(Envelope(settings: Settings(mode: .Current, access: Access(rawValue: 2))))
