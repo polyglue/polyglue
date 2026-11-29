@@ -1,0 +1,164 @@
+# PolyGlue IDL feature guide
+
+Use this page to see what each IDL feature expresses and how a caller uses it in C++, Kotlin or Swift. Each row is a separate example. Call fragments assume a connected consumer and the typed values shown in the row.
+
+- ✅ **Generated** means the current backend emits the feature.
+- 🧪 **Source analysis** means the compiler recognizes the IDL form. Target generation for that feature is pending.
+- 🧭 **Planned call** shows the intended shape in the target language. Names for planned wrappers and helpers can still change.
+
+## 🚀 One working contract
+
+The calculator fixture generates synchronous calls for all three languages. Its `sum` method takes an `Operands` record and returns an `Answer` record. `reset` returns `void`.
+
+```idl
+module calculator;
+
+record Operands {
+    leftValue: int32;
+    rightValue: int32;
+}
+
+record Answer {
+    value: int64;
+    nonnegativeRight: bool;
+    ratio: float32;
+    precision: float64;
+}
+
+interface Calculator {
+    sum(input: Operands): Answer;
+    reset(): void;
+}
+```
+
+| Language | Call |
+| --- | --- |
+| C++ | `auto api = calculator::Calculator::connect(owner); auto answer = api->sum({20, 22}); api->reset();` |
+| Kotlin | `CalculatorBinding.connect(owner) { api -> val answer = api.sum(Operands(20, 22)); api.reset() }` |
+| Swift | `let api = try connect(Calculator.self, using: owner); let answer = try api.sum(input: Operands(leftValue: 20, rightValue: 22)); try api.reset()` |
+
+The `owner` comes from a provider binding in an explicit context. See the runnable [C++](native-generation.md), [Kotlin](kotlin-generation.md) and [Swift](swift-generation.md) guides for setup and teardown. [Calculator IDL](../examples/native/idl/calculator.idl)
+
+## 🔢 Scalars
+
+✅ The current C++, Kotlin and Swift generators support these types in synchronous calls and records. The table shows one example setter and argument per type. These illustrative setters use the same generated method and parameter naming as the calculator.
+
+| IDL method | C++ | Kotlin | Swift |
+| --- | --- | --- | --- |
+| `setEnabled(value: bool): void;` | `api->setEnabled(true)` | `api.setEnabled(true)` | `try api.setEnabled(value: true)` |
+| `setI8(value: int8): void;` | `api->setI8(std::int8_t{-8})` | `api.setI8((-8).toByte())` | `try api.setI8(value: Int8(-8))` |
+| `setI16(value: int16): void;` | `api->setI16(std::int16_t{-16})` | `api.setI16((-16).toShort())` | `try api.setI16(value: Int16(-16))` |
+| `setI32(value: int32): void;` | `api->setI32(std::int32_t{-32})` | `api.setI32(-32)` | `try api.setI32(value: Int32(-32))` |
+| `setI64(value: int64): void;` | `api->setI64(std::int64_t{-64})` | `api.setI64(-64L)` | `try api.setI64(value: Int64(-64))` |
+| `setU8(value: uint8): void;` | `api->setU8(std::uint8_t{255})` | `api.setU8(255u.toUByte())` | `try api.setU8(value: UInt8(255))` |
+| `setU16(value: uint16): void;` | `api->setU16(std::uint16_t{65535})` | `api.setU16(65535u.toUShort())` | `try api.setU16(value: UInt16(65535))` |
+| `setU32(value: uint32): void;` | `api->setU32(std::uint32_t{42})` | `api.setU32(42u)` | `try api.setU32(value: UInt32(42))` |
+| `setU64(value: uint64): void;` | `api->setU64(std::uint64_t{42})` | `api.setU64(42uL)` | `try api.setU64(value: UInt64(42))` |
+| `setRatio(value: float32): void;` | `api->setRatio(0.5f)` | `api.setRatio(0.5f)` | `try api.setRatio(value: Float(0.5))` |
+| `setPrecision(value: float64): void;` | `api->setPrecision(0.5)` | `api.setPrecision(0.5)` | `try api.setPrecision(value: Double(0.5))` |
+| `reset(): void;` | `api->reset()` | `api.reset()` | `try api.reset()` |
+
+`void` is a return type. A successful void call carries no value. See the [type contract](../PROJECT.md#54-complete-type-mapping-contract) for numeric ranges and conversion rules.
+
+## 🧩 Records, nominal values and operations
+
+| Feature | IDL example | C++ | Kotlin | Swift |
+| --- | --- | --- | --- | --- |
+| Record | `record Operands { leftValue: int32; rightValue: int32; }` | ✅ `calculator::Operands{20, 22}` | ✅ `Operands(20, 22)` | ✅ `Operands(leftValue: 20, rightValue: 22)` |
+| Nested record | `record Request { input: Operands; }` | ✅ `Request{{20, 22}}` | ✅ `Request(Operands(20, 22))` | ✅ `Request(input: Operands(leftValue: 20, rightValue: 22))` |
+| Closed enum | `enum Mode { Default = -2147483648, Current = 7 }` | ✅ `Mode::Current` | 🧭 `Mode.Current` | 🧭 `Mode.current` |
+| Flags | `flags Access { Read = 1, Remote = 2147483648 }` | ✅ `Access::fromBits(2147483649u)` | 🧭 `access` as a typed `Access` mask | 🧭 `let access: Access = [.read, .remote]` |
+| Interface and instance call | `interface Calculator { sum(input: Operands): Answer; }` | ✅ `api->sum({20, 22})` | ✅ `api.sum(Operands(20, 22))` | ✅ `try api.sum(input: operands)` |
+| Async instance call | `async update(mode: Mode, access: Access): Access;` | ✅ `api->update(Mode::Current, Access::Read).get()` | 🧭 `api.update(Mode.Current, access)` in a suspending function | 🧭 `try await api.update(mode: .current, access: access)` |
+
+Enums use their assigned values. Flags can combine declared bits and accept the empty mask. The C++ `get()` call waits for the result on the calling thread. The fixture also exercises an explicit future cancellation. [Native async IDL and fixtures](../examples/native-async/operations.idl)
+
+## 📦 Values with planned bindings
+
+🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.
+
+| Feature | IDL method or declaration | C++ planned call | Kotlin planned call | Swift planned call |
+| --- | --- | --- | --- | --- |
+| Text | `rename(value: string): void;` | `api->rename(std::string{"Ada"})` | `api.rename("Ada")` | `try api.rename(value: "Ada")` |
+| Copied bytes | `upload(value: bytes): void;` | `api->upload(std::vector<std::uint8_t>{1, 2})` | `api.upload(byteArrayOf(1, 2))` | `try api.upload(value: Data([1, 2]))` |
+| Calendar date | `setBirthday(value: date): void;` | `api->setBirthday(day)` with a `year_month_day` | `api.setBirthday(day)` with a `LocalDate` | `try api.setBirthday(value: day)` with the calendar date wrapper |
+| UTC instant | `setSeenAt(value: timestamp): void;` | `api->setSeenAt(instant)` with a microsecond `sys_time` | `api.setSeenAt(instant)` with an `Instant` | `try api.setSeenAt(value: instant)` with the exact timestamp wrapper |
+| Elapsed time | `setTimeout(value: duration): void;` | `api->setTimeout(std::chrono::seconds{2})` | `api.setTimeout(Duration.ofSeconds(2))` | `try api.setTimeout(value: .seconds(2))` |
+| UUID | `select(value: uuid): void;` | `api->select(id)` with a UUID value | `api.select(id)` with a `UUID` | `try api.select(value: id)` with a `UUID` |
+| List | `replace(values: list<int32>): void;` | `api->replace({1, 2})` | `api.replace(listOf(1, 2))` | `try api.replace(values: [1, 2])` |
+| Packed scalar array | `setSamples(values: array<float32>): void;` | `api->setSamples(samples)` with contiguous floats | `api.setSamples(floatArrayOf(0.5f))` | `try api.setSamples(values: samples)` with the typed float array |
+| Set | `setTags(values: set<string>): void;` | `api->setTags(tags)` | `api.setTags(setOf("active"))` | `try api.setTags(values: tags)` with canonical string keys |
+| Map | `setCounts(values: map<int32, int64>): void;` | `api->setCounts(counts)` | `api.setCounts(mapOf(1 to 2L))` | `try api.setCounts(values: [1: 2])` |
+| Optional | `setLimit(value: optional<int32>): void;` | `api->setLimit(std::nullopt)` | `api.setLimit(null)` | `try api.setLimit(value: nil)` |
+| Variant | `variant State { Pending; Ready: int32; }` with `setState(value: State): void;` | `api->setState(state)` with the named `Ready` case | `api.setState(State.Ready(7))` | `try api.setState(value: .ready(7))` |
+| Business result | `save(): Result<int32, Fault>;` | `auto outcome = api->save()` | `val outcome = api.save()` | `let outcome = try api.save()` |
+| Business result without a success payload | `remove(): Result<void, Fault>;` | `auto outcome = api->remove()` | `val outcome = api.remove()` | `let outcome = try api.remove()` |
+
+`Fault` is a declared error type in the example module. A business result carries the provider's result tag. Bridge/runtime failure has its own error path. A `Ready` variant case has a payload, and `Pending` represents a state by itself. A collection copy, scoped borrow and retained buffer have distinct lifetime contracts. [Type and value semantics](../PROJECT.md#53-value-and-error-rules)
+
+## 🔗 References, events and memory
+
+| Feature | IDL example | C++ planned call | Kotlin planned call | Swift planned call |
+| --- | --- | --- | --- | --- |
+| Owning interface value | `create(): Session;` | `auto session = api->create()` | `val session = api.create()` | `let session = try api.create()` |
+| Weak interface reference | `current(): WeakRef<Session>;` | `auto weak = api->current()` | `val weak = api.current()` | `let weak = try api.current()` |
+| Synchronous callback | `callback Filter(value: int32): bool;` with `visit(filter: Filter): void;` | `api->visit([](auto value) { return value > 0; })` | `api.visit { it > 0 }` | `try api.visit(filter: { $0 > 0 })` |
+| Async callback | `async callback Progress(received: int64): void;` with `async download(progress: Progress): void;` | `auto pending = api->download(progress)` | `api.download(progress)` in a suspending function | `try await api.download(progress: progress)` |
+| Stream | `events(): Stream<int32>;` | `auto events = api->events()` | `val events = api.events()` | `let events = try api.events()` |
+| Cancellation token value | `async fetch(token: CancellationToken): int32;` | `auto pending = api->fetch(token)` | `api.fetch(token)` in a suspending function | `try await api.fetch(token: token)` |
+| Scoped read | `checksum(data: DataView): uint32;` | `auto sum = api->checksum(view)` | `val sum = api.checksum(view)` | `let sum = try api.checksum(data: view)` |
+| Scoped write | `fill(data: MutableDataView): void;` | `api->fill(view)` | `api.fill(view)` | `try api.fill(data: view)` |
+| Owned buffer | `openBuffer(): DataRef;` | `auto buffer = api->openBuffer()` | `val buffer = api.openBuffer()` | `let buffer = try api.openBuffer()` |
+
+Generated proxies already hold internal owning provider references. The owning interface value row covers returning a declared interface from another IDL method. The native runtime already provides [shared cancellation](native-support.md#shared-cancellation). The table shows the planned feature of passing that capability as a typed IDL value. Stream acquisition and subscription each have an owner. See the [stream contract](../PROJECT.md#143-streams) and [memory contract](../PROJECT.md#13-memory-and-buffers).
+
+## 📝 Declaration and organization
+
+The examples in this table show independent IDL fragments. Module dependencies and imports select logical declarations. Host names and physical output are resolved during generation. [IDL grammar](../src/polyglue/idl.lark)
+
+| Feature | IDL example | C++ | Kotlin | Swift |
+| --- | --- | --- | --- | --- |
+| Module | `module calculator;` | ✅ Namespace `calculator` | ✅ Package `polyglue.generated.calculator` | ✅ Build and import the generated `CalculatorBindings` module |
+| Qualified import | `import domain.User;` | 🧭 Use the generated `User` from its defining module | 🧭 Use the generated `User` from its defining package | 🧭 Use the generated `User` from its defining module |
+| Grouped import | `import domain.{User, UserStatus};` | 🧭 Both declared types are available to the IDL file | 🧭 Same IDL scope | 🧭 Same IDL scope |
+| Module alias | `import domain as model;` with a field of type `model.User` | 🧭 Use the defining `User` | 🧭 Use the defining `User` | 🧭 Use the defining `User` |
+| Symbol alias | `import domain.User as DomainUser;` | 🧭 The IDL alias resolves to the defining `User` | 🧭 Same type identity | 🧭 Same type identity |
+| Visibility | `private record CacheEntry { key: int32; }` | 🧭 Module-local declaration | 🧭 Module-local declaration | 🧭 Module-local declaration |
+| Documentation comment | `/// Resets the counter.` above `reset(): void;` | 🧭 Documentation attached to the generated method | 🧭 Same method documentation | 🧭 Same method documentation |
+| Annotation | `@swift.name("configure(value:)")` above `setLimit(value: int32): void;` | 🧭 `api->setLimit(7)` | 🧭 `api.setLimit(7)` | 🧭 `try api.configure(value: 7)` |
+| Constant | `const MaxRetries: int32 = 3;` | 🧭 `MAX_RETRIES` | 🧭 `MAX_RETRIES` | 🧭 `MAX_RETRIES` |
+| Map literal | `const Counters: map<string, int32> = {"ready": 1};` | 🧭 `COUNTERS` | 🧭 `COUNTERS` | 🧭 `COUNTERS` |
+| Sequence literal | `const Steps: list<int32> = [1, 2];` | 🧭 `STEPS` | 🧭 `STEPS` | 🧭 `STEPS` |
+| Field default | `record Options { retries: int32 = MaxRetries; }` | 🧭 `Options{}` | 🧭 `Options()` | 🧭 `Options()` |
+| Absent field default | `record Limits { capacity: optional<int32> = null; }` | 🧭 `Limits{}` | 🧭 `Limits()` | 🧭 `Limits()` |
+| Generic record | `record Box<T> { value: T; }` used as `Box<int32>` | 🧭 `Box<std::int32_t>{7}` | 🧭 `Box(7)` | 🧭 `Box(value: Int32(7))` |
+| Named specialization | `specialize Box<int32> as IntBox;` | 🧭 `IntBox{7}` | 🧭 `IntBox(7)` | 🧭 `IntBox(value: 7)` |
+| Interface inheritance | `interface Scanner : Device { scan(): int32; }` | 🧭 `scanner->scan()` alongside inherited methods | 🧭 `scanner.scan()` | 🧭 `try scanner.scan()` |
+| Overload | `find(id: int32): int32; find(name: string): int32;` | 🧭 `api->find(7)` | 🧭 `api.find(7)` | 🧭 `try api.find(id: 7)` |
+| Static operation | `static version(): int32;` on `Device` | 🧭 `Device::version()` | 🧭 `Device.version()` | 🧭 `try Device.version()` |
+| Static factory | `static open(): Device;` on `Device` | 🧭 `auto device = Device::open()` | 🧭 `val device = Device.open()` | 🧭 `let device = try Device.open()` |
+
+🧪 The source frontend resolves imports, aliases and references in supplied module descriptors. It preserves documentation comments and annotation syntax. Declarations are public by default and also accept an explicit `public` modifier. Generated bundles currently accept one logical module and public declarations. See [source analysis](source-analysis.md) for the verified analysis surface and [IDL language rules](../PROJECT.md#4-idl-language) for full semantics.
+
+## 🛠️ Features configured outside the IDL
+
+| Feature | Example | Caller |
+| --- | --- | --- |
+| External type | 🧭 A module-owned descriptor and adapter expose `Money` for `price(): Money;`. | C++ `api->price()`, Kotlin `api.price()` and Swift `try api.price()` return the configured host value. |
+| Typed registry | 🧭 Register an implementation of an ordinary `Device` interface in an explicit context. | Resolve `Device` through the typed registry for the target, then call its ordinary methods. |
+| Template overrides and naming | 🧭 A module selects an explicit target template or naming override for its generated API. | Call the resolved public method in the selected target. The logical IDL and ABI identity stay explicit. |
+
+See the [external type contract](../PROJECT.md#57-custom-and-external-type-extension-system), [registry contract](../PROJECT.md#152-optional-registry-api) and [template contract](../PROJECT.md#115-template-override-system-mandatory).
+
+## 🔍 Similar features with different jobs
+
+| Pair | Distinction |
+| --- | --- |
+| Enum and flags | One selected value vs. a set of independent bits. |
+| Optional and business result | Value presence vs. success or a declared business error. |
+| List and array | A general value sequence vs. a contiguous sequence of supported scalars. |
+| Bytes, view and reference | Independent bytes, scoped access to existing storage, and an owning buffer reference. |
+| Callback and stream | An invocation initiated by a provider, and a sequence with a subscription and demand. |
+| Async and cancellation | Deferred completion, and a separate request to stop or revoke delivery. |
+| Generic and named specialization | A reusable type definition, and an explicit public name for one concrete instantiation. |
+| Factory and registry | An operation that creates a reference, and lookup of a registered implementation. |
