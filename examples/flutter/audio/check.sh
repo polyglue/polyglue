@@ -66,4 +66,4 @@ cp "$example/integration_test/audio_test.dart" "$work/app/integration_test/"
 cd "$work/app"
 flutter pub get --enforce-lockfile
 flutter analyze
-flutter test -d "$device" integration_test/audio_test.dart --no-pub --reporter expanded
+run_flutter_test integration_test/audio_test.dart

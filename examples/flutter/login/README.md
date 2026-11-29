@@ -22,6 +22,6 @@ sh examples/flutter/login/check.sh "$PWD/build/flutter-login-ios" YOUR_SIMULATOR
 sh examples/flutter/login/check.sh "$PWD/build/flutter-login-android" android:emulator-5554
 ```
 
-The mobile builds fetch and verify libcurl 8.23.0 and build it for the loopback HTTP fixture. [libcurl license](https://curl.se/docs/copyright.html)
+The mobile builds fetch and verify libcurl 8.23.0 and build it for the loopback HTTP fixture. On iOS, XCTest records the integration results in the build directory. [libcurl license](https://curl.se/docs/copyright.html)
 
 The test uses fictional credentials. It holds the HTTP response while the form shows its pending state. It then checks a successful login, invalid credentials, an unavailable API and a transport failure. [Login IDL](../../login/login.idl) · [C++ provider](../../login/login-provider.cpp) · [Cross-layer calls](../../../docs/cross-layer-calls.md)

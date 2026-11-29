@@ -11,7 +11,7 @@ uv sync --locked
 sh examples/flutter/audio/check.sh
 ```
 
-For iOS, start a simulator and pass its ID. Use a separate build directory for the simulator.
+For iOS, start a simulator and pass its ID. Use a separate build directory. XCTest records the integration results there.
 
 ```sh
 sh examples/flutter/audio/check.sh "$PWD/build/flutter-audio-ios" YOUR_SIMULATOR_ID

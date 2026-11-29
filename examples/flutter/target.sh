@@ -48,3 +48,28 @@ select_flutter_xcode_deployment() {
     XCODE_XCCONFIG_FILE="$1/deployment.xcconfig"
     export XCODE_XCCONFIG_FILE
 }
+
+run_flutter_test() {
+    test_source=$1
+    if [ "$platform" != ios ]; then
+        flutter test -d "$device" "$test_source" --no-pub --reporter expanded
+        return
+    fi
+
+    cp "$example/../ios/RunnerTests.swift" ios/RunnerTests/RunnerTests.swift
+    flutter build ios --config-only --simulator --debug --no-pub --target "$test_source"
+
+    results=$(mktemp -d "$work/ios-results.XXXXXX")
+    xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -destination "id=$device" -derivedDataPath "$work/xctest" -resultBundlePath "$results/tests.xcresult" -parallel-testing-enabled NO -quiet
+    xcrun xcresulttool get test-results summary --path "$results/tests.xcresult" >"$results/summary.json"
+    uv run --project "$repo" --locked python - "$results/summary.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+summary = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+print(f"XCTest {summary['result'].lower()} with {summary['passedTests']} passing tests")
+if summary["result"] != "Passed" or summary["passedTests"] == 0:
+    raise SystemExit(1)
+PY
+}

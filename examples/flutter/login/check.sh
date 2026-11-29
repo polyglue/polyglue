@@ -45,4 +45,4 @@ fi
 cd "$work/app"
 flutter pub get --enforce-lockfile
 flutter analyze
-flutter test -d "$device" integration_test/login_test.dart --no-pub --reporter expanded
+run_flutter_test integration_test/login_test.dart
