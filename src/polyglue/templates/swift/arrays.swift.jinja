@@ -9,9 +9,9 @@
 {% set decode = "PolyGlueArray.copyList" if scalar_list else "PolyGlueArray.copy" %}
 {% set arguments = ", kind: " ~ array.value_kind ~ ", as: " ~ element ~ ".self" %}
 {% endif %}
-private func _pgWithNative<Output>(_ value: {{ swift }}, _ body: ({{ array.c_name }}) -> Output) -> Output {
-    PolyGlueArray.withView(value) { view in
-        body(polyglue_private_array_{{ array.c_name }}(view))
+private func _pgWithNative<Output>(_ value: {{ swift }}, _ body: ({{ array.c_name }}) throws -> Output) {{ "throws" if array.captures_list else "rethrows" }} -> Output {
+    try PolyGlueArray.withView(value) { view in
+        try body(polyglue_private_array_{{ array.c_name }}(view))
     }
 }
 

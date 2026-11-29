@@ -1,15 +1,15 @@
 {% set payload = optional.optional_payload %}
-private func _pgWithNative<Output>(_ value: {{ optional | swift_type }}, _ body: ({{ optional.c_name }}) -> Output) -> Output {
+private func _pgWithNative<Output>(_ value: {{ optional | swift_type }}, _ body: ({{ optional.c_name }}) throws -> Output) {{ "throws" if optional.captures_list else "rethrows" }} -> Output {
     guard let payload = value else {
-        return body({{ optional.c_name }}_none())
+        return try body({{ optional.c_name }}_none())
     }
 
 {% if payload.owned_name %}
-    return {{ with_view(payload, "payload") }} { _pgView1 in
-        body({{ optional.c_name }}_some({{ to_c(payload, "payload", 1) }}))
+    return try {{ with_view(payload, "payload") }} { _pgView1 in
+        try body({{ optional.c_name }}_some({{ to_c(payload, "payload", 1) }}))
     }
 {% else %}
-    return body({{ optional.c_name }}_some({{ to_c(payload, "payload") }}))
+    return try body({{ optional.c_name }}_some({{ to_c(payload, "payload") }}))
 {% endif %}
 }
 

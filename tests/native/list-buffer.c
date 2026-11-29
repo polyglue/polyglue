@@ -53,6 +53,11 @@ static pg_status PG_CALL check_empty(void* cookie, const pg_list_access* access)
 }
 
 static void check_invalid_inputs(pg_token context) {
+    uint64_t limit = 0;
+    CHECK(pg_list_payload_limit(1, &limit) == PG_OK && limit == pg_value_default_limit() - 2 * sizeof(uint64_t));
+    CHECK(pg_list_payload_limit(UINT64_MAX, &limit) == PG_RESOURCE_EXHAUSTED && limit == pg_value_default_limit() - 2 * sizeof(uint64_t));
+    CHECK(pg_list_payload_limit(0, NULL) == PG_INVALID_ARGUMENT);
+
     pg_token owner = {0};
     const uint8_t invalid[] = {0xff};
     const pg_bytes_view item = {invalid, sizeof(invalid)};

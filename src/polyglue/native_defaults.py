@@ -61,7 +61,7 @@ def swift_default(field: NativeField, members: dict[tuple[str, int], str]) -> st
         return "nil"
 
     if isinstance(field.default, CollectionValue):
-        element = native_type.array_element
+        element = native_type.array_element or native_type.list_element
         assert element is not None
         values = ", ".join(swift_default(replace(field, type=element, default=value), members) for value in payload)
         return f"{swift_type(native_type)}([{values}])"

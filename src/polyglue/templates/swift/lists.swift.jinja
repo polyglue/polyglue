@@ -1,0 +1,20 @@
+{% for list in plan.lists %}
+{% set swift = list | swift_type %}
+{% set decode = "PolyGlueValue.text" if list.value_kind == "PG_LIST_UTF8" else "PolyGlueValue.bytes" %}
+private func _pgWithNative<Output>(_ value: {{ swift }}, _ body: ({{ list.c_name }}) throws -> Output) throws -> Output {
+    try PolyGlueList.withView(value) { view in
+        try body(polyglue_private_list_{{ list.c_name }}(view))
+    }
+}
+
+private func _pgFromNative_{{ list.c_name }}(_ value: {{ list.c_name }}) throws -> {{ swift }} {
+    try PolyGlueList.copy(polyglue_private_view_{{ list.c_name }}(value), kind: {{ list.value_kind }}, decode: {{ decode }})
+}
+
+private func _pgFromNative_{{ list.c_name }}(_ owner: pg_token) throws -> {{ swift }} {
+    try PolyGlueList.read(owner, kind: {{ list.value_kind }}) { cookie, access in
+        PolyGlueList.write(cookie, reading: access, decode: {{ decode }})
+    }
+}
+
+{% endfor %}

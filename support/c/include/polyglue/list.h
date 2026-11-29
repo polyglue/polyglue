@@ -20,6 +20,7 @@ typedef struct pg_list_view {
 typedef struct pg_list_access pg_list_access;
 typedef pg_status(PG_CALL* pg_list_reader)(void* cookie, const pg_list_access* access);
 
+pg_status PG_CALL pg_list_payload_limit(uint64_t count, uint64_t* limit);
 pg_status PG_CALL pg_list_validate(pg_list_kind kind, pg_list_view view);
 pg_status PG_CALL pg_list_copy(pg_token scope, pg_list_kind kind, pg_list_view view, pg_token* owner);
 pg_status PG_CALL pg_list_read(pg_token owner, pg_list_kind kind, pg_list_reader reader, void* cookie);

@@ -414,10 +414,22 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     assert "to_native_pg_lists_optional_list_float32" in cpp
     assert "to_native((*value), listValues)" in cpp
 
-    with pytest.raises(SemanticError, match=r"Lists of text and bytes currently require the C or C\+\+ target"):
-        compiler.generate("swift", tmp_path / "swift")
+    swift_output = tmp_path / "swift"
+    compiler.generate("swift", swift_output)
 
-    assert not (tmp_path / "swift").exists()
+    assert c == (swift_output / "polyglue-native.h").read_text(encoding="utf-8")
+    swift = (swift_output / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert "Swift.Array<Swift.String>" in swift
+    assert "Swift.Array<Foundation.Data>?" in swift
+    assert "PolyGlueList.copy(polyglue_private_view_pg_lists_list_string(value), kind: PG_LIST_UTF8" in swift
+    assert "PolyGlueList.read(owner, kind: PG_LIST_BYTES)" in swift
+    assert "let status = try PolyGlueValue.withView(_pgArg1)" in swift
+    assert "try _pgWithNative(_pgArg2)" in swift
+
+    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+ or Swift target"):
+        compiler.generate("kotlin", tmp_path / "kotlin")
+
+    assert not (tmp_path / "kotlin").exists()
 
 
 def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_path):
@@ -428,7 +440,7 @@ def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_pat
 
     assert "#include <polyglue/list-value.hpp>" in (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match=r"Scalar lists currently require the C, C\+\+ or Swift target"):
+    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+ or Swift target"):
         compiler.validate("wasm")
 
 

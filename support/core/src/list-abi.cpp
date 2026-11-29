@@ -19,6 +19,10 @@ namespace {
 
 constexpr std::size_t word = sizeof(std::uint64_t);
 
+std::uint64_t payload_limit(std::uint64_t count) noexcept {
+    return count <= PG_DEFAULT_MAX_VALUE_BYTES / sizeof(pg_bytes_view) ? PG_DEFAULT_MAX_VALUE_BYTES - (count + 1) * word : 0;
+}
+
 pg_value_kind element_kind(pg_list_kind kind) noexcept {
     switch (kind) {
         case PG_LIST_UTF8:
@@ -41,7 +45,7 @@ void write_word(std::uint8_t* destination, std::uint64_t value) noexcept {
 }
 
 pg_status measure(pg_list_view view, pg_value_kind kind, const pg_token* owner, std::uint64_t& size) noexcept {
-    if (view.count > PG_DEFAULT_MAX_VALUE_BYTES / sizeof(pg_bytes_view)) {
+    if (payload_limit(view.count) == 0) {
         return PG_RESOURCE_EXHAUSTED;
     }
 
@@ -86,6 +90,21 @@ pg_status measure(pg_list_view view, pg_value_kind kind, const pg_token* owner, 
 }
 
 }  // namespace
+
+extern "C" pg_status PG_CALL pg_list_payload_limit(std::uint64_t count, std::uint64_t* limit) {
+    if (!polyglue::abi::aligned(limit)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    const auto available = payload_limit(count);
+
+    if (available == 0) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    *limit = available;
+    return PG_OK;
+}
 
 extern "C" pg_status PG_CALL pg_list_validate(pg_list_kind kind, pg_list_view view) {
     const auto element = element_kind(kind);

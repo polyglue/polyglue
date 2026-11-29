@@ -91,3 +91,14 @@ let inspected = try store.inspect(input: nil)
 ```
 
 Lists work in synchronous and asynchronous calls, records, defaults and both branches of a business result. A record can contain a list and a `ContiguousArray` of the same scalar type. [Scalar-list IDL](../examples/native-lists/scalar-lists.idl) · [Swift fixture](../examples/apple/lists/ListCheck.swift)
+
+## Lists of text and bytes
+
+`list<string>` maps to `[String]` and `list<bytes>` maps to `[Data]`. Calls preserve element order, duplicates, empty values and embedded NUL characters in text. An optional list distinguishes `nil` from `[]`.
+
+```swift
+let names = try await store.later(label: "x", values: ["first", "a\0b", ""])
+let result = try store.check(input: [Data([0xff, 0]), Data()])
+```
+
+Swift receives owning copies. The bridge checks the native list capacity before allocating its input or provider-result snapshot. An oversized list reports `PG_RESOURCE_EXHAUSTED`. [List IDL](../examples/native-lists/lists.idl) · [Swift fixture](../examples/apple/value-lists/ValueListCheck.swift)

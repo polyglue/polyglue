@@ -2,18 +2,18 @@ import Foundation
 import PolyGlueNativeABI
 
 enum PolyGlueValue {
-    static func withView<Result>(_ value: Swift.String, _ body: (pg_bytes_view) -> Result) -> Result {
+    static func withView<Result>(_ value: Swift.String, _ body: (pg_bytes_view) throws -> Result) rethrows -> Result {
         var text = value
 
-        return text.withUTF8 { bytes in
-            body(pg_bytes_view(data: bytes.baseAddress, size: Swift.UInt64(bytes.count)))
+        return try text.withUTF8 { bytes in
+            try body(pg_bytes_view(data: bytes.baseAddress, size: Swift.UInt64(bytes.count)))
         }
     }
 
-    static func withView<Result>(_ value: Foundation.Data, _ body: (pg_bytes_view) -> Result) -> Result {
-        value.withUnsafeBytes { (bytes: Swift.UnsafeRawBufferPointer) in
+    static func withView<Result>(_ value: Foundation.Data, _ body: (pg_bytes_view) throws -> Result) rethrows -> Result {
+        try value.withUnsafeBytes { (bytes: Swift.UnsafeRawBufferPointer) in
             let data = bytes.bindMemory(to: Swift.UInt8.self)
-            return body(pg_bytes_view(data: data.baseAddress, size: Swift.UInt64(data.count)))
+            return try body(pg_bytes_view(data: data.baseAddress, size: Swift.UInt64(data.count)))
         }
     }
 

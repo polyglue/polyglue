@@ -1,26 +1,30 @@
 import PolyGlueNativeABI
 
 enum PolyGlueArray {
-    static func withView<Element, Output>(_ value: Swift.ContiguousArray<Element>, _ body: (pg_array_view) -> Output) -> Output {
-        value.withUnsafeBufferPointer { buffer in
-            body(view(buffer))
+    static func withView<Element, Output>(_ value: Swift.ContiguousArray<Element>, _ body: (pg_array_view) throws -> Output) rethrows -> Output {
+        try value.withUnsafeBufferPointer { buffer in
+            try body(view(buffer))
         }
     }
 
-    static func withView<Output>(_ value: Swift.ContiguousArray<Swift.Bool>, _ body: (pg_array_view) -> Output) -> Output {
+    static func withView<Output>(_ value: Swift.ContiguousArray<Swift.Bool>, _ body: (pg_array_view) throws -> Output) rethrows -> Output {
         let bytes = Swift.ContiguousArray<Swift.UInt8>(value.lazy.map { $0 ? 1 : 0 })
-        return withView(bytes, body)
+        return try withView(bytes, body)
     }
 
-    static func withView<Element, Output>(_ value: [Element], _ body: (pg_array_view) -> Output) -> Output {
-        value.withUnsafeBufferPointer { buffer in
-            body(view(buffer))
+    static func withView<Element, Output>(_ value: [Element], _ body: (pg_array_view) throws -> Output) rethrows -> Output {
+        try value.withUnsafeBufferPointer { buffer in
+            try body(view(buffer))
         }
     }
 
-    static func withView<Output>(_ value: [Swift.Bool], _ body: (pg_array_view) -> Output) -> Output {
+    static func withView<Output>(_ value: [Swift.Bool], _ body: (pg_array_view) throws -> Output) throws -> Output {
+        guard Swift.UInt64(value.count) <= pg_value_default_limit() else {
+            throw PolyGlueRuntimeError(status: PG_RESOURCE_EXHAUSTED)
+        }
+
         let bytes = Swift.ContiguousArray<Swift.UInt8>(value.lazy.map { $0 ? 1 : 0 })
-        return withView(bytes, body)
+        return try withView(bytes, body)
     }
 
     static func copy<Element>(_ view: pg_array_view, kind: pg_scalar_kind, as element: Element.Type) throws -> Swift.ContiguousArray<Element> {

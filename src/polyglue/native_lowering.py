@@ -174,11 +174,8 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
                 candidates = (operation.result, *operation.result.result_arguments, *(arg.type for arg in operation.arguments))
                 _collect_layouts(layouts, arrays, lists, candidates)
 
-    if lists and target not in {"c", "cpp"}:
-        raise _unsupported("Lists of text and bytes currently require the C or C++ target", source_span)
-
-    if target not in {"c", "cpp", "swift"} and any(sequence.identity[0] == "list" for sequence in arrays.values()):
-        raise _unsupported("Scalar lists currently require the C, C++ or Swift target", source_span)
+    if target not in {"c", "cpp", "swift"} and (lists or any(sequence.identity[0] == "list" for sequence in arrays.values())):
+        raise _unsupported("Lists currently require the C, C++ or Swift target", source_span)
 
     return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()))
 

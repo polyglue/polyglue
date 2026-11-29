@@ -20,6 +20,10 @@ typedef struct pg_bytes_view {
 
 typedef pg_status(PG_CALL* pg_value_reader)(void* cookie, pg_bytes_view view);
 
+static inline uint64_t pg_value_default_limit(void) {
+    return PG_DEFAULT_MAX_VALUE_BYTES;
+}
+
 pg_status PG_CALL pg_value_validate(pg_value_kind kind, pg_bytes_view view);
 pg_status PG_CALL pg_value_copy(pg_token scope, pg_value_kind kind, pg_bytes_view view, pg_token* owner);
 pg_status PG_CALL pg_value_read(pg_token owner, pg_value_kind kind, pg_value_reader reader, void* cookie);

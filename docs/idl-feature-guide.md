@@ -147,9 +147,9 @@ C, C++, Kotlin and Swift support arrays of boolean and fixed-width numeric eleme
 
 | IDL method | C++ | Kotlin | Swift |
 | --- | --- | --- | --- |
-| `names(input: list<string>): list<string>;` | ✅ `auto names = api->names({"first", ""});` | 🧭 `val names = api.names(listOf("first", ""))` | 🧭 `let names = try api.names(input: ["first", ""])` |
+| `names(input: list<string>): list<string>;` | ✅ `auto names = api->names({"first", ""});` | 🧭 `val names = api.names(listOf("first", ""))` | ✅ `let names = try api.names(input: ["first", ""])` |
 
-C and C++ support ordered lists of strings and byte values. Duplicates and empty elements survive calls. [Native list example](native-generation.md#lists-of-text-and-bytes)
+C, C++ and Swift support ordered lists of strings and byte values. Duplicates and empty elements survive calls. [Native list example](native-generation.md#lists-of-text-and-bytes) · [Swift list example](swift-generation.md#lists-of-text-and-bytes)
 
 ## 📋 Scalar lists
 

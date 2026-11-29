@@ -36,9 +36,9 @@ The same functions support scalar lists with the `PG_LIST_*` scalar kinds define
 
 ## Owned lists of text and bytes
 
-The candidate C11 API in `polyglue/list.h` copies ordered lists of strict UTF-8 text or binary data. Pass an array of `pg_bytes_view` descriptors and its element count. Keep the descriptors and their data valid until the copy returns. The list preserves empty elements and duplicates. The 64 MiB value limit includes the internal table and the payload.
+The candidate C11 API in `polyglue/list.h` copies ordered lists of strict UTF-8 text or binary data. Pass an array of `pg_bytes_view` descriptors and its element count. Keep the descriptors and their data valid until the copy returns. The list preserves empty elements and duplicates. Use `pg_list_payload_limit` to find how many payload bytes fit at a given element count. The 64 MiB value limit includes the internal table and the payload.
 
-`pg_list_copy` returns one owning ticket. `pg_list_read` admits a scoped reader, and `pg_list_count` and `pg_list_get` give the reader access to individual items in order. The access pointer and each returned byte view expire when the reader returns. A release during the callback revokes the ticket while the active read still pins its data. Use `pg_value_release` or `pg_value_clear` to release the ticket. Generated C and C++ bindings use this API for `list<string>` and `list<bytes>`. [Native list bindings](native-generation.md#lists-of-text-and-bytes) · [C11 fixture](../tests/native/list-buffer.c)
+`pg_list_copy` returns one owning ticket. `pg_list_read` admits a scoped reader, and `pg_list_count` and `pg_list_get` give the reader access to individual items in order. The access pointer and each returned byte view expire when the reader returns. A release during the callback revokes the ticket while the active read still pins its data. Use `pg_value_release` or `pg_value_clear` to release the ticket. Generated C, C++ and Swift bindings use this API for `list<string>` and `list<bytes>`. [Native list bindings](native-generation.md#lists-of-text-and-bytes) · [Swift list bindings](swift-generation.md#lists-of-text-and-bytes) · [C11 fixture](../tests/native/list-buffer.c)
 
 ## Native async operations
 

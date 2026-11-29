@@ -1,0 +1,4 @@
+module ValueListFixture {
+    header "list-provider.h"
+    export *
+}

@@ -76,6 +76,7 @@ _RESERVED_TYPES = {
     "PolyGlueAsyncCancellation",
     "PolyGlueAsyncNotification",
     "PolyGlueArray",
+    "PolyGlueList",
     "PolyGlueNativeABI",
     "PolyGlueProvider",
     "PolyGlueProviderStorage",
@@ -138,6 +139,9 @@ def swift_type(native_type: NativeType) -> str:
     if native_type.array_element is not None:
         collection = "Array" if native_type.identity[0] == "list" else "ContiguousArray"
         return f"Swift.{collection}<{swift_type(native_type.array_element)}>"
+
+    if native_type.list_element is not None:
+        return f"Swift.Array<{swift_type(native_type.list_element)}>"
 
     if native_type.value_kind:
         return "Swift.String" if native_type.value_kind == "PG_VALUE_UTF8" else "Foundation.Data"

@@ -6,17 +6,17 @@
 {%- endmacro %}
 {% macro from_c(type, value) -%}
 {% if type.c_name in throwing_types or type.value_kind %}try {% endif -%}
-{% if type.array_element %}_pgFromNative_{{ type.c_name }}({{ value }}){% elif type.value_kind %}PolyGlueValue.{{ "text" if type.value_kind == "PG_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record or type.nominal or type.result_arguments or type.optional_payload %}_pgFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
+{% if type.array_element or type.list_element %}_pgFromNative_{{ type.c_name }}({{ value }}){% elif type.value_kind %}PolyGlueValue.{{ "text" if type.value_kind == "PG_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record or type.nominal or type.result_arguments or type.optional_payload %}_pgFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro with_view(type, value) -%}
-{{ "_pgWithNative" if type.record or type.result_arguments or type.optional_payload or type.array_element else "PolyGlueValue.withView" }}({{ value }})
+{{ "_pgWithNative" if type.record or type.result_arguments or type.optional_payload or type.array_element or type.list_element else "PolyGlueValue.withView" }}({{ value }})
 {%- endmacro %}
-{% macro with_views(fields, prefix, indentation, members=false) -%}
+{% macro with_views(fields, prefix, indentation, members=false, throwing_body=false) -%}
 {% set scope = namespace(depth=0) %}
 {% for field in fields %}
 {% if field.type.owned_name %}
 {% set value = prefix ~ (field.cpp_name | swift_id if members else loop.index) %}
-{% if scope.depth %}{{ " " * (indentation + scope.depth * 4) }}{% endif %}{{ with_view(field.type, value) }} { _pgView{{ loop.index }} in
+{% if scope.depth %}{{ " " * (indentation + scope.depth * 4) }}{% endif %}{% if throwing_body or fields[loop.index0:] | selectattr("type.captures_list") | list %}try {% endif %}{{ with_view(field.type, value) }} { _pgView{{ loop.index }} in
 {% set scope.depth = scope.depth + 1 %}
 {% endif %}
 {% endfor %}
@@ -32,6 +32,7 @@ import PolyGlueNativeABI
 
 {% include "swift/enums.swift.jinja" %}
 {% include "swift/arrays.swift.jinja" %}
+{% include "swift/lists.swift.jinja" %}
 {% for record in plan.records %}
 public struct {{ record.type.cpp_name }}{% if plan.has_async or plan.results %}: Swift.Sendable{% endif %} {
 {% for field in record.fields %}
@@ -46,8 +47,8 @@ public struct {{ record.type.cpp_name }}{% if plan.has_async or plan.results %}:
 }
 
 {% if record.type.owned_name %}
-private func _pgWithNative<Result>(_ value: {{ record.type.cpp_name }}, _ body: ({{ record.type.c_name }}) -> Result) -> Result {
-{{ "    " }}{% call with_views(record.fields, "value.", 4, members=true) %}body({{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name }}: {{ to_c(field.type, "value." ~ (field.cpp_name | swift_id), loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %})){% endcall +%}
+private func _pgWithNative<Result>(_ value: {{ record.type.cpp_name }}, _ body: ({{ record.type.c_name }}) throws -> Result) {{ "throws" if record.type.captures_list else "rethrows" }} -> Result {
+{{ "    " }}{% call with_views(record.fields, "value.", 4, members=true, throwing_body=true) %}try body({{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name }}: {{ to_c(field.type, "value." ~ (field.cpp_name | swift_id), loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %})){% endcall +%}
 }
 
 private func _pgFromNative(_ value: {{ record.type.owned_name }}) throws -> {{ record.type.cpp_name }} {
@@ -93,7 +94,7 @@ private func _pg_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg 
 {% if op.result.c_name != "void" %}
         let value = try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name }}: {{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% if op.result.owned_name %}
-        return {{ with_view(op.result, "value") }} { native in
+        return {% if op.result.captures_list %}try {% endif %}{{ with_view(op.result, "value") }} { native in
             submit(resultCookie, native)
         }
 {% else %}
