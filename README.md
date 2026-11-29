@@ -4,6 +4,18 @@
     Generate type-safe native bindings across languages and platforms.
 </p>
 
+<p align="center">
+    <a href="https://github.com/polyglue/polyglue/actions/workflows/python.yml"><img src="https://img.shields.io/github/actions/workflow/status/polyglue/polyglue/python.yml?branch=main&amp;event=push&amp;style=flat&amp;label=Python" alt="Python CI status"></a>
+    <a href="https://github.com/polyglue/polyglue/actions/workflows/support.yml"><img src="https://img.shields.io/github/actions/workflow/status/polyglue/polyglue/support.yml?branch=main&amp;event=push&amp;style=flat&amp;label=Support" alt="Support CI status"></a>
+    <a href="https://github.com/polyglue/polyglue/actions/workflows/c.yml"><img src="https://img.shields.io/github/actions/workflow/status/polyglue/polyglue/c.yml?branch=main&amp;event=push&amp;style=flat&amp;label=C" alt="C CI status"></a>
+    <a href="https://github.com/polyglue/polyglue/actions/workflows/cxx.yml"><img src="https://img.shields.io/github/actions/workflow/status/polyglue/polyglue/cxx.yml?branch=main&amp;event=push&amp;style=flat&amp;label=CXX" alt="CXX CI status"></a>
+    <a href="https://github.com/polyglue/polyglue/actions/workflows/swift.yml"><img src="https://img.shields.io/github/actions/workflow/status/polyglue/polyglue/swift.yml?branch=main&amp;event=push&amp;style=flat&amp;label=Swift" alt="Swift CI status"></a>
+    <a href="https://github.com/polyglue/polyglue/actions/workflows/objective-c.yml"><img src="https://img.shields.io/github/actions/workflow/status/polyglue/polyglue/objective-c.yml?branch=main&amp;event=push&amp;style=flat&amp;label=Objective-C" alt="Objective-C CI status"></a>
+    <a href="https://github.com/polyglue/polyglue/actions/workflows/kotlin.yml"><img src="https://img.shields.io/github/actions/workflow/status/polyglue/polyglue/kotlin.yml?branch=main&amp;event=push&amp;style=flat&amp;label=Kotlin" alt="Kotlin CI status"></a>
+    <a href="https://github.com/polyglue/polyglue/actions/workflows/wasm.yml"><img src="https://img.shields.io/github/actions/workflow/status/polyglue/polyglue/wasm.yml?branch=main&amp;event=push&amp;style=flat&amp;label=WASM" alt="WASM CI status"></a>
+    <a href="https://github.com/polyglue/polyglue/actions/workflows/dart.yml"><img src="https://img.shields.io/github/actions/workflow/status/polyglue/polyglue/dart.yml?branch=main&amp;event=push&amp;style=flat&amp;label=Dart" alt="Dart CI status"></a>
+</p>
+
 ## Project
 
 PolyGlue is a code generator that allows different programming languages to call each other's methods and exchange data within the same application.

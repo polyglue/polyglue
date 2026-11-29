@@ -1,0 +1,61 @@
+name: Dart
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: Linux
+            library: libarithmetic-dart.so
+          - os: macos-latest
+            platform: macOS
+            library: libarithmetic-dart.dylib
+          - os: windows-latest
+            platform: Windows
+            library: Release/arithmetic-dart.dll
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: "3.14.1"
+      - name: Generate and execute Dart Native interop
+        shell: bash
+        env:
+          NATIVE_LIBRARY: ${{ matrix.library }}
+        run: |
+          uv sync --locked
+          work="$PWD/build/dart"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/wasm/module.yaml --output "$work/bundle"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart format --page-width=320 --output=none --set-exit-if-changed examples/dart support/dart/runtime
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/dart/pubspec.yaml examples/dart/pubspec.lock "$work/app/"
+          cp examples/dart/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          dart run bin/interop_check.dart "../native/$NATIVE_LIBRARY"
+          dart compile exe bin/interop_check.dart -o interop-check.exe
+          ./interop-check.exe "../native/$NATIVE_LIBRARY"

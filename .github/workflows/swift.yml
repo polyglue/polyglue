@@ -1,0 +1,36 @@
+name: Swift
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Swift
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Build and execute Swift and C++ interop
+        run: |
+          mkdir -p build/apple/modules
+          work="$PWD/build/apple"
+          uv run --locked polyglue generate --target swift --config examples/native/module.yaml --output "$work/swift"
+          uv run --locked polyglue generate --target cpp --config examples/native/module.yaml --output "$work/cpp"
+          cmake -S examples/apple -B "$work/native" -DPOLYGLUE_SWIFT_BUNDLE="$work/swift" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/swift/native-abi" -Xcc "-I$work/swift/support/c/include" -parse-as-library -module-name CalculatorBindings -emit-module -emit-module-path "$work/modules/CalculatorBindings.swiftmodule" -emit-library -static "$work/swift/polyglue-native.swift" "$work/swift/support/swift/"*.swift -o "$work/modules/libCalculatorBindings.a"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/swift/native-abi" -I "$work/modules" -I examples/apple -Xcc "-I$work/swift/support/c/include" examples/apple/*.swift "$work/modules/libCalculatorBindings.a" "$work/native/libapple-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/calculator"
+          "$work/calculator"

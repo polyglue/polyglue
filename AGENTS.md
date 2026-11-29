@@ -45,7 +45,8 @@ Current files:
 - tests/: parser, manifest and CLI integration, symbol and import resolution, type and value validation, scalar evaluation, interface inheritance, layout cycles and specialization identity.
 - pyproject.toml and uv.lock: package metadata and locked dependencies for Python 3.15.
 - support/: native C11/C++20 support prototype, typed C++ invocation pins and provider ownership helpers for Swift, Objective-C, Kotlin/JNI, Dart Native and WASM32.
-- .github/workflows/ci.yml: independent Python compiler, Python distribution, native support, generated C/C++, Swift, Objective-C, Kotlin Android, Dart Native and WASM jobs.
+- .github/workflows/: independent workflows for Python tooling, native support, C, C++, Swift, Objective-C, Kotlin on Android, Dart Native and WASM.
+- docs/idl-feature-guide.md: IDL feature examples and current generation status for C++, Kotlin and Swift.
 - docs/source-analysis.md: supported source manifest settings and CLI examples.
 - docs/native-support.md: prototype ownership and native test commands.
 - docs/native-generation.md and examples/native/: installed generator usage, the calculator IDL and independently implemented C and C++ consumers and providers.

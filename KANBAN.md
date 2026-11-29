@@ -8409,7 +8409,7 @@ Local macOS with CPython 3.15.2 and uv 0.13.10. The suite passed 306 tests, with
 
 #### Attachments
 
-- [Python workflow](.github/workflows/ci.yml)
+- [Python workflow](.github/workflows/python.yml)
 
 ### KB-349
 

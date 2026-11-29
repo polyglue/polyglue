@@ -1,0 +1,39 @@
+name: C
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: C
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Generate and execute the calculator
+        run: |
+          mkdir -p build
+          uv run --locked polyglue generate --config examples/native/module.yaml --target c --output build/generated-native
+          cmake -S examples/native -B build/consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-native" -DPOLYGLUE_CPP_SAMPLE=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/consumer --parallel
+          ctest --test-dir build/consumer --output-on-failure
+
+      - name: Generate and execute native async operations
+        run: |
+          uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async
+          cmake -S examples/native-async -B build/async-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async" -DPOLYGLUE_CPP_SAMPLE=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/async-consumer --parallel
+          ctest --test-dir build/async-consumer --output-on-failure
