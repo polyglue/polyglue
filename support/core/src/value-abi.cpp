@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <span>
 #include <tuple>
 #include <utility>
 
@@ -78,7 +79,14 @@ pg_status copy_checked_value(pg_token scope, pg_value_kind kind, pg_bytes_view v
         return PG_INVALID_ARGUMENT;
     }
 
-    return polyglue::abi::call_runtime(&polyglue::Runtime::copy_value, scope, kind, view, *owner);
+    const auto capture = [](const void* input, std::span<std::uint8_t> output) noexcept -> pg_status {
+        if (!output.empty()) {
+            std::memcpy(output.data(), input, output.size());
+        }
+
+        return PG_OK;
+    };
+    return polyglue::abi::call_runtime(&polyglue::Runtime::capture_value, scope, kind, view.size, capture, view.data, *owner);
 }
 
 }  // namespace

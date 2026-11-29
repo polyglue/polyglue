@@ -45,9 +45,14 @@ set_target_properties(array-buffer PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED 
 target_link_libraries(array-buffer PRIVATE PolyGlue::runtime)
 add_test(NAME array-buffer COMMAND array-buffer)
 
+add_executable(list-buffer list-buffer.c)
+set_target_properties(list-buffer PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_link_libraries(list-buffer PRIVATE PolyGlue::runtime)
+add_test(NAME list-buffer COMMAND list-buffer)
+
 add_executable(value-leases value-leases.cpp)
 set_target_properties(value-leases PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(value-leases PRIVATE PolyGlue::runtime Threads::Threads)
 add_test(NAME value-leases COMMAND value-leases)
 
-set_tests_properties(provider-lifetime concurrent-close async-inline async-races async-allocations cancellation value-buffer array-buffer value-leases PROPERTIES TIMEOUT 10)
+set_tests_properties(provider-lifetime concurrent-close async-inline async-races async-allocations cancellation value-buffer array-buffer list-buffer value-leases PROPERTIES TIMEOUT 10)

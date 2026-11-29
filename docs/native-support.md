@@ -32,6 +32,12 @@ The candidate C11 API in `polyglue/value.h` provides independent copies of binar
 
 Generated C, C++, Dart Native, Kotlin, Objective-C, Swift and WebAssembly bindings use these functions for IDL arrays. [C and C++ bindings](native-generation.md#scalar-arrays) · [Dart bindings](dart-generation.md#scalar-arrays) · [Kotlin bindings](kotlin-generation.md#scalar-arrays) · [Objective-C bindings](objc-generation.md#scalar-arrays) · [Swift bindings](swift-generation.md#scalar-arrays) · [WebAssembly bindings](wasm-generation.md#scalar-arrays)
 
+## Owned lists of text and bytes
+
+The candidate C11 API in `polyglue/list.h` copies ordered lists of strict UTF-8 text or binary data. Pass an array of `pg_bytes_view` descriptors and its element count. Keep the descriptors and their data valid until the copy returns. The list preserves empty elements and duplicates. The 64 MiB value limit includes the internal table and the payload.
+
+`pg_list_copy` returns one owning ticket. `pg_list_read` admits a scoped reader, and `pg_list_count` and `pg_list_get` give the reader access to individual items in order. The access pointer and each returned byte view expire when the reader returns. A release during the callback revokes the ticket while the active read still pins its data. Use `pg_value_release` or `pg_value_clear` to release the ticket. This API is available to hand-written adapters. Generated IDL list bindings remain open. [C11 fixture](../tests/native/list-buffer.c)
+
 ## Native async operations
 
 The candidate C11 interface in `polyglue/async.h` supports hand-written adapters and [generated C async operations](native-generation.md#c-async-operations). It uses explicit context and provider tickets. The application's thread calls the start callback, and the adapter drives delivery via the claim API. Native adapters can opt into shared cancellation.

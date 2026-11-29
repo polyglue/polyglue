@@ -4,7 +4,7 @@
 
 namespace polyglue {
 
-pg_status Runtime::copy_value(pg_token scope, pg_value_kind kind, pg_bytes_view view, pg_token& owner) {
+pg_status Runtime::capture_value(pg_token scope, pg_value_kind kind, std::uint64_t size, ValueCapture capture, const void* input, pg_token& owner) {
     std::shared_ptr<Provider> invocation;
     std::shared_ptr<AsyncOperation> delivery;
     std::shared_ptr<ValueBuffer> value;
@@ -59,7 +59,12 @@ pg_status Runtime::copy_value(pg_token scope, pg_value_kind kind, pg_bytes_view 
         value = std::make_shared<ValueBuffer>(context, kind);
     }
 
-    value->snapshot(view);
+    const auto captured = capture(input, value->allocate(size));
+
+    if (captured != PG_OK) {
+        return captured;
+    }
+
     const auto validated = validate_value_payload(kind, value->view());
 
     if (validated != PG_OK) {

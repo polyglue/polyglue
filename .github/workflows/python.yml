@@ -65,6 +65,18 @@ jobs:
           test -f generated/polyglue-native.hpp
           test -f generated/support/CMakeLists.txt
           test -f generated/support/c/include/polyglue/abi.h
+          cp "$GITHUB_WORKSPACE/tests/native/list-buffer.c" .
+          cat > CMakeLists.txt <<'CMAKE'
+          cmake_minimum_required(VERSION 3.25)
+          project(InstalledSupport LANGUAGES C CXX)
+          add_subdirectory(generated/support support)
+          add_executable(list-buffer list-buffer.c)
+          set_target_properties(list-buffer PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+          target_link_libraries(list-buffer PRIVATE PolyGlue::runtime)
+          CMAKE
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+          ./build/list-buffer
           printf 'module sample; record Account { id: Missing; }\n' > sample.idl
           if "$consumer/venv/bin/polyglue" analyze-sources --config module.yaml --json 2> diagnostic.json; then
             exit 1

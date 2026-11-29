@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <span>
 
 #include "context.hpp"
 
@@ -19,7 +20,7 @@ class ValueBuffer {
     ValueBuffer(const ValueBuffer&) = delete;
     ValueBuffer& operator=(const ValueBuffer&) = delete;
 
-    void snapshot(pg_bytes_view input);
+    std::span<std::uint8_t> allocate(std::uint64_t size);
     pg_bytes_view view() const noexcept;
     pg_value_kind kind() const noexcept { return kind_; }
 

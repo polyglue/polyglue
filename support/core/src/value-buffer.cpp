@@ -1,7 +1,6 @@
 #include "value-buffer.hpp"
 
 #include <cstddef>
-#include <cstring>
 #include <new>
 #include <utility>
 
@@ -16,19 +15,19 @@ ValueBuffer::~ValueBuffer() {
     context_->live_values.fetch_sub(1, std::memory_order_release);
 }
 
-void ValueBuffer::snapshot(pg_bytes_view input) {
-    if (input.size == 0) {
-        return;
+std::span<std::uint8_t> ValueBuffer::allocate(std::uint64_t size) {
+    if (size == 0) {
+        return {};
     }
 
-    storage_.reset(std::malloc(static_cast<std::size_t>(input.size)));
+    storage_.reset(std::malloc(static_cast<std::size_t>(size)));
 
     if (!storage_) {
         throw std::bad_alloc{};
     }
 
-    std::memcpy(storage_.get(), input.data, static_cast<std::size_t>(input.size));
-    size_ = input.size;
+    size_ = size;
+    return {static_cast<std::uint8_t*>(storage_.get()), static_cast<std::size_t>(size)};
 }
 
 pg_bytes_view ValueBuffer::view() const noexcept {
