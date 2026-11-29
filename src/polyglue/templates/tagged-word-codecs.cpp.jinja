@@ -73,7 +73,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {% elif optional %}
 {% set branches = (("", none), ("value", optional)) %}
 {% endif %}
-[[maybe_unused]] pg_status read_{{ type.c_name }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] std::size_t offset, [[maybe_unused]] {% if jni %}pg_jni::ByteArrays& references, [[maybe_unused]] std::vector<std::uint8_t>* buffers,{% else %}const polyglue::ByteValues* references,{% endif %} [[maybe_unused]] pg_status invalid, {{ type.c_name }}& value) noexcept {
+[[maybe_unused]] pg_status read_{{ type.c_name }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}pg_jni::ByteArrays& references, [[maybe_unused]] std::vector<std::uint8_t>* buffers,{% else %}const polyglue::ByteValues* references,{% endif %} [[maybe_unused]] pg_status invalid, {{ type.c_name }}& value) noexcept {
 {% if optional or result %}
     switch (words[offset]) {
 {% for field, payload in branches %}
@@ -102,7 +102,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 }
 
 {% for owned in (false, true) if not owned or type.owned_name %}
-[[maybe_unused]] pg_status write_{{ type.c_name }}(const {{ type.owned_name if owned else type.c_name }}& value, [[maybe_unused]] {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] std::size_t offset, [[maybe_unused]] {{ "pg_jni::ByteArrays&" if jni else "polyglue::ByteValues*" }} references) noexcept {
+[[maybe_unused]] pg_status write_{{ type.c_name }}(const {{ type.owned_name if owned else type.c_name }}& value, [[maybe_unused]] {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {{ "pg_jni::ByteArrays&" if jni else "polyglue::ByteValues*" }} references) noexcept {
 {% if optional or result %}
 {% if optional and owned or result %}
     if (value.initialized != 1) {

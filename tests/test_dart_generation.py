@@ -210,4 +210,5 @@ def test_dart_optional_values_use_nullable_types_and_validate_active_payloads(tm
     bridge = (output / "polyglue-dart.cpp").read_text(encoding="utf-8")
     assert "value = pg_demo_optional_bytes_none();" in bridge
     assert "if (!references->has(offset + 1))" in bridge
+    assert "std::uint32_t offset, [[maybe_unused]] polyglue::ByteValues* references" in bridge
     assert "value = pg_demo_optional_bytes_some(payload);" in bridge
