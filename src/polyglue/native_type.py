@@ -6,6 +6,7 @@ class NativeType:
     identity: tuple[str, ...]
     c_name: str
     cpp_name: str
+    boolean: bool = False
 
     @property
     def record(self) -> bool:

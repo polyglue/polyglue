@@ -10,7 +10,7 @@
             const auto status = {{ operation.async_prefix }}_take(operation, &value);
 
             if (status == PG_OK) {
-                *output = {% if operation.result.record %}from_native(value){% else %}value{% endif %};
+                *output = {{ from_c(operation.result, "value") }};
             }
 
             return status;

@@ -166,6 +166,9 @@ def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope:
 
 def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], *, result: bool = False) -> NativeType:
     if node.builtin:
+        if node.name == ("bool",):
+            return NativeType(node.name, "uint8_t", "bool", boolean=True)
+
         c_name = _INTEGER_TYPES.get(node.name)
 
         if c_name is not None:

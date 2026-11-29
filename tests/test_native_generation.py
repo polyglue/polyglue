@@ -90,6 +90,19 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
             compiler.validate(target)
 
 
+@pytest.mark.parametrize("declarations", ["record Value { enabled: bool; } record Container { value: Value; }", "interface Store { test(): bool; }", "interface Store { test(enabled: bool): void; }"])
+def test_boolean_positions_are_detected_and_target_checked(tmp_path, declarations):
+    compiler = Compiler.from_file(project(tmp_path, f"module demo; {declarations}"))
+    output = tmp_path / "generated"
+    compiler.generate("cpp", output)
+    cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
+    assert "bool " in cpp
+
+    for target in ("dart", "kotlin", "objc", "swift", "wasm"):
+        with pytest.raises(SemanticError, match="Boolean bindings"):
+            compiler.validate(target)
+
+
 def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, capsys):
     config = project(tmp_path)
     destination = tmp_path / "generated"

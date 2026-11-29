@@ -1,0 +1,43 @@
+#include <cstdlib>
+#include <memory>
+
+#include "polyglue-native.hpp"
+
+class ToggleProvider final : public async_example::Toggle::Provider {
+   public:
+    bool accepts(int32_t count, bool enabled) override { return count == 55 && enabled; }
+
+    async_example::SwitchReading inspect(async_example::SwitchReading reading) override { return reading; }
+
+    void apply(bool enabled, polyglue::Completion<bool> completion) override {
+        if (completion.complete(!enabled) != PG_OK) {
+            std::abort();
+        }
+    }
+};
+
+int main() {
+    pg_token context{};
+    pg_token owner{};
+    std::unique_ptr<async_example::Toggle::Provider> provider = std::make_unique<ToggleProvider>();
+
+    if (pg_context_open(&context) != PG_OK || async_example::Toggle::bind(context, provider, &owner) != PG_OK) {
+        return 1;
+    }
+
+    auto client = async_example::Toggle::connect(context, owner);
+
+    const auto reading = client->inspect({{true, 255}});
+
+    if (!client->accepts(55, true) || client->accepts(55, false) || !reading.state.enabled || reading.state.level != 255 || client->apply(true).get() || !client->apply(false).get()) {
+        return 1;
+    }
+
+    client.reset();
+
+    if (pg_provider_release(owner) != PG_OK || pg_context_close(context) != PG_OK || pg_context_release(context) != PG_OK) {
+        return 1;
+    }
+
+    return 0;
+}

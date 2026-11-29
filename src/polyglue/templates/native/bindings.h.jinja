@@ -1,3 +1,7 @@
+{% macro valid_value(type, value) -%}
+{% if type.boolean %}({{ value }} <= 1){% else %}polyglue_private_valid_{{ type.c_name }}({{ value }}){% endif %}
+{%- endmacro %}
+{% set boolean_records = plan.boolean_records %}
 #ifndef {{ plan.guard }}_H
 #define {{ plan.guard }}_H
 
@@ -24,6 +28,12 @@ typedef struct {{ record.type.c_name }} {
     {{ field.type.c_name }} {{ field.c_name }};
 {% endfor %}
 } {{ record.type.c_name }};
+{% if record.type.c_name in boolean_records %}
+
+static inline int polyglue_private_valid_{{ record.type.c_name }}({{ record.type.c_name }} value) {
+    return {% for field in record.fields if field.type.boolean or field.type.c_name in boolean_records %}{{ valid_value(field.type, "value." ~ field.c_name) }}{% if not loop.last %} && {% endif %}{% endfor %};
+}
+{% endif %}
 
 {% endfor %}
 {% for interface in plan.interfaces %}
@@ -64,6 +74,14 @@ static inline pg_status {{ operation.function }}(pg_token owner{% for arg in ope
     {{ operation.result.c_name }} value = {{ plan.guard }}_ZERO;
     *result = value;
 {% endif %}
+{% for arg in operation.arguments %}
+{% if arg.type.boolean or arg.type.c_name in boolean_records %}
+    if (!{{ valid_value(arg.type, "arg" ~ loop.index) }}) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+{% endif %}
+{% endfor %}
     pg_provider_call call = {{ plan.guard }}_ZERO;
     pg_status status = pg_provider_enter(owner, {{ interface.c_name }}_contract(), (uint32_t)sizeof({{ interface.c_name }}_table), &call);
 
@@ -89,6 +107,12 @@ static inline pg_status {{ operation.function }}(pg_token owner{% for arg in ope
 {% if operation.result.c_name != "void" %}
 
     if (leave_status == PG_OK) {
+{% if operation.result.boolean or operation.result.c_name in boolean_records %}
+        if (!{{ valid_value(operation.result, "value") }}) {
+            return PG_INVALID_DESCRIPTOR;
+        }
+
+{% endif %}
         *result = value;
     }
 {% endif %}

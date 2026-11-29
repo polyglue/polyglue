@@ -5,7 +5,7 @@ extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* coo
     };
 
     try {
-        provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{% if arg.type.record %}from_native(arg{{ loop.index }}){% else %}arg{{ loop.index }}{% endif %}, {% endfor %}::polyglue::Completion<{{ qualified(operation.result) }}>(completion, execution, submit, {{ operation.async_prefix }}_fail));
+        provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}, {% endfor %}::polyglue::Completion<{{ qualified(operation.result) }}>(completion, execution, submit, {{ operation.async_prefix }}_fail));
     } catch (...) {
         // The completion owner reports an unfinished provider call when execution ends.
     }

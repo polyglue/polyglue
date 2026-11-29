@@ -1,6 +1,6 @@
 # Generate C and C++ bindings
 
-PolyGlue's C and C++ backends accept one source module with public records and synchronous or async interface operations. Fields and arguments use fixed-width integers or nonempty records made from those values. Operations can also return `void`. Unsupported declarations produce a diagnostic before publication.
+PolyGlue's C and C++ backends accept one source module with public records and synchronous or async interface operations. Fields, arguments and results use booleans, fixed-width integers or nonempty records made from those values. Operations can also return `void`. Unsupported declarations produce a diagnostic before publication.
 
 Use the [calculator IDL](../examples/native/idl/calculator.idl) to try the implementation.
 
@@ -17,6 +17,8 @@ ctest --test-dir build/consumer --output-on-failure
 The C target emits `polyglue-native.h` with record layouts, typed provider tables and calls. The C++ target includes that header and adds `polyglue-native.hpp` with native records, abstract provider classes and consumers under the IDL module namespace. C++ providers implement the declared abstract class. `bind` transfers the provider on success. `connect` retains an independent ticket for the returned proxy. C wrappers return `pg_status`. C++ proxies translate unsuccessful invocation statuses to `polyglue::RuntimeError`.
 
 The output bundle includes the native [support sources](native-support.md) from the installed generator and a manifest with SHA-256 hashes. Use the bundled `support/CMakeLists.txt` from your native project and link `PolyGlue::runtime` for C or `PolyGlue::cpp` for C++. Native compilation can run independently of the generator.
+
+The C ABI represents IDL `bool` as a `uint8_t` with value `0` or `1`. Generated calls reject other byte values before provider entry, including inside nested records. Invalid bytes in provider results fail the invocation. The C++ facade uses native `bool`. An IDL `uint8` still accepts its full byte range.
 
 Choose a dedicated output directory under an existing parent. PolyGlue replaces a bundle only when its manifest identifies the same module and target and its contents are owned. Identical runs preserve existing files. Review edited artifacts before passing `--overwrite-owned`. Use a separate directory when selecting a different target.
 

@@ -10,3 +10,18 @@ interface Sensor {
     async reset(): void;
     count(): uint32;
 }
+
+record SwitchState {
+    enabled: bool;
+    level: uint8;
+}
+
+record SwitchReading {
+    state: SwitchState;
+}
+
+interface Toggle {
+    accepts(count: int32, enabled: bool): bool;
+    inspect(reading: SwitchReading): SwitchReading;
+    async apply(enabled: bool): bool;
+}

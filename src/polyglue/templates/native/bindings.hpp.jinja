@@ -3,6 +3,7 @@
 {% macro provider_role(interface) -%}{% if interface.cpp_name == "Provider" %}Implementation{% else %}Provider{% endif %}{%- endmacro %}
 {% macro implementation(interface) -%}{{ interface.cpp_name }}{% if interface.has_async %}::{{ provider_role(interface) }}{% endif %}{%- endmacro %}
 {% macro parameters(operation) -%}{% for arg in operation.arguments %}{{ qualified(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
+{% macro from_c(type, value) -%}{% if type.record %}from_native({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
 #ifndef {{ plan.guard }}_HPP
 #define {{ plan.guard }}_HPP
 
@@ -71,7 +72,7 @@ inline {{ record.type.c_name }} to_native(const {{ qualified(record.type) }}& va
 }
 
 inline {{ qualified(record.type) }} from_native(const {{ record.type.c_name }}& value) noexcept {
-    return { {% for field in record.fields %}{% if field.type.record %}from_native(value.{{ field.c_name }}){% else %}value.{{ field.c_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %} };
+    return { {% for field in record.fields %}{{ from_c(field.type, "value." ~ field.c_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 }
 
 {% endfor %}
@@ -85,10 +86,10 @@ extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* coo
 
     try {
 {% if operation.result.c_name != "void" %}
-        const auto value = provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{% if arg.type.record %}from_native(arg{{ loop.index }}){% else %}arg{{ loop.index }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
+        const auto value = provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
         *result = {% if operation.result.record %}to_native(value){% else %}value{% endif %};
 {% else %}
-        provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{% if arg.type.record %}from_native(arg{{ loop.index }}){% else %}arg{{ loop.index }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
+        provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% endif %}
         return PG_OK;
     } catch (const ::polyglue::RuntimeError& error) {
@@ -141,7 +142,7 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
         }
 {% if operation.result.c_name != "void" %}
 
-        return {% if operation.result.record %}from_native(pg_result){% else %}pg_result{% endif %};
+        return {{ from_c(operation.result, "pg_result") }};
 {% endif %}
     }
 

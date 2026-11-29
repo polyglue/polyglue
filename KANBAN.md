@@ -3654,9 +3654,11 @@ Generated C++20 bindings also use the same operation identities and ABI. Typed f
 
 [KB-339](#kb-339) validates the source enum/flags integer declaration contract before lowering; target representations and actual conversion checks remain open.
 
+The C11 and C++20 backends lower IDL booleans to canonical 0/1 bytes at the C ABI boundary. C++ uses native bool publicly. The generated native fixtures exercise scalar and nested validation, independent uint8 values, sync and async calls, misuse before provider entry and invalid provider results. Four generated fixtures passed in strict Release and with ASan and UBSan on macOS arm64. Both C fixtures also passed from a wheel installed outside the checkout. Boolean lowering in the other targets and hosted execution remain open.
+
 #### Attachments
 
-- None
+- [Native generation](docs/native-generation.md)
 
 ### KB-132
 
@@ -8541,7 +8543,7 @@ Objective-C and Swift importer consumers passed with the same generated Clang mo
 
 ### Scope and flow
 
-- **Scope:** [PROJECT.md](PROJECT.md), blob `f7a037e2246b8e4d570dec48eb37677fdd566646`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
+- **Scope:** [PROJECT.md](PROJECT.md), blob `2ba770fc5b7ed169f80562b8374969010c5951c2`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
 - **Traceability:** Active records point to the applicable specification sections and exact line ranges. Unchanged historical ranges use immutable links. The revised section 22 integration gates belong to KB-006. Closed scope is preserved in the archive.
 - **Execution order:** Use the active acceptance gates to pick prerequisites. Start with [KB-352](#kb-352) and prove C/C++ and mobile consumer/provider slices before freezing the ABI or expanding target coverage. Use actual local and GitHub-hosted CI evidence. Ten distinct full reviews remain mandatory at final stabilization.
 - **Start boundary:** First actual entry into doing.
