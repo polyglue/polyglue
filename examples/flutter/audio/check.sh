@@ -4,27 +4,16 @@ set -eu
 example=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 repo=$(CDPATH='' cd -- "$example/../../.." && pwd -P)
 work=${1:-"$repo/build/flutter-audio"}
-device=${2:-macos}
+. "$example/../target.sh"
+select_flutter_target "${2:-macos}"
 mkdir -p "$work"
 work=$(CDPATH='' cd -- "$work" && pwd -P)
 
 cd "$repo"
 uv run --locked polyglue generate --target dart --config examples/audio/module.yaml --output "$work/bundle"
-case "$device" in
-android:*)
-    platform=android
-    device=${device#android:}
-    android_sdk=${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}
-    ndk="$android_sdk/ndk/28.2.13676358"
-    abi=$("$android_sdk/platform-tools/adb" -s "$device" shell getprop ro.product.cpu.abi)
-    case "$abi" in
-        arm64-v8a) architecture=arm64 ;;
-        x86_64) architecture=x64 ;;
-        *) printf 'Unsupported Android ABI %s\n' "$abi" >&2; exit 1 ;;
-    esac
-
+if [ "$platform" = android ]; then
     uv run --locked polyglue generate --target kotlin --config examples/audio/module.yaml --output "$work/kotlin"
-    cmake -G Ninja -S "$example/native" -B "$work/native-$architecture" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_KOTLIN_BUNDLE="$work/kotlin" -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" -DANDROID_ABI="$abi" -DANDROID_PLATFORM=24 -DCMAKE_BUILD_TYPE=Release
+    configure_flutter_native_target -S "$example/native" -B "$work/native-$architecture" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_KOTLIN_BUNDLE="$work/kotlin"
     cmake --build "$work/native-$architecture" --parallel
 
     if [ ! -f "$work/app/android/app/build.gradle.kts" ]; then
@@ -48,28 +37,15 @@ dependencies {
 }
 GRADLE
     fi
-    ;;
-macos)
-    platform=macos
-    deployment=15.0
-    deployment_setting=MACOSX_DEPLOYMENT_TARGET
+else
     swift_flags="-module-cache-path \"$work/swift-cache\""
-    set --
-    ;;
-*)
-    platform=ios
-    deployment=18.0
-    deployment_setting=IPHONEOS_DEPLOYMENT_TARGET
-    arch=$(uname -m)
-    sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
-    swift_flags="-module-cache-path \"$work/swift-cache\" -sdk \"$sdk\" -target $arch-apple-ios$deployment-simulator"
-    set -- -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator "-DCMAKE_OSX_ARCHITECTURES=$arch"
-    ;;
-esac
+    if [ "$platform" = ios ]; then
+        sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+        swift_flags="$swift_flags -sdk \"$sdk\" -target $architecture-apple-ios$deployment-simulator"
+    fi
 
-if [ "$platform" != android ]; then
     uv run --locked polyglue generate --target swift --config examples/audio/module.yaml --output "$work/swift"
-    cmake -G Ninja -S "$example/native" -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_SWIFT_BUNDLE="$work/swift" "-DCMAKE_Swift_FLAGS=$swift_flags" "-DCMAKE_OSX_DEPLOYMENT_TARGET=$deployment" -DCMAKE_BUILD_TYPE=Release "$@"
+    configure_flutter_native_target -S "$example/native" -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_SWIFT_BUNDLE="$work/swift" "-DCMAKE_Swift_FLAGS=$swift_flags"
     cmake --build "$work/native" --parallel
 
     if [ ! -f "$work/app/$platform/Runner.xcodeproj/project.pbxproj" ]; then
@@ -78,8 +54,7 @@ if [ "$platform" != android ]; then
 
     mkdir -p "$work/app/native"
     cp "$work/native/libplayback.dylib" "$work/app/native/"
-    printf '%s = %s\n' "$deployment_setting" "$deployment" >"$work/deployment.xcconfig"
-    export XCODE_XCCONFIG_FILE="$work/deployment.xcconfig"
+    select_flutter_xcode_deployment "$work"
 fi
 
 mkdir -p "$work/app/hook" "$work/app/integration_test"

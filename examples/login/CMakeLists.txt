@@ -1,7 +1,11 @@
 cmake_minimum_required(VERSION 3.25)
 project(PolyGlueHttpLogin LANGUAGES C CXX)
 
-find_package(CURL 7.84 REQUIRED)
+if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    include(mobile-curl.cmake)
+else()
+    find_package(CURL 7.84 REQUIRED)
+endif()
 add_subdirectory("${POLYGLUE_DART_BUNDLE}/support" support)
 include("${POLYGLUE_DART_BUNDLE}/support/dart/dart-target.cmake")
 

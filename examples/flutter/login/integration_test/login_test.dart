@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:polyglue_flutter_login/login_page.dart';
-import 'package:polyglue_flutter_login/login_session.dart';
+import 'package:polyglue_flutter_login/main.dart' show openLoginSession;
 
 const _email = 'name+é@example.org';
 const _password = 'sample&=🔑';
@@ -63,8 +62,7 @@ void main() {
       await request.response.close();
     });
 
-    final library = DynamicLibrary.open('@rpath/login-dart.framework/login-dart');
-    final login = LoginSession.open(library, server.port);
+    final login = openLoginSession(server.port);
     addTearDown(() async {
       if (!releaseResponse.isCompleted) {
         releaseResponse.complete();

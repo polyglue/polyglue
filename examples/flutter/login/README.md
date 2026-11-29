@@ -8,11 +8,20 @@ Flutter → Dart FFI → C++ LoginService → HTTP API
 
 ## Run the integration test
 
-Use macOS 15 or later, Flutter 3.50.1, Xcode, CMake, Ninja and libcurl 7.84 or later. From the repository root, run the following commands.
+Use Flutter 3.50.1, CMake and Ninja. On macOS 15 or later, use Xcode and libcurl 7.84 or later. Run from the repository root.
 
 ```sh
 uv sync --locked
 sh examples/flutter/login/check.sh
 ```
+
+For iOS, start a simulator and pass its ID. For Android, use the API 36 SDK, NDK `28.2.13676358` and the serial of a running ARM64 or x86-64 emulator.
+
+```sh
+sh examples/flutter/login/check.sh "$PWD/build/flutter-login-ios" YOUR_SIMULATOR_ID
+sh examples/flutter/login/check.sh "$PWD/build/flutter-login-android" android:emulator-5554
+```
+
+The mobile builds fetch and verify libcurl 8.23.0 and build it for the loopback HTTP fixture. [libcurl license](https://curl.se/docs/copyright.html)
 
 The test uses fictional credentials. It holds the HTTP response while the form shows its pending state. It then checks a successful login, invalid credentials, an unavailable API and a transport failure. [Login IDL](../../login/login.idl) · [C++ provider](../../login/login-provider.cpp) · [Cross-layer calls](../../../docs/cross-layer-calls.md)

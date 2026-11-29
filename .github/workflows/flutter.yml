@@ -41,7 +41,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-polyglue-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Audio
+      - name: Tests
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 36
@@ -51,6 +51,7 @@ jobs:
           script: |
             adb -s emulator-5554 shell setprop debug.checkjni 1
             sh examples/flutter/audio/check.sh "$PWD/build/flutter-audio-android" android:emulator-5554
+            sh examples/flutter/login/check.sh "$PWD/build/flutter-login-android" android:emulator-5554
 
   apple:
     name: ${{ matrix.platform }}
@@ -75,7 +76,7 @@ jobs:
           printf '%s  %s\n' 872883d49965e0cc1d8e477d2d87f2f45930d13f94b34889e53783586f04c715 "$archive" | shasum -a 256 -c -
           unzip -q "$archive" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - name: Audio
+      - name: Tests
         env:
           PLATFORM: ${{ matrix.platform }}
         run: |
@@ -87,9 +88,8 @@ jobs:
             trap 'xcrun simctl shutdown "$device"' EXIT
             xcrun simctl bootstatus "$device" -b
             sh examples/flutter/audio/check.sh "$PWD/build/flutter-audio-ios" "$device"
+            sh examples/flutter/login/check.sh "$PWD/build/flutter-login-ios" "$device"
           else
             sh examples/flutter/audio/check.sh
+            sh examples/flutter/login/check.sh
           fi
-      - name: Login
-        if: matrix.platform == 'macOS'
-        run: sh examples/flutter/login/check.sh

@@ -9,7 +9,13 @@ Future<void> main(List<String> args) async {
       return;
     }
 
-    final library = input.packageRoot.resolve('native/liblogin-dart.dylib');
+    final path = switch (input.config.code.targetOS) {
+      OS.android => 'native/${input.config.code.targetArchitecture}/liblogin-dart.so',
+      OS.iOS || OS.macOS => 'native/liblogin-dart.dylib',
+      final os => throw UnsupportedError('The login example cannot build for $os'),
+    };
+
+    final library = input.packageRoot.resolve(path);
     if (!File.fromUri(library).existsSync()) {
       throw StateError('Build the native login library before running Flutter');
     }
