@@ -8,8 +8,8 @@ final class FieldValue<T> {
 
 const omittedFieldValue = FieldValue<Never>._omitted();
 
-T resolveFieldValue<T>(FieldValue<T> field, T fallback) =>
-    switch (field._supplied) {
-      final supplied? => supplied.value,
-      null => fallback,
-    };
+T resolveFieldValue<T>(FieldValue<T> field, T fallback) {
+  final supplied = field._supplied;
+
+  return supplied == null ? fallback : supplied.value;
+}
