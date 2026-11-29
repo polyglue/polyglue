@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (292 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (23 tasks, 30 days) |
+| TODO (291 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (23 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
 | **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
 | **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
@@ -293,7 +293,6 @@
 | **[KB-297 · P0 · 20.3 AGENTS.md and documentation](#kb-297)**<br>🔴 critical · `docs` · 2/10 | — | — | — | — | — |
 | **[KB-298 · P0 · 20.9 Owner engineering standards and AGENTS.md](#kb-298)**<br>🔴 critical · `docs` · 2/10 | — | — | — | — | — |
 | **[KB-299 · P0 · 21. Implementation phases and reviews](#kb-299)**<br>🔴 critical · `test` · 3/10 | — | — | — | — | — |
-| **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-300 · P0 · 20.4 Generated source and support integration](#kb-300)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
 | **[KB-324 · P0 · Document generated source integration](#kb-324)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
 
@@ -1137,12 +1136,12 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §11.7 — 11.7 Compiler input bounds, trust and transactional output](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L3619-L3624). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §11.7, L3334–L3339](PROJECT.md#117-compiler-input-bounds-trust-and-transactional-output). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L3621 — The compiler and build orchestrator process project-owned input, but malformed or imported input must fail without uncontrolled recursion, memory use or filesystem access. Define a single typed compiler.limits…
-- [ ] L3623 — Use the generation ownership transaction defined in section 11.4 for all writers. Acquire interprocess ownership locks on normalized overlapping output/staging roots in deterministic order before mutating them;…
+- [ ] L3336 — The compiler processes project-owned input, but malformed or imported input must fail without uncontrolled recursion, memory use or filesystem access. Define a single typed compiler.limits…
+- [ ] L3338 — Use the generation ownership transaction defined in section 11.4 for all writers. Acquire interprocess ownership locks on normalized overlapping output/staging roots in deterministic order before mutating them;…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Progress
@@ -8463,7 +8462,7 @@ The source suite checks imported alias resolution, canonical overload collisions
 ### KB-352
 
 - **Title:** P0 · Compile and run the first generated native and mobile bindings
-- **Status:** todo
+- **Status:** doing
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 8
@@ -8479,9 +8478,17 @@ The source suite checks imported alias resolution, canonical overload collisions
 - [ ] Generate Android and Apple bindings for the same contract. Compile and execute a managed call to C++ and a reverse call with actual target toolchains and fixtures.
 - [ ] Run the consumer's ordinary build and test tools directly. Record actual compiler, architecture and execution environment.
 
+#### Progress
+
+The native support prototype owns explicit context controls, provider tickets and synchronous call pins. The typed C++ pin keeps the provider alive across owner release. The next integration is emission of the C11/C++20 interface adapter and linking it against the same support library.
+
+#### Verification
+
+Local macOS arm64, AppleClang 21.0.0 and CMake 4.4.3. The two native fixtures passed in a strict Release build and separate AddressSanitizer/UndefinedBehaviorSanitizer and ThreadSanitizer builds. They cover typed native calls, incompatible descriptors, separate releases, stale tickets and mismatched origins, concurrent close and destructor reentry. Python regression remains 306 tests with exact 100% statement and branch coverage. Hosted execution, generated calls and mobile proof remain open.
+
 #### Attachments
 
-- None
+- [Native support prototype](docs/native-support.md)
 
 <!-- KANBAN:CARDS:END -->
 
@@ -8489,7 +8496,7 @@ The source suite checks imported alias resolution, canonical overload collisions
 
 ### Scope and flow
 
-- **Scope:** [PROJECT.md](PROJECT.md), blob `dbab20e993a8c947cb44614abb706bf15df2ac41`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
+- **Scope:** [PROJECT.md](PROJECT.md), blob `d86fd0d765e8a7ea1e440e6ed74ea19c68fe4acb`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
 - **Traceability:** Active records point to the applicable specification sections and exact line ranges. Unchanged historical ranges use immutable links. The revised section 22 integration gates belong to KB-006. Closed scope is preserved in the archive.
 - **Execution order:** Use the active acceptance gates to pick prerequisites. Start with [KB-352](#kb-352) and prove C/C++ and mobile consumer/provider slices before freezing the ABI or expanding target coverage. Use actual local and GitHub-hosted CI evidence. Ten distinct full reviews remain mandatory at final stabilization.
 - **Start boundary:** First actual entry into doing.
