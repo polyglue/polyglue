@@ -88,6 +88,30 @@ jobs:
       - run: cmake --build build/native --parallel
       - run: ctest --test-dir build/native --output-on-failure
 
+  native-sanitizers:
+    name: Native support (${{ matrix.sanitizers }})
+    runs-on: macos-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizers: ["address,undefined", "thread"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and execute the instrumented native tests
+        env:
+          SANITIZERS: ${{ matrix.sanitizers }}
+          ASAN_OPTIONS: abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+          TSAN_OPTIONS: halt_on_error=1
+        run: |
+          flags="-fsanitize=$SANITIZERS -fno-omit-frame-pointer"
+          cmake -S tests/native -B build/native -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/native --parallel
+          ctest --test-dir build/native --output-on-failure
+
   native-bindings:
     name: Generated ${{ matrix.target }} bindings
     runs-on: ubuntu-latest

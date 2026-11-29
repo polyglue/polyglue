@@ -26,6 +26,14 @@ The candidate C11 interface in `polyglue/async.h` supports hand-written adapters
 
 `pg_async_cancel` settles an uncommitted operation as `PG_CANCELLED`. Releasing an uncommitted operation discards its delivery without requesting provider cancellation. Closing the context revokes prepared work and pending delivery and requests cooperative cancellation. Captured arguments and the provider remain pinned until actual execution ends. Payload destroy callbacks must be nonthrowing and safe on participating native threads. They run outside the runtime lock.
 
+### Readiness notification
+
+An operation has one optional native wakeup. Call `pg_async_watch` with an owning descriptor containing nonnull data, notify and destroy callbacks. `PG_OK` transfers ownership and clears the descriptor. Other statuses leave the descriptor with the caller. A second registration or a registration after materialization was claimed returns `PG_INVALID_STATE`. A closing context rejects new registrations with `PG_CLOSED_CONTEXT`.
+
+The runtime chooses the wakeup exactly once under the same lock that publishes results. If the outcome is already ready, the notify callback may run before registration returns. Otherwise the thread that publishes the provider outcome, cancels the operation or closes the context may call it. Notification and destruction run outside the lock. A wakeup signals that the application can try delivery. It does not commit the result and cancellation can still win before materialization commits.
+
+Both callbacks must be nonthrowing and safe on any participating native thread. The notify callback can signal an application-owned executor or reenter the native API. Work submitted to an executor needs independent ownership of its data and must validate its host context before delivery. Releasing the operation revokes an unadmitted wakeup. A wakeup already admitted may finish after release, and drain includes its callback and destructor. The runtime destroys the descriptor exactly once, whether it fires or is revoked.
+
 ## Execute the native tests
 
 ```bash

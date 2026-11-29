@@ -33,6 +33,7 @@ class Runtime {
     pg_status async_release(pg_token token, TicketKind kind);
     pg_status cancel(pg_token operation);
     pg_status observe(pg_token operation, pg_status& terminal);
+    pg_status watch(pg_token operation, pg_async_notification& notification);
     pg_status complete(pg_token completion, pg_contract_id operation_contract, pg_status status, pg_async_payload& payload);
     pg_status retain_completion(pg_token completion, pg_token& retained);
     pg_status execution_cancelled(pg_token execution, std::uint8_t& cancelled);

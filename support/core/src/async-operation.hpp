@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 
+#include "async-notification.hpp"
 #include "async-phase.hpp"
 #include "async-work.hpp"
 #include "context.hpp"
@@ -26,12 +27,14 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     const pg_contract_id contract;
     std::shared_ptr<AsyncWork> work;
     AsyncPayload payload;
+    AsyncNotification notification;
     AsyncPhase phase = AsyncPhase::prepared;
     std::optional<pg_status> canonical;
     std::optional<pg_status> terminal;
     pg_token delivery{};
     bool execution_ended = false;
     bool claimed = false;
+    bool watched = false;
 
    private:
     AsyncOperation** link_ = nullptr;

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <semaphore>
 #include <thread>
 
 #define CHECK(condition)                                                                 \
@@ -25,6 +26,15 @@ struct Fixture {
     std::atomic<unsigned> entries{0};
 };
 
+struct Readiness {
+    pg_token operation;
+    std::barrier<>* gate = nullptr;
+    unsigned signals = 0;
+    unsigned destroys = 0;
+    pg_status observed = PG_INTERNAL_ERROR;
+    pg_status terminal = PG_INTERNAL_ERROR;
+};
+
 constexpr pg_abi_header table{PG_ABI_VERSION, sizeof(pg_abi_header)};
 constexpr pg_contract_id contract{{19}};
 
@@ -39,6 +49,27 @@ void PG_CALL destroy_result(void* value) {
 void PG_CALL destroy_provider(void* value) {
     ++static_cast<Fixture*>(value)->provider_destroys;
 }
+
+void PG_CALL notify(void* value) {
+    auto& ready = *static_cast<Readiness*>(value);
+    ++ready.signals;
+    ready.observed = pg_async_observe(ready.operation, &ready.terminal);
+
+    if (ready.gate != nullptr) {
+        ready.gate->arrive_and_wait();
+        ready.gate->arrive_and_wait();
+    }
+}
+
+void PG_CALL destroy_notification(void* value) {
+    ++static_cast<Readiness*>(value)->destroys;
+}
+
+void PG_CALL wake_consumer(void* value) {
+    static_cast<std::binary_semaphore*>(value)->release();
+}
+
+void PG_CALL no_destroy(void*) {}
 
 pg_status PG_CALL admit(const pg_async_invocation* invocation) {
     auto& fixture = *static_cast<Fixture*>(invocation->cookie);
@@ -118,13 +149,99 @@ void verify_observer_release() {
     pg_token operation{};
     CHECK(pg_async_start(prepared, &operation) == PG_OK);
     CHECK(pg_async_prepared_release(prepared) == PG_OK);
+    Readiness ready{operation};
+    pg_async_notification invalid{&ready, notify, nullptr};
+    CHECK(pg_async_watch(operation, &invalid) == PG_INVALID_DESCRIPTOR && invalid.data == &ready);
+    pg_async_notification notification{&ready, notify, destroy_notification};
+    CHECK(pg_async_watch(operation, &notification) == PG_OK && notification.data == nullptr);
+    pg_async_notification duplicate{&ready, notify, destroy_notification};
+    CHECK(pg_async_watch(operation, &duplicate) == PG_INVALID_STATE && duplicate.data == &ready);
     CHECK(pg_async_operation_release(operation) == PG_OK);
+    CHECK(ready.signals == 0 && ready.destroys == 1);
     std::uint8_t cancelled = 4;
     CHECK(pg_async_execution_cancelled(fixture.admitted.execution, &cancelled) == PG_OK && cancelled == 0);
     pg_async_payload dropped{&fixture, destroy_result};
     CHECK(pg_async_complete(fixture.admitted.completion, contract, PG_OK, &dropped) == PG_HOST_LOST && dropped.data == nullptr);
     CHECK(fixture.result_destroys == 1 && fixture.argument_destroys == 0);
     end_execution(fixture);
+    CHECK(pg_context_close(context) == PG_OK);
+    CHECK(pg_context_release(context) == PG_OK);
+}
+
+void verify_notification_release_race() {
+    Fixture fixture;
+    pg_token context{};
+    CHECK(pg_context_open(&context) == PG_OK);
+    const auto prepared = prepare(context, fixture);
+    pg_token operation{};
+    CHECK(pg_async_start(prepared, &operation) == PG_OK);
+    CHECK(pg_async_prepared_release(prepared) == PG_OK);
+    std::barrier gate(2);
+    Readiness ready{operation, &gate};
+    pg_async_notification notification{&ready, notify, destroy_notification};
+    CHECK(pg_async_watch(operation, &notification) == PG_OK);
+
+    // clang-format off
+    std::thread producer([&] {
+        pg_async_payload result{&fixture, destroy_result};
+        CHECK(pg_async_complete(fixture.admitted.completion, contract, PG_OK, &result) == PG_OK);
+    });
+    // clang-format on
+
+    gate.arrive_and_wait();
+    CHECK(ready.signals == 1 && ready.observed == PG_NOT_READY);
+    CHECK(pg_async_operation_release(operation) == PG_OK);
+    end_execution(fixture);
+    CHECK(pg_context_close(context) == PG_DRAIN_PENDING);
+    CHECK(pg_context_release(context) == PG_DRAIN_PENDING && ready.destroys == 0);
+    gate.arrive_and_wait();
+    producer.join();
+
+    CHECK(ready.signals == 1 && ready.destroys == 1);
+    CHECK(fixture.result_destroys == 1 && fixture.provider_destroys == 1);
+    CHECK(pg_context_release(context) == PG_OK);
+}
+
+void verify_notification_on_close() {
+    Fixture fixture;
+    pg_token context{};
+    CHECK(pg_context_open(&context) == PG_OK);
+    const auto prepared = prepare(context, fixture);
+    pg_token operation{};
+    CHECK(pg_async_start(prepared, &operation) == PG_OK);
+    CHECK(pg_async_prepared_release(prepared) == PG_OK);
+    Readiness ready{operation};
+    pg_async_notification notification{&ready, notify, destroy_notification};
+    CHECK(pg_async_watch(operation, &notification) == PG_OK);
+
+    CHECK(pg_context_close(context) == PG_DRAIN_PENDING);
+    CHECK(ready.signals == 1 && ready.destroys == 1 && ready.observed == PG_OK && ready.terminal == PG_CANCELLED);
+    notification = {&ready, notify, destroy_notification};
+    CHECK(pg_async_watch(operation, &notification) == PG_CLOSED_CONTEXT && notification.data == &ready);
+    end_execution(fixture);
+    CHECK(pg_async_operation_release(operation) == PG_OK);
+    CHECK(pg_context_release(context) == PG_OK);
+}
+
+void verify_notification_on_missing_completion() {
+    Fixture fixture;
+    pg_token context{};
+    CHECK(pg_context_open(&context) == PG_OK);
+    const auto prepared = prepare(context, fixture);
+    pg_token operation{};
+    CHECK(pg_async_start(prepared, &operation) == PG_OK);
+    CHECK(pg_async_prepared_release(prepared) == PG_OK);
+    Readiness ready{operation};
+    pg_async_notification notification{&ready, notify, destroy_notification};
+    CHECK(pg_async_watch(operation, &notification) == PG_OK);
+
+    end_execution(fixture);
+    CHECK(ready.signals == 1 && ready.destroys == 1 && ready.observed == PG_NOT_READY);
+    pg_async_delivery delivery{};
+    CHECK(pg_async_delivery_claim(operation, contract, &delivery) == PG_OK && delivery.status == PG_PROVIDER_FAILED);
+    CHECK(pg_async_delivery_commit(delivery.owner, PG_OK) == PG_OK);
+    CHECK(pg_async_delivery_release(delivery.owner) == PG_OK);
+    CHECK(pg_async_operation_release(operation) == PG_OK);
     CHECK(pg_context_close(context) == PG_OK);
     CHECK(pg_context_release(context) == PG_OK);
 }
@@ -139,6 +256,9 @@ void verify_delayed_completion() {
     CHECK(pg_async_prepared_release(prepared) == PG_OK);
     pg_async_delivery delivery{};
     CHECK(pg_async_delivery_claim(operation, contract, &delivery) == PG_NOT_READY);
+    std::binary_semaphore wakeup(0);
+    pg_async_notification notification{&wakeup, wake_consumer, no_destroy};
+    CHECK(pg_async_watch(operation, &notification) == PG_OK);
 
     // clang-format off
     std::thread producer([&] {
@@ -147,10 +267,11 @@ void verify_delayed_completion() {
         end_execution(fixture);
     });
     // clang-format on
-    producer.join();
-    CHECK(fixture.argument_destroys == 1 && fixture.provider_destroys == 1);
+    wakeup.acquire();
     CHECK(pg_async_delivery_claim(operation, contract, &delivery) == PG_OK && delivery.data == &fixture);
     CHECK(pg_async_delivery_commit(delivery.owner, PG_INTERNAL_ERROR) == PG_OK);
+    producer.join();
+    CHECK(fixture.argument_destroys == 1 && fixture.provider_destroys == 1);
     CHECK(pg_async_cancel(operation) == PG_OK);
     pg_status terminal = 0;
     CHECK(pg_async_observe(operation, &terminal) == PG_OK && terminal == PG_INTERNAL_ERROR);
@@ -198,6 +319,9 @@ void verify_close_race() {
 int main() {
     verify_cancel_during_materialization();
     verify_observer_release();
+    verify_notification_release_race();
+    verify_notification_on_close();
+    verify_notification_on_missing_completion();
     verify_delayed_completion();
     verify_close_race();
 }

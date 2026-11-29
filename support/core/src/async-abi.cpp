@@ -58,6 +58,14 @@ extern "C" pg_status PG_CALL pg_async_observe(pg_token operation, pg_status* ter
     return call_runtime(&Runtime::observe, operation, *terminal);
 }
 
+extern "C" pg_status PG_CALL pg_async_watch(pg_token operation, pg_async_notification* notification) {
+    if (!aligned(notification) || notification->data == nullptr || notification->notify == nullptr || notification->destroy == nullptr) {
+        return PG_INVALID_DESCRIPTOR;
+    }
+
+    return call_runtime(&Runtime::watch, operation, *notification);
+}
+
 extern "C" pg_status PG_CALL pg_async_operation_release(pg_token operation) {
     return call_runtime(&Runtime::async_release, operation, TicketKind::operation);
 }

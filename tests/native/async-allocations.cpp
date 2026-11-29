@@ -21,6 +21,7 @@ struct Fixture {
     pg_async_invocation invocation{};
     unsigned entries = 0;
     unsigned destroys = 0;
+    unsigned signals = 0;
 };
 
 constexpr pg_abi_header table{PG_ABI_VERSION, sizeof(pg_abi_header)};
@@ -30,6 +31,10 @@ void PG_CALL noop(void*) {}
 
 void PG_CALL destroy(void* pointer) {
     ++static_cast<Fixture*>(pointer)->destroys;
+}
+
+void PG_CALL notify(void* pointer) {
+    ++static_cast<Fixture*>(pointer)->signals;
 }
 
 pg_status PG_CALL enter(const pg_async_invocation* invocation) {
@@ -88,8 +93,10 @@ void test_no_allocations_after_admission() {
     CHECK(pg_provider_release(provider) == PG_OK);
     pg_async_payload result{&fixture, destroy};
     pg_async_delivery delivery{};
+    pg_async_notification notification{&fixture, notify, destroy};
 
     allocations_before_failure = 0;
+    CHECK(pg_async_watch(operation, &notification) == PG_OK);
     CHECK(pg_async_complete(fixture.invocation.completion, contract, PG_OK, &result) == PG_OK);
     CHECK(pg_async_delivery_claim(operation, contract, &delivery) == PG_OK);
     CHECK(pg_async_cancel(operation) == PG_OK);
@@ -102,7 +109,7 @@ void test_no_allocations_after_admission() {
     CHECK(pg_context_close(context) == PG_OK);
     CHECK(pg_context_release(context) == PG_OK);
     allocations_before_failure = -1;
-    CHECK(fixture.destroys == 2);
+    CHECK(fixture.destroys == 3 && fixture.signals == 1);
 }
 
 }  // namespace

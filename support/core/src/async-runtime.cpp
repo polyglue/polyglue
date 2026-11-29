@@ -154,6 +154,7 @@ pg_status Runtime::close(pg_token control) {
         std::shared_ptr<AsyncOperation> state;
         std::shared_ptr<AsyncWork> work;
         AsyncPayload discarded;
+        AsyncNotification ready;
 
         {
             const std::lock_guard lock(mutex_);
@@ -171,8 +172,11 @@ pg_status Runtime::close(pg_token control) {
             } else {
                 state->settle(PG_CANCELLED);
                 discard_unclaimed(*state, discarded);
+                state->notification.swap(ready);
             }
         }
+
+        ready.dispatch();
     }
 }
 
@@ -180,6 +184,7 @@ pg_status Runtime::async_release(pg_token token, TicketKind kind) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
     AsyncPayload discarded;
+    AsyncNotification revoked;
     const std::lock_guard lock(mutex_);
     const auto found = find_async(token, kind, state);
 
@@ -195,6 +200,8 @@ pg_status Runtime::async_release(pg_token token, TicketKind kind) {
             }
             break;
         case TicketKind::operation:
+            state->notification.swap(revoked);
+
             if (!state->terminal) {
                 state->settle(state->context->closing ? PG_CANCELLED : PG_HOST_LOST);
                 discard_unclaimed(*state, discarded);
@@ -223,7 +230,8 @@ pg_status Runtime::async_release(pg_token token, TicketKind kind) {
 pg_status Runtime::cancel(pg_token operation) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload discarded;
-    const std::lock_guard lock(mutex_);
+    AsyncNotification ready;
+    std::unique_lock lock(mutex_);
     const auto found = find_async(operation, TicketKind::operation, state);
 
     if (found != PG_OK) {
@@ -233,8 +241,11 @@ pg_status Runtime::cancel(pg_token operation) {
     if (!state->terminal) {
         state->settle(PG_CANCELLED);
         discard_unclaimed(*state, discarded);
+        state->notification.swap(ready);
     }
 
+    lock.unlock();
+    ready.dispatch();
     return PG_OK;
 }
 
@@ -255,10 +266,41 @@ pg_status Runtime::observe(pg_token operation, pg_status& terminal) {
     return PG_OK;
 }
 
+pg_status Runtime::watch(pg_token operation, pg_async_notification& notification) {
+    std::shared_ptr<AsyncOperation> state;
+    AsyncNotification ready;
+    std::unique_lock lock(mutex_);
+    const auto found = find_async(operation, TicketKind::operation, state);
+
+    if (found != PG_OK) {
+        return found;
+    }
+
+    if (state->context->closing) {
+        return PG_CLOSED_CONTEXT;
+    }
+
+    if (state->watched || state->claimed) {
+        return PG_INVALID_STATE;
+    }
+
+    state->watched = true;
+    state->notification.accept(notification);
+
+    if (state->canonical || state->terminal) {
+        state->notification.swap(ready);
+    }
+
+    lock.unlock();
+    ready.dispatch();
+    return PG_OK;
+}
+
 pg_status Runtime::complete(pg_token completion, pg_contract_id operation_contract, pg_status status, pg_async_payload& payload) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload incoming;
-    const std::lock_guard lock(mutex_);
+    AsyncNotification ready;
+    std::unique_lock lock(mutex_);
     const auto found = find_async(completion, TicketKind::completion, state);
 
     if (found != PG_OK) {
@@ -285,6 +327,9 @@ pg_status Runtime::complete(pg_token completion, pg_contract_id operation_contra
 
     state->canonical = status;
     state->payload.swap(incoming);
+    state->notification.swap(ready);
+    lock.unlock();
+    ready.dispatch();
     return PG_OK;
 }
 
@@ -324,7 +369,8 @@ pg_status Runtime::execution_cancelled(pg_token execution, std::uint8_t& cancell
 pg_status Runtime::execution_end(pg_token execution) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
-    const std::lock_guard lock(mutex_);
+    AsyncNotification ready;
+    std::unique_lock lock(mutex_);
     const auto found = find_async(execution, TicketKind::execution, state);
 
     if (found != PG_OK) {
@@ -336,8 +382,11 @@ pg_status Runtime::execution_end(pg_token execution) {
 
     if (!state->canonical && !state->terminal) {
         state->canonical = PG_PROVIDER_FAILED;
+        state->notification.swap(ready);
     }
 
+    lock.unlock();
+    ready.dispatch();
     return PG_OK;
 }
 

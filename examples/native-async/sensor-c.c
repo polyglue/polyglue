@@ -18,6 +18,21 @@ typedef struct Sensor {
     uint32_t destroys;
 } Sensor;
 
+typedef struct Wakeup {
+    unsigned signals;
+    unsigned destroys;
+} Wakeup;
+
+static void PG_CALL signal_ready(void* data) {
+    Wakeup* wakeup = data;
+    wakeup->signals += 1;
+}
+
+static void PG_CALL destroy_wakeup(void* data) {
+    Wakeup* wakeup = data;
+    wakeup->destroys += 1;
+}
+
 static pg_status PG_CALL begin_calibration(void* cookie, pg_token completion, pg_token execution, pg_async_example_value_reading input, int16_t offset) {
     Sensor* sensor = cookie;
     sensor->starts += 1;
@@ -80,7 +95,12 @@ int main(void) {
     CHECK(pg_async_example_call_sensor_calibrate(context, owner, reading, 0, &operation) == PG_INVALID_ARGUMENT);
     CHECK(pg_async_example_async_sensor_reset_take(operation) == PG_INCOMPATIBLE_CONTRACT);
     CHECK(pg_async_example_async_sensor_calibrate_take(operation, &result) == PG_NOT_READY);
+    Wakeup deferred = {0};
+    pg_async_notification notification = {&deferred, signal_ready, destroy_wakeup};
+    CHECK(pg_async_watch(operation, &notification) == PG_OK && notification.data == NULL);
+    CHECK(deferred.signals == 0 && deferred.destroys == 0);
     finish_calibration(&sensor, PG_OK);
+    CHECK(deferred.signals == 1 && deferred.destroys == 1);
     CHECK(pg_async_example_async_sensor_calibrate_take(operation, NULL) == PG_INVALID_ARGUMENT);
     CHECK(pg_async_example_async_sensor_calibrate_take(operation, &result) == PG_OK);
     CHECK(result.sensor == UINT64_MAX - 2 && result.value == 723);
@@ -89,6 +109,10 @@ int main(void) {
 
     operation = (pg_token){0};
     CHECK(pg_async_example_call_sensor_reset(context, owner, &operation) == PG_OK);
+    Wakeup immediate = {0};
+    notification = (pg_async_notification){&immediate, signal_ready, destroy_wakeup};
+    CHECK(pg_async_watch(operation, &notification) == PG_OK);
+    CHECK(immediate.signals == 1 && immediate.destroys == 1);
     CHECK(pg_async_example_async_sensor_reset_take(operation) == PG_OK);
     CHECK(pg_async_operation_release(operation) == PG_OK);
 
@@ -110,7 +134,11 @@ int main(void) {
 
     operation = (pg_token){0};
     CHECK(pg_async_example_call_sensor_calibrate(context, owner, reading, 0, &operation) == PG_OK);
+    Wakeup cancelled_wakeup = {0};
+    notification = (pg_async_notification){&cancelled_wakeup, signal_ready, destroy_wakeup};
+    CHECK(pg_async_watch(operation, &notification) == PG_OK);
     CHECK(pg_async_cancel(operation) == PG_OK);
+    CHECK(cancelled_wakeup.signals == 1 && cancelled_wakeup.destroys == 1);
     uint8_t cancelled = 0;
     CHECK(pg_async_execution_cancelled(sensor.execution, &cancelled) == PG_OK && cancelled);
     CHECK(pg_async_example_async_sensor_calibrate_take(operation, &result) == PG_CANCELLED);
@@ -120,6 +148,7 @@ int main(void) {
     CHECK(pg_context_close(context) == PG_DRAIN_PENDING && sensor.destroys == 0);
     finish_calibration(&sensor, PG_CANCELLED);
     CHECK(sensor.destroys == 1);
+    CHECK(cancelled_wakeup.signals == 1 && cancelled_wakeup.destroys == 1);
     CHECK(pg_async_operation_release(operation) == PG_OK);
     CHECK(pg_context_close(context) == PG_OK);
     CHECK(pg_context_release(context) == PG_OK);
