@@ -12,7 +12,8 @@ class NativeType:
     value_kind: str = ""
     owned_name: str = ""
     result_arguments: tuple[NativeType, ...] = ()
+    optional_payload: NativeType | None = None
 
     @property
     def record(self) -> bool:
-        return len(self.identity) > 1 and not (self.nominal or self.result_arguments)
+        return len(self.identity) > 1 and not (self.nominal or self.result_arguments or self.optional_payload)

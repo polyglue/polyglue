@@ -29,7 +29,13 @@ extern "C" {
 #endif
 
 {% include "native/enums.h.jinja" %}
-{% for record in plan.records %}
+{% for layout in plan.value_layouts %}
+{% if layout.optional_payload is defined %}
+{% set optional = layout %}
+{% include "native/optional.h.jinja" %}
+
+{% else %}
+{% set record = layout %}
 typedef struct {{ record.type.c_name }} {
 {% for field in record.fields %}
     {{ field.type.c_name }} {{ field.c_name }};
@@ -45,6 +51,7 @@ static inline int polyglue_private_valid_{{ record.type.c_name }}({{ record.type
 }
 {% endif %}
 
+{% endif %}
 {% endfor %}
 {% for result in plan.results %}
 {% include "native/result.h.jinja" %}

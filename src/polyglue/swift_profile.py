@@ -105,6 +105,7 @@ def swift_identifier(name: str) -> str:
 
 def swift_throwing_types(plan: NativePlan) -> set[str]:
     throwing = {definition.type.c_name for definition in plan.enums} | {result.c_name for result in plan.results}
+    throwing.update(value.c_name for value in plan.optionals)
 
     for record in plan.records:
         if any(field.type.owned_name or field.type.c_name in throwing for field in record.fields):
@@ -114,6 +115,9 @@ def swift_throwing_types(plan: NativePlan) -> set[str]:
 
 
 def swift_type(native_type: NativeType) -> str:
+    if native_type.optional_payload is not None:
+        return f"{swift_type(native_type.optional_payload)}?"
+
     if native_type.result_arguments:
         success, failure = native_type.result_arguments
         error = swift_type(failure)

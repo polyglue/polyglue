@@ -49,3 +49,4 @@ run_fixture() {
 
 run_fixture async examples/native-async/module.yaml AsyncBindings
 run_fixture result examples/native-result/module.yaml ResultBindings
+run_fixture optional examples/native-optional/module.yaml OptionalBindings

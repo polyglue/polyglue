@@ -26,12 +26,15 @@ from polyglue.source_span import SourceSpan
 from polyglue.syntax_metadata import SyntaxMetadata
 from polyglue.type_expression import TypeExpression
 
+_ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
+_RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
+_OPTIONAL_TARGETS = {"c", "cpp", "swift"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
 
 
-def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_async: bool, allow_result: bool) -> NativePlan:
+def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str) -> NativePlan:
     if not analysis.units:
         raise SemanticError("NATIVE_EMPTY", "Select at least one IDL source to generate native bindings", source_span)
 
@@ -40,6 +43,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_asy
 
     prefix = "pg_" + "_".join(module_c_parts)
     namespace = "::".join(module_c_parts)
+    optional_prefix = prefix if target in _OPTIONAL_TARGETS else None
     entries = {}
 
     for unit, scope in zip(analysis.units, analysis.scopes, strict=True):
@@ -94,21 +98,27 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_asy
         if any(field.default is not None for field in body.fields):
             raise _unsupported("Native record defaults are not implemented", declaration.span)
 
-        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types)
+        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, optional_prefix)
         records[identity] = NativeRecord(types[identity], fields)
 
-    graph = {identity: tuple(field.type.identity for field in record.fields if field.type.record) for identity, record in records.items()}
-    ordered = []
+    graph = {}
+
+    for identity, record in records.items():
+        dependencies = (field.type.optional_payload or field.type for field in record.fields)
+        graph[identity] = tuple(dependency.identity for dependency in dependencies if dependency.record)
+
+    layouts: dict[str, NativeRecord | NativeType] = {}
     fingerprints = {enum.type.identity: _fingerprint((enum.type.nominal, sorted((member.logical_name, member.value) for member in enum.members))).hex() for enum in enums}
 
     for identity in TopologicalSorter(graph).static_order():
         record = records[identity]
-        fields = tuple(replace(field, type=types[field.type.identity]) if field.type.record else field for field in record.fields)
+        fields = tuple(replace(field, type=_resolve_record_type(field.type, types)) for field in record.fields)
+        _collect_optionals(layouts, (field.type for field in fields))
 
         if any(field.type.owned_name for field in fields):
             types[identity] = replace(record.type, owned_name=f"polyglue_owned_{record.type.c_name}")
 
-        ordered.append(NativeRecord(types[identity], fields))
+        layouts[record.type.c_name] = NativeRecord(types[identity], fields)
         signature = [(field.logical_name, _type_contract(field.type, fingerprints)) for field in fields]
         fingerprints[identity] = _fingerprint((identity, signature)).hex()
 
@@ -118,13 +128,30 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_asy
 
     for identity, (declaration, scope) in sorted(entries.items()):
         if isinstance(declaration.body, InterfaceBody):
-            interface = _lower_interface(declaration, declaration.body, identity, scope, types, prefix, fingerprints, results, allow_async=allow_async, allow_result=allow_result)
+            interface = _lower_interface(declaration, declaration.body, identity, scope, types, prefix, fingerprints, results, target)
             interfaces.append(interface)
 
             for operation in interface.operations:
                 _reserve(operation.function, symbols, declaration.span)
+                candidates = (operation.result, *operation.result.result_arguments, *(arg.type for arg in operation.arguments))
+                _collect_optionals(layouts, candidates)
 
-    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(ordered), tuple(interfaces), tuple(enums), tuple(results.values()))
+    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()))
+
+
+def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], NativeType]) -> NativeType:
+    payload = native_type.optional_payload
+
+    if payload is not None and payload.record:
+        return replace(native_type, optional_payload=types[payload.identity])
+
+    return types[native_type.identity] if native_type.record else native_type
+
+
+def _collect_optionals(layouts: dict[str, NativeRecord | NativeType], candidates: Iterable[NativeType]) -> None:
+    for candidate in candidates:
+        if candidate.optional_payload is not None:
+            layouts.setdefault(candidate.c_name, candidate)
 
 
 def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str]) -> NativeEnum:
@@ -148,13 +175,14 @@ def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants:
     return NativeEnum(native_type, tuple(members), flags, known_mask)
 
 
-def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], *, allow_async: bool, allow_result: bool) -> NativeInterface:
+def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], target: str) -> NativeInterface:
 
     if body.base is not None:
         raise _unsupported("Native interface inheritance is not implemented", declaration.span)
 
     c_name, cpp_name = lower_names(declaration.name, declaration.span, type_name=True)
     c_interface = f"{prefix}_interface_{c_name}"
+    optional_prefix = prefix if target in _OPTIONAL_TARGETS else None
     c_members = {"header"}
     cpp_members = {"bind", "connect", cpp_name}
     operations = []
@@ -166,14 +194,14 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         if method.static:
             raise _unsupported("Expected an instance operation", method.metadata.span)
 
-        if method.asynchronous and not allow_async:
+        if method.asynchronous and target not in _ASYNC_TARGETS:
             raise _unsupported("Async operations currently require the C, C++, Dart, Kotlin or Swift target", method.metadata.span)
 
         c_method, cpp_method = lower_names(method.name, method.metadata.span)
         _reserve(c_method, c_members, method.metadata.span)
         _reserve(cpp_method, cpp_members, method.metadata.span)
-        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types)
-        result = _lower_return_type(method.return_type, scope, types, prefix, fingerprints, results, allow_result=allow_result)
+        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, optional_prefix)
+        result = _lower_return_type(method.return_type, scope, types, prefix, fingerprints, results, optional_prefix, allow_result=target in _RESULT_TARGETS)
         function = f"{prefix}_call_{c_name}_{c_method}"
         signature = (method.name, [_type_contract(arg.type, fingerprints) for arg in arguments], _type_contract(result, fingerprints))
         async_prefix = ""
@@ -192,7 +220,7 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     return NativeInterface(c_interface, cpp_name, tuple(operations), contract, has_async)
 
 
-def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType]) -> tuple[NativeField, ...]:
+def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], optional_prefix: str | None) -> tuple[NativeField, ...]:
     lowered = []
     c_names: set[str] = set()
     cpp_names: set[str] = set()
@@ -202,21 +230,21 @@ def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope:
         c_name, cpp_name = lower_names(name, node.span)
         _reserve(c_name, c_names, node.span)
         _reserve(cpp_name, cpp_names, node.span)
-        lowered.append(NativeField(name, c_name, cpp_name, _lower_type(node, scope, types)))
+        lowered.append(NativeField(name, c_name, cpp_name, _lower_type(node, scope, types, optional_prefix)))
 
     return tuple(lowered)
 
 
-def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], *, allow_result: bool) -> NativeType:
+def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], optional_prefix: str | None, *, allow_result: bool) -> NativeType:
     if node.name != ("Result",):
-        return _lower_type(node, scope, types, result=True)
+        return _lower_type(node, scope, types, optional_prefix, result=True)
 
     if not allow_result:
         raise _unsupported("Result operations currently require the C, C++, Dart, Kotlin or Swift target", node.span)
 
     success, error = node.arguments
-    success_type = _lower_type(success, scope, types, result=True)
-    error_type = _lower_type(error, scope, types)
+    success_type = _lower_type(success, scope, types, optional_prefix, result=True)
+    error_type = _lower_type(error, scope, types, optional_prefix)
     arguments = (success_type, error_type)
     specialization = _fingerprint(("polyglue.native.result.1", tuple(_type_contract(item, fingerprints) for item in arguments))).hex()
     success_name = success_type.identity[0] if len(success_type.identity) == 1 else success_type.c_name.removeprefix(f"{prefix}_")
@@ -228,8 +256,17 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
     return results.setdefault(c_name, lowered)
 
 
-def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], *, result: bool = False) -> NativeType:
+def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], optional_prefix: str | None, *, result: bool = False) -> NativeType:
     if node.builtin:
+        if node.name == ("optional",):
+            if optional_prefix is None:
+                raise _unsupported("Optional values currently require the C, C++ or Swift target", node.span)
+
+            payload = _lower_type(node.arguments[0], scope, types, optional_prefix)
+            payload_name = payload.identity[0] if len(payload.identity) == 1 else payload.c_name.removeprefix(f"{optional_prefix}_")
+            c_name = f"{optional_prefix}_optional_{payload_name}"
+            return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload)
+
         if node.name == ("bool",):
             return NativeType(node.name, "uint8_t", "bool", boolean=True)
 
@@ -269,6 +306,10 @@ def _check_metadata(metadata: SyntaxMetadata) -> None:
 
 
 def _type_contract(native_type: NativeType, fingerprints: dict[tuple[str, ...], str]) -> tuple[tuple[str, ...], str]:
+    if native_type.optional_payload is not None:
+        payload = _type_contract(native_type.optional_payload, fingerprints)
+        return native_type.identity, _fingerprint(("polyglue.native.optional.1", payload)).hex()
+
     return native_type.identity, fingerprints.get(native_type.identity, "")
 
 

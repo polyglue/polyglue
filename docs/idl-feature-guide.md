@@ -115,6 +115,14 @@ The C, C++, Kotlin and Swift bindings accept these values in synchronous argumen
 
 Objective-C uses `NSString *` and `NSData *` for the same calls. Dart Native uses `String` and `Uint8List`. JavaScript and TypeScript bindings for WebAssembly use `string` and `Uint8Array`. [Objective-C bindings](objc-generation.md#text-and-bytes) · [Dart Native bindings](dart-generation.md#text-and-bytes) · [WebAssembly bindings](wasm-generation.md#text-and-bytes)
 
+## 🧩 Optional values
+
+| IDL method | C++ | Kotlin | Swift |
+| --- | --- | --- | --- |
+| `async lookup(query: optional<string>): optional<string>;` | ✅ `auto value = api->lookup(std::nullopt).get()` | 🧭 `val value = api.lookup(null)` | ✅ `let value = try await api.lookup(query: nil)` |
+
+An optional can be absent or carry a value, including `0`, `false` or an empty string. C, C++ and Swift support optionals in records, calls and business result branches. [Preferences IDL](../examples/native-optional/preferences.idl) · [Native example](native-generation.md#optional-values) · [Swift example](swift-generation.md#optional-values)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.
@@ -129,7 +137,6 @@ Objective-C uses `NSString *` and `NSData *` for the same calls. Dart Native use
 | Packed scalar array | `setSamples(values: array<float32>): void;` | `api->setSamples(samples)` with contiguous floats | `api.setSamples(floatArrayOf(0.5f))` | `try api.setSamples(values: samples)` with the typed float array |
 | Set | `setTags(values: set<string>): void;` | `api->setTags(tags)` | `api.setTags(setOf("active"))` | `try api.setTags(values: tags)` with canonical string keys |
 | Map | `setCounts(values: map<int32, int64>): void;` | `api->setCounts(counts)` | `api.setCounts(mapOf(1 to 2L))` | `try api.setCounts(values: [1: 2])` |
-| Optional | `setLimit(value: optional<int32>): void;` | `api->setLimit(std::nullopt)` | `api.setLimit(null)` | `try api.setLimit(value: nil)` |
 | Variant | `variant State { Pending; Ready: int32; }` with `setState(value: State): void;` | `api->setState(state)` with the named `Ready` case | `api.setState(State.Ready(7))` | `try api.setState(value: .ready(7))` |
 
 A `Ready` variant case has a payload, and `Pending` represents a state by itself. A collection copy, scoped borrow and retained buffer have distinct lifetime contracts. [Type and value semantics](../PROJECT.md#53-value-and-error-rules)

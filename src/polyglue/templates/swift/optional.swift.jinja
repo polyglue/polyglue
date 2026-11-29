@@ -1,0 +1,34 @@
+{% set payload = optional.optional_payload %}
+private func _pgWithNative<Output>(_ value: {{ optional | swift_type }}, _ body: ({{ optional.c_name }}) -> Output) -> Output {
+    guard let payload = value else {
+        return body({{ optional.c_name }}_none())
+    }
+
+{% if payload.owned_name %}
+    return {{ with_view(payload, "payload") }} { _pgView1 in
+        body({{ optional.c_name }}_some({{ to_c(payload, "payload", 1) }}))
+    }
+{% else %}
+    return body({{ optional.c_name }}_some({{ to_c(payload, "payload") }}))
+{% endif %}
+}
+
+{% for native in (optional.c_name, optional.owned_name) %}
+private func _pgFromNative(_ value: {{ native }}) throws -> {{ optional | swift_type }} {
+{% if native == optional.owned_name %}
+    guard value.initialized == 1 else {
+        throw PolyGlueRuntimeError(status: PG_INVALID_DESCRIPTOR)
+    }
+
+{% endif %}
+    switch value.present {
+    case 0:
+        return nil
+    case 1:
+        return {{ from_c(payload, "value.value") }}
+    default:
+        throw PolyGlueRuntimeError(status: PG_INVALID_DESCRIPTOR)
+    }
+}
+
+{% endfor %}

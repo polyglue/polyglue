@@ -1,0 +1,17 @@
+module preferences;
+
+record Search {
+    filter: optional<Selection>;
+}
+
+record Selection {
+    label: optional<string>;
+    enabled: optional<bool>;
+    limit: optional<int32>;
+}
+
+interface Preferences {
+    select(input: Search): optional<Selection>;
+    async lookup(query: optional<string>): optional<string>;
+    probe(limit: optional<int32>): Result<optional<int32>, optional<string>>;
+}

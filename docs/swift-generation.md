@@ -57,3 +57,14 @@ case .failure(let error): print(error)
 ```
 
 Other error values use `PolyGlueResult<Success, Failure>`. A payload-free success uses `Swift.Result<Void, Failure>` for enum errors and `PolyGlueVoidResult<Failure>` for other errors. The same test command runs the synchronous and asynchronous result fixtures in both Swift and C++. [Login IDL](../examples/native-result/login.idl) · [Swift result fixture](../examples/apple/result/ResultCheck.swift)
+
+## Optional values
+
+An IDL `optional<T>` becomes `T?`. Pass `nil` explicitly to an operation. A generated record initializer defaults an optional field without a declared default to `nil`.
+
+```swift
+let missing = try await preferences.lookup(query: nil)
+let empty = try await preferences.lookup(query: "")
+```
+
+The preferences fixture exercises optional records and tagged business results in both directions and runs with the other Swift async examples. [Preferences IDL](../examples/native-optional/preferences.idl) · [Swift fixture](../examples/apple/optional/OptionalCheck.swift)

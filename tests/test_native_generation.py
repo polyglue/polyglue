@@ -467,3 +467,37 @@ def test_result_specializations_share_one_c_type_and_track_payload_shape(tmp_pat
     updated = Compiler.from_file(project(other, modified)).validate("cpp")
     assert updated.interfaces[0].operations[0].result.c_name == start.result.c_name
     assert updated.interfaces[0].operations[0].async_contract != start.async_contract
+
+
+def test_optional_layout_orders_dependencies_and_shares_native_abi(tmp_path):
+    source = "module demo; record Filter { value: optional<Reading>; } record Reading { text: optional<string>; } interface Service { read(input: Filter): optional<Reading>; async choose(input: optional<int32>): Result<optional<int32>, optional<string>>; }"
+    compiler = Compiler.from_file(project(tmp_path, source))
+    plan = compiler.validate("cpp")
+    c = tmp_path / "c"
+    cpp = tmp_path / "cpp"
+    swift = tmp_path / "swift"
+    compiler.generate("c", c)
+    compiler.generate("cpp", cpp)
+    compiler.generate("swift", swift)
+
+    options = {option.c_name: option.optional_payload for option in plan.optionals}
+    assert options["pg_demo_optional_value_reading"] == next(record.type for record in plan.records if record.type.cpp_name == "Reading")
+    header = (c / "polyglue-native.h").read_bytes()
+    assert header == (cpp / "polyglue-native.h").read_bytes() == (swift / "polyglue-native.h").read_bytes()
+    assert header.index(b"typedef struct pg_demo_optional_string") < header.index(b"typedef struct pg_demo_value_reading")
+    assert header.index(b"typedef struct pg_demo_value_reading") < header.index(b"typedef struct pg_demo_optional_value_reading")
+    assert header.index(b"typedef struct pg_demo_optional_value_reading") < header.index(b"typedef struct pg_demo_value_filter")
+    assert "public init(value _pgField1: Reading? = nil)" in (swift / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert "::std::optional<Reading> value;" in (cpp / "polyglue-native.hpp").read_text(encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="Optional values currently require"):
+        compiler.validate("kotlin")
+
+
+def test_optional_record_operation_fingerprint_tracks_payload_layout(tmp_path):
+    source = "module demo; record Reading { value: int32; } interface Service { async read(): optional<Reading>; }"
+    original = Compiler.from_file(project(tmp_path / "original", source)).validate("c")
+    changed = Compiler.from_file(project(tmp_path / "changed", source.replace("int32", "uint32"))).validate("c")
+    assert original.optionals[0].c_name == changed.optionals[0].c_name
+    assert original.interfaces[0].contract != changed.interfaces[0].contract
+    assert original.interfaces[0].operations[0].async_contract != changed.interfaces[0].operations[0].async_contract

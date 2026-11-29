@@ -1,0 +1,86 @@
+{% set payload = optional.optional_payload %}
+typedef struct {{ optional.c_name }} {
+    uint32_t present;
+    {{ payload.c_name }} value;
+} {{ optional.c_name }};
+
+typedef struct {{ optional.owned_name }} {
+    uint32_t initialized;
+    uint32_t present;
+    {{ payload.owned_name or payload.c_name }} value;
+} {{ optional.owned_name }};
+
+static inline {{ optional.c_name }} {{ optional.c_name }}_none(void) {
+    const {{ optional.c_name }} absent = {{ plan.guard }}_ZERO;
+    return absent;
+}
+
+static inline {{ optional.c_name }} {{ optional.c_name }}_some({{ payload.c_name }} value) {
+    const {{ optional.c_name }} present = {1, value};
+    return present;
+}
+
+static inline int polyglue_private_empty_{{ optional.owned_name }}(const {{ optional.owned_name }} *value) {
+    return value->initialized == 0;
+}
+
+static inline void {{ optional.owned_name }}_clear({{ optional.owned_name }} *value) {
+{% if payload.owned_name %}
+    if (value->initialized == 1 && value->present == 1) {
+        {{ release(payload) }}(&value->value);
+    }
+
+{% endif %}
+    const {{ optional.owned_name }} empty = {{ plan.guard }}_ZERO;
+    *value = empty;
+}
+
+static inline pg_status polyglue_private_check_{{ optional.c_name }}({{ optional.c_name }} value, uint64_t *total) {
+    (void)total;
+
+    if (value.present > 1) {
+        return PG_INVALID_ARGUMENT;
+    }
+{% if payload.owned_name or payload.boolean or payload.c_name in checked_types %}
+
+    if (value.present == 1) {
+        return {{ check(payload, "value.value", "total") }};
+    }
+{% endif %}
+
+    return PG_OK;
+}
+
+static inline {{ optional.c_name }} polyglue_private_capture_{{ optional.c_name }}({{ optional.c_name }} value, uint8_t **cursor) {
+    (void)cursor;
+
+    if (value.present == 0) {
+        return {{ optional.c_name }}_none();
+    }
+{% if payload.owned_name %}
+
+    value.value = {{ capture(payload, "value.value", "cursor") }};
+{% endif %}
+    return value;
+}
+
+static inline pg_status polyglue_private_copy_{{ optional.owned_name }}(pg_token scope, {{ optional.c_name }} value, {{ optional.owned_name }} *result) {
+    (void)scope;
+
+    if (value.present == 1) {
+{% if payload.owned_name %}
+        const pg_status status = {{ copy(payload, "scope", "value.value", "result->value") }};
+
+        if (status != PG_OK) {
+            {{ release(payload) }}(&result->value);
+            return status;
+        }
+{% else %}
+        result->value = value.value;
+{% endif %}
+    }
+
+    result->present = value.present;
+    result->initialized = 1;
+    return PG_OK;
+}

@@ -1,0 +1,19 @@
+{% set payload = optional.optional_payload %}
+inline {{ optional.c_name }} to_native(const {{ qualified(optional) }}& value) noexcept {
+    if (!value) {
+        return {{ optional.c_name }}_none();
+    }
+
+    return {{ optional.c_name }}_some({{ to_c(payload, "(*value)") }});
+}
+
+{% for owned in (false, true) %}
+inline {{ qualified(optional) }} {{ "from_owned" if owned else "from_native" }}(const {{ optional.owned_name if owned else optional.c_name }}& value) {
+    if (value.present == 0) {
+        return ::std::nullopt;
+    }
+
+    return {{ from_c(payload, "value.value", owned=owned) }};
+}
+
+{% endfor %}

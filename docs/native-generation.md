@@ -103,3 +103,14 @@ if (outcome.isSuccess()) {
 A C++ provider constructs a result with `Result<T, E>::success(value)` or `Result<T, E>::failure(error)`. Use `success()` for void. Use the runtime error path for a failed invocation. The C++ consumer receives those failures as `polyglue::RuntimeError`.
 
 The generated C result uses tag `0` for success and tag `1` for business failure. A separate initialization field distinguishes an empty output slot from either valid branch. Providers use the generated branch factories. Consumers pass a zero-initialized owning output, check the invocation status before reading the tag and call the generated `_clear` function to release the active branch. [Login IDL](../examples/native-result/login.idl) · [C example](../examples/native-result/result-c.c) · [C++ example](../examples/native-result/result-cpp.cpp)
+
+## Optional values
+
+C++ maps `optional<T>` to `std::optional<T>`. Pass `std::nullopt` for absence or provide a value. The operation can complete with an absent result.
+
+```cpp
+auto missing = api->lookup(std::nullopt).get();
+auto empty = api->lookup(std::string{}).get();
+```
+
+C providers use the generated `_none` and `_some` factories. For an owning C result, pass a zero-initialized output and check the call status before reading `present`. Call the generated `_clear` function when finished. [Preferences IDL](../examples/native-optional/preferences.idl) · [C fixture](../examples/native-optional/optional-c.c) · [C++ fixture](../examples/native-optional/managed-fixture.cpp)

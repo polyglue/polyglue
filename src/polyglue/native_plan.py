@@ -11,10 +11,18 @@ class NativePlan:
     module: tuple[str, ...]
     namespace: str
     guard: str
-    records: tuple[NativeRecord, ...]
+    value_layouts: tuple[NativeRecord | NativeType, ...]
     interfaces: tuple[NativeInterface, ...]
     enums: tuple[NativeEnum, ...]
     results: tuple[NativeType, ...]
+
+    @property
+    def records(self) -> tuple[NativeRecord, ...]:
+        return tuple(value for value in self.value_layouts if isinstance(value, NativeRecord))
+
+    @property
+    def optionals(self) -> tuple[NativeType, ...]:
+        return tuple(value for value in self.value_layouts if isinstance(value, NativeType))
 
     @property
     def has_async(self) -> bool:
@@ -27,6 +35,7 @@ class NativePlan:
     @property
     def checked_types(self) -> set[str]:
         checked = {enum.type.c_name for enum in self.enums}
+        checked.update(value.c_name for value in self.optionals)
 
         for record in self.records:
             if any(field.type.value_kind or field.type.boolean or field.type.c_name in checked for field in record.fields):

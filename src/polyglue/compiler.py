@@ -38,7 +38,7 @@ class Compiler:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
         analysis, manifests = load_source_config(self.config)
-        plan = lower_native(analysis, span, allow_async=target in {"c", "cpp", "dart", "kotlin", "swift"}, allow_result=target in {"c", "cpp", "dart", "kotlin", "swift"})
+        plan = lower_native(analysis, span, target)
 
         manifest = manifests[plan.module]
 
