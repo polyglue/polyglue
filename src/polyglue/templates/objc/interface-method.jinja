@@ -1,3 +1,4 @@
+{% from "objc/nominal-cast.jinja" import nominal_cast %}
 {% macro method(operation, profile) -%}
 - ({% if operation.result.record %}nullable {{ profile.type(operation.result) }}{% else %}BOOL{% endif %})
 {%- for arg in operation.arguments -%}
@@ -13,10 +14,10 @@
 {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ "_:" if loop.first else arg.cpp_name ~ ":" }}{% endfor %}{% if not operation.result.record and operation.result.c_name != "void" %}result:{% endif %})
 {%- endmacro %}
 
-{% macro send(operation) -%}
+{% macro send(operation, profile) -%}
 [provider
 {%- for arg in operation.arguments %}
- {{ operation.cpp_name if loop.first else arg.cpp_name }}:{% if arg.type.record %}pg_to_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% elif arg.type.boolean %}(arg{{ loop.index }} != 0){% else %}arg{{ loop.index }}{% endif %}
+ {{ operation.cpp_name if loop.first else arg.cpp_name }}:{% if arg.type.record %}pg_to_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% elif arg.type.boolean %}(arg{{ loop.index }} != 0){% else %}{{ nominal_cast(arg.type, "arg" ~ loop.index, profile.type(arg.type)) }}{% endif %}
 {%- endfor %}
 {%- if not operation.result.record and operation.result.c_name != "void" %}
  {{ "result" if operation.arguments else operation.cpp_name ~ "WithResult" }}:&value

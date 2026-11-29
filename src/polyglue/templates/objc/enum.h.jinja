@@ -1,0 +1,14 @@
+#pragma once
+
+#import <Foundation/Foundation.h>
+
+{% set name = profile.type(definition.type) %}
+{% if definition.flags %}
+typedef NS_OPTIONS(uint32_t, {{ name }}) {
+{% else %}
+typedef NS_CLOSED_ENUM(int32_t, {{ name }}) {
+{% endif %}
+{% for member in definition.members %}
+    {{ name }}{{ member.cpp_name }} NS_SWIFT_NAME({{ member.cpp_name }}) = {{ member.value }}{{ "u" if definition.flags else "" }},
+{% endfor %}
+} NS_SWIFT_NAME({{ definition.type.cpp_name }});

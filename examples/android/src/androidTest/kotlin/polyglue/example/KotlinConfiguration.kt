@@ -11,4 +11,6 @@ internal class KotlinConfiguration : Configuration {
     override fun invalidResult(): Mode = Mode.Current
 
     override fun invalidFlags(): Access = Access.Read
+
+    override fun select(mode: Mode, access: Access): Mode = if (access == Access.None) Mode.Current else mode
 }

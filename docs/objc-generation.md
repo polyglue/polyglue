@@ -1,6 +1,6 @@
 # Generate Objective-C bindings
 
-The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous boolean, integer, floating-point and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md).
+The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous boolean, integer, floating-point, enum, flags and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md).
 
 Set `targets.objc.module` for the Clang module name and `targets.objc.prefix` for the Objective-C public symbol prefix. The defaults derive independently from the IDL name. For `calculator` they are `Calculator` and `PGCalculator`. An explicit empty prefix emits unprefixed names. The [calculator manifest](../examples/native/module.yaml) specifies `AppCalculator` and `Calc`. Objective-C imports `AppCalculator` and uses `CalcOperands`. Swift imports the same `AppCalculator` module and uses `Operands`.
 
@@ -18,6 +18,8 @@ swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I 
 ```
 
 The Objective-C test imports the generated module and calls a C++ provider. An application-owned C++ thread calls the registered Objective-C provider. The Swift executable uses the same module and registers a Swift implementation of its imported protocol. Both executables have run on macOS arm64 and the iOS arm64 simulator.
+
+IDL enums become `NS_CLOSED_ENUM` with an `int32_t` raw value. Flags become `NS_OPTIONS` with a `uint32_t` mask. Swift imports the same public types as a closed enum and an `OptionSet`. Unknown values and bits fail at the call boundary, including in nested records. For example, Objective-C combines `PGModesAccessRead | PGModesAccessRemote`, and Swift forms `let access: Access = [.Read, .Remote]`. [Shared IDL](../examples/nominal/modes.idl) · [Objective-C and Swift fixtures](../examples/apple/objc/nominal) · [CI build commands](../.github/workflows/objective-c.yml)
 
 In your native project, enable Objective-C and Objective-C++, include the generated support CMake project and its `support/objc/objc-target.cmake`, and link `PolyGlue::objc`. Compile the generated `.mm` files with ARC and add the generated `objc/` directory to the module search path.
 

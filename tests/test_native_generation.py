@@ -165,7 +165,7 @@ def test_nominal_members_are_emitted_and_part_of_the_contract(tmp_path):
     synchronous = source.replace("async save", "save")
     non_native = Compiler.from_file(project(tmp_path / "managed", synchronous))
 
-    for target in ("dart", "objc", "wasm"):
+    for target in ("dart", "wasm"):
         with pytest.raises(SemanticError, match="Enum and flags bindings"):
             non_native.validate(target)
 

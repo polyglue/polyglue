@@ -1,0 +1,3 @@
+{% macro nominal_cast(type, value, target) -%}
+{% if type.nominal %}static_cast<{{ target }}>({{ value }}){% else %}{{ value }}{% endif %}
+{%- endmacro %}

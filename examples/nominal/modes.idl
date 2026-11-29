@@ -17,4 +17,5 @@ interface Configuration {
     configure(input: Envelope): Envelope;
     invalidResult(): Mode;
     invalidFlags(): Access;
+    select(mode: Mode, access: Access): Mode;
 }

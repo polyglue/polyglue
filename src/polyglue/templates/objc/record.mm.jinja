@@ -1,3 +1,4 @@
+{% from "objc/nominal-cast.jinja" import nominal_cast %}
 {% from "objc/record-method.jinja" import initializer %}
 #import "records-private.h"
 #include <polyglue/float-word.hpp>
@@ -49,9 +50,9 @@
 @end
 
 {{ profile.type(record.type) }}pg_to_objc_{{ record.type.c_name }}({{ record.type.c_name }} value) {
-    return [[{{ profile.prefix }}{{ record.type.cpp_name }} alloc] {% for field in record.fields %}{% if loop.first %}initWith{{ field.cpp_name[0] | upper }}{{ field.cpp_name[1:] }}{% else %} {{ field.cpp_name }}{% endif %}:{% if field.type.record %}pg_to_objc_{{ field.type.c_name }}(value.{{ field.c_name }}){% elif field.type.boolean %}(value.{{ field.c_name }} != 0){% else %}value.{{ field.c_name }}{% endif %}{% endfor %}];
+    return [[{{ profile.prefix }}{{ record.type.cpp_name }} alloc] {% for field in record.fields %}{% if loop.first %}initWith{{ field.cpp_name[0] | upper }}{{ field.cpp_name[1:] }}{% else %} {{ field.cpp_name }}{% endif %}:{% if field.type.record %}pg_to_objc_{{ field.type.c_name }}(value.{{ field.c_name }}){% elif field.type.boolean %}(value.{{ field.c_name }} != 0){% else %}{{ nominal_cast(field.type, "value." ~ field.c_name, profile.type(field.type)) }}{% endif %}{% endfor %}];
 }
 
 {{ record.type.c_name }} pg_from_objc_{{ record.type.c_name }}({{ profile.type(record.type) }}value) {
-    return { {% for field in record.fields %}{% if field.type.record %}pg_from_objc_{{ field.type.c_name }}(value.{{ field.cpp_name }}){% elif field.type.boolean %}static_cast<uint8_t>(value.{{ field.cpp_name }} ? 1 : 0){% else %}value.{{ field.cpp_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %} };
+    return { {% for field in record.fields %}{% if field.type.record %}pg_from_objc_{{ field.type.c_name }}(value.{{ field.cpp_name }}){% elif field.type.boolean %}static_cast<uint8_t>(value.{{ field.cpp_name }} ? 1 : 0){% else %}{{ nominal_cast(field.type, "value." ~ field.cpp_name, field.type.c_name) }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %} };
 }

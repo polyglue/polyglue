@@ -2,6 +2,9 @@
 #pragma once
 
 #import <Foundation/Foundation.h>
+{% for field in record.fields if field.type.nominal %}
+#import "{{ profile.stem(field.type.c_name) }}.h"
+{% endfor %}
 {% for field in record.fields if field.type.record %}
 @class {{ profile.prefix }}{{ field.type.cpp_name }};
 {% endfor %}

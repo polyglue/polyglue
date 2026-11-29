@@ -14,6 +14,8 @@ class NativeConfiguration final : public Configuration {
     Mode invalidResult() override { return static_cast<Mode>(42); }
 
     Access invalidFlags() override { return Access::Read; }
+
+    Mode select(Mode mode, Access access) override { return access == Access::None ? Mode::Current : mode; }
 };
 
 }  // namespace modes
@@ -33,6 +35,10 @@ extern "C" pg_status verify_foreign_configuration(pg_token owner) {
         const auto response = configuration->configure({{modes::Mode::Default, modes::Access::All}});
 
         if (response.settings.mode != modes::Mode::Default || response.settings.access.bits() != 2147483649u || configuration->invalidResult() != modes::Mode::Current) {
+            return PG_INTERNAL_ERROR;
+        }
+
+        if (configuration->select(modes::Mode::Default, modes::Access::All) != modes::Mode::Default || configuration->select(modes::Mode::Default, modes::Access::None) != modes::Mode::Current) {
             return PG_INTERNAL_ERROR;
         }
 

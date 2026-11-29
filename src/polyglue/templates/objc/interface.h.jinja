@@ -4,6 +4,12 @@
 #import <polyglue/objc-provider.h>
 
 {% for operation in interface.operations %}
+{% for arg in operation.arguments if arg.type.nominal %}
+#import "{{ profile.stem(arg.type.c_name) }}.h"
+{% endfor %}
+{% if operation.result.nominal %}
+#import "{{ profile.stem(operation.result.c_name) }}.h"
+{% endif %}
 {% for arg in operation.arguments if arg.type.record %}
 @class {{ profile.prefix }}{{ arg.type.cpp_name }};
 {% endfor %}

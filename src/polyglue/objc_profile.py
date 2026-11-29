@@ -22,6 +22,20 @@ class ObjcProfile:
         if self.module in _SYSTEM_MODULES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
 
+        symbols = {f"{self.prefix}{record.type.cpp_name}" for record in plan.records}
+        symbols.update(f"{self.prefix}{interface.cpp_name}{suffix}" for interface in plan.interfaces for suffix in ("", "Bind", "Connect"))
+
+        for definition in plan.enums:
+            name = definition.type.cpp_name
+            self.validate_type(name, span)
+            public_name = f"{self.prefix}{name}"
+
+            for symbol in (public_name, *(f"{public_name}{member.cpp_name}" for member in definition.members)):
+                if symbol in symbols:
+                    raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C nominal symbol is already used: {symbol}", span)
+
+                symbols.add(symbol)
+
         for record in plan.records:
             self.validate_type(record.type.cpp_name, span)
 
@@ -47,6 +61,9 @@ class ObjcProfile:
         if native_type.record:
             return f"{self.prefix}{native_type.cpp_name} *"
 
+        if native_type.nominal:
+            return f"{self.prefix}{native_type.cpp_name}"
+
         return native_type.c_name
 
     @staticmethod
@@ -59,6 +76,10 @@ class ObjcProfile:
         for template, name in (("umbrella.h", "polyglue-objc.h"), ("module.modulemap", "module.modulemap"), ("records-private.h", "records-private.h")):
             contents = environment.get_template(f"objc/{template}.jinja").render(plan=plan, profile=self)
             files[f"objc/{name}"] = contents.encode("utf-8")
+
+        for definition in plan.enums:
+            contents = environment.get_template("objc/enum.h.jinja").render(definition=definition, profile=self)
+            files[f"objc/{self.stem(definition.type.c_name)}.h"] = contents.encode("utf-8")
 
         for record in plan.records:
             for extension in ("h", "mm"):

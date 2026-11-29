@@ -1,3 +1,4 @@
+{% from "objc/nominal-cast.jinja" import nominal_cast %}
 {% from "objc/interface-method.jinja" import method, send %}
 #import "records-private.h"
 #import <polyglue/objc-provider-private.h>
@@ -12,7 +13,7 @@ static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg
                 id<{{ name }}> provider = (__bridge id<{{ name }}>)cookie;
                 NSError *error = nil;
 {% if operation.result.record %}
-                {{ profile.type(operation.result) }}value = {{ send(operation) }};
+                {{ profile.type(operation.result) }}value = {{ send(operation, profile) }};
 
                 if (value == nil) {
                     return PGObjcProviderFailure(error);
@@ -24,12 +25,12 @@ static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg
                 {{ profile.type(operation.result) }} value{};
 {% endif %}
 
-                if (!{{ send(operation) }}) {
+                if (!{{ send(operation, profile) }}) {
                     return PGObjcProviderFailure(error);
                 }
 {% if operation.result.c_name != "void" %}
 
-                *result = {% if operation.result.boolean %}value ? 1 : 0{% else %}value{% endif %};
+                *result = {% if operation.result.boolean %}value ? 1 : 0{% else %}{{ nominal_cast(operation.result, "value", operation.result.c_name) }}{% endif %};
 {% endif %}
 {% endif %}
 
@@ -86,20 +87,20 @@ static const {{ interface.c_name }}_table {{ interface.c_name }}_objc_table = {
 {% if operation.result.record %}
 
     {{ operation.result.c_name }} result{};
-{% elif operation.result.boolean %}
+{% elif operation.result.boolean or operation.result.nominal %}
 
-    uint8_t nativeResult{};
+    {{ operation.result.c_name }} nativeResult{};
 {% endif %}
-    const auto invoked = {{ operation.function }}(owner{% for arg in operation.arguments %}, {% if arg.type.record %}pg_from_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% elif arg.type.boolean %}(arg{{ loop.index }} ? 1 : 0){% else %}arg{{ loop.index }}{% endif %}{% endfor %}{% if operation.result.record %}, &result{% elif operation.result.boolean %}, &nativeResult{% elif operation.result.c_name != "void" %}, result{% endif %});
+    const auto invoked = {{ operation.function }}(owner{% for arg in operation.arguments %}, {% if arg.type.record %}pg_from_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% elif arg.type.boolean %}(arg{{ loop.index }} ? 1 : 0){% else %}{{ nominal_cast(arg.type, "arg" ~ loop.index, arg.type.c_name) }}{% endif %}{% endfor %}{% if operation.result.record %}, &result{% elif operation.result.boolean or operation.result.nominal %}, &nativeResult{% elif operation.result.c_name != "void" %}, result{% endif %});
 {% if operation.result.record %}
     return PGObjcCheck(invoked, error) ? pg_to_objc_{{ operation.result.c_name }}(result) : nil;
-{% elif operation.result.boolean %}
+{% elif operation.result.boolean or operation.result.nominal %}
 
     if (!PGObjcCheck(invoked, error)) {
         return NO;
     }
 
-    *result = nativeResult != 0;
+    *result = {% if operation.result.boolean %}nativeResult != 0{% else %}{{ nominal_cast(operation.result, "nativeResult", profile.type(operation.result)) }}{% endif %};
     return YES;
 {% else %}
     return PGObjcCheck(invoked, error);

@@ -41,6 +41,29 @@ def test_objc_emits_importable_record_headers_and_uses_the_c_abi(tmp_path):
     assert not (c / "support/objc").exists()
 
 
+def test_objc_emits_typed_nominal_declarations_and_boundary_conversions(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [service.idl]\n", encoding="utf-8")
+    source = "module demo; enum Mode { Default = -2147483648 } flags Access { Read = 1, High = 2147483648 } record Settings { mode: Mode; access: Access; } interface Store { select(mode: Mode, access: Access): Mode; }"
+    (tmp_path / "service.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    output = tmp_path / "generated"
+    compiler.generate("objc", output)
+    compiler.generate("c", tmp_path / "native")
+
+    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "native/polyglue-native.h").read_bytes()
+    objc = output / "objc"
+    assert "NS_CLOSED_ENUM(int32_t, PGDemoMode)" in (objc / "pg-demo-enum-mode.h").read_text(encoding="utf-8")
+    assert "PGDemoAccessHigh NS_SWIFT_NAME(High) = 2147483648u" in (objc / "pg-demo-flags-access.h").read_text(encoding="utf-8")
+    record = (objc / "pg-demo-value-settings.h").read_text(encoding="utf-8")
+    assert '#import "pg-demo-enum-mode.h"' in record
+    assert "PGDemoAccess access;" in record
+    interface = (objc / "pg-demo-interface-store.mm").read_text(encoding="utf-8")
+    assert "static_cast<PGDemoMode>(arg1)" in interface
+    assert "static_cast<pg_demo_flags_access>(arg2)" in interface
+    assert "*result = static_cast<PGDemoMode>(nativeResult);" in interface
+
+
 @pytest.mark.parametrize(("option", "expected_module", "expected_prefix"), [("module: AppDemo", "AppDemo", "PGDemo"), ("prefix: Example", "Demo", "Example"), ('module: AppDemo, prefix: ""', "AppDemo", "")])
 def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_module, expected_prefix):
     config = tmp_path / "module.yaml"
@@ -67,6 +90,8 @@ def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_modul
         ("demo", "record Foundation { id: uint64; }", "Swift importer name"),
         ("objc", "record Provider { id: uint64; }", "Swift importer name"),
         ("foundation", "record Account { id: uint64; }", "Apple SDK module"),
+        ("demo", "enum Mode { SelectState = 0 } flags ModeSelect { State = 1 }", "nominal symbol is already used"),
+        ("demo", "enum Store { Connect = 0 } interface StoreConnect { reset(): void; }", "nominal symbol is already used"),
     ],
 )
 def test_objc_rejects_generated_name_conflicts_before_publishing(tmp_path, module, source, message):
