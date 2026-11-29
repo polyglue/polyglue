@@ -9,6 +9,10 @@ add_library(polyglue-runtime STATIC
     core/src/cancellation-runtime.cpp
     core/src/provider.cpp
     core/src/runtime.cpp
+    core/src/utf8.cpp
+    core/src/value-abi.cpp
+    core/src/value-buffer.cpp
+    core/src/value-runtime.cpp
 )
 add_library(PolyGlue::runtime ALIAS polyglue-runtime)
 target_include_directories(polyglue-runtime PUBLIC c/include)

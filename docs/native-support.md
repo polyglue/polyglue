@@ -8,11 +8,20 @@ The C11 header `polyglue/abi.h` and C++20 library provide explicit context contr
 2. Create a provider with a native function table whose first member is `pg_abi_header`. Supply a contract digest, a cookie and a nonthrowing destruction callback. Successful creation takes the cookie's ownership. On failure the caller retains ownership. The table stays immutable and alive until the callback completes.
 3. Retain a provider for each independent owner. A copied token preserves the original ticket, so only one release can consume it.
 4. Enter an invocation with the expected contract and table size. Success yields a pinned table and cookie for the typed synchronous call. The native caller invokes the function and leaves the pin, or lets the C++ pin leave at scope exit. Borrow the table and cookie for that pin's lifetime.
-5. Close the context to revoke admission. It reports `PG_DRAIN_PENDING` while any provider owner, invocation pin, async ticket or outstanding destruction callback remains. Release the control after the context drains.
+5. Close the context to revoke admission. It reports `PG_DRAIN_PENDING` while provider owners, invocation pins, async or value tickets, active value reads or outstanding destruction callbacks remain. Release the control after the context drains.
 
 A provider destruction callback runs on the caller of the last provider or invocation release. Its native owner selects a provider that can be destroyed on any participating thread. The runtime releases its internal lock before destruction, so callbacks can reenter it. The consumer supplies valid, aligned, nonoverlapping output storage and closes contexts before unloading code.
 
 The candidate token has a 128-bit runtime origin, a 64-bit context ID and a 64-bit ticket field. The field uses four low bits for kind and a monotonically increasing sequence in the remaining bits. Zero is invalid. Externally owning tickets and internal invocation pins are validated separately and IDs are never reissued within one runtime instance. The prototype uses an origin initialized from native C++ entropy. Cross-image bootstrap and the portable WASM representation still require proof.
+
+## Owned text and byte values
+
+The candidate C11 API in `polyglue/value.h` provides independent copies of binary bytes and UTF-8 text. A `pg_bytes_view` carries an address and an explicit 64-bit byte count. The caller keeps the source range readable and stable for each validation or copy. A zero-length view may use a null address. The prototype uses the specification's 64 MiB individual value limit. Per-context resource configuration and generated `string` and `bytes` bindings remain open.
+
+- `pg_value_validate` checks a view without copying. Text must encode Unicode scalar values as UTF-8, including any embedded zero bytes. Binary data may contain any byte sequence.
+- `pg_value_copy` creates an owning ticket in an open context or an admitted synchronous invocation. Pass a zero-initialized output. A failed copy transfers no ticket.
+- `pg_value_read` calls a native reader with a read-only view that is valid only until the reader returns. The reader runs on the calling thread outside the runtime lock. A concurrent release prevents later reads and preserves the allocation for any reader already admitted.
+- `pg_value_release` frees ownership through the runtime that created the copy. Copying a ticket's bits preserves the same release right. A second release returns `PG_STALE_HANDLE`. The context can drain after the last owner and reader are gone.
 
 ## Native async operations
 

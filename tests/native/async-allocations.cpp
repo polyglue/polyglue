@@ -1,7 +1,9 @@
 #include <polyglue/async.h>
 #include <polyglue/cancellation.h>
+#include <polyglue/value.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <new>
@@ -142,6 +144,35 @@ void test_observer_allocation_rollback() {
     CHECK(pg_context_release(context) == PG_OK);
 }
 
+void test_value_allocation_rollback() {
+    const std::uint8_t input[] = {0, 255};
+
+    for (int remaining = 0; remaining < 3; ++remaining) {
+        pg_token context{};
+        pg_token owner{};
+        CHECK(pg_context_open(&context) == PG_OK);
+
+        allocations_before_failure = remaining;
+        const auto copied = pg_value_copy(context, PG_VALUE_BYTES, {input, sizeof(input)}, &owner);
+        allocations_before_failure = -1;
+
+        CHECK(copied == PG_RESOURCE_EXHAUSTED && owner.ticket == 0);
+        CHECK(pg_context_close(context) == PG_OK);
+        CHECK(pg_context_release(context) == PG_OK);
+    }
+
+    pg_token context{};
+    pg_token owner{};
+    CHECK(pg_context_open(&context) == PG_OK);
+    CHECK(pg_value_copy(context, PG_VALUE_BYTES, {input, sizeof(input)}, &owner) == PG_OK);
+
+    allocations_before_failure = 0;
+    CHECK(pg_value_release(owner) == PG_OK);
+    CHECK(pg_context_close(context) == PG_OK);
+    CHECK(pg_context_release(context) == PG_OK);
+    allocations_before_failure = -1;
+}
+
 }  // namespace
 
 void* operator new(std::size_t size) {
@@ -174,4 +205,5 @@ int main() {
     test_rejected_capture_and_start();
     test_no_allocations_after_admission();
     test_observer_allocation_rollback();
+    test_value_allocation_rollback();
 }

@@ -1627,9 +1627,13 @@ Source import binding and top-level symbol reference resolution are implemented 
 - [ ] L4000 — No allocator mismatch, free/delete mismatch, cross-CRT free, or caller freeing foreign-library memory. Keep code implementing a deleter loaded until all its resources are released. Cleanup remains usable during…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Progress
+
+The C11 value API creates independent byte and strict UTF-8 copies using the context's owning tickets. Reader leases keep an admitted read alive after release and keep context drain pending. Strict Release, ASan/UBSan and TSan passed eight native tests on macOS arm64. Cases include malformed UTF-8, embedded NUL, allocation rollback, read/release races, wrong-context tickets and a conversion admitted before context closure. The UTF-8 validator also matched Python strict UTF-8 for all Unicode code points and 50,000 seeded byte sequences. Generated value adapters and configurable resource budgets remain open.
+
 #### Attachments
 
-- None
+- [Native support](docs/native-support.md#owned-text-and-byte-values)
 
 ### KB-050
 

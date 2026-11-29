@@ -35,4 +35,14 @@ set_target_properties(cancellation PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUI
 target_link_libraries(cancellation PRIVATE PolyGlue::runtime Threads::Threads)
 add_test(NAME cancellation COMMAND cancellation)
 
-set_tests_properties(provider-lifetime concurrent-close async-inline async-races async-allocations cancellation PROPERTIES TIMEOUT 10)
+add_executable(value-buffer value-buffer.c)
+set_target_properties(value-buffer PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_link_libraries(value-buffer PRIVATE PolyGlue::runtime)
+add_test(NAME value-buffer COMMAND value-buffer)
+
+add_executable(value-leases value-leases.cpp)
+set_target_properties(value-leases PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(value-leases PRIVATE PolyGlue::runtime Threads::Threads)
+add_test(NAME value-leases COMMAND value-leases)
+
+set_tests_properties(provider-lifetime concurrent-close async-inline async-races async-allocations cancellation value-buffer value-leases PROPERTIES TIMEOUT 10)

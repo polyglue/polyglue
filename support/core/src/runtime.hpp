@@ -2,6 +2,7 @@
 #define POLYGLUE_RUNTIME_HPP
 
 #include <polyglue/async.h>
+#include <polyglue/value.h>
 
 #include <array>
 #include <cstdint>
@@ -14,6 +15,7 @@
 #include "context.hpp"
 #include "ticket-kind.hpp"
 #include "ticket.hpp"
+#include "value-ticket.hpp"
 
 namespace polyglue {
 
@@ -48,6 +50,9 @@ class Runtime {
     pg_status cancellation_requested(pg_token token, std::uint8_t& requested);
     pg_status subscribe_cancellation(pg_token token, pg_notification& notification, pg_token& observer);
     pg_status release_cancellation(pg_token token, TicketKind kind);
+    pg_status copy_value(pg_token scope, pg_value_kind kind, pg_bytes_view view, pg_token& owner);
+    pg_status read_value(pg_token owner, pg_value_kind kind, pg_value_reader reader, void* cookie);
+    pg_status release_value(pg_token owner);
 
    private:
     Runtime();
@@ -57,6 +62,7 @@ class Runtime {
     pg_status find_provider(pg_token token, TicketKind kind, std::shared_ptr<Provider>& provider) const;
     pg_status find_async(pg_token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const;
     pg_status find_cancellation(pg_token token, TicketKind kind, const CancellationTicket*& ticket) const;
+    pg_status find_value(pg_token owner, std::shared_ptr<ValueBuffer>& value) const;
     void dispatch_cancellation(CancellationObserver& observer);
     pg_status find_async_binding(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const;
     static pg_status validate_contract(const Provider& provider, pg_contract_id contract, std::uint32_t table_size);
@@ -70,6 +76,7 @@ class Runtime {
     std::unordered_map<std::uint64_t, Ticket> tickets_;
     std::unordered_map<std::uint64_t, AsyncTicket> async_tickets_;
     std::unordered_map<std::uint64_t, CancellationTicket> cancellation_tickets_;
+    std::unordered_map<std::uint64_t, ValueTicket> value_tickets_;
 };
 
 }  // namespace polyglue

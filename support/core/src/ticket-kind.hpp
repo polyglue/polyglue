@@ -17,6 +17,7 @@ enum class TicketKind : std::uint64_t {
     cancel_source = 9,
     cancel_token = 10,
     cancel_observer = 11,
+    value = 12,
 };
 
 }  // namespace polyglue
