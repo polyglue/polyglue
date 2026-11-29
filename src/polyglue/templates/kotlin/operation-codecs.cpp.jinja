@@ -1,4 +1,4 @@
-{% from "kotlin/value-codecs.cpp.jinja" import read_value, write_value %}
+{% from "tagged-word-codecs.cpp.jinja" import read_value, write_value %}
 {% macro send_arguments(fields) %}
 {% for arg, offset in fields %}
 {{ write_value(arg.type, "arg" ~ loop.index, "words.data()", offset, "references") | trim | indent(8, first=true) }}

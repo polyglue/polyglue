@@ -67,3 +67,16 @@ if (outcome.isSuccess) {
 ```
 
 Dart can return a business result from a synchronous provider using the `success` and `failure` constructors. Binary payloads are copied into independent read-only values. Runtime failures such as a stale provider or a failed invocation raise `PolyGlueError`. [Login IDL](../examples/native-result/login.idl) · [Dart and C++ fixture](../examples/dart/result/result_check.dart)
+
+## Optional values
+
+IDL `optional<T>` becomes `T?`. Pass `null` explicitly to an operation. Optional record fields are named constructor arguments and default to `null` when omitted.
+
+```dart
+final missing = await preferences.lookup(null);
+final empty = await preferences.lookup('');
+final input = Search(filter: Selection(enabled: false, limit: 0));
+final selected = preferences.select(input);
+```
+
+A present empty string or byte array keeps its value. A successful absent result, a business failure with an absent payload and a runtime failure each keep their own state. The fixture runs with Dart JIT and AOT and uses both a C++ provider and a synchronous Dart provider. [Preferences IDL](../examples/native-optional/preferences.idl) · [Dart fixture](../examples/dart/optional/optional_check.dart)

@@ -6,16 +6,9 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_start_{{ operation.function 
     if (!attachment->on_owner_thread()) {
         return PG_INVALID_STATE;
     }
-{% if input_width %}
-
-{{ "    " }}{% if input_slots %}[[maybe_unused]] {% endif %}const std::span<const std::uint64_t> input{arguments, {{ input_width }}};
-{% else %}
-    (void)arguments;
-{% endif %}
-
-{{ verify_slots("input_values", input_slots, "PG_INVALID_ARGUMENT") }}
-{{ check_words("input", profile.layout.field_checks(operation.arguments), "PG_INVALID_ARGUMENT") }}    const pg_dart::Entry entry(attachment);
-    return {{ operation.function }}(*context, *owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input", offset, "input_values") }}{% endfor %}, pending);
+{{ decode_arguments(operation, profile) }}
+    const pg_dart::Entry entry(attachment);
+    return {{ operation.function }}(*context, *owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, pending);
 }
 
 extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_take_{{ operation.function }}(const pg_token* pending, pg_dart::Materialize decode) {
@@ -25,39 +18,21 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_take_{{ operation.function }
 
     const auto materialize = [](void* cookie, pg_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> pg_status {
         const auto deliver = *static_cast<pg_dart::Materialize*>(cookie);
-{% if output_width and not operation.result.value_kind %}
+{% if output_width %}
         std::array<std::uint64_t, {{ output_width }}> words{};
-{% if not operation.result.result_arguments %}
-        {{ write_value(operation.result, "value", "words", 0) }};
-{% endif %}
 {% endif %}
 {% if output_slots %}
-        auto values = polyglue::ByteValues::create({{ output_width }});
+        const auto values = polyglue::ByteValues::create({{ output_width }});
 
         if (!values) {
             return PG_RESOURCE_EXHAUSTED;
         }
 
-{% if not operation.result.result_arguments %}
-{% for index, path, kind in output_slots %}
-        const auto captured{{ index }} = values->borrow({{ index }}, value{{ path }});
-
-        if (captured{{ index }} != PG_OK) {
-            return captured{{ index }};
-        }
-
-{% endfor %}
 {% endif %}
+{% if output_width %}
+{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false) | trim | indent(8, first=true) }}
 {% endif %}
-{% if operation.result.result_arguments %}
-        const auto written = write_result(value, words, {{ "values.get()" if output_slots else "nullptr" }});
-
-        if (written != PG_OK) {
-            return written;
-        }
-
-{% endif %}
-        return deliver({{ "words.data()" if output_width and not operation.result.value_kind else "nullptr" }}, {{ "values.get()" if output_slots else "nullptr" }});
+        return deliver({{ "words.data()" if output_width else "nullptr" }}, {{ "values.get()" if output_slots else "nullptr" }});
     };
 
     return polyglue_private_{{ operation.async_prefix }}_deliver(*pending, materialize, &decode);

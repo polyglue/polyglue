@@ -4029,9 +4029,9 @@ The C11 and C++20 backends lower IDL booleans to canonical 0/1 bytes at the C AB
 - [ ] L1323 — Official host API references: [Foundation collections](https://developer.apple.com/documentation/foundation/collections), [TypeScript strict null checks](https://www.typescriptlang.org/tsconfig/strictNullChecks…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
-#### Native, Kotlin and Swift bindings
+#### Native bindings
 
-The [preferences fixture](examples/native-optional/preferences.idl) exercises absent values, present empty text, zero and false in C11, C++20, Kotlin and Swift. The C ABI rejects malformed presence tags and boolean payloads. The fixtures cover optional records and fields, async text capture and cancellation, optional business result branches and calls between C++ and Kotlin or Swift in both directions. The Android fixture verifies copied nullable bytes with CheckJNI. Declared defaults, collection elements and the remaining target bindings are open.
+The [preferences fixture](examples/native-optional/preferences.idl) exercises absent values, present empty text, zero and false in C11, C++20, Dart Native, Kotlin and Swift. The C ABI rejects malformed presence tags and boolean payloads. The fixtures cover optional records and fields, async text capture and cancellation, optional business result branches and calls between C++ and Kotlin or Swift in both directions. The Android fixture verifies copied nullable bytes with CheckJNI. The [Dart fixture](examples/dart/optional/optional_check.dart) tests JIT and AOT consumers of C++ and a synchronous Dart provider called from C++. Declared defaults, collection elements and the remaining target bindings are open.
 
 #### Attachments
 

@@ -1,0 +1,57 @@
+{% from "tagged-word-codecs.cpp.jinja" import read_value, write_value %}
+{% macro decode_arguments(operation, profile) %}
+{% if not operation.arguments %}
+    (void)arguments;
+{% endif %}
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+    {{ arg.type.c_name }} argument{{ loop.index }}{};
+{{ read_value(arg.type, "argument" ~ loop.index, "arguments", offset, "input_values", "", "PG_INVALID_ARGUMENT", jni=false) | trim | indent(4, first=true) }}
+{% endfor %}
+{% endmacro %}
+{% macro provide(operation, index, profile) %}
+{% set input = profile.layout.field_width(operation.arguments) %}
+{% set output = profile.layout.width(operation.result) %}
+{% set input_bytes = profile.layout.field_byte_slots(operation.arguments) %}
+{% set output_bytes = profile.layout.byte_slots(operation.result) %}
+pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* result_cookie{% elif output %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+    std::array<std::uint64_t, {{ input }}> input{};
+    std::array<std::uint64_t, {{ output }}> output{};
+{% if input_bytes %}
+    const auto input_values = polyglue::ByteValues::create({{ input }});
+
+    if (!input_values) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+{% endif %}
+{% if output_bytes %}
+    const auto output_values = polyglue::ByteValues::create({{ output }});
+
+    if (!output_values) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+{% endif %}
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{{ write_value(arg.type, "arg" ~ loop.index, "input.data()", offset, "input_values.get()" if input_bytes else "nullptr", jni=false) | trim | indent(4, first=true) }}
+{% endfor %}
+{% if operation.result.result_arguments or operation.result.optional_payload %}
+    output[0] = 2;
+{% endif %}
+    const auto* provider = static_cast<const pg_dart::Provider*>(cookie);
+    const auto status = provider->call({{ index }}, input, output{% if input_bytes or output_bytes %}, {{ "input_values.get()" if input_bytes else "nullptr" }}, {{ "output_values.get()" if output_bytes else "nullptr" }}{% endif %});
+{% if output %}
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+{% if operation.result.owned_name %}
+    {{ operation.result.c_name }} value{};
+{% endif %}
+{{ read_value(operation.result, "value" if operation.result.owned_name else "*result", "output.data()", 0, "output_values.get()" if output_bytes else "nullptr", "", "PG_INVALID_DESCRIPTOR", jni=false) | trim | indent(4, first=true) }}
+{% endif %}
+    return {{ "submit(result_cookie, value)" if operation.result.owned_name else "status" }};
+}
+
+{% endmacro %}

@@ -66,7 +66,7 @@ def test_dart_generates_nominal_values_and_canonical_ffi_words(tmp_path):
     assert "words[offset + 0] = value.mode.rawValue.toUnsigned(32);" in record
     bridge = (dart / "polyglue-dart.cpp").read_text(encoding="utf-8")
     assert "static_cast<std::uint32_t>(value.mode)" in bridge
-    assert "static_cast<std::uint64_t>(input[1]) > 4294967295ULL" in bridge
+    assert "static_cast<std::uint64_t>(arguments[1]) > 4294967295ULL" in bridge
 
 
 def test_enum_only_artifact_digest_tracks_assignments_but_not_declaration_order(tmp_path):
@@ -119,8 +119,8 @@ def test_dart_values_share_the_c_abi_and_keep_binary_fields_independent(tmp_path
     assert "Uint8List get value => Uint8List.fromList(_value)" in record
     assert "String text(String value)" in interface
     assert "Uint8List raw(Uint8List value)" in interface
-    assert "output_values->copy(0, PG_VALUE_BYTES, value.body.value)" in shim
-    assert "output_values->copy(1, PG_VALUE_UTF8, value.label)" in shim
+    assert "references->copy(offset + 0, PG_VALUE_BYTES, value.value)" in shim
+    assert "references->copy(offset + 1, PG_VALUE_UTF8, value.label)" in shim
 
 
 def test_dart_async_consumers_use_the_shared_native_contract(tmp_path):
@@ -170,8 +170,8 @@ def test_dart_result_preserves_native_tags_for_both_binding_directions(tmp_path)
     assert "outputValues.writeBytes(1, value.value)" in adapter
     assert "output[0] = 1" in adapter
     assert "switch (output[0])" in adapter
-    assert "values->borrow(1, value.payload.success.id)" in bridge
-    assert "values->copy(1, PG_VALUE_BYTES, value.payload.success)" in bridge
+    assert "write_pg_demo_value_session(value.payload.success, words, offset + 1, references)" in bridge
+    assert "references->copy(offset + 1, PG_VALUE_BYTES, value.payload.success)" in bridge
 
 
 def test_dart_result_tag_counts_against_the_bridge_limit(tmp_path):
@@ -185,3 +185,29 @@ def test_dart_result_tag_counts_against_the_bridge_limit(tmp_path):
         Compiler.from_file(config).validate("dart")
 
     assert raised.value.code == "DART_BRIDGE_LIMIT"
+
+
+def test_dart_optional_values_use_nullable_types_and_validate_active_payloads(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; enum Mode { Ready = 1 } record Filter { payload: optional<bytes>; name: string; mode: optional<Mode>; score: optional<float32>; } interface Probe { async find(query: optional<string>): optional<Filter>; } interface Selector { select(input: optional<Filter>): Result<optional<int32>, optional<bytes>>; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    output = tmp_path / "dart"
+    native = tmp_path / "c"
+    compiler.generate("dart", output)
+    compiler.generate("c", native)
+
+    assert (output / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    paths = output / "dart/lib/src"
+    record = (paths / "pg_demo_value_filter.dart").read_text(encoding="utf-8")
+    assert "Filter(String name, {Uint8List? payload, Mode? mode, double? score})" in record
+    assert "payload == null ? null : Uint8List.fromList(payload)" in record
+    assert "sameResultValue(score, other.score)" in record
+    assert "name: switch" not in record
+    assert "Future<Filter?> find(String? query);" in (paths / "pg_demo_interface_probe.dart").read_text(encoding="utf-8")
+    assert "Result<int?, Uint8List?> select(Filter? input);" in (paths / "pg_demo_interface_selector.dart").read_text(encoding="utf-8")
+    bridge = (output / "polyglue-dart.cpp").read_text(encoding="utf-8")
+    assert "value = pg_demo_optional_bytes_none();" in bridge
+    assert "if (!references->has(offset + 1))" in bridge
+    assert "value = pg_demo_optional_bytes_some(payload);" in bridge

@@ -1,10 +1,12 @@
-{% from "word-codecs.cpp.jinja" import read_value, write_value, record_codecs, check_words %}
-{% from "word-bridge.cpp.jinja" import provide, verify_slots, materialize_result %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, write_value %}
+{% from "dart/operation-codecs.cpp.jinja" import provide, decode_arguments %}
 #include "polyglue-native.h"
 
 #include <polyglue/float-word.hpp>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/dart-provider.hpp>
@@ -19,14 +21,13 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_check_contract(std::uint64_t
 
 namespace {
 
-{{ record_codecs(plan, profile, "polyglue::ByteValues") }}
-{% for result in plan.results %}
-{% include "dart/result.cpp.jinja" %}
+{% for layout in plan.value_layouts + plan.results %}
+{{ codec(layout, profile, jni=false) | trim }}
 
 {% endfor %}
 {% for interface in plan.interfaces if not interface.has_async %}
 {% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile, "pg_dart") -}}
+{{ provide(operation, loop.index0, profile) -}}
 {% endfor %}
 const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
     {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
@@ -61,41 +62,28 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_{{ operation.function
     if (owner == nullptr{% if input_width %} || arguments == nullptr{% endif %}{% if output_width %} || result == nullptr{% endif %} || !polyglue::ByteValues::matches(input_values, {{ input_width if input_slots else 0 }}) || !polyglue::ByteValues::matches(output_values, {{ output_width if output_slots else 0 }})) {
         return PG_INVALID_ARGUMENT;
     }
-{% if input_width %}
 
-{{ "    " }}{% if input_slots %}[[maybe_unused]] {% endif %}const std::span<const std::uint64_t> input{arguments, {{ input_width }}};
-{% else %}
-    (void)arguments;
-{% endif %}
+{{ decode_arguments(operation, profile) }}
 {% if output_width %}
-
     {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% else %}
     (void)result;
 {% endif %}
-
-{{ verify_slots("input_values", input_slots, "PG_INVALID_ARGUMENT") }}
-{{ check_words("input", profile.layout.field_checks(operation.arguments), "PG_INVALID_ARGUMENT") }}    const pg_dart::Entry entry(attachment);
-    const auto status = {{ operation.function }}(*owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input", offset, "input_values") }}{% endfor %}{% if output_width %}, &value{% endif %});
+    const pg_dart::Entry entry(attachment);
+    const auto status = {{ operation.function }}(*owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}{% if output_width %}, &value{% endif %});
 {% if output_width %}
 
     if (status != PG_OK) {
         return status;
     }
-{% endif %}
-{% if operation.result.result_arguments %}
-    const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ operation.result.owned_name }}_clear)> owned(&value, {{ operation.result.owned_name }}_clear);
-    return write_result(value, {result, {{ output_width }}}, output_values);
-{% else %}
-{{ materialize_result(operation, output_slots) -}}
-{% if output_width and not operation.result.value_kind %}
 
-    const std::span<std::uint64_t> output{result, {{ output_width }}};
-    {{ write_value(operation.result, "value", "output", 0) }};
+{% if operation.result.owned_name %}
+{% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+    const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
-
+{{ write_value(operation.result, "value", "result", 0, "output_values", owned=true, jni=false) | trim | indent(4, first=true) }}
+{% endif %}
     return status;
-{% endif %}
 }
 
 {% endif %}

@@ -61,18 +61,23 @@ class DartProfile:
 
     @staticmethod
     def model_imports(types: Iterable[NativeType]) -> list[str]:
-        return sorted({native_type.c_name for native_type in types if native_type.record or native_type.nominal})
+        payloads = (native_type.optional_payload or native_type for native_type in types)
+        return sorted({payload.c_name for payload in payloads if payload.record or payload.nominal})
 
     @staticmethod
     def needs_scalar_codec(types: Iterable[NativeType]) -> bool:
-        return any(not (native_type.record or native_type.nominal or native_type.value_kind) and native_type.c_name != "void" for native_type in types)
+        payloads = (native_type.optional_payload or native_type for native_type in types)
+        return any(not (payload.record or payload.nominal or payload.value_kind) and payload.c_name != "void" for payload in payloads)
 
     @staticmethod
     def uses_binary(types: Iterable[NativeType]) -> bool:
-        return any(native_type.value_kind == "PG_VALUE_BYTES" for native_type in types)
+        return any((native_type.optional_payload or native_type).value_kind == "PG_VALUE_BYTES" for native_type in types)
 
     @staticmethod
     def type(native_type: NativeType) -> str:
+        if native_type.optional_payload is not None:
+            return f"{DartProfile.type(native_type.optional_payload)}?"
+
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
             error_type = DartProfile.type(failure)
@@ -101,6 +106,13 @@ class DartProfile:
 
     @staticmethod
     def validate(native_type: NativeType, value: str) -> str:
+        if native_type.optional_payload is not None:
+            present = DartProfile.validate(native_type.optional_payload, value)
+            return value if present == value else f"{value} == null ? null : {present}"
+
+        if native_type.record or native_type.nominal:
+            return value
+
         if native_type.boolean or native_type.float_width == 64 or native_type.value_kind:
             return value
 
@@ -111,6 +123,13 @@ class DartProfile:
         return f"checkedBigInt({value}, {signed})" if width == 64 else f"checkedInt({value}, {width}, {signed})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
+        if native_type.optional_payload is not None:
+            payload = self._encode_value(native_type.optional_payload, "_pgPayload", words, f"{offset} + 1", references, invalid)
+            return f"if ({value} case final _pgPayload?) {{ {words}[{offset}] = 1; {payload}; }} else {{ {words}[{offset}] = 0; }}"
+
+        return self._encode_value(native_type, value, words, offset, references, invalid) + ";"
+
+    def _encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
         if native_type.boolean:
             return f"{words}[{offset}] = {value} ? 1 : 0"
 
@@ -137,6 +156,10 @@ class DartProfile:
 
     @staticmethod
     def decode(native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+        if native_type.optional_payload is not None:
+            payload = DartProfile.decode(native_type.optional_payload, words, f"{offset} + 1", references)
+            return f"switch ({words}[{offset}]) {{ 0 => null, 1 => {payload}, _ => throw const PolyGlueError(2) }}"
+
         if native_type.boolean:
             return f"decodeBool({words}[{offset}])"
 

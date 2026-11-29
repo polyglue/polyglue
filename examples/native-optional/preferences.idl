@@ -16,3 +16,7 @@ interface Preferences {
     async lookup(query: optional<string>): optional<string>;
     probe(limit: optional<int32>): Result<optional<int32>, optional<string>>;
 }
+
+interface OptionalSelection {
+    select(input: optional<Selection>): Result<optional<Selection>, optional<string>>;
+}
