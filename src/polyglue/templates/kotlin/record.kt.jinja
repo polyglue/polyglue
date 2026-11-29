@@ -3,7 +3,7 @@
 {% set captured_fields = [] %}
 {% for field in record.fields %}
 {% set payload = field.type.optional_payload or field.type %}
-{% if payload.value_kind == "PG_VALUE_BYTES" or payload.array_element %}
+{% if payload.value_kind == "PG_VALUE_BYTES" or payload.array_element or payload.list_element %}
 {% set _ = captured_fields.append(field) %}
 {% endif %}
 {% endfor %}
@@ -14,7 +14,11 @@ public {% if not captured_fields %}data {% endif %}class {{ record.type.cpp_name
 ){% if captured_fields %} {
 {% for field in captured_fields %}
 {% set payload = field.type.optional_payload or field.type %}
-{% if payload.identity[0] == "list" %}
+{% if payload.value_kind == "PG_LIST_BYTES" %}
+    private val _pgBytes{{ loop.index }} = {% if field.type.optional_payload %}`{{ field.cpp_name }}`?.let { polyglue.support.copyListValues(it) }{% else %}polyglue.support.copyListValues(`{{ field.cpp_name }}`){% endif +%}
+    public val `{{ field.cpp_name }}`: {{ profile.type(field.type) }}
+        get() = {% if field.type.optional_payload %}_pgBytes{{ loop.index }}?.let { polyglue.support.copyListValues(it) }{% else %}polyglue.support.copyListValues(_pgBytes{{ loop.index }}){% endif +%}
+{% elif payload.identity[0] == "list" %}
     public val `{{ field.cpp_name }}`: {{ profile.type(field.type) }} = {% if field.type.optional_payload %}`{{ field.cpp_name }}`?.let { java.util.Collections.unmodifiableList(java.util.ArrayList(it)) }{% else %}java.util.Collections.unmodifiableList(java.util.ArrayList(`{{ field.cpp_name }}`)){% endif +%}
 {% else %}
     private val _pgBytes{{ loop.index }} = `{{ field.cpp_name }}`{{ "?" if field.type.optional_payload }}.copyOf()
@@ -26,7 +30,10 @@ public {% if not captured_fields %}data {% endif %}class {{ record.type.cpp_name
     override fun equals(other: kotlin.Any?): kotlin.Boolean {
         if (other !is {{ record.type.cpp_name }}) return false
 {% for field in captured_fields %}
-{% if (field.type.optional_payload or field.type).identity[0] == "list" %}
+{% set payload = field.type.optional_payload or field.type %}
+{% if payload.value_kind == "PG_LIST_BYTES" %}
+        if (!polyglue.support.sameListValues(_pgBytes{{ loop.index }}, other._pgBytes{{ loop.index }})) return false
+{% elif payload.identity[0] == "list" %}
         if (`{{ field.cpp_name }}` != other.`{{ field.cpp_name }}`) return false
 {% else %}
         if (!_pgBytes{{ loop.index }}.contentEquals(other._pgBytes{{ loop.index }})) return false
@@ -42,7 +49,10 @@ public {% if not captured_fields %}data {% endif %}class {{ record.type.cpp_name
     override fun hashCode(): kotlin.Int {
         var result = 1
 {% for field in captured_fields %}
-{% if (field.type.optional_payload or field.type).identity[0] == "list" %}
+{% set payload = field.type.optional_payload or field.type %}
+{% if payload.value_kind == "PG_LIST_BYTES" %}
+        result = 31 * result + polyglue.support.listValuesHash(_pgBytes{{ loop.index }})
+{% elif payload.identity[0] == "list" %}
         result = 31 * result + `{{ field.cpp_name }}`.hashCode()
 {% else %}
         result = 31 * result + _pgBytes{{ loop.index }}.contentHashCode()

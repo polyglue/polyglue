@@ -10,10 +10,14 @@
 {% elif type.list_element %}
 {
     pg_list_view view{};
+{% if jni %}
+    const auto decoded = {{ references }}.readList({{ offset }}, {{ type.value_kind }}, {{ buffers }}[{{ offset }}], {{ invalid }}, view);
+{% else %}
     const auto decoded = lists.read({{ offset }}, {{ type.value_kind }}, view);
+{% endif %}
 
     if (decoded != PG_OK) {
-        return decoded == PG_INVALID_ARGUMENT ? {{ invalid }} : decoded;
+        return {% if not jni %}decoded == PG_INVALID_ARGUMENT ? {{ invalid }} : {% endif %}decoded;
     }
 
     {{ value }} = polyglue_private_list_{{ type.c_name }}(view);
@@ -76,7 +80,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 }
 {% elif type.list_element %}
 {
-    const auto encoded = {{ references }}->{{ "copy_list" if owned else "pack_list" }}({{ offset }}, {{ type.value_kind }}, {% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %});
+    const auto encoded = {{ references }}{% if jni %}.writeList{% else %}->{{ "copy_list" if owned else "pack_list" }}{% endif %}({{ offset }}, {{ type.value_kind }}, {% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %});
 
     if (encoded != PG_OK) {
         return encoded;

@@ -14,8 +14,8 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativePacked
     return Java_polyglue_generated_arrays_StoreBinding_nativeInvoke(env, nullptr, owner, operation, input, input_bytes, output, output_bytes);
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativePackedList(JNIEnv* env, jobject, jlongArray owner, jlongArray input, jobjectArray input_bytes, jlongArray output, jobjectArray output_bytes) {
-    return Java_polyglue_generated_arrays_ListStoreBinding_nativeInvoke(env, nullptr, owner, 1, input, input_bytes, output, output_bytes);
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativePackedList(JNIEnv* env, jobject, jlongArray owner, jint operation, jlongArray input, jobjectArray input_bytes, jlongArray output, jobjectArray output_bytes) {
+    return Java_polyglue_generated_arrays_ListStoreBinding_nativeInvoke(env, nullptr, owner, operation, input, input_bytes, output, output_bytes);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativeBind(JNIEnv* env, jobject, jlongArray input, jlongArray output) {
@@ -82,9 +82,19 @@ extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_example_ArrayChecks_nativeVe
         const auto good = store->inspect(std::vector<float>{1.5f, -2.0f, 1.5f});
         const auto bad = store->inspect(std::nullopt);
         const std::vector<double> inputs{0.5, -8.0, 0.5};
+        const std::vector<std::string> names{std::string{"a\0b", 3}, "", std::string{"a\0b", 3}};
+        const std::vector<std::vector<std::uint8_t>> blobs{{0, 255}, {}, {0, 255}};
+        auto submitted = arrays::Series{};
+        submitted.names = names;
+        submitted.blobs = blobs;
+        const auto transferred = store->transfer("x", submitted).get();
+        const auto rejected = store->transfer("x", std::nullopt).get();
+        const std::vector<std::vector<std::uint8_t>> expected_error{{0, 255}, {}};
         const bool matches = echoed.switches == std::vector<bool>{true, false, true} && echoed.exact == std::vector<std::uint64_t>{UINT64_MAX, UINT64_C(9007199254740993)} && !echoed.floats &&
                              good.isSuccess() && good.value() == std::vector<float>{1.5f, -2.0f, 1.5f} && !bad.isSuccess() && bad.error() == std::vector<bool>{true, false, true} &&
-                             store->measure("x", inputs).get() == inputs;
+                             store->measure("x", inputs).get() == inputs && store->texts(names) == names &&
+                             transferred.isSuccess() && transferred.value().names == names && transferred.value().blobs == blobs &&
+                             !rejected.isSuccess() && rejected.error() == expected_error;
         return matches ? JNI_TRUE : JNI_FALSE;
     } catch (...) {
         return JNI_FALSE;

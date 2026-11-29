@@ -26,6 +26,14 @@ jobs:
         with:
           distribution: corretto
           java-version: "17.0.21.1.2"
+          cache: gradle
+          cache-jdk: false
+          cache-path: ~/.gradle/caches/modules-2
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-dependency-path: |
+            examples/android/*.gradle.kts
+            examples/android/gradle.lockfile
+            examples/android/gradle/wrapper/gradle-wrapper.properties
       - name: Generate bindings and assemble Android APKs
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.16248370' 'cmake;4.1.2'

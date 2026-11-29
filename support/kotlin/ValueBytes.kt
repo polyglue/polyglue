@@ -4,10 +4,10 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.CharacterCodingException
 
-private const val MaxValueBytes = 64 * 1024 * 1024
+internal const val MaxValueBytes = 64 * 1024 * 1024
 
-internal fun encodeText(value: String, invalid: Int): ByteArray {
-    checkTextSize(value, invalid)
+internal fun encodeText(value: String, invalid: Int, limit: Int = MaxValueBytes): ByteArray {
+    checkTextSize(value, invalid, limit)
 
     try {
         return value.encodeToByteArray(throwOnInvalidSequence = true)
@@ -16,7 +16,7 @@ internal fun encodeText(value: String, invalid: Int): ByteArray {
     }
 }
 
-private fun checkTextSize(value: String, invalid: Int) {
+private fun checkTextSize(value: String, invalid: Int, limit: Int) {
     var offset = 0
     var byteCount = 0
 
@@ -33,15 +33,20 @@ private fun checkTextSize(value: String, invalid: Int) {
             else -> 3
         }
 
-        if (byteCount > MaxValueBytes) {
+        if (byteCount > limit) {
             throw PolyGlueRuntimeError(10)
         }
     }
 }
 
 internal fun decodeText(value: ByteArray?): String {
+    val bytes = decodeBytes(value)
+    return decodeTextRange(bytes, 0, bytes.size)
+}
+
+internal fun decodeTextRange(value: ByteArray, start: Int, end: Int): String {
     try {
-        return decodeBytes(value).decodeToString(throwOnInvalidSequence = true)
+        return value.decodeToString(start, end, throwOnInvalidSequence = true)
     } catch (_: CharacterCodingException) {
         throw PolyGlueRuntimeError(2)
     }

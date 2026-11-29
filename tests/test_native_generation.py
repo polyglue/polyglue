@@ -426,10 +426,11 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     assert "let status = try PolyGlueValue.withView(_pgArg1)" in swift
     assert "try _pgWithNative(_pgArg2)" in swift
 
-    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+, Dart, Swift or WebAssembly target"):
-        compiler.generate("kotlin", tmp_path / "kotlin")
+    unsupported = Compiler.from_file(project(tmp_path / "list-input", "module demo; interface Probe { texts(input: list<string>): list<string>; }"))
+    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+, Dart, Kotlin, Swift or WebAssembly target"):
+        unsupported.generate("objc", tmp_path / "objc")
 
-    assert not (tmp_path / "kotlin").exists()
+    assert not (tmp_path / "objc").exists()
 
 
 def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_path):
@@ -440,11 +441,11 @@ def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_pat
 
     assert "#include <polyglue/list-value.hpp>" in (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match=r"Scalar lists currently require the C, C\+\+, Dart, Kotlin, Swift or WebAssembly target"):
+    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+, Dart, Kotlin, Swift or WebAssembly target"):
         compiler.validate("objc")
 
 
-def test_kotlin_scalar_lists_use_collection_types_and_jni_array_transport(tmp_path):
+def test_kotlin_lists_use_collection_types_and_jni_byte_transport(tmp_path):
     fixture = Path(__file__).resolve().parents[1] / "examples/native-arrays/kotlin.yaml"
     compiler = Compiler.from_file(fixture)
     compiler.generate("cpp", tmp_path / "cpp")
@@ -456,14 +457,19 @@ def test_kotlin_scalar_lists_use_collection_types_and_jni_array_transport(tmp_pa
     model = (package / "Series.kt").read_text(encoding="utf-8")
     assert "`exact`: kotlin.collections.List<kotlin.ULong> = kotlin.collections.listOf(18446744073709551615uL" in model
     assert "`floats`?.let { java.util.Collections.unmodifiableList(java.util.ArrayList(it)) }" in model
+    assert "kotlin.collections.listOf(" in model
+    assert "?.let { polyglue.support.copyListValues(it) }" in model
     api = (package / "ListStore.kt").read_text(encoding="utf-8")
     assert "`readings`: kotlin.collections.List<kotlin.Double>" in api
+    assert "`input`: kotlin.collections.List<kotlin.String>" in api
     codecs = (package / "_pg-arrays.kt").read_text(encoding="utf-8")
     assert "buffer.putLong(item.toLong())" in codecs
     assert "buffer.getLong().toULong()" in codecs
     bridge = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
     assert "readScalarArray<uint64_t>(offset + 1, PG_LIST_U64" in bridge
     assert "writeScalarArray<double>(0, PG_LIST_F64" in bridge
+    assert "references.readList(offset + 1, PG_LIST_BYTES" in bridge
+    assert "output_values.writeList(0, PG_LIST_UTF8" in bridge
 
 
 def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):

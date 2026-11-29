@@ -90,14 +90,14 @@ def kotlin_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
         return "null"
 
     if isinstance(field.default, CollectionValue):
-        element = native_type.array_element
+        element = native_type.array_element or native_type.list_element
         assert element is not None
-        name = KOTLIN_ARRAY_ELEMENTS[element.identity[0]]
         values = ", ".join(kotlin_default(replace(field, type=element, default=value), members) for value in payload)
 
         if native_type.identity[0] == "list":
             return f"kotlin.collections.listOf({values})"
 
+        name = KOTLIN_ARRAY_ELEMENTS[element.identity[0]]
         return f"kotlin.{name[0].lower() + name[1:]}ArrayOf({values})"
 
     if isinstance(payload, bytes):

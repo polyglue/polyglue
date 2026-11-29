@@ -11,10 +11,14 @@ record Series {
     signed32: list<int32> = [-2147483648, 2147483647];
     unsigned32: list<uint32> = [0, 4294967295];
     signed64: list<int64> = [-9223372036854775808, 9223372036854775807];
+    names: list<string> = ["first", "", "first"];
+    blobs: optional<list<bytes>>;
 }
 
 interface ListStore {
     echo(input: Series): Series;
     inspect(input: optional<list<float32>>): Result<list<float32>, list<bool>>;
     async measure(label: string, readings: list<float64>): list<float64>;
+    texts(input: list<string>): list<string>;
+    async transfer(label: string, input: optional<Series>): Result<Series, list<bytes>>;
 }

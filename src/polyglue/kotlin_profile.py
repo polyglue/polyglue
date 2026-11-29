@@ -105,10 +105,12 @@ class KotlinProfile:
         if native_type.boolean:
             return "kotlin.Boolean"
 
-        if native_type.array_element is not None:
-            if native_type.identity[0] == "list":
-                return f"kotlin.collections.List<{KotlinProfile.type(native_type.array_element)}>"
+        if native_type.identity[0] == "list":
+            element = native_type.array_element or native_type.list_element
+            assert element is not None
+            return f"kotlin.collections.List<{KotlinProfile.type(element)}>"
 
+        if native_type.array_element is not None:
             return f"kotlin.{KOTLIN_ARRAY_ELEMENTS[native_type.identity[1]]}Array"
 
         if native_type.value_kind:
@@ -136,6 +138,10 @@ class KotlinProfile:
 
         if native_type.array_element is not None:
             return f"_pgRead_{native_type.c_name}({references}?.get({offset}))"
+
+        if native_type.list_element is not None:
+            reader = "decodeTextList" if native_type.value_kind == "PG_LIST_UTF8" else "decodeByteList"
+            return f"polyglue.support.{reader}({references}?.get({offset}))"
 
         if native_type.value_kind:
             decoder = "decodeText" if native_type.value_kind == "PG_VALUE_UTF8" else "decodeBytes"
@@ -179,6 +185,10 @@ class KotlinProfile:
                 return f"{references}[{offset}] = _pgWrite_{native_type.c_name}({value}, {failure})"
 
             return f"{references}[{offset}] = _pgWrite_{native_type.c_name}({value})"
+
+        if native_type.list_element is not None:
+            writer = "encodeTextList" if native_type.value_kind == "PG_LIST_UTF8" else "encodeByteList"
+            return f"{references}[{offset}] = polyglue.support.{writer}({value}, {failure})"
 
         if native_type.value_kind:
             encoded = f"polyglue.support.encodeText({value}, {failure})" if native_type.value_kind == "PG_VALUE_UTF8" else value

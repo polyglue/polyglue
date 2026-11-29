@@ -8,7 +8,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <polyglue/list-views.hpp>
 #include <utility>
+#include <vector>
 
 namespace polyglue::jni {
 
@@ -22,6 +24,7 @@ class ByteArrays {
         friend class ByteArrays;
         std::unique_ptr<void, decltype(&std::free)> storage_{nullptr, std::free};
         std::uint64_t size_ = 0;
+        std::vector<pg_bytes_view> elements_;
     };
 
     ByteArrays(JNIEnv* env, jobjectArray array) noexcept : env_(env), array_(array) {}
@@ -82,51 +85,68 @@ class ByteArrays {
         return validated == PG_INVALID_ARGUMENT ? invalid : validated;
     }
 
-    pg_status write(jsize index, pg_bytes_view value) noexcept {
-        const auto reserved = reserve(value.size);
+    pg_status readList(jsize index, pg_list_kind kind, Snapshot& snapshot, pg_status invalid, pg_list_view& output) noexcept {
+        const auto status = read(index, snapshot, invalid);
 
-        if (reserved != PG_OK) {
-            return reserved;
+        if (status != PG_OK) {
+            return status;
         }
 
-        const auto count = static_cast<jsize>(value.size);
-        const auto array = env_->NewByteArray(count);
+        const auto unpacked = ListViews::unpack(snapshot.view(), kind, transferred_, snapshot.elements_);
 
-        if (array == nullptr) {
-            env_->ExceptionClear();
-            return PG_RESOURCE_EXHAUSTED;
+        if (unpacked != PG_OK) {
+            return unpacked == PG_INVALID_ARGUMENT ? invalid : unpacked;
         }
 
-        if (count != 0) {
-            env_->SetByteArrayRegion(array, 0, count, reinterpret_cast<const jbyte*>(value.data));
-        }
-
-        if (!env_->ExceptionCheck()) {
-            env_->SetObjectArrayElement(array_, index, array);
-        }
-
-        env_->DeleteLocalRef(array);
-
-        if (env_->ExceptionCheck()) {
-            env_->ExceptionClear();
-            return PG_RESOURCE_EXHAUSTED;
-        }
-
+        output = {snapshot.elements_.data(), snapshot.elements_.size()};
         return PG_OK;
     }
 
-    pg_status write(jsize index, pg_value_kind kind, pg_token owner) noexcept {
-        struct ReadTarget {
-            ByteArrays& target;
-            jsize index;
+    pg_status write(jsize index, pg_bytes_view value) noexcept {
+        const auto reserved = reserve(value.size);
+        return reserved == PG_OK ? write_array(index, value) : reserved;
+    }
+
+    pg_status writeList(jsize index, pg_list_kind kind, pg_list_view value) noexcept {
+        struct Target {
+            ByteArrays& arrays;
+            Snapshot snapshot;
         };
 
-        ReadTarget target{*this, index};
-        const auto copy = [](void* cookie, pg_bytes_view value) noexcept -> pg_status {
-            const auto& output = *static_cast<const ReadTarget*>(cookie);
-            return output.target.write(output.index, value);
+        Target target{*this, {}};
+        const auto allocate = [](void* cookie, std::uint64_t size, std::uint8_t** output) noexcept -> pg_status {
+            auto& [arrays, snapshot] = *static_cast<Target*>(cookie);
+            const auto reserved = arrays.reserve(size);
+
+            if (reserved != PG_OK || size > PG_DEFAULT_MAX_CONVERSION_BYTES - arrays.transferred_) {
+                return PG_RESOURCE_EXHAUSTED;
+            }
+
+            snapshot.storage_.reset(std::malloc(static_cast<std::size_t>(size)));
+
+            if (!snapshot.storage_) {
+                return PG_RESOURCE_EXHAUSTED;
+            }
+
+            snapshot.size_ = size;
+            *output = static_cast<std::uint8_t*>(snapshot.storage_.get());
+            return PG_OK;
         };
-        return pg_value_read(owner, kind, copy, &target);
+        const auto status = pg_list_pack(kind, value, allocate, &target);
+
+        if (status != PG_OK) {
+            return status == PG_INVALID_ARGUMENT ? PG_INVALID_DESCRIPTOR : status;
+        }
+
+        return write_array(index, target.snapshot.view());
+    }
+
+    pg_status writeList(jsize index, pg_list_kind kind, pg_token owner) noexcept {
+        return write_value(index, kind, owner, pg_list_read_packed);
+    }
+
+    pg_status write(jsize index, pg_value_kind kind, pg_token owner) noexcept {
+        return write_value(index, kind, owner, pg_value_read);
     }
 
     template <typename Element>
@@ -156,6 +176,47 @@ class ByteArrays {
     }
 
    private:
+    pg_status write_array(jsize index, pg_bytes_view value) noexcept {
+        const auto count = static_cast<jsize>(value.size);
+        const auto array = env_->NewByteArray(count);
+
+        if (array == nullptr) {
+            env_->ExceptionClear();
+            return PG_RESOURCE_EXHAUSTED;
+        }
+
+        if (count != 0) {
+            env_->SetByteArrayRegion(array, 0, count, reinterpret_cast<const jbyte*>(value.data));
+        }
+
+        if (!env_->ExceptionCheck()) {
+            env_->SetObjectArrayElement(array_, index, array);
+        }
+
+        env_->DeleteLocalRef(array);
+
+        if (env_->ExceptionCheck()) {
+            env_->ExceptionClear();
+            return PG_RESOURCE_EXHAUSTED;
+        }
+
+        return PG_OK;
+    }
+
+    pg_status write_value(jsize index, pg_value_kind kind, pg_token owner, decltype(&pg_value_read) read) noexcept {
+        struct ReadTarget {
+            ByteArrays& target;
+            jsize index;
+        };
+
+        ReadTarget target{*this, index};
+        const auto copy = [](void* cookie, pg_bytes_view value) noexcept -> pg_status {
+            const auto& output = *static_cast<const ReadTarget*>(cookie);
+            return output.target.write(output.index, value);
+        };
+        return read(owner, kind, copy, &target);
+    }
+
     pg_status reserve(std::uint64_t size) noexcept {
         if (size > PG_DEFAULT_MAX_VALUE_BYTES || size > PG_DEFAULT_MAX_CONVERSION_BYTES - transferred_) {
             return PG_RESOURCE_EXHAUSTED;

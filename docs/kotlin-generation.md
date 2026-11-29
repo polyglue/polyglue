@@ -1,6 +1,6 @@
 # Generate Kotlin bindings for Android
 
-The Kotlin backend emits immutable record models, typed interfaces and a JNI adapter for boolean, integer, floating-point, enum, flags, text, bytes, scalar array and record contracts. It shares the C ABI and native ownership runtime used by [C and C++](native-generation.md).
+The Kotlin backend emits immutable record models, typed interfaces and a JNI adapter for boolean, integer, floating-point, enum, flags, text, bytes, primitive list, scalar array and record contracts. It shares the C ABI and native ownership runtime used by [C and C++](native-generation.md).
 
 Set `targets.kotlin.package` in `module.yaml` to choose the public package. When omitted, the generator uses `polyglue.generated` followed by the normalized IDL module name. The public package controls Kotlin imports, the generated directory and the JNI names. The IDL module and native contract keep their identities. The shared [enum and flags manifest](../examples/nominal/module.yaml) uses the explicit package `polyglue.example.modes_bindings`.
 
@@ -24,8 +24,8 @@ uv run --locked polyglue generate --target kotlin --config examples/native-resul
 uv run --locked polyglue generate --target cpp --config examples/native-result/module.yaml --output "$work/result-cpp"
 uv run --locked polyglue generate --target kotlin --config examples/native-optional/record-defaults.yaml --output "$work/optional-kotlin"
 uv run --locked polyglue generate --target cpp --config examples/native-optional/record-defaults.yaml --output "$work/optional-cpp"
-uv run --locked polyglue generate --target kotlin --config examples/native-arrays/module.yaml --output "$work/array-kotlin"
-uv run --locked polyglue generate --target cpp --config examples/native-arrays/module.yaml --output "$work/array-cpp"
+uv run --locked polyglue generate --target kotlin --config examples/native-arrays/kotlin.yaml --output "$work/array-kotlin"
+uv run --locked polyglue generate --target cpp --config examples/native-arrays/kotlin.yaml --output "$work/array-cpp"
 examples/android/gradlew --project-dir examples/android -PpolyglueKotlinBundle="$work/kotlin" -PpolyglueCppBundle="$work/cpp" -PpolyglueNominalKotlinBundle="$work/nominal-kotlin" -PpolyglueNominalCppBundle="$work/nominal-cpp" -PpolyglueValuesKotlinBundle="$work/values-kotlin" -PpolyglueValuesCppBundle="$work/values-cpp" -PpolyglueAudioKotlinBundle="$work/audio-kotlin" -PpolyglueAudioCppBundle="$work/audio-cpp" -PpolyglueAsyncKotlinBundle="$work/async-kotlin" -PpolyglueAsyncCppBundle="$work/async-cpp" -PpolyglueResultKotlinBundle="$work/result-kotlin" -PpolyglueResultCppBundle="$work/result-cpp" -PpolyglueOptionalKotlinBundle="$work/optional-kotlin" -PpolyglueOptionalCppBundle="$work/optional-cpp" -PpolyglueArrayKotlinBundle="$work/array-kotlin" -PpolyglueArrayCppBundle="$work/array-cpp" -PpolyglueAbi=arm64-v8a assembleDebug assembleDebugAndroidTest
 adb -s "$ANDROID_SERIAL" shell setprop debug.checkjni 1
 adb -s "$ANDROID_SERIAL" install -r examples/android/build/outputs/apk/debug/polyglue-calculator-debug.apk
@@ -126,3 +126,15 @@ val measured = store.measure("x", listOf(-0.0, 1.5, -0.0))
 ```
 
 Lists preserve order, duplicates and exact 64-bit integer values. Records and results keep read-only snapshots. An optional list distinguishes `null` from an empty list. The bindings support lists in synchronous and suspend calls with providers on either side of JNI. [IDL](../examples/native-arrays/kotlin-lists.idl) · [Android fixture](../examples/android/src/androidTest/kotlin/polyglue/example/ArrayChecks.kt)
+
+## Lists of text and bytes
+
+`list<string>` maps to `List<String>` and `list<bytes>` maps to `List<ByteArray>`.
+
+```kotlin
+val names = store.texts(listOf("first", "", "first"))
+val record = Series(names = names, blobs = listOf(byteArrayOf(0, -1), byteArrayOf()))
+val outcome = store.transfer("x", record)
+```
+
+Calls preserve Unicode, embedded NUL, duplicates and empty elements. Records and business results copy byte arrays at construction and on access. Invalid text and oversized lists report a runtime error. [IDL](../examples/native-arrays/kotlin-lists.idl) · [Android fixture](../examples/android/src/androidTest/kotlin/polyglue/example/ArrayChecks.kt)

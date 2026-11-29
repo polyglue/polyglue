@@ -19,36 +19,45 @@ class ListViews {
             return PG_INVALID_ARGUMENT;
         }
 
-        struct Target {
-            ListViews& lists;
-            pg_list_view& output;
-        };
+        std::vector<pg_bytes_view> elements;
+        const auto status = unpack(values_->view(index), kind, size_, elements);
 
-        Target target{*this, output};
-        const auto reader = [](void* cookie, const pg_list_access* list) noexcept -> pg_status {
-            auto& target = *static_cast<Target*>(cookie);
-            return target.lists.snapshot(list, target.output);
-        };
-        return pg_list_unpack(kind, values_->view(index), reader, &target);
-    }
-
-   private:
-    pg_status snapshot(const pg_list_access* list, pg_list_view& output) noexcept {
-        const auto count = pg_list_count(list);
-
-        if (count == 0) {
+        if (status != PG_OK || elements.empty()) {
             output = {};
-            return PG_OK;
-        }
-
-        const auto bytes = count * sizeof(pg_bytes_view);
-
-        if (bytes > PG_DEFAULT_MAX_CONVERSION_BYTES - size_) {
-            return PG_RESOURCE_EXHAUSTED;
+            return status;
         }
 
         try {
-            std::vector<pg_bytes_view> elements(static_cast<std::size_t>(count));
+            snapshots_.push_back(std::move(elements));
+            const auto& snapshot = snapshots_.back();
+            output = {snapshot.data(), snapshot.size()};
+            return PG_OK;
+        } catch (const std::bad_alloc&) {
+            return PG_RESOURCE_EXHAUSTED;
+        }
+    }
+
+    static pg_status unpack(pg_bytes_view packed, pg_list_kind kind, std::uint64_t& used, std::vector<pg_bytes_view>& elements) noexcept {
+        struct Target {
+            std::uint64_t& used;
+            std::vector<pg_bytes_view>& elements;
+        };
+
+        Target target{used, elements};
+        const auto reader = [](void* cookie, const pg_list_access* list) noexcept -> pg_status {
+            auto& [used, elements] = *static_cast<Target*>(cookie);
+            const auto count = pg_list_count(list);
+            const auto bytes = count * sizeof(pg_bytes_view);
+
+            if (used > PG_DEFAULT_MAX_CONVERSION_BYTES || bytes > PG_DEFAULT_MAX_CONVERSION_BYTES - used) {
+                return PG_RESOURCE_EXHAUSTED;
+            }
+
+            try {
+                elements.resize(static_cast<std::size_t>(count));
+            } catch (const std::bad_alloc&) {
+                return PG_RESOURCE_EXHAUSTED;
+            }
 
             for (std::uint64_t index = 0; index < count; ++index) {
                 const auto status = pg_list_get(list, index, &elements[index]);
@@ -58,15 +67,13 @@ class ListViews {
                 }
             }
 
-            snapshots_.push_back(std::move(elements));
-            size_ += bytes;
-            output = {snapshots_.back().data(), count};
+            used += bytes;
             return PG_OK;
-        } catch (const std::bad_alloc&) {
-            return PG_RESOURCE_EXHAUSTED;
-        }
+        };
+        return pg_list_unpack(kind, packed, reader, &target);
     }
 
+   private:
     const ByteValues* values_;
     std::uint64_t size_;
     std::vector<std::vector<pg_bytes_view>> snapshots_;

@@ -1,7 +1,5 @@
 package polyglue.support
 
-import java.util.Collections
-
 public sealed class PolyGlueResult<out Value, out Error> {
     public class Success<out Value>(value: Value) : PolyGlueResult<Value, Nothing>() {
         private val payload = snapshot(value)
@@ -23,12 +21,20 @@ public sealed class PolyGlueResult<out Value, out Error> {
         @Suppress("UNCHECKED_CAST")
         fun <T> snapshot(value: T): T = when (value) {
             is ByteArray -> value.copyOf() as T
-            is List<*> -> Collections.unmodifiableList(ArrayList(value)) as T
+            is List<*> -> copyListValues(value) as T
             else -> value
         }
 
-        fun equalPayload(first: Any?, second: Any?): Boolean = if (first is ByteArray && second is ByteArray) first.contentEquals(second) else first == second
+        fun equalPayload(first: Any?, second: Any?): Boolean = when {
+            first is ByteArray && second is ByteArray -> first.contentEquals(second)
+            first is List<*> && second is List<*> -> sameListValues(first, second)
+            else -> first == second
+        }
 
-        fun payloadHash(value: Any?): Int = if (value is ByteArray) value.contentHashCode() else value.hashCode()
+        fun payloadHash(value: Any?): Int = when (value) {
+            is ByteArray -> value.contentHashCode()
+            is List<*> -> listValuesHash(value)
+            else -> value.hashCode()
+        }
     }
 }

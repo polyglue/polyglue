@@ -14,4 +14,11 @@ internal class KotlinListStore : ListStore {
         check(label == "x")
         return readings
     }
+
+    override fun texts(input: List<String>): List<String> = input
+
+    override suspend fun transfer(label: String, input: Series?): PolyGlueResult<Series, List<ByteArray>> {
+        check(label == "x")
+        return if (input == null) PolyGlueResult.Failure(listOf(byteArrayOf(0, -1), byteArrayOf())) else PolyGlueResult.Success(input)
+    }
 }

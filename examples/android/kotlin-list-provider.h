@@ -24,6 +24,18 @@ class KotlinListProvider final : public arrays::ListStore::Provider {
 
         completion.complete(readings);
     }
+
+    std::vector<std::string> texts(std::vector<std::string> input) override { return input; }
+
+    void transfer(std::string label, std::optional<arrays::Series> input, polyglue::Completion<polyglue::Result<arrays::Series, std::vector<std::vector<std::uint8_t>>>> completion) override {
+        using Outcome = polyglue::Result<arrays::Series, std::vector<std::vector<std::uint8_t>>>;
+        if (label != "x") {
+            completion.fail(PG_INVALID_ARGUMENT);
+            return;
+        }
+
+        completion.complete(input ? Outcome::success(*input) : Outcome::failure({{0, 255}, {}}));
+    }
 };
 
 #endif

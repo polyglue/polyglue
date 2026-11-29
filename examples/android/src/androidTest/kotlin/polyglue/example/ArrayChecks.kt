@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import polyglue.generated.arrays.ListStore
 import polyglue.generated.arrays.ListStoreBinding
 import polyglue.generated.arrays.Packet
 import polyglue.generated.arrays.Series
@@ -13,6 +14,7 @@ import polyglue.generated.arrays.StoreBinding
 import polyglue.support.PolyGlueContext
 import polyglue.support.PolyGlueProvider
 import polyglue.support.PolyGlueResult
+import polyglue.support.PolyGlueRuntimeError
 
 internal object ArrayChecks {
     fun verify(control: LongArray, context: PolyGlueContext) = runBlocking {
@@ -79,7 +81,12 @@ internal object ArrayChecks {
 
         try {
             val truncated = arrayOf(null, byteArrayOf(1, 2, 3))
-            check(nativePackedList(nativeOwner, longArrayOf(1, 0), truncated, LongArray(2), arrayOfNulls(2)) == 1)
+            check(nativePackedList(nativeOwner, 1, longArrayOf(1, 0), truncated, LongArray(2), arrayOfNulls(2)) == 1)
+            val malformed = java.nio.ByteBuffer.allocate(17).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            malformed.putLong(1).putLong(2).put(-1)
+            check(nativePackedList(nativeOwner, 3, LongArray(1), arrayOf(malformed.array()), LongArray(1), arrayOfNulls(1)) == 1)
+            malformed.putLong(8, 1)
+            check(nativePackedList(nativeOwner, 3, LongArray(1), arrayOf(malformed.array()), LongArray(1), arrayOfNulls(1)) == 1)
 
             PolyGlueProvider.retainingNative(nativeOwner).use { owner ->
                 ListStoreBinding.connect(owner, context) { store ->
@@ -111,6 +118,7 @@ internal object ArrayChecks {
                     check(snapshot == PolyGlueResult.Success(listOf(1.5f, 1.5f)))
                     val readings = listOf(-0.0, Double.MIN_VALUE, Double.NEGATIVE_INFINITY, Double.NaN, -0.0)
                     check(store.measure("x", readings) == readings)
+                    verifyValueLists(store)
                 }
             }
         } finally {
@@ -128,11 +136,42 @@ internal object ArrayChecks {
         }
     }
 
+    private suspend fun verifyValueLists(store: ListStore) {
+        val text = "\uFEFFe\u0301\u0000💡"
+        val requested = listOf(text, "", text)
+        check(store.texts(requested) == requested && store.texts(emptyList()).isEmpty())
+        check(store.echo(Series()).names == listOf("first", "", "first"))
+        val invalid = runCatching { store.texts(listOf("\uD800")) }.exceptionOrNull()
+        check(invalid is PolyGlueRuntimeError && invalid.status == 1)
+        val oversized = java.util.Collections.nCopies(4_194_305, "")
+        val tooLarge = runCatching { store.texts(oversized) }.exceptionOrNull()
+        check(tooLarge is PolyGlueRuntimeError && tooLarge.status == 10)
+
+        val leaf = byteArrayOf(0, -1)
+        val source = mutableListOf(leaf, byteArrayOf(), leaf)
+        val record = Series(names = requested, blobs = source)
+        leaf.fill(7)
+        source.clear()
+        val echoed = store.echo(record)
+        val copied = checkNotNull(echoed.blobs)
+        copied.first().fill(9)
+        check(echoed == record && echoed.hashCode() == record.hashCode())
+        check(copied.last().contentEquals(byteArrayOf(0, -1)))
+        check(echoed.blobs?.first()?.contentEquals(byteArrayOf(0, -1)) == true)
+        check(store.echo(Series(blobs = emptyList())).blobs?.isEmpty() == true)
+        check(store.echo(Series()).blobs == null)
+        check(store.transfer("x", record) == PolyGlueResult.Success(record))
+        val failure = store.transfer("x", null)
+        check(failure is PolyGlueResult.Failure)
+        failure.error.first().fill(8)
+        check(failure == PolyGlueResult.Failure(listOf(byteArrayOf(0, -1), byteArrayOf())))
+    }
+
     private external fun nativeBind(context: LongArray, output: LongArray): Int
     private external fun nativeRelease(owner: LongArray): Int
     private external fun nativeVerify(context: LongArray, owner: LongArray): Boolean
     private external fun nativePacked(owner: LongArray, operation: Int, input: LongArray, inputBytes: Array<ByteArray?>, output: LongArray, outputBytes: Array<ByteArray?>): Int
     private external fun nativeBindLists(context: LongArray, output: LongArray): Int
     private external fun nativeVerifyLists(context: LongArray, owner: LongArray): Boolean
-    private external fun nativePackedList(owner: LongArray, input: LongArray, inputBytes: Array<ByteArray?>, output: LongArray, outputBytes: Array<ByteArray?>): Int
+    private external fun nativePackedList(owner: LongArray, operation: Int, input: LongArray, inputBytes: Array<ByteArray?>, output: LongArray, outputBytes: Array<ByteArray?>): Int
 }
