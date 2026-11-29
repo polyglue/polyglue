@@ -20,6 +20,8 @@ The output bundle includes the native [support sources](native-support.md) from 
 
 The C ABI represents IDL `bool` as a `uint8_t` with value `0` or `1`. Generated calls reject other byte values before provider entry, including inside nested records. Invalid bytes in provider results fail the invocation. The C++ facade uses native `bool`. An IDL `uint8` still accepts its full byte range.
 
+The native targets also support closed enums and flags in synchronous and async calls. C represents each enum as an `int32_t` typedef and each flags value as a `uint32_t` typedef, with named constants for the declared members. The C++ facade uses a scoped enum and a typed flags class. The flags class supports bitwise operations, exposes the mask through `bits()` and checks raw masks in `fromBits()`. Zero denotes an empty mask. Generated calls reject unknown enum values and flag bits, including inside nested records. Enum and flag member assignments participate in ABI contract validation.
+
 Choose a dedicated output directory under an existing parent. PolyGlue replaces a bundle only when its manifest identifies the same module and target and its contents are owned. Identical runs preserve existing files. Review edited artifacts before passing `--overwrite-owned`. Use a separate directory when selecting a different target.
 
 ## C async operations

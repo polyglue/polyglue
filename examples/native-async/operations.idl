@@ -26,3 +26,28 @@ interface Toggle {
     async apply(enabled: bool): bool;
     async widen(value: float32): float64;
 }
+
+enum Mode {
+    Default = -2147483648,
+    Current = 7,
+}
+
+flags Access {
+    Read = 1,
+    Remote = 2147483648,
+    Combined = 2147483649,
+}
+
+record ModeChoice {
+    mode: Mode;
+    access: Access;
+}
+
+record Selection {
+    choice: ModeChoice;
+}
+
+interface ModeSelector {
+    choose(count: int16, selection: Selection): Selection;
+    async update(mode: Mode, access: Access): Access;
+}

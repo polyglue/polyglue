@@ -1,0 +1,22 @@
+{% for definition in plan.enums %}
+typedef {{ "uint32_t" if definition.flags else "int32_t" }} {{ definition.type.c_name }};
+{% for member in definition.members %}
+#define {{ member.c_name }} (({{ definition.type.c_name }}){{ member.value }}LL)
+{% endfor %}
+
+static inline int polyglue_private_valid_{{ definition.type.c_name }}({{ definition.type.c_name }} value) {
+{% if definition.flags %}
+    return (value & ~UINT32_C({{ definition.known_mask }})) == 0;
+{% else %}
+    switch (value) {
+{% for member in definition.members %}
+        case {{ member.c_name }}:
+{% endfor %}
+            return 1;
+        default:
+            return 0;
+    }
+{% endif %}
+}
+
+{% endfor %}

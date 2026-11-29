@@ -8,7 +8,8 @@ class NativeType:
     cpp_name: str
     boolean: bool = False
     float_width: int = 0
+    nominal: str = ""
 
     @property
     def record(self) -> bool:
-        return len(self.identity) > 1
+        return len(self.identity) > 1 and not self.nominal

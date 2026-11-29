@@ -1,7 +1,7 @@
 extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* cookie, pg_token completion, pg_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
     auto& provider = *static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie);
     const auto submit = [](pg_token ticket, const {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
-        return {{ operation.async_prefix }}_complete(ticket{% if operation.result.record %}, to_native(*value){% elif operation.result.c_name != "void" %}, *value{% endif %});
+        return {{ operation.async_prefix }}_complete(ticket{% if operation.result.c_name != "void" %}, {{ to_c(operation.result, "*value") }}{% endif %});
     };
 
     try {

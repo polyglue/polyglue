@@ -1,9 +1,10 @@
-{% macro qualified(type) -%}{% if type.record %}::{{ plan.namespace }}::{% endif %}{{ type.cpp_name }}{%- endmacro %}
+{% macro qualified(type) -%}{% if type.record or type.nominal %}::{{ plan.namespace }}::{% endif %}{{ type.cpp_name }}{%- endmacro %}
 {% macro result_type(operation) -%}{% if operation.async_contract %}::polyglue::Future<{{ qualified(operation.result) }}>{% else %}{{ qualified(operation.result) }}{% endif %}{%- endmacro %}
 {% macro provider_role(interface) -%}{% if interface.cpp_name == "Provider" %}Implementation{% else %}Provider{% endif %}{%- endmacro %}
 {% macro implementation(interface) -%}{{ interface.cpp_name }}{% if interface.has_async %}::{{ provider_role(interface) }}{% endif %}{%- endmacro %}
 {% macro parameters(operation) -%}{% for arg in operation.arguments %}{{ qualified(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
-{% macro from_c(type, value) -%}{% if type.record %}from_native({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro from_c(type, value) -%}{% if type.record %}from_native({{ value }}){% elif type.nominal == "flags" %}{{ qualified(type) }}::fromBits({{ value }}){% elif type.nominal %}static_cast<{{ qualified(type) }}>({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro to_c(type, value) -%}{% if type.record %}to_native({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
 #ifndef {{ plan.guard }}_HPP
 #define {{ plan.guard }}_HPP
 
@@ -21,6 +22,7 @@
 
 namespace {{ plan.namespace }} {
 
+{% include "native/enums.hpp.jinja" %}
 {% for record in plan.records %}
 struct {{ record.type.cpp_name }} {
 {% for field in record.fields %}
@@ -68,7 +70,7 @@ namespace detail {
 
 {% for record in plan.records %}
 inline {{ record.type.c_name }} to_native(const {{ qualified(record.type) }}& value) noexcept {
-    return { {% for field in record.fields %}{% if field.type.record %}to_native(value.{{ field.cpp_name }}){% else %}value.{{ field.cpp_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %} };
+    return { {% for field in record.fields %}{{ to_c(field.type, "value." ~ field.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 }
 
 inline {{ qualified(record.type) }} from_native(const {{ record.type.c_name }}& value) noexcept {
@@ -87,7 +89,7 @@ extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* coo
     try {
 {% if operation.result.c_name != "void" %}
         const auto value = provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
-        *result = {% if operation.result.record %}to_native(value){% else %}value{% endif %};
+        *result = {{ to_c(operation.result, "value") }};
 {% else %}
         provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% endif %}
@@ -135,7 +137,7 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
 {% if operation.result.c_name != "void" %}
         {{ operation.result.c_name }} pg_result{};
 {% endif %}
-        const auto pg_status_code = {{ operation.function }}(reference_.token(){% for arg in operation.arguments %}, {% if arg.type.record %}to_native(pg_arg{{ loop.index }}){% else %}pg_arg{{ loop.index }}{% endif %}{% endfor %}{% if operation.result.c_name != "void" %}, &pg_result{% endif %});
+        const auto pg_status_code = {{ operation.function }}(reference_.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "pg_arg" ~ loop.index) }}{% endfor %}{% if operation.result.c_name != "void" %}, &pg_result{% endif %});
 
         if (pg_status_code != PG_OK) {
             throw ::polyglue::RuntimeError(pg_status_code);

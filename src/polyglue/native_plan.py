@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from polyglue.native_enum import NativeEnum
 from polyglue.native_interface import NativeInterface
 from polyglue.native_record import NativeRecord
 
@@ -11,14 +12,15 @@ class NativePlan:
     guard: str
     records: tuple[NativeRecord, ...]
     interfaces: tuple[NativeInterface, ...]
+    enums: tuple[NativeEnum, ...]
 
     @property
     def has_async(self) -> bool:
         return any(interface.has_async for interface in self.interfaces)
 
     @property
-    def boolean_records(self) -> set[str]:
-        checked: set[str] = set()
+    def checked_types(self) -> set[str]:
+        checked = {enum.type.c_name for enum in self.enums}
 
         for record in self.records:
             if any(field.type.boolean or field.type.c_name in checked for field in record.fields):

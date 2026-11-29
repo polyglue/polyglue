@@ -102,7 +102,7 @@ _KEYWORDS = frozenset(
 )
 
 
-def lower_names(name: str, span: SourceSpan, *, type_name: bool = False) -> tuple[str, str]:
+def lower_names(name: str, span: SourceSpan, *, type_name: bool = False, c_prefixed: bool = False) -> tuple[str, str]:
     first = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", name)
     second = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", first)
     words = second.lower().strip("_").split("_")
@@ -111,7 +111,7 @@ def lower_names(name: str, span: SourceSpan, *, type_name: bool = False) -> tupl
     camel = pascal[:1].lower() + pascal[1:]
     cpp_name = pascal if type_name else camel
 
-    if not identifier or not identifier[0].isalpha() or identifier in _KEYWORDS or cpp_name in _KEYWORDS:
+    if not identifier or not identifier[0].isalpha() or (not c_prefixed and identifier in _KEYWORDS) or cpp_name in _KEYWORDS:
         raise SemanticError("NATIVE_NAME", f"Name cannot be emitted as a native identifier: {name}", span)
 
     return identifier, cpp_name

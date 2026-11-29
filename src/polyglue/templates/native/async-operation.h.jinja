@@ -41,7 +41,7 @@ static inline pg_status {{ operation.async_prefix }}_start(pg_token context, pg_
     }
 
 {% for arg in operation.arguments %}
-{% if arg.type.boolean or arg.type.c_name in boolean_records %}
+{% if arg.type.boolean or arg.type.c_name in checked_types %}
     if (!{{ valid_value(arg.type, "arg" ~ loop.index) }}) {
         return PG_INVALID_ARGUMENT;
     }
@@ -96,7 +96,7 @@ static inline pg_status {{ operation.async_prefix }}_fail(pg_token completion, p
 }
 
 static inline pg_status {{ operation.async_prefix }}_complete(pg_token completion{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} result{% endif %}) {
-{% if operation.result.boolean or operation.result.c_name in boolean_records %}
+{% if operation.result.boolean or operation.result.c_name in checked_types %}
     if (!{{ valid_value(operation.result, "result") }}) {
         const pg_status status = {{ operation.async_prefix }}_fail(completion, PG_INVALID_DESCRIPTOR);
         return status == PG_OK ? PG_INVALID_DESCRIPTOR : status;
@@ -151,7 +151,7 @@ static inline pg_status {{ operation.async_prefix }}_take(pg_token operation{% i
             materialized = PG_INVALID_DESCRIPTOR;
         } else {
             value = *(const {{ operation.result.c_name }} *)delivery.data;
-{% if operation.result.boolean or operation.result.c_name in boolean_records %}
+{% if operation.result.boolean or operation.result.c_name in checked_types %}
 
             if (!{{ valid_value(operation.result, "value") }}) {
                 materialized = PG_INVALID_DESCRIPTOR;

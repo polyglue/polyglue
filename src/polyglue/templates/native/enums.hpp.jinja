@@ -1,0 +1,46 @@
+{% for definition in plan.enums %}
+{% set name = definition.type.cpp_name %}
+{% if definition.flags %}
+class {{ name }} {
+   public:
+    constexpr {{ name }}() noexcept = default;
+
+{% for member in definition.members %}
+    static const {{ name }} {{ member.cpp_name }};
+{% endfor %}
+
+    static constexpr {{ name }} fromBits(uint32_t bits) {
+        if ((bits & ~UINT32_C({{ definition.known_mask }})) != 0) {
+            throw ::polyglue::RuntimeError(PG_INVALID_ARGUMENT);
+        }
+
+        return {{ name }}(bits);
+    }
+
+    constexpr uint32_t bits() const noexcept { return bits_; }
+
+    friend constexpr bool operator==({{ name }}, {{ name }}) noexcept = default;
+
+    friend constexpr {{ name }} operator|({{ name }} left, {{ name }} right) noexcept { return {{ name }}(left.bits_ | right.bits_); }
+    friend constexpr {{ name }} operator&({{ name }} left, {{ name }} right) noexcept { return {{ name }}(left.bits_ & right.bits_); }
+    friend constexpr {{ name }} operator^({{ name }} left, {{ name }} right) noexcept { return {{ name }}(left.bits_ ^ right.bits_); }
+    friend constexpr {{ name }} operator~({{ name }} value) noexcept { return {{ name }}(~value.bits_ & UINT32_C({{ definition.known_mask }})); }
+
+   private:
+    explicit constexpr {{ name }}(uint32_t bits) noexcept : bits_(bits) {}
+
+    uint32_t bits_ = 0;
+};
+
+{% for member in definition.members %}
+inline constexpr {{ name }} {{ name }}::{{ member.cpp_name }} = {{ name }}::fromBits({{ member.c_name }});
+{% endfor %}
+{% else %}
+enum class {{ name }} : int32_t {
+{% for member in definition.members %}
+    {{ member.cpp_name }} = {{ member.c_name }},
+{% endfor %}
+};
+{% endif %}
+
+{% endfor %}

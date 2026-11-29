@@ -4,7 +4,12 @@ from graphlib import TopologicalSorter
 from hashlib import sha256
 
 from polyglue.declaration import Declaration
+from polyglue.declaration_kind import DeclarationKind
+from polyglue.enum_body import EnumBody
+from polyglue.integer_literal import parse_integer_token
 from polyglue.interface_body import InterfaceBody
+from polyglue.native_enum import NativeEnum
+from polyglue.native_enum_member import NativeEnumMember
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
 from polyglue.native_names import lower_names
@@ -51,14 +56,16 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_asy
         raise SemanticError("NATIVE_EMPTY", "Select at least one declaration to generate native bindings", source_span)
 
     types = {}
+    enums = []
+    constants: set[str] = set()
     c_names: set[str] = set()
     cpp_names: set[str] = set()
 
     for identity, (declaration, _) in sorted(entries.items()):
         _check_metadata(declaration.metadata)
 
-        if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody)):
-            raise _unsupported("Expected a public record or interface", declaration.span)
+        if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody, EnumBody)):
+            raise _unsupported("Expected a public record, interface, enum or flags declaration", declaration.span)
 
         c_name, cpp_name = lower_names(declaration.name, declaration.span, type_name=True)
         _reserve(c_name, c_names, declaration.span)
@@ -66,6 +73,13 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_asy
 
         if isinstance(declaration.body, RecordBody):
             types[identity] = NativeType(identity, f"{prefix}_value_{c_name}", cpp_name)
+
+        if isinstance(declaration.body, EnumBody):
+            flags = declaration.kind == DeclarationKind.FLAGS
+            kind = "flags" if flags else "enum"
+            native_type = NativeType(identity, f"{prefix}_{kind}_{c_name}", cpp_name, nominal=kind)
+            types[identity] = native_type
+            enums.append(_lower_enum(declaration.body, native_type, flags, constants))
 
     records = {}
 
@@ -86,7 +100,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_asy
 
     graph = {identity: tuple(field.type.identity for field in record.fields if field.type.record) for identity, record in records.items()}
     ordered = tuple(records[key] for key in TopologicalSorter(graph).static_order())
-    fingerprints: dict[tuple[str, ...], str] = {}
+    fingerprints = {enum.type.identity: _fingerprint((enum.type.nominal, sorted((member.logical_name, member.value) for member in enum.members))).hex() for enum in enums}
 
     for record in ordered:
         fields = [(field.logical_name, _type_contract(field.type, fingerprints)) for field in record.fields]
@@ -103,7 +117,28 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_asy
             for operation in interface.operations:
                 _reserve(operation.function, symbols, declaration.span)
 
-    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", ordered, tuple(interfaces))
+    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", ordered, tuple(interfaces), tuple(enums))
+
+
+def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str]) -> NativeEnum:
+    minimum, maximum = (0, (1 << 32) - 1) if flags else (-(1 << 31), (1 << 31) - 1)
+    cpp_names = {native_type.cpp_name}
+    members = []
+    known_mask = 0
+
+    for member in body.members:
+        _check_metadata(member.metadata)
+        c_name, cpp_name = lower_names(member.name, member.metadata.span, type_name=True, c_prefixed=True)
+        constant = f"{native_type.c_name}_{c_name}".upper()
+        _reserve(constant, constants, member.metadata.span)
+        _reserve(cpp_name, cpp_names, member.metadata.span)
+        value = parse_integer_token(member.integer_token, minimum, maximum, member.metadata.span)
+        members.append(NativeEnumMember(member.name, constant, cpp_name, value))
+
+        if flags:
+            known_mask |= value
+
+    return NativeEnum(native_type, tuple(members), flags, known_mask)
 
 
 def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], *, allow_async: bool) -> NativeInterface:

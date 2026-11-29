@@ -1,6 +1,6 @@
     {{ result_type(operation) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} pg_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
         const auto start = [&](pg_token* operation) noexcept {
-            return {{ operation.function }}(context_, reference_.token(){% for arg in operation.arguments %}, {% if arg.type.record %}to_native(pg_arg{{ loop.index }}){% else %}pg_arg{{ loop.index }}{% endif %}{% endfor %}, operation);
+            return {{ operation.function }}(context_, reference_.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "pg_arg" ~ loop.index) }}{% endfor %}, operation);
         };
         const auto take = [](pg_token operation, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} output{% endif %}) noexcept {
 {% if operation.result.c_name == "void" %}

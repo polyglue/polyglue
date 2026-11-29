@@ -116,6 +116,40 @@ def test_floating_types_are_lowered_in_all_existing_profiles(tmp_path):
         assert "float ratio;" in header and "double precision;" in header
 
 
+def test_nominal_members_are_emitted_and_part_of_the_contract(tmp_path):
+    shapes = "flags Rights { None = 0, Read = 1, High = 2147483648, All = 2147483649 } record Input { state: State; rights: Rights; } interface Store { async save(input: Input): Rights; load(): State; }"
+    source = f"module demo; enum State {{ Default = -2147483648, Open = 32 }} {shapes}"
+    compiler = Compiler.from_file(project(tmp_path, source))
+    left = compiler.validate("c")
+    assert [enum.known_mask for enum in left.enums] == [2147483649, 0]
+
+    reordered = source.replace("Default = -2147483648, Open = 32", "Open = 32, Default = -2147483648")
+    reordered_plan = Compiler.from_file(project(tmp_path / "reordered", reordered)).validate("cpp")
+    assert left.interfaces[0].contract == reordered_plan.interfaces[0].contract
+
+    changed = source.replace("Open = 32", "Open = 33")
+    changed_plan = Compiler.from_file(project(tmp_path / "changed", changed)).validate("cpp")
+    assert left.interfaces[0].contract != changed_plan.interfaces[0].contract
+    assert left.interfaces[0].operations[0].async_contract != changed_plan.interfaces[0].operations[0].async_contract
+
+    destination = tmp_path / "generated"
+    compiler.generate("cpp", destination)
+    header = (destination / "polyglue-native.h").read_text(encoding="utf-8")
+    assert "typedef int32_t pg_demo_enum_state;" in header
+    assert "typedef uint32_t pg_demo_flags_rights;" in header
+    assert "PG_DEMO_ENUM_STATE_DEFAULT ((pg_demo_enum_state)-2147483648LL)" in header
+    cpp = (destination / "polyglue-native.hpp").read_text(encoding="utf-8")
+    assert "enum class State : int32_t" in cpp
+    assert "fromBits(uint32_t bits)" in cpp
+
+    synchronous = source.replace("async save", "save")
+    non_native = Compiler.from_file(project(tmp_path / "managed", synchronous))
+
+    for target in ("dart", "kotlin", "objc", "swift", "wasm"):
+        with pytest.raises(SemanticError, match="Enum and flags bindings"):
+            non_native.validate(target)
+
+
 def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, capsys):
     config = project(tmp_path)
     destination = tmp_path / "generated"
@@ -145,6 +179,8 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
         ("record Value { new: int32; }", "NATIVE_NAME"),
         ("record Value { _2: int32; }", "NATIVE_NAME"),
         ("record FooBar { id: int32; } record Foo_Bar { id: int32; }", "NATIVE_NAME_COLLISION"),
+        ("enum State { NotReady = 0, not_ready = 1 }", "NATIVE_NAME_COLLISION"),
+        ("flags Rights { Rights = 1 }", "NATIVE_NAME_COLLISION"),
         ("record Value { item1: int32; item_1: int32; }", "NATIVE_NAME_COLLISION"),
         ("interface Builder { bind(): int32; }", "NATIVE_NAME_COLLISION"),
         ("interface FirstFoo { bar(): int32; } interface First { fooBar(): int32; }", "NATIVE_NAME_COLLISION"),

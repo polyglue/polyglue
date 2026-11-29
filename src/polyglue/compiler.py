@@ -37,6 +37,9 @@ class Compiler:
 
         plan = lower_native(analyze_source_config(self.config), span, allow_async=target in {"c", "cpp"})
 
+        if plan.enums and target not in {"c", "cpp"}:
+            raise SemanticError("TARGET_UNSUPPORTED", f"Enum and flags bindings are not implemented for target: {target}", span)
+
         if target == "swift":
             validate_swift(plan, span)
 
