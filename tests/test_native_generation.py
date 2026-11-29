@@ -181,6 +181,7 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
     [
         ("", "NATIVE_EMPTY"),
         ("private record Hidden { id: int32; }", "NATIVE_UNSUPPORTED"),
+        ("private const Sizes: list<int32> = [1];", "NATIVE_UNSUPPORTED"),
         ("record Empty {}", "NATIVE_UNSUPPORTED"),
         ("record Generic<T> { id: T; }", "NATIVE_UNSUPPORTED"),
         ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
@@ -309,6 +310,43 @@ interface Store { load(input: Settings): Settings; }
     assert "options.mode = static_cast<PGDemoMode>(4);" in objc
     assert "options.rights = @(2147483648);" in objc
     assert "options.attachment = nil;" in objc
+
+
+def test_scalar_arrays_lower_to_the_same_c_abi_with_cpp_defaults(tmp_path):
+    source = """
+module demo;
+private const Samples: array<float32> = [-0.0, 1.5];
+record Value {
+    samples: array<float32> = Samples;
+    enabled: array<bool> = [true, false];
+    exact: optional<array<uint64>> = null;
+    empty: array<int32> = [];
+}
+interface Store {
+    read(value: Value): Result<array<int64>, optional<array<float64>>>;
+    async convert(input: array<float64>): array<uint16>;
+}
+"""
+    compiler = Compiler.from_file(project(tmp_path / "input", source))
+    compiler.generate("c", tmp_path / "c")
+    compiler.generate("cpp", tmp_path / "cpp")
+    header = (tmp_path / "cpp/polyglue-native.h").read_text(encoding="utf-8")
+    cpp = (tmp_path / "cpp/polyglue-native.hpp").read_text(encoding="utf-8")
+
+    assert header == (tmp_path / "c/polyglue-native.h").read_text(encoding="utf-8")
+    assert "typedef struct pg_demo_array_float64 {\n    const double *data;" in header
+    assert "typedef struct pg_demo_array_uint16 {\n    const uint16_t *data;" in header
+    assert "pg_array_capture(PG_SCALAR_F64" in header
+    assert "pg_array_copy(scope, PG_SCALAR_BOOL" in header
+    assert "::std::vector<float>{-0x0.0p+0f, 0x1.8000000000000p+0f}" in cpp
+    assert "::polyglue::BoolArray{true, false}" in cpp
+    assert "::std::vector<int32_t>{}" in cpp
+    assert "pg_exact = ::std::nullopt" in cpp
+    assert "::polyglue::ScalarArray::copy<double>" in cpp
+
+    unsupported = Compiler.from_file(project(tmp_path / "managed", "module demo; interface Store { fetch(): array<int8>; }"))
+    with pytest.raises(SemanticError, match="Native type is not implemented: array"):
+        unsupported.validate("swift")
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])

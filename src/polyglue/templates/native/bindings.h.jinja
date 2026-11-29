@@ -7,6 +7,9 @@
 #define {{ plan.guard }}_H
 
 #include <polyglue/abi.h>
+{% if plan.arrays %}
+#include <polyglue/array-capture.h>
+{% endif %}
 {% if plan.has_owned_values %}
 #include <polyglue/value-capture.h>
 {% endif %}
@@ -29,6 +32,23 @@ extern "C" {
 #endif
 
 {% include "native/enums.h.jinja" %}
+{% for array in plan.arrays %}
+typedef struct {{ array.c_name }} {
+    const {{ array.array_element.c_name }} *data;
+    uint64_t count;
+} {{ array.c_name }};
+
+static inline pg_array_view polyglue_private_view_{{ array.c_name }}({{ array.c_name }} value) {
+    const pg_array_view view = {value.data, value.count};
+    return view;
+}
+
+static inline {{ array.c_name }} polyglue_private_array_{{ array.c_name }}(pg_array_view view) {
+    const {{ array.c_name }} value = {(const {{ array.array_element.c_name }} *)view.data, view.count};
+    return value;
+}
+
+{% endfor %}
 {% for layout in plan.value_layouts %}
 {% if layout.optional_payload is defined %}
 {% set optional = layout %}

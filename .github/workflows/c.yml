@@ -58,3 +58,10 @@ jobs:
           cmake -S examples/native-optional -B build/optional-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-optional" -DPOLYGLUE_CPP_SAMPLE=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build build/optional-consumer --parallel
           ctest --test-dir build/optional-consumer --output-on-failure
+
+      - name: Arrays
+        run: |
+          uv run --locked polyglue generate --config examples/native-arrays/module.yaml --target c --output build/generated-arrays
+          cmake -S examples/native-arrays -B build/array-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-arrays" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/array-consumer --parallel
+          ctest --test-dir build/array-consumer --output-on-failure

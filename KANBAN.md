@@ -4213,7 +4213,7 @@ JavaScript and TypeScript on WASM32 use `string` and `Uint8Array`. The [WASM val
 
 #### Native support
 
-The [C11 fixture](tests/native/array-buffer.c) exercises scalar kind validation, length and alignment checks, typed reads, boolean encoding, exact 64-bit values, independent copies and allocation lifetime across a reentrant release. All nine native tests passed in local Release, ASan with UBSan, and TSan builds. The array fixture also passed as an Emscripten WASM32 executable in Node. It also passed against support emitted by the compiler from an isolated wheel install. IDL generation and higher-level sequence conversions remain open.
+The [C11 fixture](tests/native/array-buffer.c) exercises scalar kind validation, length and alignment checks, typed reads, boolean encoding, exact 64-bit values, independent copies and allocation lifetime across a reentrant release. All nine native tests passed in local Release, ASan with UBSan, and TSan builds. The array fixture also passed as an Emscripten WASM32 executable in Node. It also passed against support emitted by the compiler from an isolated wheel install. The [generated array fixtures](examples/native-arrays) exercise C11 and C++20 in both directions. They cover typed descriptors, exact 64-bit copies, C++ defaults, optional record fields, the two business result branches and aligned arrays captured beside text before deferred execution. The C and CXX workflows include these fixtures. Managed array generation and general list conversion remain open.
 
 #### Attachments
 

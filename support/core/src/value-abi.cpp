@@ -1,8 +1,10 @@
-#include <polyglue/array.h>
+#include <polyglue/array-capture.h>
+#include <polyglue/value-capture.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <tuple>
 #include <utility>
@@ -154,4 +156,36 @@ extern "C" pg_status PG_CALL pg_array_read(pg_token owner, pg_scalar_kind kind, 
     };
 
     return polyglue::abi::call_runtime(&polyglue::Runtime::read_value, owner, kind, read, &state);
+}
+
+extern "C" pg_status PG_CALL pg_array_measure(pg_scalar_kind kind, pg_array_view view, std::uint64_t* total) {
+    const auto status = pg_array_validate(kind, view);
+
+    if (status != PG_OK || view.count == 0) {
+        return status;
+    }
+
+    const auto [width, alignment] = scalar_layout(kind);
+    const auto reserve = view.count * width + alignment - 1;
+
+    if (*total > PG_DEFAULT_MAX_CONVERSION_BYTES || reserve > PG_DEFAULT_MAX_CONVERSION_BYTES - *total) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    *total += reserve;
+    return PG_OK;
+}
+
+extern "C" pg_array_view PG_CALL pg_array_capture(pg_scalar_kind kind, pg_array_view view, std::uint8_t** cursor) {
+    if (view.count == 0) {
+        return {};
+    }
+
+    const auto [width, alignment] = scalar_layout(kind);
+    const auto remainder = reinterpret_cast<std::uintptr_t>(*cursor) % alignment;
+    auto* const begin = *cursor + (alignment - remainder) % alignment;
+    const auto size = static_cast<std::size_t>(view.count * width);
+    std::memcpy(begin, view.data, size);
+    *cursor = begin + size;
+    return {begin, view.count};
 }

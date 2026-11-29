@@ -1,0 +1,16 @@
+module arrays;
+
+private const Defaults: array<bool> = [true, false];
+
+record Packet {
+    label: string;
+    enabled: array<bool> = Defaults;
+    samples: optional<array<float32>> = null;
+}
+
+interface Store {
+    echo(input: Packet): Packet;
+    wide(input: array<uint64>): array<uint64>;
+    inspect(input: optional<array<float32>>): Result<array<float32>, array<bool>>;
+    async measure(label: string, readings: array<float64>): array<float64>;
+}

@@ -1,6 +1,8 @@
 import json
+from dataclasses import replace
 from struct import unpack
 
+from polyglue.collection_value import CollectionValue
 from polyglue.native_field import NativeField
 from polyglue.swift_profile import swift_identifier
 
@@ -12,6 +14,12 @@ def cpp_default(field: NativeField) -> str:
 
     if payload is None:
         return "::std::nullopt"
+
+    if isinstance(field.default, CollectionValue):
+        element = native_type.array_element
+        assert element is not None
+        items = ", ".join(cpp_default(replace(field, type=element, default=value)) for value in payload)
+        return f"{native_type.cpp_name}{{{items}}}"
 
     if isinstance(payload, bytes):
         escaped = "".join(f"\\x{byte:02x}" for byte in payload)

@@ -3,8 +3,8 @@
 {% macro provider_role(interface) -%}{% if interface.cpp_name == "Provider" %}Implementation{% else %}Provider{% endif %}{%- endmacro %}
 {% macro implementation(interface) -%}{{ interface.cpp_name }}{% if interface.has_async %}::{{ provider_role(interface) }}{% endif %}{%- endmacro %}
 {% macro parameters(operation) -%}{% for arg in operation.arguments %}{{ qualified(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
-{% macro from_c(type, value, owned=false) -%}{% if type.record or type.result_arguments or type.optional_payload %}{% if owned and type.owned_name %}from_owned{% else %}from_native{% endif %}({{ value }}){% elif type.value_kind %}::polyglue::Value::{{ "text" if type.value_kind == "PG_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.nominal == "flags" %}{{ qualified(type) }}::fromBits({{ value }}){% elif type.nominal %}static_cast<{{ qualified(type) }}>({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
-{% macro to_c(type, value) -%}{% if type.record or type.result_arguments or type.optional_payload %}to_native({{ value }}){% elif type.value_kind %}::polyglue::Value::view({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro from_c(type, value, owned=false) -%}{% if type.record or type.result_arguments or type.optional_payload %}{% if owned and type.owned_name %}from_owned{% else %}from_native{% endif %}({{ value }}){% elif type.array_element %}::polyglue::ScalarArray::copy<{{ type.array_element.cpp_name }}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.value_kind %}::polyglue::Value::{{ "text" if type.value_kind == "PG_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.nominal == "flags" %}{{ qualified(type) }}::fromBits({{ value }}){% elif type.nominal %}static_cast<{{ qualified(type) }}>({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro to_c(type, value) -%}{% if type.record or type.result_arguments or type.optional_payload %}to_native({{ value }}){% elif type.array_element %}polyglue_private_array_{{ type.c_name }}(::polyglue::ScalarArray::view({{ value }})){% elif type.value_kind %}::polyglue::Value::view({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
 {% from "native/owned-values.h.jinja" import release %}
 #ifndef {{ plan.guard }}_HPP
 #define {{ plan.guard }}_HPP
@@ -22,6 +22,9 @@
 {% endif %}
 {% if plan.has_async or plan.optionals %}
 #include <optional>
+{% endif %}
+{% if plan.arrays %}
+#include <polyglue/scalar-array.hpp>
 {% endif %}
 #include <polyglue/provider-pin.hpp>
 #include <polyglue/provider-reference.hpp>

@@ -60,3 +60,10 @@ jobs:
           ctest --test-dir build/optional-consumer --output-on-failure
           c++ -std=c++20 -Wall -Wextra -Werror -I build/generated-optional -I build/generated-optional/support/c/include -I build/generated-optional/support/cpp/include examples/native-optional/record-defaults.cpp build/optional-consumer/support/libpolyglue-runtime.a -pthread -o build/record-defaults
           build/record-defaults
+
+      - name: Arrays
+        run: |
+          uv run --locked polyglue generate --config examples/native-arrays/module.yaml --target cpp --output build/generated-arrays
+          cmake -S examples/native-arrays -B build/array-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-arrays" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/array-consumer --parallel
+          ctest --test-dir build/array-consumer --output-on-failure

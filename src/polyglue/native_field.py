@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
+from polyglue.collection_value import SourceValue
 from polyglue.native_type import NativeType
-from polyglue.scalar_value import ScalarValue
 
 
 @dataclass(frozen=True, slots=True)
@@ -10,7 +10,7 @@ class NativeField:
     c_name: str
     cpp_name: str
     type: NativeType
-    default: ScalarValue | None = None
+    default: SourceValue | None = None
 
     @property
     def omittable(self) -> bool:

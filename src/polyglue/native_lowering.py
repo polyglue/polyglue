@@ -33,6 +33,7 @@ _ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
+_ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
 _VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
 
 
@@ -46,6 +47,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
     prefix = "pg_" + "_".join(module_c_parts)
     namespace = "::".join(module_c_parts)
     entries = {}
+    allow_arrays = target in {"c", "cpp"}
 
     for unit, scope in zip(analysis.units, analysis.scopes, strict=True):
         if unit.header.name != module:
@@ -68,8 +70,12 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
     for identity, (declaration, _) in sorted(entries.items()):
         _check_metadata(declaration.metadata)
 
-        if isinstance(declaration.body, ConstantBody) and not declaration.public and declaration.body.value.span in analysis.scalar_values:
-            continue
+        if isinstance(declaration.body, ConstantBody) and not declaration.public:
+            span = declaration.body.value.span
+            collection = analysis.collection_values.get(span)
+
+            if span in analysis.scalar_values or (allow_arrays and collection is not None and collection.kind == "array"):
+                continue
 
         if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody, EnumBody)):
             raise _unsupported("Expected a public record, interface, enum or flags declaration", declaration.span)
@@ -99,7 +105,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
         if body.parameters or not body.fields:
             raise _unsupported("Expected a nonempty record without generic parameters", declaration.span)
 
-        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix)
+        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix, allow_arrays=allow_arrays)
         fields_with_defaults = []
 
         for field, source_field in zip(fields, body.fields, strict=True):
@@ -110,6 +116,9 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
                 continue
 
             value = analysis.scalar_values.get(literal.span)
+
+            if (field.type.optional_payload or field.type).array_element is not None:
+                value = analysis.collection_values[literal.span]
 
             if value is None:
                 if literal.kind != LiteralKind.NULL:
@@ -129,12 +138,13 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
         graph[identity] = tuple(dependency.identity for dependency in dependencies if dependency.record)
 
     layouts: dict[str, NativeRecord | NativeType] = {}
+    arrays: dict[str, NativeType] = {}
     fingerprints = {enum.type.identity: _fingerprint((enum.type.nominal, sorted((member.logical_name, member.value) for member in enum.members))).hex() for enum in enums}
 
     for identity in TopologicalSorter(graph).static_order():
         record = records[identity]
         fields = tuple(replace(field, type=_resolve_record_type(field.type, types)) for field in record.fields)
-        _collect_optionals(layouts, (field.type for field in fields))
+        _collect_layouts(layouts, arrays, (field.type for field in fields))
 
         if any(field.type.owned_name for field in fields):
             types[identity] = replace(record.type, owned_name=f"polyglue_owned_{record.type.c_name}")
@@ -155,9 +165,9 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
             for operation in interface.operations:
                 _reserve(operation.function, symbols, declaration.span)
                 candidates = (operation.result, *operation.result.result_arguments, *(arg.type for arg in operation.arguments))
-                _collect_optionals(layouts, candidates)
+                _collect_layouts(layouts, arrays, candidates)
 
-    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()))
+    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()))
 
 
 def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], NativeType]) -> NativeType:
@@ -169,10 +179,15 @@ def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], N
     return types[native_type.identity] if native_type.record else native_type
 
 
-def _collect_optionals(layouts: dict[str, NativeRecord | NativeType], candidates: Iterable[NativeType]) -> None:
+def _collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[str, NativeType], candidates: Iterable[NativeType]) -> None:
     for candidate in candidates:
         if candidate.optional_payload is not None:
             layouts.setdefault(candidate.c_name, candidate)
+
+        payload = candidate.optional_payload or candidate
+
+        if payload.array_element is not None:
+            arrays.setdefault(payload.c_name, payload)
 
 
 def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str]) -> NativeEnum:
@@ -207,6 +222,7 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     cpp_members = {"bind", "connect", cpp_name}
     operations = []
     methods = []
+    allow_arrays = target in {"c", "cpp"}
 
     for method in body.methods:
         _check_metadata(method.metadata)
@@ -220,8 +236,8 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         c_method, cpp_method = lower_names(method.name, method.metadata.span)
         _reserve(c_method, c_members, method.metadata.span)
         _reserve(cpp_method, cpp_members, method.metadata.span)
-        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix)
-        result = _lower_return_type(method.return_type, scope, types, prefix, fingerprints, results, allow_result=target in _RESULT_TARGETS)
+        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, allow_arrays=allow_arrays)
+        result = _lower_return_type(method.return_type, scope, types, prefix, fingerprints, results, allow_result=target in _RESULT_TARGETS, allow_arrays=allow_arrays)
         function = f"{prefix}_call_{c_name}_{c_method}"
         signature = (method.name, [_type_contract(arg.type, fingerprints) for arg in arguments], _type_contract(result, fingerprints))
         async_prefix = ""
@@ -240,7 +256,7 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     return NativeInterface(c_interface, cpp_name, tuple(operations), contract, has_async)
 
 
-def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> tuple[NativeField, ...]:
+def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, allow_arrays: bool) -> tuple[NativeField, ...]:
     lowered = []
     c_names: set[str] = set()
     cpp_names: set[str] = set()
@@ -250,21 +266,21 @@ def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope:
         c_name, cpp_name = lower_names(name, node.span)
         _reserve(c_name, c_names, node.span)
         _reserve(cpp_name, cpp_names, node.span)
-        lowered.append(NativeField(name, c_name, cpp_name, _lower_type(node, scope, types, prefix)))
+        lowered.append(NativeField(name, c_name, cpp_name, _lower_type(node, scope, types, prefix, allow_arrays=allow_arrays)))
 
     return tuple(lowered)
 
 
-def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], *, allow_result: bool) -> NativeType:
+def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], *, allow_result: bool, allow_arrays: bool) -> NativeType:
     if node.name != ("Result",):
-        return _lower_type(node, scope, types, prefix, result=True)
+        return _lower_type(node, scope, types, prefix, result=True, allow_arrays=allow_arrays)
 
     if not allow_result:
         raise _unsupported("Result operations currently require the C, C++, Dart, Kotlin or Swift target", node.span)
 
     success, error = node.arguments
-    success_type = _lower_type(success, scope, types, prefix, result=True)
-    error_type = _lower_type(error, scope, types, prefix)
+    success_type = _lower_type(success, scope, types, prefix, result=True, allow_arrays=allow_arrays)
+    error_type = _lower_type(error, scope, types, prefix, allow_arrays=allow_arrays)
     arguments = (success_type, error_type)
     specialization = _fingerprint(("polyglue.native.result.1", tuple(_type_contract(item, fingerprints) for item in arguments))).hex()
     success_name = success_type.identity[0] if len(success_type.identity) == 1 else success_type.c_name.removeprefix(f"{prefix}_")
@@ -276,13 +292,19 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
     return results.setdefault(c_name, lowered)
 
 
-def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, result: bool = False) -> NativeType:
+def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, allow_arrays: bool, result: bool = False) -> NativeType:
     if node.builtin:
         if node.name == ("optional",):
-            payload = _lower_type(node.arguments[0], scope, types, prefix)
+            payload = _lower_type(node.arguments[0], scope, types, prefix, allow_arrays=allow_arrays)
             payload_name = payload.identity[0] if len(payload.identity) == 1 else payload.c_name.removeprefix(f"{prefix}_")
             c_name = f"{prefix}_optional_{payload_name}"
             return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload)
+
+        if allow_arrays and node.name == ("array",):
+            element = _lower_type(node.arguments[0], scope, types, prefix, allow_arrays=allow_arrays)
+            name = element.identity[0]
+            cpp_name = "::polyglue::BoolArray" if element.boolean else f"::std::vector<{element.cpp_name}>"
+            return NativeType(("array", name), f"{prefix}_array_{name}", cpp_name, value_kind=f"PG_SCALAR_{_ARRAY_KINDS[name]}", owned_name="pg_token", array_element=element)
 
         if node.name == ("bool",):
             return NativeType(node.name, "uint8_t", "bool", boolean=True)

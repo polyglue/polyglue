@@ -135,6 +135,14 @@ Objective-C uses `nil` with nullable objects and boxes scalars in `NSNumber`. A 
 
 An omitted field uses its declared default. Pass `std::nullopt`, `null` or `nil` to set the biography to absent. C++, Kotlin, Swift, Objective-C, Dart Native and JavaScript/TypeScript on WebAssembly support scalar literals, enum and flags members, private scalar constant references and optional `null` defaults. [Record defaults fixture](../examples/native-optional/record-defaults.idl) · [Objective-C example](objc-generation.md#record-defaults) · [Dart example](dart-generation.md#record-defaults) · [WebAssembly example](wasm-generation.md#optional-values)
 
+## 📏 Scalar arrays
+
+| IDL method | C++ | Kotlin | Swift |
+| --- | --- | --- | --- |
+| `wide(input: array<uint64>): array<uint64>;` | ✅ `auto values = api->wide({1, 2});` | 🧭 `api.wide(ulongArrayOf(1uL, 2uL))` | 🧭 `try api.wide(input: samples)` with a typed array |
+
+C and C++ support contiguous arrays of boolean and fixed-width numeric elements. [Array example](native-generation.md#scalar-arrays)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.
@@ -146,14 +154,13 @@ An omitted field uses its declared default. Pass `std::nullopt`, `null` or `nil`
 | Elapsed time | `setTimeout(value: duration): void;` | `api->setTimeout(std::chrono::seconds{2})` | `api.setTimeout(Duration.ofSeconds(2))` | `try api.setTimeout(value: .seconds(2))` |
 | UUID | `select(value: uuid): void;` | `api->select(id)` with a UUID value | `api.select(id)` with a `UUID` | `try api.select(value: id)` with a `UUID` |
 | List | `replace(values: list<int32>): void;` | `api->replace({1, 2})` | `api.replace(listOf(1, 2))` | `try api.replace(values: [1, 2])` |
-| Packed scalar array | `setSamples(values: array<float32>): void;` | `api->setSamples(samples)` with contiguous floats | `api.setSamples(floatArrayOf(0.5f))` | `try api.setSamples(values: samples)` with the typed float array |
 | Set | `setTags(values: set<string>): void;` | `api->setTags(tags)` | `api.setTags(setOf("active"))` | `try api.setTags(values: tags)` with canonical string keys |
 | Map | `setCounts(values: map<int32, int64>): void;` | `api->setCounts(counts)` | `api.setCounts(mapOf(1 to 2L))` | `try api.setCounts(values: [1: 2])` |
 | Variant | `variant State { Pending; Ready: int32; }` with `setState(value: State): void;` | `api->setState(state)` with the named `Ready` case | `api.setState(State.Ready(7))` | `try api.setState(value: .ready(7))` |
 
 A `Ready` variant case has a payload, and `Pending` represents a state by itself. A collection copy, scoped borrow and retained buffer have distinct lifetime contracts. [Type and value semantics](../PROJECT.md#53-value-and-error-rules)
 
-Source analysis resolves collection constants and field defaults with supported elements. It preserves empty collections, absent optionals and the values of referenced constants. Generated collection bindings are planned. [Literal rules](../PROJECT.md#48-declaration-syntax-and-semantic-validation-baseline)
+Source analysis resolves collection constants and field defaults with supported elements. It preserves empty collections, absent optionals and the values of referenced constants. [Literal rules](../PROJECT.md#48-declaration-syntax-and-semantic-validation-baseline)
 
 ## 🎯 Business results
 

@@ -116,3 +116,14 @@ auto empty = api->lookup(std::string{}).get();
 C providers use the generated `_none` and `_some` factories. For an owning C result, pass a zero-initialized output and check the call status before reading `present`. Call the generated `_clear` function when finished. [Preferences IDL](../examples/native-optional/preferences.idl) · [C fixture](../examples/native-optional/optional-c.c) · [C++ fixture](../examples/native-optional/managed-fixture.cpp)
 
 For records with declared defaults, the C++ constructor takes required fields first, followed by defaulted and optional fields in IDL order. Omit trailing arguments to use their defaults. Pass `std::nullopt` to set an optional field to absent. C callers supply every field in the ABI record. [Record defaults fixture](../examples/native-optional/record-defaults.cpp)
+
+## Scalar arrays
+
+C++ uses `std::vector<T>` for numeric arrays and `polyglue::BoolArray` for boolean arrays. Arrays work in records, optionals, synchronous and asynchronous calls, and business results. A C++ record can use a literal or private constant as its array default.
+
+```cpp
+auto numbers = store->wide({UINT64_MAX, 9007199254740993ULL});
+auto readings = store->measure("x", {0.5, -8.0}).get();
+```
+
+C inputs use generated descriptors with a typed pointer and element count. Read an owning array result with `pg_array_read`, then release it with `pg_value_clear` or the enclosing generated record, optional or result cleanup function. [Array IDL](../examples/native-arrays/arrays.idl) · [C fixture](../examples/native-arrays/array-fixture.c) · [C++ fixture](../examples/native-arrays/array-cpp.cpp)
