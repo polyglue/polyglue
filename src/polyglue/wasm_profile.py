@@ -32,6 +32,9 @@ class WasmProfile:
 
     @staticmethod
     def js_type(native_type: NativeType) -> str:
+        if native_type.optional_payload is not None:
+            return f"{WasmProfile.js_type(native_type.optional_payload)} | null"
+
         if native_type.boolean:
             return "boolean"
 
@@ -51,6 +54,10 @@ class WasmProfile:
 
     @staticmethod
     def validate(native_type: NativeType, value: str) -> str:
+        if native_type.optional_payload is not None:
+            present = WasmProfile.validate(native_type.optional_payload, value)
+            return f"{value} === null ? null : {present}"
+
         if native_type.boolean:
             return f"requireBoolean({value})"
 
@@ -71,6 +78,13 @@ class WasmProfile:
         return f"requireInteger({value}, {width}, {signed})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
+        if native_type.optional_payload is not None:
+            payload = self._encode_value(native_type.optional_payload, "_pgPayload", words, f"{offset} + 1", references, invalid)
+            return f"{{ const _pgPayload = {value}; if (_pgPayload === null) {{ {words}[{offset}] = 0n; }} else {{ {words}[{offset}] = 1n; {payload}; }} }}"
+
+        return self._encode_value(native_type, value, words, offset, references, invalid) + ";"
+
+    def _encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
         if native_type.record:
             payload = f", {references}, {invalid}" if native_type.owned_name else ""
             return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
@@ -89,6 +103,10 @@ class WasmProfile:
 
     @staticmethod
     def decode(native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+        if native_type.optional_payload is not None:
+            payload = WasmProfile.decode(native_type.optional_payload, words, f"{offset} + 1", references)
+            return f"decodeOptional({words}[{offset}], () => {payload})"
+
         if native_type.boolean:
             return f"decodeBoolean({words}[{offset}])"
 

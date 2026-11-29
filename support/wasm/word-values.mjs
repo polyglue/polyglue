@@ -18,6 +18,18 @@ export function decodeBoolean(word) {
     return word === 1n;
 }
 
+export function decodeOptional(tag, read) {
+    if (tag === 0n) {
+        return null;
+    }
+
+    if (tag !== 1n) {
+        throw new PolyGlueError(2);
+    }
+
+    return read();
+}
+
 export function requireRecord(value, instances, name) {
     if (!instances.has(value)) {
         throw new TypeError(`Expected a ${name} record`);

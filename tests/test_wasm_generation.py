@@ -64,7 +64,7 @@ def test_wasm_generates_checked_nominal_values_and_type_brands(tmp_path):
     assert "export type Mode = (-2147483648 | 7) & { readonly [_pgModeBrand]: void };" in types
     assert "export type Access = number & { readonly [_pgAccessBrand]: void };" in types
     bridge = (wasm / "polyglue-wasm.cpp").read_text(encoding="utf-8")
-    assert "static_cast<std::uint64_t>(input[1]) > 4294967295ULL" in bridge
+    assert "static_cast<std::uint64_t>(input.data()[1]) > 4294967295ULL" in bridge
 
 
 @pytest.mark.parametrize("source", ["record Object { id: uint64; }", "interface Probe { close(): void; }", "interface Probe { then(): void; }", "flags Object { Read = 1 }"])
@@ -100,5 +100,27 @@ def test_wasm_values_use_typed_accessors_and_shared_c_descriptors(tmp_path):
     assert "return new Uint8Array(this.#content)" in js
 
     bridge = (wasm / "polyglue-wasm.cpp").read_text(encoding="utf-8")
-    assert "output_values->copy(0, PG_VALUE_BYTES, value.content)" in bridge
-    assert "output_values->copy(1, PG_VALUE_UTF8, value.label)" in bridge
+    assert "references->copy(offset + 0, PG_VALUE_BYTES, value.content)" in bridge
+    assert "references->copy(offset + 1, PG_VALUE_UTF8, value.label)" in bridge
+
+
+def test_wasm_optional_values_distinguish_null_omission_and_undefined(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; record Filter { attachment: optional<bytes>; label: string; enabled: optional<bool>; } interface Store { select(input: optional<Filter>): optional<Filter>; limit(value: optional<int32>): optional<int32>; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    output = tmp_path / "wasm"
+    native = tmp_path / "c"
+    compiler.generate("wasm", output)
+    compiler.generate("c", native)
+    assert (output / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    types = (output / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
+    assert "constructor(_field1: string);" in types
+    assert "options: { attachment?: Uint8Array | null; enabled?: boolean | null }" in types
+    assert "readonly attachment: Uint8Array | null;" in types
+    assert "select(_arg1: Filter | null): Filter | null;" in types
+    js = (output / "polyglue-wasm.mjs").read_text(encoding="utf-8")
+    assert 'Object.hasOwn(options, "attachment") ? options.attachment : null' in js
+    assert "decodeOptional(words[offset + 0], () => values.readBytes(offset + 0 + 1))" in js
+    assert 'invoke(retained, "_pg_wasm_invoke_pg_demo_call_store_limit", 2, 2, false, false,' in js

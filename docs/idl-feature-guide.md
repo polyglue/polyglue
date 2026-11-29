@@ -123,6 +123,8 @@ Objective-C uses `NSString *` and `NSData *` for the same calls. Dart Native use
 
 An optional can be absent or carry a value, including `0`, `false` or an empty string. C, C++, Dart Native, Kotlin and Swift support optionals in records, calls and business result branches. [Preferences IDL](../examples/native-optional/preferences.idl) · [Native example](native-generation.md#optional-values) · [Kotlin example](kotlin-generation.md#optional-values) · [Swift example](swift-generation.md#optional-values) · [Dart example](dart-generation.md#optional-values)
 
+WebAssembly supports optionals in synchronous calls and records. JavaScript and TypeScript use explicit `null` for absence. [WebAssembly example](wasm-generation.md#optional-values)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.

@@ -1,0 +1,76 @@
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include <emscripten.h>
+
+#include <polyglue/wasm-values.hpp>
+
+#include "polyglue-native.hpp"
+
+namespace wasm = polyglue::wasm;
+
+namespace {
+
+class PreferencesProvider final : public web_preferences::Preferences {
+   public:
+    std::optional<web_preferences::Selection> select(std::optional<web_preferences::Selection> input) override {
+        return input;
+    }
+
+    std::optional<std::string> lookup(std::optional<std::string> query) override {
+        if (query == "fail") {
+            throw polyglue::RuntimeError(PG_PROVIDER_FAILED);
+        }
+
+        return query;
+    }
+
+    std::optional<std::int32_t> limit(std::optional<std::int32_t> value) override {
+        return value;
+    }
+};
+
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_bind(std::uint32_t input, std::uint32_t output) {
+    pg_token control{};
+
+    if (!wasm::valid(output, sizeof(pg_token)) || !wasm::read_token(input, control)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    std::unique_ptr<web_preferences::Preferences> provider = std::make_unique<PreferencesProvider>();
+    pg_token owner{};
+    const auto status = web_preferences::Preferences::bind(control, provider, &owner);
+
+    if (status == PG_OK) {
+        wasm::write_token(output, owner);
+    }
+
+    return status;
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_check_host(std::uint32_t input) {
+    pg_token owner{};
+
+    if (!wasm::read_token(input, owner)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    try {
+        const auto provider = web_preferences::Preferences::connect(owner);
+        const std::vector<std::uint8_t> bytes{0, 255};
+        const auto selection = provider->select(web_preferences::Selection{false, "", bytes});
+
+        if (provider->select(std::nullopt) || provider->lookup(std::nullopt) || provider->lookup("") != "" || provider->limit(std::nullopt) || provider->limit(0) != 0) {
+            return PG_INVALID_DESCRIPTOR;
+        }
+
+        return selection && selection->enabled == false && selection->label == "" && selection->attachment == bytes ? PG_OK : PG_INVALID_DESCRIPTOR;
+    } catch (const polyglue::RuntimeError& error) {
+        return error.status();
+    }
+}

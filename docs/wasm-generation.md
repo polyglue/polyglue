@@ -34,3 +34,15 @@ This profile covers single-threaded WASM32. Async operations, streams, threaded 
 Use `string` for IDL `string` and `Uint8Array` for `bytes` in JavaScript and TypeScript. The bridge preserves leading U+FEFF, decomposed text, embedded NUL and supplementary characters. It rejects malformed UTF-8 and unpaired UTF-16 surrogates.
 
 Binary fields copy the array at construction and on field access. Calls copy binary arguments and return independent arrays. The bridge rejects detached, out-of-bounds and shared-memory views for this value type. [Shared IDL](../examples/native-values/messages.idl) · [JavaScript and C++ example](../examples/wasm/values/interop-check.mjs) · [TypeScript example](../examples/wasm/values/types-check.mts)
+
+## Optional values
+
+JavaScript and TypeScript use `null` for IDL `optional<T>`. Pass it explicitly in a call. A record accepts an options object after its required constructor arguments. Omitted optional fields become `null`, and `undefined` is rejected.
+
+```typescript
+const missing = preferences.lookup(null);
+const empty = preferences.lookup("");
+const selected = preferences.select(new Selection("Example", { enabled: false }));
+```
+
+The fixture runs both call directions in Node and Chromium and checks the declarations with `strictNullChecks` and `exactOptionalPropertyTypes`. [Preferences IDL](../examples/wasm/optional/preferences.idl) · [JavaScript checks](../examples/wasm/optional/interop-check.mjs) · [TypeScript checks](../examples/wasm/optional/types-check.mts)

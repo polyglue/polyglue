@@ -1,5 +1,5 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, write_value %}
-{% from "dart/operation-codecs.cpp.jinja" import provide, decode_arguments %}
+{% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 #include "polyglue-native.h"
 
 #include <polyglue/float-word.hpp>
@@ -27,7 +27,7 @@ namespace {
 {% endfor %}
 {% for interface in plan.interfaces if not interface.has_async %}
 {% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile) -}}
+{{ provide(operation, loop.index0, profile, "pg_dart") -}}
 {% endfor %}
 const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
     {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},

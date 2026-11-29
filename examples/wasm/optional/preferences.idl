@@ -1,0 +1,13 @@
+module web_preferences;
+
+record Selection {
+    enabled: optional<bool>;
+    label: string;
+    attachment: optional<bytes>;
+}
+
+interface Preferences {
+    select(input: optional<Selection>): optional<Selection>;
+    lookup(query: optional<string>): optional<string>;
+    limit(value: optional<int32>): optional<int32>;
+}

@@ -1,10 +1,12 @@
-{% from "word-codecs.cpp.jinja" import read_value, write_value, record_codecs, check_words %}
-{% from "word-bridge.cpp.jinja" import provide, verify_slots, materialize_result %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, write_value %}
+{% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 #include "polyglue-native.h"
 
 #include <polyglue/float-word.hpp>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <emscripten.h>
 #include <memory>
 #include <polyglue/wasm-provider.hpp>
@@ -19,7 +21,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_check_contract(std::uint64_t f
 
 namespace {
 
-{{ record_codecs(plan, profile, "polyglue::ByteValues") }}
+{% for layout in plan.value_layouts %}
+{{ codec(layout, profile, jni=false) | trim }}
+
+{% endfor %}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
 {{ provide(operation, loop.index0, profile, "pg_wasm") -}}
@@ -69,16 +74,18 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_invoke_{{ operation.function }
     {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% endif %}
 
-{{ verify_slots("input_values", input_slots, "PG_INVALID_ARGUMENT") }}
-{{ check_words("input", profile.layout.field_checks(operation.arguments), "PG_INVALID_ARGUMENT") }}    const auto status = {{ operation.function }}(token{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input", offset, "input_values") }}{% endfor %}{% if output_width %}, &value{% endif %});
+{{ decode_arguments(operation, profile, "input.data()") }}
+    const auto status = {{ operation.function }}(token{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}{% if output_width %}, &value{% endif %});
 
     if (status != PG_OK) {
         return status;
     }
-{{ materialize_result(operation, output_slots) -}}
-{% if output_width and not operation.result.value_kind %}
-
-    {{ write_value(operation.result, "value", "output", 0) }};
+{% if operation.result.owned_name %}
+{% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+    const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
+{% endif %}
+{% if output_width %}
+{{ write_value(operation.result, "value", "output.data()", 0, "output_values", owned=true, jni=false) | trim | indent(4, first=true) }}
 {% endif %}
     pg_wasm::write(result, output);
     return PG_OK;

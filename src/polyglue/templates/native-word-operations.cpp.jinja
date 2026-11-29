@@ -1,14 +1,14 @@
 {% from "tagged-word-codecs.cpp.jinja" import read_value, write_value %}
-{% macro decode_arguments(operation, profile) %}
+{% macro decode_arguments(operation, profile, words="arguments") %}
 {% if not operation.arguments %}
-    (void)arguments;
+    (void){{ words }};
 {% endif %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
     {{ arg.type.c_name }} argument{{ loop.index }}{};
-{{ read_value(arg.type, "argument" ~ loop.index, "arguments", offset, "input_values", "", "PG_INVALID_ARGUMENT", jni=false) | trim | indent(4, first=true) }}
+{{ read_value(arg.type, "argument" ~ loop.index, words, offset, "input_values", "", "PG_INVALID_ARGUMENT", jni=false) | trim | indent(4, first=true) }}
 {% endfor %}
 {% endmacro %}
-{% macro provide(operation, index, profile) %}
+{% macro provide(operation, index, profile, backend) %}
 {% set input = profile.layout.field_width(operation.arguments) %}
 {% set output = profile.layout.width(operation.result) %}
 {% set input_bytes = profile.layout.field_byte_slots(operation.arguments) %}
@@ -38,7 +38,7 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
 {% if operation.result.result_arguments or operation.result.optional_payload %}
     output[0] = 2;
 {% endif %}
-    const auto* provider = static_cast<const pg_dart::Provider*>(cookie);
+    const auto* provider = static_cast<const {{ backend }}::Provider*>(cookie);
     const auto status = provider->call({{ index }}, input, output{% if input_bytes or output_bytes %}, {{ "input_values.get()" if input_bytes else "nullptr" }}, {{ "output_values.get()" if output_bytes else "nullptr" }}{% endif %});
 {% if output %}
 
