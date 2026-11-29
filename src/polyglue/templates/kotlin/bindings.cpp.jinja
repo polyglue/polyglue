@@ -11,7 +11,7 @@ namespace pg_jni = polyglue::jni;
 {% if type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}){% elif type.float_width %}polyglue::decode_float<{{ type.c_name }}>(pg_jni::decode<std::uint64_t>({{ words }}[{{ offset }}])){% else %}pg_jni::decode<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
 {%- endmacro %}
 {% macro write_value(type, value, words, offset) -%}
-{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% elif type.float_width %}{{ words }}[{{ offset }}] = pg_jni::encode(polyglue::encode_float({{ value }})){% else %}{{ words }}[{{ offset }}] = pg_jni::encode({{ value }}){% endif %}
+{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% elif type.float_width %}{{ words }}[{{ offset }}] = pg_jni::encode(polyglue::encode_float({{ value }})){% elif type.nominal %}{{ words }}[{{ offset }}] = pg_jni::encode(static_cast<std::uint32_t>({{ value }})){% else %}{{ words }}[{{ offset }}] = pg_jni::encode({{ value }}){% endif %}
 {%- endmacro %}
 namespace {
 

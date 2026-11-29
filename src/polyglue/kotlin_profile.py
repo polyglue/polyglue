@@ -20,6 +20,9 @@ class KotlinProfile:
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
         names = _RESERVED_TYPES.copy()
 
+        for definition in plan.enums:
+            self.reserve(definition.type.cpp_name, names, span)
+
         for record in plan.records:
             self.reserve(record.type.cpp_name, names, span)
             self.validate_parameters(record.fields, span)
@@ -43,6 +46,10 @@ class KotlinProfile:
         binding_template = environment.get_template("kotlin/binding.kt.jinja")
         jni_template = environment.get_template("kotlin/bindings.cpp.jinja")
         files = {"polyglue-kotlin.cpp": jni_template.render(plan=plan, profile=self).encode("utf-8")}
+
+        for definition in plan.enums:
+            template = environment.get_template("kotlin/flags.kt.jinja" if definition.flags else "kotlin/enum.kt.jinja")
+            files[f"{directory}/{definition.type.cpp_name}.kt"] = template.render(definition=definition, profile=self).encode("utf-8")
 
         for record in plan.records:
             files[f"{directory}/{record.type.cpp_name}.kt"] = record_template.render(record=record, profile=self).encode("utf-8")
@@ -72,7 +79,7 @@ class KotlinProfile:
         if native_type.boolean:
             return "kotlin.Boolean"
 
-        if native_type.record:
+        if native_type.record or native_type.nominal:
             return native_type.cpp_name
 
         return _SCALAR_TYPES[native_type.c_name]
@@ -88,6 +95,11 @@ class KotlinProfile:
         if native_type.record:
             return f"_pgRead{native_type.cpp_name}({words}, {offset})"
 
+        if native_type.nominal:
+            conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
+            raw = "UInt" if native_type.nominal == "flags" else "Int"
+            return f"{native_type.cpp_name}.{conversion}({words}[{offset}].to{raw}())"
+
         return f"{words}[{offset}].to{self.type(native_type).removeprefix('kotlin.')}()"
 
     @staticmethod
@@ -101,5 +113,8 @@ class KotlinProfile:
 
         if native_type.record:
             return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset})"
+
+        if native_type.nominal:
+            return f"{words}[{offset}] = {value}.rawValue.toUInt().toLong()"
 
         return f"{words}[{offset}] = {value}.toLong()"

@@ -1,0 +1,26 @@
+package {{ profile.package_declaration }}
+
+@kotlin.jvm.JvmInline
+public value class {{ definition.type.cpp_name }} private constructor(public val rawValue: kotlin.UInt) {
+    public infix fun or(other: {{ definition.type.cpp_name }}): {{ definition.type.cpp_name }} = {{ definition.type.cpp_name }}(rawValue or other.rawValue)
+
+    public infix fun and(other: {{ definition.type.cpp_name }}): {{ definition.type.cpp_name }} = {{ definition.type.cpp_name }}(rawValue and other.rawValue)
+
+    public infix fun xor(other: {{ definition.type.cpp_name }}): {{ definition.type.cpp_name }} = {{ definition.type.cpp_name }}(rawValue xor other.rawValue)
+
+    public fun inv(): {{ definition.type.cpp_name }} = {{ definition.type.cpp_name }}(rawValue xor {{ definition.known_mask }}u)
+
+    public companion object {
+{% for member in definition.members %}
+        public val `{{ member.cpp_name }}`: {{ definition.type.cpp_name }} = {{ definition.type.cpp_name }}({{ member.value }}u)
+{% endfor %}
+
+        public fun fromBits(value: kotlin.UInt): {{ definition.type.cpp_name }} {
+            if ((value and {{ definition.known_mask }}u.inv()) != 0u) {
+                throw polyglue.support.PolyGlueRuntimeError(1)
+            }
+
+            return {{ definition.type.cpp_name }}(value)
+        }
+    }
+}

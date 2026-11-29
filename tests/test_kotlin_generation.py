@@ -60,6 +60,29 @@ def test_kotlin_profile_rejects_jvm_conflicts_and_excessive_values_before_publis
     assert not output.exists()
 
 
+def test_kotlin_generates_closed_nominal_values_and_checks_jni_word_widths(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    idl = "module demo; enum Mode { Default = -2147483648, Current = 7 } flags Rights { None = 0, High = 2147483648 } record Request { mode: Mode; rights: Rights; } interface Store { configure(item: Request): Request; }"
+    (tmp_path / "demo.idl").write_text(idl, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    output = tmp_path / "bundle"
+    compiler.generate("kotlin", output)
+    compiler.generate("c", tmp_path / "native")
+
+    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "native/polyglue-native.h").read_bytes()
+    kotlin = output / "kotlin/polyglue/generated/demo"
+    assert "`Default`(-2147483648)" in (kotlin / "Mode.kt").read_text(encoding="utf-8")
+    assert "public val `High`: Rights = Rights(2147483648u)" in (kotlin / "Rights.kt").read_text(encoding="utf-8")
+    bridge = (kotlin / "Request.kt").read_text(encoding="utf-8")
+    assert "Mode.fromRawValue(words[offset + 0].toInt())" in bridge
+    assert "Rights.fromBits(words[offset + 1].toUInt())" in bridge
+    assert "words[offset + 0] = value.`mode`.rawValue.toUInt().toLong()" in bridge
+    shim = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    assert "static_cast<std::uint64_t>(input[1]) > 4294967295ULL" in shim
+    assert "static_cast<std::uint32_t>(value.mode)" in shim
+
+
 def test_kotlin_regeneration_updates_the_owned_file_set_without_losing_edits(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")

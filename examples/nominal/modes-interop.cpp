@@ -27,7 +27,7 @@ extern "C" pg_status bind_cpp_configuration(pg_token context, pg_token* owner) {
     }
 }
 
-extern "C" pg_status verify_swift_configuration(pg_token owner) {
+extern "C" pg_status verify_foreign_configuration(pg_token owner) {
     try {
         const auto configuration = modes::Configuration::connect(owner);
         const auto response = configuration->configure({{modes::Mode::Default, modes::Access::All}});
@@ -42,13 +42,7 @@ extern "C" pg_status verify_swift_configuration(pg_token owner) {
             return PG_INTERNAL_ERROR;
         }
 
-        try {
-            (void)configuration->invalidFlags();
-        } catch (const polyglue::RuntimeError& error) {
-            return error.status() == PG_INVALID_DESCRIPTOR ? PG_OK : PG_INTERNAL_ERROR;
-        }
-
-        return PG_INTERNAL_ERROR;
+        return PG_OK;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();
     } catch (...) {

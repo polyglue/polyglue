@@ -29,8 +29,8 @@ jobs:
           work="$PWD/build/apple"
           uv run --locked polyglue generate --target swift --config examples/native/module.yaml --output "$work/swift"
           uv run --locked polyglue generate --target cpp --config examples/native/module.yaml --output "$work/cpp"
-          uv run --locked polyglue generate --target swift --config examples/apple/nominal/module.yaml --output "$work/nominal-swift"
-          uv run --locked polyglue generate --target cpp --config examples/apple/nominal/module.yaml --output "$work/nominal-cpp"
+          uv run --locked polyglue generate --target swift --config examples/nominal/module.yaml --output "$work/nominal-swift"
+          uv run --locked polyglue generate --target cpp --config examples/nominal/module.yaml --output "$work/nominal-cpp"
           cmake -S examples/apple -B "$work/native" -DPOLYGLUE_SWIFT_BUNDLE="$work/swift" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_NOMINAL_CPP_BUNDLE="$work/nominal-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/swift/native-abi" -Xcc "-I$work/swift/support/c/include" -parse-as-library -module-name CalculatorBindings -emit-module -emit-module-path "$work/modules/CalculatorBindings.swiftmodule" -emit-library -static "$work/swift/polyglue-native.swift" "$work/swift/support/swift/"*.swift -o "$work/modules/libCalculatorBindings.a"

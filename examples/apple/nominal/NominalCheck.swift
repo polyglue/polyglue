@@ -44,9 +44,18 @@ struct NominalCheck {
 
     static func verifySwiftProvider(context: pg_token) throws {
         let owner = try bind(SwiftConfiguration(), in: context)
+        let api = try connect(Configuration.self, using: owner)
+
+        do {
+            _ = try api.invalidFlags()
+            preconditionFailure("Swift provider returned an unknown flag bit")
+        } catch let error as PolyGlueRuntimeError {
+            precondition(error.status == PG_INVALID_DESCRIPTOR)
+        }
+
         let token = try owner.retainNativeOwner()
         try owner.close()
-        try check(verify_swift_configuration(token))
+        try check(verify_foreign_configuration(token))
         try check(pg_provider_release(token))
     }
 

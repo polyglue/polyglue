@@ -1,4 +1,4 @@
 module PolyGlueNominalFixture {
-    header "modes-interop.h"
+    header "../../nominal/modes-interop.h"
     export *
 }

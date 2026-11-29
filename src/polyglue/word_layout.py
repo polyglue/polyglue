@@ -43,7 +43,7 @@ class WordLayout:
         if native_type.boolean:
             return ((0, 1),)
 
-        if native_type.float_width == 32:
+        if native_type.float_width == 32 or native_type.nominal:
             return ((0, (1 << 32) - 1),)
 
         return self.record_checks.get(native_type.c_name, ())

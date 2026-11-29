@@ -12,7 +12,7 @@ target_link_libraries(apple-fixture PRIVATE PolyGlue::cpp)
 
 set(POLYGLUE_NOMINAL_CPP_BUNDLE "" CACHE PATH "Generated C++ enum and flags bundle")
 if(POLYGLUE_NOMINAL_CPP_BUNDLE)
-    add_library(apple-nominal-fixture STATIC nominal/modes-interop.cpp)
+    add_library(apple-nominal-fixture STATIC ../nominal/modes-interop.cpp)
     set_target_properties(apple-nominal-fixture PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
     target_include_directories(apple-nominal-fixture PRIVATE "${POLYGLUE_NOMINAL_CPP_BUNDLE}")
     target_link_libraries(apple-nominal-fixture PRIVATE PolyGlue::cpp)

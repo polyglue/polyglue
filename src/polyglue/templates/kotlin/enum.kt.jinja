@@ -1,0 +1,16 @@
+package {{ profile.package_declaration }}
+
+public enum class {{ definition.type.cpp_name }}(public val rawValue: kotlin.Int) {
+{% for member in definition.members %}
+    `{{ member.cpp_name }}`({{ member.value }}){{ ";" if loop.last else "," }}
+{% endfor %}
+
+    public companion object {
+        public fun fromRawValue(value: kotlin.Int): {{ definition.type.cpp_name }} = when (value) {
+{% for member in definition.members %}
+            {{ member.value }} -> `{{ member.cpp_name }}`
+{% endfor %}
+            else -> throw polyglue.support.PolyGlueRuntimeError(1)
+        }
+    }
+}

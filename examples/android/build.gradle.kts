@@ -4,6 +4,8 @@ plugins {
 
 val kotlinBundle = file(providers.gradleProperty("polyglueKotlinBundle").get())
 val cppBundle = file(providers.gradleProperty("polyglueCppBundle").get())
+val nominalKotlinBundle = file(providers.gradleProperty("polyglueNominalKotlinBundle").get())
+val nominalCppBundle = file(providers.gradleProperty("polyglueNominalCppBundle").get())
 
 dependencyLocking {
     lockAllConfigurations()
@@ -24,7 +26,7 @@ android {
         }
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DPOLYGLUE_KOTLIN_BUNDLE=${kotlinBundle.absolutePath}", "-DPOLYGLUE_CPP_BUNDLE=${cppBundle.absolutePath}")
+                arguments += listOf("-DPOLYGLUE_KOTLIN_BUNDLE=${kotlinBundle.absolutePath}", "-DPOLYGLUE_CPP_BUNDLE=${cppBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_KOTLIN_BUNDLE=${nominalKotlinBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_CPP_BUNDLE=${nominalCppBundle.absolutePath}")
             }
         }
     }
@@ -37,6 +39,6 @@ android {
     }
 
     sourceSets.named("main") {
-        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath))
+        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath))
     }
 }

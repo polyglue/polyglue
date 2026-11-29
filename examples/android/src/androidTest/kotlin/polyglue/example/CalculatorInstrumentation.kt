@@ -5,6 +5,11 @@ import android.app.Instrumentation
 import android.os.Bundle
 import polyglue.generated.calculator.CalculatorBinding
 import polyglue.generated.calculator.Operands
+import polyglue.generated.modes.Access
+import polyglue.generated.modes.ConfigurationBinding
+import polyglue.generated.modes.Envelope
+import polyglue.generated.modes.Mode
+import polyglue.generated.modes.Settings
 import polyglue.support.PolyGlueContext
 import polyglue.support.PolyGlueProvider
 import polyglue.support.PolyGlueRuntimeError
@@ -21,7 +26,7 @@ public class CalculatorInstrumentation : Instrumentation() {
         try {
             System.loadLibrary("android-fixture")
             verifyCalls()
-            result.putString("stream", "\nAndroid calculator interop passed\n")
+            result.putString("stream", "\nAndroid calculator interop passed\nAndroid enum and flags interop passed\n")
             finish(Activity.RESULT_OK, result)
         } catch (failure: Throwable) {
             result.putString("stream", "\n${failure.stackTraceToString()}\n")
@@ -55,6 +60,7 @@ public class CalculatorInstrumentation : Instrumentation() {
             }
 
             val context = PolyGlueContext.borrowingNative(control)
+            verifyNominalCalls(control, context)
             val provider = KotlinCalculator(Thread.currentThread())
             val native = CalculatorBinding.bind(provider, context).use { it.retainNativeOwner() }
 
@@ -74,6 +80,39 @@ public class CalculatorInstrumentation : Instrumentation() {
         }
     }
 
+    private fun verifyNominalCalls(control: LongArray, context: PolyGlueContext) {
+        val cpp = LongArray(4)
+        check(bindCppConfiguration(control, cpp) == 0)
+
+        try {
+            PolyGlueProvider.retainingNative(cpp).use { owner ->
+                ConfigurationBinding.connect(owner) { configuration ->
+                    val access = Access.Read or Access.Remote
+                    check(access.rawValue == 2_147_483_649u && access == Access.All)
+                    check((access and Access.Remote) == Access.Remote && (access xor Access.Read) == Access.Remote && Access.Read.inv() == Access.Remote)
+                    val settings = Settings(Mode.Default, access)
+                    check(configuration.configure(Envelope(settings)).settings == settings)
+                    check(Mode.fromRawValue(Int.MIN_VALUE) == Mode.Default)
+                    check(configuration.configure(Envelope(Settings(Mode.Current, Access.None))).settings.access.rawValue == 0u)
+                    checkStatus(1) { Mode.fromRawValue(42) }
+                    checkStatus(1) { Access.fromBits(2u) }
+                    checkStatus(2) { configuration.invalidResult() }
+                }
+            }
+            check(verifyRejectedNominalWords(cpp) == 0)
+        } finally {
+            check(releaseOnCppThread(cpp) == 0)
+        }
+
+        val retained = ConfigurationBinding.bind(KotlinConfiguration(), context).use { it.retainNativeOwner() }
+
+        try {
+            check(verifyKotlinConfiguration(retained) == 0)
+        } finally {
+            check(releaseOnCppThread(retained) == 0)
+        }
+    }
+
     private fun checkStatus(expected: Int, operation: () -> Unit) {
         try {
             operation()
@@ -89,6 +128,9 @@ public class CalculatorInstrumentation : Instrumentation() {
     private external fun closeContext(context: LongArray): Int
     private external fun releaseContext(context: LongArray): Int
     private external fun bindCpp(context: LongArray, output: LongArray): Int
+    private external fun bindCppConfiguration(context: LongArray, output: LongArray): Int
     private external fun verifyKotlin(owner: LongArray): Int
+    private external fun verifyKotlinConfiguration(owner: LongArray): Int
+    private external fun verifyRejectedNominalWords(owner: LongArray): Int
     private external fun releaseOnCppThread(owner: LongArray): Int
 }
