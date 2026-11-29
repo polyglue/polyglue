@@ -1,18 +1,21 @@
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 
-const [generatedPath, compiledPath] = process.argv.slice(2).map((path) => resolve(path));
+const [generatedPath, compiledPath, fixturePath] = process.argv.slice(2).map((path) => resolve(path));
 const support = resolve(dirname(generatedPath), "support/wasm");
+const compiledFile = basename(compiledPath);
+const wasmFile = compiledFile.replace(/\.mjs$/, ".wasm");
+const compiledRoute = `/compiled/${compiledFile}`;
 const routes = new Map([
     ["/generated/polyglue-wasm.mjs", generatedPath],
     ["/generated/support/wasm/polyglue-error.mjs", resolve(support, "polyglue-error.mjs")],
     ["/generated/support/wasm/wasm-bridge.mjs", resolve(support, "wasm-bridge.mjs")],
     ["/generated/support/wasm/word-values.mjs", resolve(support, "word-values.mjs")],
-    ["/compiled/arithmetic-wasm.mjs", compiledPath],
-    ["/compiled/arithmetic-wasm.wasm", resolve(dirname(compiledPath), "arithmetic-wasm.wasm")],
-    ["/interop-check.mjs", fileURLToPath(new URL("./interop-check.mjs", import.meta.url))],
+    [compiledRoute, compiledPath],
+    [`/compiled/${wasmFile}`, resolve(dirname(compiledPath), wasmFile)],
+    ["/interop-check.mjs", fixturePath ?? fileURLToPath(new URL("./interop-check.mjs", import.meta.url))],
 ]);
 const origin = "http://polyglue.test";
 const browser = await chromium.launch();
@@ -44,12 +47,12 @@ try {
     });
 
     await page.goto(origin);
-    await page.evaluate(async () => {
+    await page.evaluate(async (compiledRoute) => {
         const bindings = await import("/generated/polyglue-wasm.mjs");
-        const { default: createModule } = await import("/compiled/arithmetic-wasm.mjs");
+        const { default: createModule } = await import(compiledRoute);
         const { verifyInterop } = await import("/interop-check.mjs");
         await verifyInterop(createModule, bindings);
-    });
+    }, compiledRoute);
     console.log(`WASM32 and JavaScript interop passed in Chromium ${browser.version()}`);
 } finally {
     await browser.close();

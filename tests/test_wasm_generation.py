@@ -43,7 +43,31 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
     assert not (bundle / "support/jni").exists()
 
 
-@pytest.mark.parametrize("source", ["record Object { id: uint64; }", "interface Probe { close(): void; }", "interface Probe { then(): void; }"])
+def test_wasm_generates_checked_nominal_values_and_type_brands(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; enum Mode { Low = -2147483648, Normal = 7 } flags Access { Read = 1, Remote = 2147483648 } record Sample { mode: Mode; access: Access; } interface Probe { echo(input: Sample): Sample; select(mode: Mode, access: Access): Mode; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    wasm = tmp_path / "wasm"
+    compiler.generate("wasm", wasm)
+    compiler.generate("c", tmp_path / "c")
+
+    assert (wasm / "polyglue-native.h").read_bytes() == (tmp_path / "c/polyglue-native.h").read_bytes()
+    js = (wasm / "polyglue-wasm.mjs").read_text(encoding="utf-8")
+    assert "export const Mode = Object.freeze" in js
+    assert "Low: -2147483648" in js
+    assert "Remote: 2147483648" in js
+    assert "_pgRequireMode(decodeInteger(words[offset + 0], 32, true))" in js
+    assert "BigInt.asUintN(32, BigInt(_pgRequireAccess(_arg2)))" in js
+    types = (wasm / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
+    assert "export type Mode = (-2147483648 | 7) & { readonly [_pgModeBrand]: void };" in types
+    assert "export type Access = number & { readonly [_pgAccessBrand]: void };" in types
+    bridge = (wasm / "polyglue-wasm.cpp").read_text(encoding="utf-8")
+    assert "static_cast<std::uint64_t>(input[1]) > 4294967295ULL" in bridge
+
+
+@pytest.mark.parametrize("source", ["record Object { id: uint64; }", "interface Probe { close(): void; }", "interface Probe { then(): void; }", "flags Object { Read = 1 }"])
 def test_wasm_rejects_names_that_conflict_with_the_runtime(tmp_path, source):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")

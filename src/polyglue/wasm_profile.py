@@ -16,7 +16,7 @@ class WasmProfile:
         self.layout = WordLayout(plan, span, "WASM")
         self.contract = contract_words(plan)
 
-        names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces}
+        names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
         conflicts = names & _RESERVED_TYPES
 
         if conflicts:
@@ -38,7 +38,7 @@ class WasmProfile:
         if native_type.float_width:
             return "number"
 
-        if native_type.record:
+        if native_type.record or native_type.nominal:
             return native_type.cpp_name
 
         if native_type.c_name == "void":
@@ -57,6 +57,9 @@ class WasmProfile:
         if native_type.record:
             return f'requireRecord({value}, _pg{native_type.cpp_name}Instances, "{native_type.cpp_name}")'
 
+        if native_type.nominal:
+            return f"_pgRequire{native_type.cpp_name}({value})"
+
         width, signed = _TYPES[native_type.c_name]
         return f"requireInteger({value}, {width}, {signed})"
 
@@ -66,6 +69,9 @@ class WasmProfile:
 
         if native_type.float_width:
             return f"{words}[{offset}] = encodeFloat({value}, {native_type.float_width})"
+
+        if native_type.nominal:
+            return f"{words}[{offset}] = BigInt.asUintN(32, BigInt({self.validate(native_type, value)}))"
 
         return f"{words}[{offset}] = BigInt.asUintN(64, BigInt({self.validate(native_type, value)}))"
 
@@ -79,6 +85,10 @@ class WasmProfile:
 
         if native_type.record:
             return f"_pgRead{native_type.cpp_name}({words}, {offset})"
+
+        if native_type.nominal:
+            signed = "true" if native_type.nominal == "enum" else "false"
+            return f"_pgRequire{native_type.cpp_name}(decodeInteger({words}[{offset}], 32, {signed}))"
 
         width, signed = _TYPES[native_type.c_name]
         return f"decodeInteger({words}[{offset}], {width}, {signed})"

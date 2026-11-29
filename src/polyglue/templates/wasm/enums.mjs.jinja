@@ -1,0 +1,41 @@
+{% for definition in plan.enums %}
+{% set name = definition.type.cpp_name %}
+function _pgRequire{{ name }}(value) {
+    const checked = requireInteger(value, 32, {{ "false" if definition.flags else "true" }});
+{% if definition.flags %}
+    if ((checked & ~{{ definition.known_mask }}) !== 0) {
+        throw new globalThis.RangeError("{{ name }} contains an unknown flag bit");
+    }
+
+    return checked >>> 0;
+{% else %}
+    switch (checked) {
+{% for member in definition.members %}
+        case {{ member.value }}: return {{ member.value }};
+{% endfor %}
+        default: throw new globalThis.RangeError("Unknown {{ name }} value");
+    }
+{% endif %}
+}
+
+export const {{ name }} = Object.freeze({
+{% for member in definition.members %}
+    {{ member.cpp_name }}: {{ member.value }},
+{% endfor %}
+{% if definition.flags %}
+    fromBits: _pgRequire{{ name }},
+    combine(...values) {
+        let mask = 0;
+
+        for (const value of values) {
+            mask |= _pgRequire{{ name }}(value);
+        }
+
+        return mask >>> 0;
+    },
+{% else %}
+    fromRawValue: _pgRequire{{ name }},
+{% endif %}
+});
+
+{% endfor %}

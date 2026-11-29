@@ -49,9 +49,6 @@ class Compiler:
 
             plan = replace(plan, namespace=namespace)
 
-        if plan.enums and target == "wasm":
-            raise SemanticError("TARGET_UNSUPPORTED", f"Enum and flags bindings are not implemented for target: {target}", span)
-
         if target == "swift":
             validate_swift(plan, span)
 

@@ -100,6 +100,8 @@ The Objective-C bindings for the same module use `NS_CLOSED_ENUM` and `NS_OPTION
 
 Dart Native uses `Mode.Current` and supports masks such as `Access.Read | Access.Remote` in synchronous calls. [Dart Native generation](dart-generation.md)
 
+The JavaScript and TypeScript bindings for WebAssembly use `Mode.Current` and `Access.combine(Access.Read, Access.Remote)`. [WebAssembly generation](wasm-generation.md)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.

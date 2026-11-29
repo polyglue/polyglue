@@ -17,6 +17,7 @@ export interface ProviderOwner {
     withNativeOwner<Result>(action: (address: number) => Result): Result;
 }
 
+{% include "wasm/enums.d.mts.jinja" %}
 {% for record in plan.records %}
 export class {{ record.type.cpp_name }} {
     constructor({% for field in record.fields %}_field{{ loop.index }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %});

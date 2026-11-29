@@ -4,6 +4,7 @@ import { decodeBoolean, decodeFloat, decodeInteger, encodeFloat, requireBoolean,
 
 export { PolyGlueError };
 
+{% include "wasm/enums.mjs.jinja" %}
 {% for record in plan.records %}
 const _pg{{ record.type.cpp_name }}Instances = new WeakSet();
 
