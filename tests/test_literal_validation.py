@@ -24,7 +24,9 @@ def test_integer_boundaries(tmp_path, name, minimum, maximum):
 
 
 def test_direct_literals_defaults_and_deferred_references(tmp_path):
-    result = analyze(tmp_path, r'''enum State { Ready = 1 }
+    result = analyze(
+        tmp_path,
+        r"""enum State { Ready = 1 }
 const Count: int32 = 5;
 const StateValue: State = State.Ready;
 const Text: string = "a\u0000\uD83D\uDE00";
@@ -34,33 +36,37 @@ const Flags: array<bool> = [true, false];
 const Keys: set<string> = [];
 const Lookup: map<string, optional<list<uint64>>> = {"a": [0, 18446744073709551615], "b": null};
 record Item<T> { item: T = 1; count: int32 = Count; enabled: bool = true; maybe: optional<string> = null; value: int8 = -128; omitted: string; }
-''')
+""",
+    )
     assert len(result.symbols) == 10
 
 
-@pytest.mark.parametrize(("source", "code", "token"), [
-    ("const C: bool = 1;", "INVALID_LITERAL_TYPE", "1"),
-    ("const C: string = false;", "INVALID_LITERAL_TYPE", "false"),
-    ("const C: int32 = true;", "INVALID_LITERAL_TYPE", "true"),
-    ("const C: int32 = 1.5;", "INVALID_LITERAL_TYPE", "1.5"),
-    ("const C: string = null;", "INVALID_LITERAL_TYPE", "null"),
-    ("const C: optional<bool> = 1;", "INVALID_LITERAL_TYPE", "1"),
-    ("const C: list<int32> = {};", "INVALID_LITERAL_TYPE", "{}"),
-    ("const C: map<string, bool> = [];", "INVALID_LITERAL_TYPE", "[]"),
-    ("const C: list<optional<uint8>> = [null, 256];", "INTEGER_RANGE", "256"),
-    ('const C: map<int32, bool> = {"x": true};', "INVALID_LITERAL_TYPE", '"x"'),
-    ('const C: map<string, bool> = {"x": 1};', "INVALID_LITERAL_TYPE", "1"),
-    ("record R { x: uint16 = -1; }", "INTEGER_RANGE", "-1"),
-    ("const C: array<bool> = [1];", "INVALID_LITERAL_TYPE", "1"),
-    ("const C: set<string> = [false];", "INVALID_LITERAL_TYPE", "false"),
-])
+@pytest.mark.parametrize(
+    ("source", "code", "token"),
+    [
+        ("const C: bool = 1;", "INVALID_LITERAL_TYPE", "1"),
+        ("const C: string = false;", "INVALID_LITERAL_TYPE", "false"),
+        ("const C: int32 = true;", "INVALID_LITERAL_TYPE", "true"),
+        ("const C: int32 = 1.5;", "INVALID_LITERAL_TYPE", "1.5"),
+        ("const C: string = null;", "INVALID_LITERAL_TYPE", "null"),
+        ("const C: optional<bool> = 1;", "INVALID_LITERAL_TYPE", "1"),
+        ("const C: list<int32> = {};", "INVALID_LITERAL_TYPE", "{}"),
+        ("const C: map<string, bool> = [];", "INVALID_LITERAL_TYPE", "[]"),
+        ("const C: list<optional<uint8>> = [null, 256];", "INTEGER_RANGE", "256"),
+        ('const C: map<int32, bool> = {"x": true};', "INVALID_LITERAL_TYPE", '"x"'),
+        ('const C: map<string, bool> = {"x": 1};', "INVALID_LITERAL_TYPE", "1"),
+        ("record R { x: uint16 = -1; }", "INTEGER_RANGE", "-1"),
+        ("const C: array<bool> = [1];", "INVALID_LITERAL_TYPE", "1"),
+        ("const C: set<string> = [false];", "INVALID_LITERAL_TYPE", "false"),
+    ],
+)
 def test_direct_literal_errors_report_exact_source(tmp_path, source, code, token):
     with pytest.raises(SemanticError) as raised:
         analyze(tmp_path, source)
     error = raised.value
     assert error.code == code
     full_source = "module app;\n" + source
-    assert full_source[error.span.start_offset:error.span.end_offset] == token
+    assert full_source[error.span.start_offset : error.span.end_offset] == token
 
 
 def test_nested_collection_validation_is_iterative(tmp_path):
@@ -72,7 +78,9 @@ def test_nested_collection_validation_is_iterative(tmp_path):
 
 
 def test_float_literals_and_direct_key_equality(tmp_path):
-    analyze(tmp_path, r'''const Value: float32 = 1.00000005960464477539062500000001;
+    analyze(
+        tmp_path,
+        r"""const Value: float32 = 1.00000005960464477539062500000001;
 const Values: array<float64> = [1, -0.0, 5e-324];
 const TextKeys: set<string> = ["é", "e\u0301", "😀"];
 const BoolKeys: map<bool, int32> = {true: 1, false: 2};
@@ -82,27 +90,31 @@ const Pending: set<int32> = [Count, 2];
 enum State { Ready = 1 }
 const Nominal: set<State> = [State.Ready];
 const Deferred: set<uuid> = ["00000000-0000-0000-0000-000000000000"];
-''')
+""",
+    )
 
 
-@pytest.mark.parametrize(("source", "code", "token"), [
-    ("const C: float32 = 3.5e38;", "FLOAT_RANGE", "3.5e38"),
-    ("record R { x: float64 = 1e309; }", "FLOAT_RANGE", "1e309"),
-    ("const C: float64 = true;", "INVALID_LITERAL_TYPE", "true"),
-    ("const C: set<int32> = [+01, 1];", "DUPLICATE_COLLECTION_KEY", "1"),
-    ("const C: map<int32, bool> = {-0: true, 0: false};", "DUPLICATE_COLLECTION_KEY", "0"),
-    ("const C: set<bool> = [true, false, true];", "DUPLICATE_COLLECTION_KEY", "true"),
-    (r'const C: map<string, int32> = {"é": 1, "\u00e9": 2};', "DUPLICATE_COLLECTION_KEY", r'"\u00e9"'),
-    (r'const C: set<string> = ["😀", "\uD83D\uDE00"];', "DUPLICATE_COLLECTION_KEY", r'"\uD83D\uDE00"'),
-    ("const C: list<set<uint8>> = [[2, 2]];", "DUPLICATE_COLLECTION_KEY", "2"),
-])
+@pytest.mark.parametrize(
+    ("source", "code", "token"),
+    [
+        ("const C: float32 = 3.5e38;", "FLOAT_RANGE", "3.5e38"),
+        ("record R { x: float64 = 1e309; }", "FLOAT_RANGE", "1e309"),
+        ("const C: float64 = true;", "INVALID_LITERAL_TYPE", "true"),
+        ("const C: set<int32> = [+01, 1];", "DUPLICATE_COLLECTION_KEY", "1"),
+        ("const C: map<int32, bool> = {-0: true, 0: false};", "DUPLICATE_COLLECTION_KEY", "0"),
+        ("const C: set<bool> = [true, false, true];", "DUPLICATE_COLLECTION_KEY", "true"),
+        (r'const C: map<string, int32> = {"é": 1, "\u00e9": 2};', "DUPLICATE_COLLECTION_KEY", r'"\u00e9"'),
+        (r'const C: set<string> = ["😀", "\uD83D\uDE00"];', "DUPLICATE_COLLECTION_KEY", r'"\uD83D\uDE00"'),
+        ("const C: list<set<uint8>> = [[2, 2]];", "DUPLICATE_COLLECTION_KEY", "2"),
+    ],
+)
 def test_float_and_duplicate_key_diagnostics(tmp_path, source, code, token):
     with pytest.raises(SemanticError) as raised:
         analyze(tmp_path, source)
     error = raised.value
     assert error.code == code
     full_source = "module app;\n" + source
-    assert full_source[error.span.start_offset:error.span.end_offset] == token
+    assert full_source[error.span.start_offset : error.span.end_offset] == token
     if code == "DUPLICATE_COLLECTION_KEY":
         assert len(error.related) == 1
         assert error.related[0].start_offset < error.span.start_offset

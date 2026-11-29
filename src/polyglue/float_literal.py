@@ -1,7 +1,6 @@
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-
 _FORMATS = {32: (23, 127), 64: (52, 1023)}
 # Every binary64 rounding midpoint has at most 769 significant decimal digits
 # (an integer of at most 54 bits times a power of two >= 2**-1075).
@@ -34,9 +33,9 @@ def parse_float_token(token: str, width: int, span: SourceSpan) -> int:
     denominator = 1
     scale = order - len(digits)
     if scale >= 0:
-        numerator *= 10 ** scale
+        numerator *= 10**scale
     else:
-        denominator = 10 ** -scale
+        denominator = 10**-scale
 
     exponent = numerator.bit_length() - denominator.bit_length()
     if exponent >= 0:

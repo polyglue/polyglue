@@ -7,17 +7,7 @@ from polyglue.literal_expression import LiteralExpression
 from polyglue.literal_kind import LiteralKind
 from polyglue.semantic_error import SemanticError
 
-
-_INTEGER_RANGES = MappingProxyType({
-    "int8": (-(1 << 7), (1 << 7) - 1),
-    "int16": (-(1 << 15), (1 << 15) - 1),
-    "int32": (-(1 << 31), (1 << 31) - 1),
-    "int64": (-(1 << 63), (1 << 63) - 1),
-    "uint8": (0, (1 << 8) - 1),
-    "uint16": (0, (1 << 16) - 1),
-    "uint32": (0, (1 << 32) - 1),
-    "uint64": (0, (1 << 64) - 1),
-})
+_INTEGER_RANGES = MappingProxyType({"int8": (-(1 << 7), (1 << 7) - 1), "int16": (-(1 << 15), (1 << 15) - 1), "int32": (-(1 << 31), (1 << 31) - 1), "int64": (-(1 << 63), (1 << 63) - 1), "uint8": (0, (1 << 8) - 1), "uint16": (0, (1 << 16) - 1), "uint32": (0, (1 << 32) - 1), "uint64": (0, (1 << 64) - 1)})
 
 DIRECT_KEY_TYPES = frozenset(_INTEGER_RANGES) | {"bool", "string"}
 
@@ -45,4 +35,3 @@ def parse_scalar_literal(name: str, literal: LiteralExpression) -> int | bool | 
     require_kind(literal, name, (LiteralKind.STRING,))
     assert literal.token is not None
     return json.loads(literal.token).encode("utf-8")
-

@@ -1,10 +1,11 @@
-from collections.abc import Mapping, Set
+from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 
-def dependency_closure(graph: Mapping[tuple[str, ...], Set[tuple[str, ...]]], root: tuple[str, ...], span: SourceSpan) -> frozenset[tuple[str, ...]]:
+def dependency_closure(graph: Mapping[tuple[str, ...], AbstractSet[tuple[str, ...]]], root: tuple[str, ...], span: SourceSpan) -> frozenset[tuple[str, ...]]:
     if root not in graph:
         raise SemanticError("UNKNOWN_MODULE", f"Unknown module: {'.'.join(root)}", span)
 

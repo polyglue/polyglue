@@ -1,4 +1,5 @@
-from collections.abc import Mapping, Set
+from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 
 from polyglue.declaration import Declaration
 from polyglue.import_binding import ImportBinding
@@ -7,7 +8,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 
-def bind_imports(header: ModuleHeader, symbols: Mapping[tuple[str, ...], Declaration], modules: Set[tuple[str, ...]], reachable: Set[tuple[str, ...]]) -> dict[str, ImportBinding]:
+def bind_imports(header: ModuleHeader, symbols: Mapping[tuple[str, ...], Declaration], modules: AbstractSet[tuple[str, ...]], reachable: AbstractSet[tuple[str, ...]]) -> dict[str, ImportBinding]:
     bindings: dict[str, ImportBinding] = {}
 
     for declaration in header.imports:
@@ -42,7 +43,7 @@ def bind_imports(header: ModuleHeader, symbols: Mapping[tuple[str, ...], Declara
     return bindings
 
 
-def resolve_symbol(name: tuple[str, ...], header: ModuleHeader, bindings: Mapping[str, ImportBinding], symbols: Mapping[tuple[str, ...], Declaration], modules: Set[tuple[str, ...]], reachable: Set[tuple[str, ...]], span: SourceSpan) -> tuple[str, ...]:
+def resolve_symbol(name: tuple[str, ...], header: ModuleHeader, bindings: Mapping[str, ImportBinding], symbols: Mapping[tuple[str, ...], Declaration], modules: AbstractSet[tuple[str, ...]], reachable: AbstractSet[tuple[str, ...]], span: SourceSpan) -> tuple[str, ...]:
     binding = bindings.get(name[0])
 
     if len(name) == 1:
@@ -65,7 +66,7 @@ def resolve_symbol(name: tuple[str, ...], header: ModuleHeader, bindings: Mappin
     return identity
 
 
-def _check_module(module: tuple[str, ...], current: tuple[str, ...], modules: Set[tuple[str, ...]], reachable: Set[tuple[str, ...]], span: SourceSpan) -> None:
+def _check_module(module: tuple[str, ...], current: tuple[str, ...], modules: AbstractSet[tuple[str, ...]], reachable: AbstractSet[tuple[str, ...]], span: SourceSpan) -> None:
     if module not in modules:
         raise SemanticError("UNKNOWN_MODULE", f"Unknown module: {'.'.join(module)}", span)
 
@@ -73,7 +74,7 @@ def _check_module(module: tuple[str, ...], current: tuple[str, ...], modules: Se
         raise SemanticError("UNDECLARED_DEPENDENCY", f"Module is not a declared dependency: {'.'.join(module)}", span)
 
 
-def _check_symbol(identity: tuple[str, ...], current: tuple[str, ...], symbols: Mapping[tuple[str, ...], Declaration], modules: Set[tuple[str, ...]], reachable: Set[tuple[str, ...]], span: SourceSpan) -> None:
+def _check_symbol(identity: tuple[str, ...], current: tuple[str, ...], symbols: Mapping[tuple[str, ...], Declaration], modules: AbstractSet[tuple[str, ...]], reachable: AbstractSet[tuple[str, ...]], span: SourceSpan) -> None:
     module = identity[:-1]
     _check_module(module, current, modules, reachable, span)
     symbol = symbols.get(identity)

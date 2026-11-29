@@ -1,0 +1,162 @@
+import re
+from pathlib import Path
+
+from lark import UnexpectedInput
+
+from polyglue.config_yaml import ConfigValue, config_error, read_config_yaml
+from polyglue.parser import parse_idl
+from polyglue.source_analysis import SourceAnalysis
+from polyglue.source_frontend import analyze_sources
+from polyglue.source_manifest import SourceManifest
+from polyglue.source_module import SourceModule
+
+_MODULE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
+_VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
+_MAX_MANIFESTS = 256
+
+
+def analyze_source_config(config: Path) -> SourceAnalysis:
+    config = _manifest_path(config)
+    document = read_config_yaml(config)
+
+    if isinstance(document, dict) and "modules" in document:
+        project = _mapping(config, document, "project configuration", {"project", "modules"})
+
+        if "project" in project:
+            metadata = _mapping(config, project["project"], "project", {"name", "version"})
+            _text(config, metadata.get("name"), "project.name")
+            _version(config, metadata)
+
+        paths = _strings(config, project["modules"], "modules")
+
+        if not paths:
+            raise config_error(config, "Select at least one source module")
+
+        root_paths = tuple(_manifest_path(config.parent / path) for path in paths)
+        manifests: dict[Path, SourceManifest] = {}
+    else:
+        root_paths = (config,)
+        manifests = {config: _read_module(config, document)}
+
+    pending = list(reversed(root_paths))
+    owners: dict[tuple[str, ...], Path] = {}
+    modules: dict[tuple[str, ...], SourceModule] = {}
+
+    while pending:
+        path = pending.pop()
+        manifest = _load_manifest(path, manifests)
+        owner = owners.setdefault(manifest.name, path)
+
+        if owner != path:
+            raise config_error(path, f"Module {'.'.join(manifest.name)} also belongs to {owner}")
+
+        if manifest.name in modules:
+            continue
+
+        dependencies = set()
+
+        for dependency_path, expected_version in manifest.dependencies:
+            dependency = _load_manifest(dependency_path, manifests)
+
+            if expected_version is not None and expected_version != dependency.version:
+                raise config_error(path, f"Dependency {'.'.join(dependency.name)} requires version {expected_version}; found {dependency.version or 'unversioned'}")
+
+            dependencies.add(dependency.name)
+            pending.append(dependency_path)
+
+        modules[manifest.name] = SourceModule(path, frozenset(dependencies), manifest.sources, manifest.excludes)
+
+    return analyze_sources(modules, (manifests[path].name for path in root_paths))
+
+
+def _load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceManifest:
+    if path not in manifests:
+        if len(manifests) >= _MAX_MANIFESTS:
+            raise config_error(path, "Configuration exceeds the source module limit")
+
+        manifests[path] = _read_module(path, read_config_yaml(path))
+
+    return manifests[path]
+
+
+def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
+    config = _mapping(path, document, "module configuration", {"module", "sources", "excludes", "dependencies"})
+    metadata = _mapping(path, config.get("module"), "module", {"name", "version"})
+    name = _text(path, metadata.get("name"), "module.name")
+
+    if not _MODULE_NAME.fullmatch(name):
+        raise config_error(path, f"Invalid module name: {name}")
+
+    try:
+        parse_idl(f"module {name};")
+    except UnexpectedInput as error:
+        raise config_error(path, f"Reserved identifier in module name: {name}") from error
+
+    version = _version(path, metadata)
+    sources = _strings(path, config.get("sources", ["idl/**/*.idl"]), "sources")
+    excludes = _strings(path, config.get("excludes", []), "excludes")
+    dependencies = _mapping(path, config.get("dependencies", {}), "dependencies")
+    edges = []
+
+    for alias, entry in dependencies.items():
+        dependency = _mapping(path, entry, f"dependency {alias}", {"mode", "path", "version"})
+
+        if dependency.get("mode") != "source":
+            raise config_error(path, f"Dependency {alias} requires mode: source for source analysis")
+
+        relative_path = _text(path, dependency.get("path"), "dependency.path")
+        dependency_version = _version(path, dependency)
+        edges.append((_manifest_path(path.parent / relative_path), dependency_version))
+
+    return SourceManifest(tuple(name.split(".")), version, sources, excludes, tuple(edges))
+
+
+def _manifest_path(path: Path) -> Path:
+    try:
+        resolved = path.resolve(strict=True)
+    except OSError as error:
+        raise config_error(path, "Cannot resolve the configuration file") from error
+
+    if not resolved.is_file():
+        raise config_error(path, "Configuration must be a regular file")
+
+    return resolved
+
+
+def _mapping(path: Path, value: ConfigValue | None, label: str, keys: set[str] | None = None) -> dict[str, ConfigValue]:
+    if not isinstance(value, dict):
+        raise config_error(path, f"{label} must be a mapping")
+
+    if keys is not None:
+        unknown = sorted(value.keys() - keys)
+
+        if unknown:
+            raise config_error(path, f"Unknown or unsupported {label} keys: {', '.join(unknown)}")
+
+    return value
+
+
+def _text(path: Path, value: ConfigValue | None, label: str) -> str:
+    if not isinstance(value, str) or not value or "\x00" in value:
+        raise config_error(path, f"{label} must be a nonempty string")
+
+    return value
+
+
+def _strings(path: Path, value: ConfigValue, label: str) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        raise config_error(path, f"{label} must be a list")
+
+    return tuple(_text(path, item, label) for item in value)
+
+
+def _version(path: Path, metadata: dict[str, ConfigValue]) -> str | None:
+    if "version" not in metadata:
+        return None
+
+    version = _text(path, metadata["version"], "version")
+
+    if not _VERSION.fullmatch(version):
+        raise config_error(path, "Version must use MAJOR.MINOR.PATCH")
+
+    return version

@@ -36,7 +36,7 @@ def test_cycle_across_files_uses_resolved_names_and_actual_cycle_spans():
 
 
 def test_valid_deep_chain_and_shared_base_across_modules():
-    domain = parse_source("module domain; interface Root {}", "base.idl")
+    domain = parse_source("module domain; interface Root { ping(): void; }", "base.idl")
     declarations = [f"interface N{index:04d} : N{index + 1:04d} {{}}" for index in range(1499)]
     declarations.extend(["interface N1499 : Remote.Root {}", "interface ZChild : N0001 {}", "record Value {}"])
     source = parse_source("module app; import domain as Remote;\n" + "\n".join(declarations), "app.idl")
@@ -56,5 +56,26 @@ def test_frontend_rejects_cycle_in_source_files(tmp_path):
     assert raised.value.code == "INHERITANCE_CYCLE"
     assert raised.value.span.source_name.endswith("b.idl")
     assert raised.value.related[0].source_name.endswith("a.idl")
-    (directory / "b.idl").write_text("module app; interface B {}", encoding="utf-8")
+    (directory / "b.idl").write_text("module app; interface B { ping(): void; }", encoding="utf-8")
     assert len(analyze_sources(modules, [("app",)]).symbols) == 2
+
+
+@pytest.mark.parametrize(("source", "code"), [("interface Empty {}", "EMPTY_INTERFACE"), ("private interface Base { ping(): void; } interface Child : Base {}", "PRIVATE_SIGNATURE_TYPE"), ("interface Helpers { static ping(): void; } interface Child : Helpers { run(): void; }", "INVALID_STATIC_BASE")])
+def test_rejects_invalid_instance_contracts(source, code):
+    unit = parse_source(f"module app; {source}", "app.idl")
+
+    with pytest.raises(SemanticError) as raised:
+        validate((unit,), {("app",): set()})
+
+    assert raised.value.code == code
+    assert raised.value.span.source_name == "app.idl"
+
+
+def test_frontend_keeps_inherited_instance_capabilities_with_only_local_static_operations(tmp_path):
+    manifest = tmp_path / "module.yaml"
+    manifest.write_text("module: {name: app}", encoding="utf-8")
+    source = tmp_path / "app.idl"
+    source.write_text("module app; interface A { ping(): void; } interface B : A { static make(): B; } interface C : B {} record Holder { value: WeakRef<C>; }", encoding="utf-8")
+    modules = {("app",): SourceModule(manifest, sources=("app.idl",))}
+
+    assert len(analyze_sources(modules, [("app",)]).symbols) == 4

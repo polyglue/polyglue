@@ -7,7 +7,7 @@ from polyglue.symbol_table import index_symbols
 
 
 def test_all_declaration_kinds_preserve_names_visibility_and_spans():
-    source = '''module example;
+    source = """module example;
 /// A page.
 @deprecated("Use another page")
 private record Page<T> { item: T; }
@@ -18,15 +18,24 @@ interface Store { find(): State; }
 async callback Changed(value: State): void;
 public const Limit: int32 = 10;
 specialize common.Page<example.State> as StatePage;
-'''
+"""
     unit = parse_source(source, "example.idl")
     assert unit.header.name == ("example",)
-    assert [(item.name, item.kind, item.public) for item in unit.declarations] == [("Page", DeclarationKind.RECORD, False), ("State", DeclarationKind.ENUM, True), ("Permission", DeclarationKind.FLAGS, True), ("Outcome", DeclarationKind.VARIANT, True), ("Store", DeclarationKind.INTERFACE, True), ("Changed", DeclarationKind.CALLBACK, True), ("Limit", DeclarationKind.CONSTANT, True), ("StatePage", DeclarationKind.SPECIALIZATION, True)]
+    assert [(item.name, item.kind, item.public) for item in unit.declarations] == [
+        ("Page", DeclarationKind.RECORD, False),
+        ("State", DeclarationKind.ENUM, True),
+        ("Permission", DeclarationKind.FLAGS, True),
+        ("Outcome", DeclarationKind.VARIANT, True),
+        ("Store", DeclarationKind.INTERFACE, True),
+        ("Changed", DeclarationKind.CALLBACK, True),
+        ("Limit", DeclarationKind.CONSTANT, True),
+        ("StatePage", DeclarationKind.SPECIALIZATION, True),
+    ]
     first = unit.declarations[0].span
     assert first.source_name == "example.idl"
     assert first.line == 2
     assert first.end_line == 4
-    assert source[first.start_offset:first.end_offset].endswith("private record Page<T> { item: T; }")
+    assert source[first.start_offset : first.end_offset].endswith("private record Page<T> { item: T; }")
     assert unit.declarations[-1].span.line == 11
 
 

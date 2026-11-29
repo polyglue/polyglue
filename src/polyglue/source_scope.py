@@ -1,4 +1,5 @@
-from collections.abc import Mapping, Set
+from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -14,13 +15,13 @@ from polyglue.source_span import SourceSpan
 class SourceScope:
     header: ModuleHeader
     symbols: Mapping[tuple[str, ...], Declaration]
-    modules: Set[tuple[str, ...]]
+    modules: AbstractSet[tuple[str, ...]]
     reachable: frozenset[tuple[str, ...]]
     bindings: Mapping[str, ImportBinding]
 
     # The compiler owns one immutable symbol index and dependency graph for all file scopes.
     @classmethod
-    def from_graph(cls, header: ModuleHeader, symbols: Mapping[tuple[str, ...], Declaration], graph: Mapping[tuple[str, ...], Set[tuple[str, ...]]]) -> 'SourceScope':
+    def from_graph(cls, header: ModuleHeader, symbols: Mapping[tuple[str, ...], Declaration], graph: Mapping[tuple[str, ...], AbstractSet[tuple[str, ...]]]) -> SourceScope:
         reachable = dependency_closure(graph, header.name, header.span)
         modules = graph.keys()
         bindings = bind_imports(header, symbols, modules, reachable)

@@ -6,7 +6,6 @@ from polyglue.source_unit import SourceUnit
 from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
-
 _Identity = tuple[str, ...]
 _Edge = tuple[_Identity, SourceSpan]
 

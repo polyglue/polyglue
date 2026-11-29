@@ -1,0 +1,53 @@
+[build-system]
+requires = ["uv_build==0.13.10"]
+build-backend = "uv_build"
+
+[project]
+name = "polyglue"
+version = "0.0.1"
+description = "Typed interface compiler for native and managed runtimes"
+readme = "README.md"
+requires-python = ">=3.15,<3.16"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Paulo Coutinho" }]
+dependencies = ["lark>=1.3.1,<2", "PyYAML>=6.0.4,<7"]
+
+[project.urls]
+Repository = "https://github.com/polyglue/polyglue"
+Issues = "https://github.com/polyglue/polyglue/issues"
+
+[project.scripts]
+polyglue = "polyglue.cli:main"
+
+[dependency-groups]
+dev = [
+    "coverage==7.17.5",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+]
+package = ["twine==7.0.0"]
+
+[tool.ruff]
+line-length = 320
+target-version = "py315"
+
+[tool.ruff.format]
+skip-magic-trailing-comma = true
+
+[tool.ruff.lint.isort]
+split-on-trailing-comma = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov --cov-report=term-missing --cov-report=xml --cov-report=json"
+
+[tool.coverage.run]
+branch = true
+source = ["src/polyglue"]
+
+[tool.coverage.report]
+fail_under = 100
+exclude_lines = []
+partial_branches = []

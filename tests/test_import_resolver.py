@@ -40,18 +40,21 @@ def test_file_local_imports_and_case_sensitive_symbols():
         assert error.value.span.source_name == "second.idl"
 
 
-@pytest.mark.parametrize(("source", "code"), [
-    ("import domain.Hidden;", "PRIVATE_SYMBOL"),
-    ("import domain.{Hidden};", "PRIVATE_SYMBOL"),
-    ("import domain.Missing;", "UNKNOWN_SYMBOL"),
-    ("import missing.User;", "UNKNOWN_MODULE"),
-    ("import missing.{User};", "UNKNOWN_MODULE"),
-    ("import other.User;", "UNDECLARED_DEPENDENCY"),
-    ("import other as remote;", "UNDECLARED_DEPENDENCY"),
-    ("import domain.User as Local;", "IMPORT_CONFLICT"),
-    ("import domain.User; import domain.State as User;", "IMPORT_CONFLICT"),
-    ("import domain.{User, User};", "IMPORT_CONFLICT"),
-])
+@pytest.mark.parametrize(
+    ("source", "code"),
+    [
+        ("import domain.Hidden;", "PRIVATE_SYMBOL"),
+        ("import domain.{Hidden};", "PRIVATE_SYMBOL"),
+        ("import domain.Missing;", "UNKNOWN_SYMBOL"),
+        ("import missing.User;", "UNKNOWN_MODULE"),
+        ("import missing.{User};", "UNKNOWN_MODULE"),
+        ("import other.User;", "UNDECLARED_DEPENDENCY"),
+        ("import other as remote;", "UNDECLARED_DEPENDENCY"),
+        ("import domain.User as Local;", "IMPORT_CONFLICT"),
+        ("import domain.User; import domain.State as User;", "IMPORT_CONFLICT"),
+        ("import domain.{User, User};", "IMPORT_CONFLICT"),
+    ],
+)
 def test_invalid_imports(source, code):
     header, symbols, modules = make_scope("module app; " + source)
     with pytest.raises(SemanticError) as error:

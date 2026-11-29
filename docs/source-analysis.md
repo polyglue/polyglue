@@ -1,0 +1,54 @@
+# Source analysis
+
+PolyGlue analyzes local IDL files and their source dependencies. It checks syntax, file-local imports, logical symbols, initial type and value rules, local overloads, explicit specialization aliases and interface inheritance. Complete semantic validation, generated bindings and native runtime checks are tracked in the [specification](../PROJECT.md).
+
+From the repository, set up the locked environment and verify the entry point.
+
+~~~bash
+make sync
+uv run --locked polyglue --version
+~~~
+
+Create a `module.yaml` with a logical name and an explicit source path.
+
+~~~yaml
+module:
+  name: example
+sources:
+  - account.idl
+~~~
+
+Save this source as `account.idl` next to the manifest.
+
+~~~idl
+module example;
+
+record Account {
+    id: uint64;
+}
+~~~
+
+~~~bash
+uv run --locked polyglue analyze-sources --config path/to/module.yaml --json
+~~~
+
+A successful command returns `{"source_files": 1, "declarations": 1}` on standard output. Invalid configuration or IDL returns exit code 1 and a diagnostic on standard error. With `--json`, a diagnostic contains a symbolic code, message, source span and related spans.
+
+## Source manifests
+
+- `module.name` is a case-sensitive logical identifier with optional dot-separated segments. It must match the IDL module header in every selected source.
+- `module.version` is optional and uses `MAJOR.MINOR.PATCH`.
+- `sources` selects files or glob patterns, relative to the manifest. The default is `idl/**/*.idl`.
+- `excludes` removes explicitly named or matching files from that selection.
+- `dependencies` maps local aliases to entries with `mode: source` and a `path` to a module manifest. An optional `version` must match the dependency's declared version. Dependency aliases leave IDL logical names intact.
+
+A source project can declare `modules`, a list of module manifest paths resolved relative to `polyglue.yaml`. Optional `project` metadata contains a name and version. The analyzer visits every listed module and its transitive source dependencies. With no `--config` argument, it reads `polyglue.yaml` in the current directory. Source analysis rejects configuration keys for generation and deployment.
+
+## Local verification
+
+~~~bash
+make lint test
+make dist
+~~~
+
+The test command verifies exact statement and branch coverage for every Python production file and writes `coverage.json` and `coverage.xml`. The distribution command builds the Python wheel from the source distribution under `dist/`.

@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-from lark import UnexpectedInput
 
 from polyglue.semantic_error import SemanticError
 from polyglue.source_loader import load_source_units
@@ -82,8 +81,23 @@ def test_invalid_utf8_and_case_sensitive_module_identity(tmp_path):
 def test_invalid_syntax_and_nesting_are_not_swallowed(tmp_path):
     path = tmp_path / "a.idl"
     path.write_text("module domain; record A {", encoding="utf-8")
-    with pytest.raises(UnexpectedInput):
+    with pytest.raises(SemanticError) as raised:
         load_source_units({("domain",): [path]})
+    assert raised.value.code == "IDL_SYNTAX"
+    assert raised.value.span.source_name == path.as_posix()
+    assert raised.value.span.column == len("module domain; record A {") + 1
+    path.write_text("module domain;\n?", encoding="utf-8")
+    with pytest.raises(SemanticError) as raised:
+        load_source_units({("domain",): [path]})
+    assert raised.value.code == "IDL_SYNTAX"
+    assert raised.value.span.line == 2
+    assert raised.value.span.column == 1
+    path.write_text("module domain;\nrecord ;", encoding="utf-8")
+    with pytest.raises(SemanticError) as raised:
+        load_source_units({("domain",): [path]})
+    assert raised.value.code == "IDL_SYNTAX"
+    assert raised.value.span.line == 2
+    assert raised.value.span.column == 8
     path.write_text("module domain; record A { x: list<int32>; }", encoding="utf-8")
     with pytest.raises(ValueError, match="nesting limit"):
         load_source_units({("domain",): [path]}, max_depth=1)

@@ -3,7 +3,6 @@ from importlib.resources import files
 
 from lark import Lark, Tree
 
-
 _PARSER = Lark(files("polyglue").joinpath("idl.lark").read_text(encoding="utf-8"), parser="lalr", lexer="basic", propagate_positions=True)
 
 

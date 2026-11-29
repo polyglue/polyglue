@@ -2,31 +2,31 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (19 tasks, 30 days) |
+| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (23 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-008 · Complete CI matrix and ten final reviews](#kb-008)**<br>🔴 critical · `test` · 10/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-012 · P0 · 3.1 Project usage](#kb-012)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-013 · P0 · 3.2 Official and local generator](#kb-013)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-014 · P0 · 3.3 Tooling](#kb-014)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-015 · P0 · 3.4 Build, test and packaging commands](#kb-015)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-016 · P0 · 3.5 Development version and release authorization](#kb-016)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-017 · P0 · 3.6 PyPI Trusted Publishing (future, disabled)](#kb-017)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-018 · P0 · 3.7 Current stable tools and dependencies](#kb-018)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-019 · P0 · 4.1 Domain and repository example](#kb-019)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-020 · P0 · 4.2 Language constructs](#kb-020)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-021 · P0 · 4.3 Imports and aliases](#kb-021)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-022 · P0 · 4.4 User-defined generics](#kb-022)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-023 · P0 · 4.5 Constants, inheritance and factory flow](#kb-023)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-024 · P0 · 4.6 Static operations and factories](#kb-024)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-025 · P0 · 4.7 Inheritance, properties, overloads and generic specialization](#kb-025)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
-| **[KB-026 · P0 · 4.7.1 Concrete generic ownership and resolver limits](#kb-026)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
-| **[KB-027 · P0 · 4.8 Declaration syntax and semantic validation baseline](#kb-027)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
-| **[KB-028 · P0 · 11.1 Pipeline](#kb-028)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
+| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
+| **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-008 · Complete CI matrix and ten final reviews](#kb-008)**<br>🔴 critical · `test` · 10/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-012 · P0 · 3.1 Project usage](#kb-012)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-013 · P0 · 3.2 Official and local generator](#kb-013)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-014 · P0 · 3.3 Tooling](#kb-014)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-015 · P0 · 3.4 Build, test and packaging commands](#kb-015)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-016 · P0 · 3.5 Development version and release authorization](#kb-016)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-017 · P0 · 3.6 PyPI Trusted Publishing (future, disabled)](#kb-017)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-018 · P0 · 3.7 Current stable tools and dependencies](#kb-018)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-019 · P0 · 4.1 Domain and repository example](#kb-019)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-020 · P0 · 4.2 Language constructs](#kb-020)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-021 · P0 · 4.3 Imports and aliases](#kb-021)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-022 · P0 · 4.4 User-defined generics](#kb-022)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-023 · P0 · 4.5 Constants, inheritance and factory flow](#kb-023)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-024 · P0 · 4.6 Static operations and factories](#kb-024)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-025 · P0 · 4.7 Inheritance, properties, overloads and generic specialization](#kb-025)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-026 · P0 · 4.7.1 Concrete generic ownership and resolver limits](#kb-026)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-027 · P0 · 4.8 Declaration syntax and semantic validation baseline](#kb-027)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-028 · P0 · 11.1 Pipeline](#kb-028)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-029 · P0 · 11.2 Responsibilities](#kb-029)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-030 · P0 · 11.7 Compiler input bounds, trust and transactional output](#kb-030)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-031 · P0 · 12. Native runtime and ABI](#kb-031)**<br>🔴 critical · `feature` · 4/10 | — | — | — | — | — |
@@ -363,7 +363,7 @@ This is a roll-up, not a second implementation task. Complete the linked detaile
 - [ ] **22.1.1** ([L7120](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7120)) — Create the real Python src package, pyproject.toml, uv.lock, CLI entry point and required package resources using the latest stable verified CPython, uv and dependencies. Keep runtime dependencies minimal and development groups separate.
 - [ ] **22.1.2** ([L7121](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7121)) — Add the actual Makefile targets, EditorConfig, Ruff and target-specific formatter settings. Verify single-line calls, signatures and string literals, clear blank-line separation, English code and rare useful comments.
 - [ ] **22.1.3** ([L7122](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7122)) — Enforce dash-based multiword filenames and directory names, except documented language/tool requirements. Keep Python initializers empty and avoid TYPE_CHECKING and legacy imports.
-- [ ] **22.1.4** ([L7123](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7123)) — Add a focused gitignore covering build/dist, caches, virtual environments, local IDE state, credentials and temporary outputs. Keep lockfiles, required wrappers, fixtures and source assets tracked.
+- [x] **22.1.4** ([L7123](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7123)) — Add a focused gitignore covering build/dist, caches, virtual environments, local IDE state, credentials and temporary outputs. Keep lockfiles, required wrappers, fixtures and source assets tracked. See [KB-348](#kb-348).
 - [ ] **22.1.5** ([L7124](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7124)) — Confirm current stable dependency/action/SDK versions from official sources, pin resolved releases and document any approved incompatibility. Do not add unnecessary tools or automatic update workflows.
 - [ ] **22.1.6** ([L7125](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7125)) — Keep a single current contract. Remove old implementations, compatibility branches, aliases, unused configuration, redundant abstractions and orphaned callers whenever a contract changes.
 
@@ -389,7 +389,7 @@ PROJECT.md 22.2: finish typed AST, imports, declarations, resolution, diagnostic
 
 #### Verified implementation slices
 
-[KB-009](#kb-009), [KB-011](#kb-011), [KB-331](#kb-331). These partial source slices do not close the formal compiler gate.
+[KB-009](#kb-009), [KB-011](#kb-011), [KB-331](#kb-331), [KB-349](#kb-349), [KB-350](#kb-350) and [KB-351](#kb-351). Canonical IR and full validation remain open.
 
 #### Detailed work and formal closure gates
 
@@ -7203,7 +7203,7 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 - [ ] L5862 — All first-party Python production files under src/polyglue must reach 100% statement (line) coverage AND 100% measurable branch coverage. Include CLI, parser, config, schema, resolution, IR, mappings, naming,…
 - [ ] L5864 — Use pytest, pytest-cov and coverage.py branch measurement. Run the complete Python suite in an independent generator CI job without native SDKs; inject tool/OS test doubles for generator planning and errors,…
-- [ ] L5866–5868 — Verify the bash example/fixture against the contract: uv run --locked pytest --cov=polyglue --cov-branch --cov-report=term-missing --cov-report=xml…
+- [x] L5866–5868 — Run `make test` locally and verify exact production inventory and coverage counts. See [KB-348](#kb-348) for local results.
 - [ ] L5870 — Every registered grammar/type/annotation/config/lowering path needs meaningful valid and invalid generation fixtures, output/semantic assertions and deterministic generation. Templates are covered by generation…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
@@ -9338,13 +9338,126 @@ Linux Python 3.13.5. Baseline on `51edf5973a121cac0d900ca28a4d0215f73fc818`: 250
 
 - None
 
+### KB-348
+
+- **Title:** P0 · Bootstrap the locked Python package and test workflow
+- **Status:** done
+- **Type:** build
+- **Priority:** critical
+- **Complexity:** 4
+- **Finished:** 2026-11-29
+- **Parent gate:** [KB-001](#kb-001)
+
+#### Description
+
+Implement repository setup under PROJECT.md §3.3–3.7, §18.0.1, §19 and §22.1. The parent gates track hosted execution and the complete target CI matrix.
+
+#### Acceptance criteria
+
+- [x] Install the project with uv from the lockfile and check Ruff lint and format.
+- [x] Apply and verify Git ignore and editor rules and run the exact coverage gate locally.
+- [x] Build and inspect the wheel and sdist, and run supported CLI behavior in an isolated wheel install.
+- [x] Add independent Python frontend and distribution jobs pinned to stable action commit SHAs and validate the workflow locally.
+
+#### Verification
+
+Local macOS with CPython 3.15.2 and uv 0.13.10. The suite passed 306 tests, with 1675/1675 executable statements and 640/640 branches and zero missing or excluded lines in all 61 Python production files. Ruff, EditorConfig Core, `git check-ignore`, actionlint and compileall passed. Twine accepted both distributions, and the wheel built from the sdist ran positive and negative source analysis outside the checkout. Hosted execution remains open under [KB-008](#kb-008).
+
+#### Attachments
+
+- [Python workflow](.github/workflows/ci.yml)
+
+### KB-349
+
+- **Title:** P0 · Analyze YAML-selected IDL sources from the installed CLI
+- **Status:** done
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 5
+- **Finished:** 2026-11-29
+- **Parent gate:** [KB-002](#kb-002)
+
+#### Description
+
+Implement the source-only portion of PROJECT.md §6.2–6.2.1, §7.1–7.4 and §22.2.5–22.2.6. Load explicit module paths, resolve case-sensitive logical ownership and check dependency version constraints before IDL analysis.
+
+#### Acceptance criteria
+
+- [x] Analyze a standalone source module or a project and its transitive source dependencies, using config-relative paths.
+- [x] Reject duplicate keys, invalid YAML, unsafe tags, cycles and excessive nesting or alias expansion.
+- [x] Emit source counts and symbolic diagnostics in text or JSON through an installed entry point.
+
+#### Verification
+
+Source-config, source-loader and CLI tests exercise relative paths, exclusions, duplicate owners, version mismatches, malformed IDL, source spans and related locations. Shared local coverage and package evidence is in [KB-348](#kb-348). The full generation configuration and output plan remain open.
+
+#### Attachments
+
+- [Source analysis usage](docs/source-analysis.md)
+
+### KB-350
+
+- **Title:** P0 · Validate interface instance capability at source analysis
+- **Status:** done
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 3
+- **Finished:** 2026-11-29
+- **Parent gate:** [KB-002](#kb-002)
+
+#### Description
+
+Apply the source-only instance capability rules from PROJECT.md §4.6–4.7 and §22.2.3.
+
+#### Acceptance criteria
+
+- [x] Reject empty root interfaces and all-static interfaces used as bases or value types.
+- [x] Preserve actual inherited instance requirements for derived interfaces with no local instance methods.
+- [x] Verify invalid value positions and positive inherited capabilities with the full source suite.
+
+#### Verification
+
+Inheritance and type validation tests cover empty roots, private and all-static bases, nested values, weak targets and factory return types. Shared results are in [KB-348](#kb-348).
+
+#### Attachments
+
+- None
+
+### KB-351
+
+- **Title:** P0 · Resolve specialization aliases in source type identity
+- **Status:** done
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 5
+- **Finished:** 2026-11-29
+- **Parent gate:** [KB-002](#kb-002)
+
+#### Description
+
+Apply PROJECT.md §4.7–4.7.1 and §11.7 to explicit aliases in local overload and constant/default reference type comparison. Concrete generic field substitution and ownership remain in the compiler gate.
+
+#### Acceptance criteria
+
+- [x] Expand explicit aliases in the declaring file scope and compare with equivalent constructed types.
+- [x] Reject cyclic alias references or expanded identities that exceed bounded input budgets.
+- [x] Verify overload and reference diagnostics, including cross-module nested aliases.
+
+#### Verification
+
+The source suite checks imported alias resolution, canonical overload collisions, equivalent and mismatched reference types, deterministic alias cycle diagnostics and exponential expansion rejection. Shared results are in [KB-348](#kb-348).
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
 
 ### Scope and flow
 
-- **Scope:** All normative sections of PROJECT.md (1–22), including detailed requirements, examples, tables and every formal checklist item; baseline [e8e9709](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md) (PROJECT.md blob `ab2d5ca0ad4d6c1224c9745f48f9e72b358b28ab`). The Contents section is navigation, not work.
+- **Scope:** All normative sections of PROJECT.md (1–22), including detailed requirements, examples, tables and every formal checklist item; baseline [e8e9709](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md) (PROJECT.md blob `ab2d5ca0ad4d6c1224c9745f48f9e72b358b28ab`). The current PROJECT.md blob `8ba082fb08ac99e1803eaab25a82669881bc02ca` updates source analysis status, the coverage command in KB-264 and the verified ignore-file criterion in KB-001 without shifting source ranges. The Contents section is navigation, not work.
 - **Traceability:** Each nonempty section or subsection in sections 1–21 has a detailed card with its exact source range. Empty umbrella headings are covered by their descendant cards. Each paragraph, list, table-row group and fenced example is represented by an acceptance range. Abbreviated labels are navigation only: the full linked text is mandatory. The 91 section-22 checklist items are reproduced verbatim as formal gates in KB-001–KB-008; their identifiers are checklist subsection plus 1-based item number, not additional PROJECT.md section numbers. No independent requirement may be dropped just because it appears in an example, table or cross-reference. Section 22 introductory closure rules and completion definition apply to all gates. On PROJECT.md changes, reconcile ranges and criteria against the new blob before starting affected work.
 - **Execution order:** Macro cards KB-001–KB-008 are acceptance roll-ups; select a detailed card by prerequisites and P0 → P1 → P2, not by card count or ID alone. Prove a minimum vertical slice and representative host boundaries before ABI freeze or broad adapter rollout (section 21). Reuse shared implementation and tests across cards, and record actual evidence for each requirement. Do not start paid batches without owner approval. Ten distinct final full reviews remain mandatory under KB-008 and AGENTS.md.
 - **Start boundary:** First actual entry into doing.
@@ -9360,7 +9473,7 @@ Linux Python 3.13.5. Baseline on `51edf5973a121cac0d900ca28a4d0215f73fc818`: 250
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-348. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-352. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

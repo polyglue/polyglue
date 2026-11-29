@@ -7,40 +7,40 @@ from polyglue.record_body import RecordBody
 from polyglue.semantic_error import SemanticError
 from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
-from polyglue.source_type_key import SourceTypeKey, source_type_key
+from polyglue.source_type_key import SourceTypeKey, SpecializationKeys, closed_source_type_key, source_type_key
 from polyglue.source_unit import SourceUnit
 from polyglue.type_expression import TypeExpression
 from polyglue.value_reference import ValueReference
 
 
-def validate_reference_types(units: tuple[SourceUnit, ...], scopes: tuple[SourceScope, ...], references: Mapping[SourceSpan, ValueReference]) -> None:
-    constant_types: dict[tuple[str, ...], SourceTypeKey | None] = {}
+def validate_reference_types(units: tuple[SourceUnit, ...], scopes: tuple[SourceScope, ...], references: Mapping[SourceSpan, ValueReference], aliases: SpecializationKeys) -> None:
+    constant_types: dict[tuple[str, ...], SourceTypeKey] = {}
     for unit, scope in zip(units, scopes, strict=True):
         for declaration in unit.declarations:
             if isinstance(declaration.body, ConstantBody):
-                constant_types[(*unit.header.name, declaration.name)] = source_type_key(declaration.body.type, scope, frozenset())
+                constant_types[(*unit.header.name, declaration.name)] = closed_source_type_key(declaration.body.type, scope, aliases)
 
     for unit, scope in zip(units, scopes, strict=True):
         for declaration in unit.declarations:
             body = declaration.body
             if isinstance(body, ConstantBody):
-                _validate_expression(body.type, body.value, scope, frozenset(), references, constant_types)
+                _validate_expression(body.type, body.value, scope, frozenset(), references, constant_types, aliases)
             elif isinstance(body, RecordBody):
                 parameters = frozenset((parameter.name,) for parameter in body.parameters)
                 for field in body.fields:
                     if field.default is not None:
-                        _validate_expression(field.type, field.default, scope, parameters, references, constant_types)
+                        _validate_expression(field.type, field.default, scope, parameters, references, constant_types, aliases)
 
 
-def _validate_expression(expected: TypeExpression, literal: LiteralExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]], references: Mapping[SourceSpan, ValueReference], constant_types: Mapping[tuple[str, ...], SourceTypeKey | None]) -> None:
+def _validate_expression(expected: TypeExpression, literal: LiteralExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]], references: Mapping[SourceSpan, ValueReference], constant_types: Mapping[tuple[str, ...], SourceTypeKey], aliases: SpecializationKeys) -> None:
     pending = [(expected, literal)]
     while pending:
         expected, literal = pending.pop()
         if literal.kind == LiteralKind.REFERENCE:
             reference = references[literal.span]
             actual = constant_types[reference.declaration] if reference.member is None else ((reference.declaration, 0),)
-            required = source_type_key(expected, scope, parameters)
-            if actual is None or required is None:
+            required = source_type_key(expected, scope, parameters, aliases)
+            if required is None:
                 continue
             if actual == required:
                 continue

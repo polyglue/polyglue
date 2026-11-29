@@ -1,0 +1,151 @@
+from pathlib import Path
+
+import pytest
+
+from polyglue.config_yaml import read_config_yaml
+from polyglue.semantic_error import SemanticError
+from polyglue.source_config import analyze_source_config
+
+
+def write_config(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_loads_project_and_standalone_modules_with_pinned_relative_dependencies(tmp_path):
+    project = write_config(tmp_path / "polyglue.yaml", "project: {name: application, version: 1.0.0}\nmodules: [consumer/module.yaml, shared/module.yaml, consumer/module.yaml]\n")
+    consumer = write_config(
+        tmp_path / "consumer/module.yaml", "module: {name: application.consumer}\nsources: &inputs ['source/*.idl']\nexcludes: [source/excluded.idl]\ndependencies:\n  arbitrary_alias: {mode: source, path: ../shared/module.yaml, version: 2.0.0}\n  second_alias: {mode: source, path: ../shared/module.yaml}\n"
+    )
+    write_config(tmp_path / "consumer/source/service.idl", "module application.consumer; import shared.Message; record Service { message: Message; }")
+    write_config(tmp_path / "consumer/source/excluded.idl", "This is deliberately invalid.")
+    write_config(tmp_path / "shared/module.yaml", "module: {name: shared, version: 2.0.0}")
+    write_config(tmp_path / "shared/idl/shared.idl", "module shared; record Message {}")
+
+    project_result = analyze_source_config(project)
+    standalone_result = analyze_source_config(consumer)
+
+    assert list(project_result.symbols) == [("application", "consumer", "Service"), ("shared", "Message")]
+    assert standalone_result == project_result
+
+
+def test_loads_project_module_paths_through_bounded_yaml_alias(tmp_path):
+    project = write_config(tmp_path / "polyglue.yaml", "project: {name: &module_name module.yaml}\nmodules: [*module_name]\n")
+    write_config(tmp_path / "module.yaml", "module: {name: alias_example}")
+    write_config(tmp_path / "idl/main.idl", "module alias_example; record Record {}")
+
+    assert list(analyze_source_config(project).symbols) == [("alias_example", "Record")]
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("[]", "module configuration must be a mapping"),
+        ("module: {name: sample}\ntargets: {}", "unsupported module configuration keys: targets"),
+        ("module: []", "module must be a mapping"),
+        ("module: {name: ''}", "module.name must be a nonempty string"),
+        ("module: {name: 'bad-name'}", "Invalid module name"),
+        ("module: {name: int32}", "Reserved identifier in module name"),
+        ("module: {name: sample, version: next}", "Version must use MAJOR.MINOR.PATCH"),
+        ("module: {name: sample}\nsources: idl/main.idl", "sources must be a list"),
+        ("module: {name: sample}\nsources: [[]]", "sources must be a nonempty string"),
+        ('module: {name: sample}\nsources: ["invalid\\0path"]', "sources must be a nonempty string"),
+        ("module: {name: sample}\ndependencies: {other: {path: missing.yaml, mode: prebuilt}}", "requires mode: source"),
+        ("module: {name: sample}\ndependencies: {other: {mode: source, path: missing.yaml}}", "Cannot resolve the configuration file"),
+        ("modules: []", "Select at least one source module"),
+        ("modules: [missing.yaml]", "Cannot resolve the configuration file"),
+        ("modules: [.]", "Configuration must be a regular file"),
+    ],
+)
+def test_rejects_invalid_or_unsupported_source_manifest(tmp_path, text, message):
+    config = write_config(tmp_path / "module.yaml", text)
+
+    with pytest.raises(SemanticError, match=message) as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == "SOURCE_CONFIG"
+
+
+def test_rejects_duplicate_logical_module_owners(tmp_path):
+    config = write_config(tmp_path / "polyglue.yaml", "modules: [module.yaml, duplicate.yaml]")
+    write_config(tmp_path / "module.yaml", "module: {name: shared}")
+    second = write_config(tmp_path / "duplicate.yaml", "module: {name: shared}")
+
+    with pytest.raises(SemanticError, match="Module shared also belongs to") as raised:
+        analyze_source_config(config)
+
+    assert raised.value.span.source_name == second.as_posix()
+
+
+def test_rejects_mismatched_dependency_version_and_source_cycle(tmp_path):
+    config = write_config(tmp_path / "module.yaml", "module: {name: root}\ndependencies: {child: {mode: source, path: child.yaml, version: 1.0.0}}")
+    child = write_config(tmp_path / "child.yaml", "module: {name: child}")
+
+    with pytest.raises(SemanticError, match="requires version 1.0.0; found unversioned"):
+        analyze_source_config(config)
+
+    write_config(child, "module: {name: child, version: 1.0.0}\ndependencies: {root: {mode: source, path: module.yaml}}")
+
+    with pytest.raises(SemanticError, match="Module dependency cycle") as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == "DEPENDENCY_CYCLE"
+
+
+def test_limits_number_of_distinct_manifests(tmp_path):
+    paths = [f"module{index}.yaml" for index in range(257)]
+    project = write_config(tmp_path / "polyglue.yaml", f"modules: [{', '.join(paths)}]")
+
+    for index, path in enumerate(paths):
+        write_config(tmp_path / path, f"module: {{name: m{index}}}")
+
+    with pytest.raises(SemanticError, match="source module limit"):
+        analyze_source_config(project)
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        (b"", "Configuration is empty"),
+        (b"\xff", "valid UTF-8"),
+        (b"\x00", "invalid YAML character"),
+        (b"module: [", "expected the node content"),
+        (b"source: *unknown", "undefined alias"),
+        (b"module: !!python/object:object {}", "Unsupported YAML value type"),
+        (b"module: 123", "Unsupported YAML value type"),
+        (b"? [module]\n: value", "keys must be strings"),
+        (b"module: first\nmodule: second", "Duplicate configuration key: module"),
+        (b"module: &loop [*loop]", "aliases form a cycle"),
+        (b"[" * 33 + b"x" + b"]" * 33, "nesting limit"),
+        (b"[" + b"x," * 16_384 + b"x]", "expanded node or nesting limit"),
+        (b" " * (256 * 1024 + 1), "byte limit"),
+    ],
+)
+def test_rejects_unsafe_malformed_or_unbounded_yaml(tmp_path, content, message):
+    path = tmp_path / "module.yaml"
+    path.write_bytes(content)
+
+    with pytest.raises(SemanticError, match=message) as raised:
+        read_config_yaml(path)
+
+    assert raised.value.code == "SOURCE_CONFIG"
+    assert raised.value.span.source_name == path.as_posix()
+
+
+def test_yaml_read_failure_preserves_the_file_location(tmp_path):
+    missing = tmp_path / "missing.yaml"
+
+    with pytest.raises(SemanticError, match="Cannot read") as raised:
+        read_config_yaml(missing)
+
+    assert raised.value.span.source_name == missing.as_posix()
+
+
+def test_limits_exponential_alias_expansion(tmp_path):
+    declarations = ["first: &node0 [input]"]
+    declarations.extend(f"item{index}: &node{index} [*node{index - 1}, *node{index - 1}]" for index in range(1, 20))
+    path = write_config(tmp_path / "module.yaml", "\n".join(declarations))
+
+    with pytest.raises(SemanticError, match="expanded node or nesting limit"):
+        read_config_yaml(path)

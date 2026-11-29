@@ -2,7 +2,7 @@
 
 ## Purpose and capabilities
 
-PolyGlue is a planned Python interface compiler and source generator for typed, bidirectional interoperability between native and managed runtimes. The current development version is 0.0.1. The repository contains the specification, project documentation, original branding and initial IDL syntax, typed immutable module and declaration syntax trees, and deterministic source symbol predeclaration and file-local import/top-level declaration binding against validated closure of supplied logical dependency edges, and bounded strict UTF-8 loading of explicitly selected source files across modules and local module-relative source discovery with supplied overrides/exclusions, integrated through a source-only analysis entry point accepting explicit module descriptors and performing initial semantic source type-reference, arity, syntactic value-position, declaration-member, enum/flags assignment and direct built-in literal validation including finite floating-point conversion and direct scalar collection key uniqueness, plus source constant/default reference binding, iterative constant cycle detection and initial resolved source reference-type compatibility checks, immutable scalar materialization, resolved scalar collection key uniqueness and iterative single-base interface inheritance cycle detection and direct non-generic record/variant by-value layout cycle detection and duplicate local operation signature validation for resolved source argument types. The full compiler, generator and native runtime are not implemented.
+PolyGlue is a Python interface compiler and source generator project for typed, bidirectional interoperability between native and managed runtimes. The current development version is 0.0.1. The installable package provides source-only IDL analysis through the CLI and Python APIs. It loads bounded UTF-8 source project and module manifests, resolves local dependencies and file-local imports, and builds immutable syntax trees and a logical symbol index. The analyzer checks type references and arity, value positions, declaration members, literals, constant and default references, scalar collection keys, interface inheritance and direct non-generic value layouts. It resolves explicit specialization aliases for local overload and value-reference identity, checks alias cycles and expansion limits, and rejects empty root interfaces and all-static instance uses. Canonical IR, generation, the native runtime and the platform matrix remain open.
 
 Read [PROJECT.md](PROJECT.md) before implementation. It defines product scope, all target languages and platforms, IDL semantics, module-first configuration, template overrides, ABI, native packaging, examples, test matrix and acceptance gates. Do not claim a planned capability has been implemented.
 
@@ -44,8 +44,11 @@ Current files:
 - README.md: concise public product introduction.
 - AGENTS.md: working rules.
 - KANBAN.md: versioned implementation work queue.
-- src/polyglue/: initial grammar, parser, typed immutable source syntax trees, read-only source symbol index, source import resolver, iterative dependency closure, file-local source scopes, bounded explicit source loading, local source discovery, selected source-module analysis and source type-reference, value-position, declaration-member and direct literal/collection key validation and value-reference binding/type validation, scalar evaluation, resolved scalar key checks and interface inheritance and direct non-generic value layout cycle detection and shared source type identities for local overload validation.
-- tests/: syntax, source-header, symbol-index, import-resolution and dependency-graph, source-file, source-discovery and source-frontend integration and AST and semantic type-reference, value-position, declaration-member and direct literal/collection key and value-reference binding/type scalar evaluation and interface inheritance and direct value layout cycle and local overload regression tests.
+- src/polyglue/: grammar, parser, immutable syntax and source analysis, source manifest loading and the installed CLI.
+- tests/: parser, manifest and CLI integration, symbol and import resolution, type and value validation, scalar evaluation, interface inheritance, layout cycles and specialization identity.
+- pyproject.toml and uv.lock: package metadata and locked dependencies for Python 3.15.
+- .github/workflows/ci.yml: independent Python frontend and distribution jobs.
+- docs/source-analysis.md: supported source manifest settings and CLI examples.
 - extras/images/logo.svg: original vector logo used by the README.
 
 Planned implementation map (create directories when they contain actual functionality):
@@ -56,7 +59,7 @@ Planned implementation map (create directories when they contain actual function
 - examples/: shared IDL modules and real consumer/provider apps for each language.
 - tests/: compiler, generated-code, native, cross-language, memory, concurrency, installed-consumer and fuzz tests.
 - docs/: current user documentation, not implementation plans disguised as supported features.
-- .github/workflows/: independent target CI and artifact checks.
+- .github/workflows/: independent generated target CI and artifact checks.
 - build/ and dist/: ignored generated build and package outputs.
 
 The compiler resolves logical symbols, module dependencies, type/ABI identities, naming, annotations, physical file plans and imports before rendering Jinja2. Templates render validated models and may be overridden per module and target. Preserve every configured lookup layer, including library and module target defaults. Deterministic generated files must not contain wall-clock timestamps or machine-specific absolute source paths. Concrete generic specializations must have one public artifact owner in the module dependency closure. No untrusted IDL can execute code or select arbitrary output paths.
@@ -107,9 +110,9 @@ Maintain the original clean vector logo in extras/images/logo.svg. Use the exist
 
 ## Development commands
 
-No runnable compiler, package metadata, build system or CI exists yet. Do not describe a planned command as working.
+Use uv 0.13.10 with the CPython version in .python-version. Run make sync to install the locked environment, make lint for Ruff lint and format checks, make format to apply formatting, make test for pytest and exact coverage verification, and make dist for the wheel and source distribution. Run uv run --locked polyglue --version or uv run --locked polyglue analyze-sources --config path/to/module.yaml. See [source analysis](docs/source-analysis.md) for the manifest contract.
 
-Implement and document the real commands as features become available. Planned interfaces include uv sync --locked, uv run --locked ruff check ., uv run --locked ruff format --check ., uv run --locked pytest, uv run --locked polyglue validate, generate, doctor, build, test, package, deploy, run, clean, config defaults/schema/resolved and templates list/export/check. Makefile targets must be thin calls into existing tools, not a duplicate implementation. Update this section with verified setup, lint, test and packaging commands as each phase lands.
+The GitHub Actions workflow uses the same Makefile checks and tests a wheel built from the source distribution in an isolated environment. The full validate, generate, doctor, build, test, package, deploy, run, clean, config and templates interfaces remain planned.
 
 Use uv for Python dependencies and explicitly requested standalone Python tooling. Use the language's proper SDK and toolchain for native and application code. Do not create unrelated wrappers or background refresh automation.
 
@@ -211,7 +214,7 @@ Use conditional object creation, actual checksum verification and a deterministi
 
 ## Testing, CI and review
 
-Enforce 100% statement and measurable branch coverage for every first-party Python production file in src/polyglue, including unimported modules, optional actions and failure paths. Use pytest, pytest-cov and coverage.py, verify exact missing_lines/missing_branches and production-file inventory, retain JSON/XML reports, and fail on missing cases or zero tests. No coverage exclusions, artificial tests or untested code. The planned local/CI command is uv run --locked pytest --cov=polyglue --cov-branch --cov-report=term-missing --cov-report=xml --cov-report=json --cov-fail-under=100. See PROJECT.md section 18.0.1. Native compilation/execution and finite contract conformance remain independent acceptance gates.
+Enforce 100% statement and measurable branch coverage for every first-party Python production file in src/polyglue, including unimported modules, optional actions and failure paths. Use pytest, pytest-cov and coverage.py, verify exact missing_lines/missing_branches and production-file inventory, retain JSON/XML reports, and fail on missing cases or zero tests. No coverage exclusions, artificial tests or untested code. Run make test locally and in CI. See PROJECT.md section 18.0.1. Native compilation/execution and finite contract conformance remain independent acceptance gates.
 
 Before changing code, read the contract, affected direct/transitive consumers, configuration and tests. State the invariant and its owner. Implement the final behavior and update affected consumers together. Do not hide partial failures or add speculative compatibility.
 

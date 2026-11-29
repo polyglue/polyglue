@@ -15,6 +15,7 @@ from polyglue.source_loader import load_source_units
 from polyglue.source_module import SourceModule
 from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
+from polyglue.source_type_key import resolve_specialization_keys
 from polyglue.symbol_table import index_symbols
 from polyglue.type_validation import validate_declaration_types
 from polyglue.value_layout_validation import validate_value_layouts
@@ -48,17 +49,22 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
     units = load_source_units(sources, max_file_bytes=max_file_bytes, max_total_bytes=max_total_bytes, max_depth=max_depth)
     symbols = index_symbols(units, max_declarations=max_declarations)
     scopes = tuple(SourceScope.from_graph(unit.header, symbols, selected_graph) for unit in units)
+    static_interfaces = validate_interface_inheritance(units, scopes)
 
     for unit, scope in zip(units, scopes, strict=True):
         for declaration in unit.declarations:
-            validate_declaration_types(declaration, scope)
+            validate_declaration_types(declaration, scope, static_interfaces)
             validate_declaration_members(declaration)
-            validate_source_overloads(declaration, scope)
             validate_declaration_literals(declaration)
 
-    validate_interface_inheritance(units, scopes)
+    aliases = resolve_specialization_keys(units, scopes)
+
+    for unit, scope in zip(units, scopes, strict=True):
+        for declaration in unit.declarations:
+            validate_source_overloads(declaration, scope, aliases)
+
     validate_value_layouts(units, scopes)
     references = bind_value_references(units, scopes)
-    validate_reference_types(units, scopes, references)
+    validate_reference_types(units, scopes, references, aliases)
     scalar_values = evaluate_scalar_values(units, scopes, references)
     return SourceAnalysis(units, symbols, scopes, references, scalar_values)

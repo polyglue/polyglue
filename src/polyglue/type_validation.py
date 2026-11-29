@@ -15,17 +15,43 @@ from polyglue.type_expression import TypeExpression
 from polyglue.type_position import TypePosition
 from polyglue.variant_body import VariantBody
 
+_BUILTIN_ARITIES = MappingProxyType(
+    {
+        "bool": 0,
+        "int8": 0,
+        "int16": 0,
+        "int32": 0,
+        "int64": 0,
+        "uint8": 0,
+        "uint16": 0,
+        "uint32": 0,
+        "uint64": 0,
+        "float32": 0,
+        "float64": 0,
+        "string": 0,
+        "bytes": 0,
+        "void": 0,
+        "date": 0,
+        "timestamp": 0,
+        "duration": 0,
+        "uuid": 0,
+        "DataView": 0,
+        "MutableDataView": 0,
+        "DataRef": 0,
+        "CancellationToken": 0,
+        "list": 1,
+        "array": 1,
+        "set": 1,
+        "map": 2,
+        "optional": 1,
+        "Result": 2,
+        "Stream": 1,
+        "WeakRef": 1,
+    }
+)
 
-_BUILTIN_ARITIES = MappingProxyType({
-    "bool": 0, "int8": 0, "int16": 0, "int32": 0, "int64": 0,
-    "uint8": 0, "uint16": 0, "uint32": 0, "uint64": 0, "float32": 0, "float64": 0,
-    "string": 0, "bytes": 0, "void": 0, "date": 0, "timestamp": 0, "duration": 0, "uuid": 0,
-    "DataView": 0, "MutableDataView": 0, "DataRef": 0, "CancellationToken": 0,
-    "list": 1, "array": 1, "set": 1, "map": 2, "optional": 1, "Result": 2, "Stream": 1, "WeakRef": 1,
-})
 
-
-def validate_declaration_types(declaration: Declaration, scope: SourceScope) -> None:
+def validate_declaration_types(declaration: Declaration, scope: SourceScope, static_interfaces: frozenset[tuple[str, ...]]) -> None:
     body = declaration.body
     public = declaration.public
     parameters: dict[tuple[str, ...], SourceSpan] = {}
@@ -53,9 +79,6 @@ def validate_declaration_types(declaration: Declaration, scope: SourceScope) -> 
     elif isinstance(body, VariantBody):
         expressions.extend((case.payload, TypePosition.VALUE) for case in body.cases if case.payload is not None)
     elif isinstance(body, InterfaceBody):
-        if body.base is not None:
-            _check_types(body.base, scope, parameters, public, interface_base=True)
-
         for method in body.methods:
             expressions.extend(_callable_types(method))
     elif isinstance(body, CallableSignature):
@@ -66,7 +89,7 @@ def validate_declaration_types(declaration: Declaration, scope: SourceScope) -> 
         expressions.append((body.target, TypePosition.VALUE))
 
     for expression, position in expressions:
-        _check_types(expression, scope, parameters, public, position=position)
+        _check_types(expression, scope, parameters, public, static_interfaces, position)
 
 
 def _callable_types(signature: CallableSignature) -> list[tuple[TypeExpression, TypePosition]]:
@@ -74,7 +97,7 @@ def _callable_types(signature: CallableSignature) -> list[tuple[TypeExpression, 
     return [(parameter.type, position) for parameter in signature.parameters] + [(signature.return_type, TypePosition.RETURN)]
 
 
-def _check_types(expression: TypeExpression, scope: SourceScope, parameters: Mapping[tuple[str, ...], SourceSpan], public: bool, *, interface_base: bool = False, position: TypePosition = TypePosition.VALUE) -> None:
+def _check_types(expression: TypeExpression, scope: SourceScope, parameters: Mapping[tuple[str, ...], SourceSpan], public: bool, static_interfaces: frozenset[tuple[str, ...]], position: TypePosition) -> None:
     pending = [(expression, position)]
 
     while pending:
@@ -93,8 +116,8 @@ def _check_types(expression: TypeExpression, scope: SourceScope, parameters: Map
             if public and not target.public:
                 raise SemanticError("PRIVATE_SIGNATURE_TYPE", f"Public declaration exposes private type: {'.'.join(identity)}", node.span, (target.span,))
 
-            if interface_base and target.kind != DeclarationKind.INTERFACE:
-                raise SemanticError("INVALID_BASE_TYPE", "Interface base must be an interface", node.span, (target.span,))
+            if identity in static_interfaces:
+                raise SemanticError("INVALID_STATIC_VALUE", f"All-static interface {'.'.join(identity)} cannot be used as a value", node.span, (target.span,))
 
             arity = len(target.body.parameters) if isinstance(target.body, RecordBody) else 0
 

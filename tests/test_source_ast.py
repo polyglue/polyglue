@@ -14,7 +14,7 @@ from polyglue.variant_body import VariantBody
 
 
 def test_typed_declaration_bodies_and_exact_spans():
-    source = '''/// Module documentation.
+    source = """/// Module documentation.
 @tag()
 module app;
 /// Page documentation.
@@ -42,7 +42,7 @@ async callback Changed(value: domain.User): void;
 callback Notify(): void;
 const Default: State = State.Ready;
 specialize app.Page<domain.User, State> as UserPage;
-'''
+"""
     unit = parse_source(source, "app.idl")
     assert unit.header.metadata.documentation == ("/// Module documentation.",)
     assert unit.header.metadata.annotations[0].name == ("tag",)
@@ -54,21 +54,21 @@ specialize app.Page<domain.User, State> as UserPage;
     assert not page.public
     assert [parameter.name for parameter in page.body.parameters] == ["T", "U"]
     parameter = page.body.parameters[0]
-    assert source[parameter.span.start_offset:parameter.span.end_offset] == "T"
+    assert source[parameter.span.start_offset : parameter.span.end_offset] == "T"
     items, count, next_field = page.body.fields
     assert items.metadata.documentation == ("/// Stored values.",)
     annotation = items.metadata.annotations[0]
     assert annotation.name == ("custom", "name")
     assert annotation.arguments[0].name == "value"
     assert annotation.arguments[0].value.token == '"items"'
-    assert source[annotation.span.start_offset:annotation.span.end_offset] == '@custom.name(value: "items")'
+    assert source[annotation.span.start_offset : annotation.span.end_offset] == '@custom.name(value: "items")'
     assert items.type.name == ("list",) and items.type.builtin
     optional = items.type.arguments[0]
     assert optional.name == ("optional",)
     user = optional.arguments[0]
     assert user.name == ("domain", "User") and not user.builtin
     assert user.arguments == ()
-    assert source[items.type.span.start_offset:items.type.span.end_offset] == "list<optional<domain.User>>"
+    assert source[items.type.span.start_offset : items.type.span.end_offset] == "list<optional<domain.User>>"
     assert items.default is None
     assert count.default.kind == LiteralKind.INTEGER
     assert count.default.token == "18446744073709551615"
@@ -84,7 +84,7 @@ specialize app.Page<domain.User, State> as UserPage;
     assert variant.body.cases[1].payload.name == ("Page",)
     assert isinstance(base.body, InterfaceBody) and base.body.base is None and base.body.methods == ()
     assert service.body.base.name == ("app", "Base")
-    assert source[service.body.base.span.start_offset:service.body.base.span.end_offset] == "app.Base"
+    assert source[service.body.base.span.start_offset : service.body.base.span.end_offset] == "app.Base"
     factory, find, overload = service.body.methods
     assert factory.static and factory.asynchronous and factory.parameters == ()
     assert find.name == overload.name == "find"
@@ -101,18 +101,18 @@ specialize app.Page<domain.User, State> as UserPage;
     assert isinstance(specialization.body, SpecializationBody)
     target = specialization.body.target
     assert target.name == ("app", "Page") and len(target.arguments) == 2
-    assert source[target.span.start_offset:target.span.end_offset] == "app.Page<domain.User, State>"
+    assert source[target.span.start_offset : target.span.end_offset] == "app.Page<domain.User, State>"
     with pytest.raises(FrozenInstanceError):
         items.name = "changed"
 
 
 def test_literal_syntax_preserves_order_and_raw_tokens():
-    source = r'''module values;
+    source = r"""module values;
 const Mapping: map<string, list<bool>> = {"z": [true, false], "a": []};
 const Real: float64 = -1.25e+3;
 const Text: string = "a\n\uD83D\uDE00";
 const Empty: map<string, bool> = {};
-'''
+"""
     mapping, real, text, empty = parse_source(source, "values.idl").declarations
     value = mapping.body.value
     assert value.kind == LiteralKind.MAP
@@ -124,7 +124,7 @@ const Empty: map<string, bool> = {};
     assert real.body.value.token == "-1.25e+3"
     assert text.body.value.token == r'"a\n\uD83D\uDE00"'
     assert empty.body.value.kind == LiteralKind.MAP and empty.body.value.children == ()
-    assert source[value.span.start_offset:value.span.end_offset] == '{"z": [true, false], "a": []}'
+    assert source[value.span.start_offset : value.span.end_offset] == '{"z": [true, false], "a": []}'
 
 
 def test_deep_types_and_map_literals_are_normalized_without_recursive_conversion():

@@ -2,7 +2,7 @@
 
 > **Current development version:** `0.0.1` (unreleased, local/CI testing only).
 >
-> **Status:** planned, not implemented. This document is the source of truth for implementation and review. Examples specify intended behavior. They are not evidence of an existing implementation.
+> **Status:** The Python package provides [source-only IDL analysis](docs/source-analysis.md). The commands and examples in this specification describe the full intended product. Generation, the native runtime and cross-language conformance remain open.
 
 Always write the product name as PolyGlue, with an uppercase P and G, in documentation, headings, branding, illustrations and user-facing text. Keep lowercase polyglue for technical identifiers such as the Python package, CLI command and repository path. Preserve language-specific identifier conventions.
 
@@ -5864,7 +5864,7 @@ All first-party Python production files under src/polyglue must reach 100% state
 Use pytest, pytest-cov and coverage.py branch measurement. Run the complete Python suite in an independent generator CI job without native SDKs; inject tool/OS test doubles for generator planning and errors, not as evidence of native compatibility. Use subprocess coverage collection when needed and combine only fresh same-SHA data. Configure source discovery for the entire production tree, including unimported files. Fail on any missing executable line or branch, missing production file, failing suite or zero tests. Verify exact missing_lines and missing_branches counts and file inventory, not rounded percentages. Retain terminal, JSON and XML reports. Local and CI gates are identical.
 
 ```bash
-uv run --locked pytest --cov=polyglue --cov-branch --cov-report=term-missing --cov-report=xml --cov-report=json --cov-fail-under=100
+make test
 ```
 
 Every registered grammar/type/annotation/config/lowering path needs meaningful valid and invalid generation fixtures, output/semantic assertions and deterministic generation. Templates are covered by generation fixtures and compiled output, not counted as Python statements. Real generated consumer/provider compile/run evidence remains mandatory for all feasible declared targets. Coverage is not proof of absence of every defect.
@@ -7120,7 +7120,7 @@ Use the section 1.3 architecture budget as an acceptance gate. For each item ide
 - [ ] Create the real Python src package, pyproject.toml, uv.lock, CLI entry point and required package resources using the latest stable verified CPython, uv and dependencies. Keep runtime dependencies minimal and development groups separate.
 - [ ] Add the actual Makefile targets, EditorConfig, Ruff and target-specific formatter settings. Verify single-line calls, signatures and string literals, clear blank-line separation, English code and rare useful comments.
 - [ ] Enforce dash-based multiword filenames and directory names, except documented language/tool requirements. Keep Python initializers empty and avoid TYPE_CHECKING and legacy imports.
-- [ ] Add a focused gitignore covering build/dist, caches, virtual environments, local IDE state, credentials and temporary outputs. Keep lockfiles, required wrappers, fixtures and source assets tracked.
+- [x] Add a focused gitignore covering build/dist, caches, virtual environments, local IDE state, credentials and temporary outputs. Keep lockfiles, required wrappers, fixtures and source assets tracked.
 - [ ] Confirm current stable dependency/action/SDK versions from official sources, pin resolved releases and document any approved incompatibility. Do not add unnecessary tools or automatic update workflows.
 - [ ] Keep a single current contract. Remove old implementations, compatibility branches, aliases, unused configuration, redundant abstractions and orphaned callers whenever a contract changes.
 

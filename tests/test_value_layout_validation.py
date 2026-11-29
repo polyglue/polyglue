@@ -18,21 +18,24 @@ def analyze(tmp_path, source):
     return analyze_sources({("app",): SourceModule(manifest)}, [("app",)])
 
 
-@pytest.mark.parametrize(("declarations", "chain", "token"), [
-    ("record Node { next: Node; }", "app.Node -> app.Node", "Node"),
-    ("record Node { next: optional<Node>; }", "app.Node -> app.Node", "Node"),
-    ("variant Node { Empty; Next: Node; }", "app.Node -> app.Node", "Node"),
-    ("record Node { next: Result<void, Node>; }", "app.Node -> app.Node", "Node"),
-    ("record Node { next: Result<Node, string>; }", "app.Node -> app.Node", "Node"),
-    ("record A { other: B; } variant B { Empty; Next: optional<A>; }", "app.A -> app.B -> app.A", "A"),
-])
+@pytest.mark.parametrize(
+    ("declarations", "chain", "token"),
+    [
+        ("record Node { next: Node; }", "app.Node -> app.Node", "Node"),
+        ("record Node { next: optional<Node>; }", "app.Node -> app.Node", "Node"),
+        ("variant Node { Empty; Next: Node; }", "app.Node -> app.Node", "Node"),
+        ("record Node { next: Result<void, Node>; }", "app.Node -> app.Node", "Node"),
+        ("record Node { next: Result<Node, string>; }", "app.Node -> app.Node", "Node"),
+        ("record A { other: B; } variant B { Empty; Next: optional<A>; }", "app.A -> app.B -> app.A", "A"),
+    ],
+)
 def test_recursive_inline_layouts_are_rejected(tmp_path, declarations, chain, token):
     source = "module app; " + declarations
     with pytest.raises(SemanticError, match=chain) as raised:
         analyze(tmp_path, source)
     error = raised.value
     assert error.code == "RECURSIVE_VALUE_LAYOUT"
-    assert source[error.span.start_offset:error.span.end_offset] == token
+    assert source[error.span.start_offset : error.span.end_offset] == token
     assert len(error.related) == chain.count(" -> ") - 1
 
 
@@ -48,15 +51,17 @@ def test_actual_cycle_edges_exclude_unrelated_prefix_and_resolve_file_imports(tm
     with pytest.raises(SemanticError, match="app.B -> app.C -> app.B") as raised:
         analyze_sources({("app",): SourceModule(manifest)}, [("app",)])
     error = raised.value
-    assert right[error.span.start_offset:error.span.end_offset] == "app.B"
+    assert right[error.span.start_offset : error.span.end_offset] == "app.B"
     assert len(error.related) == 1
     related = error.related[0]
     assert related.source_name.endswith("left.idl")
-    assert left[related.start_offset:related.end_offset] == "Other"
+    assert left[related.start_offset : related.end_offset] == "Other"
 
 
 def test_collection_and_reference_indirection_and_diamond_are_legal(tmp_path):
-    result = analyze(tmp_path, '''module app;
+    result = analyze(
+        tmp_path,
+        """module app;
 interface Service { load(): Node; }
 callback Changed(value: Node): void;
 enum State { Ready = 0 }
@@ -68,7 +73,8 @@ record Node { children: list<Node>; lookup: map<string, Node>; maybe: optional<l
 record Box<T> { value: T; }
 specialize Box<Node> as NodeBox;
 record Holder { direct: Box<Node>; alias: NodeBox; }
-''')
+""",
+    )
     assert len(result.symbols) == 11
 
 

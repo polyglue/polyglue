@@ -17,7 +17,6 @@ from polyglue.source_unit import SourceUnit
 from polyglue.type_expression import TypeExpression
 from polyglue.value_reference import ValueReference
 
-
 _ScalarType = tuple[tuple[str, ...], bool]
 
 
@@ -44,7 +43,7 @@ def evaluate_scalar_values(units: tuple[SourceUnit, ...], scopes: tuple[SourceSc
                 for member in body.members:
                     members[ValueReference(identity, member.name)] = parse_integer_token(member.integer_token, minimum, maximum, member.metadata.span)
 
-    values: dict[SourceSpan, ScalarValue | None] = {}
+    values: dict[SourceSpan, ScalarValue] = {}
     # Reference cycles and type compatibility have already been checked. Walk
     # each unresolved scalar chain once and reuse immutable payloads on unwind.
     for root in roots:
@@ -58,7 +57,7 @@ def evaluate_scalar_values(units: tuple[SourceUnit, ...], scopes: tuple[SourceSc
             reference = references.get(span)
             if reference is not None and reference.member is None:
                 target = constants[reference.declaration]
-                if target in roots and target not in values:
+                if target not in values:
                     pending.append(target)
                     continue
             values[span] = _evaluate(scalar_type, literal, references, constants, members, values)
@@ -67,7 +66,7 @@ def evaluate_scalar_values(units: tuple[SourceUnit, ...], scopes: tuple[SourceSc
     for group in key_groups:
         _check_unique_keys(group, values)
 
-    return MappingProxyType({span: value for span, value in values.items() if value is not None})
+    return MappingProxyType(values)
 
 
 def _scalar_type(expected: TypeExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]]) -> _ScalarType | None:
@@ -83,18 +82,14 @@ def _scalar_type(expected: TypeExpression, scope: SourceScope, parameters: froze
     return None
 
 
-def _evaluate(scalar_type: _ScalarType, literal: LiteralExpression, references: Mapping[SourceSpan, ValueReference], constants: Mapping[tuple[str, ...], SourceSpan], members: Mapping[ValueReference, int], values: Mapping[SourceSpan, ScalarValue | None]) -> ScalarValue | None:
+def _evaluate(scalar_type: _ScalarType, literal: LiteralExpression, references: Mapping[SourceSpan, ValueReference], constants: Mapping[tuple[str, ...], SourceSpan], members: Mapping[ValueReference, int], values: Mapping[SourceSpan, ScalarValue]) -> ScalarValue:
     identity, optional = scalar_type
     reference = references.get(literal.span)
     if reference is not None:
         if reference.member is not None:
             payload = members[reference]
         else:
-            value = values.get(constants[reference.declaration])
-            if value is None:
-                # Specialization/external/compound evaluation is not implemented yet.
-                return None
-            payload = value.payload
+            payload = values[constants[reference.declaration]].payload
     elif optional and literal.kind == LiteralKind.NULL:
         payload = None
     elif len(identity) == 1:
@@ -132,7 +127,7 @@ def _collect_scalars(expected: TypeExpression, literal: LiteralExpression, scope
                 pending.append((key_type, key))
 
 
-def _check_unique_keys(spans: tuple[SourceSpan, ...], values: Mapping[SourceSpan, ScalarValue | None]) -> None:
+def _check_unique_keys(spans: tuple[SourceSpan, ...], values: Mapping[SourceSpan, ScalarValue]) -> None:
     seen: dict[int | bool | bytes | None, SourceSpan] = {}
     for span in spans:
         value = values.get(span)

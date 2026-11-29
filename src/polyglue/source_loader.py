@@ -1,6 +1,8 @@
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from lark import UnexpectedInput, UnexpectedToken
+
 from polyglue.semantic_error import SemanticError
 from polyglue.source_parser import parse_source
 from polyglue.source_span import SourceSpan
@@ -60,7 +62,20 @@ def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_
         except UnicodeDecodeError as error:
             raise SemanticError("SOURCE_ENCODING", f"Source file is not valid UTF-8: {path}", span) from error
 
-        unit = parse_source(source, path.as_posix(), max_bytes=max_file_bytes, max_depth=max_depth)
+        try:
+            unit = parse_source(source, path.as_posix(), max_bytes=max_file_bytes, max_depth=max_depth)
+        except UnexpectedInput as error:
+            line, column, offset = error.line, error.column, error.pos_in_stream
+
+            if isinstance(error, UnexpectedToken) and error.token.type == "$END":
+                line = source.count("\n") + 1
+                column = len(source.rsplit("\n", 1)[-1]) + 1
+                offset = len(source)
+
+            location = SourceSpan(path.as_posix(), line, column, line, column, offset, offset)
+            raise SemanticError("IDL_SYNTAX", "Invalid IDL syntax", location) from error
+        except ValueError as error:
+            raise SemanticError("IDL_LITERAL_OR_LIMIT", str(error), span) from error
 
         if unit.header.name != module_name:
             expected = ".".join(module_name)

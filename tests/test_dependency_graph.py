@@ -1,3 +1,5 @@
+import itertools
+
 import pytest
 
 from polyglue.dependency_graph import dependency_closure
@@ -5,7 +7,6 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_parser import parse_source
 from polyglue.source_scope import SourceScope
 from polyglue.symbol_table import index_symbols
-
 
 ROOT = ("app",)
 LEFT = ("left",)
@@ -20,14 +21,17 @@ def test_transitive_diamond_and_isolated_module():
     assert dependency_closure(graph, LEAF, SPAN) == frozenset()
 
 
-@pytest.mark.parametrize(("graph", "code", "message"), [
-    ({}, "UNKNOWN_MODULE", "Unknown module: app"),
-    ({ROOT: {LEFT}}, "UNKNOWN_MODULE", "Missing dependency: app -> left"),
-    ({ROOT: {LEFT}, LEFT: {LEAF}}, "UNKNOWN_MODULE", "Missing dependency: app -> left -> shared"),
-    ({ROOT: {ROOT}}, "DEPENDENCY_CYCLE", "Module dependency cycle: app -> app"),
-    ({ROOT: {LEFT}, LEFT: {RIGHT}, RIGHT: {LEFT}}, "DEPENDENCY_CYCLE", "Module dependency cycle: app -> left -> right -> left"),
-    ({ROOT: {LEFT, RIGHT}}, "UNKNOWN_MODULE", "Missing dependency: app -> left"),
-])
+@pytest.mark.parametrize(
+    ("graph", "code", "message"),
+    [
+        ({}, "UNKNOWN_MODULE", "Unknown module: app"),
+        ({ROOT: {LEFT}}, "UNKNOWN_MODULE", "Missing dependency: app -> left"),
+        ({ROOT: {LEFT}, LEFT: {LEAF}}, "UNKNOWN_MODULE", "Missing dependency: app -> left -> shared"),
+        ({ROOT: {ROOT}}, "DEPENDENCY_CYCLE", "Module dependency cycle: app -> app"),
+        ({ROOT: {LEFT}, LEFT: {RIGHT}, RIGHT: {LEFT}}, "DEPENDENCY_CYCLE", "Module dependency cycle: app -> left -> right -> left"),
+        ({ROOT: {LEFT, RIGHT}}, "UNKNOWN_MODULE", "Missing dependency: app -> left"),
+    ],
+)
 def test_invalid_dependency_graph(graph, code, message):
     with pytest.raises(SemanticError) as raised:
         dependency_closure(graph, ROOT, SPAN)
@@ -38,7 +42,7 @@ def test_invalid_dependency_graph(graph, code, message):
 
 def test_long_dependency_chain_does_not_recurse():
     modules = [(f"m{index}",) for index in range(2500)]
-    graph = {left: {right} for left, right in zip(modules, modules[1:])}
+    graph = {left: {right} for left, right in itertools.pairwise(modules)}
     graph[modules[-1]] = set()
     assert dependency_closure(graph, modules[0], SPAN) == frozenset(modules[1:])
 

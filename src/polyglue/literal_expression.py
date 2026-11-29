@@ -9,5 +9,5 @@ class LiteralExpression:
     kind: LiteralKind
     token: str | None
     reference: tuple[str, ...]
-    children: tuple['LiteralExpression', ...]
+    children: tuple[LiteralExpression, ...]
     span: SourceSpan
