@@ -14,6 +14,10 @@ class NativeRecord:
         return any(field.default is not None for field in self.fields)
 
     @property
+    def omittable_fields(self) -> tuple[NativeField, ...]:
+        return tuple(field for field in self.fields if field.omittable)
+
+    @property
     def cpp_constructor_fields(self) -> tuple[NativeField, ...]:
         if not self.has_defaults:
             return self.fields

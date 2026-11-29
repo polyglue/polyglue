@@ -141,5 +141,27 @@ def dart_default(field: NativeField, members: dict[tuple[str, int], str]) -> str
     return str(payload).lower()
 
 
+def objc_default(field: NativeField, prefix: str) -> str:
+    assert field.default is not None
+    payload = field.default.payload
+    native_type = field.type.optional_payload or field.type
+
+    if payload is None:
+        return "nil"
+
+    if isinstance(payload, bytes):
+        escaped = "".join(f"\\x{byte:02x}" for byte in payload)
+        return f'[[NSString alloc] initWithBytes:"{escaped}" length:{len(payload)} encoding:NSUTF8StringEncoding]'
+
+    if native_type.nominal:
+        value = f"static_cast<{prefix}{native_type.cpp_name}>({payload})" if not field.type.optional_payload else str(payload)
+    elif native_type.boolean:
+        value = "YES" if payload else "NO"
+    else:
+        value = cpp_default(field)
+
+    return f"@({value})" if field.type.optional_payload else value
+
+
 def _float_from_bits(bits: int, width: int) -> float:
     return unpack(">f" if width == 32 else ">d", bits.to_bytes(width // 8, "big"))[0]

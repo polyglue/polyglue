@@ -2,6 +2,7 @@ import re
 
 from jinja2 import Environment
 
+from polyglue.native_defaults import objc_default
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
@@ -38,6 +39,14 @@ class ObjcProfile:
 
         for record in plan.records:
             self.validate_type(record.type.cpp_name, span)
+
+            if record.omittable_fields:
+                options_symbol = f"{self.prefix}{record.type.cpp_name}Options"
+
+                if options_symbol in symbols:
+                    raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C options symbol is already used: {options_symbol}", span)
+
+                symbols.add(options_symbol)
 
             for field in record.fields:
                 if field.cpp_name in _OBJECT_PROPERTIES or _METHOD_FAMILY.match(field.cpp_name):
@@ -89,6 +98,7 @@ class ObjcProfile:
         return c_name.replace("_", "-")
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        environment.filters["objc_default"] = objc_default
         files = {}
 
         for template, name in (("umbrella.h", "polyglue-objc.h"), ("module.modulemap", "module.modulemap"), ("records-private.h", "records-private.h")):
@@ -100,9 +110,12 @@ class ObjcProfile:
             files[f"objc/{self.stem(definition.type.c_name)}.h"] = contents.encode("utf-8")
 
         for record in plan.records:
-            for extension in ("h", "mm"):
-                contents = environment.get_template(f"objc/record.{extension}.jinja").render(record=record, profile=self)
-                files[f"objc/{self.stem(record.type.c_name)}.{extension}"] = contents.encode("utf-8")
+            groups = ("", "-options") if record.omittable_fields else ("",)
+
+            for suffix in groups:
+                for extension in ("h", "mm"):
+                    contents = environment.get_template(f"objc/record{suffix}.{extension}.jinja").render(record=record, profile=self)
+                    files[f"objc/{self.stem(record.type.c_name)}{suffix}.{extension}"] = contents.encode("utf-8")
 
         for interface in plan.interfaces:
             for extension in ("h", "mm"):

@@ -29,6 +29,18 @@ struct ImportedOptionalCheck {
             try api.missing(result: &selected)
             precondition(selected == nil)
 
+            let defaults = Options.make(configure: nil)
+            precondition(defaults.label == "New user\0💡" && defaults.enabled?.boolValue == false)
+            let cleared = Options.make { fields in
+                fields.label = nil
+                fields.limit = 0
+            }
+            try api.select(cleared, result: &selected)
+            precondition(selected?.label == nil && selected?.limit == 0)
+
+            let settings = Settings.make(accountId: 7, configure: nil)
+            precondition(settings.accountId == 7 && settings.maximum == UInt64.max && settings.mode == .Active)
+
             do {
                 try api.text("fail", result: &text)
                 preconditionFailure("Runtime failure must throw")

@@ -1,3 +1,7 @@
 {% macro initializer(record, profile) -%}
 - (instancetype){% for field in record.fields %}{% if loop.first %}initWith{{ field.cpp_name[0] | upper }}{{ field.cpp_name[1:] }}{% else %} {{ field.cpp_name }}{% endif %}:({{ profile.parameter_type(field.type) }})field{{ loop.index }}{% endfor %}
 {%- endmacro %}
+
+{% macro factory(record, profile) -%}
++ (instancetype){% for field in record.fields if not field.omittable %}{% if loop.first %}makeWith{{ field.cpp_name[0] | upper }}{{ field.cpp_name[1:] }}{% else %} {{ field.cpp_name }}{% endif %}:({{ profile.parameter_type(field.type) }})required{{ loop.index }} {% endfor %}{{ "configure" if record.fields | rejectattr("omittable") | list else "makeWithConfiguration" }}:(void (NS_NOESCAPE ^ _Nullable)({{ profile.prefix }}{{ record.type.cpp_name }}Options *))configure
+{%- endmacro %}

@@ -47,6 +47,26 @@ int main(void) {
         CHECK([selected.payload isEqualToData:original] && selected.enabled != nil && !selected.enabled.boolValue);
         PGOptionsOptions *absentFields = [[PGOptionsOptions alloc] initWithLabel:nil payload:nil enabled:nil limit:nil ratio:nil mode:nil];
         CHECK([client select:absentFields result:&selected error:&error] && [selected isEqual:absentFields] && selected.payload == nil);
+
+        PGOptionsOptions *defaults = [PGOptionsOptions makeWithConfiguration:nil];
+        CHECK([client select:defaults result:&selected error:&error] && [selected isEqual:defaults]);
+        const char greeting[] = "New user\x00\xf0\x9f\x92\xa1";
+        NSData *greetingBytes = [selected.label dataUsingEncoding:NSUTF8StringEncoding];
+        CHECK([greetingBytes isEqualToData:[NSData dataWithBytes:greeting length:sizeof(greeting) - 1]]);
+        CHECK(selected.enabled != nil && !selected.enabled.boolValue && signbit(selected.ratio.floatValue) && selected.mode.intValue == INT32_MIN);
+        PGOptionsOptions *cleared = [PGOptionsOptions makeWithConfiguration:^(PGOptionsOptionsOptions *fields) {
+            fields.label = nil;
+            fields.limit = @0;
+        }];
+        CHECK([client select:cleared result:&selected error:&error] && selected.label == nil && [selected.limit isEqual:@0]);
+
+        PGOptionsSettings *settings = [PGOptionsSettings makeWithAccountId:7 configure:nil];
+        CHECK(settings.accountId == 7 && settings.maximum == UINT64_MAX && settings.mode == PGOptionsModeActive && settings.payload == nil);
+        settings = [PGOptionsSettings makeWithAccountId:8 configure:^(PGOptionsSettingsOptions *fields) {
+            fields.maximum = 0;
+        }];
+        CHECK(settings.accountId == 8 && settings.maximum == 0);
+
         PGOptionsOptions *invalidBoolean = [[PGOptionsOptions alloc] initWithLabel:nil payload:nil enabled:@0 limit:nil ratio:nil mode:nil];
         CHECK(![client select:invalidBoolean result:&selected error:&error] && error.code == PG_INVALID_ARGUMENT);
         PGOptionsOptions *invalidMode = [[PGOptionsOptions alloc] initWithLabel:nil payload:nil enabled:nil limit:nil ratio:nil mode:@0];

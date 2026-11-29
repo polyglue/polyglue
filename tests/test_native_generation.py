@@ -231,6 +231,8 @@ flags Rights { High = 2147483648 }
 record Settings {
     label: optional<string> = Alias;
     enabled: bool = false;
+    debug_enabled: optional<bool> = true;
+    priority: optional<int8> = 1;
     signed_min: int64 = -9223372036854775808;
     signed_positive: int64 = 42;
     maximum: uint64 = 18446744073709551615;
@@ -253,7 +255,7 @@ interface Store { load(input: Settings): Settings; }
     compiler.generate("c", tmp_path / "c")
     baseline = (tmp_path / "c/polyglue-native.h").read_bytes()
 
-    for target in ("cpp", "dart", "swift", "kotlin", "wasm"):
+    for target in ("cpp", "dart", "objc", "swift", "kotlin", "wasm"):
         compiler.generate(target, tmp_path / target)
         assert (tmp_path / target / "polyglue-native.h").read_bytes() == baseline
 
@@ -298,8 +300,15 @@ interface Store { load(input: Settings): Settings; }
     assert "Uint8List? attachment = null" in dart
     assert "show FieldValue" in (tmp_path / "dart/dart/lib/polyglue.dart").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="Objective-C record defaults"):
-        compiler.validate("objc")
+    objc = (tmp_path / "objc/objc/pg-demo-value-settings.mm").read_text(encoding="utf-8")
+    assert 'initWithBytes:"\\x00\\xf0\\x9f\\x92\\xa1\\x22\\x24" length:7' in objc
+    assert "options.enabled = NO;" in objc
+    assert "options.debugEnabled = @(YES);" in objc
+    assert "options.maximum = UINT64_C(18446744073709551615);" in objc
+    assert "options.negativeZero = -0x0.0p+0f;" in objc
+    assert "options.mode = static_cast<PGDemoMode>(4);" in objc
+    assert "options.rights = @(2147483648);" in objc
+    assert "options.attachment = nil;" in objc
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])

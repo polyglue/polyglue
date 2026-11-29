@@ -1,10 +1,13 @@
-{% from "objc/record-method.jinja" import initializer %}
+{% from "objc/record-method.jinja" import factory, initializer %}
 #pragma once
 
 #import <Foundation/Foundation.h>
 {% for field in record.fields if field.type.nominal %}
 #import "{{ profile.stem(field.type.c_name) }}.h"
 {% endfor %}
+{% if record.omittable_fields %}
+@class {{ profile.prefix }}{{ record.type.cpp_name }}Options;
+{% endif %}
 {% for field in record.fields if (field.type.optional_payload or field.type).record %}
 @class {{ profile.prefix }}{{ (field.type.optional_payload or field.type).cpp_name }};
 {% endfor %}
@@ -20,6 +23,13 @@ __attribute__((objc_subclassing_restricted))
 + (instancetype)new NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;
 {{ initializer(record, profile) }} NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init({% for field in record.fields %}{{ field.cpp_name }}:{% endfor %}));
+{% if record.omittable_fields %}
+{{ factory(record, profile) }} NS_SWIFT_NAME(make({% for field in record.fields if not field.omittable %}{{ field.cpp_name }}:{% endfor %}configure:));
+{% endif %}
 @end
 
 NS_ASSUME_NONNULL_END
+{% if record.omittable_fields %}
+
+#import "{{ profile.stem(record.type.c_name) }}-options.h"
+{% endif %}

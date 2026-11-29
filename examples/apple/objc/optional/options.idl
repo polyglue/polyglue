@@ -1,17 +1,26 @@
 module objc_options;
 
+private const Greeting: string = "New user\u0000💡";
+
 enum Mode {
     Unknown = -2147483648,
     Active = 3,
 }
 
 record Options {
-    label: optional<string>;
+    label: optional<string> = Greeting;
     payload: optional<bytes>;
-    enabled: optional<bool>;
+    enabled: optional<bool> = false;
     limit: optional<int32>;
-    ratio: optional<float32>;
-    mode: optional<Mode>;
+    ratio: optional<float32> = -0.0;
+    mode: optional<Mode> = Mode.Unknown;
+}
+
+record Settings {
+    maximum: uint64 = 18446744073709551615;
+    account_id: uint64;
+    mode: Mode = Mode.Active;
+    payload: optional<bytes> = null;
 }
 
 interface OptionsStore {

@@ -46,3 +46,16 @@ BOOL ok = [store text:nil result:&value error:&error];
 ```
 
 A `YES` status permits a `nil` result. A `NO` status reports a runtime error through the `NSError` pointer and leaves the result slot unchanged. Swift imports the method as throwing and keeps the nullable output parameter. [Options IDL](../examples/apple/objc/optional/options.idl) · [Objective-C fixture](../examples/apple/objc/optional/optional-check.m) · [Swift importer](../examples/apple/objc/optional/ImportedOptionalCheck.swift)
+
+## Record defaults
+
+The generated factory takes required fields without defaults as arguments. Its configuration block exposes typed properties for the remaining fields. Leaving a property alone keeps its declared default. Assigning `nil` clears an optional field.
+
+```objective-c
+PGOptionsSettings *settings = [PGOptionsSettings makeWithAccountId:7 configure:nil];
+PGOptionsOptions *options = [PGOptionsOptions makeWithConfiguration:^(PGOptionsOptionsOptions *fields) {
+    fields.label = nil;
+}];
+```
+
+The block runs synchronously during construction. Swift imports the factory as `make` with the same field labels. The designated initializer accepts every field explicitly. [Settings and options IDL](../examples/apple/objc/optional/options.idl) · [Swift importer fixture](../examples/apple/objc/optional/ImportedOptionalCheck.swift)

@@ -1,5 +1,5 @@
 {% from "objc/value-conversions.jinja" import from_objc, to_objc %}
-{% from "objc/record-method.jinja" import initializer %}
+{% from "objc/record-method.jinja" import factory, initializer %}
 #import "records-private.h"
 #include <polyglue/float-word.hpp>
 
@@ -28,6 +28,22 @@
     return self;
 }
 
+{% if record.omittable_fields %}
+{{ factory(record, profile) }} {
+    {{ profile.prefix }}{{ record.type.cpp_name }}Options *options = [{{ profile.prefix }}{{ record.type.cpp_name }}Options new];
+{% for field in record.omittable_fields if field.default is not none %}
+    options.{{ field.cpp_name }} = {{ field | objc_default(profile.prefix) }};
+{% endfor %}
+
+    if (configure != nil) {
+        configure(options);
+    }
+
+    {% set required = namespace(index=0) %}
+    return [[self alloc] {% for field in record.fields %}{% if loop.first %}initWith{{ field.cpp_name[0] | upper }}{{ field.cpp_name[1:] }}{% else %} {{ field.cpp_name }}{% endif %}:{% if field.omittable %}options.{{ field.cpp_name }}{% else %}{% set required.index = required.index + 1 %}required{{ required.index }}{% endif %}{% endfor %}];
+}
+
+{% endif %}
 + (BOOL)accessInstanceVariablesDirectly {
     return NO;
 }

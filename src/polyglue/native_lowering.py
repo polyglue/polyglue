@@ -109,9 +109,6 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
                 fields_with_defaults.append(field)
                 continue
 
-            if target == "objc":
-                raise _unsupported("Objective-C record defaults are not implemented", literal.span)
-
             value = analysis.scalar_values.get(literal.span)
 
             if value is None:

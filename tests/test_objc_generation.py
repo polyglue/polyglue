@@ -92,6 +92,7 @@ def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_modul
         ("foundation", "record Account { id: uint64; }", "Apple SDK module"),
         ("demo", "enum Mode { SelectState = 0 } flags ModeSelect { State = 1 }", "nominal symbol is already used"),
         ("demo", "enum Store { Connect = 0 } interface StoreConnect { reset(): void; }", "nominal symbol is already used"),
+        ("demo", "record Value { id: uint64 = 1; } record ValueOptions { value: bool; }", "options symbol is already used"),
     ],
 )
 def test_objc_rejects_generated_name_conflicts_before_publishing(tmp_path, module, source, message):
