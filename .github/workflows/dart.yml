@@ -164,6 +164,27 @@ jobs:
           dart run bin/optional_check.dart "$library"
           dart compile exe bin/optional_check.dart -o optional-check.exe
           ./optional-check.exe "$library"
+      - name: Arrays
+        shell: bash
+        env:
+          NATIVE_LIBRARY: ${{ matrix.library }}
+        run: |
+          work="$PWD/build/dart-arrays"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/native-arrays/dart.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/native-arrays/dart.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_ARRAY_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/dart/arrays/pubspec.yaml examples/dart/arrays/pubspec.lock "$work/app/"
+          cp examples/dart/arrays/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          library="../native/${NATIVE_LIBRARY/arithmetic/arrays}"
+          dart run bin/array_check.dart "$library"
+          dart compile exe bin/array_check.dart -o array-check.exe
+          ./array-check.exe "$library"
       - name: Install libcurl
         if: runner.os == 'Linux'
         run: |

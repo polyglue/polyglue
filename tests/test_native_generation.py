@@ -320,6 +320,7 @@ record Value {
     samples: array<float32> = Samples;
     enabled: array<bool> = [true, false];
     exact: optional<array<uint64>> = null;
+    maximum: array<uint64> = [18446744073709551615];
     empty: array<int32> = [];
 }
 interface Store {
@@ -332,6 +333,7 @@ interface Store {
     compiler.generate("cpp", tmp_path / "cpp")
     compiler.generate("swift", tmp_path / "swift")
     compiler.generate("kotlin", tmp_path / "kotlin")
+    compiler.generate("dart", tmp_path / "dart")
     header = (tmp_path / "cpp/polyglue-native.h").read_text(encoding="utf-8")
     cpp = (tmp_path / "cpp/polyglue-native.hpp").read_text(encoding="utf-8")
     swift = (tmp_path / "swift/polyglue-native.swift").read_text(encoding="utf-8")
@@ -340,6 +342,7 @@ interface Store {
     assert header == (tmp_path / "c/polyglue-native.h").read_text(encoding="utf-8")
     assert header == (tmp_path / "swift/polyglue-native.h").read_text(encoding="utf-8")
     assert header == (tmp_path / "kotlin/polyglue-native.h").read_text(encoding="utf-8")
+    assert header == (tmp_path / "dart/polyglue-native.h").read_text(encoding="utf-8")
     assert "typedef struct pg_demo_array_float64 {\n    const double *data;" in header
     assert "typedef struct pg_demo_array_uint16 {\n    const uint16_t *data;" in header
     assert "pg_array_capture(PG_SCALAR_F64" in header
@@ -370,9 +373,18 @@ interface Store {
     assert "readScalarArray<double>" in bridge
     assert "writeScalarArray<uint16_t>" in bridge
 
-    unsupported = Compiler.from_file(project(tmp_path / "managed", "module demo; interface Store { fetch(): array<int8>; }"))
-    with pytest.raises(SemanticError, match="Native type is not implemented: array"):
-        unsupported.validate("dart")
+    dart = tmp_path / "dart/dart/lib/src"
+    model = (dart / "pg_demo_value_value.dart").read_text(encoding="utf-8")
+    assert "Float32List.fromList([-0.0, 1.5])" in model
+    assert "List<bool>.of([true, false])" in model
+    assert "List<BigInt>.of([BigInt.parse('18446744073709551615')])" in model
+    assert "sameResultValue(samples, other.samples)" in model
+    assert "_pgArray.uint64Array.snapshot(_pgValue)" in model
+    interface = (dart / "pg_demo_interface_store.dart").read_text(encoding="utf-8")
+    assert "Result<List<BigInt>, Float64List?> read(Value value);" in interface
+    assert "Future<Uint16List> convert(Float64List input);" in interface
+    dart_bridge = (tmp_path / "dart/polyglue-dart.cpp").read_text(encoding="utf-8")
+    assert "references->copy_array<double>" in dart_bridge
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])

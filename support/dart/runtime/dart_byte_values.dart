@@ -12,6 +12,18 @@ final class DartByteValues {
     _allocate(index, value.length).setAll(0, value);
   }
 
+  void writeArray<T>(int index, ScalarArray<T> codec, T value, int invalid) {
+    codec.write(value, _allocate(index, codec.byteLength(value)), invalid);
+  }
+
+  T readArray<T>(int index, ScalarArray<T> codec) {
+    final bytes = _read(index);
+    if (bytes.length % codec.width != 0) {
+      throw const PolyGlueError(2);
+    }
+    return codec.read(bytes);
+  }
+
   void writeText(int index, String value, int invalid) {
     var size = 0;
     for (final scalar in _scalars(value, invalid)) {

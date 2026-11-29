@@ -8,6 +8,7 @@ from polyglue.swift_profile import swift_identifier, swift_type
 
 WASM_ARRAY_TYPES = {"bool": "Uint8Array", "float32": "Float32Array", "float64": "Float64Array", "int64": "BigInt64Array", "uint64": "BigUint64Array"} | {f"{name}{width}": f"{prefix}{width}Array" for name, prefix in (("int", "Int"), ("uint", "Uint")) for width in (8, 16, 32)}
 KOTLIN_ARRAY_ELEMENTS = {"bool": "Boolean", "float32": "Float", "float64": "Double"} | {f"{prefix}int{width}": unsigned + name for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))}
+DART_ARRAY_TYPES = {"bool": "List<bool>", "int64": "List<BigInt>", "uint64": "List<BigInt>", "float32": "Float32List", "float64": "Float64List"} | {f"{prefix}{width}": f"{prefix.capitalize()}{width}List" for prefix in ("int", "uint") for width in (8, 16, 32)}
 
 
 def cpp_default(field: NativeField) -> str:
@@ -155,6 +156,13 @@ def dart_default(field: NativeField, members: dict[tuple[str, int], str]) -> str
 
     if payload is None:
         return "null"
+
+    if isinstance(field.default, CollectionValue):
+        element = native_type.array_element
+        assert element is not None
+        array_type = DART_ARRAY_TYPES[element.identity[0]]
+        items = ", ".join(dart_default(replace(field, type=element, default=value), members) for value in payload)
+        return f"{array_type}.of([{items}])" if array_type.startswith("List<") else f"{array_type}.fromList([{items}])"
 
     if isinstance(payload, bytes):
         return json.dumps(payload.decode("utf-8")).replace("$", r"\$")

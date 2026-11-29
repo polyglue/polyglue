@@ -8,6 +8,7 @@ import 'pg_byte_values.dart';
 import 'pg_bytes_view.dart';
 import 'pg_token.dart';
 import 'polyglue_error.dart';
+import 'scalar_arrays.dart';
 
 part 'async_calls.dart';
 part 'callback_root.dart';

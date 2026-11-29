@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from jinja2 import Environment
 
 from polyglue.native_contract import contract_words
-from polyglue.native_defaults import dart_default
+from polyglue.native_defaults import DART_ARRAY_TYPES, dart_default
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
 from polyglue.native_plan import NativePlan
@@ -13,7 +13,9 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 _TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-_RESERVED_TYPES = {"BigInt", "DartBridge", "DartByteValues", "DynamicLibrary", "Function", "Future", "FutureOr", "Native", "NativeBindings", "NativeContext", "Never", "Null", "Object", "Pointer", "PolyGlueError", "ProviderOwner", "Result", "String", "Uint8List", "Uint64", "VoidResult"}
+_RESERVED_TYPES = {"BigInt", "DartBridge", "DartByteValues", "DynamicLibrary", "Function", "Future", "FutureOr", "List", "Native", "NativeBindings", "NativeContext", "Never", "Null", "Object", "Pointer", "PolyGlueError", "ProviderOwner", "Result", "String", "Uint64", "VoidResult"} | {
+    name for name in DART_ARRAY_TYPES.values() if name.endswith("List")
+}
 _RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "external", "factory", "get", "hashCode", "in", "is", "late", "noSuchMethod", "null", "operator", "required", "rethrow", "runtimeType", "set", "toString", "with", "yield"}
 
 
@@ -77,12 +79,21 @@ class DartProfile:
 
     @staticmethod
     def uses_binary(types: Iterable[NativeType]) -> bool:
-        return any((native_type.optional_payload or native_type).value_kind == "PG_VALUE_BYTES" for native_type in types)
+        payloads = (native_type.optional_payload or native_type for native_type in types)
+        return any(payload.value_kind == "PG_VALUE_BYTES" or (payload.array_element is not None and DartProfile.type(payload).endswith("List")) for payload in payloads)
+
+    @staticmethod
+    def uses_arrays(types: Iterable[NativeType]) -> bool:
+        return any((native_type.optional_payload or native_type).array_element is not None for native_type in types)
+
+    @staticmethod
+    def array_codec(native_type: NativeType) -> str:
+        return f"_pgArray.{(native_type.optional_payload or native_type).identity[1]}Array"
 
     @staticmethod
     def wraps_default(field: NativeField) -> bool:
         native_type = field.type.optional_payload or field.type
-        return field.default is not None and field.default.payload is not None and native_type.c_name in {"int64_t", "uint64_t"}
+        return field.default is not None and field.default.payload is not None and (native_type.c_name in {"int64_t", "uint64_t"} or native_type.array_element is not None)
 
     @staticmethod
     def type(native_type: NativeType) -> str:
@@ -104,6 +115,9 @@ class DartProfile:
         if native_type.float_width:
             return "double"
 
+        if native_type.array_element is not None:
+            return DART_ARRAY_TYPES[native_type.identity[1]]
+
         if native_type.value_kind:
             return "String" if native_type.value_kind == "PG_VALUE_UTF8" else "Uint8List"
 
@@ -123,6 +137,9 @@ class DartProfile:
 
         if native_type.record or native_type.nominal:
             return value
+
+        if native_type.array_element is not None:
+            return f"{DartProfile.array_codec(native_type)}.snapshot({value})"
 
         if native_type.boolean or native_type.float_width == 64 or native_type.value_kind:
             return value
@@ -146,6 +163,9 @@ class DartProfile:
 
         if native_type.float_width:
             return f"{words}[{offset}] = encodeFloat({value}, {native_type.float_width})"
+
+        if native_type.array_element is not None:
+            return f"{references}.writeArray({offset}, {DartProfile.array_codec(native_type)}, {value}, {invalid})"
 
         if native_type.value_kind:
             if native_type.value_kind == "PG_VALUE_UTF8":
@@ -176,6 +196,9 @@ class DartProfile:
 
         if native_type.float_width:
             return f"decodeFloat({words}[{offset}], {native_type.float_width})"
+
+        if native_type.array_element is not None:
+            return f"{references}.readArray({offset}, {DartProfile.array_codec(native_type)})"
 
         if native_type.value_kind:
             reader = "readText" if native_type.value_kind == "PG_VALUE_UTF8" else "readBytes"

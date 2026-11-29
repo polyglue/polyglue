@@ -1,0 +1,7 @@
+name: polyglue_dart_array_example
+publish_to: none
+environment:
+  sdk: ">=3.14.1 <4.0.0"
+dependencies:
+  polyglue_generated_arrays:
+    path: ../bundle/dart

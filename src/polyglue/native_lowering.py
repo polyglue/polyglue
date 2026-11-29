@@ -34,7 +34,6 @@ _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
-_ARRAY_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
 _VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
 
 
@@ -48,7 +47,6 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
     prefix = "pg_" + "_".join(module_c_parts)
     namespace = "::".join(module_c_parts)
     entries = {}
-    allow_arrays = target in _ARRAY_TARGETS
 
     for unit, scope in zip(analysis.units, analysis.scopes, strict=True):
         if unit.header.name != module:
@@ -75,7 +73,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
             span = declaration.body.value.span
             collection = analysis.collection_values.get(span)
 
-            if span in analysis.scalar_values or (allow_arrays and collection is not None and collection.kind == "array"):
+            if span in analysis.scalar_values or (collection is not None and collection.kind == "array"):
                 continue
 
         if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody, EnumBody)):
@@ -106,7 +104,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
         if body.parameters or not body.fields:
             raise _unsupported("Expected a nonempty record without generic parameters", declaration.span)
 
-        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix, allow_arrays=allow_arrays)
+        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix)
         fields_with_defaults = []
 
         for field, source_field in zip(fields, body.fields, strict=True):
@@ -223,7 +221,6 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     cpp_members = {"bind", "connect", cpp_name}
     operations = []
     methods = []
-    allow_arrays = target in _ARRAY_TARGETS
 
     for method in body.methods:
         _check_metadata(method.metadata)
@@ -237,8 +234,8 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         c_method, cpp_method = lower_names(method.name, method.metadata.span)
         _reserve(c_method, c_members, method.metadata.span)
         _reserve(cpp_method, cpp_members, method.metadata.span)
-        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, allow_arrays=allow_arrays)
-        result = _lower_return_type(method.return_type, scope, types, prefix, fingerprints, results, allow_result=target in _RESULT_TARGETS, allow_arrays=allow_arrays)
+        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix)
+        result = _lower_return_type(method.return_type, scope, types, prefix, fingerprints, results, allow_result=target in _RESULT_TARGETS)
         function = f"{prefix}_call_{c_name}_{c_method}"
         signature = (method.name, [_type_contract(arg.type, fingerprints) for arg in arguments], _type_contract(result, fingerprints))
         async_prefix = ""
@@ -257,7 +254,7 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     return NativeInterface(c_interface, cpp_name, tuple(operations), contract, has_async)
 
 
-def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, allow_arrays: bool) -> tuple[NativeField, ...]:
+def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> tuple[NativeField, ...]:
     lowered = []
     c_names: set[str] = set()
     cpp_names: set[str] = set()
@@ -267,21 +264,21 @@ def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope:
         c_name, cpp_name = lower_names(name, node.span)
         _reserve(c_name, c_names, node.span)
         _reserve(cpp_name, cpp_names, node.span)
-        lowered.append(NativeField(name, c_name, cpp_name, _lower_type(node, scope, types, prefix, allow_arrays=allow_arrays)))
+        lowered.append(NativeField(name, c_name, cpp_name, _lower_type(node, scope, types, prefix)))
 
     return tuple(lowered)
 
 
-def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], *, allow_result: bool, allow_arrays: bool) -> NativeType:
+def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], *, allow_result: bool) -> NativeType:
     if node.name != ("Result",):
-        return _lower_type(node, scope, types, prefix, result=True, allow_arrays=allow_arrays)
+        return _lower_type(node, scope, types, prefix, result=True)
 
     if not allow_result:
         raise _unsupported("Result operations currently require the C, C++, Dart, Kotlin or Swift target", node.span)
 
     success, error = node.arguments
-    success_type = _lower_type(success, scope, types, prefix, result=True, allow_arrays=allow_arrays)
-    error_type = _lower_type(error, scope, types, prefix, allow_arrays=allow_arrays)
+    success_type = _lower_type(success, scope, types, prefix, result=True)
+    error_type = _lower_type(error, scope, types, prefix)
     arguments = (success_type, error_type)
     specialization = _fingerprint(("polyglue.native.result.1", tuple(_type_contract(item, fingerprints) for item in arguments))).hex()
     success_name = success_type.identity[0] if len(success_type.identity) == 1 else success_type.c_name.removeprefix(f"{prefix}_")
@@ -293,16 +290,16 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
     return results.setdefault(c_name, lowered)
 
 
-def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, allow_arrays: bool, result: bool = False) -> NativeType:
+def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, result: bool = False) -> NativeType:
     if node.builtin:
         if node.name == ("optional",):
-            payload = _lower_type(node.arguments[0], scope, types, prefix, allow_arrays=allow_arrays)
+            payload = _lower_type(node.arguments[0], scope, types, prefix)
             payload_name = payload.identity[0] if len(payload.identity) == 1 else payload.c_name.removeprefix(f"{prefix}_")
             c_name = f"{prefix}_optional_{payload_name}"
             return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload)
 
-        if allow_arrays and node.name == ("array",):
-            element = _lower_type(node.arguments[0], scope, types, prefix, allow_arrays=allow_arrays)
+        if node.name == ("array",):
+            element = _lower_type(node.arguments[0], scope, types, prefix)
             name = element.identity[0]
             cpp_name = "::polyglue::BoolArray" if element.boolean else f"::std::vector<{element.cpp_name}>"
             return NativeType(("array", name), f"{prefix}_array_{name}", cpp_name, value_kind=f"PG_SCALAR_{_ARRAY_KINDS[name]}", owned_name="pg_token", array_element=element)

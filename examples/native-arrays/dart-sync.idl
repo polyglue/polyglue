@@ -1,0 +1,13 @@
+module arrays;
+
+record ArrayDefaults {
+    signed_values: array<int64> = [-9223372036854775808, 9223372036854775807];
+    unsigned_values: optional<array<uint64>> = [18446744073709551615];
+}
+
+interface SyncStore {
+    echo(input: Packet): Packet;
+    wide(input: array<uint64>): array<uint64>;
+    inspect(input: optional<array<float32>>): Result<array<float32>, array<bool>>;
+    defaults(input: ArrayDefaults): ArrayDefaults;
+}

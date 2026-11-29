@@ -1,6 +1,6 @@
 # Generate Dart Native bindings
 
-The Dart target emits a source package and a C++ FFI adapter for synchronous boolean, integer, floating-point, enum, flags, text, bytes and record contracts. It uses the same [native runtime](native-support.md) as C and C++. Dart models use `BigInt` for both signed and unsigned 64-bit integers and retain exact values in nested records. Floating-point fields use `double`. Conversion to float32 rounds to nearest with ties to even and rejects finite overflow.
+The Dart target emits a source package and a C++ FFI adapter for boolean, integer, floating-point, enum, flags, text, bytes, scalar array and record contracts. It uses the same [native runtime](native-support.md) as C and C++. Dart models use `BigInt` for both signed and unsigned 64-bit integers and retain exact values in nested records. Floating-point fields use `double`. Conversion to float32 rounds to nearest with ties to even and rejects finite overflow.
 
 The example uses Dart 3.14.1 and CMake. The command below uses the macOS library name. On Linux use `libarithmetic-dart.so`. With the Visual Studio generator use `Release/arithmetic-dart.dll` inside the native build directory.
 
@@ -91,3 +91,15 @@ final cleared = ProfileSettings(BigInt.from(7), biography: null, maximum: FieldV
 ```
 
 The fixture checks signed and unsigned 64-bit limits and passes explicit absence through the FFI bridge. [Settings IDL](../examples/native-optional/record-defaults.idl) · [Dart fixture](../examples/dart/optional/optional_check.dart)
+
+## Scalar arrays
+
+Use the matching typed-data list for integers up to 32 bits and for floating-point values. For example, `array<float32>` uses `Float32List`. Boolean arrays use `List<bool>`. Both signed and unsigned 64-bit arrays use `List<BigInt>` with range checks.
+
+```dart
+final exact = store.wide([BigInt.parse('18446744073709551615')]);
+final packet = Packet('x', samples: Float32List.fromList([-0.0, 1.5]));
+final cleared = ArrayDefaults(unsignedValues: const FieldValue<List<BigInt>?>(null));
+```
+
+Calls copy the arrays across FFI. Records hold independent, unmodifiable snapshots. Omitted fields use their declared defaults. Use `FieldValue` to override a non-null array default. An empty list and `null` remain distinct. Dart can supply synchronous implementations and await native async calls that carry arrays. [Shared IDL](../examples/native-arrays/arrays.idl) · [Dart fixture](../examples/dart/arrays/array_check.dart)

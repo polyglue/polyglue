@@ -1,0 +1,3 @@
+module:
+  name: arrays
+sources: [arrays.idl, dart-sync.idl]
