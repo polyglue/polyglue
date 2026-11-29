@@ -24,6 +24,9 @@ class WordLayout:
                 self.check_width(self.width(operation.result), span, target)
 
     def width(self, native_type: NativeType) -> int:
+        if native_type.optional_payload is not None:
+            return 1 + self.width(native_type.optional_payload)
+
         if native_type.result_arguments:
             return 1 + max(self.width(branch) for branch in native_type.result_arguments)
 
@@ -58,6 +61,9 @@ class WordLayout:
         return tuple((offset + leaf, maximum) for field, offset in self.fields(fields) for leaf, maximum in self.checks(field.type))
 
     def byte_slots(self, native_type: NativeType) -> tuple[tuple[int, str, str], ...]:
+        if native_type.optional_payload is not None:
+            return tuple((index + 1, f".value{path}", kind) for index, path, kind in self.byte_slots(native_type.optional_payload))
+
         if native_type.result_arguments:
             names = ("success", "failure")
             return tuple((index + 1, f".payload.{name}{path}", kind) for name, branch in zip(names, native_type.result_arguments, strict=True) for index, path, kind in self.byte_slots(branch))

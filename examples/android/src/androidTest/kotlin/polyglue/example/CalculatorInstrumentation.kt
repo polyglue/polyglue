@@ -26,7 +26,7 @@ public class CalculatorInstrumentation : Instrumentation() {
         try {
             System.loadLibrary("android-fixture")
             verifyCalls()
-            result.putString("stream", "\nAndroid calculator interop passed\nAndroid enum and flags interop passed\nAndroid text and bytes interop passed\nAndroid async playback passed\nAndroid async consumer passed\nAndroid business results passed\n")
+            result.putString("stream", "\nAndroid calculator interop passed\nAndroid enum and flags interop passed\nAndroid text and bytes interop passed\nAndroid async playback passed\nAndroid async consumer passed\nAndroid business results passed\nAndroid optional values passed\n")
             finish(Activity.RESULT_OK, result)
         } catch (failure: Throwable) {
             result.putString("stream", "\n${failure.stackTraceToString()}\n")
@@ -65,6 +65,7 @@ public class CalculatorInstrumentation : Instrumentation() {
             AudioChecks.verify(this, control, context)
             AsyncChecks.verify(control, context)
             ResultChecks.verify(control, context)
+            OptionalChecks.verify(control, context)
             val provider = KotlinCalculator(Thread.currentThread())
             val native = CalculatorBinding.bind(provider, context).use { it.retainNativeOwner() }
 

@@ -54,6 +54,10 @@ class KotlinProfile:
         for record in plan.records:
             files[f"{directory}/{record.type.cpp_name}.kt"] = record_template.render(record=record, profile=self).encode("utf-8")
 
+        if plan.optionals:
+            template = environment.get_template("kotlin/optionals.kt.jinja")
+            files[f"{directory}/_pg-optionals.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+
         if plan.results:
             template = environment.get_template("kotlin/results.kt.jinja")
             files[f"{directory}/_pg-results.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
@@ -80,6 +84,9 @@ class KotlinProfile:
 
     @staticmethod
     def type(native_type: NativeType) -> str:
+        if native_type.optional_payload is not None:
+            return f"{KotlinProfile.type(native_type.optional_payload)}?"
+
         if native_type.result_arguments:
             arguments = ", ".join(KotlinProfile.type(branch) for branch in native_type.result_arguments)
             return f"polyglue.support.PolyGlueResult<{arguments}>"
@@ -99,6 +106,10 @@ class KotlinProfile:
         return _SCALAR_TYPES[native_type.c_name]
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+        if native_type.optional_payload is not None:
+            payload = f", {references}" if self.layout.byte_slots(native_type) else ""
+            return f"_pgRead_{native_type.c_name}({words}, {offset}{payload})"
+
         if native_type.result_arguments:
             return f"_pgRead_{native_type.c_name}({words}, {references})"
 
@@ -114,7 +125,7 @@ class KotlinProfile:
             return f"polyglue.support.{decoder}({references}?.get({offset}))"
 
         if native_type.record:
-            payload = f", {references}" if native_type.owned_name else ""
+            payload = f", {references}" if self.layout.byte_slots(native_type) else ""
             return f"_pgRead{native_type.cpp_name}({words}, {offset}{payload})"
 
         if native_type.nominal:
@@ -128,6 +139,14 @@ class KotlinProfile:
         return any(kind == "PG_VALUE_UTF8" for _, _, kind in self.layout.byte_slots(native_type))
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str) -> str:
+        if native_type.optional_payload is not None:
+            payload = f", {references}" if self.layout.byte_slots(native_type) else ""
+
+            if self.has_text(native_type):
+                payload += f", {failure}"
+
+            return f"_pgWrite_{native_type.c_name}({value}, {words}, {offset}{payload})"
+
         if native_type.result_arguments:
             return f"_pgWrite_{native_type.c_name}({value}, {words}, {references})"
 
@@ -143,7 +162,7 @@ class KotlinProfile:
             return f"{references}[{offset}] = {encoded}"
 
         if native_type.record:
-            payload = f", {references}" if native_type.owned_name else ""
+            payload = f", {references}" if self.layout.byte_slots(native_type) else ""
 
             if self.has_text(native_type):
                 payload += f", {failure}"

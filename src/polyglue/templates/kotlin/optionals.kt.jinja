@@ -1,0 +1,26 @@
+package {{ profile.package_declaration }}
+
+import polyglue.support.PolyGlueRuntimeError
+
+{% for optional in plan.optionals %}
+{% set payload = optional.optional_payload %}
+{% set has_bytes = profile.layout.byte_slots(optional) %}
+internal fun _pgRead_{{ optional.c_name }}(words: kotlin.LongArray, offset: kotlin.Int{% if has_bytes %}, bytes: kotlin.Array<kotlin.ByteArray?>?{% endif %}): {{ profile.type(optional) }} {
+    return when (words[offset]) {
+        0L -> null
+        1L -> {{ profile.decode(payload, "words", "offset + 1", "bytes") }}
+        else -> throw PolyGlueRuntimeError(2)
+    }
+}
+
+internal fun _pgWrite_{{ optional.c_name }}(value: {{ profile.type(optional) }}, words: kotlin.LongArray, offset: kotlin.Int{% if has_bytes %}, bytes: kotlin.Array<kotlin.ByteArray?>{% endif %}{% if profile.has_text(optional) %}, failure: kotlin.Int{% endif %}) {
+    if (value == null) {
+        words[offset] = 0L
+        return
+    }
+
+    words[offset] = 1L
+    {{ profile.encode(payload, "value", "words", "offset + 1", "bytes", "failure") }}
+}
+
+{% endfor %}

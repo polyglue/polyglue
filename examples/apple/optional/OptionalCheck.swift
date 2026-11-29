@@ -1,4 +1,5 @@
 import Dispatch
+import Foundation
 import OptionalBindings
 import OptionalFixture
 import PolyGlueNativeABI
@@ -34,13 +35,14 @@ enum OptionalCheck {
         let owner = try PolyGlueProvider(retaining: token)
         let client = try connect(Preferences.self, using: owner, in: context)
         let absent = try client.select(input: Search())
-        let present = try client.select(input: Search(filter: Selection(label: "", enabled: false, limit: 0)))
+        let bytes = Data([0, 255])
+        let present = try client.select(input: Search(filter: Selection(label: "", enabled: false, limit: 0, attachment: bytes)))
         let missing = try await client.lookup(query: nil)
         let empty = try await client.lookup(query: "")
         let unicode = "é\0💡"
         let copied = try await client.lookup(query: unicode)
 
-        guard absent == nil, let present, present.label == "", present.enabled == false, present.limit == 0, missing == nil, empty == "", copied == unicode else {
+        guard absent == nil, let present, present.label == "", present.enabled == false, present.limit == 0, present.attachment == bytes, missing == nil, empty == "", copied == unicode else {
             throw PolyGlueRuntimeError(status: PG_INVALID_DESCRIPTOR)
         }
 

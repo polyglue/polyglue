@@ -18,12 +18,12 @@ internal fun _pgWrite_{{ result.c_name }}(value: {{ profile.type(result) }}, wor
         is PolyGlueResult.Success -> {
             words[0] = 0L
 {% if success.c_name != "void" %}
-            {{ profile.encode(success, "value.value", "words", 1, "bytes!!" if success.owned_name else "bytes", "2") }}
+            {{ profile.encode(success, "value.value", "words", 1, "(bytes ?: throw PolyGlueRuntimeError(2))" if profile.layout.byte_slots(success) else "bytes", "2") }}
 {% endif %}
         }
         is PolyGlueResult.Failure -> {
             words[0] = 1L
-            {{ profile.encode(failure, "value.error", "words", 1, "bytes!!" if failure.owned_name else "bytes", "2") }}
+            {{ profile.encode(failure, "value.error", "words", 1, "(bytes ?: throw PolyGlueRuntimeError(2))" if profile.layout.byte_slots(failure) else "bytes", "2") }}
         }
     }
 }

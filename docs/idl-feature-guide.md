@@ -119,9 +119,9 @@ Objective-C uses `NSString *` and `NSData *` for the same calls. Dart Native use
 
 | IDL method | C++ | Kotlin | Swift |
 | --- | --- | --- | --- |
-| `async lookup(query: optional<string>): optional<string>;` | ✅ `auto value = api->lookup(std::nullopt).get()` | 🧭 `val value = api.lookup(null)` | ✅ `let value = try await api.lookup(query: nil)` |
+| `async lookup(query: optional<string>): optional<string>;` | ✅ `auto value = api->lookup(std::nullopt).get()` | ✅ `val value = api.lookup(null)` | ✅ `let value = try await api.lookup(query: nil)` |
 
-An optional can be absent or carry a value, including `0`, `false` or an empty string. C, C++ and Swift support optionals in records, calls and business result branches. [Preferences IDL](../examples/native-optional/preferences.idl) · [Native example](native-generation.md#optional-values) · [Swift example](swift-generation.md#optional-values)
+An optional can be absent or carry a value, including `0`, `false` or an empty string. C, C++, Kotlin and Swift support optionals in records, calls and business result branches. [Preferences IDL](../examples/native-optional/preferences.idl) · [Native example](native-generation.md#optional-values) · [Kotlin example](kotlin-generation.md#optional-values) · [Swift example](swift-generation.md#optional-values)
 
 ## 📦 Values with planned bindings
 

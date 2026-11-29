@@ -28,7 +28,7 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
     assert "kotlin.LongArray(3)" in (kotlin / "StoreBinding.kt").read_text(encoding="utf-8")
     shim = (result / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
     assert "Java_polyglue_generated_demo_1tools_StoreBinding_nativeBind" in shim
-    assert "provider->call(1, input, output)" in shim
+    assert "provider->call(1, input, output, 0, 0, send, receive)" in shim
 
     manifest = json.loads((result / "polyglue-manifest.json").read_text(encoding="utf-8"))
     assert "support/jni/owner.cpp" in manifest["files"]
@@ -79,7 +79,7 @@ def test_kotlin_generates_closed_nominal_values_and_checks_jni_word_widths(tmp_p
     assert "Rights.fromBits(words[offset + 1].toUInt())" in bridge
     assert "words[offset + 0] = value.`mode`.rawValue.toUInt().toLong()" in bridge
     shim = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
-    assert "static_cast<std::uint64_t>(input[1]) > 4294967295ULL" in shim
+    assert "static_cast<std::uint64_t>(words[offset + 1]) > 4294967295ULL" in shim
     assert "static_cast<std::uint32_t>(value.mode)" in shim
 
 
@@ -150,8 +150,8 @@ def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path)
     assert "private val _pgBytes1 = `payload`.copyOf()" in model
     assert "get() = _pgBytes1.copyOf()" in model
     assert "polyglue.support.encodeText(`label`, 1)" in binding
-    assert "output_values.write(0, PG_VALUE_BYTES, native_result.body.payload)" in shim
-    assert "output_values.write(1, PG_VALUE_UTF8, native_result.label)" in shim
+    assert "references.write(offset + 0, PG_VALUE_BYTES, value.payload)" in shim
+    assert "references.write(offset + 1, PG_VALUE_UTF8, value.label)" in shim
 
 
 def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_path):
@@ -206,7 +206,35 @@ def test_kotlin_business_results_export_typed_branches_in_both_directions(tmp_pa
     assert "PolyGlueResult<Item, Rejection>" in interface
     assert "PolyGlueResult<kotlin.Unit, kotlin.String>" in interface
     assert "PolyGlueResult.Success(kotlin.Unit)" in results
-    assert "read_result(output.data(), references, buffers.data(), value)" in bridge
-    assert "write_result(value, words.data(), bytes)" in bridge
-    assert "write_result(native_result, output.data(), output_values)" in bridge
+    assert "read_pg_demo_result_10_value_item_enum_rejection(output.data(), 0, references, buffers.data(), PG_INVALID_DESCRIPTOR, value)" in bridge
+    assert "write_pg_demo_result_10_value_item_enum_rejection(value, words.data(), 0, bytes)" in bridge
+    assert "write_pg_demo_result_5_int32_int32(native_result, output.data(), 0, output_values)" in bridge
     assert (kotlin / "support/kotlin/PolyGlueResult.kt").is_file()
+
+
+def test_kotlin_optionals_preserve_presence_in_records_calls_and_results(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; record Asset { file: optional<bytes>; score: optional<float32>; } interface Store { async load(id: optional<int32>): optional<Asset>; verify(input: optional<Asset>): Result<optional<int32>, optional<string>>; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    kotlin = tmp_path / "kotlin"
+    native = tmp_path / "native"
+    compiler.generate("kotlin", kotlin)
+    compiler.generate("c", native)
+
+    assert (kotlin / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    directory = kotlin / "kotlin/polyglue/generated/demo"
+    assert "suspend fun `load`(`id`: kotlin.Int?): Asset?" in (directory / "Store.kt").read_text(encoding="utf-8")
+    record = (directory / "Asset.kt").read_text(encoding="utf-8")
+    assert "`file`: kotlin.ByteArray? = null" in record
+    assert "get() = _pgBytes1?.copyOf()" in record
+    optional = (directory / "_pg-optionals.kt").read_text(encoding="utf-8")
+    assert "0L -> null" in optional
+    assert "1L -> polyglue.support.decodeBytes(bytes?.get(offset + 1))" in optional
+    assert "else -> throw PolyGlueRuntimeError(2)" in optional
+    results = (directory / "_pg-results.kt").read_text(encoding="utf-8")
+    assert "_pgWrite_pg_demo_optional_int32(value.value, words, 1)" in results
+    bridge = (kotlin / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    assert "value = pg_demo_optional_bytes_none();" in bridge
+    assert "value = pg_demo_optional_bytes_some(payload);" in bridge

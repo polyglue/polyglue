@@ -1,10 +1,12 @@
-{% from "word-codecs.cpp.jinja" import check_words %}
+{% from "kotlin/value-codecs.cpp.jinja" import codec, read_value, write_value %}
+{% from "kotlin/operation-codecs.cpp.jinja" import decode_arguments, send_arguments %}
 #include "polyglue-native.h"
 
+#include <array>
 #include <memory>
+#include <vector>
 
 #include <polyglue/float-word.hpp>
-
 #include <polyglue/jni-provider.hpp>
 {% if plan.has_async %}
 #include <polyglue/jni-async-consumer.hpp>
@@ -12,54 +14,19 @@
 
 namespace pg_jni = polyglue::jni;
 
-{% macro read_value(type, words, offset, buffers="buffers") -%}
-{% if type.value_kind %}pg_jni::ByteArrays::view({{ buffers }}[{{ offset }}]){% elif type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}{% if type.owned_name %}, {{ buffers }}{% endif %}){% elif type.float_width %}polyglue::decode_float<{{ type.c_name }}>(pg_jni::decode<std::uint64_t>({{ words }}[{{ offset }}])){% else %}pg_jni::decode<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
-{%- endmacro %}
-{% macro write_word(type, value, words, offset) -%}
-{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% elif type.float_width %}{{ words }}[{{ offset }}] = pg_jni::encode(polyglue::encode_float({{ value }})){% elif type.nominal %}{{ words }}[{{ offset }}] = pg_jni::encode(static_cast<std::uint32_t>({{ value }})){% else %}{{ words }}[{{ offset }}] = pg_jni::encode({{ value }}){% endif %}
-{%- endmacro %}
-{% macro write_record(record, layout) %}
-[[maybe_unused]] void write_{{ record.type.c_name }}([[maybe_unused]] const {{ layout }}& value, [[maybe_unused]] jlong* words, [[maybe_unused]] std::size_t offset) noexcept {
-{% for field, offset in profile.layout.fields(record.fields) if not field.type.value_kind %}
-    {{ write_word(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset) }};
-{% endfor %}
-}
-
-{% endmacro %}
-{% macro submit_type(operation) -%}
-polyglue_submit_{{ operation.function }}
-{%- endmacro %}
-{% macro preserved(status, code) %}
-const auto {{ status }} = {{ code }};
-
-if ({{ status }} != PG_OK) {
-    return {{ status }};
-}
-
-{% endmacro %}
-{% macro read_bytes(arrays, slots, invalid) %}
-{% for index, path, kind in slots %}
-{{ preserved("snapshot" ~ index, arrays ~ ".read(" ~ index ~ ", buffers[" ~ index ~ "], " ~ invalid ~ ")") }}
-{% endfor %}
-{% endmacro %}
 namespace {
 
-{% for record in plan.records %}
-[[maybe_unused]] {{ record.type.c_name }} read_{{ record.type.c_name }}([[maybe_unused]] const jlong* words, std::size_t offset{% if record.type.owned_name %}, const std::vector<std::uint8_t>* buffers{% endif %}) noexcept {
-    return {{ "{" }}{% for field, offset in profile.layout.fields(record.fields) %}{{ read_value(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %}};
-}
+{% for layout in plan.value_layouts %}
+{{ codec(layout, profile) | trim }}
 
-{{ write_record(record, record.type.c_name) -}}
-{% if record.type.owned_name %}
-{{ write_record(record, record.type.owned_name) -}}
-{% endif %}
 {% endfor %}
 {% for result in plan.results %}
-{% include "kotlin/result.cpp.jinja" %}
+{{ codec(result, profile) | trim }}
 
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
+{% set fields = profile.layout.fields(operation.arguments) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
 {% set output_width = profile.layout.width(operation.result) %}
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
@@ -72,54 +39,29 @@ namespace {
 {% include "kotlin/async-consumer.cpp.jinja" %}
 
 {% else %}
-pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ submit_type(operation) }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, {{ output_width }}> output{};
-{% for arg, offset in profile.layout.fields(operation.arguments) %}
-{% if not arg.type.value_kind %}
-    {{ write_word(arg.type, "arg" ~ loop.index, "input.data()" if arg.type.record else "input", offset) }};
-{% endif %}
-{% endfor %}
-
-    const auto provider = static_cast<pg_jni::Provider*>(cookie);
-{% if input_refs or operation.result.owned_name %}
-    const auto send = [&]([[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
-{% for arg, offset in profile.layout.fields(operation.arguments) %}
-{% set argument = "arg" ~ loop.index %}
-{% for index, path, kind in profile.layout.byte_slots(arg.type) %}
-{{ preserved("sent" ~ (offset + index), "references.write(" ~ (offset + index) ~ ", " ~ argument ~ path ~ ")") | indent(8, first=true) -}}
-{% endfor %}
-{% endfor %}
-        return PG_OK;
+    const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
+{{ send_arguments(fields) }}        return PG_OK;
     };
     const auto receive = [&]([[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
-{% if operation.result.result_arguments %}
-        std::array<std::vector<std::uint8_t>, {{ output_width if output_slots else 0 }}> buffers{};
+{% if output_width %}
+        [[maybe_unused]] std::array<std::vector<std::uint8_t>, {{ output_width if output_slots else 0 }}> buffers{};
+{% if operation.result.owned_name %}
         {{ operation.result.c_name }} value{};
-        const auto read = read_result(output.data(), references, buffers.data(), value);
-        return read == PG_OK ? submit(result_cookie, value) : read;
-{% elif output_slots %}
-        std::array<std::vector<std::uint8_t>, {{ output_width }}> buffers{};
-{{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}
-{{ read_bytes("references", output_slots, "PG_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
-
-        return submit(result_cookie, {{ read_value(operation.result, "output.data()", 0, "buffers.data()") }});
+{{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "PG_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
+        return submit(result_cookie, value);
+{% else %}
+{{ read_value(operation.result, "*result", "output.data()", 0, "references", "buffers.data()", "PG_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
+        return PG_OK;
+{% endif %}
 {% else %}
         return PG_OK;
 {% endif %}
     };
-    const auto status = provider->call({{ loop.index0 }}, input, output, {{ input_refs }}, {{ output_refs }}, send, receive);
-{% else %}
-    const auto status = provider->call({{ loop.index0 }}, input, output);
-{% endif %}
-{% if output_width and not operation.result.owned_name %}
-
-    if (status == PG_OK) {
-{{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}        *result = {{ read_value(operation.result, "output.data()" if operation.result.record else "output", 0) }};
-    }
-{% endif %}
-
-    return status;
+    const auto* provider = static_cast<const pg_jni::Provider*>(cookie);
+    return provider->call({{ operation_index }}, input, output, {{ input_refs }}, {{ output_refs }}, send, receive);
 }
 
 pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArray arguments, jobjectArray argument_bytes, jlongArray result, jobjectArray result_bytes) noexcept {
@@ -129,40 +71,25 @@ pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArr
     if (!pg_jni::matches<{{ output_width }}>(env, result) || !pg_jni::read(env, arguments, input) || !pg_jni::ByteArrays::matches(env, argument_bytes, {{ input_refs }}) || !pg_jni::ByteArrays::matches(env, result_bytes, {{ output_refs }})) {
         return PG_INVALID_ARGUMENT;
     }
-{% if output_width %}
 
+{{ decode_arguments(fields, input_slots, input_width) }}{% if output_width %}
     {{ operation.result.owned_name or operation.result.c_name }} native_result{};
 {% endif %}
-{% if input_slots %}
-
-    std::array<std::vector<std::uint8_t>, {{ input_width }}> buffers{};
-    pg_jni::ByteArrays input_values(env, argument_bytes);
-{{ read_bytes("input_values", input_slots, "PG_INVALID_ARGUMENT") | trim | indent(4, first=true) }}
-{% endif %}
-
-{{ check_words("input", profile.layout.field_checks(operation.arguments), "PG_INVALID_ARGUMENT") }}    const auto status = {{ operation.function }}(owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input.data()" if arg.type.record else "input", offset, "buffers.data()") }}{% endfor %}{% if output_width %}, &native_result{% endif %});
+    const auto status = {{ operation.function }}(owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}{% if output_width %}, &native_result{% endif %});
 
     if (status != PG_OK) {
         return status;
     }
-{% if operation.result.owned_name %}
 
+{% if operation.result.owned_name %}
 {% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&native_result, {{ release }});
-    pg_jni::ByteArrays output_values(env, result_bytes);
-{% if operation.result.result_arguments %}
-{{ preserved("written", "write_result(native_result, output.data(), output_values)") | indent(4, first=true) -}}
-{% else %}
-{% for index, path, kind in output_slots %}
-{{ preserved("materialized" ~ index, "output_values.write(" ~ index ~ ", " ~ kind ~ ", native_result" ~ path ~ ")") | indent(4, first=true) -}}
-{% endfor %}
 {% endif %}
-{% endif %}
-{% if output_width and not operation.result.value_kind and not operation.result.result_arguments %}
+{% if output_width %}
+    [[maybe_unused]] pg_jni::ByteArrays output_values(env, result_bytes);
+{{ write_value(operation.result, "native_result", "output.data()", 0, "output_values", owned=true) | trim | indent(4, first=true) }}
 
-    {{ write_word(operation.result, "native_result", "output.data()" if operation.result.record else "output", 0) }};
 {% endif %}
-
     return pg_jni::write(env, result, output) ? PG_OK : PG_INVALID_ARGUMENT;
 }
 

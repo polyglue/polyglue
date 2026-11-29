@@ -15,13 +15,16 @@ public object {{ interface.cpp_name }}Binding {
 {% if interface.has_async %}
         AsyncProvider.validate(scope)
 {% endif %}
-{% set input_bytes = interface.operations | map(attribute="arguments") | map("selectattr", "type.owned_name") | map("list") | select | list %}
+{% set input_bytes = namespace(present=false) %}
+{% for operation in interface.operations if profile.layout.field_byte_slots(operation.arguments) %}
+{% set input_bytes.present = true %}
+{% endfor %}
 {% set sync_results = interface.operations | rejectattr("async_contract") | rejectattr("result.c_name", "eq", "void") | list %}
 {% set sync_bytes = namespace(present=false) %}
 {% for operation in sync_results if profile.layout.byte_slots(operation.result) %}
 {% set sync_bytes.present = true %}
 {% endfor %}
-        val callback = PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes else "_" }}, {{ "output" if sync_results else "_" }}, {{ "outputBytes" if sync_bytes.present else "_" }}, {{ "completion, execution" if interface.has_async else "_, _" }} ->
+        val callback = PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes.present else "_" }}, {{ "output" if sync_results else "_" }}, {{ "outputBytes" if sync_bytes.present else "_" }}, {{ "completion, execution" if interface.has_async else "_, _" }} ->
             try {
                 when (operation) {
 {% for operation in interface.operations %}
@@ -33,21 +36,21 @@ public object {{ interface.cpp_name }}Binding {
                         val bytes = {% if profile.layout.byte_slots(operation.result) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
                         AsyncProvider.dispatch(scope, execute, words, bytes, {
 {% if operation.result.c_name != "void" %}
-                            val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                            val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null") }}{% if not loop.last %}, {% endif %}{% endfor %})
                             {{ profile.encode(operation.result, "value", "words", 0, "bytes", "2") }}
 {% else %}
-                            provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                            provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null") }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
                         }, { status, result, resultBytes -> nativeFinish({{ loop.index0 }}, complete, execute, status, result, resultBytes) })
 {% else %}
 {% if operation.result.c_name != "void" %}
-                        val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                        val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null") }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% if profile.layout.byte_slots(operation.result) %}
                         val resultBytes = outputBytes ?: return@PolyGlueCallback 2
 {% endif %}
                         {{ profile.encode(operation.result, "value", "output", 0, "resultBytes" if profile.layout.byte_slots(operation.result) else "null", "2") }}
 {% else %}
-                        provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                        provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null") }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
                         0
 {% endif %}
@@ -72,7 +75,7 @@ public object {{ interface.cpp_name }}Binding {
 {% if not operation.async_contract %}
                     val _pgResult = kotlin.LongArray({{ profile.layout.width(operation.result) }})
 {% endif %}
-                    val _pgInputBytes = {% if operation.arguments | selectattr("type.owned_name") | list %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
+                    val _pgInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
 {% if not operation.async_contract %}
                     val _pgResultBytes = {% if profile.layout.byte_slots(operation.result) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
 {% endif %}
@@ -80,7 +83,7 @@ public object {{ interface.cpp_name }}Binding {
                     {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "_pgInput", offset, "_pgInputBytes", "1") }}
 {% endfor %}
 {% if operation.async_contract %}
-                    return AsyncConsumer.await(context, { {{ "_pgResult" if operation.result.c_name != "void" else "_" }}, {{ "_pgResultBytes" if operation.result.owned_name else "_" }} -> {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.decode(operation.result, "_pgResult", 0, "_pgResultBytes") }} }) { token, consumer ->
+                    return AsyncConsumer.await(context, { {{ "_pgResult" if operation.result.c_name != "void" else "_" }}, {{ "_pgResultBytes" if profile.layout.byte_slots(operation.result) or operation.result.result_arguments else "_" }} -> {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.decode(operation.result, "_pgResult", 0, "_pgResultBytes") }} }) { token, consumer ->
                         nativeStart(context.token, retained.borrow(), token, {{ loop.index0 }}, _pgInput, _pgInputBytes, consumer)
                     }
 {% else %}

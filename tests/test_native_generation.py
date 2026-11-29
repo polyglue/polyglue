@@ -491,7 +491,7 @@ def test_optional_layout_orders_dependencies_and_shares_native_abi(tmp_path):
     assert "::std::optional<Reading> value;" in (cpp / "polyglue-native.hpp").read_text(encoding="utf-8")
 
     with pytest.raises(SemanticError, match="Optional values currently require"):
-        compiler.validate("kotlin")
+        compiler.validate("objc")
 
 
 def test_optional_record_operation_fingerprint_tracks_payload_layout(tmp_path):

@@ -41,7 +41,7 @@ static void PG_CALL destroy(void *cookie) {
     (void)cookie;
 }
 
-static pg_status PG_CALL compare_text(void *cookie, pg_bytes_view value) {
+static pg_status PG_CALL compare_bytes(void *cookie, pg_bytes_view value) {
     const pg_bytes_view *expected = cookie;
     CHECK(value.size == expected->size);
     CHECK(value.size == 0 || memcmp(value.data, expected->data, (size_t)value.size) == 0);
@@ -54,6 +54,7 @@ static void verify_selection(pg_token owner, lookup_work *work) {
         pg_preferences_optional_string_some(empty),
         pg_preferences_optional_bool_some(0),
         pg_preferences_optional_int32_some(0),
+        pg_preferences_optional_bytes_some(empty),
     };
     pg_preferences_value_search search = {pg_preferences_optional_value_selection_some(selection)};
     polyglue_owned_pg_preferences_optional_value_selection result = {0};
@@ -64,7 +65,9 @@ static void verify_selection(pg_token owner, lookup_work *work) {
     CHECK(result.value.limit.initialized == 1 && result.value.limit.present == 1 && result.value.limit.value == 0);
     CHECK(result.value.label.initialized == 1 && result.value.label.present == 1);
     pg_bytes_view expected = {0};
-    CHECK(pg_value_read(result.value.label.value, PG_VALUE_UTF8, compare_text, &expected) == PG_OK);
+    CHECK(pg_value_read(result.value.label.value, PG_VALUE_UTF8, compare_bytes, &expected) == PG_OK);
+    CHECK(result.value.attachment.initialized == 1 && result.value.attachment.present == 1);
+    CHECK(pg_value_read(result.value.attachment.value, PG_VALUE_BYTES, compare_bytes, &expected) == PG_OK);
     CHECK(pg_preferences_call_preferences_select(owner, search, &result) == PG_INVALID_ARGUMENT);
     polyglue_owned_pg_preferences_optional_value_selection_clear(&result);
     CHECK(result.initialized == 0);
@@ -104,7 +107,7 @@ static void verify_lookup(pg_token context, pg_token owner, lookup_work *work) {
     CHECK(pg_async_completion_release(work->completion) == PG_OK);
     CHECK(pg_preferences_async_preferences_lookup_take(operation, &result) == PG_OK);
     CHECK(result.initialized == 1 && result.present == 1);
-    CHECK(pg_value_read(result.value, PG_VALUE_UTF8, compare_text, &expected) == PG_OK);
+    CHECK(pg_value_read(result.value, PG_VALUE_UTF8, compare_bytes, &expected) == PG_OK);
     polyglue_owned_pg_preferences_optional_string_clear(&result);
     CHECK(pg_async_operation_release(operation) == PG_OK);
 

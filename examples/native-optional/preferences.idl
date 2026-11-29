@@ -8,6 +8,7 @@ record Selection {
     label: optional<string>;
     enabled: optional<bool>;
     limit: optional<int32>;
+    attachment: optional<bytes>;
 }
 
 interface Preferences {

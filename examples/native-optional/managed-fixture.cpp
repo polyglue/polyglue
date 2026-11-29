@@ -1,9 +1,11 @@
 #include "managed-fixture.h"
 
+#include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "polyglue-native.hpp"
 
@@ -48,9 +50,10 @@ extern "C" pg_status pg_optional_fixture_verify(pg_token context, pg_token owner
     try {
         auto service = Preferences::connect(context, owner);
         const auto absent = service->select(Search{});
-        const auto present = service->select(Search{Selection{std::string{}, false, 0}});
+        const std::vector<std::uint8_t> bytes{0, 255};
+        const auto present = service->select(Search{Selection{std::string{}, false, 0, bytes}});
 
-        if (absent || !present || present->label != "" || present->enabled != false || present->limit != 0) {
+        if (absent || !present || present->label != "" || present->enabled != false || present->limit != 0 || present->attachment != bytes) {
             return PG_INVALID_DESCRIPTOR;
         }
 

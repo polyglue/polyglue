@@ -28,7 +28,7 @@ from polyglue.type_expression import TypeExpression
 
 _ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
-_OPTIONAL_TARGETS = {"c", "cpp", "swift"}
+_OPTIONAL_TARGETS = {"c", "cpp", "kotlin", "swift"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
@@ -260,7 +260,7 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
     if node.builtin:
         if node.name == ("optional",):
             if optional_prefix is None:
-                raise _unsupported("Optional values currently require the C, C++ or Swift target", node.span)
+                raise _unsupported("Optional values currently require the C, C++, Kotlin or Swift target", node.span)
 
             payload = _lower_type(node.arguments[0], scope, types, optional_prefix)
             payload_name = payload.identity[0] if len(payload.identity) == 1 else payload.c_name.removeprefix(f"{optional_prefix}_")

@@ -84,14 +84,8 @@ class Provider {
         return PG_OK;
     }
 
-    template <std::size_t Input, std::size_t Output>
-    pg_status call(jint operation, const std::array<jlong, Input>& input, std::array<jlong, Output>& output) const noexcept {
-        const auto no_bytes = [](ByteArrays&) noexcept -> pg_status { return PG_OK; };
-        return call(operation, input, output, 0, 0, no_bytes, no_bytes);
-    }
-
     template <std::size_t Input, std::size_t Output, typename SendBytes, typename ReceiveBytes>
-    pg_status call(jint operation, const std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive, const pg_token* completion = nullptr, const pg_token* execution = nullptr) const noexcept {
+    pg_status call(jint operation, std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive, const pg_token* completion = nullptr, const pg_token* execution = nullptr) const noexcept {
         const Thread thread(vm_);
         auto* env = thread.environment();
 
@@ -126,10 +120,10 @@ class Provider {
     }
 
     template <std::size_t Input, std::size_t Output, typename SendBytes, typename ReceiveBytes>
-    pg_status invoke(JNIEnv* env, jint operation, const std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive, const pg_token* completion, const pg_token* execution) const noexcept {
+    pg_status invoke(JNIEnv* env, jint operation, std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive, const pg_token* completion, const pg_token* execution) const noexcept {
         const auto arguments = env->NewLongArray(static_cast<jsize>(Input));
 
-        if (arguments == nullptr || !write(env, arguments, input)) {
+        if (arguments == nullptr) {
             env->ExceptionClear();
             return PG_RESOURCE_EXHAUSTED;
         }
@@ -156,10 +150,15 @@ class Provider {
         }
 
         ByteArrays input_arrays(env, input_bytes);
-        const auto sent = send(input_arrays);
+        const auto sent = send(input, input_arrays);
 
         if (sent != PG_OK) {
             return sent;
+        }
+
+        if (!write(env, arguments, input)) {
+            env->ExceptionClear();
+            return PG_RESOURCE_EXHAUSTED;
         }
 
         jlongArray completion_words = nullptr;

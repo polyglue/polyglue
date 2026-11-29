@@ -1,0 +1,17 @@
+{% from "kotlin/value-codecs.cpp.jinja" import read_value, write_value %}
+{% macro send_arguments(fields) %}
+{% for arg, offset in fields %}
+{{ write_value(arg.type, "arg" ~ loop.index, "words.data()", offset, "references") | trim | indent(8, first=true) }}
+{% endfor %}
+{% endmacro %}
+{% macro decode_arguments(fields, slots, width) %}
+{% if fields %}
+    [[maybe_unused]] pg_jni::ByteArrays references(env, argument_bytes);
+    [[maybe_unused]] std::array<std::vector<std::uint8_t>, {{ width if slots else 0 }}> buffers{};
+{% for arg, offset in fields %}
+    {{ arg.type.c_name }} argument{{ loop.index }}{};
+{{ read_value(arg.type, "argument" ~ loop.index, "input.data()", offset, "references", "buffers.data()", "PG_INVALID_ARGUMENT") | trim | indent(4, first=true) }}
+{% endfor %}
+
+{% endif %}
+{% endmacro %}

@@ -1,0 +1,127 @@
+{% macro read_value(type, value, words, offset, references, buffers, invalid) -%}
+{% if type.record or type.result_arguments or type.optional_payload %}
+{
+    const auto decoded = read_{{ type.c_name }}({{ words }}, {{ offset }}, {{ references }}, {{ buffers }}, {{ invalid }}, {{ value }});
+
+    if (decoded != PG_OK) {
+        return decoded;
+    }
+}
+{% elif type.value_kind %}
+{
+    const auto decoded = {{ references }}.read({{ offset }}, {{ buffers }}[{{ offset }}], {{ invalid }});
+
+    if (decoded != PG_OK) {
+        return decoded;
+    }
+
+    {{ value }} = pg_jni::ByteArrays::view({{ buffers }}[{{ offset }}]);
+}
+{% else %}
+{% if type.boolean or type.float_width == 32 or type.nominal %}
+if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boolean else "4294967295" }}ULL) {
+    return {{ invalid }};
+}
+
+{% endif %}
+{% if type.float_width %}
+{{ value }} = polyglue::decode_float<{{ type.c_name }}>(pg_jni::decode<std::uint64_t>({{ words }}[{{ offset }}]));
+{% else %}
+{{ value }} = pg_jni::decode<{{ type.c_name }}>({{ words }}[{{ offset }}]);
+{% endif %}
+{% endif %}
+{%- endmacro %}
+{% macro write_value(type, value, words, offset, references, owned=false) -%}
+{% if type.record or type.result_arguments or type.optional_payload %}
+{
+    const auto encoded = write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}, {{ references }});
+
+    if (encoded != PG_OK) {
+        return encoded;
+    }
+}
+{% elif type.value_kind %}
+{
+    const auto encoded = {{ references }}.write({{ offset }}, {% if owned %}{{ type.value_kind }}, {% endif %}{{ value }});
+
+    if (encoded != PG_OK) {
+        return encoded;
+    }
+}
+{% elif type.float_width %}
+{{ words }}[{{ offset }}] = pg_jni::encode(polyglue::encode_float({{ value }}));
+{% elif type.nominal %}
+{{ words }}[{{ offset }}] = pg_jni::encode(static_cast<std::uint32_t>({{ value }}));
+{% else %}
+{{ words }}[{{ offset }}] = pg_jni::encode({{ value }});
+{% endif %}
+{%- endmacro %}
+{% macro codec(layout, profile) %}
+{% set type = layout.type if layout.type is defined else layout %}
+{% set optional = type.optional_payload %}
+{% set result = type.result_arguments %}
+{% if result %}
+{% set branches = (("success", result[0]), ("failure", result[1])) %}
+{% elif optional %}
+{% set branches = (("", none), ("value", optional)) %}
+{% endif %}
+[[maybe_unused]] pg_status read_{{ type.c_name }}([[maybe_unused]] const jlong* words, [[maybe_unused]] std::size_t offset, [[maybe_unused]] pg_jni::ByteArrays& references, [[maybe_unused]] std::vector<std::uint8_t>* buffers, [[maybe_unused]] pg_status invalid, {{ type.c_name }}& value) noexcept {
+{% if optional or result %}
+    switch (words[offset]) {
+{% for field, payload in branches %}
+        case {{ loop.index0 }}: {
+{% if payload and payload.c_name != "void" %}
+            {{ payload.c_name }} payload{};
+{{ read_value(payload, "payload", "words", "offset + 1", "references", "buffers", "invalid") | trim | indent(12, first=true) }}
+{% endif %}
+{% if optional %}
+            value = {{ type.c_name }}_{{ "some(payload)" if payload else "none()" }};
+{% else %}
+            value = {{ type.c_name }}_{{ field }}({{ "payload" if payload.c_name != "void" else "" }});
+{% endif %}
+            return PG_OK;
+        }
+{% endfor %}
+        default:
+            return invalid;
+    }
+{% else %}
+{% for field, offset in profile.layout.fields(layout.fields) %}
+{{ read_value(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset, "references", "buffers", "invalid") | trim | indent(4, first=true) }}
+{% endfor %}
+    return PG_OK;
+{% endif %}
+}
+
+{% for owned in (false, true) if not owned or type.owned_name %}
+[[maybe_unused]] pg_status write_{{ type.c_name }}(const {{ type.owned_name if owned else type.c_name }}& value, [[maybe_unused]] jlong* words, [[maybe_unused]] std::size_t offset, [[maybe_unused]] pg_jni::ByteArrays& references) noexcept {
+{% if optional or result %}
+{% if optional and owned or result %}
+    if (value.initialized != 1) {
+        return PG_INVALID_DESCRIPTOR;
+    }
+
+{% endif %}
+    switch (value.{{ "present" if optional else "tag" }}) {
+{% for field, payload in branches %}
+        case {{ loop.index0 }}: {
+{% if payload and payload.c_name != "void" %}
+{{ write_value(payload, "value." ~ ("payload." if result else "") ~ field, "words", "offset + 1", "references", owned) | trim | indent(12, first=true) }}
+{% endif %}
+            words[offset] = {{ loop.index0 }};
+            return PG_OK;
+        }
+{% endfor %}
+        default:
+            return PG_INVALID_DESCRIPTOR;
+    }
+{% else %}
+{% for field, offset in profile.layout.fields(layout.fields) %}
+{{ write_value(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset, "references", owned) | trim | indent(4, first=true) }}
+{% endfor %}
+    return PG_OK;
+{% endif %}
+}
+
+{% endfor %}
+{% endmacro %}

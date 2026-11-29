@@ -22,14 +22,16 @@ uv run --locked polyglue generate --target kotlin --config examples/native-async
 uv run --locked polyglue generate --target cpp --config examples/native-async/module.yaml --output "$work/async-cpp"
 uv run --locked polyglue generate --target kotlin --config examples/native-result/module.yaml --output "$work/result-kotlin"
 uv run --locked polyglue generate --target cpp --config examples/native-result/module.yaml --output "$work/result-cpp"
-examples/android/gradlew --project-dir examples/android -PpolyglueKotlinBundle="$work/kotlin" -PpolyglueCppBundle="$work/cpp" -PpolyglueNominalKotlinBundle="$work/nominal-kotlin" -PpolyglueNominalCppBundle="$work/nominal-cpp" -PpolyglueValuesKotlinBundle="$work/values-kotlin" -PpolyglueValuesCppBundle="$work/values-cpp" -PpolyglueAudioKotlinBundle="$work/audio-kotlin" -PpolyglueAudioCppBundle="$work/audio-cpp" -PpolyglueAsyncKotlinBundle="$work/async-kotlin" -PpolyglueAsyncCppBundle="$work/async-cpp" -PpolyglueResultKotlinBundle="$work/result-kotlin" -PpolyglueResultCppBundle="$work/result-cpp" -PpolyglueAbi=arm64-v8a assembleDebug assembleDebugAndroidTest
+uv run --locked polyglue generate --target kotlin --config examples/native-optional/module.yaml --output "$work/optional-kotlin"
+uv run --locked polyglue generate --target cpp --config examples/native-optional/module.yaml --output "$work/optional-cpp"
+examples/android/gradlew --project-dir examples/android -PpolyglueKotlinBundle="$work/kotlin" -PpolyglueCppBundle="$work/cpp" -PpolyglueNominalKotlinBundle="$work/nominal-kotlin" -PpolyglueNominalCppBundle="$work/nominal-cpp" -PpolyglueValuesKotlinBundle="$work/values-kotlin" -PpolyglueValuesCppBundle="$work/values-cpp" -PpolyglueAudioKotlinBundle="$work/audio-kotlin" -PpolyglueAudioCppBundle="$work/audio-cpp" -PpolyglueAsyncKotlinBundle="$work/async-kotlin" -PpolyglueAsyncCppBundle="$work/async-cpp" -PpolyglueResultKotlinBundle="$work/result-kotlin" -PpolyglueResultCppBundle="$work/result-cpp" -PpolyglueOptionalKotlinBundle="$work/optional-kotlin" -PpolyglueOptionalCppBundle="$work/optional-cpp" -PpolyglueAbi=arm64-v8a assembleDebug assembleDebugAndroidTest
 adb -s "$ANDROID_SERIAL" shell setprop debug.checkjni 1
 adb -s "$ANDROID_SERIAL" install -r examples/android/build/outputs/apk/debug/polyglue-calculator-debug.apk
 adb -s "$ANDROID_SERIAL" install -r examples/android/build/outputs/apk/androidTest/debug/polyglue-calculator-debug-androidTest.apk
 adb -s "$ANDROID_SERIAL" shell am instrument -w -r polyglue.example.test/polyglue.example.CalculatorInstrumentation
 ```
 
-A successful run prints `Android calculator interop passed`, `Android enum and flags interop passed`, `Android text and bytes interop passed`, `Android async playback passed`, `Android async consumer passed`, `Android business results passed` and `INSTRUMENTATION_CODE: -1`. The calculator checks synchronous calls in both directions, scoped calls, context closure and native-thread release. The enum and flags example checks signed enum values, masks and malformed JNI words. [Shared IDL](../examples/nominal/modes.idl)
+A successful run prints `Android calculator interop passed`, `Android enum and flags interop passed`, `Android text and bytes interop passed`, `Android async playback passed`, `Android async consumer passed`, `Android business results passed`, `Android optional values passed` and `INSTRUMENTATION_CODE: -1`. The calculator checks synchronous calls in both directions, scoped calls, context closure and native-thread release. The enum and flags example checks signed enum values, masks and malformed JNI words. [Shared IDL](../examples/nominal/modes.idl)
 
 Use `Mode.Current` or `Mode.fromRawValue(7)` for a declared enum value. Combine flags with `Access.Read or Access.Remote`. Use `Access.fromBits(bits)` to validate a raw mask, including zero. `and`, `xor` and `inv()` only produce combinations of known bits.
 
@@ -87,3 +89,14 @@ val message = LoginServiceBinding.connect(owner, context) { login ->
 ```
 
 The Android fixture checks typed values and business failures in both directions. [Login IDL](../examples/native-result/login.idl) · [Android fixture](../examples/android/src/androidTest/kotlin/polyglue/example/ResultChecks.kt)
+
+## Optional values
+
+An IDL `optional<T>` becomes `T?`. Pass `null` explicitly to an operation. A generated record constructor defaults an optional field without a declared default to `null`. Nullable binary fields preserve both absence and independent byte copies.
+
+```kotlin
+val missing = preferences.lookup(null)
+val empty = preferences.lookup("")
+```
+
+The test calls the same interface from Kotlin and C++ and checks optional arguments, record fields and business result branches. [Preferences IDL](../examples/native-optional/preferences.idl) · [Android fixture](../examples/android/src/androidTest/kotlin/polyglue/example/OptionalChecks.kt)
