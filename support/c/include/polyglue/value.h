@@ -25,6 +25,18 @@ pg_status PG_CALL pg_value_copy(pg_token scope, pg_value_kind kind, pg_bytes_vie
 pg_status PG_CALL pg_value_read(pg_token owner, pg_value_kind kind, pg_value_reader reader, void* cookie);
 pg_status PG_CALL pg_value_release(pg_token owner);
 
+static inline int pg_value_is_empty(pg_token owner) {
+    return !owner.origin[0] && !owner.origin[1] && !owner.context && !owner.ticket;
+}
+
+static inline void pg_value_clear(pg_token* owner) {
+    if (!pg_value_is_empty(*owner)) {
+        const pg_token empty = {{0, 0}, 0, 0};
+        (void)pg_value_release(*owner);
+        *owner = empty;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

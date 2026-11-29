@@ -3,8 +3,9 @@
 {% macro provider_role(interface) -%}{% if interface.cpp_name == "Provider" %}Implementation{% else %}Provider{% endif %}{%- endmacro %}
 {% macro implementation(interface) -%}{{ interface.cpp_name }}{% if interface.has_async %}::{{ provider_role(interface) }}{% endif %}{%- endmacro %}
 {% macro parameters(operation) -%}{% for arg in operation.arguments %}{{ qualified(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
-{% macro from_c(type, value) -%}{% if type.record %}from_native({{ value }}){% elif type.nominal == "flags" %}{{ qualified(type) }}::fromBits({{ value }}){% elif type.nominal %}static_cast<{{ qualified(type) }}>({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
-{% macro to_c(type, value) -%}{% if type.record %}to_native({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro from_c(type, value, owned=false) -%}{% if type.record %}{% if owned and type.owned_name %}from_owned{% else %}from_native{% endif %}({{ value }}){% elif type.value_kind %}::polyglue::Value::{{ "text" if type.value_kind == "PG_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.nominal == "flags" %}{{ qualified(type) }}::fromBits({{ value }}){% elif type.nominal %}static_cast<{{ qualified(type) }}>({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro to_c(type, value) -%}{% if type.record %}to_native({{ value }}){% elif type.value_kind %}::polyglue::Value::view({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% from "native/owned-values.h.jinja" import release %}
 #ifndef {{ plan.guard }}_HPP
 #define {{ plan.guard }}_HPP
 
@@ -19,6 +20,12 @@
 #include <polyglue/provider-pin.hpp>
 #include <polyglue/provider-reference.hpp>
 #include <polyglue/runtime-error.hpp>
+{% if plan.has_owned_values %}
+#include <polyglue/value.hpp>
+#include <cstdint>
+#include <string>
+#include <vector>
+{% endif %}
 
 namespace {{ plan.namespace }} {
 
@@ -73,27 +80,38 @@ inline {{ record.type.c_name }} to_native(const {{ qualified(record.type) }}& va
     return { {% for field in record.fields %}{{ to_c(field.type, "value." ~ field.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 }
 
-inline {{ qualified(record.type) }} from_native(const {{ record.type.c_name }}& value) noexcept {
+inline {{ qualified(record.type) }} from_native(const {{ record.type.c_name }}& value){% if not record.type.owned_name %} noexcept{% endif %} {
     return { {% for field in record.fields %}{{ from_c(field.type, "value." ~ field.c_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 }
 
+{% if record.type.owned_name %}
+inline {{ qualified(record.type) }} from_owned(const {{ record.type.owned_name }}& value) {
+    return { {% for field in record.fields %}{{ from_c(field.type, "value." ~ field.c_name, owned=true) }}{% if not loop.last %}, {% endif %}{% endfor %} };
+}
+
+{% endif %}
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
 {% if operation.async_contract %}
 {% include "native/cpp-async-bridge.hpp.jinja" %}
 {% else %}
-extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* result_cookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
     auto& provider = *static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie);
 
     try {
 {% if operation.result.c_name != "void" %}
         const auto value = provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% if operation.result.owned_name %}
+        return submit(result_cookie, {{ to_c(operation.result, "value") }});
+{% else %}
         *result = {{ to_c(operation.result, "value") }};
+        return PG_OK;
+{% endif %}
 {% else %}
         provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
-{% endif %}
         return PG_OK;
+{% endif %}
     } catch (const ::polyglue::RuntimeError& error) {
         return error.status();
     } catch (const ::std::bad_alloc&) {
@@ -135,7 +153,7 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
 {% else %}
     {{ qualified(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} pg_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
 {% if operation.result.c_name != "void" %}
-        {{ operation.result.c_name }} pg_result{};
+        {{ operation.result.owned_name or operation.result.c_name }} pg_result{};
 {% endif %}
         const auto pg_status_code = {{ operation.function }}(reference_.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "pg_arg" ~ loop.index) }}{% endfor %}{% if operation.result.c_name != "void" %}, &pg_result{% endif %});
 
@@ -144,7 +162,10 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
         }
 {% if operation.result.c_name != "void" %}
 
-        return {{ from_c(operation.result, "pg_result") }};
+{% if operation.result.owned_name %}
+        const ::std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release(operation.result) }})> owned(&pg_result, {{ release(operation.result) }});
+{% endif %}
+        return {{ from_c(operation.result, "pg_result", owned=true) }};
 {% endif %}
     }
 

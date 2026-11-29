@@ -185,7 +185,7 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
         ("record Generic<T> { id: T; }", "NATIVE_UNSUPPORTED"),
         ("record Value { id: int32 = 3; }", "NATIVE_UNSUPPORTED"),
         ("@other record Value { id: int32; }", "NATIVE_UNSUPPORTED"),
-        ("record Value { text: string; }", "NATIVE_UNSUPPORTED"),
+        ("record Value { items: list<int32>; }", "NATIVE_UNSUPPORTED"),
         ("interface Service { load(): Service; }", "NATIVE_UNSUPPORTED"),
         ("interface Service { static load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
         ("interface Parent { id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
@@ -208,6 +208,24 @@ def test_rejects_unlowerable_semantics_before_creating_artifacts(tmp_path, decla
 
     assert raised.value.code == code
     assert not root.exists()
+
+
+@pytest.mark.parametrize("declarations", ["record Item { text: string; }", "interface Service { read(): bytes; }", "interface Service { write(data: bytes): void; }"])
+def test_native_value_generation_is_limited_to_native_targets(tmp_path, declarations):
+    compiler = Compiler.from_file(project(tmp_path, f"module demo; {declarations}"))
+    compiler.generate("cpp", tmp_path / "generated")
+
+    for target in ("dart", "kotlin", "objc", "swift", "wasm"):
+        with pytest.raises(SemanticError, match="String and bytes generation"):
+            compiler.validate(target)
+
+
+@pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])
+def test_async_value_generation_reports_unsupported_ownership(tmp_path, method):
+    source = f"module demo; record Outer {{ item: Inner; }} record Inner {{ text: string; }} interface Service {{ async {method}; }}"
+
+    with pytest.raises(SemanticError, match="Async string and bytes"):
+        Compiler.from_file(project(tmp_path, source)).validate("c")
 
 
 def test_rejects_wrong_targets_empty_selection_and_multi_module_plan(tmp_path):

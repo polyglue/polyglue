@@ -1,6 +1,6 @@
 # Generate C and C++ bindings
 
-PolyGlue's C and C++ backends accept one source module with public records and synchronous or async interface operations. Fields, arguments and results use booleans, fixed-width integers, floating-point scalars or nonempty records made from those values. Operations can also return `void`. Unsupported declarations produce a diagnostic before publication.
+PolyGlue's C and C++ backends accept one source module with public records and synchronous or async interface operations. Fields, arguments and results can use booleans, fixed-width integers, floating-point scalars, closed enums, flags and nonempty records. Synchronous operations also accept `string` and `bytes`, including as record fields. Operations can return `void`. Unsupported declarations produce a diagnostic before publication.
 
 Use the [calculator IDL](../examples/native/idl/calculator.idl) to try the implementation.
 
@@ -25,6 +25,24 @@ The C ABI represents IDL `bool` as a `uint8_t` with value `0` or `1`. Generated 
 The native targets also support closed enums and flags in synchronous and async calls. C represents each enum as an `int32_t` typedef and each flags value as a `uint32_t` typedef, with named constants for the declared members. The C++ facade uses a scoped enum and a typed flags class. The flags class supports bitwise operations, exposes the mask through `bits()` and checks raw masks in `fromBits()`. Zero denotes an empty mask. Generated calls reject unknown enum values and flag bits, including inside nested records. Enum and flag member assignments participate in ABI contract validation.
 
 Choose a dedicated output directory under an existing parent. PolyGlue replaces a bundle only when its manifest identifies the same module and target and its contents are owned. Identical runs preserve existing files. Review edited artifacts before passing `--overwrite-owned`. Use a separate directory when selecting a different target.
+
+## Text and bytes
+
+`string` carries strict UTF-8 with explicit byte length, including embedded NUL. `bytes` carries independent binary data. In C++, use `std::string` and `std::vector<std::uint8_t>` directly in the consumer and provider signatures.
+
+- In C, pass a `pg_bytes_view` for each text or binary argument. Keep its range readable and stable until the call returns. The generated wrapper validates and snapshots these arguments before it enters the provider method. The provider's read-only input views expire when the method returns.
+- A C provider with a text or binary result calls the generated `submit(result_cookie, value)` callback once on the invocation thread, while its result views are readable and stable. The callback copies the result synchronously. The provider can return the callback's status directly.
+- A C consumer zero-initializes its result before calling. On success, read each returned ticket through `pg_value_read` with the expected value kind. Clear a single ticket with `pg_value_clear` or an owning record with its generated `_clear` function. This releases its tickets through the creating runtime and zeros the output for reuse.
+
+The generated wrapper limits each value to 64 MiB and the combined input and output payload in an invocation to 256 MiB. The [messages example](../examples/native-values/messages.idl) tests empty values, embedded NUL, Unicode and nested text and byte fields in both call directions.
+
+```bash
+mkdir -p build
+uv run --locked polyglue generate --config examples/native-values/module.yaml --target cpp --output build/generated-values
+cmake -S examples/native-values -B build/value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-values" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build/value-consumer --parallel
+ctest --test-dir build/value-consumer --output-on-failure
+```
 
 ## C async operations
 

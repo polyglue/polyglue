@@ -102,14 +102,21 @@ Dart Native uses `Mode.Current` and supports masks such as `Access.Read | Access
 
 The JavaScript and TypeScript bindings for WebAssembly use `Mode.Current` and `Access.combine(Access.Read, Access.Remote)`. [WebAssembly generation](wasm-generation.md)
 
+## 🔤 Text and bytes
+
+| Feature | IDL method | C++ call | Kotlin call | Swift call |
+| --- | --- | --- | --- | --- |
+| UTF-8 text | `text(input: string): string;` | ✅ `api->text("Ada")` | 🧭 `api.text("Ada")` | 🧭 `try api.text(input: "Ada")` |
+| Copied bytes | `binary(input: bytes): bytes;` | ✅ `api->binary({1, 2})` | 🧭 `api.binary(byteArrayOf(1, 2))` | 🧭 `try api.binary(input: Data([1, 2]))` |
+
+The C and C++ bindings accept these values in synchronous arguments, results and nested records. [Text and bytes in native bindings](native-generation.md#text-and-bytes)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.
 
 | Feature | IDL method or declaration | C++ planned call | Kotlin planned call | Swift planned call |
 | --- | --- | --- | --- | --- |
-| Text | `rename(value: string): void;` | `api->rename(std::string{"Ada"})` | `api.rename("Ada")` | `try api.rename(value: "Ada")` |
-| Copied bytes | `upload(value: bytes): void;` | `api->upload(std::vector<std::uint8_t>{1, 2})` | `api.upload(byteArrayOf(1, 2))` | `try api.upload(value: Data([1, 2]))` |
 | Calendar date | `setBirthday(value: date): void;` | `api->setBirthday(day)` with a `year_month_day` | `api.setBirthday(day)` with a `LocalDate` | `try api.setBirthday(value: day)` with the calendar date wrapper |
 | UTC instant | `setSeenAt(value: timestamp): void;` | `api->setSeenAt(instant)` with a microsecond `sys_time` | `api.setSeenAt(instant)` with an `Instant` | `try api.setSeenAt(value: instant)` with the exact timestamp wrapper |
 | Elapsed time | `setTimeout(value: duration): void;` | `api->setTimeout(std::chrono::seconds{2})` | `api.setTimeout(Duration.ofSeconds(2))` | `try api.setTimeout(value: .seconds(2))` |

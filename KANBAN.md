@@ -4073,6 +4073,10 @@ The C11 and C++20 backends lower IDL booleans to canonical 0/1 bytes at the C AB
 - [ ] L1345 — Text uses UTF-8. Ordinary bytes are independent values, not shared buffers.
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Progress
+
+C11 and C++20 compile synchronous text and byte values, including nested records. The C entry points snapshot inputs before provider entry and stage returned owners before publishing them. C++ uses owning native string and vector values. The [native values fixture](examples/native-values/messages.idl) passed in both call directions on macOS arm64 with AppleClang 21.0.0 in strict Release, with ASan and UBSan, and from a wheel installed outside the checkout. It exercises supplementary Unicode, embedded NUL, empty values, binary bytes, invalid input and provider output, repeated or missing result submission, and context drain with outstanding values. Async and other backends remain open.
+
 #### Attachments
 
 - None

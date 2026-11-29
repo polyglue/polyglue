@@ -1,5 +1,6 @@
 import json
 from collections.abc import Iterable
+from dataclasses import replace
 from graphlib import TopologicalSorter
 from hashlib import sha256
 
@@ -27,6 +28,7 @@ from polyglue.type_expression import TypeExpression
 
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
+_VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
 
 
 def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_async: bool) -> NativePlan:
@@ -96,12 +98,19 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_asy
         records[identity] = NativeRecord(types[identity], fields)
 
     graph = {identity: tuple(field.type.identity for field in record.fields if field.type.record) for identity, record in records.items()}
-    ordered = tuple(records[key] for key in TopologicalSorter(graph).static_order())
+    ordered = []
     fingerprints = {enum.type.identity: _fingerprint((enum.type.nominal, sorted((member.logical_name, member.value) for member in enum.members))).hex() for enum in enums}
 
-    for record in ordered:
-        fields = [(field.logical_name, _type_contract(field.type, fingerprints)) for field in record.fields]
-        fingerprints[record.type.identity] = _fingerprint((record.type.identity, fields)).hex()
+    for identity in TopologicalSorter(graph).static_order():
+        record = records[identity]
+        fields = tuple(replace(field, type=types[field.type.identity]) if field.type.record else field for field in record.fields)
+
+        if any(field.type.owned_name for field in fields):
+            types[identity] = replace(record.type, owned_name=f"polyglue_owned_{record.type.c_name}")
+
+        ordered.append(NativeRecord(types[identity], fields))
+        signature = [(field.logical_name, _type_contract(field.type, fingerprints)) for field in fields]
+        fingerprints[identity] = _fingerprint((identity, signature)).hex()
 
     interfaces = []
     symbols = set()
@@ -114,7 +123,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_asy
             for operation in interface.operations:
                 _reserve(operation.function, symbols, declaration.span)
 
-    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", ordered, tuple(interfaces), tuple(enums))
+    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(ordered), tuple(interfaces), tuple(enums))
 
 
 def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str]) -> NativeEnum:
@@ -170,6 +179,9 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         async_contract = None
 
         if method.asynchronous:
+            if result.owned_name or any(arg.type.owned_name for arg in arguments):
+                raise _unsupported("Async string and bytes values are not implemented", method.metadata.span)
+
             async_prefix = f"{prefix}_async_{c_name}_{c_method}"
             async_contract = _fingerprint(("polyglue.native.async.1", identity, signature))
             signature = (*signature, async_contract.hex())
@@ -205,6 +217,9 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
         if node.name in _FLOAT_TYPES:
             name, width = _FLOAT_TYPES[node.name]
             return NativeType(node.name, name, name, float_width=width)
+
+        if node.name in _VALUE_TYPES:
+            return _VALUE_TYPES[node.name]
 
         c_name = _INTEGER_TYPES.get(node.name)
 

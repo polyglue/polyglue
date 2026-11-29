@@ -1,0 +1,18 @@
+module messages;
+
+record Header {
+    text: string;
+    active: bool;
+}
+
+record Packet {
+    payload: bytes;
+    header: Header;
+}
+
+interface Store {
+    echo(input: Packet): Packet;
+    text(input: string): string;
+    binary(input: bytes): bytes;
+    length(input: string): uint64;
+}

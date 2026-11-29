@@ -16,12 +16,13 @@ The candidate token has a 128-bit runtime origin, a 64-bit context ID and a 64-b
 
 ## Owned text and byte values
 
-The candidate C11 API in `polyglue/value.h` provides independent copies of binary bytes and UTF-8 text. A `pg_bytes_view` carries an address and an explicit 64-bit byte count. The caller keeps the source range readable and stable for each validation or copy. A zero-length view may use a null address. The prototype uses the specification's 64 MiB individual value limit. Per-context resource configuration and generated `string` and `bytes` bindings remain open.
+The candidate C11 API in `polyglue/value.h` provides independent copies of binary bytes and UTF-8 text. A `pg_bytes_view` carries an address and an explicit 64-bit byte count. The caller keeps the source range readable and stable for each validation or copy. A zero-length view may use a null address. The prototype uses the specification's 64 MiB individual value limit. Per-context resource configuration remains open. [Generated C and C++ bindings](native-generation.md#text-and-bytes)
 
 - `pg_value_validate` checks a view without copying. Text must encode Unicode scalar values as UTF-8, including any embedded zero bytes. Binary data may contain any byte sequence.
 - `pg_value_copy` creates an owning ticket in an open context or an admitted synchronous invocation. Pass a zero-initialized output. A failed copy transfers no ticket.
 - `pg_value_read` calls a native reader with a read-only view that is valid only until the reader returns. The reader runs on the calling thread outside the runtime lock. A concurrent release prevents later reads and preserves the allocation for any reader already admitted.
 - `pg_value_release` frees ownership through the runtime that created the copy. Copying a ticket's bits preserves the same release right. A second release returns `PG_STALE_HANDLE`. The context can drain after the last owner and reader are gone.
+- `pg_value_clear` releases a ticket in an initialized owning slot and resets the slot to zero. Call it on a ticket you own or an empty slot.
 
 ## Native async operations
 

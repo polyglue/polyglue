@@ -1,0 +1,3 @@
+module:
+  name: messages
+sources: [messages.idl]

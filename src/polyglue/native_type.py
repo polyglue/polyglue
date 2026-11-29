@@ -9,6 +9,8 @@ class NativeType:
     boolean: bool = False
     float_width: int = 0
     nominal: str = ""
+    value_kind: str = ""
+    owned_name: str = ""
 
     @property
     def record(self) -> bool:

@@ -1,0 +1,26 @@
+typedef struct polyglue_private_{{ operation.function }}_capture {
+    pg_token scope;
+    {{ operation.result.owned_name }} value;
+    uint64_t bytes;
+    pg_status status;
+    int submitted;
+} polyglue_private_{{ operation.function }}_capture;
+
+static inline pg_status PG_CALL polyglue_private_{{ operation.function }}_submit(void *cookie, {{ operation.result.c_name }} value) {
+    polyglue_private_{{ operation.function }}_capture *capture = (polyglue_private_{{ operation.function }}_capture *)cookie;
+
+    if (capture->submitted) {
+        capture->status = PG_INVALID_DESCRIPTOR;
+        return capture->status;
+    }
+
+    capture->submitted = 1;
+    pg_status status = {{ check(operation.result, "value", "&capture->bytes") }};
+
+    if (status == PG_OK) {
+        status = {{ copy(operation.result, "capture->scope", "value", "capture->value") }};
+    }
+
+    capture->status = status == PG_INVALID_ARGUMENT ? PG_INVALID_DESCRIPTOR : status;
+    return capture->status;
+}

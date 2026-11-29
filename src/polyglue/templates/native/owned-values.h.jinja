@@ -1,0 +1,15 @@
+{% macro check(type, value, total) -%}
+{% if type.value_kind %}pg_value_measure({{ type.value_kind }}, {{ value }}, {{ total }}){% elif type.owned_name %}polyglue_private_check_{{ type.c_name }}({{ value }}, {{ total }}){% else %}({{ valid_value(type, value) }} ? PG_OK : PG_INVALID_ARGUMENT){% endif %}
+{%- endmacro %}
+{% macro capture(type, value, cursor) -%}
+{% if type.value_kind %}pg_value_capture({{ value }}, {{ cursor }}){% else %}polyglue_private_capture_{{ type.c_name }}({{ value }}, {{ cursor }}){% endif %}
+{%- endmacro %}
+{% macro release(type) -%}
+{% if type.value_kind %}pg_value_clear{% else %}{{ type.owned_name }}_clear{% endif %}
+{%- endmacro %}
+{% macro empty(type, value) -%}
+{% if type.value_kind %}pg_value_is_empty({{ value }}){% else %}polyglue_private_empty_{{ type.owned_name }}(&{{ value }}){% endif %}
+{%- endmacro %}
+{% macro copy(type, scope, input, output) -%}
+{% if type.value_kind %}pg_value_copy({{ scope }}, {{ type.value_kind }}, {{ input }}, &{{ output }}){% else %}polyglue_private_copy_{{ type.owned_name }}({{ scope }}, {{ input }}, &{{ output }}){% endif %}
+{%- endmacro %}

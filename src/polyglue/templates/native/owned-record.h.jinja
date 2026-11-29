@@ -1,0 +1,52 @@
+typedef struct {{ record.type.owned_name }} {
+{% for field in record.fields %}
+    {{ field.type.owned_name or field.type.c_name }} {{ field.c_name }};
+{% endfor %}
+} {{ record.type.owned_name }};
+
+static inline void {{ record.type.owned_name }}_clear({{ record.type.owned_name }} *value) {
+{% for field in record.fields if field.type.owned_name %}
+    {{ release(field.type) }}(&value->{{ field.c_name }});
+{% endfor %}
+    const {{ record.type.owned_name }} empty = {{ plan.guard }}_ZERO;
+    *value = empty;
+}
+
+static inline int polyglue_private_empty_{{ record.type.owned_name }}(const {{ record.type.owned_name }} *value) {
+    return {% for field in record.fields if field.type.owned_name %}{{ empty(field.type, "value->" ~ field.c_name) }}{% if not loop.last %} && {% endif %}{% endfor %};
+}
+
+static inline pg_status polyglue_private_check_{{ record.type.c_name }}({{ record.type.c_name }} value, uint64_t *total) {
+{% for field in record.fields if field.type.value_kind or field.type.boolean or field.type.c_name in checked_types %}
+    const pg_status status_{{ loop.index }} = {{ check(field.type, "value." ~ field.c_name, "total") }};
+
+    if (status_{{ loop.index }} != PG_OK) {
+        return status_{{ loop.index }};
+    }
+
+{% endfor %}
+    return PG_OK;
+}
+
+static inline {{ record.type.c_name }} polyglue_private_capture_{{ record.type.c_name }}({{ record.type.c_name }} value, uint8_t **cursor) {
+{% for field in record.fields if field.type.owned_name %}
+    value.{{ field.c_name }} = {{ capture(field.type, "value." ~ field.c_name, "cursor") }};
+{% endfor %}
+    return value;
+}
+
+static inline pg_status polyglue_private_copy_{{ record.type.owned_name }}(pg_token scope, {{ record.type.c_name }} value, {{ record.type.owned_name }} *result) {
+{% for field in record.fields %}
+{% if field.type.owned_name %}
+    const pg_status status_{{ loop.index }} = {{ copy(field.type, "scope", "value." ~ field.c_name, "result->" ~ field.c_name) }};
+
+    if (status_{{ loop.index }} != PG_OK) {
+        return status_{{ loop.index }};
+    }
+
+{% else %}
+    result->{{ field.c_name }} = value.{{ field.c_name }};
+{% endif %}
+{% endfor %}
+    return PG_OK;
+}

@@ -39,6 +39,10 @@ class Compiler:
 
         analysis, manifests = load_source_config(self.config)
         plan = lower_native(analysis, span, allow_async=target in {"c", "cpp"})
+
+        if target not in {"c", "cpp"} and plan.has_owned_values:
+            raise SemanticError("NATIVE_UNSUPPORTED", f"String and bytes generation is not implemented for target: {target}", span)
+
         manifest = manifests[plan.module]
 
         if target == "cpp":
