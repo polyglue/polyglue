@@ -8475,24 +8475,28 @@ The source suite checks imported alias resolution, canonical overload collisions
 #### Acceptance criteria
 
 - [x] Generate the minimal C11/C++20 consumer/provider pair from the IDL and execute a call, error path and explicit teardown through the companion support.
-- [ ] Generate Android and Apple bindings for the same contract. Compile and execute a managed call to C++ and a reverse call with actual target toolchains and fixtures.
-- [ ] Run the consumer's ordinary build and test tools directly. Record actual compiler, architecture and execution environment.
+- [x] Generate Android and Apple bindings for the same contract. Compile and execute a managed call to C++ and a reverse call with actual target toolchains and fixtures.
+- [x] Run the consumer's ordinary build and test tools directly. Record actual compiler, architecture and execution environment.
+- [ ] Run the independent hosted CI jobs for this revision under [KB-008](#kb-008).
 
 #### Progress
 
-The calculator IDL emits C11, C++20, Swift and Kotlin/JNI bindings with version-matched support. Swift imports a separately built bindings module. The Android app compiles generated Kotlin sources and links the JNI adapter with the shared C++ runtime. Both managed consumers call a C++ provider and expose their own provider to an application-owned C++ thread. Public Objective-C wrappers and hosted mobile verification remain open.
+The calculator IDL emits C11, C++20, Swift, Objective-C and Kotlin/JNI bindings with version-matched support. Swift imports a separately built bindings module. The Objective-C module also imports into Swift with native operation and type names. The Android app compiles generated Kotlin sources and links the JNI adapter with the shared C++ runtime. The managed consumers call a C++ provider and expose their own provider to an application-owned C++ thread.
 
 #### Verification
 
 Local macOS arm64, AppleClang 21.0.0 and CMake 4.4.3. Independently generated C and C++ bundles compiled in separate strict Release builds. C exercised C and C++ providers, and C++ exercised a C provider. The generated C and C++ fixtures also passed under ASan/UBSan and from an isolated installed wheel outside the checkout. Xcode 27.2 and Swift 6.4.2 compiled and executed the Swift/C++ fixture on macOS arm64 and the iOS 27.2 arm64 simulator. The fixture checked errors and provider lifetime, including the release of the Swift instance after the last native ticket. An isolated installed wheel generated a separate Swift bundle that passed strict Swift 6 type checking. The macOS Swift fixture also passed after moving the shared calculator into the native example.
 
-The Android 16 API 36 arm64 emulator passed bidirectional Kotlin/C++ instrumentation with CheckJNI using a bundle generated from the installed wheel. The app and test APKs compiled with Gradle 9.9.3, AGP 9.5.2, Kotlin 2.2.10, Corretto 17.0.20.1, NDK r30 Clang 21.0.0 and CMake 4.1.2. The same build produced an x86_64 APK with the JNI library. A local Corretto JVM probe with CheckJNI also exercised nested records, the signed int16 minimum and the uint64 high bit in both directions. Python regression passed 352 tests with 2178/2178 statements and 810/810 branches in 74 production files. The updated CI workflow passed actionlint. Hosted execution of the Android and Swift jobs remains open.
+The Android 16 API 36 arm64 emulator passed bidirectional Kotlin/C++ instrumentation with CheckJNI using a bundle generated from the installed wheel. The app and test APKs compiled with Gradle 9.9.3, AGP 9.5.2, Kotlin 2.2.10, Corretto 17.0.20.1, NDK r30 Clang 21.0.0 and CMake 4.1.2. The same build produced an x86_64 APK with the JNI library. A local Corretto JVM probe with CheckJNI also exercised nested records, the signed int16 minimum and the uint64 high bit in both directions.
+
+Objective-C and Swift importer consumers passed with the same generated Clang module on macOS arm64 and the iOS 27.2 arm64 simulator using Xcode 27.2, AppleClang 21.0.0 and Swift 6.4.2. CMake compiled the Objective-C and Objective-C++ sources with ARC from a bundle produced by a wheel installed outside the checkout. The tests covered C++ worker-thread calls, NSError and exception translation, record immutability, closed-context rejection and provider release. The macOS Objective-C fixture also passed under ASan and UBSan. A separate Swift importer probe checked nested records, multiple argument labels, signed minimum values and uint64 high bits. Python passed 359 tests with 2233/2233 statements and 842/842 branches in 75 production files. The updated CI workflow passed actionlint. Hosted execution remains open.
 
 #### Attachments
 
 - [Native support prototype](docs/native-support.md)
 - [Native generation and consumer build](docs/native-generation.md)
 - [Swift generation and consumer build](docs/swift-generation.md)
+- [Objective-C generation and Swift importer build](docs/objc-generation.md)
 - [Kotlin generation and Android consumer build](docs/kotlin-generation.md)
 
 <!-- KANBAN:CARDS:END -->
@@ -8501,7 +8505,7 @@ The Android 16 API 36 arm64 emulator passed bidirectional Kotlin/C++ instrumenta
 
 ### Scope and flow
 
-- **Scope:** [PROJECT.md](PROJECT.md), blob `4420b8a5883a7d7e7dfaf8d19aa19ff23f9c6a64`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
+- **Scope:** [PROJECT.md](PROJECT.md), blob `6951e7b79ce190cce6f6a57572b40d2ee58a4bcc`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
 - **Traceability:** Active records point to the applicable specification sections and exact line ranges. Unchanged historical ranges use immutable links. The revised section 22 integration gates belong to KB-006. Closed scope is preserved in the archive.
 - **Execution order:** Use the active acceptance gates to pick prerequisites. Start with [KB-352](#kb-352) and prove C/C++ and mobile consumer/provider slices before freezing the ABI or expanding target coverage. Use actual local and GitHub-hosted CI evidence. Ten distinct full reviews remain mandatory at final stabilization.
 - **Start boundary:** First actual entry into doing.

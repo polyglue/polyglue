@@ -1,0 +1,24 @@
+# Generate Objective-C bindings
+
+The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous integer and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md). The Clang module uses the normalized IDL module name. Swift imports the public types and operations without the Objective-C symbol prefix.
+
+```bash
+uv sync --locked
+work="$PWD/build/objc"
+mkdir -p "$work"
+uv run --locked polyglue generate --target objc --config examples/native/module.yaml --output "$work/objc"
+uv run --locked polyglue generate --target cpp --config examples/native/module.yaml --output "$work/cpp"
+cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$work/native" --parallel
+ctest --test-dir "$work/native" --output-on-failure
+swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/objc/objc" -I examples/apple -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/*.swift "$work/native/libobjc-bindings.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
+"$work/imported"
+```
+
+The Objective-C test imports the generated module and calls a C++ provider. An application-owned C++ thread calls the registered Objective-C provider. The Swift executable uses the same module and registers a Swift implementation of its imported protocol. Both executables have run on macOS arm64 and the iOS arm64 simulator.
+
+In your native project, enable Objective-C and Objective-C++, include the generated support CMake project and its `support/objc/objc-target.cmake`, and link `PolyGlue::objc`. Compile the generated `.mm` files with ARC and add the generated `objc/` directory to the module search path.
+
+Binding requires an explicit native context. The returned `PGObjcProvider` owns a ticket and can explicitly close it. Connecting returns an ARC-managed proxy with a separate ticket. A ticket obtained with `retainNativeOwner:error:` requires one explicit native release. Providers must permit invocation and final release on the admitted native thread. Generated callbacks open a local autorelease pool and translate provider failures to PolyGlue status codes. The Objective-C proxy exposes those statuses as NSError.
+
+This initial profile supports standalone Objective-C generation and its Swift importer surface. A combined product with the separate [native Swift backend](swift-generation.md), async and stream operations, and physical-device coverage remain open.

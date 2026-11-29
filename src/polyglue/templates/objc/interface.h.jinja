@@ -1,0 +1,27 @@
+{% from "objc/interface-method.jinja" import method, swift_name %}
+#pragma once
+
+#import <polyglue/objc-provider.h>
+
+{% for operation in interface.operations %}
+{% for arg in operation.arguments if arg.type.record %}
+@class {{ profile.prefix }}{{ arg.type.cpp_name }};
+{% endfor %}
+{% if operation.result.record %}
+@class {{ profile.prefix }}{{ operation.result.cpp_name }};
+{% endif %}
+{% endfor %}
+
+NS_ASSUME_NONNULL_BEGIN
+
+NS_SWIFT_NAME({{ interface.cpp_name }})
+@protocol {{ profile.prefix }}{{ interface.cpp_name }} <NSObject>
+{% for operation in interface.operations %}
+{{ method(operation, profile) }} NS_SWIFT_NAME({{ swift_name(operation) }});
+{% endfor %}
+@end
+
+FOUNDATION_EXPORT PGObjcProvider * _Nullable {{ profile.prefix }}{{ interface.cpp_name }}Bind(id<{{ profile.prefix }}{{ interface.cpp_name }}> provider, pg_token context, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(bind{{ interface.cpp_name }}(_:context:error:));
+FOUNDATION_EXPORT id<{{ profile.prefix }}{{ interface.cpp_name }}> _Nullable {{ profile.prefix }}{{ interface.cpp_name }}Connect(PGObjcProvider *owner, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(connect{{ interface.cpp_name }}(_:error:));
+
+NS_ASSUME_NONNULL_END

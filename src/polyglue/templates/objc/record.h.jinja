@@ -1,0 +1,22 @@
+{% from "objc/record-method.jinja" import initializer %}
+#pragma once
+
+#import <Foundation/Foundation.h>
+{% for field in record.fields if field.type.record %}
+@class {{ profile.prefix }}{{ field.type.cpp_name }};
+{% endfor %}
+
+NS_ASSUME_NONNULL_BEGIN
+
+NS_SWIFT_NAME({{ record.type.cpp_name }})
+__attribute__((objc_subclassing_restricted))
+@interface {{ profile.prefix }}{{ record.type.cpp_name }} : NSObject
+{% for field in record.fields %}
+@property (nonatomic, readonly{% if field.type.record %}, strong{% endif %}) {{ profile.type(field.type) }}{% if not field.type.record %} {% endif %}{{ field.cpp_name }};
+{% endfor %}
++ (instancetype)new NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
+{{ initializer(record, profile) }} NS_DESIGNATED_INITIALIZER NS_SWIFT_NAME(init({% for field in record.fields %}{{ field.cpp_name }}:{% endfor %}));
+@end
+
+NS_ASSUME_NONNULL_END

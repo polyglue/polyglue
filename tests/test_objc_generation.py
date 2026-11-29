@@ -1,0 +1,65 @@
+import json
+
+import pytest
+
+from polyglue.compiler import Compiler
+from polyglue.semantic_error import SemanticError
+
+
+def test_objc_emits_importable_record_headers_and_uses_the_c_abi(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: device_tools}\nsources: [service.idl]\n", encoding="utf-8")
+    source = "module device_tools; record Item { id: uint64; } record Box { count: int16; item: Item; } interface Reader { load(input: Box): Box; offset(): int64; reset(): void; }"
+    (tmp_path / "service.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    objc = tmp_path / "objc"
+    c = tmp_path / "c"
+
+    assert compiler.validate("objc").module == ("device_tools",)
+    paths = compiler.generate("objc", objc)
+    compiler.generate("c", c)
+
+    assert (objc / "polyglue-native.h").read_bytes() == (c / "polyglue-native.h").read_bytes()
+    assert "objc/module.modulemap" in paths
+    umbrella = (objc / "objc/polyglue-objc.h").read_text(encoding="utf-8")
+    assert '"pg-device-tools-value-item.h"' in umbrella
+    model = (objc / "objc/pg-device-tools-value-box.h").read_text(encoding="utf-8")
+    assert "NS_SWIFT_NAME(Box)" in model
+    assert "@property (nonatomic, readonly, strong) PGDeviceToolsItem *item;" in model
+    assert "NS_SWIFT_NAME(init(count:item:))" in model
+    implementation = (objc / "objc/pg-device-tools-value-box.mm").read_text(encoding="utf-8")
+    assert "if (field2 == nil)" in implementation
+    assert "pg_from_objc_pg_device_tools_value_item(value.item)" in implementation
+    interface = (objc / "objc/pg-device-tools-interface-reader.h").read_text(encoding="utf-8")
+    assert "- (nullable PGDeviceToolsBox *)load:(PGDeviceToolsBox *)arg1 error:" in interface
+    assert "- (BOOL)offsetWithResult:(int64_t *)result error:" in interface
+    assert "NS_SWIFT_NAME(reset())" in interface
+
+    manifest = json.loads((objc / "polyglue-manifest.json").read_text(encoding="utf-8"))
+    assert "support/objc/objc-provider.mm" in manifest["files"]
+    assert not (objc / "support/swift").exists()
+    assert not (c / "support/objc").exists()
+
+
+@pytest.mark.parametrize(
+    ("module", "source", "message"),
+    [
+        ("demo", "record Value { hash: uint64; }", "property conflicts"),
+        ("demo", "record Value { newOwner: uint64; }", "property conflicts"),
+        ("demo", "interface Service { copyRecord(): int64; }", "ARC method family"),
+        ("demo", "record Foundation { id: uint64; }", "Swift importer name"),
+        ("objc", "record Provider { id: uint64; }", "Swift importer name"),
+        ("foundation", "record Account { id: uint64; }", "Apple SDK module"),
+    ],
+)
+def test_objc_rejects_generated_name_conflicts_before_publishing(tmp_path, module, source, message):
+    config = tmp_path / "module.yaml"
+    config.write_text(f"module: {{name: {module}}}\nsources: [service.idl]\n", encoding="utf-8")
+    (tmp_path / "service.idl").write_text(f"module {module}; {source}", encoding="utf-8")
+    output = tmp_path / "generated"
+
+    with pytest.raises(SemanticError, match=message) as raised:
+        Compiler.from_file(config).generate("objc", output)
+
+    assert raised.value.code == "OBJC_NAME_COLLISION"
+    assert not output.exists()

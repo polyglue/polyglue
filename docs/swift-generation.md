@@ -19,4 +19,4 @@ The example imports `CalculatorBindings` as a separate Swift module. It calls a 
 
 Provider registration takes an explicit native context and requires a `Sendable` Swift implementation. Use an implementation whose methods and final destruction can run on the calling native thread. `bind` holds the Swift implementation and typed table until the native runtime destroys the last reference. `connect` retains a separate ticket. `close()` releases a Swift owner. An explicitly retained native ticket must be released by its native consumer.
 
-The initial profile exercises direct synchronous calls in one native image. Objective-C public wrappers, host-bound execution, async calls, and physical-device verification remain open.
+The initial profile exercises direct synchronous calls in one native image. A combined Objective-C and native Swift product, host-bound execution, async calls, and physical-device verification remain open. The standalone Objective-C module has its own [Swift importer example](objc-generation.md).

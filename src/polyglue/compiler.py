@@ -7,6 +7,7 @@ from polyglue.generated_output import publish_native
 from polyglue.kotlin_profile import KotlinProfile
 from polyglue.native_lowering import lower_native
 from polyglue.native_plan import NativePlan
+from polyglue.objc_profile import ObjcProfile
 from polyglue.semantic_error import SemanticError
 from polyglue.source_config import analyze_source_config
 from polyglue.source_span import SourceSpan
@@ -26,10 +27,10 @@ class Compiler:
         plan, _, _ = self._prepare(target)
         return plan
 
-    def _prepare(self, target: str) -> tuple[NativePlan, SourceSpan, KotlinProfile | None]:
+    def _prepare(self, target: str) -> tuple[NativePlan, SourceSpan, KotlinProfile | ObjcProfile | None]:
         span = SourceSpan(self.config.as_posix(), 1, 1, 1, 1, 0, 0)
 
-        if target not in {"c", "cpp", "swift", "kotlin"}:
+        if target not in {"c", "cpp", "swift", "kotlin", "objc"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
         plan = lower_native(analyze_source_config(self.config), span)
@@ -37,7 +38,13 @@ class Compiler:
         if target == "swift":
             validate_swift(plan, span)
 
-        profile = KotlinProfile(plan, span) if target == "kotlin" else None
+        profile = None
+
+        if target == "kotlin":
+            profile = KotlinProfile(plan, span)
+
+        if target == "objc":
+            profile = ObjcProfile(plan, span)
 
         return plan, span, profile
 

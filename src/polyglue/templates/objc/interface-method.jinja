@@ -1,0 +1,25 @@
+{% macro method(operation, profile) -%}
+- ({% if operation.result.record %}nullable {{ profile.type(operation.result) }}{% else %}BOOL{% endif %})
+{%- for arg in operation.arguments -%}
+{{ operation.cpp_name if loop.first else " " ~ arg.cpp_name }}:({{ profile.type(arg.type) }})arg{{ loop.index }}
+{%- endfor -%}
+{%- if not operation.result.record and operation.result.c_name != "void" -%}
+{{ " result" if operation.arguments else operation.cpp_name ~ "WithResult" }}:({{ operation.result.c_name }} *)result
+{%- endif -%}
+{{ " error" if operation.arguments or (not operation.result.record and operation.result.c_name != "void") else operation.cpp_name ~ "WithError" }}:(NSError * _Nullable * _Nullable)error
+{%- endmacro %}
+
+{% macro swift_name(operation) -%}
+{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ "_:" if loop.first else arg.cpp_name ~ ":" }}{% endfor %}{% if not operation.result.record and operation.result.c_name != "void" %}result:{% endif %})
+{%- endmacro %}
+
+{% macro send(operation) -%}
+[provider
+{%- for arg in operation.arguments %}
+ {{ operation.cpp_name if loop.first else arg.cpp_name }}:{% if arg.type.record %}pg_to_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% else %}arg{{ loop.index }}{% endif %}
+{%- endfor %}
+{%- if not operation.result.record and operation.result.c_name != "void" %}
+ {{ "result" if operation.arguments else operation.cpp_name ~ "WithResult" }}:&value
+{%- endif %}
+ {{ "error" if operation.arguments or (not operation.result.record and operation.result.c_name != "void") else operation.cpp_name ~ "WithError" }}:&error]
+{%- endmacro %}

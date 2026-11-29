@@ -1,0 +1,150 @@
+{% from "objc/interface-method.jinja" import method, send %}
+#import "records-private.h"
+#import <polyglue/objc-provider-private.h>
+
+{% set name = profile.prefix ~ interface.cpp_name %}
+{% set proxy = "PG_Private_" ~ interface.c_name %}
+{% for operation in interface.operations %}
+static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) noexcept {
+    @autoreleasepool {
+        try {
+            @try {
+                id<{{ name }}> provider = (__bridge id<{{ name }}>)cookie;
+                NSError *error = nil;
+{% if operation.result.record %}
+                {{ profile.type(operation.result) }}value = {{ send(operation) }};
+
+                if (value == nil) {
+                    return PGObjcProviderFailure(error);
+                }
+
+                *result = pg_from_objc_{{ operation.result.c_name }}(value);
+{% else %}
+{% if operation.result.c_name != "void" %}
+                {{ operation.result.c_name }} value{};
+{% endif %}
+
+                if (!{{ send(operation) }}) {
+                    return PGObjcProviderFailure(error);
+                }
+{% if operation.result.c_name != "void" %}
+
+                *result = value;
+{% endif %}
+{% endif %}
+
+                return PG_OK;
+            } @catch (id) {
+                return PG_PROVIDER_FAILED;
+            }
+        } catch (...) {
+            return PG_PROVIDER_FAILED;
+        }
+    }
+}
+
+{% endfor %}
+static const {{ interface.c_name }}_table {{ interface.c_name }}_objc_table = {
+    {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+{% for operation in interface.operations %}
+    provide_{{ operation.function }},
+{% endfor %}
+};
+
+@interface {{ proxy }} : NSObject <{{ name }}>
+- (instancetype)initWithOwner:(PGObjcProvider *)owner;
+@end
+
+@implementation {{ proxy }} {
+    PGObjcProvider *_owner;
+}
+
+- (instancetype)initWithOwner:(PGObjcProvider *)owner {
+    self = [super init];
+    if (self != nil) {
+        _owner = owner;
+    }
+
+    return self;
+}
+
+{% for operation in interface.operations %}
+{{ method(operation, profile) }} {
+{% if operation.arguments | selectattr("type.record") | list or (not operation.result.record and operation.result.c_name != "void") %}
+    if ({% for arg in operation.arguments %}{% if arg.type.record %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}{{ "result == nullptr" if not operation.result.record and operation.result.c_name != "void" else "false" }}) {
+        PGObjcCheck(PG_INVALID_ARGUMENT, error);
+        return {{ "nil" if operation.result.record else "NO" }};
+    }
+
+{% endif %}
+    pg_token owner{};
+    const auto status = [_owner readOwner:&owner];
+
+    if (!PGObjcCheck(status, error)) {
+        return {{ "nil" if operation.result.record else "NO" }};
+    }
+{% if operation.result.record %}
+
+    {{ operation.result.c_name }} result{};
+{% endif %}
+    const auto invoked = {{ operation.function }}(owner{% for arg in operation.arguments %}, {% if arg.type.record %}pg_from_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% else %}arg{{ loop.index }}{% endif %}{% endfor %}{% if operation.result.record %}, &result{% elif operation.result.c_name != "void" %}, result{% endif %});
+{% if operation.result.record %}
+    return PGObjcCheck(invoked, error) ? pg_to_objc_{{ operation.result.c_name }}(result) : nil;
+{% else %}
+    return PGObjcCheck(invoked, error);
+{% endif %}
+}
+
+{% endfor %}
+@end
+
+PGObjcProvider *{{ name }}Bind(id<{{ name }}> provider, pg_token context, NSError **error) {
+    if (provider == nil) {
+        PGObjcCheck(PG_INVALID_ARGUMENT, error);
+        return nil;
+    }
+
+    PGObjcProvider *wrapper = [PGObjcProvider alloc];
+    auto *cookie = (__bridge_retained void *)provider;
+    pg_token owner{};
+    const auto status = {{ interface.c_name }}_bind(context, &{{ interface.c_name }}_objc_table, cookie, PGObjcDestroyProvider, &owner);
+
+    if (!PGObjcCheck(status, error)) {
+        PGObjcDestroyProvider(cookie);
+        return nil;
+    }
+
+    return [wrapper initTakingOwner:owner];
+}
+
+id<{{ name }}> {{ name }}Connect(PGObjcProvider *owner, NSError **error) {
+    pg_token token{};
+
+    if (owner == nil) {
+        PGObjcCheck(PG_INVALID_ARGUMENT, error);
+        return nil;
+    }
+
+    if (!PGObjcCheck([owner readOwner:&token], error)) {
+        return nil;
+    }
+
+    PGObjcProvider *retained = [PGObjcProvider retainingNativeOwner:token error:error];
+
+    if (retained == nil) {
+        return nil;
+    }
+
+    if (!PGObjcCheck([retained readOwner:&token], error)) {
+        return nil;
+    }
+
+    pg_provider_call call{};
+    const auto entered = pg_provider_enter(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
+
+    if (!PGObjcCheck(entered, error) || !PGObjcCheck(pg_provider_leave(call.pin), error)) {
+        return nil;
+    }
+
+    return [[{{ proxy }} alloc] initWithOwner:retained];
+}

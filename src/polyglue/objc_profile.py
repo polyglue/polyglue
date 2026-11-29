@@ -1,0 +1,69 @@
+import re
+
+from jinja2 import Environment
+
+from polyglue.native_plan import NativePlan
+from polyglue.native_type import NativeType
+from polyglue.semantic_error import SemanticError
+from polyglue.source_span import SourceSpan
+
+_METHOD_FAMILY = re.compile(r"(?:alloc|copy|init|mutableCopy|new)(?:[A-Z]|$)")
+_OBJECT_PROPERTIES = {"class", "debugDescription", "description", "hash", "isProxy", "superclass"}
+_IMPORT_TYPES = {"Any", "AnyObject", "Error", "Foundation", "NSObject", "ObjcProvider", "Self", "Swift"}
+_SYSTEM_MODULES = {"Combine", "Darwin", "Dispatch", "Foundation", "ObjectiveC", "Swift"}
+
+
+class ObjcProfile:
+    def __init__(self, plan: NativePlan, span: SourceSpan) -> None:
+        self.module = "".join(word.capitalize() for word in plan.namespace.replace("::", "_").split("_"))
+        self.prefix = f"PG{self.module}"
+
+        if self.module in _SYSTEM_MODULES:
+            raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
+
+        for record in plan.records:
+            self.validate_type(record.type.cpp_name, span)
+
+            for field in record.fields:
+                if field.cpp_name in _OBJECT_PROPERTIES or _METHOD_FAMILY.match(field.cpp_name):
+                    raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C property conflicts with an NSObject member or ARC convention: {field.cpp_name}", span)
+
+        for interface in plan.interfaces:
+            self.validate_type(interface.cpp_name, span)
+
+            for operation in interface.operations:
+                if _METHOD_FAMILY.match(operation.cpp_name):
+                    raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C operation conflicts with an ARC method family: {operation.cpp_name}", span)
+
+    def validate_type(self, name: str, span: SourceSpan) -> None:
+        if name in _IMPORT_TYPES or f"{self.prefix}{name}" == "PGObjcProvider":
+            raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C type conflicts with a Swift importer name: {name}", span)
+
+    def type(self, native_type: NativeType) -> str:
+        if native_type.record:
+            return f"{self.prefix}{native_type.cpp_name} *"
+
+        return native_type.c_name
+
+    @staticmethod
+    def stem(c_name: str) -> str:
+        return c_name.replace("_", "-")
+
+    def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        files = {}
+
+        for template, name in (("umbrella.h", "polyglue-objc.h"), ("module.modulemap", "module.modulemap"), ("records-private.h", "records-private.h")):
+            contents = environment.get_template(f"objc/{template}.jinja").render(plan=plan, profile=self)
+            files[f"objc/{name}"] = contents.encode("utf-8")
+
+        for record in plan.records:
+            for extension in ("h", "mm"):
+                contents = environment.get_template(f"objc/record.{extension}.jinja").render(record=record, profile=self)
+                files[f"objc/{self.stem(record.type.c_name)}.{extension}"] = contents.encode("utf-8")
+
+        for interface in plan.interfaces:
+            for extension in ("h", "mm"):
+                contents = environment.get_template(f"objc/interface.{extension}.jinja").render(interface=interface, profile=self)
+                files[f"objc/{self.stem(interface.c_name)}.{extension}"] = contents.encode("utf-8")
+
+        return files
