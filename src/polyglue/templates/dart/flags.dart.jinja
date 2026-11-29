@@ -1,0 +1,31 @@
+import 'support/polyglue_error.dart';
+
+{% set name = definition.type.cpp_name %}
+final class {{ name }} {
+    const {{ name }}._(this.bits);
+
+    factory {{ name }}.fromBits(int bits) {
+        if (bits != bits.toUnsigned(32) || (bits & ~_known) != 0) {
+            throw const PolyGlueError(1);
+        }
+        return {{ name }}._(bits);
+    }
+
+    static const int _known = {{ definition.known_mask }};
+{% for member in definition.members %}
+    static const {{ name }} {{ member.cpp_name }} = {{ name }}._({{ member.value }});
+{% endfor %}
+
+    final int bits;
+
+    {{ name }} operator |({{ name }} other) => {{ name }}._(bits | other.bits);
+    {{ name }} operator &({{ name }} other) => {{ name }}._(bits & other.bits);
+    {{ name }} operator ^({{ name }} other) => {{ name }}._(bits ^ other.bits);
+    {{ name }} operator ~() => {{ name }}._(~bits & _known);
+
+    @override
+    bool operator ==(Object other) => other is {{ name }} && bits == other.bits;
+
+    @override
+    int get hashCode => bits.hashCode;
+}

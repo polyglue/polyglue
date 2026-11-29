@@ -98,6 +98,8 @@ The generated `configure` call accepts enums and flags inside a nested record. K
 
 The Objective-C bindings for the same module use `NS_CLOSED_ENUM` and `NS_OPTIONS`. Swift consumers of that standalone Objective-C module can use the same case spellings shown in the table. [Objective-C generation](objc-generation.md)
 
+Dart Native uses `Mode.Current` and supports masks such as `Access.Read | Access.Remote` in synchronous calls. [Dart Native generation](dart-generation.md)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.

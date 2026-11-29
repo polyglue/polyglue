@@ -1,0 +1,18 @@
+import 'support/polyglue_error.dart';
+
+enum {{ definition.type.cpp_name }} {
+{% for member in definition.members %}
+    {{ member.cpp_name }}({{ member.value }}){{ ";" if loop.last else "," }}
+{% endfor %}
+
+    const {{ definition.type.cpp_name }}(this.rawValue);
+
+    final int rawValue;
+
+    static {{ definition.type.cpp_name }} fromRawValue(int value) => switch (value) {
+{% for member in definition.members %}
+        {{ member.value }} => {{ member.cpp_name }},
+{% endfor %}
+        _ => throw const PolyGlueError(1),
+    };
+}

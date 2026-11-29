@@ -1,14 +1,14 @@
 import 'dart:ffi';
 
-{% for name in profile.record_imports(record.fields | map(attribute="type")) %}
+{% for name in profile.model_imports(record.fields | map(attribute="type")) %}
 import '{{ name }}.dart';
 {% endfor %}
-{% if record.fields | rejectattr("type.record") | list %}
+{% if profile.needs_scalar_codec(record.fields | map(attribute="type")) %}
 import 'support/scalar_values.dart';
 {% endif %}
 
 final class {{ record.type.cpp_name }} {
-    {{ record.type.cpp_name }}({% for field in record.fields %}{{ "this." if field.type.record else profile.type(field.type) ~ " " }}{{ field.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}){% for field in record.fields if not field.type.record %}{{ " : " if loop.first else ", " }}{{ field.cpp_name }} = {{ profile.validate(field.type, field.cpp_name) }}{% endfor %};
+    {{ record.type.cpp_name }}({% for field in record.fields %}{{ "this." if field.type.record or field.type.nominal else profile.type(field.type) ~ " " }}{{ field.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}){% for field in record.fields if not (field.type.record or field.type.nominal) %}{{ " : " if loop.first else ", " }}{{ field.cpp_name }} = {{ profile.validate(field.type, field.cpp_name) }}{% endfor %};
 
 {% for field in record.fields %}
     final {{ profile.type(field.type) }} {{ field.cpp_name }};

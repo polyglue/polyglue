@@ -1,4 +1,4 @@
-{% for name in profile.record_imports(profile.operation_types(interface)) %}
+{% for name in profile.model_imports(profile.operation_types(interface)) %}
 import '{{ name }}.dart';
 {% endfor %}
 

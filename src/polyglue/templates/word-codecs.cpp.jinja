@@ -2,7 +2,7 @@
 {% if type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}){% elif type.float_width %}polyglue::decode_float<{{ type.c_name }}>({{ words }}[{{ offset }}]){% else %}static_cast<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
 {%- endmacro %}
 {% macro write_value(type, value, words, offset) -%}
-{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% elif type.float_width %}{{ words }}[{{ offset }}] = polyglue::encode_float({{ value }}){% else %}{{ words }}[{{ offset }}] = static_cast<std::uint64_t>({{ value }}){% endif %}
+{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% elif type.float_width %}{{ words }}[{{ offset }}] = polyglue::encode_float({{ value }}){% elif type.nominal %}{{ words }}[{{ offset }}] = static_cast<std::uint32_t>({{ value }}){% else %}{{ words }}[{{ offset }}] = static_cast<std::uint64_t>({{ value }}){% endif %}
 {%- endmacro %}
 {% macro record_codecs(plan, profile) %}
 {% for record in plan.records %}

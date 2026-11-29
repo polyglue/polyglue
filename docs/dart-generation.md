@@ -1,6 +1,6 @@
 # Generate Dart Native bindings
 
-The Dart target emits a source package and a C++ FFI adapter for synchronous boolean, integer, floating-point and record contracts. It uses the same [native runtime](native-support.md) as C and C++. Dart models use `BigInt` for both signed and unsigned 64-bit integers and retain exact values in nested records. Floating-point fields use `double`. Conversion to float32 rounds to nearest with ties to even and rejects finite overflow.
+The Dart target emits a source package and a C++ FFI adapter for synchronous boolean, integer, floating-point, enum, flags and record contracts. It uses the same [native runtime](native-support.md) as C and C++. Dart models use `BigInt` for both signed and unsigned 64-bit integers and retain exact values in nested records. Floating-point fields use `double`. Conversion to float32 rounds to nearest with ties to even and rejects finite overflow.
 
 The example uses Dart 3.14.1 and CMake. The command below uses the macOS library name. On Linux use `libarithmetic-dart.so`. With the Visual Studio generator use `Release/arithmetic-dart.dll` inside the native build directory.
 
@@ -22,6 +22,8 @@ dart compile exe bin/interop_check.dart -o interop-check
 ```
 
 Add the generated `dart/` package as a path dependency in the consuming Dart project. Use the bundled native support project and include `support/dart/dart-target.cmake` in the consumer's CMake build. Compile `polyglue-dart.cpp` into the application-owned shared library and link `PolyGlue::dart`.
+
+Use `Mode.Current` for an enum case and `Mode.fromRawValue(7)` to resolve its assigned value. Flags are immutable values that combine with `|`, `&`, `^` and `~`. For example, `Access.Read | Access.Remote` preserves bit 31. `Access.fromBits(0)` creates the empty mask. Unknown values and bits fail validation. The FFI adapter rejects oversized words before converting them to the 32-bit values in the C contract. [Shared IDL](../examples/nominal/modes.idl) · [Dart fixture](../examples/dart/nominal/nominal_check.dart) · [Build commands](../.github/workflows/dart.yml)
 
 Each isolate explicitly opens its library, calls `NativeBindings.attach` to check the generated contract and opens its own context. `bindProbe` registers a Dart provider in that attachment. `connectProbe(owner, use)` retains a separate ticket for the synchronous scope and releases it before returning. Close provider owners explicitly.
 

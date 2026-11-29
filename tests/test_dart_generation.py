@@ -3,6 +3,7 @@ import json
 import pytest
 
 from polyglue.compiler import Compiler
+from polyglue.native_contract import contract_words
 from polyglue.semantic_error import SemanticError
 
 
@@ -43,7 +44,47 @@ def test_dart_emits_native_package_with_exact_types_and_shared_abi(tmp_path):
     assert not (native / "support/dart").exists()
 
 
-@pytest.mark.parametrize("source", ["record NativeBindings { id: int64; }", "record Value { hashCode: int32; }", "interface Probe { toString(): int32; }"])
+def test_dart_generates_nominal_values_and_canonical_ffi_words(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; enum Mode { Low = -2147483648, Normal = 7 } flags Access { Read = 1, Remote = 2147483648 } record Sample { mode: Mode; access: Access; } interface Probe { echo(value: Sample): Sample; select(mode: Mode, access: Access): Mode; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    dart = tmp_path / "dart"
+    native = tmp_path / "c"
+    compiler.generate("dart", dart)
+    compiler.generate("c", native)
+
+    assert (dart / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    paths = dart / "dart/lib/src"
+    assert "Low(-2147483648)" in (paths / "pg_demo_enum_mode.dart").read_text(encoding="utf-8")
+    assert "Access._(2147483648)" in (paths / "pg_demo_flags_access.dart").read_text(encoding="utf-8")
+    record = (paths / "pg_demo_value_sample.dart").read_text(encoding="utf-8")
+    assert "import 'pg_demo_enum_mode.dart';" in record
+    assert "Mode.fromRawValue(words[offset + 0].toSigned(32))" in record
+    assert "Access.fromBits(words[offset + 1])" in record
+    assert "words[offset + 0] = value.mode.rawValue.toUnsigned(32);" in record
+    bridge = (dart / "polyglue-dart.cpp").read_text(encoding="utf-8")
+    assert "static_cast<std::uint32_t>(value.mode)" in bridge
+    assert "static_cast<std::uint64_t>(input[1]) > 4294967295ULL" in bridge
+
+
+def test_enum_only_artifact_digest_tracks_assignments_but_not_declaration_order(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = tmp_path / "demo.idl"
+    compiler = Compiler.from_file(config)
+    source.write_text("module demo; enum Mode { Low = -1, Normal = 7 }", encoding="utf-8")
+    original = contract_words(compiler.validate("dart"))
+
+    source.write_text("module demo; enum Mode { Normal = 7, Low = -1 }", encoding="utf-8")
+    assert contract_words(compiler.validate("dart")) == original
+
+    source.write_text("module demo; enum Mode { Normal = 8, Low = -1 }", encoding="utf-8")
+    assert contract_words(compiler.validate("dart")) != original
+
+
+@pytest.mark.parametrize("source", ["record NativeBindings { id: int64; }", "record Value { hashCode: int32; }", "interface Probe { toString(): int32; }", "enum NativeBindings { Default = 0 }"])
 def test_dart_rejects_generated_name_collisions_before_publication(tmp_path, source):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")

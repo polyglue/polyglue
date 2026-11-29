@@ -20,7 +20,7 @@ class DartProfile:
         self.package = "polyglue_generated_" + plan.namespace.replace("::", "_")
         self.layout = WordLayout(plan, span, "DART")
         self.contract = contract_words(plan)
-        names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces}
+        names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
         members = {field.cpp_name for record in plan.records for field in record.fields} | {operation.cpp_name for interface in plan.interfaces for operation in interface.operations}
 
         if names & _RESERVED_TYPES:
@@ -36,6 +36,10 @@ class DartProfile:
         interface_template = environment.get_template("dart/interface.dart.jinja")
         adapter_template = environment.get_template("dart/adapter.dart.jinja")
 
+        for definition in plan.enums:
+            template = environment.get_template("dart/flags.dart.jinja" if definition.flags else "dart/enum.dart.jinja")
+            files[f"dart/lib/src/{definition.type.c_name}.dart"] = template.render(definition=definition).encode("utf-8")
+
         for record in plan.records:
             files[f"dart/lib/src/{record.type.c_name}.dart"] = record_template.render(record=record, profile=self).encode("utf-8")
 
@@ -50,8 +54,12 @@ class DartProfile:
         return [operation.result for operation in interface.operations] + [argument.type for operation in interface.operations for argument in operation.arguments]
 
     @staticmethod
-    def record_imports(types: Iterable[NativeType]) -> list[str]:
-        return sorted({native_type.c_name for native_type in types if native_type.record})
+    def model_imports(types: Iterable[NativeType]) -> list[str]:
+        return sorted({native_type.c_name for native_type in types if native_type.record or native_type.nominal})
+
+    @staticmethod
+    def needs_scalar_codec(types: Iterable[NativeType]) -> bool:
+        return any(not (native_type.record or native_type.nominal) and native_type.c_name != "void" for native_type in types)
 
     @staticmethod
     def type(native_type: NativeType) -> str:
@@ -61,7 +69,7 @@ class DartProfile:
         if native_type.float_width:
             return "double"
 
-        if native_type.record:
+        if native_type.record or native_type.nominal:
             return native_type.cpp_name
 
         if native_type.c_name == "void":
@@ -90,6 +98,10 @@ class DartProfile:
         if native_type.record:
             return f"write{native_type.cpp_name}({value}, {words}, {offset})"
 
+        if native_type.nominal:
+            raw = f"{value}.bits" if native_type.nominal == "flags" else f"{value}.rawValue.toUnsigned(32)"
+            return f"{words}[{offset}] = {raw}"
+
         checked = self.validate(native_type, value)
         carrier = f"{checked}.toSigned(64).toInt()" if _TYPES[native_type.c_name][0] == 64 else checked
         return f"{words}[{offset}] = {carrier}"
@@ -104,6 +116,11 @@ class DartProfile:
 
         if native_type.record:
             return f"read{native_type.cpp_name}({words}, {offset})"
+
+        if native_type.nominal:
+            word = f"{words}[{offset}]"
+            construction = f"fromBits({word})" if native_type.nominal == "flags" else f"fromRawValue({word}.toSigned(32))"
+            return f"{native_type.cpp_name}.{construction}"
 
         width, signed = _TYPES[native_type.c_name]
         return f"decodeBigInt({words}[{offset}], {signed})" if width == 64 else f"decodeInt({words}[{offset}], {width}, {signed})"

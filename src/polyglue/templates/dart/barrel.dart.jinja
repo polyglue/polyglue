@@ -3,6 +3,9 @@ export 'src/support/dart_attachment.dart';
 export 'src/support/dart_bridge.dart' show NativeContext, ProviderOwner;
 export 'src/support/pg_token.dart';
 export 'src/support/polyglue_error.dart';
+{% for definition in plan.enums %}
+export 'src/{{ definition.type.c_name }}.dart';
+{% endfor %}
 {% for record in plan.records %}
 export 'src/{{ record.type.c_name }}.dart' show {{ record.type.cpp_name }};
 {% endfor %}
