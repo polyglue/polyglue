@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from polyglue.declaration import Declaration
+from polyglue.scalar_value import ScalarValue
 from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
 from polyglue.source_unit import SourceUnit
@@ -14,3 +15,4 @@ class SourceAnalysis:
     symbols: Mapping[tuple[str, ...], Declaration]
     scopes: tuple[SourceScope, ...]
     value_references: Mapping[SourceSpan, ValueReference]
+    scalar_values: Mapping[SourceSpan, ScalarValue]
