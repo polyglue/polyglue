@@ -10,6 +10,9 @@
 {% if plan.arrays %}
 #include <polyglue/array-capture.h>
 {% endif %}
+{% if plan.lists %}
+#include <polyglue/list-capture.h>
+{% endif %}
 {% if plan.has_owned_values %}
 #include <polyglue/value-capture.h>
 {% endif %}
@@ -45,6 +48,23 @@ static inline pg_array_view polyglue_private_view_{{ array.c_name }}({{ array.c_
 
 static inline {{ array.c_name }} polyglue_private_array_{{ array.c_name }}(pg_array_view view) {
     const {{ array.c_name }} value = {(const {{ array.array_element.c_name }} *)view.data, view.count};
+    return value;
+}
+
+{% endfor %}
+{% for list in plan.lists %}
+typedef struct {{ list.c_name }} {
+    const pg_bytes_view *elements;
+    uint64_t count;
+} {{ list.c_name }};
+
+static inline pg_list_view polyglue_private_view_{{ list.c_name }}({{ list.c_name }} value) {
+    const pg_list_view view = {value.elements, value.count};
+    return view;
+}
+
+static inline {{ list.c_name }} polyglue_private_list_{{ list.c_name }}(pg_list_view view) {
+    const {{ list.c_name }} value = {view.elements, view.count};
     return value;
 }
 

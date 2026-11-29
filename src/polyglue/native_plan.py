@@ -16,6 +16,7 @@ class NativePlan:
     enums: tuple[NativeEnum, ...]
     results: tuple[NativeType, ...]
     arrays: tuple[NativeType, ...]
+    lists: tuple[NativeType, ...]
 
     @property
     def records(self) -> tuple[NativeRecord, ...]:

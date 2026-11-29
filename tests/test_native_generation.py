@@ -387,6 +387,31 @@ interface Store {
     assert "references->copy_array<double>" in dart_bridge
 
 
+def test_lists_of_text_and_bytes_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
+    fixture = Path(__file__).resolve().parents[1] / "examples/native-lists/module.yaml"
+    compiler = Compiler.from_file(fixture)
+    compiler.generate("c", tmp_path / "c")
+    compiler.generate("cpp", tmp_path / "cpp")
+    c = (tmp_path / "c/polyglue-native.h").read_text(encoding="utf-8")
+    cpp = (tmp_path / "cpp/polyglue-native.hpp").read_text(encoding="utf-8")
+
+    assert c == (tmp_path / "cpp/polyglue-native.h").read_text(encoding="utf-8")
+    assert "typedef struct pg_lists_list_string" in c
+    assert "typedef struct pg_lists_list_bytes" in c
+    assert "pg_list_measure(PG_LIST_UTF8," in c
+    assert "pg_list_capture(polyglue_private_view_pg_lists_list_string" in c
+    assert "pg_list_copy(scope, PG_LIST_BYTES," in c
+    assert "virtual ::std::vector<::std::string> names(::std::vector<::std::string> input)" in cpp
+    assert "::std::vector<::std::string>{::std::string" in cpp
+    assert "::polyglue::ListValue::copy<::std::vector<::std::uint8_t>>" in cpp
+    assert "to_native((*value), listValues)" in cpp
+
+    with pytest.raises(SemanticError, match=r"Lists of text and bytes currently require the C or C\+\+ target"):
+        compiler.generate("swift", tmp_path / "swift")
+
+    assert not (tmp_path / "swift").exists()
+
+
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])
 def test_async_value_generation_captures_arguments_and_materializes_results(tmp_path, method):
     source = f"module demo; record Outer {{ item: Inner; }} record Inner {{ text: string; }} interface Service {{ async {method}; }}"

@@ -20,7 +20,7 @@ def cpp_default(field: NativeField) -> str:
         return "::std::nullopt"
 
     if isinstance(field.default, CollectionValue):
-        element = native_type.array_element
+        element = native_type.array_element or native_type.list_element
         assert element is not None
         items = ", ".join(cpp_default(replace(field, type=element, default=value)) for value in payload)
         return f"{native_type.cpp_name}{{{items}}}"

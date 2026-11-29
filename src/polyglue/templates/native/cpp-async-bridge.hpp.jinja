@@ -1,7 +1,25 @@
 extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* cookie, pg_token completion, pg_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
     auto& provider = *static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie);
     const auto submit = [](pg_token ticket, const {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
+{% if operation.result.captures_list %}
+        pg_status failure;
+
+        try {
+            ::polyglue::ListValue listValues;
+            return {{ operation.async_prefix }}_complete(ticket, {{ to_c(operation.result, "*value") }});
+        } catch (const ::polyglue::RuntimeError& error) {
+            failure = error.status();
+        } catch (const ::std::bad_alloc&) {
+            failure = PG_RESOURCE_EXHAUSTED;
+        } catch (...) {
+            failure = PG_INTERNAL_ERROR;
+        }
+
+        const auto status = {{ operation.async_prefix }}_fail(ticket, failure);
+        return status == PG_OK ? failure : status;
+{% else %}
         return {{ operation.async_prefix }}_complete(ticket{% if operation.result.c_name != "void" %}, {{ to_c(operation.result, "*value") }}{% endif %});
+{% endif %}
     };
     ::polyglue::Completion<{{ qualified(operation.result) }}> completionOwner(completion, execution, submit, {{ operation.async_prefix }}_fail);
 

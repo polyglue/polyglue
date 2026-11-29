@@ -127,3 +127,14 @@ auto readings = store->measure("x", {0.5, -8.0}).get();
 ```
 
 C inputs use generated descriptors with a typed pointer and element count. Read an owning array result with `pg_array_read`, then release it with `pg_value_clear` or the enclosing generated record, optional or result cleanup function. [Array IDL](../examples/native-arrays/arrays.idl) · [C fixture](../examples/native-arrays/array-fixture.c) · [C++ fixture](../examples/native-arrays/array-cpp.cpp)
+
+## Lists of text and bytes
+
+`list<string>` maps to `std::vector<std::string>`. `list<bytes>` maps to `std::vector<std::vector<std::uint8_t>>`. The bindings preserve order, duplicates and empty items. UTF-8 strings can contain embedded zero bytes. The lists work in records, optional values, calls and business results. C++ record defaults can use a list literal or a private constant.
+
+```cpp
+auto labels = store->names({"first", "", "first"});
+auto later = store->later("x", {std::string("a\0b", 3), ""}).get();
+```
+
+C inputs use a generated descriptor containing an array of `pg_bytes_view` and its element count. The adapter captures the descriptors and their payloads before dispatch. Read an owning result with `pg_list_read` and release it with `pg_value_clear` or the enclosing value's generated cleanup function. [List IDL](../examples/native-lists/lists.idl) · [C fixture](../examples/native-lists/list-fixture.c) · [C++ fixture](../examples/native-lists/list-cpp.cpp)

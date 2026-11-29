@@ -1,0 +1,88 @@
+#include <cstdio>
+#include <cstdlib>
+
+#include "list-fixture.h"
+#include "polyglue-native.hpp"
+
+#define CHECK(condition)                                                                            \
+    do {                                                                                            \
+        if (!(condition)) {                                                                         \
+            std::fprintf(stderr, "C++ list interop failed at line %d: %s\n", __LINE__, #condition); \
+            std::abort();                                                                           \
+        }                                                                                           \
+    } while (0)
+
+class ListStore final : public lists::Store::Provider {
+   public:
+    using Names = std::vector<std::string>;
+    using Bytes = std::vector<std::vector<std::uint8_t>>;
+    using Check = polyglue::Result<Names, Bytes>;
+
+    lists::Envelope echo(lists::Envelope input) override { return input; }
+    Names names(Names input) override { return input; }
+    Check check(Bytes input) override { return input.empty() ? Check::success({"ok"}) : Check::failure(std::move(input)); }
+
+    void later(std::string label, Names values, polyglue::Completion<Names> completion) override {
+        if (label == "invalid") {
+            CHECK(completion.complete({std::string("\xff", 1)}) == PG_INVALID_DESCRIPTOR);
+            return;
+        }
+
+        CHECK(label == "x");
+        CHECK(completion.complete(values) == PG_OK);
+    }
+};
+
+int main() {
+    pg_token context{};
+    pg_token cOwner{};
+    pg_token cppOwner{};
+    CHECK(pg_context_open(&context) == PG_OK);
+    CHECK(bind_c_list_store(context, &cOwner) == PG_OK);
+    std::unique_ptr<lists::Store::Provider> provider = std::make_unique<ListStore>();
+    CHECK(lists::Store::bind(context, provider, &cppOwner) == PG_OK);
+
+    check_c_list_consumer(cOwner);
+    check_c_list_consumer(cppOwner);
+    check_c_list_capture(context, cOwner);
+
+    const ListStore::Names names{std::string("a\0b", 3), ""};
+    const ListStore::Bytes blobs{{0xff, 0}, {}, {0xff, 0}};
+    for (const auto owner : {cOwner, cppOwner}) {
+        const auto store = lists::Store::connect(context, owner);
+        CHECK(!store->echo(lists::Envelope{}).payload);
+        const auto defaults = store->echo(lists::Envelope{lists::Batch{"x"}});
+        const ListStore::Names expectedDefaults{"first", "", "first"};
+        CHECK(defaults.payload && defaults.payload->names == expectedDefaults && !defaults.payload->blobs);
+        const auto roundTrip = store->echo(lists::Envelope{lists::Batch{"x", names, blobs}});
+        CHECK(roundTrip.payload && roundTrip.payload->names == names && roundTrip.payload->blobs == blobs);
+        const auto empty = store->echo(lists::Envelope{lists::Batch{"x", {}, ListStore::Bytes{}}});
+        CHECK(empty.payload && empty.payload->names.empty() && empty.payload->blobs && empty.payload->blobs->empty());
+
+        const auto accepted = store->check({});
+        const auto failed = store->check(blobs);
+        CHECK(accepted.isSuccess() && accepted.value() == ListStore::Names{"ok"});
+        CHECK(!failed.isSuccess() && failed.error() == blobs);
+        auto pending = store->later("x", names);
+        if (owner.ticket == cOwner.ticket) {
+            complete_c_list_call();
+        }
+        CHECK(pending.get() == names);
+    }
+
+    {
+        const auto store = lists::Store::connect(context, cppOwner);
+        bool failed = false;
+        try {
+            (void)store->later("invalid", names).get();
+        } catch (const polyglue::RuntimeError& error) {
+            failed = error.status() == PG_INVALID_DESCRIPTOR;
+        }
+        CHECK(failed);
+    }
+
+    CHECK(pg_provider_release(cOwner) == PG_OK);
+    CHECK(pg_provider_release(cppOwner) == PG_OK);
+    CHECK(pg_context_close(context) == PG_OK);
+    CHECK(pg_context_release(context) == PG_OK);
+}

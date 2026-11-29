@@ -143,6 +143,14 @@ An omitted field uses its declared default. Pass `std::nullopt`, `null` or `nil`
 
 C, C++, Kotlin and Swift support arrays of boolean and fixed-width numeric elements. Kotlin callers opt in when using unsigned arrays. Objective-C uses immutable typed wrappers. Dart Native represents 64-bit array elements as `BigInt`. JavaScript and TypeScript use typed arrays for synchronous WebAssembly calls. [Native example](native-generation.md#scalar-arrays) · [Kotlin example](kotlin-generation.md#scalar-arrays) · [Swift example](swift-generation.md#scalar-arrays) · [Objective-C example](objc-generation.md#scalar-arrays) · [Dart example](dart-generation.md#scalar-arrays) · [WebAssembly example](wasm-generation.md#scalar-arrays)
 
+## 📋 Lists of text and bytes
+
+| IDL method | C++ | Kotlin | Swift |
+| --- | --- | --- | --- |
+| `names(input: list<string>): list<string>;` | ✅ `auto names = api->names({"first", ""});` | 🧭 `val names = api.names(listOf("first", ""))` | 🧭 `let names = try api.names(input: ["first", ""])` |
+
+C and C++ support ordered lists of strings and byte values. Duplicates and empty elements survive calls. [Native list example](native-generation.md#lists-of-text-and-bytes)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.
@@ -153,7 +161,7 @@ C, C++, Kotlin and Swift support arrays of boolean and fixed-width numeric eleme
 | UTC instant | `setSeenAt(value: timestamp): void;` | `api->setSeenAt(instant)` with a microsecond `sys_time` | `api.setSeenAt(instant)` with an `Instant` | `try api.setSeenAt(value: instant)` with the exact timestamp wrapper |
 | Elapsed time | `setTimeout(value: duration): void;` | `api->setTimeout(std::chrono::seconds{2})` | `api.setTimeout(Duration.ofSeconds(2))` | `try api.setTimeout(value: .seconds(2))` |
 | UUID | `select(value: uuid): void;` | `api->select(id)` with a UUID value | `api.select(id)` with a `UUID` | `try api.select(value: id)` with a `UUID` |
-| List | `replace(values: list<int32>): void;` | `api->replace({1, 2})` | `api.replace(listOf(1, 2))` | `try api.replace(values: [1, 2])` |
+| List of integers | `replace(values: list<int32>): void;` | `api->replace({1, 2})` | `api.replace(listOf(1, 2))` | `try api.replace(values: [1, 2])` |
 | Set | `setTags(values: set<string>): void;` | `api->setTags(tags)` | `api.setTags(setOf("active"))` | `try api.setTags(values: tags)` with canonical string keys |
 | Map | `setCounts(values: map<int32, int64>): void;` | `api->setCounts(counts)` | `api.setCounts(mapOf(1 to 2L))` | `try api.setCounts(values: [1: 2])` |
 | Variant | `variant State { Pending; Ready: int32; }` with `setState(value: State): void;` | `api->setState(state)` with the named `Ready` case | `api.setState(State.Ready(7))` | `try api.setState(value: .ready(7))` |

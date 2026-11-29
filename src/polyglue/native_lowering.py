@@ -76,6 +76,9 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
             if span in analysis.scalar_values or (collection is not None and collection.kind == "array"):
                 continue
 
+            if collection is not None and collection.kind == "list" and declaration.body.type.arguments[0].name in _VALUE_TYPES:
+                continue
+
         if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody, EnumBody)):
             raise _unsupported("Expected a public record, interface, enum or flags declaration", declaration.span)
 
@@ -116,7 +119,9 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
 
             value = analysis.scalar_values.get(literal.span)
 
-            if (field.type.optional_payload or field.type).array_element is not None:
+            payload = field.type.optional_payload or field.type
+
+            if payload.array_element is not None or payload.list_element is not None:
                 value = analysis.collection_values[literal.span]
 
             if value is None:
@@ -138,15 +143,17 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
 
     layouts: dict[str, NativeRecord | NativeType] = {}
     arrays: dict[str, NativeType] = {}
+    lists: dict[str, NativeType] = {}
     fingerprints = {enum.type.identity: _fingerprint((enum.type.nominal, sorted((member.logical_name, member.value) for member in enum.members))).hex() for enum in enums}
 
     for identity in TopologicalSorter(graph).static_order():
         record = records[identity]
         fields = tuple(replace(field, type=_resolve_record_type(field.type, types)) for field in record.fields)
-        _collect_layouts(layouts, arrays, (field.type for field in fields))
+        _collect_layouts(layouts, arrays, lists, (field.type for field in fields))
 
         if any(field.type.owned_name for field in fields):
-            types[identity] = replace(record.type, owned_name=f"polyglue_owned_{record.type.c_name}")
+            captures_list = any(field.type.captures_list for field in fields)
+            types[identity] = replace(record.type, owned_name=f"polyglue_owned_{record.type.c_name}", captures_list=captures_list)
 
         layouts[record.type.c_name] = NativeRecord(types[identity], fields)
         signature = [(field.logical_name, _type_contract(field.type, fingerprints)) for field in fields]
@@ -164,21 +171,25 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
             for operation in interface.operations:
                 _reserve(operation.function, symbols, declaration.span)
                 candidates = (operation.result, *operation.result.result_arguments, *(arg.type for arg in operation.arguments))
-                _collect_layouts(layouts, arrays, candidates)
+                _collect_layouts(layouts, arrays, lists, candidates)
 
-    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()))
+    if lists and target not in {"c", "cpp"}:
+        raise _unsupported("Lists of text and bytes currently require the C or C++ target", source_span)
+
+    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()))
 
 
 def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], NativeType]) -> NativeType:
     payload = native_type.optional_payload
 
     if payload is not None and payload.record:
-        return replace(native_type, optional_payload=types[payload.identity])
+        resolved = types[payload.identity]
+        return replace(native_type, optional_payload=resolved, captures_list=resolved.captures_list)
 
     return types[native_type.identity] if native_type.record else native_type
 
 
-def _collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[str, NativeType], candidates: Iterable[NativeType]) -> None:
+def _collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[str, NativeType], lists: dict[str, NativeType], candidates: Iterable[NativeType]) -> None:
     for candidate in candidates:
         if candidate.optional_payload is not None:
             layouts.setdefault(candidate.c_name, candidate)
@@ -187,6 +198,9 @@ def _collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict
 
         if payload.array_element is not None:
             arrays.setdefault(payload.c_name, payload)
+
+        if payload.list_element is not None:
+            lists.setdefault(payload.c_name, payload)
 
 
 def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str]) -> NativeEnum:
@@ -286,7 +300,7 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
     c_name = f"{prefix}_result_{len(success_name)}_{success_name}_{error_name}"
     identity = ("Result", c_name)
     fingerprints[identity] = specialization
-    lowered = NativeType(identity, c_name, "", owned_name=f"polyglue_owned_{c_name}", result_arguments=arguments)
+    lowered = NativeType(identity, c_name, "", owned_name=f"polyglue_owned_{c_name}", result_arguments=arguments, captures_list=any(argument.captures_list for argument in arguments))
     return results.setdefault(c_name, lowered)
 
 
@@ -296,13 +310,20 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
             payload = _lower_type(node.arguments[0], scope, types, prefix)
             payload_name = payload.identity[0] if len(payload.identity) == 1 else payload.c_name.removeprefix(f"{prefix}_")
             c_name = f"{prefix}_optional_{payload_name}"
-            return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload)
+            return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload, captures_list=payload.captures_list)
 
         if node.name == ("array",):
             element = _lower_type(node.arguments[0], scope, types, prefix)
             name = element.identity[0]
             cpp_name = "::polyglue::BoolArray" if element.boolean else f"::std::vector<{element.cpp_name}>"
             return NativeType(("array", name), f"{prefix}_array_{name}", cpp_name, value_kind=f"PG_SCALAR_{_ARRAY_KINDS[name]}", owned_name="pg_token", array_element=element)
+
+        if node.name == ("list",) and node.arguments[0].name in _VALUE_TYPES:
+            element = _VALUE_TYPES[node.arguments[0].name]
+            name = element.identity[0]
+            kind = element.value_kind.replace("PG_VALUE_", "PG_LIST_")
+            cpp_name = f"::std::vector<{element.cpp_name}>"
+            return NativeType(("list", name), f"{prefix}_list_{name}", cpp_name, value_kind=kind, owned_name="pg_token", list_element=element, captures_list=True)
 
         if node.name == ("bool",):
             return NativeType(node.name, "uint8_t", "bool", boolean=True)

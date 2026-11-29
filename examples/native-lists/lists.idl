@@ -1,0 +1,20 @@
+module lists;
+
+private const ExampleNames: list<string> = ["first", "", "first"];
+
+record Batch {
+    label: string;
+    names: list<string> = ExampleNames;
+    blobs: optional<list<bytes>> = null;
+}
+
+record Envelope {
+    payload: optional<Batch>;
+}
+
+interface Store {
+    echo(input: Envelope): Envelope;
+    names(input: list<string>): list<string>;
+    check(input: list<bytes>): Result<list<string>, list<bytes>>;
+    async later(label: string, values: list<string>): list<string>;
+}

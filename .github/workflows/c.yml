@@ -65,3 +65,10 @@ jobs:
           cmake -S examples/native-arrays -B build/array-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-arrays" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/array-consumer --parallel
           ctest --test-dir build/array-consumer --output-on-failure
+
+      - name: Lists
+        run: |
+          uv run --locked polyglue generate --config examples/native-lists/module.yaml --target c --output build/generated-lists
+          cmake -S examples/native-lists -B build/list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-lists" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/list-consumer --parallel
+          ctest --test-dir build/list-consumer --output-on-failure

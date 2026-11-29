@@ -1,4 +1,5 @@
-#include <polyglue/list.h>
+#include <polyglue/list-capture.h>
+#include <polyglue/value-capture.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -186,4 +187,46 @@ extern "C" pg_status PG_CALL pg_list_get(const pg_list_access* access, std::uint
     const auto table_size = (access->count + 1) * word;
     *item = {start == end ? nullptr : packed.data + table_size + start, end - start};
     return PG_OK;
+}
+
+extern "C" pg_status PG_CALL pg_list_measure(pg_list_kind kind, pg_list_view view, std::uint64_t* total) {
+    const auto element = element_kind(kind);
+
+    if (element == 0) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    std::uint64_t size = 0;
+    const auto status = measure(view, element, nullptr, size);
+
+    if (status != PG_OK || view.count == 0) {
+        return status;
+    }
+
+    const auto bytes = size - (view.count + 1) * word;
+    const auto reserve = view.count * sizeof(pg_bytes_view) + alignof(pg_bytes_view) - 1 + bytes;
+
+    if (*total > PG_DEFAULT_MAX_CONVERSION_BYTES || reserve > PG_DEFAULT_MAX_CONVERSION_BYTES - *total) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    *total += reserve;
+    return PG_OK;
+}
+
+extern "C" pg_list_view PG_CALL pg_list_capture(pg_list_view view, std::uint8_t** cursor) {
+    if (view.count == 0) {
+        return {};
+    }
+
+    constexpr auto alignment = alignof(pg_bytes_view);
+    const auto remainder = reinterpret_cast<std::uintptr_t>(*cursor) % alignment;
+    auto* const elements = reinterpret_cast<pg_bytes_view*>(*cursor + (alignment - remainder) % alignment);
+    *cursor = reinterpret_cast<std::uint8_t*>(elements + view.count);
+
+    for (std::uint64_t index = 0; index < view.count; ++index) {
+        elements[index] = pg_value_capture(view.elements[index], cursor);
+    }
+
+    return {elements, view.count};
 }

@@ -1,0 +1,3 @@
+module:
+  name: lists
+sources: [lists.idl]

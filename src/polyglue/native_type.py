@@ -14,7 +14,9 @@ class NativeType:
     result_arguments: tuple[NativeType, ...] = ()
     optional_payload: NativeType | None = None
     array_element: NativeType | None = None
+    list_element: NativeType | None = None
+    captures_list: bool = False
 
     @property
     def record(self) -> bool:
-        return len(self.identity) > 1 and not (self.nominal or self.result_arguments or self.optional_payload or self.array_element)
+        return len(self.identity) > 1 and not (self.nominal or self.result_arguments or self.optional_payload or self.array_element or self.list_element)
