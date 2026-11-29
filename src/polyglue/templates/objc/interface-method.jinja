@@ -1,26 +1,26 @@
-{% from "objc/nominal-cast.jinja" import nominal_cast %}
+{% from "objc/value-conversions.jinja" import to_objc %}
 {% macro method(operation, profile) -%}
-- ({% if operation.result.record %}nullable {{ profile.type(operation.result) }}{% else %}BOOL{% endif %})
+- ({% if profile.is_object(operation.result) %}nullable {{ profile.type(operation.result) }}{% else %}BOOL{% endif %})
 {%- for arg in operation.arguments -%}
 {{ operation.cpp_name if loop.first else " " ~ arg.cpp_name }}:({{ profile.type(arg.type) }})arg{{ loop.index }}
 {%- endfor -%}
-{%- if not operation.result.record and operation.result.c_name != "void" -%}
+{%- if not profile.is_object(operation.result) and operation.result.c_name != "void" -%}
 {{ " result" if operation.arguments else operation.cpp_name ~ "WithResult" }}:({{ profile.type(operation.result) }} *)result
 {%- endif -%}
-{{ " error" if operation.arguments or (not operation.result.record and operation.result.c_name != "void") else operation.cpp_name ~ "WithError" }}:(NSError * _Nullable * _Nullable)error
+{{ " error" if operation.arguments or (not profile.is_object(operation.result) and operation.result.c_name != "void") else operation.cpp_name ~ "WithError" }}:(NSError * _Nullable * _Nullable)error
 {%- endmacro %}
 
-{% macro swift_name(operation) -%}
-{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ "_:" if loop.first else arg.cpp_name ~ ":" }}{% endfor %}{% if not operation.result.record and operation.result.c_name != "void" %}result:{% endif %})
+{% macro swift_name(operation, profile) -%}
+{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ "_:" if loop.first else arg.cpp_name ~ ":" }}{% endfor %}{% if not profile.is_object(operation.result) and operation.result.c_name != "void" %}result:{% endif %})
 {%- endmacro %}
 
 {% macro send(operation, profile) -%}
 [provider
 {%- for arg in operation.arguments %}
- {{ operation.cpp_name if loop.first else arg.cpp_name }}:{% if arg.type.record %}pg_to_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% elif arg.type.boolean %}(arg{{ loop.index }} != 0){% else %}{{ nominal_cast(arg.type, "arg" ~ loop.index, profile.type(arg.type)) }}{% endif %}
+ {{ operation.cpp_name if loop.first else arg.cpp_name }}:{{ to_objc(arg.type, "arg" ~ loop.index, profile) }}
 {%- endfor %}
-{%- if not operation.result.record and operation.result.c_name != "void" %}
+{%- if not profile.is_object(operation.result) and operation.result.c_name != "void" %}
  {{ "result" if operation.arguments else operation.cpp_name ~ "WithResult" }}:&value
 {%- endif %}
- {{ "error" if operation.arguments or (not operation.result.record and operation.result.c_name != "void") else operation.cpp_name ~ "WithError" }}:&error]
+ {{ "error" if operation.arguments or (not profile.is_object(operation.result) and operation.result.c_name != "void") else operation.cpp_name ~ "WithError" }}:&error]
 {%- endmacro %}

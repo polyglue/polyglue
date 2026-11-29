@@ -51,12 +51,15 @@ class ObjcProfile:
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C operation conflicts with an ARC method family: {operation.cpp_name}", span)
 
     def validate_type(self, name: str, span: SourceSpan) -> None:
-        if name in _IMPORT_TYPES or f"{self.prefix}{name}" == "PGObjcProvider":
-            raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C type conflicts with a Swift importer name: {name}", span)
+        if name in _IMPORT_TYPES or f"{self.prefix}{name}" in {"NSData", "NSObject", "NSString", "PGObjcProvider"}:
+            raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C type conflicts with a Swift importer name or Foundation declaration: {name}", span)
 
     def type(self, native_type: NativeType) -> str:
         if native_type.boolean:
             return "BOOL"
+
+        if native_type.value_kind:
+            return "NSString *" if native_type.value_kind == "PG_VALUE_UTF8" else "NSData *"
 
         if native_type.record:
             return f"{self.prefix}{native_type.cpp_name} *"
@@ -65,6 +68,10 @@ class ObjcProfile:
             return f"{self.prefix}{native_type.cpp_name}"
 
         return native_type.c_name
+
+    @staticmethod
+    def is_object(native_type: NativeType) -> bool:
+        return native_type.record or bool(native_type.value_kind)
 
     @staticmethod
     def stem(c_name: str) -> str:

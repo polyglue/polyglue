@@ -15,7 +15,7 @@ NS_SWIFT_NAME({{ record.type.cpp_name }})
 __attribute__((objc_subclassing_restricted))
 @interface {{ profile.prefix }}{{ record.type.cpp_name }} : NSObject
 {% for field in record.fields %}
-@property (nonatomic, readonly{% if field.type.record %}, strong{% endif %}) {{ profile.type(field.type) }}{% if not field.type.record %} {% endif %}{{ field.cpp_name }};
+@property (nonatomic, readonly{% if field.type.value_kind %}, copy{% elif field.type.record %}, strong{% endif %}) {{ profile.type(field.type) }}{% if not profile.is_object(field.type) %} {% endif %}{{ field.cpp_name }};
 {% endfor %}
 + (instancetype)new NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;

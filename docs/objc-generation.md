@@ -1,6 +1,6 @@
 # Generate Objective-C bindings
 
-The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous boolean, integer, floating-point, enum, flags and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md).
+The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous boolean, integer, floating-point, enum, flags, text, bytes and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md).
 
 Set `targets.objc.module` for the Clang module name and `targets.objc.prefix` for the Objective-C public symbol prefix. The defaults derive independently from the IDL name. For `calculator` they are `Calculator` and `PGCalculator`. An explicit empty prefix emits unprefixed names. The [calculator manifest](../examples/native/module.yaml) specifies `AppCalculator` and `Calc`. Objective-C imports `AppCalculator` and uses `CalcOperands`. Swift imports the same `AppCalculator` module and uses `Operands`.
 
@@ -28,3 +28,9 @@ In your native project, enable Objective-C and Objective-C++, include the genera
 Binding requires an explicit native context. The returned `PGObjcProvider` owns a ticket and can explicitly close it. Connecting returns an ARC-managed proxy with a separate ticket. A ticket obtained with `retainNativeOwner:error:` requires one explicit native release. Providers must permit invocation and final release on the admitted native thread. Generated callbacks open a local autorelease pool and translate provider failures to PolyGlue status codes. The Objective-C proxy exposes those statuses as NSError.
 
 This initial profile supports standalone Objective-C generation and its Swift importer surface. A combined product with the separate [native Swift backend](swift-generation.md), async and stream operations, and physical-device coverage remain open.
+
+## Text and bytes
+
+Use `NSString *` for `string` and `NSData *` for `bytes`. Swift imports them as `String` and `Data`. Text preserves the exact Unicode scalar sequence, including leading U+FEFF, decomposed characters and embedded NUL. Malformed UTF-16 in an argument reports `PG_INVALID_ARGUMENT`. Invalid text returned by a provider reports `PG_INVALID_DESCRIPTOR`.
+
+Generated records snapshot mutable Foundation inputs. A payload copied from `NSData` also stays independent of the caller's original buffer. [Shared IDL](../examples/native-values/messages.idl) · [Objective-C and Swift examples](../examples/apple/objc/values) · [CI build commands](../.github/workflows/objective-c.yml)

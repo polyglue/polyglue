@@ -2,8 +2,14 @@
 
 #import "polyglue-objc.h"
 #include "../polyglue-native.h"
+{% if plan.has_owned_values %}
+#include <polyglue/objc-values-private.h>
+{% endif %}
 
 {% for record in plan.records %}
 {{ profile.type(record.type) }} pg_to_objc_{{ record.type.c_name }}({{ record.type.c_name }} value);
-{{ record.type.c_name }} pg_from_objc_{{ record.type.c_name }}({{ profile.type(record.type) }}value);
+{% if record.type.owned_name %}
+{{ profile.type(record.type) }} pg_to_objc_{{ record.type.c_name }}({{ record.type.owned_name }} value);
+{% endif %}
+{{ record.type.c_name }} pg_from_objc_{{ record.type.c_name }}({{ profile.type(record.type) }}value{% if record.type.owned_name %}, polyglue::ObjcValues& capture{% endif %});
 {% endfor %}

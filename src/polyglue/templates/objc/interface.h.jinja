@@ -23,7 +23,7 @@ NS_ASSUME_NONNULL_BEGIN
 NS_SWIFT_NAME({{ interface.cpp_name }})
 @protocol {{ profile.prefix }}{{ interface.cpp_name }} <NSObject>
 {% for operation in interface.operations %}
-{{ method(operation, profile) }} NS_SWIFT_NAME({{ swift_name(operation) }});
+{{ method(operation, profile) }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
 {% endfor %}
 @end
 

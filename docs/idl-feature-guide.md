@@ -111,6 +111,8 @@ The JavaScript and TypeScript bindings for WebAssembly use `Mode.Current` and `A
 
 The C, C++, Kotlin and Swift bindings accept these values in synchronous arguments, results and nested records. [C and C++ bindings](native-generation.md#text-and-bytes) · [Kotlin bindings](kotlin-generation.md#text-and-bytes) · [Swift bindings](swift-generation.md#text-and-bytes)
 
+Objective-C uses `NSString *` and `NSData *` for the same calls. [Objective-C bindings](objc-generation.md#text-and-bytes)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.

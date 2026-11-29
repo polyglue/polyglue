@@ -1,25 +1,33 @@
 {% from "objc/nominal-cast.jinja" import nominal_cast %}
 {% from "objc/interface-method.jinja" import method, send %}
+{% from "objc/value-conversions.jinja" import from_objc, to_objc %}
 #import "records-private.h"
 #import <polyglue/objc-provider-private.h>
+
+#include <memory>
 
 {% set name = profile.prefix ~ interface.cpp_name %}
 {% set proxy = "PG_Private_" ~ interface.c_name %}
 {% for operation in interface.operations %}
-static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) noexcept {
+static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void *result_cookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) noexcept {
     @autoreleasepool {
         try {
             @try {
                 id<{{ name }}> provider = (__bridge id<{{ name }}>)cookie;
                 NSError *error = nil;
-{% if operation.result.record %}
+{% if profile.is_object(operation.result) %}
                 {{ profile.type(operation.result) }}value = {{ send(operation, profile) }};
 
                 if (value == nil) {
                     return PGObjcProviderFailure(error);
                 }
 
-                *result = pg_from_objc_{{ operation.result.c_name }}(value);
+{% if operation.result.owned_name %}
+                polyglue::ObjcValues capture(PG_INVALID_DESCRIPTOR);
+                return submit(result_cookie, {{ from_objc(operation.result, "value") }});
+{% else %}
+                *result = {{ from_objc(operation.result, "value") }};
+{% endif %}
 {% else %}
 {% if operation.result.c_name != "void" %}
                 {{ profile.type(operation.result) }} value{};
@@ -34,10 +42,18 @@ static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg
 {% endif %}
 {% endif %}
 
+{% if not operation.result.owned_name %}
                 return PG_OK;
+{% endif %}
             } @catch (id) {
                 return PG_PROVIDER_FAILED;
             }
+{% if operation.result.owned_name or operation.arguments | selectattr("type.owned_name") | list %}
+        } catch (const polyglue::RuntimeError& error) {
+            return error.status();
+        } catch (const std::bad_alloc&) {
+            return PG_RESOURCE_EXHAUSTED;
+{% endif %}
         } catch (...) {
             return PG_PROVIDER_FAILED;
         }
@@ -69,41 +85,76 @@ static const {{ interface.c_name }}_table {{ interface.c_name }}_objc_table = {
     return self;
 }
 
-{% for operation in interface.operations %}
-{{ method(operation, profile) }} {
-{% if operation.arguments | selectattr("type.record") | list or (not operation.result.record and operation.result.c_name != "void") %}
-    if ({% for arg in operation.arguments %}{% if arg.type.record %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}{{ "result == nullptr" if not operation.result.record and operation.result.c_name != "void" else "false" }}) {
-        PGObjcCheck(PG_INVALID_ARGUMENT, error);
-        return {{ "nil" if operation.result.record else "NO" }};
-    }
+{% macro invoke(operation, profile, captured_args) %}
+{% set object_result = profile.is_object(operation.result) %}
+{% set failure = "nil" if object_result else "NO" %}
+{% set object_arguments = operation.arguments | map(attribute="type") | selectattr("record") | list %}
+{% if object_arguments or captured_args or (not object_result and operation.result.c_name != "void") %}
+if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}{{ "result == nullptr" if not object_result and operation.result.c_name != "void" else "false" }}) {
+    PGObjcCheck(PG_INVALID_ARGUMENT, error);
+    return {{ failure }};
+}
 
 {% endif %}
-    pg_token owner{};
-    const auto status = [_owner readOwner:&owner];
+pg_token owner{};
+const auto status = [_owner readOwner:&owner];
 
-    if (!PGObjcCheck(status, error)) {
-        return {{ "nil" if operation.result.record else "NO" }};
-    }
-{% if operation.result.record %}
+if (!PGObjcCheck(status, error)) {
+    return {{ failure }};
+}
+{% if object_result %}
 
-    {{ operation.result.c_name }} result{};
+{{ operation.result.owned_name or operation.result.c_name }} result{};
 {% elif operation.result.boolean or operation.result.nominal %}
 
-    {{ operation.result.c_name }} nativeResult{};
+{{ operation.result.c_name }} nativeResult{};
 {% endif %}
-    const auto invoked = {{ operation.function }}(owner{% for arg in operation.arguments %}, {% if arg.type.record %}pg_from_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% elif arg.type.boolean %}(arg{{ loop.index }} ? 1 : 0){% else %}{{ nominal_cast(arg.type, "arg" ~ loop.index, arg.type.c_name) }}{% endif %}{% endfor %}{% if operation.result.record %}, &result{% elif operation.result.boolean or operation.result.nominal %}, &nativeResult{% elif operation.result.c_name != "void" %}, result{% endif %});
-{% if operation.result.record %}
-    return PGObjcCheck(invoked, error) ? pg_to_objc_{{ operation.result.c_name }}(result) : nil;
+{% if captured_args %}
+polyglue::ObjcValues capture(PG_INVALID_ARGUMENT);
+{% endif %}
+const auto invoked = {{ operation.function }}(owner{% for arg in operation.arguments %}, {{ from_objc(arg.type, "arg" ~ loop.index) }}{% endfor %}{% if object_result %}, &result{% elif operation.result.boolean or operation.result.nominal %}, &nativeResult{% elif operation.result.c_name != "void" %}, result{% endif %});
+{% if operation.result.owned_name %}
+{% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+
+if (!PGObjcCheck(invoked, error)) {
+    return nil;
+}
+
+const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&result, {{ release }});
+return {{ to_objc(operation.result, "result", profile) }};
+{% elif object_result %}
+return PGObjcCheck(invoked, error) ? {{ to_objc(operation.result, "result", profile) }} : nil;
 {% elif operation.result.boolean or operation.result.nominal %}
 
-    if (!PGObjcCheck(invoked, error)) {
-        return NO;
-    }
+if (!PGObjcCheck(invoked, error)) {
+    return NO;
+}
 
-    *result = {% if operation.result.boolean %}nativeResult != 0{% else %}{{ nominal_cast(operation.result, "nativeResult", profile.type(operation.result)) }}{% endif %};
-    return YES;
+*result = {% if operation.result.boolean %}nativeResult != 0{% else %}{{ nominal_cast(operation.result, "nativeResult", profile.type(operation.result)) }}{% endif %};
+return YES;
 {% else %}
-    return PGObjcCheck(invoked, error);
+return PGObjcCheck(invoked, error);
+{% endif %}
+{% endmacro %}
+{% for operation in interface.operations %}
+{% set captured_args = operation.arguments | selectattr("type.owned_name") | list %}
+{{ method(operation, profile) }} {
+{% if captured_args or operation.result.owned_name %}
+    try {
+        @try {
+{{ invoke(operation, profile, captured_args) | trim | indent(12, first=true) }}
+        } @catch (id) {
+            PGObjcCheck(PG_PROVIDER_FAILED, error);
+        }
+    } catch (const polyglue::RuntimeError& failure) {
+        PGObjcCheck(failure.status(), error);
+    } catch (const std::bad_alloc&) {
+        PGObjcCheck(PG_RESOURCE_EXHAUSTED, error);
+    }
+
+    return {{ "nil" if profile.is_object(operation.result) else "NO" }};
+{% else %}
+{{ invoke(operation, profile, captured_args) | trim | indent(4, first=true) }}
 {% endif %}
 }
 

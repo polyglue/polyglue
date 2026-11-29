@@ -105,3 +105,35 @@ def test_objc_rejects_generated_name_conflicts_before_publishing(tmp_path, modul
 
     assert raised.value.code == "OBJC_NAME_COLLISION"
     assert not output.exists()
+
+
+def test_objc_values_use_foundation_types_and_own_their_results(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [service.idl]\n", encoding="utf-8")
+    source = "module demo; record Packet { payload: bytes; text: string; } interface Reader { read(input: Packet): Packet; label(input: string): string; }"
+    (tmp_path / "service.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    bundle = tmp_path / "objc"
+    native = tmp_path / "c"
+    compiler.generate("objc", bundle)
+    compiler.generate("c", native)
+
+    assert (bundle / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    model = (bundle / "objc/pg-demo-value-packet.h").read_text(encoding="utf-8")
+    implementation = (bundle / "objc/pg-demo-interface-reader.mm").read_text(encoding="utf-8")
+    interface = (bundle / "objc/pg-demo-interface-reader.h").read_text(encoding="utf-8")
+    assert "@property (nonatomic, readonly, copy) NSData *payload;" in model
+    assert "@property (nonatomic, readonly, copy) NSString *text;" in model
+    assert "(nullable NSString *)label:(NSString *)arg1 error:" in interface
+    assert "capture.capture(arg1)" in implementation
+    assert "polyglue_owned_pg_demo_value_packet_clear" in implementation
+    assert "pg_value_clear" in implementation
+
+
+def test_objc_rejects_a_prefix_that_shadows_a_foundation_value_type(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [values.idl]\ntargets: {objc: {prefix: NS}}\n", encoding="utf-8")
+    (tmp_path / "values.idl").write_text("module demo; record Data { payload: bytes; }", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="Objective-C type conflicts"):
+        Compiler.from_file(config).validate("objc")
