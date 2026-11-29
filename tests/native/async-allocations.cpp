@@ -55,12 +55,12 @@ void test_rejected_capture_and_start() {
     pg_token prepared{};
 
     allocations_before_failure = 0;
-    const auto captured = pg_async_prepare(context, provider, contract, sizeof(table), enter, &arguments, &prepared);
+    const auto captured = pg_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared);
     allocations_before_failure = -1;
     CHECK(captured == PG_RESOURCE_EXHAUSTED && arguments.data == &fixture && prepared.ticket == 0);
     CHECK(fixture.destroys == 0);
 
-    CHECK(pg_async_prepare(context, provider, contract, sizeof(table), enter, &arguments, &prepared) == PG_OK);
+    CHECK(pg_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared) == PG_OK);
     CHECK(pg_provider_release(provider) == PG_OK);
     pg_token operation{};
 
@@ -83,15 +83,15 @@ void test_no_allocations_after_admission() {
     pg_async_payload arguments{&fixture, destroy};
     pg_token prepared{};
     pg_token operation{};
-    CHECK(pg_async_prepare(context, provider, contract, sizeof(table), enter, &arguments, &prepared) == PG_OK);
+    CHECK(pg_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared) == PG_OK);
     CHECK(pg_async_start(prepared, &operation) == PG_OK);
     CHECK(pg_provider_release(provider) == PG_OK);
     pg_async_payload result{&fixture, destroy};
     pg_async_delivery delivery{};
 
     allocations_before_failure = 0;
-    CHECK(pg_async_complete(fixture.invocation.completion, PG_OK, &result) == PG_OK);
-    CHECK(pg_async_delivery_claim(operation, &delivery) == PG_OK);
+    CHECK(pg_async_complete(fixture.invocation.completion, contract, PG_OK, &result) == PG_OK);
+    CHECK(pg_async_delivery_claim(operation, contract, &delivery) == PG_OK);
     CHECK(pg_async_cancel(operation) == PG_OK);
     CHECK(pg_async_delivery_release(delivery.owner) == PG_OK);
     CHECK(pg_async_execution_end(fixture.invocation.execution) == PG_OK);

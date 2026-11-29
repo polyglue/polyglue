@@ -62,6 +62,26 @@ def test_native_bindings_emit_same_c_abi_for_both_targets_and_are_reproducible(t
     assert snapshot(right) == snapshot(other)
 
 
+def test_c_async_operation_identity_and_target_selection(tmp_path):
+    source = "module demo; record Value { count: int32; } interface Store { async load(input: Value): Value; async reset(): void; loadComplete(): int32; }"
+    compiler = Compiler.from_file(project(tmp_path, source))
+    plan = compiler.validate("c")
+    load, reset, load_complete = plan.interfaces[0].operations
+    assert len({load.async_contract, reset.async_contract, load_complete.async_contract}) == 3
+    assert load_complete.async_contract is None
+    output = tmp_path / "generated"
+    compiler.generate("c", output)
+    header = (output / "polyglue-native.h").read_text(encoding="utf-8")
+    assert "pg_demo_async_store_load_take(pg_token operation, pg_demo_value_value *result)" in header
+    assert "pg_demo_async_store_reset_complete(pg_token completion)" in header
+    assert "pg_demo_call_store_load_complete(pg_token owner, int32_t *result)" in header
+    assert "pg_demo_async_store_reset_destroy" not in header
+
+    for target in ("cpp", "dart", "kotlin", "objc", "swift", "wasm"):
+        with pytest.raises(SemanticError, match="Async operations"):
+            compiler.validate(target)
+
+
 def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, capsys):
     config = project(tmp_path)
     destination = tmp_path / "generated"
@@ -86,7 +106,7 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
         ("@other record Value { id: int32; }", "NATIVE_UNSUPPORTED"),
         ("record Value { text: string; }", "NATIVE_UNSUPPORTED"),
         ("interface Service { load(): Service; }", "NATIVE_UNSUPPORTED"),
-        ("interface Service { async load(): int32; }", "NATIVE_UNSUPPORTED"),
+        ("interface Service { static load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
         ("interface Parent { id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
         ("record Value { new: int32; }", "NATIVE_NAME"),
         ("record Value { _2: int32; }", "NATIVE_NAME"),

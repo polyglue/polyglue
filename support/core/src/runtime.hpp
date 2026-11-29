@@ -28,16 +28,16 @@ class Runtime {
     pg_status enter(pg_token owner, pg_contract_id contract, std::uint32_t table_size, pg_provider_call& call);
     pg_status retire(pg_token ticket, TicketKind kind);
 
-    pg_status prepare(pg_token control, pg_token provider, pg_contract_id contract, std::uint32_t table_size, pg_async_entry entry, pg_async_payload& arguments, pg_token& prepared);
+    pg_status prepare(pg_token control, pg_token provider, pg_contract_id contract, std::uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload& arguments, pg_token& prepared);
     pg_status start(pg_token prepared, pg_token& operation);
     pg_status async_release(pg_token token, TicketKind kind);
     pg_status cancel(pg_token operation);
     pg_status observe(pg_token operation, pg_status& terminal);
-    pg_status complete(pg_token completion, pg_status status, pg_async_payload& payload);
+    pg_status complete(pg_token completion, pg_contract_id operation_contract, pg_status status, pg_async_payload& payload);
     pg_status retain_completion(pg_token completion, pg_token& retained);
     pg_status execution_cancelled(pg_token execution, std::uint8_t& cancelled);
     pg_status execution_end(pg_token execution);
-    pg_status claim_delivery(pg_token operation, pg_async_delivery& delivery);
+    pg_status claim_delivery(pg_token operation, pg_contract_id operation_contract, pg_async_delivery& delivery);
     pg_status commit_delivery(pg_token delivery, pg_status materialized);
 
    private:

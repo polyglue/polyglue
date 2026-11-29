@@ -2,6 +2,10 @@
 #define {{ plan.guard }}_H
 
 #include <polyglue/abi.h>
+{% if plan.has_async %}
+#include <polyglue/async.h>
+#include <stdlib.h>
+{% endif %}
 #include <stddef.h>
 #include <stdint.h>
 
@@ -26,7 +30,11 @@ typedef struct {{ record.type.c_name }} {
 typedef struct {{ interface.c_name }}_table {
     pg_abi_header header;
 {% for operation in interface.operations %}
+{% if operation.async_contract %}
+    pg_status (PG_CALL *{{ operation.c_name }})(void *cookie, pg_token completion, pg_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %});
+{% else %}
     pg_status (PG_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %});
+{% endif %}
 {% endfor %}
 } {{ interface.c_name }}_table;
 
@@ -44,6 +52,9 @@ static inline pg_status {{ interface.c_name }}_bind(pg_token context, const {{ i
 }
 {% for operation in interface.operations %}
 
+{% if operation.async_contract %}
+{% include "native/async-operation.h.jinja" %}
+{% else %}
 static inline pg_status {{ operation.function }}(pg_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) {
 {% if operation.result.c_name != "void" %}
     if (!result || (uintptr_t)result % {{ plan.guard }}_ALIGNOF({{ operation.result.c_name }}) != 0) {
@@ -84,6 +95,7 @@ static inline pg_status {{ operation.function }}(pg_token owner{% for arg in ope
 
     return leave_status;
 }
+{% endif %}
 {% endfor %}
 
 {% endfor %}

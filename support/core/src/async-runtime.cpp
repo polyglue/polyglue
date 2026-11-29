@@ -1,4 +1,5 @@
 #include <array>
+#include <cstring>
 #include <utility>
 
 #include "async-status.hpp"
@@ -6,7 +7,7 @@
 
 namespace polyglue {
 
-pg_status Runtime::prepare(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size, pg_async_entry entry, pg_async_payload& arguments, pg_token& prepared) {
+pg_status Runtime::prepare(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload& arguments, pg_token& prepared) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<Provider> provider;
     const std::lock_guard lock(mutex_);
@@ -43,7 +44,7 @@ pg_status Runtime::prepare(pg_token control, pg_token owner, pg_contract_id cont
         return PG_RESOURCE_EXHAUSTED;
     }
 
-    state = std::make_shared<AsyncOperation>(context);
+    state = std::make_shared<AsyncOperation>(context, operation_contract);
     state->work = std::make_shared<AsyncWork>(provider, entry);
     async_tickets_.emplace(token.ticket, AsyncTicket{token.context, state});
     state->work->arguments.accept(arguments);
@@ -126,7 +127,7 @@ pg_status Runtime::start(pg_token prepared, pg_token& operation) {
     if (launched != PG_OK) {
         pg_async_payload empty{};
         const auto failure = valid_async_outcome(launched) ? launched : PG_PROVIDER_FAILED;
-        complete(invocation.completion, failure, empty);
+        complete(invocation.completion, state->contract, failure, empty);
         execution_end(invocation.execution);
         async_release(invocation.execution, TicketKind::execution);
         async_release(invocation.completion, TicketKind::completion);
@@ -254,7 +255,7 @@ pg_status Runtime::observe(pg_token operation, pg_status& terminal) {
     return PG_OK;
 }
 
-pg_status Runtime::complete(pg_token completion, pg_status status, pg_async_payload& payload) {
+pg_status Runtime::complete(pg_token completion, pg_contract_id operation_contract, pg_status status, pg_async_payload& payload) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload incoming;
     const std::lock_guard lock(mutex_);
@@ -262,6 +263,10 @@ pg_status Runtime::complete(pg_token completion, pg_status status, pg_async_payl
 
     if (found != PG_OK) {
         return found;
+    }
+
+    if (std::memcmp(operation_contract.digest, state->contract.digest, sizeof(operation_contract.digest)) != 0) {
+        return PG_INCOMPATIBLE_CONTRACT;
     }
 
     incoming.accept(payload);
@@ -336,13 +341,17 @@ pg_status Runtime::execution_end(pg_token execution) {
     return PG_OK;
 }
 
-pg_status Runtime::claim_delivery(pg_token operation, pg_async_delivery& delivery) {
+pg_status Runtime::claim_delivery(pg_token operation, pg_contract_id operation_contract, pg_async_delivery& delivery) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<AsyncOperation> state;
     const auto found = find_async(operation, TicketKind::operation, state);
 
     if (found != PG_OK) {
         return found;
+    }
+
+    if (std::memcmp(operation_contract.digest, state->contract.digest, sizeof(operation_contract.digest)) != 0) {
+        return PG_INCOMPATIBLE_CONTRACT;
     }
 
     if (state->terminal || state->claimed) {

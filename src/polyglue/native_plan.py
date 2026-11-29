@@ -11,3 +11,7 @@ class NativePlan:
     guard: str
     records: tuple[NativeRecord, ...]
     interfaces: tuple[NativeInterface, ...]
+
+    @property
+    def has_async(self) -> bool:
+        return any(operation.async_contract is not None for interface in self.interfaces for operation in interface.operations)

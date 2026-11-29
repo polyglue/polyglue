@@ -47,14 +47,14 @@ static pg_status PG_CALL inline_entry(const pg_async_invocation* invocation) {
     CHECK(pg_async_observe(fixture->operation, &observed) == PG_NOT_READY && observed == 0);
 
     pg_async_payload payload = {fixture, destroy_result};
-    CHECK(pg_async_complete(fixture->operation, PG_OK, &payload) == PG_WRONG_HANDLE_KIND);
+    CHECK(pg_async_complete(fixture->operation, contract, PG_OK, &payload) == PG_WRONG_HANDLE_KIND);
     CHECK(payload.data == fixture && fixture->payload_destroys == 0);
 
     pg_async_payload invalid = {fixture, NULL};
-    CHECK(pg_async_complete(invocation->completion, PG_OK, &invalid) == PG_INVALID_DESCRIPTOR);
+    CHECK(pg_async_complete(invocation->completion, contract, PG_OK, &invalid) == PG_INVALID_DESCRIPTOR);
     CHECK(invalid.data == fixture);
 
-    CHECK(pg_async_complete(invocation->completion, PG_OK, &payload) == PG_OK);
+    CHECK(pg_async_complete(invocation->completion, contract, PG_OK, &payload) == PG_OK);
     CHECK(payload.data == NULL && payload.destroy == NULL);
     CHECK(pg_async_observe(fixture->operation, &observed) == PG_NOT_READY);
 
@@ -65,14 +65,14 @@ static pg_status PG_CALL inline_entry(const pg_async_invocation* invocation) {
     CHECK(pg_async_completion_release(invocation->completion) == PG_STALE_HANDLE);
 
     pg_async_payload duplicate = {fixture, destroy_result};
-    CHECK(pg_async_complete(retained, PG_OK, &duplicate) == PG_INVALID_STATE);
+    CHECK(pg_async_complete(retained, contract, PG_OK, &duplicate) == PG_INVALID_STATE);
     CHECK(duplicate.data == NULL && fixture->payload_destroys == 1);
     CHECK(pg_async_completion_release(retained) == PG_OK);
 
     pg_async_delivery delivery = {0};
-    CHECK(pg_async_delivery_claim(fixture->operation, &delivery) == PG_OK);
+    CHECK(pg_async_delivery_claim(fixture->operation, contract, &delivery) == PG_OK);
     CHECK(delivery.status == PG_OK && delivery.data == fixture);
-    CHECK(pg_async_delivery_claim(fixture->operation, &delivery) == PG_INVALID_ARGUMENT);
+    CHECK(pg_async_delivery_claim(fixture->operation, contract, &delivery) == PG_INVALID_ARGUMENT);
     CHECK(pg_async_delivery_commit(delivery.owner, PG_OK) == PG_OK);
     CHECK(pg_async_delivery_commit(delivery.owner, PG_OK) == PG_INVALID_STATE);
     CHECK(pg_async_cancel(fixture->operation) == PG_OK);
@@ -118,9 +118,9 @@ static void check_inline(void) {
     pg_token prepared = {0};
 
     const pg_contract_id other = {{12}};
-    CHECK(pg_async_prepare(context, provider, other, sizeof(table), inline_entry, &args, &prepared) == PG_INCOMPATIBLE_CONTRACT);
+    CHECK(pg_async_prepare(context, provider, other, sizeof(table), contract, inline_entry, &args, &prepared) == PG_INCOMPATIBLE_CONTRACT);
     CHECK(args.data == &fixture && prepared.ticket == 0);
-    CHECK(pg_async_prepare(context, provider, contract, sizeof(table), inline_entry, &args, &prepared) == PG_OK);
+    CHECK(pg_async_prepare(context, provider, contract, sizeof(table), contract, inline_entry, &args, &prepared) == PG_OK);
     CHECK(args.data == NULL && args.destroy == NULL);
     CHECK(pg_provider_release(provider) == PG_OK);
     CHECK(fixture.provider_destroys == 0 && fixture.argument_destroys == 0);
@@ -148,12 +148,12 @@ static void check_failures(void) {
         pg_async_payload args = {&fixture, destroy_arguments};
         pg_token prepared = {0};
         pg_token owner = {0};
-        CHECK(pg_async_prepare(context, provider, contract, sizeof(table), entries[index], &args, &prepared) == PG_OK);
+        CHECK(pg_async_prepare(context, provider, contract, sizeof(table), contract, entries[index], &args, &prepared) == PG_OK);
         CHECK(pg_async_start(prepared, &owner) == PG_OK);
         CHECK(pg_async_prepared_release(prepared) == PG_OK);
 
         pg_async_delivery delivery = {0};
-        CHECK(pg_async_delivery_claim(owner, &delivery) == PG_OK && delivery.status == outcomes[index] && delivery.data == NULL);
+        CHECK(pg_async_delivery_claim(owner, contract, &delivery) == PG_OK && delivery.status == outcomes[index] && delivery.data == NULL);
         CHECK(pg_async_delivery_commit(delivery.owner, PG_OK) == PG_OK);
         CHECK(pg_async_delivery_release(delivery.owner) == PG_OK);
         pg_status actual = 0;
@@ -163,7 +163,7 @@ static void check_failures(void) {
 
     pg_async_payload args = {&fixture, destroy_arguments};
     pg_token unstarted = {0};
-    CHECK(pg_async_prepare(context, provider, contract, sizeof(table), reject_entry, &args, &unstarted) == PG_OK);
+    CHECK(pg_async_prepare(context, provider, contract, sizeof(table), contract, reject_entry, &args, &unstarted) == PG_OK);
     CHECK(pg_provider_release(provider) == PG_OK);
     CHECK(pg_context_close(context) == PG_DRAIN_PENDING);
     CHECK(fixture.argument_destroys == 3 && fixture.provider_destroys == 1 && fixture.entries == 2);

@@ -12,7 +12,7 @@ namespace polyglue {
 
 class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
    public:
-    explicit AsyncOperation(std::shared_ptr<Context> context) noexcept;
+    AsyncOperation(std::shared_ptr<Context> context, pg_contract_id contract) noexcept;
     ~AsyncOperation();
 
     AsyncOperation(const AsyncOperation&) = delete;
@@ -23,6 +23,7 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     void settle(pg_status status) noexcept;
 
     const std::shared_ptr<Context> context;
+    const pg_contract_id contract;
     std::shared_ptr<AsyncWork> work;
     AsyncPayload payload;
     AsyncPhase phase = AsyncPhase::prepared;

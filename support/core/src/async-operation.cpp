@@ -4,7 +4,7 @@
 
 namespace polyglue {
 
-AsyncOperation::AsyncOperation(std::shared_ptr<Context> context) noexcept : context(std::move(context)) {
+AsyncOperation::AsyncOperation(std::shared_ptr<Context> context, pg_contract_id contract) noexcept : context(std::move(context)), contract(contract) {
     this->context->live_operations.fetch_add(1, std::memory_order_relaxed);
 }
 

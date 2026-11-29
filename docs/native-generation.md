@@ -1,6 +1,6 @@
 # Generate C and C++ bindings
 
-PolyGlue's native backend accepts one source module with public records and synchronous interface operations. Fields and arguments use fixed-width integers or nonempty records made from those values. Operations can also return `void`. Unsupported declarations produce a diagnostic before publication.
+PolyGlue's native backend accepts one source module with public records and synchronous interface operations. The C target also accepts async instance operations. Fields and arguments use fixed-width integers or nonempty records made from those values. Operations can also return `void`. Unsupported declarations produce a diagnostic before publication.
 
 Use the [calculator IDL](../examples/native/idl/calculator.idl) to try the implementation.
 
@@ -20,4 +20,20 @@ The output bundle includes the native [support sources](native-support.md) from 
 
 Choose a dedicated output directory under an existing parent. PolyGlue replaces a bundle only when its manifest identifies the same module and target and its contents are owned. Identical runs preserve existing files. Review edited artifacts before passing `--overwrite-owned`. Use a separate directory when selecting a different target.
 
-This is the initial native profile. Managed target adapters, async operations, collections, generic records, and the full naming and template configuration remain open.
+## C async operations
+
+The [sensor IDL](../examples/native-async/operations.idl) contains async record and void operations alongside a synchronous operation. Generate and run the C11 fixture with the companion support library.
+
+```bash
+mkdir -p build
+uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async
+cmake -S examples/native-async -B build/async-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async" -DCMAKE_BUILD_TYPE=Release
+cmake --build build/async-consumer --parallel
+ctest --test-dir build/async-consumer --output-on-failure
+```
+
+- The consumer calls the generated `pg_<module>_call_<interface>_<method>` with an explicit context, provider, typed arguments and a zero-initialized operation output. The wrapper captures argument values and starts the operation on the calling thread. Success gives the consumer one operation ticket, which it releases with `pg_async_operation_release`.
+- The provider implements the table entry with typed arguments by value and separate completion and execution tickets. By returning `PG_OK` the provider takes responsibility for both tickets. It calls the generated `pg_<module>_async_<interface>_<method>_complete` with the typed value or `_fail` with a runtime status. The provider can finish inline or later. Call `pg_async_execution_end` after actual work stops, then release the execution and completion tickets. A dispatch failure before the provider takes either ticket is returned to the wrapper and delivered as the accepted operation's outcome.
+- Call the generated `pg_<module>_async_<interface>_<method>_take` to materialize the result once it is ready. `PG_NOT_READY` leaves the outcome unclaimed. The output value is written only on success. `pg_async_cancel` cancels delivery, and the provider can check for cancellation with `pg_async_execution_cancelled`. The application owns when to drive delivery and how to schedule deferred work.
+
+The [native support guide](native-support.md#native-async-operations) documents the underlying tickets and cleanup. Async generation for other targets, shared cancellation sources and host scheduler integration remain open.

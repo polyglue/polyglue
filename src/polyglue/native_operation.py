@@ -12,3 +12,5 @@ class NativeOperation:
     function: str
     arguments: tuple[NativeField, ...]
     result: NativeType
+    async_prefix: str
+    async_contract: bytes | None

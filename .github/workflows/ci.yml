@@ -120,6 +120,14 @@ jobs:
           cmake --build build/consumer --parallel
           ctest --test-dir build/consumer --output-on-failure
 
+      - name: Generate and execute C async operations
+        if: matrix.target == 'c'
+        run: |
+          uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async
+          cmake -S examples/native-async -B build/async-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/async-consumer --parallel
+          ctest --test-dir build/async-consumer --output-on-failure
+
   swift-bindings:
     name: Generated Swift bindings on macOS
     runs-on: macos-latest

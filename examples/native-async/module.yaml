@@ -1,0 +1,3 @@
+module:
+  name: async_example
+sources: [operations.idl]

@@ -21,7 +21,7 @@ bool valid_payload(const pg_async_payload* payload) noexcept {
 
 }  // namespace
 
-extern "C" pg_status PG_CALL pg_async_prepare(pg_token control, pg_token provider, pg_contract_id contract, std::uint32_t table_size, pg_async_entry entry, pg_async_payload* arguments, pg_token* prepared) {
+extern "C" pg_status PG_CALL pg_async_prepare(pg_token control, pg_token provider, pg_contract_id contract, std::uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload* arguments, pg_token* prepared) {
     if (!aligned(prepared) || overlaps(prepared, sizeof(*prepared), arguments, sizeof(*arguments)) || !empty(*prepared)) {
         return PG_INVALID_ARGUMENT;
     }
@@ -30,7 +30,7 @@ extern "C" pg_status PG_CALL pg_async_prepare(pg_token control, pg_token provide
         return PG_INVALID_DESCRIPTOR;
     }
 
-    return call_runtime(&Runtime::prepare, control, provider, contract, table_size, entry, *arguments, *prepared);
+    return call_runtime(&Runtime::prepare, control, provider, contract, table_size, operation_contract, entry, *arguments, *prepared);
 }
 
 extern "C" pg_status PG_CALL pg_async_start(pg_token prepared, pg_token* operation) {
@@ -62,7 +62,7 @@ extern "C" pg_status PG_CALL pg_async_operation_release(pg_token operation) {
     return call_runtime(&Runtime::async_release, operation, TicketKind::operation);
 }
 
-extern "C" pg_status PG_CALL pg_async_complete(pg_token completion, pg_status status, pg_async_payload* payload) {
+extern "C" pg_status PG_CALL pg_async_complete(pg_token completion, pg_contract_id operation_contract, pg_status status, pg_async_payload* payload) {
     if (!valid_payload(payload) || (status != PG_OK && payload->data != nullptr)) {
         return PG_INVALID_DESCRIPTOR;
     }
@@ -71,7 +71,7 @@ extern "C" pg_status PG_CALL pg_async_complete(pg_token completion, pg_status st
         return PG_INVALID_ARGUMENT;
     }
 
-    return call_runtime(&Runtime::complete, completion, status, *payload);
+    return call_runtime(&Runtime::complete, completion, operation_contract, status, *payload);
 }
 
 extern "C" pg_status PG_CALL pg_async_completion_retain(pg_token completion, pg_token* retained) {
@@ -103,13 +103,13 @@ extern "C" pg_status PG_CALL pg_async_execution_release(pg_token execution) {
     return call_runtime(&Runtime::async_release, execution, TicketKind::execution);
 }
 
-extern "C" pg_status PG_CALL pg_async_delivery_claim(pg_token operation, pg_async_delivery* delivery) {
+extern "C" pg_status PG_CALL pg_async_delivery_claim(pg_token operation, pg_contract_id operation_contract, pg_async_delivery* delivery) {
     if (!aligned(delivery) || !empty(delivery->owner) || delivery->data != nullptr) {
         return PG_INVALID_ARGUMENT;
     }
 
     *delivery = {};
-    return call_runtime(&Runtime::claim_delivery, operation, *delivery);
+    return call_runtime(&Runtime::claim_delivery, operation, operation_contract, *delivery);
 }
 
 extern "C" pg_status PG_CALL pg_async_delivery_commit(pg_token delivery, pg_status materialized) {

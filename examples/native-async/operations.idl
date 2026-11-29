@@ -1,0 +1,12 @@
+module async_example;
+
+record Reading {
+    sensor: uint64;
+    value: int32;
+}
+
+interface Sensor {
+    async calibrate(reading: Reading, offset: int16): Reading;
+    async reset(): void;
+    count(): uint32;
+}

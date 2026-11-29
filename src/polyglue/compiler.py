@@ -35,7 +35,7 @@ class Compiler:
         if target not in {"c", "cpp", "dart", "swift", "kotlin", "objc", "wasm"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
-        plan = lower_native(analyze_source_config(self.config), span)
+        plan = lower_native(analyze_source_config(self.config), span, allow_async=target == "c")
 
         if target == "swift":
             validate_swift(plan, span)

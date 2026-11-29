@@ -23,7 +23,7 @@ from polyglue.type_expression import TypeExpression
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 
 
-def lower_native(analysis: SourceAnalysis, source_span: SourceSpan) -> NativePlan:
+def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_async: bool) -> NativePlan:
     if not analysis.units:
         raise SemanticError("NATIVE_EMPTY", "Select at least one IDL source to generate native bindings", source_span)
 
@@ -96,7 +96,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan) -> NativePla
 
     for identity, (declaration, scope) in sorted(entries.items()):
         if isinstance(declaration.body, InterfaceBody):
-            interface = _lower_interface(declaration, declaration.body, identity, scope, types, prefix, fingerprints)
+            interface = _lower_interface(declaration, declaration.body, identity, scope, types, prefix, fingerprints, allow_async=allow_async)
             interfaces.append(interface)
 
             for operation in interface.operations:
@@ -105,7 +105,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan) -> NativePla
     return NativePlan(module, namespace, prefix.upper() + "_NATIVE", ordered, tuple(interfaces))
 
 
-def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str]) -> NativeInterface:
+def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], *, allow_async: bool) -> NativeInterface:
 
     if body.base is not None:
         raise _unsupported("Native interface inheritance is not implemented", declaration.span)
@@ -115,12 +115,16 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     c_members = {"header"}
     cpp_members = {"bind", "connect", cpp_name}
     operations = []
+    methods = []
 
     for method in body.methods:
         _check_metadata(method.metadata)
 
-        if method.static or method.asynchronous:
-            raise _unsupported("Expected a synchronous instance operation", method.metadata.span)
+        if method.static:
+            raise _unsupported("Expected an instance operation", method.metadata.span)
+
+        if method.asynchronous and not allow_async:
+            raise _unsupported("Async operations currently require the C target", method.metadata.span)
 
         c_method, cpp_method = lower_names(method.name, method.metadata.span)
         _reserve(c_method, c_members, method.metadata.span)
@@ -128,9 +132,18 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types)
         result = _lower_type(method.return_type, scope, types, result=True)
         function = f"{prefix}_call_{c_name}_{c_method}"
-        operations.append(NativeOperation(method.name, c_method, cpp_method, function, arguments, result))
+        signature = (method.name, [_type_contract(arg.type, fingerprints) for arg in arguments], _type_contract(result, fingerprints))
+        async_prefix = ""
+        async_contract = None
 
-    methods = [(op.logical_name, [_type_contract(arg.type, fingerprints) for arg in op.arguments], _type_contract(op.result, fingerprints)) for op in operations]
+        if method.asynchronous:
+            async_prefix = f"{prefix}_async_{c_name}_{c_method}"
+            async_contract = _fingerprint(("polyglue.native.async.1", identity, signature))
+            signature = (*signature, async_contract.hex())
+
+        methods.append(signature)
+        operations.append(NativeOperation(method.name, c_method, cpp_method, function, arguments, result, async_prefix, async_contract))
+
     contract = _fingerprint(("polyglue.native.sync.1", identity, methods))
     return NativeInterface(c_interface, cpp_name, tuple(operations), contract)
 
