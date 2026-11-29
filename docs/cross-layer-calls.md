@@ -35,7 +35,7 @@ Flutter/Dart → FFI → C ABI → C++ LoginService → HTTP API
 
 The platform plugin can load the native library and supply the provider reference at startup. The same C++ provider serves both apps. It uses asynchronous HTTP or runs blocking HTTP work on an application-owned executor. The result returns to the Dart isolate that started the call. [Execution and thread rules](../PROJECT.md#1477-blocking-native-http-from-a-host-owned-worker-concrete-usage)
 
-The runnable Dart Native example starts a loopback HTTP API and calls it through the generated C++ provider. The application owns one worker with a bounded queue. The test holds the response open while Dart continues processing events. [HTTP login example](../examples/login/README.md)
+The Flutter login example exercises this path on macOS. The C++ provider calls a loopback API on an application-owned worker with a bounded queue. The form stays responsive as it waits for the response. [Flutter login example](../examples/flutter/login/README.md)
 
 ## 🎵 AudioPlayer in Kotlin or Swift
 
@@ -79,4 +79,4 @@ Flutter Web uses JS interop and can share the typed contracts with browser-compa
 
 ## 🧪 Current coverage
 
-The Flutter audio sample runs on macOS, the Android emulator and the iOS simulator. The Dart Native login fixture calls a C++ provider over HTTP. The Flutter login flow remains open. Separate fixtures exercise both call directions between C++ and Dart Native, Kotlin or Swift. [Flutter audio](../examples/flutter/audio/README.md) · [Dart login](../examples/login/README.md) · [Dart](dart-generation.md) · [Kotlin](kotlin-generation.md) · [Swift](swift-generation.md) · [Native async operations](native-generation.md#c-async-operations)
+The Flutter audio sample runs on macOS, the Android emulator and the iOS simulator. The Flutter login sample runs on macOS. Separate fixtures exercise both call directions between C++ and Dart Native, Kotlin or Swift. [Flutter audio](../examples/flutter/audio/README.md) · [Flutter login](../examples/flutter/login/README.md) · [Dart login](../examples/login/README.md) · [Dart](dart-generation.md) · [Kotlin](kotlin-generation.md) · [Swift](swift-generation.md) · [Native async operations](native-generation.md#c-async-operations)

@@ -6398,7 +6398,7 @@ Dart 3.14.1 on macOS arm64 passed analyzer checks and JIT and AOT execution agai
 
 #### Audio example
 
-The [Flutter audio integration test](examples/flutter/audio/integration_test/audio_test.dart) passed locally with Flutter 3.50.1 and Dart 3.14.0 on the ARM64 Android emulator with CheckJNI, macOS and the iOS simulator. Each app bundles one native runtime and its two generated adapters. The test presses Play and Pause, verifies a runtime error for an invalid source and opens a second session after teardown. Flutter login and the remaining platform and lifecycle acceptance cases are open.
+The [Flutter audio integration test](examples/flutter/audio/integration_test/audio_test.dart) passed locally with Flutter 3.50.1 and Dart 3.14.0 on the ARM64 Android emulator with CheckJNI, macOS and the iOS simulator. Each app bundles one native runtime and its two generated adapters. The test presses Play and Pause, verifies a runtime error for an invalid source and opens a second session after teardown. The [Flutter login integration test](examples/flutter/login/integration_test/login_test.dart) passed locally on macOS with the app sandbox enabled. It verified the pending form state, HTTP 200, 401 and 503, and a transport failure through the C++ provider. Mobile login and the remaining platform and lifecycle acceptance cases are open.
 
 #### Attachments
 

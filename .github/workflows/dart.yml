@@ -155,13 +155,14 @@ jobs:
           NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-login"
-          mkdir -p "$work/app/bin"
+          mkdir -p "$work/app/bin" "$work/app/lib"
           uv run --locked polyglue generate --target dart --config examples/login/module.yaml --output "$work/bundle"
           uv run --locked polyglue generate --target cpp --config examples/login/module.yaml --output "$work/cpp"
           cmake -S examples/login -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           cp examples/login/pubspec.yaml examples/login/pubspec.lock "$work/app/"
           cp examples/login/login_check.dart "$work/app/bin/"
+          cp examples/login/login_session.dart "$work/app/lib/"
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos

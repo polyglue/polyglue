@@ -90,3 +90,6 @@ jobs:
           else
             sh examples/flutter/audio/check.sh
           fi
+      - name: Login
+        if: matrix.platform == 'macOS'
+        run: sh examples/flutter/login/check.sh

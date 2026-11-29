@@ -1,0 +1,21 @@
+name: polyglue_flutter_login
+publish_to: none
+version: 0.0.1+1
+environment:
+  sdk: ">=3.14.0 <4.0.0"
+dependencies:
+  code_assets: 2.1.0
+  hooks: 2.2.0
+  flutter:
+    sdk: flutter
+  material_ui: 1.11.1
+  polyglue_generated_auth:
+    path: ../bundle/dart
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
