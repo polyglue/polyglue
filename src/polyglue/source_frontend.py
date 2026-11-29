@@ -4,6 +4,7 @@ from types import MappingProxyType
 from polyglue.dependency_graph import dependency_closure
 from polyglue.literal_validation import validate_declaration_literals
 from polyglue.member_validation import validate_declaration_members
+from polyglue.reference_type_validation import validate_reference_types
 from polyglue.semantic_error import SemanticError
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_discovery import discover_sources
@@ -51,4 +52,5 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
             validate_declaration_literals(declaration)
 
     references = bind_value_references(units, scopes)
+    validate_reference_types(units, scopes, references)
     return SourceAnalysis(units, symbols, scopes, references)
