@@ -48,3 +48,31 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name MessagesBindings -emit-module -emit-module-path "$work/modules/MessagesBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libMessagesBindings.a"
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/values -Xcc "-I$bundle/support/c/include" examples/apple/values/*.swift "$work/modules/libMessagesBindings.a" "$work/native/libapple-values-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/values"
           "$work/values"
+      - name: Audio
+        run: |
+          work="$PWD/build/apple"
+          bundle="$work/audio-swift"
+          uv run --locked polyglue generate --target swift --config examples/audio/module.yaml --output "$bundle"
+          uv run --locked polyglue generate --target cpp --config examples/audio/module.yaml --output "$work/audio-cpp"
+          cmake -S examples/apple/audio -B "$work/audio-native" -DPOLYGLUE_CPP_BUNDLE="$work/audio-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/audio-native" --parallel
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name PlaybackBindings -emit-module -emit-module-path "$work/modules/PlaybackBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libPlaybackBindings.a"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/audio -Xcc "-I$bundle/support/c/include" examples/apple/audio/*.swift "$work/modules/libPlaybackBindings.a" "$work/audio-native/libapple-audio-fixture.a" "$work/audio-native/support/libpolyglue-runtime.a" -lc++ -o "$work/audio"
+          "$work/audio"
+      - name: iOS audio
+        run: |
+          work="$PWD/build/apple"
+          bundle="$work/audio-swift"
+          arch=$(uname -m)
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          target="$arch-apple-ios18.0-simulator"
+          mkdir -p "$work/ios-modules"
+          cmake -S examples/apple/audio -B "$work/ios-native" -DPOLYGLUE_CPP_BUNDLE="$work/audio-cpp" -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/ios-native" --parallel
+          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name PlaybackBindings -emit-module -emit-module-path "$work/ios-modules/PlaybackBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/ios-modules/libPlaybackBindings.a"
+          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$bundle/native-abi" -I "$work/ios-modules" -I examples/apple/audio -Xcc "-I$bundle/support/c/include" examples/apple/audio/*.swift "$work/ios-modules/libPlaybackBindings.a" "$work/ios-native/libapple-audio-fixture.a" "$work/ios-native/support/libpolyglue-runtime.a" -lc++ -o "$work/ios-audio"
+          device=$(xcrun simctl list devices available -j | jq -er 'first(.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.isAvailable and (.name | startswith("iPhone"))) | .udid)')
+          xcrun simctl boot "$device"
+          trap 'xcrun simctl shutdown "$device"' EXIT
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl spawn "$device" "$work/ios-audio"

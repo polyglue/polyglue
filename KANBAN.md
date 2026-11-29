@@ -6307,6 +6307,10 @@ The [Android audio fixture](examples/android/src/androidTest/kotlin/polyglue/exa
 - [ ] L5450 — **CI:** swift.yml runs SwiftPM or Xcode tests on macOS with strict concurrency diagnostics, Swift↔C++, Swift↔Objective-C and Swift↔Dart integration on applicable platforms. Test ARC/weak refs, continuations,…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Async playback
+
+The [Swift playback fixture](examples/apple/audio/AudioCheck.swift) passed in Swift 6 mode on macOS arm64 and the arm64 iOS simulator. C++ calls the generated async provider from a worker. Swift plays and pauses WAV data with AVAudioPlayer on its main actor and reports an invalid source URL through the runtime status. Swift async consumption, Flutter integration and physical iOS devices remain open.
+
 #### Attachments
 
 - None

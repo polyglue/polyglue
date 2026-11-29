@@ -167,7 +167,7 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
             raise _unsupported("Expected an instance operation", method.metadata.span)
 
         if method.asynchronous and not allow_async:
-            raise _unsupported("Async operations currently require the C, C++, Dart or Kotlin target", method.metadata.span)
+            raise _unsupported("Async operations currently require the C, C++, Dart, Kotlin or Swift target", method.metadata.span)
 
         c_method, cpp_method = lower_names(method.name, method.metadata.span)
         _reserve(c_method, c_members, method.metadata.span)

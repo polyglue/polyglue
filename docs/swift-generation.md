@@ -21,8 +21,14 @@ The enum and flags example imports `ModeBindings`. An enum's `rawValue` is its a
 
 Provider registration takes an explicit native context and requires a `Sendable` Swift implementation. Use an implementation whose methods and final destruction can run on the calling native thread. `bind` holds the Swift implementation and typed table until the native runtime destroys the last reference. `connect` retains a separate ticket. `close()` releases a Swift owner. An explicitly retained native ticket must be released by its native consumer.
 
-The initial profile exercises direct synchronous calls in one native image. A combined Objective-C and native Swift product, host-bound execution, async calls, and physical-device verification remain open. The standalone Objective-C module has its own [Swift importer example](objc-generation.md).
+The initial profile exercises direct synchronous calls in one native image. A combined Objective-C and native Swift product, async consumption from Swift and physical-device verification remain open. The standalone Objective-C module has its own [Swift importer example](objc-generation.md).
 
 ## Text and bytes
 
 Use `String` for `string` and `Data` for `bytes`, including inside a record. The binding preserves UTF-8 bytes without Unicode normalization, including embedded NUL, and copies binary data into independent values. A native provider that returns malformed UTF-8 causes the Swift call to throw `PolyGlueRuntimeError` with `PG_INVALID_DESCRIPTOR`. [Shared IDL](../examples/native-values/messages.idl) · [Swift and C++ example](../examples/apple/values/ValuesCheck.swift) · [Build commands](../.github/workflows/swift.yml)
+
+## Asynchronous Swift providers
+
+An async IDL operation becomes an `async throws` requirement. Bind a `Sendable` implementation to the native context. A provider that controls UI or platform state can isolate its methods with `@MainActor`. The native adapter copies the arguments before starting the task and returns the outcome through the C ABI. C and C++ consumers can call the provider through the generated bindings.
+
+The playback fixture creates an `AVAudioPlayer` from in-memory WAV data. A C++ caller starts and pauses it while the Swift provider stays on the main actor. It also verifies error delivery when the provider rejects a source URL. [Audio IDL](../examples/audio/playback.idl) · [Swift audio fixture](../examples/apple/audio/AudioCheck.swift) · [Build commands](../.github/workflows/swift.yml) · [AVAudioPlayer](https://developer.apple.com/documentation/avfaudio/avaudioplayer)

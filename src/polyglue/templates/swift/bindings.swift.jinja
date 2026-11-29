@@ -32,7 +32,7 @@ import PolyGlueNativeABI
 
 {% include "swift/enums.swift.jinja" %}
 {% for record in plan.records %}
-public struct {{ record.type.cpp_name }} {
+public struct {{ record.type.cpp_name }}{% if plan.has_async %}: Swift.Sendable{% endif %} {
 {% for field in record.fields %}
     public let {{ field.cpp_name | swift_id }}: {{ field.type | swift_type }}
 {% endfor %}
@@ -66,13 +66,17 @@ private func _pgFromNative(_ value: {{ record.type.c_name }}){% if record.type.c
 {% for interface in plan.interfaces %}
 public protocol {{ interface.cpp_name }}: AnyObject {
 {% for op in interface.operations %}
-    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif +%}
+    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) {% if op.async_contract %}async {% endif %}throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif +%}
 {% endfor %}
 }
 
 private typealias _pg_{{ interface.c_name }}_Storage = PolyGlueProviderStorage<any {{ interface.cpp_name }} & Swift.Sendable, {{ interface.c_name }}_table>
 
 {% for op in interface.operations %}
+{% if op.async_contract %}
+{% include "swift/async-provider.swift.jinja" %}
+
+{% else %}
 private func _pg_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if op.result.owned_name %}, _ submit: polyglue_submit_{{ op.function }}?, _ resultCookie: UnsafeMutableRawPointer?{% elif op.result.c_name != "void" %}, _ result: UnsafeMutablePointer<{{ c_type(op.result) }}>?{% endif %}) -> pg_status {
     guard let cookie{% if op.result.owned_name %}, let submit, let resultCookie{% elif op.result.c_name != "void" %}, let result{% endif %} else {
         return PG_INVALID_ARGUMENT
@@ -102,7 +106,9 @@ private func _pg_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg 
     }
 }
 
+{% endif %}
 {% endfor %}
+{% if not interface.has_async %}
 private final class _pg_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
     private let provider: PolyGlueProvider
 
@@ -134,6 +140,7 @@ private final class _pg_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
 {% endfor %}
 }
 
+{% endif %}
 public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in context: pg_token) throws -> PolyGlueProvider {
     let header = pg_abi_header(abi_version: PG_ABI_VERSION, struct_size: Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride))
     let table = {{ interface.c_name }}_table(header: header{% for op in interface.operations %}, {{ op.c_name }}: _pg_{{ op.function }}{% endfor %})
@@ -150,6 +157,7 @@ public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in c
     return PolyGlueProvider(taking: owner)
 }
 
+{% if not interface.has_async %}
 public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: PolyGlueProvider) throws -> any {{ interface.cpp_name }} {
     let provider = try PolyGlueProvider(retaining: owner.borrow())
     let token = try provider.borrow()
@@ -159,5 +167,5 @@ public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: Po
     try PolyGlueProvider.check(pg_provider_leave(call.pin))
     return _pg_{{ interface.c_name }}_Proxy(provider: provider)
 }
-
+{% endif %}
 {% endfor %}

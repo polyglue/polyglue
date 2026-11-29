@@ -85,3 +85,26 @@ def test_swift_values_use_scoped_inputs_and_own_the_public_result(tmp_path):
     assert "func combine(text: Swift.String, payload: Foundation.Data, model: Model) throws -> Model" in rendered
     assert "PolyGlueValue.withView(_pgArg1) { _pgView1 in\n            PolyGlueValue.withView(_pgArg2) { _pgView2 in\n                _pgWithNative(_pgArg3) { _pgView3 in" in rendered
     assert "defer { polyglue_owned_pg_texts_value_model_clear(&result) }" in rendered
+
+
+def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [main.idl]\n", encoding="utf-8")
+    source = "module demo; record Track { name: string; data: bytes; } interface Player { async play(url: string): void; async echo(input: Track): Track; count(): int32; }"
+    (tmp_path / "main.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    swift = tmp_path / "swift"
+    native = tmp_path / "c"
+    compiler.generate("swift", swift)
+    compiler.generate("c", native)
+
+    assert (swift / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    output = (swift / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert "public struct Track: Swift.Sendable" in output
+    assert "func play(url: Swift.String) async throws" in output
+    assert "func echo(input: Track) async throws -> Track" in output
+    assert "func count() throws -> Swift.Int32" in output
+    assert "let input1 = try PolyGlueValue.text(arg1)" in output
+    assert "try await provider.play(url: input1)" in output
+    assert "pg_demo_async_player_echo_complete(completion, native)" in output
+    assert "pg_async_execution_end(execution)" in output
