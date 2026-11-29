@@ -4211,6 +4211,10 @@ JavaScript and TypeScript on WASM32 use `string` and `Uint8Array`. The [WASM val
 - [ ] L1419–1429 — Validate the diagram against the actual contract
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Native support
+
+The [C11 fixture](tests/native/array-buffer.c) exercises scalar kind validation, length and alignment checks, typed reads, boolean encoding, exact 64-bit values, independent copies and allocation lifetime across a reentrant release. All nine native tests passed in local Release, ASan with UBSan, and TSan builds. The array fixture also passed as an Emscripten WASM32 executable in Node. It also passed against support emitted by the compiler from an isolated wheel install. IDL generation and higher-level sequence conversions remain open.
+
 #### Attachments
 
 - None

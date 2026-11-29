@@ -80,3 +80,9 @@ jobs:
           cp examples/wasm/optional/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
           node examples/wasm/browser-check.mjs "$work/bundle/polyglue-wasm.mjs" "$work/native/preferences-wasm.mjs" examples/wasm/optional/interop-check.mjs
+      - name: Arrays
+        run: |
+          work="$PWD/build/wasm-arrays"
+          emcmake cmake -S tests/native -B "$work" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work" --target array-buffer --parallel
+          ctest --test-dir "$work" --output-on-failure -R '^array-buffer$'

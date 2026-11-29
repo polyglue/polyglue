@@ -24,6 +24,14 @@ The candidate C11 API in `polyglue/value.h` provides independent copies of binar
 - `pg_value_release` frees ownership through the runtime that created the copy. Copying a ticket's bits preserves the same release right. A second release returns `PG_STALE_HANDLE`. The context can drain after the last owner and reader are gone.
 - `pg_value_clear` releases a ticket in an initialized owning slot and resets the slot to zero. Call it on a ticket you own or an empty slot.
 
+## Owned scalar arrays
+
+`polyglue/array.h` exposes contiguous views for booleans, fixed-width integers and IEEE-754 floats. Supply the element kind and count. Keep nonempty input storage valid, aligned and unchanged for the call. Booleans use one `uint8_t` per element with values 0 or 1. Each array is limited to `PG_DEFAULT_MAX_VALUE_BYTES`.
+
+`pg_array_copy` snapshots the elements into an owning ticket. Pass an empty output token. An invalid descriptor or a failed allocation leaves it empty. `pg_array_read` exposes the aligned data only for the duration of its callback. The callback receives the count and may read the data as the requested element type. A mismatched element kind fails before callback entry. Release the ticket with `pg_value_release` or `pg_value_clear`. [C11 fixture](../tests/native/array-buffer.c)
+
+The runtime functions are available in the support library. Generated bindings for IDL arrays are planned.
+
 ## Native async operations
 
 The candidate C11 interface in `polyglue/async.h` supports hand-written adapters and [generated C async operations](native-generation.md#c-async-operations). It uses explicit context and provider tickets. The application's thread calls the start callback, and the adapter drives delivery via the claim API. Native adapters can opt into shared cancellation.

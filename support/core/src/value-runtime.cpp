@@ -1,5 +1,6 @@
 #include "runtime.hpp"
 #include "value-buffer.hpp"
+#include "value-validation.hpp"
 
 namespace polyglue {
 
@@ -59,7 +60,7 @@ pg_status Runtime::copy_value(pg_token scope, pg_value_kind kind, pg_bytes_view 
     }
 
     value->snapshot(view);
-    const auto validated = pg_value_validate(kind, value->view());
+    const auto validated = validate_value_payload(kind, value->view());
 
     if (validated != PG_OK) {
         return validated;

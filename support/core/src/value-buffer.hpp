@@ -4,8 +4,8 @@
 #include <polyglue/value.h>
 
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
-#include <vector>
 
 #include "context.hpp"
 
@@ -26,7 +26,8 @@ class ValueBuffer {
    private:
     const std::shared_ptr<Context> context_;
     const pg_value_kind kind_;
-    std::vector<std::uint8_t> bytes_;
+    std::unique_ptr<void, decltype(&std::free)> storage_{nullptr, std::free};
+    std::uint64_t size_{};
 };
 
 }  // namespace polyglue

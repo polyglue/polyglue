@@ -1,0 +1,39 @@
+#ifndef POLYGLUE_ARRAY_H
+#define POLYGLUE_ARRAY_H
+
+#include <polyglue/value.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define PG_SCALAR_BOOL 3u
+#define PG_SCALAR_I8 4u
+#define PG_SCALAR_U8 5u
+#define PG_SCALAR_I16 6u
+#define PG_SCALAR_U16 7u
+#define PG_SCALAR_I32 8u
+#define PG_SCALAR_U32 9u
+#define PG_SCALAR_I64 10u
+#define PG_SCALAR_U64 11u
+#define PG_SCALAR_F32 12u
+#define PG_SCALAR_F64 13u
+
+typedef uint32_t pg_scalar_kind;
+
+typedef struct pg_array_view {
+    const void* data;
+    uint64_t count;
+} pg_array_view;
+
+typedef pg_status(PG_CALL* pg_array_reader)(void* cookie, pg_array_view view);
+
+pg_status PG_CALL pg_array_validate(pg_scalar_kind kind, pg_array_view view);
+pg_status PG_CALL pg_array_copy(pg_token scope, pg_scalar_kind kind, pg_array_view view, pg_token* owner);
+pg_status PG_CALL pg_array_read(pg_token owner, pg_scalar_kind kind, pg_array_reader reader, void* cookie);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
