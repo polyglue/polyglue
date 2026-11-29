@@ -44,3 +44,10 @@ jobs:
           cmake -S examples/native-values -B build/value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-values" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/value-consumer --parallel
           ctest --test-dir build/value-consumer --output-on-failure
+
+      - name: Results
+        run: |
+          uv run --locked polyglue generate --config examples/native-result/module.yaml --target c --output build/generated-result
+          cmake -S examples/native-result -B build/result-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-result" -DPOLYGLUE_CPP_SAMPLE=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/result-consumer --parallel
+          ctest --test-dir build/result-consumer --output-on-failure

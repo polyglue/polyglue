@@ -46,6 +46,10 @@ static inline int polyglue_private_valid_{{ record.type.c_name }}({{ record.type
 {% endif %}
 
 {% endfor %}
+{% for result in plan.results %}
+{% include "native/result.h.jinja" %}
+
+{% endfor %}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations if operation.result.owned_name %}
 typedef pg_status (PG_CALL *polyglue_submit_{{ operation.function }})(void *cookie, {{ operation.result.c_name }} value);

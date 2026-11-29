@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from polyglue.native_enum import NativeEnum
 from polyglue.native_interface import NativeInterface
 from polyglue.native_record import NativeRecord
+from polyglue.native_type import NativeType
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,6 +14,7 @@ class NativePlan:
     records: tuple[NativeRecord, ...]
     interfaces: tuple[NativeInterface, ...]
     enums: tuple[NativeEnum, ...]
+    results: tuple[NativeType, ...]
 
     @property
     def has_async(self) -> bool:

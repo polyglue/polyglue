@@ -2,13 +2,13 @@
         const auto start = [&](pg_token* operation) noexcept {
             return {{ operation.function }}(context_, reference_.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "pg_arg" ~ loop.index) }}{% endfor %}, operation);
         };
-        const auto take = [](pg_token operation, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} output{% endif %}) noexcept {
+        const auto take = [](pg_token operation, {% if operation.result.c_name == "void" %}void*{% else %}::std::optional<{{ qualified(operation.result) }}>* output{% endif %}) noexcept {
 {% if operation.result.c_name == "void" %}
             return {{ operation.async_prefix }}_take(operation);
-{% elif operation.result.owned_name %}
+{% else %}
             const auto materialize = [](void* cookie, pg_token, {{ operation.result.c_name }} value) noexcept -> pg_status {
                 try {
-                    *static_cast<{{ qualified(operation.result) }}*>(cookie) = {{ from_c(operation.result, "value") }};
+                    static_cast<::std::optional<{{ qualified(operation.result) }}>*>(cookie)->emplace({{ from_c(operation.result, "value") }});
                     return PG_OK;
                 } catch (const ::polyglue::RuntimeError& error) {
                     return error.status();
@@ -19,15 +19,6 @@
                 }
             };
             return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, output);
-{% else %}
-            {{ operation.result.c_name }} value{};
-            const auto status = {{ operation.async_prefix }}_take(operation, &value);
-
-            if (status == PG_OK) {
-                *output = {{ from_c(operation.result, "value") }};
-            }
-
-            return status;
 {% endif %}
         };
         return {{ result_type(operation) }}::start(start, take);

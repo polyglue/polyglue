@@ -4278,6 +4278,10 @@ JavaScript and TypeScript on WASM32 use `string` and `Uint8Array`. The [WASM val
 - [ ] L1479–1491 — Validate the diagram against the actual contract
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Progress
+
+The [C11 and C++20 login fixtures](examples/native-result/login.idl) passed in strict Release and with ASan and UBSan on macOS arm64. Generated synchronous and async operation results preserve the active success or business failure branch and reject malformed output. The fixtures check owning text in either branch, an empty C out slot, payload-free success, identical success and error types, and separate error status delivery. Result lowering for additional positions and managed targets remains open.
+
 #### Attachments
 
 - None

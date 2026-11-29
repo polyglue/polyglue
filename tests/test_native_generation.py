@@ -435,3 +435,33 @@ def test_recovery_discards_verified_backup_after_success(tmp_path):
 
     assert root.is_dir()
     assert not backup.exists()
+
+
+def test_result_specializations_share_one_c_type_and_track_payload_shape(tmp_path):
+    source = "module demo; record Session { id: string; } enum Fault { Invalid = 1 } interface Login { async start(): Result<Session, Fault>; resume(): Result<Session, Fault>; end(): Result<void, Fault>; }"
+    compiler = Compiler.from_file(project(tmp_path, source))
+    plan = compiler.validate("cpp")
+    start, resume, end = plan.interfaces[0].operations
+    assert len(plan.results) == 2
+    assert start.result is resume.result
+    assert start.result is not end.result
+
+    cpp = tmp_path / "cpp"
+    native = tmp_path / "c"
+    compiler.generate("cpp", cpp)
+    compiler.generate("c", native)
+    assert (cpp / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    header = (cpp / "polyglue-native.hpp").read_text(encoding="utf-8")
+    assert "::polyglue::Future<::polyglue::Result<::demo::Session, ::demo::Fault>> start()" in header
+    assert "::polyglue::Result<void, ::demo::Fault> end()" in header
+    assert "typedef struct pg_demo_result_13_value_session_enum_fault" in (cpp / "polyglue-native.h").read_text(encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="Result operations"):
+        compiler.validate("dart")
+
+    other = tmp_path / "other"
+    other.mkdir()
+    modified = source.replace("Invalid = 1", "Invalid = 2")
+    updated = Compiler.from_file(project(other, modified)).validate("cpp")
+    assert updated.interfaces[0].operations[0].result.c_name == start.result.c_name
+    assert updated.interfaces[0].operations[0].async_contract != start.async_contract

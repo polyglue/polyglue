@@ -85,4 +85,21 @@ ctest --test-dir build/cpp-async-consumer --output-on-failure
 - `get()` waits on the calling thread and consumes the result once. `wait()` waits for readiness without taking the result. Use these blocking calls on an application thread that can wait while the provider makes progress. `cancel()` may run on another application thread while `get()` is pending. A cancelled `get()` throws `polyglue::RuntimeError` with `PG_CANCELLED`. Keep the future alive and in place until both calls have returned. Dropping the future abandons delivery.
 - An implementation of the generated `Sensor::Provider` receives the original arguments and a move-only `polyglue::Completion<T>`. It can call `complete(value)`, `complete()` for `void`, or `fail(status)`. Move the completion into a job owned by the application when work continues beyond the method call. Keep it alive until the job has stopped using the provider and arguments. Destruction acknowledges execution end and releases the tickets. Execution that ends without an outcome reports `PG_PROVIDER_FAILED`.
 
-The runtime creates no worker for these calls. C++ coroutine and callback-based consumer integration, a C++ shared-token facade, async generation for other targets and host scheduler integration remain open.
+The runtime creates no worker for these calls. C++ coroutine and callback-based consumer integration, a C++ shared-token facade and host scheduler integration remain open.
+
+## Business results
+
+C11 and C++20 can return `Result<T, E>` from synchronous and async operations. Both branches support the currently generated scalar, enum, flags, text, bytes and record types. Use `Result<void, E>` for an operation with a payload-free success.
+
+```cpp
+const auto outcome = login->login(email, password).get();
+if (outcome.isSuccess()) {
+    showSession(outcome.value());
+} else {
+    showLoginError(outcome.error());
+}
+```
+
+A C++ provider constructs a result with `Result<T, E>::success(value)` or `Result<T, E>::failure(error)`. Use `success()` for void. Use the runtime error path for a failed invocation. The C++ consumer receives those failures as `polyglue::RuntimeError`.
+
+The generated C result uses tag `0` for success and tag `1` for business failure. A separate initialization field distinguishes an empty output slot from either valid branch. Providers use the generated branch factories. Consumers pass a zero-initialized owning output, check the invocation status before reading the tag and call the generated `_clear` function to release the active branch. [Login IDL](../examples/native-result/login.idl) · [C example](../examples/native-result/result-c.c) · [C++ example](../examples/native-result/result-cpp.cpp)

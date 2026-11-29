@@ -31,7 +31,7 @@ _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
 
 
-def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_async: bool) -> NativePlan:
+def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_async: bool, allow_result: bool) -> NativePlan:
     if not analysis.units:
         raise SemanticError("NATIVE_EMPTY", "Select at least one IDL source to generate native bindings", source_span)
 
@@ -113,17 +113,18 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_asy
         fingerprints[identity] = _fingerprint((identity, signature)).hex()
 
     interfaces = []
+    results: dict[str, NativeType] = {}
     symbols = set()
 
     for identity, (declaration, scope) in sorted(entries.items()):
         if isinstance(declaration.body, InterfaceBody):
-            interface = _lower_interface(declaration, declaration.body, identity, scope, types, prefix, fingerprints, allow_async=allow_async)
+            interface = _lower_interface(declaration, declaration.body, identity, scope, types, prefix, fingerprints, results, allow_async=allow_async, allow_result=allow_result)
             interfaces.append(interface)
 
             for operation in interface.operations:
                 _reserve(operation.function, symbols, declaration.span)
 
-    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(ordered), tuple(interfaces), tuple(enums))
+    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(ordered), tuple(interfaces), tuple(enums), tuple(results.values()))
 
 
 def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str]) -> NativeEnum:
@@ -147,7 +148,7 @@ def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants:
     return NativeEnum(native_type, tuple(members), flags, known_mask)
 
 
-def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], *, allow_async: bool) -> NativeInterface:
+def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], *, allow_async: bool, allow_result: bool) -> NativeInterface:
 
     if body.base is not None:
         raise _unsupported("Native interface inheritance is not implemented", declaration.span)
@@ -166,13 +167,13 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
             raise _unsupported("Expected an instance operation", method.metadata.span)
 
         if method.asynchronous and not allow_async:
-            raise _unsupported("Async operations currently require the C or C++ target", method.metadata.span)
+            raise _unsupported("Async operations currently require the C, C++ or Dart target", method.metadata.span)
 
         c_method, cpp_method = lower_names(method.name, method.metadata.span)
         _reserve(c_method, c_members, method.metadata.span)
         _reserve(cpp_method, cpp_members, method.metadata.span)
         arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types)
-        result = _lower_type(method.return_type, scope, types, result=True)
+        result = _lower_return_type(method.return_type, scope, types, prefix, fingerprints, results, allow_result=allow_result)
         function = f"{prefix}_call_{c_name}_{c_method}"
         signature = (method.name, [_type_contract(arg.type, fingerprints) for arg in arguments], _type_contract(result, fingerprints))
         async_prefix = ""
@@ -204,6 +205,27 @@ def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope:
         lowered.append(NativeField(name, c_name, cpp_name, _lower_type(node, scope, types)))
 
     return tuple(lowered)
+
+
+def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], *, allow_result: bool) -> NativeType:
+    if node.name != ("Result",):
+        return _lower_type(node, scope, types, result=True)
+
+    if not allow_result:
+        raise _unsupported("Result operations currently require the C or C++ target", node.span)
+
+    success, error = node.arguments
+    success_type = _lower_type(success, scope, types, result=True)
+    error_type = _lower_type(error, scope, types)
+    arguments = (success_type, error_type)
+    specialization = _fingerprint(("polyglue.native.result.1", tuple(_type_contract(item, fingerprints) for item in arguments))).hex()
+    success_name = success_type.identity[0] if len(success_type.identity) == 1 else success_type.c_name.removeprefix(f"{prefix}_")
+    error_name = error_type.identity[0] if len(error_type.identity) == 1 else error_type.c_name.removeprefix(f"{prefix}_")
+    c_name = f"{prefix}_result_{len(success_name)}_{success_name}_{error_name}"
+    identity = ("Result", c_name)
+    fingerprints[identity] = specialization
+    lowered = NativeType(identity, c_name, "", owned_name=f"polyglue_owned_{c_name}", result_arguments=arguments)
+    return results.setdefault(c_name, lowered)
 
 
 def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], *, result: bool = False) -> NativeType:

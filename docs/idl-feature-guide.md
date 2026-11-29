@@ -131,10 +131,17 @@ Objective-C uses `NSString *` and `NSData *` for the same calls. Dart Native use
 | Map | `setCounts(values: map<int32, int64>): void;` | `api->setCounts(counts)` | `api.setCounts(mapOf(1 to 2L))` | `try api.setCounts(values: [1: 2])` |
 | Optional | `setLimit(value: optional<int32>): void;` | `api->setLimit(std::nullopt)` | `api.setLimit(null)` | `try api.setLimit(value: nil)` |
 | Variant | `variant State { Pending; Ready: int32; }` with `setState(value: State): void;` | `api->setState(state)` with the named `Ready` case | `api.setState(State.Ready(7))` | `try api.setState(value: .ready(7))` |
-| Business result | `save(): Result<int32, Fault>;` | `auto outcome = api->save()` | `val outcome = api.save()` | `let outcome = try api.save()` |
-| Business result without a success payload | `remove(): Result<void, Fault>;` | `auto outcome = api->remove()` | `val outcome = api.remove()` | `let outcome = try api.remove()` |
 
-`Fault` is a declared error type in the example module. A business result carries the provider's result tag. Bridge/runtime failure has its own error path. A `Ready` variant case has a payload, and `Pending` represents a state by itself. A collection copy, scoped borrow and retained buffer have distinct lifetime contracts. [Type and value semantics](../PROJECT.md#53-value-and-error-rules)
+A `Ready` variant case has a payload, and `Pending` represents a state by itself. A collection copy, scoped borrow and retained buffer have distinct lifetime contracts. [Type and value semantics](../PROJECT.md#53-value-and-error-rules)
+
+## 🎯 Business results
+
+| Feature | IDL method | C++ | Kotlin | Swift |
+| --- | --- | --- | --- | --- |
+| Business result | `save(): Result<int32, Fault>;` | ✅ `auto outcome = api->save()` | 🧭 `val outcome = api.save()` | 🧭 `let outcome = try api.save()` |
+| Payload-free success | `remove(): Result<void, Fault>;` | ✅ `auto outcome = api->remove()` | 🧭 `val outcome = api.remove()` | 🧭 `let outcome = try api.remove()` |
+
+`Fault` is an IDL error type, such as an enum. The C and C++ bindings preserve the provider's success or failure tag. Invocation failure uses a separate runtime status. [Business results](native-generation.md#business-results)
 
 ## 🔗 References, events and memory
 

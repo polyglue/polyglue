@@ -6,6 +6,7 @@
 #include <atomic>
 #include <future>
 #include <memory>
+#include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <type_traits>
 #include <utility>
@@ -15,7 +16,8 @@ namespace polyglue {
 template <typename T>
 class Future {
    public:
-    using Take = pg_status (*)(pg_token, T*) noexcept;
+    using Output = std::conditional_t<std::is_void_v<T>, void, std::optional<T>>;
+    using Take = pg_status (*)(pg_token, Output*) noexcept;
 
     template <typename Start>
     static Future start(Start&& start, Take take) {
@@ -85,9 +87,14 @@ class Future {
         if constexpr (std::is_void_v<T>) {
             finish(take_(operation_, nullptr));
         } else {
-            T result{};
+            Output result;
             finish(take_(operation_, &result));
-            return result;
+
+            if (!result) {
+                throw RuntimeError(PG_INVALID_DESCRIPTOR);
+            }
+
+            return std::move(*result);
         }
     }
 
