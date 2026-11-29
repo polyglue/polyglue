@@ -440,8 +440,30 @@ def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_pat
 
     assert "#include <polyglue/list-value.hpp>" in (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+ or Swift target"):
-        compiler.validate("wasm")
+    with pytest.raises(SemanticError, match=r"Scalar lists currently require the C, C\+\+, Swift or WebAssembly target"):
+        compiler.validate("kotlin")
+
+
+def test_wasm_scalar_lists_keep_their_public_type_and_share_array_transport(tmp_path):
+    fixture = Path(__file__).resolve().parents[1] / "examples/wasm/optional/module.yaml"
+    compiler = Compiler.from_file(fixture)
+    compiler.generate("cpp", tmp_path / "cpp")
+    output = tmp_path / "wasm"
+    compiler.generate("wasm", output)
+
+    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "cpp/polyglue-native.h").read_bytes()
+    types = (output / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
+    assert "sequence(_arg1: ReadonlyArray<bigint>): ReadonlyArray<bigint>;" in types
+    assert "wide(_arg1: BigUint64Array): BigUint64Array;" in types
+    assert "readonly rates: ReadonlyArray<number> | null;" in types
+    js = (output / "polyglue-wasm.mjs").read_text(encoding="utf-8")
+    assert "options.decisions : [true, false, true]" in js
+    assert "options.digits : [18446744073709551615n, 9007199254740993n]" in js
+    assert "return this.#rates === null ? null : this.#rates.slice();" in js
+    assert 'inputValues.writeScalarList(0, _arg1, "BigUint64Array", (item) => requireInteger(item, 64, false), 1)' in js
+    bridge = (output / "polyglue-wasm.cpp").read_text(encoding="utf-8")
+    assert "input_values->array<uint64_t>(0, PG_LIST_U64, view)" in bridge
+    assert "output_values->copy_array<uint64_t>(0, PG_LIST_U64, value)" in bridge
 
 
 def test_swift_scalar_lists_use_native_arrays_and_preserve_distinct_scalar_kinds(tmp_path):

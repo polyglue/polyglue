@@ -134,6 +134,11 @@ def wasm_default(field: NativeField) -> str:
     if isinstance(field.default, CollectionValue):
         element = native_type.array_element
         assert element is not None
+
+        if native_type.identity[0] == "list":
+            items = ", ".join(wasm_default(replace(field, type=element, default=value)) for value in payload)
+            return f"[{items}]"
+
         entries = (str(int(value.payload)) if element.boolean else wasm_default(replace(field, type=element, default=value)) for value in payload)
         return f"new globalThis.{WASM_ARRAY_TYPES[element.identity[0]]}([{', '.join(entries)}])"
 

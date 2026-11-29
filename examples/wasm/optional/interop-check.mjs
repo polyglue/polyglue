@@ -49,6 +49,16 @@ export async function verifyInterop(createModule, api) {
         check(native.select(new api.Selection("", { samples: new Float32Array() })).samples.length === 0, "An empty array stays present");
         const wide = native.wide(new BigUint64Array([18446744073709551615n, 9007199254740993n]));
         check(wide instanceof BigUint64Array && wide[0] === 18446744073709551615n && wide[1] === 9007199254740993n, "Direct array calls preserve exact uint64 values");
+        const sequence = native.sequence([wide[0], wide[1], wide[0]]);
+        check(Array.isArray(sequence) && sequence.length === 3 && sequence[0] === wide[0] && sequence[1] === wide[1] && sequence[2] === wide[0], "Lists preserve exact uint64 values, order and duplicates");
+        check(native.sequence([]).length === 0 && defaults.digits[1] === wide[1] && defaults.decisions.join(",") === "true,false,true", "List defaults and present empty lists use ordinary arrays");
+        const rates = [-0, Infinity, NaN, 0.1];
+        const withRates = new api.Selection("", { rates });
+        rates.fill(1);
+        const returnedRates = native.select(withRates);
+        returnedRates.rates.fill(2);
+        check(Object.is(returnedRates.rates[0], -0) && returnedRates.rates[1] === Infinity && Number.isNaN(returnedRates.rates[2]) && returnedRates.rates[3] === Math.fround(0.1), "List fields snapshot input and access with float32 semantics");
+        check(defaults.rates === null && native.select(new api.Selection("", { rates: [] })).rates.length === 0, "Optional lists distinguish absence and empty");
         const overrides = native.select(new api.Selection("", { enabled: null, biography: "", accountId: 0n }));
         check(overrides.enabled === null && overrides.biography === "" && overrides.accountId === 0n, "Explicit absence, empty text and zero override defaults");
         const inherited = Object.create({ biography: "ignored" });
@@ -68,6 +78,13 @@ export async function verifyInterop(createModule, api) {
         rejects(() => new api.Selection("", { switches: new Uint8Array([2]) }), (error) => error.status === 1);
         rejects(() => new api.Selection("", { samples: new Float64Array(1) }), (error) => error.status === 1);
         rejects(() => native.wide([1n]), (error) => error.status === 1);
+        rejects(() => native.sequence(wide), (error) => error.status === 1);
+        rejects(() => native.sequence([1]), (error) => error.status === 1);
+        rejects(() => native.sequence([-1n]), (error) => error.status === 1);
+        rejects(() => native.sequence(new Array(1)), (error) => error.status === 1);
+        rejects(() => native.sequence(new Array(8_388_609)), (error) => error.status === 10);
+        rejects(() => new api.Selection("", { decisions: [1] }), (error) => error.status === 1);
+        rejects(() => new api.Selection("", { rates: [Number.MAX_VALUE] }), (error) => error.status === 1);
         const detached = new BigUint64Array(1);
         structuredClone(detached, { transfer: [detached.buffer] });
         rejects(() => native.wide(detached), (error) => error.status === 1);
@@ -92,6 +109,8 @@ export async function verifyInterop(createModule, api) {
                 check(wasm._pg_wasm_values_allocate(bytesIn, 0, 3, scratch + 24) === 0, "Allocate a malformed array slot");
                 const malformed = wasm._pg_wasm_invoke_pg_web_preferences_call_preferences_wide(owner, scratch, scratch + 16, bytesIn, bytesOut);
                 check(malformed === 1, "The native adapter rejects a uint64 array with a partial element");
+                const malformedList = wasm._pg_wasm_invoke_pg_web_preferences_call_preferences_sequence(owner, scratch, scratch + 16, bytesIn, bytesOut);
+                check(malformedList === 1, "The native adapter rejects a uint64 list with a partial element");
             } finally {
                 wasm._pg_wasm_values_release(bytesIn);
                 wasm._pg_wasm_values_release(bytesOut);
@@ -104,6 +123,7 @@ export async function verifyInterop(createModule, api) {
             lookup: (query) => query,
             limit: (value) => value,
             wide: (input) => input,
+            sequence: (input) => input[0] === 42n ? new BigUint64Array([42n]) : input,
         });
         check(managedOwner.withNativeOwner((owner) => wasm._pg_fixture_check_host(owner)) === 0, "C++ invokes the JavaScript provider with nullable values and scalar arrays");
     } finally {

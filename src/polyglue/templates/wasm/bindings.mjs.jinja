@@ -1,5 +1,5 @@
 {% if plan.has_owned_values %}
-import { requireText, {% if plan.arrays %}snapshotArray, {% endif %}snapshotBytes } from "./support/wasm/byte-values.mjs";
+import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% endif %}snapshotBytes } from "./support/wasm/byte-values.mjs";
 {% endif %}
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { WasmBridge } from "./support/wasm/wasm-bridge.mjs";
@@ -19,7 +19,7 @@ export class {{ record.type.cpp_name }} {
     #{{ field.cpp_name }};
 
     get {{ field.cpp_name }}() {
-        return {% if field.type.optional_payload %}this.#{{ field.cpp_name }} === null ? null : {% endif %}new {{ profile.js_type(field.type.optional_payload or field.type) }}(this.#{{ field.cpp_name }});
+        return {% if field.type.optional_payload %}this.#{{ field.cpp_name }} === null ? null : {% endif %}{{ profile.copy_expression(field.type, "this.#" ~ field.cpp_name) }};
     }
 
 {% endfor %}

@@ -9,7 +9,7 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 _TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-_RESERVED_TYPES = {"BigInt", "Bindings", "Context", "Error", "Object", "PolyGlueError", "ProviderOwner", "TypeError", "WasmBridge", "WeakSet"} | set(WASM_ARRAY_TYPES.values())
+_RESERVED_TYPES = {"Array", "BigInt", "Bindings", "Context", "Error", "Object", "PolyGlueError", "ProviderOwner", "ReadonlyArray", "TypeError", "WasmBridge", "WeakSet"} | set(WASM_ARRAY_TYPES.values())
 
 
 class WasmProfile:
@@ -44,6 +44,9 @@ class WasmProfile:
             return "number"
 
         if native_type.array_element is not None:
+            if native_type.identity[0] == "list":
+                return f"ReadonlyArray<{WasmProfile.js_type(native_type.array_element)}>"
+
             return WASM_ARRAY_TYPES[native_type.array_element.identity[0]]
 
         if native_type.value_kind:
@@ -70,6 +73,10 @@ class WasmProfile:
             return f"requireFloat({value}, {native_type.float_width})"
 
         if native_type.array_element is not None:
+            if native_type.identity[0] == "list":
+                kind, check = WasmProfile.scalar_list_codec(native_type)
+                return f"snapshotScalarList({value}, {kind}, {check})"
+
             return f"snapshotArray({value}, {WasmProfile.array_kind(native_type)})"
 
         if native_type.value_kind:
@@ -98,6 +105,10 @@ class WasmProfile:
             return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
 
         if native_type.array_element is not None:
+            if native_type.identity[0] == "list":
+                kind, check = self.scalar_list_codec(native_type)
+                return f"{references}.writeScalarList({offset}, {value}, {kind}, {check}, {invalid})"
+
             return f"{references}.writeArray({offset}, {value}, {self.array_kind(native_type)}, {invalid})"
 
         if native_type.value_kind:
@@ -129,7 +140,8 @@ class WasmProfile:
             return f"_pgRead{native_type.cpp_name}({words}, {offset}{payload})"
 
         if native_type.array_element is not None:
-            return f"{references}.readArray({offset}, {WasmProfile.array_kind(native_type)})"
+            reader = "readScalarList" if native_type.identity[0] == "list" else "readArray"
+            return f"{references}.{reader}({offset}, {WasmProfile.array_kind(native_type)})"
 
         if native_type.value_kind:
             reader = "readText" if native_type.value_kind == "PG_VALUE_UTF8" else "readBytes"
@@ -147,6 +159,21 @@ class WasmProfile:
         element = native_type.array_element
         assert element is not None
         return '"bool"' if element.boolean else f'"{WASM_ARRAY_TYPES[element.identity[0]]}"'
+
+    @staticmethod
+    def scalar_list_codec(native_type: NativeType) -> tuple[str, str]:
+        element = native_type.array_element
+        assert element is not None
+        return WasmProfile.array_kind(native_type), f"(item) => {WasmProfile.validate(element, 'item')}"
+
+    @staticmethod
+    def copy_expression(native_type: NativeType, value: str) -> str:
+        payload = native_type.optional_payload or native_type
+
+        if payload.identity[0] == "list":
+            return f"{value}.slice()"
+
+        return f"new {WasmProfile.js_type(payload)}({value})"
 
     @staticmethod
     def copies_member(native_type: NativeType) -> bool:

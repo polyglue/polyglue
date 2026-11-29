@@ -82,6 +82,40 @@ export function snapshotArray(value, kind, invalid = 1) {
     }
 }
 
+export function snapshotScalarList(value, kind, check, invalid = 1, typed = false) {
+    if (!Array.isArray(value)) {
+        throw new PolyGlueError(invalid);
+    }
+
+    const length = value.length;
+    const Type = kind === "bool" ? Uint8Array : globalThis[kind];
+
+    if (!Number.isSafeInteger(length) || length < 0) {
+        throw new PolyGlueError(invalid);
+    }
+
+    checkSize(length * Type.BYTES_PER_ELEMENT);
+    const copy = typed ? new Type(length) : new Array(length);
+
+    for (let index = 0; index < length; index += 1) {
+        if (!Object.hasOwn(value, index)) {
+            throw new PolyGlueError(invalid);
+        }
+
+        try {
+            copy[index] = check(value[index]);
+        } catch (error) {
+            if (error instanceof TypeError || error instanceof RangeError) {
+                throw new PolyGlueError(invalid);
+            }
+
+            throw error;
+        }
+    }
+
+    return copy;
+}
+
 function checkBooleanBytes(values, kind, invalid) {
     if (kind !== "bool") {
         return;
@@ -136,6 +170,15 @@ export class ByteValues {
 
     writeArray(index, value, kind, invalid) {
         const array = snapshotArray(value, kind, invalid);
+        this.#writeScalarArray(index, array);
+    }
+
+    writeScalarList(index, value, kind, check, invalid) {
+        const array = snapshotScalarList(value, kind, check, invalid, true);
+        this.#writeScalarArray(index, array);
+    }
+
+    #writeScalarArray(index, array) {
         const bytes = new Uint8Array(array.buffer);
         convertByteOrder(bytes, array.BYTES_PER_ELEMENT);
         this.#allocate(index, bytes.length).set(bytes);
@@ -174,6 +217,11 @@ export class ByteValues {
         convertByteOrder(bytes, width);
         checkBooleanBytes(result, kind, 2);
         return result;
+    }
+
+    readScalarList(index, kind) {
+        const array = this.readArray(index, kind);
+        return kind === "bool" ? Array.from(array, Boolean) : Array.from(array);
     }
 
     #allocate(index, size) {

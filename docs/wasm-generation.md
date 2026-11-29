@@ -1,6 +1,6 @@
 # Generate WebAssembly bindings
 
-PolyGlue generates a WASM32 adapter, a JavaScript ES module and TypeScript declarations for synchronous boolean, integer, floating-point, enum, flags, text, bytes, scalar array and record contracts. The adapter compiles the same [C/C++ support runtime](native-support.md) with Emscripten. JavaScript and C++ can both supply implementations.
+PolyGlue generates a WASM32 adapter, a JavaScript ES module and TypeScript declarations for synchronous boolean, integer, floating-point, enum, flags, text, bytes, scalar list, scalar array and record contracts. The adapter compiles the same [C/C++ support runtime](native-support.md) with Emscripten. JavaScript and C++ can both supply implementations.
 
 Activate Emscripten 7.0.1 before configuring the sample. Use Node.js 26 for the test commands.
 
@@ -64,3 +64,14 @@ const selection = new Selection("Example", {
 ```
 
 Synchronous calls copy arrays in both directions. Records snapshot array fields at construction and return a fresh copy on access. Declared defaults apply when a field is omitted. An empty array is still present in an optional field. The bridge rejects detached, out-of-bounds and shared-memory views. [Preferences fixture](../examples/wasm/optional/interop-check.mjs)
+
+## Scalar lists
+
+Use a JavaScript array for `list<bool>` and lists of fixed-width numbers. TypeScript declares these as `ReadonlyArray<T>`. Boolean elements are `boolean`, and 64-bit integers are `bigint`.
+
+```typescript
+const digits = preferences.sequence([18446744073709551615n, 9007199254740993n]);
+const selection = new Selection("Example", { digits, decisions: [true, false], rates: [] });
+```
+
+The bridge preserves order, duplicates and empty lists and validates each element before conversion. Record fields take a snapshot at construction and give callers a fresh copy on access. Optional lists accept `null` for absence. [Preferences fixture](../examples/wasm/optional/interop-check.mjs)

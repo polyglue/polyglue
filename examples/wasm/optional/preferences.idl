@@ -17,6 +17,9 @@ record Selection {
     switches: array<bool> = [true, false];
     samples: optional<array<float32>> = null;
     maxima: array<uint64> = [18446744073709551615];
+    digits: list<uint64> = [18446744073709551615, 9007199254740993];
+    decisions: list<bool> = [true, false, true];
+    rates: optional<list<float32>> = null;
 }
 
 interface Preferences {
@@ -24,4 +27,5 @@ interface Preferences {
     lookup(query: optional<string>): optional<string>;
     limit(value: optional<int32>): optional<int32>;
     wide(input: array<uint64>): array<uint64>;
+    sequence(input: list<uint64>): list<uint64>;
 }

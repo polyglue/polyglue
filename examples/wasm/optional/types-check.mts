@@ -9,6 +9,12 @@ export function select(preferences: Preferences): Selection | null {
     const maxima: BigUint64Array = missing.maxima;
     const samples: Float32Array | null = missing.samples;
     preferences.wide(maxima);
+    const digits: ReadonlyArray<bigint> = preferences.sequence([maxima[0]]);
+    new Selection("", { digits, decisions: [true], rates: [0.1] });
+    // @ts-expect-error A typed array has a different public contract from a list.
+    preferences.sequence(maxima);
+    // @ts-expect-error A list requires the canonical scalar type.
+    preferences.sequence([42]);
     new Selection("", { samples, switches: new Uint8Array([1, 0]) });
     // @ts-expect-error The array element width must be exact.
     preferences.wide(new Uint32Array(2));

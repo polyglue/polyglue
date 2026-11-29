@@ -34,6 +34,10 @@ class PreferencesProvider final : public web_preferences::Preferences {
     std::vector<std::uint64_t> wide(std::vector<std::uint64_t> input) override {
         return input;
     }
+
+    std::vector<std::uint64_t> sequence(std::vector<std::uint64_t> input) override {
+        return input;
+    }
 };
 
 }  // namespace
@@ -73,9 +77,23 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_check_host(std::uint32_t in
             return PG_INVALID_DESCRIPTOR;
         }
 
+        if (provider->sequence(wide) != wide || !provider->sequence({}).empty()) {
+            return PG_INVALID_DESCRIPTOR;
+        }
+
+        try {
+            provider->sequence({42});
+            return PG_INVALID_DESCRIPTOR;
+        } catch (const polyglue::RuntimeError& error) {
+            if (error.status() != PG_INVALID_DESCRIPTOR) {
+                return error.status();
+            }
+        }
+
         const bool correct = selection && selection->enabled == false && selection->label.empty() && selection->attachment == bytes &&
                              !selection->biography && selection->accountId == 0 && selection->mode == web_preferences::Mode::Ready &&
-                             selection->switches == polyglue::BoolArray{true, false} && !selection->samples && selection->maxima == std::vector<std::uint64_t>{UINT64_MAX};
+                             selection->switches == polyglue::BoolArray{true, false} && !selection->samples && selection->maxima == std::vector<std::uint64_t>{UINT64_MAX} &&
+                             selection->digits == wide && selection->decisions == std::vector<bool>{true, false, true} && !selection->rates;
         return correct ? PG_OK : PG_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();

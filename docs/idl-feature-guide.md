@@ -159,6 +159,8 @@ C, C++ and Swift support ordered lists of strings and byte values. Duplicates an
 
 C, C++ and Swift support ordered lists of booleans and fixed-width numbers. C++ uses `std::vector<bool>` for boolean lists and Swift uses `[Bool]`. [Native scalar list example](native-generation.md#scalar-lists) · [Swift scalar list example](swift-generation.md#scalar-lists)
 
+JavaScript uses arrays for synchronous WebAssembly calls. TypeScript exposes them as `ReadonlyArray<T>`. [WebAssembly scalar list example](wasm-generation.md#scalar-lists)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.
