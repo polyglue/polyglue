@@ -9,3 +9,4 @@ class NativeInterface:
     cpp_name: str
     operations: tuple[NativeOperation, ...]
     contract: bytes
+    has_async: bool

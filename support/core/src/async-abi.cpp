@@ -21,6 +21,10 @@ bool valid_payload(const pg_async_payload* payload) noexcept {
 
 }  // namespace
 
+extern "C" pg_status PG_CALL pg_async_binding_validate(pg_token control, pg_token provider, pg_contract_id contract, std::uint32_t table_size) {
+    return call_runtime(&Runtime::validate_async_binding, control, provider, contract, table_size);
+}
+
 extern "C" pg_status PG_CALL pg_async_prepare(pg_token control, pg_token provider, pg_contract_id contract, std::uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload* arguments, pg_token* prepared) {
     if (!aligned(prepared) || overlaps(prepared, sizeof(*prepared), arguments, sizeof(*arguments)) || !empty(*prepared)) {
         return PG_INVALID_ARGUMENT;

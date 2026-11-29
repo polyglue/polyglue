@@ -14,4 +14,4 @@ class NativePlan:
 
     @property
     def has_async(self) -> bool:
-        return any(operation.async_contract is not None for interface in self.interfaces for operation in interface.operations)
+        return any(interface.has_async for interface in self.interfaces)

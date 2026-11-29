@@ -7,11 +7,14 @@
 
 namespace polyglue {
 
-pg_status Runtime::prepare(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload& arguments, pg_token& prepared) {
-    std::shared_ptr<AsyncOperation> state;
-    std::shared_ptr<Provider> provider;
+pg_status Runtime::validate_async_binding(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<Context> context;
+    std::shared_ptr<Provider> provider;
+    return find_async_binding(control, owner, contract, table_size, context, provider);
+}
+
+pg_status Runtime::find_async_binding(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const {
     const auto found_context = find_context(control, context);
 
     if (found_context != PG_OK) {
@@ -32,7 +35,15 @@ pg_status Runtime::prepare(pg_token control, pg_token owner, pg_contract_id cont
         return PG_CLOSED_CONTEXT;
     }
 
-    const auto compatible = validate_contract(*provider, contract, table_size);
+    return validate_contract(*provider, contract, table_size);
+}
+
+pg_status Runtime::prepare(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload& arguments, pg_token& prepared) {
+    std::shared_ptr<AsyncOperation> state;
+    std::shared_ptr<Provider> provider;
+    const std::lock_guard lock(mutex_);
+    std::shared_ptr<Context> context;
+    const auto compatible = find_async_binding(control, owner, contract, table_size, context, provider);
 
     if (compatible != PG_OK) {
         return compatible;

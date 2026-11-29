@@ -1,4 +1,8 @@
 {% macro qualified(type) -%}{% if type.record %}::{{ plan.namespace }}::{% endif %}{{ type.cpp_name }}{%- endmacro %}
+{% macro result_type(operation) -%}{% if operation.async_contract %}::polyglue::Future<{{ qualified(operation.result) }}>{% else %}{{ qualified(operation.result) }}{% endif %}{%- endmacro %}
+{% macro provider_role(interface) -%}{% if interface.cpp_name == "Provider" %}Implementation{% else %}Provider{% endif %}{%- endmacro %}
+{% macro implementation(interface) -%}{{ interface.cpp_name }}{% if interface.has_async %}::{{ provider_role(interface) }}{% endif %}{%- endmacro %}
+{% macro parameters(operation) -%}{% for arg in operation.arguments %}{{ qualified(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
 #ifndef {{ plan.guard }}_HPP
 #define {{ plan.guard }}_HPP
 
@@ -6,6 +10,10 @@
 
 #include <memory>
 #include <new>
+{% if plan.has_async %}
+#include <polyglue/async-completion.hpp>
+#include <polyglue/async-future.hpp>
+{% endif %}
 #include <polyglue/provider-pin.hpp>
 #include <polyglue/provider-reference.hpp>
 #include <polyglue/runtime-error.hpp>
@@ -25,11 +33,33 @@ class {{ interface.cpp_name }} {
    public:
     virtual ~{{ interface.cpp_name }}() = default;
 {% for operation in interface.operations %}
+{% if interface.has_async %}
+    virtual {{ result_type(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }}) = 0;
+{% else %}
     virtual {{ operation.result.cpp_name }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ arg.type.cpp_name }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) = 0;
+{% endif %}
 {% endfor %}
+{% if interface.has_async %}
+
+    class {{ provider_role(interface) }} {
+       public:
+        virtual ~{{ provider_role(interface) }}() = default;
+{% for operation in interface.operations %}
+{% if operation.async_contract %}
+        virtual void {{ operation.cpp_name }}({{ parameters(operation) }}{% if operation.arguments %}, {% endif %}::polyglue::Completion<{{ qualified(operation.result) }}>) = 0;
+{% else %}
+        virtual {{ qualified(operation.result) }} {{ operation.cpp_name }}({{ parameters(operation) }}) = 0;
+{% endif %}
+{% endfor %}
+    };
+
+    static pg_status bind(pg_token context, std::unique_ptr<{{ provider_role(interface) }}>& provider, pg_token* owner) noexcept;
+    static std::unique_ptr<{{ interface.cpp_name }}> connect(pg_token context, pg_token owner);
+{% else %}
 
     static pg_status bind(pg_token context, std::unique_ptr<{{ interface.cpp_name }}>& provider, pg_token* owner) noexcept;
     static std::unique_ptr<{{ interface.cpp_name }}> connect(pg_token owner);
+{% endif %}
 };
 
 {% endfor %}
@@ -47,8 +77,11 @@ inline {{ qualified(record.type) }} from_native(const {{ record.type.c_name }}& 
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
+{% if operation.async_contract %}
+{% include "native/cpp-async-bridge.hpp.jinja" %}
+{% else %}
 extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
-    auto& provider = *static_cast<::{{ plan.namespace }}::{{ interface.cpp_name }}*>(cookie);
+    auto& provider = *static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie);
 
     try {
 {% if operation.result.c_name != "void" %}
@@ -67,13 +100,23 @@ extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* coo
     }
 }
 
+{% endif %}
 {% endfor %}
 extern "C" inline void PG_CALL {{ interface.c_name }}_destroy(void* cookie) noexcept {
-    const std::unique_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> owner(static_cast<::{{ plan.namespace }}::{{ interface.cpp_name }}*>(cookie));
+    const std::unique_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}> owner(static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie));
 }
 
 class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ interface.cpp_name }} {
    public:
+{% if interface.has_async %}
+    {{ interface.cpp_name }}Proxy(pg_token context, pg_token owner) : context_(context), reference_(owner) {
+        const auto status = pg_async_binding_validate(context_, reference_.token(), {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+
+        if (status != PG_OK) {
+            throw ::polyglue::RuntimeError(status);
+        }
+    }
+{% else %}
     explicit {{ interface.cpp_name }}Proxy(pg_token owner) : reference_(owner) {
         const ::polyglue::ProviderPin<{{ interface.c_name }}_table> call(reference_.token(), {{ interface.c_name }}_contract());
 
@@ -81,8 +124,12 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
             throw ::polyglue::RuntimeError(call.status());
         }
     }
+{% endif %}
 
 {% for operation in interface.operations %}
+{% if operation.async_contract %}
+{% include "native/cpp-async-method.hpp.jinja" %}
+{% else %}
     {{ qualified(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} pg_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
 {% if operation.result.c_name != "void" %}
         {{ operation.result.c_name }} pg_result{};
@@ -98,8 +145,12 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
 {% endif %}
     }
 
+{% endif %}
 {% endfor %}
    private:
+{% if interface.has_async %}
+    const pg_token context_;
+{% endif %}
     const ::polyglue::ProviderReference reference_;
 };
 
@@ -107,7 +158,7 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
 }  // namespace detail
 
 {% for interface in plan.interfaces %}
-inline pg_status {{ interface.cpp_name }}::bind(pg_token context, std::unique_ptr<{{ interface.cpp_name }}>& provider, pg_token* owner) noexcept {
+inline pg_status {{ interface.cpp_name }}::bind(pg_token context, std::unique_ptr<{{ implementation(interface) }}>& provider, pg_token* owner) noexcept {
     static const {{ interface.c_name }}_table table = {
         {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
 {% for operation in interface.operations %}
@@ -133,8 +184,8 @@ inline pg_status {{ interface.cpp_name }}::bind(pg_token context, std::unique_pt
     return status;
 }
 
-inline std::unique_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::connect(pg_token owner) {
-    return std::make_unique<detail::{{ interface.cpp_name }}Proxy>(owner);
+inline std::unique_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::connect({% if interface.has_async %}pg_token context, {% endif %}pg_token owner) {
+    return std::make_unique<detail::{{ interface.cpp_name }}Proxy>({% if interface.has_async %}context, {% endif %}owner);
 }
 
 {% endfor %}

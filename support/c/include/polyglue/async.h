@@ -37,6 +37,7 @@ typedef struct pg_async_delivery {
     const void* data;
 } pg_async_delivery;
 
+pg_status PG_CALL pg_async_binding_validate(pg_token control, pg_token provider, pg_contract_id contract, uint32_t table_size);
 pg_status PG_CALL pg_async_prepare(pg_token control, pg_token provider, pg_contract_id contract, uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload* arguments, pg_token* prepared);
 pg_status PG_CALL pg_async_start(pg_token prepared, pg_token* operation);
 pg_status PG_CALL pg_async_prepared_release(pg_token prepared);

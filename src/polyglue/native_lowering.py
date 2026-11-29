@@ -124,7 +124,7 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
             raise _unsupported("Expected an instance operation", method.metadata.span)
 
         if method.asynchronous and not allow_async:
-            raise _unsupported("Async operations currently require the C target", method.metadata.span)
+            raise _unsupported("Async operations currently require the C or C++ target", method.metadata.span)
 
         c_method, cpp_method = lower_names(method.name, method.metadata.span)
         _reserve(c_method, c_members, method.metadata.span)
@@ -145,7 +145,8 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         operations.append(NativeOperation(method.name, c_method, cpp_method, function, arguments, result, async_prefix, async_contract))
 
     contract = _fingerprint(("polyglue.native.sync.1", identity, methods))
-    return NativeInterface(c_interface, cpp_name, tuple(operations), contract)
+    has_async = any(operation.async_contract is not None for operation in operations)
+    return NativeInterface(c_interface, cpp_name, tuple(operations), contract, has_async)
 
 
 def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType]) -> tuple[NativeField, ...]:

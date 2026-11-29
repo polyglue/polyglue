@@ -2326,12 +2326,15 @@ The candidate C11 API tracks single-use preparation, canonical provider completi
 
 On macOS arm64, AppleClang 21.0.0 built and ran all five C11/C++20 tests in Release and with ASan and UBSan. The async tests cover inline and deferred completion, cancellation during materialization, prepared close races, reservation rollback and allocation-free completion and cleanup. The generated synchronous C, C++, WASM32/Node and Dart Native JIT/AOT examples passed against the updated runtime. The wheel built from the source distribution contains the new C11 header and native runtime sources. Generated C11 adapters now run inline void and deferred record operations, preserve synchronous calls in the same table, reject mismatched operation contracts and exercise both provider failure and cancellation. The fixture passed in strict Release and with ASan and UBSan from an installed wheel outside the checkout.
 
-A single native readiness observer registers without allocation and fires outside the core lock. The tests cover immediate and deferred completion, wakeup of a separate consumer thread, cancellation, close, missing provider completion and drain while an admitted callback is still running. All five native tests passed in Release, ASan/UBSan and a separate TSan run on macOS arm64. The generated C11 example exercised the wakeup under ASan/UBSan and passed in Release from a wheel installed outside the checkout. The separate hosted sanitizer jobs passed actionlint and await execution. Async adapters for other targets, host delivery, shared cancellation sources and full resource budgets remain open.
+A single native readiness observer registers without allocation and fires outside the core lock. The tests cover immediate and deferred completion, wakeup of a separate consumer thread, cancellation, close, missing provider completion and drain while an admitted callback is still running. All five native tests passed in Release, ASan/UBSan and a separate TSan run on macOS arm64. The generated C11 example exercised the wakeup under ASan/UBSan and passed in Release from a wheel installed outside the checkout. The separate hosted sanitizer jobs passed actionlint and await execution.
+
+Generated C++20 bindings also use the same operation identities and ABI. Typed futures use the one-shot native signal and consume results on the consumer thread. Move-only provider completions keep actual execution active across deferred work. The native fixture verifies C → C++, C++ → C and deferred C++ → C++ calls, with typed failure, concurrent cancellation, context mismatch and close before readiness registration. Both generated native fixtures passed in strict Release, with TSan, and from a wheel installed outside the checkout with ASan and UBSan. The pure synchronous C and C++ example remained byte-identical at generation and passed its consumer tests. The expanded native workflow passed actionlint and awaits hosted execution. Coroutine integration, async adapters for other targets, host delivery, shared cancellation sources and full resource budgets remain open.
 
 #### Attachments
 
 - [Native support prototype](docs/native-support.md)
 - [Generated C async operations](docs/native-generation.md#c-async-operations)
+- [Generated C++ async operations](docs/native-generation.md#c-futures-and-provider-completions)
 
 ### KB-079
 
@@ -8534,7 +8537,7 @@ Objective-C and Swift importer consumers passed with the same generated Clang mo
 
 ### Scope and flow
 
-- **Scope:** [PROJECT.md](PROJECT.md), blob `00582d3fa13c0e0ef6c8fcfed6a17102baa82b40`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
+- **Scope:** [PROJECT.md](PROJECT.md), blob `63345abb07424a90a270f6fc7bccf504d3c60fb8`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
 - **Traceability:** Active records point to the applicable specification sections and exact line ranges. Unchanged historical ranges use immutable links. The revised section 22 integration gates belong to KB-006. Closed scope is preserved in the archive.
 - **Execution order:** Use the active acceptance gates to pick prerequisites. Start with [KB-352](#kb-352) and prove C/C++ and mobile consumer/provider slices before freezing the ABI or expanding target coverage. Use actual local and GitHub-hosted CI evidence. Ten distinct full reviews remain mandatory at final stabilization.
 - **Start boundary:** First actual entry into doing.

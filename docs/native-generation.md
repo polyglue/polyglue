@@ -1,6 +1,6 @@
 # Generate C and C++ bindings
 
-PolyGlue's native backend accepts one source module with public records and synchronous interface operations. The C target also accepts async instance operations. Fields and arguments use fixed-width integers or nonempty records made from those values. Operations can also return `void`. Unsupported declarations produce a diagnostic before publication.
+PolyGlue's C and C++ backends accept one source module with public records and synchronous or async interface operations. Fields and arguments use fixed-width integers or nonempty records made from those values. Operations can also return `void`. Unsupported declarations produce a diagnostic before publication.
 
 Use the [calculator IDL](../examples/native/idl/calculator.idl) to try the implementation.
 
@@ -36,4 +36,22 @@ ctest --test-dir build/async-consumer --output-on-failure
 - The provider implements the table entry with typed arguments by value and separate completion and execution tickets. By returning `PG_OK` the provider takes responsibility for both tickets. It calls the generated `pg_<module>_async_<interface>_<method>_complete` with the typed value or `_fail` with a runtime status. The provider can finish inline or later. Call `pg_async_execution_end` after actual work stops, then release the execution and completion tickets. A dispatch failure before the provider takes either ticket is returned to the wrapper and delivered as the accepted operation's outcome.
 - Register an optional `pg_async_watch` wakeup and call the generated `pg_<module>_async_<interface>_<method>_take` to materialize the ready result. `PG_NOT_READY` leaves the outcome unclaimed. The output value is written only on success. `pg_async_cancel` cancels delivery, and the provider can check for cancellation with `pg_async_execution_cancelled`. The application owns when to drive delivery and how to schedule deferred work.
 
-The [native support guide](native-support.md#native-async-operations) documents the underlying tickets and cleanup. Async generation for other targets, shared cancellation sources and host scheduler integration remain open.
+The [native support guide](native-support.md#native-async-operations) documents the underlying tickets and cleanup.
+
+## C++ futures and provider completions
+
+The C++20 fixture uses the same IDL and C ABI for calls in both directions between C and C++.
+
+```bash
+mkdir -p build
+uv run --locked polyglue generate --config examples/native-async/module.yaml --target cpp --output build/generated-cpp-async
+cmake -S examples/native-async -B build/cpp-async-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-cpp-async" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build/cpp-async-consumer --parallel
+ctest --test-dir build/cpp-async-consumer --output-on-failure
+```
+
+- A C++ consumer connects to an async-capable interface using an explicit context and a provider ticket. Calling its declared method captures the arguments and starts the operation before returning a move-only `polyglue::Future<T>`.
+- `get()` waits on the calling thread and consumes the result once. `wait()` waits for readiness without taking the result. Use these blocking calls on an application thread that can wait while the provider makes progress. `cancel()` may run on another application thread while `get()` is pending. A cancelled `get()` throws `polyglue::RuntimeError` with `PG_CANCELLED`. Keep the future alive and in place until both calls have returned. Dropping the future abandons delivery.
+- An implementation of the generated `Sensor::Provider` receives the original arguments and a move-only `polyglue::Completion<T>`. It can call `complete(value)`, `complete()` for `void`, or `fail(status)`. Move the completion into a job owned by the application when work continues beyond the method call. Keep it alive until the job has stopped using the provider and arguments. Destruction acknowledges execution end and releases the tickets. Execution that ends without an outcome reports `PG_PROVIDER_FAILED`.
+
+The runtime creates no worker for these calls. C++ coroutine and callback-based consumer integration, async generation for other targets, shared cancellation sources and host scheduler integration remain open.

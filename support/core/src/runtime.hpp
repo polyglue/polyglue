@@ -28,6 +28,7 @@ class Runtime {
     pg_status enter(pg_token owner, pg_contract_id contract, std::uint32_t table_size, pg_provider_call& call);
     pg_status retire(pg_token ticket, TicketKind kind);
 
+    pg_status validate_async_binding(pg_token control, pg_token provider, pg_contract_id contract, std::uint32_t table_size);
     pg_status prepare(pg_token control, pg_token provider, pg_contract_id contract, std::uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload& arguments, pg_token& prepared);
     pg_status start(pg_token prepared, pg_token& operation);
     pg_status async_release(pg_token token, TicketKind kind);
@@ -48,6 +49,7 @@ class Runtime {
     pg_status find_context(pg_token control, std::shared_ptr<Context>& context) const;
     pg_status find_provider(pg_token token, TicketKind kind, std::shared_ptr<Provider>& provider) const;
     pg_status find_async(pg_token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const;
+    pg_status find_async_binding(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const;
     static pg_status validate_contract(const Provider& provider, pg_contract_id contract, std::uint32_t table_size);
     void discard_unclaimed(AsyncOperation& operation, AsyncPayload& discarded);
     pg_token issue(std::uint64_t context, TicketKind kind);

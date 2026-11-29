@@ -76,8 +76,15 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     assert "pg_demo_async_store_reset_complete(pg_token completion)" in header
     assert "pg_demo_call_store_load_complete(pg_token owner, int32_t *result)" in header
     assert "pg_demo_async_store_reset_destroy" not in header
+    cpp_output = tmp_path / "generated-cpp"
+    compiler.generate("cpp", cpp_output)
+    assert (cpp_output / "polyglue-native.h").read_text(encoding="utf-8") == header
+    cpp_header = (cpp_output / "polyglue-native.hpp").read_text(encoding="utf-8")
+    assert "::polyglue::Future<::demo::Value> load(::demo::Value input)" in cpp_header
+    assert "virtual void load(::demo::Value input, ::polyglue::Completion<::demo::Value>)" in cpp_header
+    assert "connect(pg_token context, pg_token owner)" in cpp_header
 
-    for target in ("cpp", "dart", "kotlin", "objc", "swift", "wasm"):
+    for target in ("dart", "kotlin", "objc", "swift", "wasm"):
         with pytest.raises(SemanticError, match="Async operations"):
             compiler.validate(target)
 
