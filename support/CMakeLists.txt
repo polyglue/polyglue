@@ -5,6 +5,8 @@ add_library(polyglue-runtime STATIC
     core/src/async-abi.cpp
     core/src/async-operation.cpp
     core/src/async-runtime.cpp
+    core/src/cancellation-abi.cpp
+    core/src/cancellation-runtime.cpp
     core/src/provider.cpp
     core/src/runtime.cpp
 )

@@ -150,11 +150,11 @@ void verify_observer_release() {
     CHECK(pg_async_start(prepared, &operation) == PG_OK);
     CHECK(pg_async_prepared_release(prepared) == PG_OK);
     Readiness ready{operation};
-    pg_async_notification invalid{&ready, notify, nullptr};
+    pg_notification invalid{&ready, notify, nullptr};
     CHECK(pg_async_watch(operation, &invalid) == PG_INVALID_DESCRIPTOR && invalid.data == &ready);
-    pg_async_notification notification{&ready, notify, destroy_notification};
+    pg_notification notification{&ready, notify, destroy_notification};
     CHECK(pg_async_watch(operation, &notification) == PG_OK && notification.data == nullptr);
-    pg_async_notification duplicate{&ready, notify, destroy_notification};
+    pg_notification duplicate{&ready, notify, destroy_notification};
     CHECK(pg_async_watch(operation, &duplicate) == PG_INVALID_STATE && duplicate.data == &ready);
     CHECK(pg_async_operation_release(operation) == PG_OK);
     CHECK(ready.signals == 0 && ready.destroys == 1);
@@ -178,7 +178,7 @@ void verify_notification_release_race() {
     CHECK(pg_async_prepared_release(prepared) == PG_OK);
     std::barrier gate(2);
     Readiness ready{operation, &gate};
-    pg_async_notification notification{&ready, notify, destroy_notification};
+    pg_notification notification{&ready, notify, destroy_notification};
     CHECK(pg_async_watch(operation, &notification) == PG_OK);
 
     // clang-format off
@@ -211,7 +211,7 @@ void verify_notification_on_close() {
     CHECK(pg_async_start(prepared, &operation) == PG_OK);
     CHECK(pg_async_prepared_release(prepared) == PG_OK);
     Readiness ready{operation};
-    pg_async_notification notification{&ready, notify, destroy_notification};
+    pg_notification notification{&ready, notify, destroy_notification};
     CHECK(pg_async_watch(operation, &notification) == PG_OK);
 
     CHECK(pg_context_close(context) == PG_DRAIN_PENDING);
@@ -232,7 +232,7 @@ void verify_notification_on_missing_completion() {
     CHECK(pg_async_start(prepared, &operation) == PG_OK);
     CHECK(pg_async_prepared_release(prepared) == PG_OK);
     Readiness ready{operation};
-    pg_async_notification notification{&ready, notify, destroy_notification};
+    pg_notification notification{&ready, notify, destroy_notification};
     CHECK(pg_async_watch(operation, &notification) == PG_OK);
 
     end_execution(fixture);
@@ -257,7 +257,7 @@ void verify_delayed_completion() {
     pg_async_delivery delivery{};
     CHECK(pg_async_delivery_claim(operation, contract, &delivery) == PG_NOT_READY);
     std::binary_semaphore wakeup(0);
-    pg_async_notification notification{&wakeup, wake_consumer, no_destroy};
+    pg_notification notification{&wakeup, wake_consumer, no_destroy};
     CHECK(pg_async_watch(operation, &notification) == PG_OK);
 
     // clang-format off

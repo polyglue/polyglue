@@ -1,27 +1,27 @@
-#ifndef POLYGLUE_ASYNC_NOTIFICATION_HPP
-#define POLYGLUE_ASYNC_NOTIFICATION_HPP
+#ifndef POLYGLUE_NOTIFICATION_HPP
+#define POLYGLUE_NOTIFICATION_HPP
 
-#include <polyglue/async.h>
+#include <polyglue/notification.h>
 
 #include <utility>
 
 namespace polyglue {
 
-class AsyncNotification {
+class Notification {
    public:
-    AsyncNotification() = default;
-    AsyncNotification(const AsyncNotification&) = delete;
-    AsyncNotification& operator=(const AsyncNotification&) = delete;
+    Notification() = default;
+    Notification(const Notification&) = delete;
+    Notification& operator=(const Notification&) = delete;
 
-    ~AsyncNotification() {
+    ~Notification() {
         reset();
     }
 
-    void accept(pg_async_notification& notification) noexcept {
+    void accept(pg_notification& notification) noexcept {
         value_ = std::exchange(notification, {});
     }
 
-    void swap(AsyncNotification& other) noexcept {
+    void swap(Notification& other) noexcept {
         std::swap(value_, other.value_);
     }
 
@@ -40,7 +40,7 @@ class AsyncNotification {
     }
 
    private:
-    pg_async_notification value_{};
+    pg_notification value_{};
 };
 
 }  // namespace polyglue

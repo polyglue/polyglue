@@ -2,19 +2,13 @@
 #define POLYGLUE_ASYNC_H
 
 #include <polyglue/abi.h>
+#include <polyglue/notification.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 typedef void(PG_CALL* pg_async_destroy)(void* data);
-typedef void(PG_CALL* pg_async_notify)(void* data);
-
-typedef struct pg_async_notification {
-    void* data;
-    pg_async_notify notify;
-    pg_async_destroy destroy;
-} pg_async_notification;
 
 typedef struct pg_async_payload {
     void* data;
@@ -40,11 +34,12 @@ typedef struct pg_async_delivery {
 pg_status PG_CALL pg_async_binding_validate(pg_token control, pg_token provider, pg_contract_id contract, uint32_t table_size);
 pg_status PG_CALL pg_async_prepare(pg_token control, pg_token provider, pg_contract_id contract, uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload* arguments, pg_token* prepared);
 pg_status PG_CALL pg_async_start(pg_token prepared, pg_token* operation);
+pg_status PG_CALL pg_async_start_observing(pg_token prepared, pg_token cancellation, pg_token* operation);
 pg_status PG_CALL pg_async_prepared_release(pg_token prepared);
 
 pg_status PG_CALL pg_async_cancel(pg_token operation);
 pg_status PG_CALL pg_async_observe(pg_token operation, pg_status* terminal);
-pg_status PG_CALL pg_async_watch(pg_token operation, pg_async_notification* notification);
+pg_status PG_CALL pg_async_watch(pg_token operation, pg_notification* notification);
 pg_status PG_CALL pg_async_operation_release(pg_token operation);
 
 pg_status PG_CALL pg_async_complete(pg_token completion, pg_contract_id operation_contract, pg_status status, pg_async_payload* payload);

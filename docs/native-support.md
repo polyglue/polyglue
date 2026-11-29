@@ -16,7 +16,7 @@ The candidate token has a 128-bit runtime origin, a 64-bit context ID and a 64-b
 
 ## Native async operations
 
-The candidate C11 interface in `polyglue/async.h` supports hand-written adapters and [generated C async operations](native-generation.md#c-async-operations). It uses explicit context and provider tickets. The application's thread calls the start callback, and the adapter drives delivery via the claim API. Shared cancellation sources and host scheduler integration remain open.
+The candidate C11 interface in `polyglue/async.h` supports hand-written adapters and [generated C async operations](native-generation.md#c-async-operations). It uses explicit context and provider tickets. The application's thread calls the start callback, and the adapter drives delivery via the claim API. Native adapters can opt into shared cancellation.
 
 1. Call `pg_async_prepare` with a fixed provider, its expected ABI contract and table size, the individual operation's contract, an entry callback and an owned argument payload. Success retains the provider and clears the supplied payload descriptor. Failure leaves the descriptor with the caller. Use `{0}` for empty payload descriptors and output tickets or deliveries.
 2. Call `pg_async_start` once, then release the prepared ticket. The first valid attempt consumes its start right, including when the context has closed or admission runs out of resources. On admission, the runtime reserves the operation, completion, execution and delivery tickets before calling the entry callback outside the runtime lock. A callback returning `PG_OK` takes ownership of the completion and execution tickets and may use them inline. A callback returning an error leaves both tickets with the runtime and must have no outstanding access to the invocation resources. The admitted caller receives an operation ticket even when the provider rejects entry.
@@ -33,6 +33,16 @@ An operation has one optional native wakeup. Call `pg_async_watch` with an ownin
 The runtime chooses the wakeup exactly once under the same lock that publishes results. If the outcome is already ready, the notify callback may run before registration returns. Otherwise the thread that publishes the provider outcome, cancels the operation or closes the context may call it. Notification and destruction run outside the lock. A wakeup signals that the application can try delivery. It does not commit the result and cancellation can still win before materialization commits.
 
 Both callbacks must be nonthrowing and safe on any participating native thread. The notify callback can signal an application-owned executor or reenter the native API. Work submitted to an executor needs independent ownership of its data and must validate its host context before delivery. Releasing the operation revokes an unadmitted wakeup. A wakeup already admitted may finish after release, and drain includes its callback and destructor. The runtime destroys the descriptor exactly once, whether it fires or is revoked.
+
+## Shared cancellation
+
+`polyglue/cancellation.h` exposes a source that belongs to an explicit context. Use `pg_cancel_source_token` to obtain an independent observation ticket. Retain a token for each owner and release the tickets explicitly. Only the source can request cancellation. The request is permanent, and releasing the source leaves the existing token state intact.
+
+`pg_cancel_token_subscribe` atomically checks that state and registers one owned `pg_notification`. If the source already requested cancellation, the callback may run inline before subscription returns. The descriptor transfers only on success. Release the observer even if its callback has already run. Release of a pending observer revokes its callback and destroys its data. If callback execution or destruction has already started, release returns `PG_DRAIN_PENDING` and retains the ticket. Retry after the callback and destructor return. Keep callback and destructor code available through that drain. These functions run outside the runtime lock and must be safe on the native threads using the source.
+
+`pg_async_start_observing` uses a token from the operation's context. An already requested token rejects the start with `PG_CANCELLED` before calling the provider. Otherwise admission installs observation atomically. A later source request cancels uncommitted delivery for all observing operations. The provider can observe it through `pg_async_execution_cancelled`. Cancelling a single operation leaves the shared source and its other operations independent. The runtime keeps provider and argument ownership through actual execution in both cases.
+
+Context close rejects new subscriptions and source requests and prevents new callback admission. A callback already admitted may finish. Use the existing tickets for observation and cleanup. Context drain includes outstanding source, token and observer tickets. The IDL `CancellationToken` value mapping, managed adapters and host executor integration remain open.
 
 ## Execute the native tests
 

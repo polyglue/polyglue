@@ -44,6 +44,16 @@ void AsyncOperation::untrack() noexcept {
 void AsyncOperation::settle(pg_status status) noexcept {
     terminal = status;
     untrack();
+
+    if (cancellation_observer && cancellation_observer->queued) {
+        cancellation->pending.erase(cancellation_observer->position);
+    }
+
+    cancellation_observer.reset();
+}
+
+bool AsyncOperation::stop_requested() const noexcept {
+    return terminal == PG_CANCELLED || context->closing || (cancellation && cancellation->requested);
 }
 
 }  // namespace polyglue

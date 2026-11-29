@@ -2247,9 +2247,13 @@ Source import binding and top-level symbol reference resolution are implemented 
 - [ ] L4299 — CancellationSource owns the authority to request a sticky, one-way cancellation state. CancellationToken is an owning read/observe capability; it can be copied/retained but cannot cancel the shared source. A…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Verification
+
+The candidate native API separates source, token and observer ownership. It atomically admits observed operations and rejects an already requested token without invoking the provider. Six native tests passed in strict Release, with ASan and UBSan, and with separate TSan on macOS arm64. The cancellation fixture covers retained tokens after source disposal, observer removal during callback drain, racing registration, independent and shared operation cancellation, cancellation during delivery, cross-context rejection and allocation rollback. The generated C fixture passed from a wheel installed outside the checkout. Generated C and C++ fixtures passed under ASan and UBSan. The current synchronous WASM32 bundle passed its JavaScript consumer in Node. IDL token value lowering, the managed host contracts and hosted CI remain open.
+
 #### Attachments
 
-- None
+- [Native shared cancellation](docs/native-support.md#shared-cancellation)
 
 ### KB-076
 
@@ -2328,7 +2332,7 @@ On macOS arm64, AppleClang 21.0.0 built and ran all five C11/C++20 tests in Rele
 
 A single native readiness observer registers without allocation and fires outside the core lock. The tests cover immediate and deferred completion, wakeup of a separate consumer thread, cancellation, close, missing provider completion and drain while an admitted callback is still running. All five native tests passed in Release, ASan/UBSan and a separate TSan run on macOS arm64. The generated C11 example exercised the wakeup under ASan/UBSan and passed in Release from a wheel installed outside the checkout. The separate hosted sanitizer jobs passed actionlint and await execution.
 
-Generated C++20 bindings also use the same operation identities and ABI. Typed futures use the one-shot native signal and consume results on the consumer thread. Move-only provider completions keep actual execution active across deferred work. The native fixture verifies C → C++, C++ → C and deferred C++ → C++ calls, with typed failure, concurrent cancellation, context mismatch and close before readiness registration. Both generated native fixtures passed in strict Release, with TSan, and from a wheel installed outside the checkout with ASan and UBSan. The pure synchronous C and C++ example remained byte-identical at generation and passed its consumer tests. The expanded native workflow passed actionlint and awaits hosted execution. Coroutine integration, async adapters for other targets, host delivery, shared cancellation sources and full resource budgets remain open.
+Generated C++20 bindings also use the same operation identities and ABI. Typed futures use the one-shot native signal and consume results on the consumer thread. Move-only provider completions keep actual execution active across deferred work. The native fixture verifies C → C++, C++ → C and deferred C++ → C++ calls, with typed failure, concurrent cancellation, context mismatch and close before readiness registration. Both generated native fixtures passed in strict Release, with TSan, and from a wheel installed outside the checkout with ASan and UBSan. The pure synchronous C and C++ example remained byte-identical at generation and passed its consumer tests. The expanded native workflow passed actionlint and awaits hosted execution. The native shared cancellation evidence is recorded under [KB-075](#kb-075). Coroutine integration, async adapters for other targets, host delivery and full resource budgets remain open.
 
 #### Attachments
 
@@ -8537,7 +8541,7 @@ Objective-C and Swift importer consumers passed with the same generated Clang mo
 
 ### Scope and flow
 
-- **Scope:** [PROJECT.md](PROJECT.md), blob `63345abb07424a90a270f6fc7bccf504d3c60fb8`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
+- **Scope:** [PROJECT.md](PROJECT.md), blob `f7a037e2246b8e4d570dec48eb37677fdd566646`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
 - **Traceability:** Active records point to the applicable specification sections and exact line ranges. Unchanged historical ranges use immutable links. The revised section 22 integration gates belong to KB-006. Closed scope is preserved in the archive.
 - **Execution order:** Use the active acceptance gates to pick prerequisites. Start with [KB-352](#kb-352) and prove C/C++ and mobile consumer/provider slices before freezing the ABI or expanding target coverage. Use actual local and GitHub-hosted CI evidence. Ten distinct full reviews remain mandatory at final stabilization.
 - **Start boundary:** First actual entry into doing.

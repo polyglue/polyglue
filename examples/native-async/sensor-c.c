@@ -1,3 +1,4 @@
+#include <polyglue/cancellation.h>
 #include <stdio.h>
 
 #include "polyglue-native.h"
@@ -96,7 +97,7 @@ int main(void) {
     CHECK(pg_async_example_async_sensor_reset_take(operation) == PG_INCOMPATIBLE_CONTRACT);
     CHECK(pg_async_example_async_sensor_calibrate_take(operation, &result) == PG_NOT_READY);
     Wakeup deferred = {0};
-    pg_async_notification notification = {&deferred, signal_ready, destroy_wakeup};
+    pg_notification notification = {&deferred, signal_ready, destroy_wakeup};
     CHECK(pg_async_watch(operation, &notification) == PG_OK && notification.data == NULL);
     CHECK(deferred.signals == 0 && deferred.destroys == 0);
     finish_calibration(&sensor, PG_OK);
@@ -110,7 +111,7 @@ int main(void) {
     operation = (pg_token){0};
     CHECK(pg_async_example_call_sensor_reset(context, owner, &operation) == PG_OK);
     Wakeup immediate = {0};
-    notification = (pg_async_notification){&immediate, signal_ready, destroy_wakeup};
+    notification = (pg_notification){&immediate, signal_ready, destroy_wakeup};
     CHECK(pg_async_watch(operation, &notification) == PG_OK);
     CHECK(immediate.signals == 1 && immediate.destroys == 1);
     CHECK(pg_async_example_async_sensor_reset_take(operation) == PG_OK);
@@ -133,15 +134,21 @@ int main(void) {
     CHECK(pg_async_operation_release(operation) == PG_OK);
 
     operation = (pg_token){0};
-    CHECK(pg_async_example_call_sensor_calibrate(context, owner, reading, 0, &operation) == PG_OK);
+    pg_token source = {0};
+    pg_token token = {0};
+    CHECK(pg_cancel_source_create(context, &source) == PG_OK);
+    CHECK(pg_cancel_source_token(source, &token) == PG_OK);
+    CHECK(pg_async_example_async_sensor_calibrate_observing(context, owner, token, reading, 0, &operation) == PG_OK);
     Wakeup cancelled_wakeup = {0};
-    notification = (pg_async_notification){&cancelled_wakeup, signal_ready, destroy_wakeup};
+    notification = (pg_notification){&cancelled_wakeup, signal_ready, destroy_wakeup};
     CHECK(pg_async_watch(operation, &notification) == PG_OK);
-    CHECK(pg_async_cancel(operation) == PG_OK);
+    CHECK(pg_cancel_source_request(source) == PG_OK);
     CHECK(cancelled_wakeup.signals == 1 && cancelled_wakeup.destroys == 1);
     uint8_t cancelled = 0;
     CHECK(pg_async_execution_cancelled(sensor.execution, &cancelled) == PG_OK && cancelled);
     CHECK(pg_async_example_async_sensor_calibrate_take(operation, &result) == PG_CANCELLED);
+    pg_token rejected = {0};
+    CHECK(pg_async_example_async_sensor_reset_observing(context, owner, token, &rejected) == PG_CANCELLED && rejected.ticket == 0);
     uint32_t started = 0;
     CHECK(pg_async_example_call_sensor_count(owner, &started) == PG_OK && started == 5);
     CHECK(pg_provider_release(owner) == PG_OK);
@@ -150,6 +157,8 @@ int main(void) {
     CHECK(sensor.destroys == 1);
     CHECK(cancelled_wakeup.signals == 1 && cancelled_wakeup.destroys == 1);
     CHECK(pg_async_operation_release(operation) == PG_OK);
+    CHECK(pg_cancel_source_release(source) == PG_OK);
+    CHECK(pg_cancel_token_release(token) == PG_OK);
     CHECK(pg_context_close(context) == PG_OK);
     CHECK(pg_context_release(context) == PG_OK);
     return 0;

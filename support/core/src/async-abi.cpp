@@ -7,7 +7,9 @@ using polyglue::Runtime;
 using polyglue::TicketKind;
 using polyglue::abi::aligned;
 using polyglue::abi::call_runtime;
+using polyglue::abi::empty_token_output;
 using polyglue::abi::overlaps;
+using polyglue::abi::valid_notification;
 
 namespace {
 
@@ -38,11 +40,19 @@ extern "C" pg_status PG_CALL pg_async_prepare(pg_token control, pg_token provide
 }
 
 extern "C" pg_status PG_CALL pg_async_start(pg_token prepared, pg_token* operation) {
-    if (!aligned(operation) || !empty(*operation)) {
+    if (!empty_token_output(operation)) {
         return PG_INVALID_ARGUMENT;
     }
 
-    return call_runtime(&Runtime::start, prepared, *operation);
+    return call_runtime(&Runtime::start, prepared, nullptr, *operation);
+}
+
+extern "C" pg_status PG_CALL pg_async_start_observing(pg_token prepared, pg_token cancellation, pg_token* operation) {
+    if (!empty_token_output(operation)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return call_runtime(&Runtime::start, prepared, &cancellation, *operation);
 }
 
 extern "C" pg_status PG_CALL pg_async_prepared_release(pg_token prepared) {
@@ -62,8 +72,8 @@ extern "C" pg_status PG_CALL pg_async_observe(pg_token operation, pg_status* ter
     return call_runtime(&Runtime::observe, operation, *terminal);
 }
 
-extern "C" pg_status PG_CALL pg_async_watch(pg_token operation, pg_async_notification* notification) {
-    if (!aligned(notification) || notification->data == nullptr || notification->notify == nullptr || notification->destroy == nullptr) {
+extern "C" pg_status PG_CALL pg_async_watch(pg_token operation, pg_notification* notification) {
+    if (!valid_notification(notification)) {
         return PG_INVALID_DESCRIPTOR;
     }
 

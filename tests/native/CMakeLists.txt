@@ -30,4 +30,9 @@ set_target_properties(async-allocations PROPERTIES CXX_STANDARD 20 CXX_STANDARD_
 target_link_libraries(async-allocations PRIVATE PolyGlue::runtime)
 add_test(NAME async-allocations COMMAND async-allocations)
 
-set_tests_properties(provider-lifetime concurrent-close async-inline async-races async-allocations PROPERTIES TIMEOUT 10)
+add_executable(cancellation cancellation.cpp)
+set_target_properties(cancellation PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(cancellation PRIVATE PolyGlue::runtime Threads::Threads)
+add_test(NAME cancellation COMMAND cancellation)
+
+set_tests_properties(provider-lifetime concurrent-close async-inline async-races async-allocations cancellation PROPERTIES TIMEOUT 10)

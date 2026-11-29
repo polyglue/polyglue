@@ -1,4 +1,5 @@
 #include <polyglue/async.h>
+#include <polyglue/cancellation.h>
 
 #include <cstddef>
 #include <cstdio>
@@ -83,33 +84,62 @@ void test_rejected_capture_and_start() {
 void test_no_allocations_after_admission() {
     Fixture fixture;
     pg_token context{};
+    pg_token source{};
+    pg_token token{};
     CHECK(pg_context_open(&context) == PG_OK);
+    CHECK(pg_cancel_source_create(context, &source) == PG_OK);
+    CHECK(pg_cancel_source_token(source, &token) == PG_OK);
     const auto provider = bind(context, fixture);
     pg_async_payload arguments{&fixture, destroy};
     pg_token prepared{};
     pg_token operation{};
     CHECK(pg_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared) == PG_OK);
-    CHECK(pg_async_start(prepared, &operation) == PG_OK);
+    CHECK(pg_async_start_observing(prepared, token, &operation) == PG_OK);
     CHECK(pg_provider_release(provider) == PG_OK);
     pg_async_payload result{&fixture, destroy};
     pg_async_delivery delivery{};
-    pg_async_notification notification{&fixture, notify, destroy};
+    pg_notification notification{&fixture, notify, destroy};
 
     allocations_before_failure = 0;
     CHECK(pg_async_watch(operation, &notification) == PG_OK);
     CHECK(pg_async_complete(fixture.invocation.completion, contract, PG_OK, &result) == PG_OK);
     CHECK(pg_async_delivery_claim(operation, contract, &delivery) == PG_OK);
-    CHECK(pg_async_cancel(operation) == PG_OK);
+    CHECK(pg_cancel_source_request(source) == PG_OK);
     CHECK(pg_async_delivery_release(delivery.owner) == PG_OK);
     CHECK(pg_async_execution_end(fixture.invocation.execution) == PG_OK);
     CHECK(pg_async_execution_release(fixture.invocation.execution) == PG_OK);
     CHECK(pg_async_completion_release(fixture.invocation.completion) == PG_OK);
     CHECK(pg_async_operation_release(operation) == PG_OK);
     CHECK(pg_async_prepared_release(prepared) == PG_OK);
+    CHECK(pg_cancel_token_release(token) == PG_OK);
+    CHECK(pg_cancel_source_release(source) == PG_OK);
     CHECK(pg_context_close(context) == PG_OK);
     CHECK(pg_context_release(context) == PG_OK);
     allocations_before_failure = -1;
     CHECK(fixture.destroys == 3 && fixture.signals == 1);
+}
+
+void test_observer_allocation_rollback() {
+    Fixture fixture;
+    pg_token context{};
+    pg_token source{};
+    pg_token token{};
+    pg_token observer{};
+    CHECK(pg_context_open(&context) == PG_OK);
+    CHECK(pg_cancel_source_create(context, &source) == PG_OK);
+    CHECK(pg_cancel_source_token(source, &token) == PG_OK);
+    pg_notification notification{&fixture, notify, destroy};
+
+    allocations_before_failure = 2;
+    const auto subscribed = pg_cancel_token_subscribe(token, &notification, &observer);
+    allocations_before_failure = -1;
+    CHECK(subscribed == PG_RESOURCE_EXHAUSTED && notification.data == &fixture && observer.ticket == 0);
+    CHECK(pg_cancel_source_request(source) == PG_OK);
+    CHECK(fixture.signals == 0 && fixture.destroys == 0);
+    CHECK(pg_cancel_token_release(token) == PG_OK);
+    CHECK(pg_cancel_source_release(source) == PG_OK);
+    CHECK(pg_context_close(context) == PG_OK);
+    CHECK(pg_context_release(context) == PG_OK);
 }
 
 }  // namespace
@@ -143,4 +173,5 @@ void operator delete(void* memory, std::size_t) noexcept {
 int main() {
     test_rejected_capture_and_start();
     test_no_allocations_after_admission();
+    test_observer_allocation_rollback();
 }

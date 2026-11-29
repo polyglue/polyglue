@@ -28,7 +28,7 @@ class Future {
         }
 
         future.owned_ = true;
-        pg_async_notification watch{signal.release(), wake, destroy};
+        pg_notification watch{signal.release(), wake, destroy};
         const auto registered = pg_async_watch(future.operation_, &watch);
 
         if (registered != PG_OK) {

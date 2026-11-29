@@ -10,6 +10,7 @@
 #include <unordered_map>
 
 #include "async-ticket.hpp"
+#include "cancellation-ticket.hpp"
 #include "context.hpp"
 #include "ticket-kind.hpp"
 #include "ticket.hpp"
@@ -30,17 +31,23 @@ class Runtime {
 
     pg_status validate_async_binding(pg_token control, pg_token provider, pg_contract_id contract, std::uint32_t table_size);
     pg_status prepare(pg_token control, pg_token provider, pg_contract_id contract, std::uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload& arguments, pg_token& prepared);
-    pg_status start(pg_token prepared, pg_token& operation);
+    pg_status start(pg_token prepared, const pg_token* cancellation, pg_token& operation);
     pg_status async_release(pg_token token, TicketKind kind);
     pg_status cancel(pg_token operation);
     pg_status observe(pg_token operation, pg_status& terminal);
-    pg_status watch(pg_token operation, pg_async_notification& notification);
+    pg_status watch(pg_token operation, pg_notification& notification);
     pg_status complete(pg_token completion, pg_contract_id operation_contract, pg_status status, pg_async_payload& payload);
     pg_status retain_completion(pg_token completion, pg_token& retained);
     pg_status execution_cancelled(pg_token execution, std::uint8_t& cancelled);
     pg_status execution_end(pg_token execution);
     pg_status claim_delivery(pg_token operation, pg_contract_id operation_contract, pg_async_delivery& delivery);
     pg_status commit_delivery(pg_token delivery, pg_status materialized);
+    pg_status create_cancellation(pg_token control, pg_token& source);
+    pg_status retain_cancellation(pg_token owner, TicketKind kind, pg_token& token);
+    pg_status request_cancellation(pg_token source);
+    pg_status cancellation_requested(pg_token token, std::uint8_t& requested);
+    pg_status subscribe_cancellation(pg_token token, pg_notification& notification, pg_token& observer);
+    pg_status release_cancellation(pg_token token, TicketKind kind);
 
    private:
     Runtime();
@@ -49,6 +56,8 @@ class Runtime {
     pg_status find_context(pg_token control, std::shared_ptr<Context>& context) const;
     pg_status find_provider(pg_token token, TicketKind kind, std::shared_ptr<Provider>& provider) const;
     pg_status find_async(pg_token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const;
+    pg_status find_cancellation(pg_token token, TicketKind kind, const CancellationTicket*& ticket) const;
+    void dispatch_cancellation(CancellationObserver& observer);
     pg_status find_async_binding(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const;
     static pg_status validate_contract(const Provider& provider, pg_contract_id contract, std::uint32_t table_size);
     void discard_unclaimed(AsyncOperation& operation, AsyncPayload& discarded);
@@ -60,6 +69,7 @@ class Runtime {
     std::unordered_map<std::uint64_t, std::shared_ptr<Context>> contexts_;
     std::unordered_map<std::uint64_t, Ticket> tickets_;
     std::unordered_map<std::uint64_t, AsyncTicket> async_tickets_;
+    std::unordered_map<std::uint64_t, CancellationTicket> cancellation_tickets_;
 };
 
 }  // namespace polyglue

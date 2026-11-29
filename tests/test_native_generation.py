@@ -73,6 +73,7 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     compiler.generate("c", output)
     header = (output / "polyglue-native.h").read_text(encoding="utf-8")
     assert "pg_demo_async_store_load_take(pg_token operation, pg_demo_value_value *result)" in header
+    assert "pg_demo_async_store_load_observing(pg_token context, pg_token owner, pg_token cancellation, pg_demo_value_value arg1, pg_token *operation)" in header
     assert "pg_demo_async_store_reset_complete(pg_token completion)" in header
     assert "pg_demo_call_store_load_complete(pg_token owner, int32_t *result)" in header
     assert "pg_demo_async_store_reset_destroy" not in header

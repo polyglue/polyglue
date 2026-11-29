@@ -35,7 +35,7 @@ static inline pg_status PG_CALL {{ operation.async_prefix }}_entry(const pg_asyn
     return table->{{ operation.c_name }}(invocation->cookie, invocation->completion, invocation->execution{% for arg in operation.arguments %}, arguments->arg{{ loop.index }}{% endfor %});
 }
 
-static inline pg_status {{ operation.function }}(pg_token context, pg_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, pg_token *operation) {
+static inline pg_status {{ operation.async_prefix }}_start(pg_token context, pg_token owner, const pg_token *cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, pg_token *operation) {
     if (!operation || (uintptr_t)operation % {{ plan.guard }}_ALIGNOF(pg_token) != 0 || operation->origin[0] || operation->origin[1] || operation->context || operation->ticket) {
         return PG_INVALID_ARGUMENT;
     }
@@ -65,9 +65,17 @@ static inline pg_status {{ operation.function }}(pg_token context, pg_token owne
         return captured;
     }
 
-    const pg_status started = pg_async_start(prepared, operation);
+    const pg_status started = cancellation ? pg_async_start_observing(prepared, *cancellation, operation) : pg_async_start(prepared, operation);
     pg_async_prepared_release(prepared);
     return started;
+}
+
+static inline pg_status {{ operation.function }}(pg_token context, pg_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, pg_token *operation) {
+    return {{ operation.async_prefix }}_start(context, owner, NULL{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, operation);
+}
+
+static inline pg_status {{ operation.async_prefix }}_observing(pg_token context, pg_token owner, pg_token cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, pg_token *operation) {
+    return {{ operation.async_prefix }}_start(context, owner, &cancellation{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, operation);
 }
 
 static inline pg_status {{ operation.async_prefix }}_fail(pg_token completion, pg_status status) {

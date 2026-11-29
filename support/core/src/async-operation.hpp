@@ -4,10 +4,11 @@
 #include <memory>
 #include <optional>
 
-#include "async-notification.hpp"
 #include "async-phase.hpp"
 #include "async-work.hpp"
+#include "cancellation-state.hpp"
 #include "context.hpp"
+#include "notification.hpp"
 
 namespace polyglue {
 
@@ -22,12 +23,15 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     void track() noexcept;
     void untrack() noexcept;
     void settle(pg_status status) noexcept;
+    bool stop_requested() const noexcept;
 
     const std::shared_ptr<Context> context;
     const pg_contract_id contract;
     std::shared_ptr<AsyncWork> work;
+    std::shared_ptr<CancellationState> cancellation;
+    std::shared_ptr<CancellationObserver> cancellation_observer;
     AsyncPayload payload;
-    AsyncNotification notification;
+    Notification notification;
     AsyncPhase phase = AsyncPhase::prepared;
     std::optional<pg_status> canonical;
     std::optional<pg_status> terminal;

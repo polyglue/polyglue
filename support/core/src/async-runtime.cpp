@@ -64,7 +64,7 @@ pg_status Runtime::prepare(pg_token control, pg_token owner, pg_contract_id cont
     return PG_OK;
 }
 
-pg_status Runtime::start(pg_token prepared, pg_token& operation) {
+pg_status Runtime::start(pg_token prepared, const pg_token* token, pg_token& operation) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
     pg_async_invocation invocation{};
@@ -94,6 +94,27 @@ pg_status Runtime::start(pg_token prepared, pg_token& operation) {
             return PG_CLOSED_CONTEXT;
         }
 
+        std::shared_ptr<CancellationState> cancellation;
+
+        if (token != nullptr) {
+            const CancellationTicket* ticket = nullptr;
+            const auto found_token = find_cancellation(*token, TicketKind::cancel_token, ticket);
+
+            if (found_token != PG_OK) {
+                return found_token;
+            }
+
+            if (token->context != prepared.context) {
+                return PG_INVALID_ORIGIN;
+            }
+
+            cancellation = ticket->state;
+
+            if (cancellation->requested) {
+                return PG_CANCELLED;
+            }
+        }
+
         constexpr std::array kinds{TicketKind::operation, TicketKind::completion, TicketKind::execution, TicketKind::delivery};
         std::array<pg_token, kinds.size()> owners{};
 
@@ -109,6 +130,15 @@ pg_status Runtime::start(pg_token prepared, pg_token& operation) {
             for (std::size_t index = 0; index < kinds.size(); ++index) {
                 const bool reserved = kinds[index] == TicketKind::delivery;
                 async_tickets_.emplace(owners[index].ticket, AsyncTicket{prepared.context, state, reserved});
+            }
+
+            if (cancellation) {
+                auto observer = std::make_shared<CancellationObserver>();
+                observer->operation = state;
+                observer->position = cancellation->pending.insert(cancellation->pending.end(), observer);
+                observer->queued = true;
+                state->cancellation_observer = std::move(observer);
+                state->cancellation = std::move(cancellation);
             }
         } catch (...) {
             for (const auto owner : owners) {
@@ -165,7 +195,7 @@ pg_status Runtime::close(pg_token control) {
         std::shared_ptr<AsyncOperation> state;
         std::shared_ptr<AsyncWork> work;
         AsyncPayload discarded;
-        AsyncNotification ready;
+        Notification ready;
 
         {
             const std::lock_guard lock(mutex_);
@@ -195,7 +225,7 @@ pg_status Runtime::async_release(pg_token token, TicketKind kind) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
     AsyncPayload discarded;
-    AsyncNotification revoked;
+    Notification revoked;
     const std::lock_guard lock(mutex_);
     const auto found = find_async(token, kind, state);
 
@@ -214,7 +244,7 @@ pg_status Runtime::async_release(pg_token token, TicketKind kind) {
             state->notification.swap(revoked);
 
             if (!state->terminal) {
-                state->settle(state->context->closing ? PG_CANCELLED : PG_HOST_LOST);
+                state->settle(state->stop_requested() ? PG_CANCELLED : PG_HOST_LOST);
                 discard_unclaimed(*state, discarded);
             }
             break;
@@ -225,7 +255,7 @@ pg_status Runtime::async_release(pg_token token, TicketKind kind) {
             break;
         case TicketKind::delivery:
             if (!state->terminal) {
-                state->settle(state->context->closing ? PG_CANCELLED : PG_HOST_LOST);
+                state->settle(state->stop_requested() ? PG_CANCELLED : PG_HOST_LOST);
             }
             state->payload.swap(discarded);
             state->delivery = {};
@@ -241,7 +271,7 @@ pg_status Runtime::async_release(pg_token token, TicketKind kind) {
 pg_status Runtime::cancel(pg_token operation) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload discarded;
-    AsyncNotification ready;
+    Notification ready;
     std::unique_lock lock(mutex_);
     const auto found = find_async(operation, TicketKind::operation, state);
 
@@ -269,7 +299,7 @@ pg_status Runtime::observe(pg_token operation, pg_status& terminal) {
         return found;
     }
 
-    if (!state->terminal && !state->context->closing) {
+    if (!state->terminal && !state->stop_requested()) {
         return PG_NOT_READY;
     }
 
@@ -277,9 +307,9 @@ pg_status Runtime::observe(pg_token operation, pg_status& terminal) {
     return PG_OK;
 }
 
-pg_status Runtime::watch(pg_token operation, pg_async_notification& notification) {
+pg_status Runtime::watch(pg_token operation, pg_notification& notification) {
     std::shared_ptr<AsyncOperation> state;
-    AsyncNotification ready;
+    Notification ready;
     std::unique_lock lock(mutex_);
     const auto found = find_async(operation, TicketKind::operation, state);
 
@@ -298,7 +328,7 @@ pg_status Runtime::watch(pg_token operation, pg_async_notification& notification
     state->watched = true;
     state->notification.accept(notification);
 
-    if (state->canonical || state->terminal) {
+    if (state->canonical || state->terminal || state->stop_requested()) {
         state->notification.swap(ready);
     }
 
@@ -310,7 +340,7 @@ pg_status Runtime::watch(pg_token operation, pg_async_notification& notification
 pg_status Runtime::complete(pg_token completion, pg_contract_id operation_contract, pg_status status, pg_async_payload& payload) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload incoming;
-    AsyncNotification ready;
+    Notification ready;
     std::unique_lock lock(mutex_);
     const auto found = find_async(completion, TicketKind::completion, state);
 
@@ -324,7 +354,7 @@ pg_status Runtime::complete(pg_token completion, pg_contract_id operation_contra
 
     incoming.accept(payload);
 
-    if (state->terminal == PG_CANCELLED || (!state->terminal && state->context->closing)) {
+    if (state->terminal == PG_CANCELLED || (!state->terminal && state->stop_requested())) {
         return PG_CANCELLED;
     }
 
@@ -373,14 +403,14 @@ pg_status Runtime::execution_cancelled(pg_token execution, std::uint8_t& cancell
         return found;
     }
 
-    cancelled = state->context->closing || state->terminal == PG_CANCELLED;
+    cancelled = state->stop_requested();
     return PG_OK;
 }
 
 pg_status Runtime::execution_end(pg_token execution) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
-    AsyncNotification ready;
+    Notification ready;
     std::unique_lock lock(mutex_);
     const auto found = find_async(execution, TicketKind::execution, state);
 
@@ -418,7 +448,7 @@ pg_status Runtime::claim_delivery(pg_token operation, pg_contract_id operation_c
         return state->terminal == PG_CANCELLED ? PG_CANCELLED : PG_INVALID_STATE;
     }
 
-    if (state->context->closing) {
+    if (state->stop_requested()) {
         return PG_CANCELLED;
     }
 
@@ -446,7 +476,7 @@ pg_status Runtime::commit_delivery(pg_token delivery, pg_status materialized) {
         return state->terminal == PG_CANCELLED || state->terminal == PG_HOST_LOST ? *state->terminal : PG_INVALID_STATE;
     }
 
-    if (state->context->closing) {
+    if (state->stop_requested()) {
         return PG_CANCELLED;
     }
 
