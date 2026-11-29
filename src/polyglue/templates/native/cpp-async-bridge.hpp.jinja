@@ -3,9 +3,17 @@ extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* coo
     const auto submit = [](pg_token ticket, const {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
         return {{ operation.async_prefix }}_complete(ticket{% if operation.result.c_name != "void" %}, {{ to_c(operation.result, "*value") }}{% endif %});
     };
+    ::polyglue::Completion<{{ qualified(operation.result) }}> completionOwner(completion, execution, submit, {{ operation.async_prefix }}_fail);
 
     try {
-        provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}, {% endfor %}::polyglue::Completion<{{ qualified(operation.result) }}>(completion, execution, submit, {{ operation.async_prefix }}_fail));
+{% for arg in operation.arguments %}
+        auto copied{{ loop.index }} = {{ from_c(arg.type, "arg" ~ loop.index) }};
+{% endfor %}
+        provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}::std::move(copied{{ loop.index }}), {% endfor %}::std::move(completionOwner));
+    } catch (const ::std::bad_alloc&) {
+        if (completionOwner.valid()) {
+            (void)completionOwner.fail(PG_RESOURCE_EXHAUSTED);
+        }
     } catch (...) {
         // The completion owner reports an unfinished provider call when execution ends.
     }

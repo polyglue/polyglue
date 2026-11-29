@@ -18,24 +18,7 @@ static inline pg_status {{ operation.function }}(pg_token owner{% for arg in ope
 {% endif %}
 {% endif %}
 {% endif %}
-{% if owned_arguments %}
-    uint64_t input_size = 0;
-{% endif %}
-{% for arg in operation.arguments %}
-{% if arg.type.owned_name %}
-    const pg_status arg_status{{ loop.index }} = {{ check(arg.type, "arg" ~ loop.index, "&input_size") }};
-
-    if (arg_status{{ loop.index }} != PG_OK) {
-        return arg_status{{ loop.index }};
-    }
-
-{% elif arg.type.boolean or arg.type.c_name in checked_types %}
-    if (!{{ valid_value(arg.type, "arg" ~ loop.index) }}) {
-        return PG_INVALID_ARGUMENT;
-    }
-
-{% endif %}
-{% endfor %}
+{% include "native/checked-arguments.h.jinja" %}
     pg_provider_call call = {{ plan.guard }}_ZERO;
     pg_status status = pg_provider_enter(owner, {{ interface.c_name }}_contract(), (uint32_t)sizeof({{ interface.c_name }}_table), &call);
 

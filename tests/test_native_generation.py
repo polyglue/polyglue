@@ -222,11 +222,17 @@ def test_synchronous_values_share_the_c_header_across_targets(tmp_path, declarat
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])
-def test_async_value_generation_reports_unsupported_ownership(tmp_path, method):
+def test_async_value_generation_captures_arguments_and_materializes_results(tmp_path, method):
     source = f"module demo; record Outer {{ item: Inner; }} record Inner {{ text: string; }} interface Service {{ async {method}; }}"
 
-    with pytest.raises(SemanticError, match="Async string and bytes"):
-        Compiler.from_file(project(tmp_path, source)).validate("c")
+    compiler = Compiler.from_file(project(tmp_path, source))
+    compiler.generate("cpp", tmp_path / "generated")
+    header = (tmp_path / "generated" / "polyglue-native.h").read_text(encoding="utf-8")
+
+    if method.startswith("read"):
+        assert "_take(pg_token operation, pg_token *result)" in header
+    else:
+        assert "polyglue_private_capture_pg_demo_value_outer(arg1, &cursor)" in header
 
 
 def test_rejects_wrong_targets_empty_selection_and_multi_module_plan(tmp_path):

@@ -1,3 +1,4 @@
+{% set owned_arguments = operation.arguments | selectattr("type.owned_name") | list %}
 {% if operation.arguments %}
 typedef struct {{ operation.async_prefix }}_arguments {
 {% for arg in operation.arguments %}
@@ -40,24 +41,26 @@ static inline pg_status {{ operation.async_prefix }}_start(pg_token context, pg_
         return PG_INVALID_ARGUMENT;
     }
 
-{% for arg in operation.arguments %}
-{% if arg.type.boolean or arg.type.c_name in checked_types %}
-    if (!{{ valid_value(arg.type, "arg" ~ loop.index) }}) {
-        return PG_INVALID_ARGUMENT;
+{% include "native/checked-arguments.h.jinja" %}
+    pg_async_payload payload = {{ plan.guard }}_ZERO;
+{% if operation.arguments %}
+{% if owned_arguments %}
+    if (input_size > SIZE_MAX - sizeof({{ operation.async_prefix }}_arguments)) {
+        return PG_RESOURCE_EXHAUSTED;
     }
 
 {% endif %}
-{% endfor %}
-    pg_async_payload payload = {{ plan.guard }}_ZERO;
-{% if operation.arguments %}
-    {{ operation.async_prefix }}_arguments *arguments = ({{ operation.async_prefix }}_arguments *)malloc(sizeof(*arguments));
+    {{ operation.async_prefix }}_arguments *arguments = ({{ operation.async_prefix }}_arguments *)malloc(sizeof(*arguments){% if owned_arguments %} + (size_t)input_size{% endif %});
 
     if (!arguments) {
         return PG_RESOURCE_EXHAUSTED;
     }
 
+{% if owned_arguments %}
+    uint8_t *cursor = (uint8_t *)(arguments + 1);
+{% endif %}
 {% for arg in operation.arguments %}
-    arguments->arg{{ loop.index }} = arg{{ loop.index }};
+    arguments->arg{{ loop.index }} = {% if arg.type.owned_name %}{{ capture(arg.type, "arg" ~ loop.index, "&cursor") }}{% else %}arg{{ loop.index }}{% endif %};
 {% endfor %}
     payload.data = arguments;
     payload.destroy = {{ operation.async_prefix }}_destroy;
@@ -95,6 +98,9 @@ static inline pg_status {{ operation.async_prefix }}_fail(pg_token completion, p
     return pg_async_complete(completion, {{ operation.async_prefix }}_contract(), status, &payload);
 }
 
+{% if operation.result.owned_name %}
+{% include "native/async-owned-result.h.jinja" %}
+{% else %}
 static inline pg_status {{ operation.async_prefix }}_complete(pg_token completion{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} result{% endif %}) {
 {% if operation.result.boolean or operation.result.c_name in checked_types %}
     if (!{{ valid_value(operation.result, "result") }}) {
@@ -178,3 +184,4 @@ static inline pg_status {{ operation.async_prefix }}_take(pg_token operation{% i
 
     return terminal;
 }
+{% endif %}

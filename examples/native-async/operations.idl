@@ -51,3 +51,17 @@ interface ModeSelector {
     choose(count: int16, selection: Selection): Selection;
     async update(mode: Mode, access: Access): Access;
 }
+
+record MessageText {
+    value: string;
+}
+
+record Message {
+    text: MessageText;
+    data: bytes;
+}
+
+interface Messages {
+    async echo(input: Message): Message;
+    async text(input: string): string;
+}

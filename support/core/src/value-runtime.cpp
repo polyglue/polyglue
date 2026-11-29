@@ -5,6 +5,7 @@ namespace polyglue {
 
 pg_status Runtime::copy_value(pg_token scope, pg_value_kind kind, pg_bytes_view view, pg_token& owner) {
     std::shared_ptr<Provider> invocation;
+    std::shared_ptr<AsyncOperation> delivery;
     std::shared_ptr<ValueBuffer> value;
     pg_token token{};
 
@@ -22,6 +23,22 @@ pg_status Runtime::copy_value(pg_token scope, pg_value_kind kind, pg_bytes_view 
             if (context->closing) {
                 return PG_CLOSED_CONTEXT;
             }
+        } else if (check(scope, TicketKind::delivery) == PG_OK) {
+            const auto status = find_async(scope, TicketKind::delivery, delivery);
+
+            if (status != PG_OK) {
+                return status;
+            }
+
+            if (delivery->stop_requested()) {
+                return PG_CANCELLED;
+            }
+
+            if (delivery->terminal || delivery->canonical != PG_OK) {
+                return PG_INVALID_STATE;
+            }
+
+            context = delivery->context;
         } else {
             const auto status = find_provider(scope, TicketKind::invocation, invocation);
 

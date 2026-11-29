@@ -5,6 +5,20 @@
         const auto take = [](pg_token operation, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} output{% endif %}) noexcept {
 {% if operation.result.c_name == "void" %}
             return {{ operation.async_prefix }}_take(operation);
+{% elif operation.result.owned_name %}
+            const auto materialize = [](void* cookie, pg_token, {{ operation.result.c_name }} value) noexcept -> pg_status {
+                try {
+                    *static_cast<{{ qualified(operation.result) }}*>(cookie) = {{ from_c(operation.result, "value") }};
+                    return PG_OK;
+                } catch (const ::polyglue::RuntimeError& error) {
+                    return error.status();
+                } catch (const ::std::bad_alloc&) {
+                    return PG_RESOURCE_EXHAUSTED;
+                } catch (...) {
+                    return PG_INVALID_DESCRIPTOR;
+                }
+            };
+            return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, output);
 {% else %}
             {{ operation.result.c_name }} value{};
             const auto status = {{ operation.async_prefix }}_take(operation, &value);

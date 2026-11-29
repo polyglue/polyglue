@@ -92,6 +92,8 @@ The `owner` comes from a provider binding in an explicit context. See the runnab
 | Interface and instance call | `interface Calculator { sum(input: Operands): Answer; }` | ✅ `api->sum({20, 22})` | ✅ `api.sum(Operands(20, 22))` | ✅ `try api.sum(input: operands)` |
 | Async instance call | `async update(mode: Mode, access: Access): Access;` | ✅ `api->update(Mode::Current, Access::Read).get()` | 🧭 `api.update(Mode.Current, access)` in a suspending function | 🧭 `try await api.update(mode: .Current, access: access)` |
 
+C and C++ also support async text and bytes arguments and results, including in nested records. The [native async example](../examples/native-async/operations.idl) shows these calls.
+
 Enums use their assigned values. Flags can combine declared bits and accept the empty mask. The C++ `get()` call waits for the result on the calling thread. The fixture also exercises an explicit future cancellation. [Native async IDL and fixtures](../examples/native-async/operations.idl)
 
 The generated `configure` call accepts enums and flags inside a nested record. Kotlin uses an `Int`-backed enum and a `UInt` flags value class. Swift uses an `Int32`-backed enum and a `UInt32` `OptionSet`. [Shared IDL](../examples/nominal/modes.idl) · [Kotlin fixture](../examples/android/src/androidTest/kotlin/polyglue/example/CalculatorInstrumentation.kt) · [Swift fixture](../examples/apple/nominal/NominalCheck.swift)

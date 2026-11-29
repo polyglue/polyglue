@@ -179,9 +179,6 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         async_contract = None
 
         if method.asynchronous:
-            if result.owned_name or any(arg.type.owned_name for arg in arguments):
-                raise _unsupported("Async string and bytes values are not implemented", method.metadata.span)
-
             async_prefix = f"{prefix}_async_{c_name}_{c_method}"
             async_contract = _fingerprint(("polyglue.native.async.1", identity, signature))
             signature = (*signature, async_contract.hex())

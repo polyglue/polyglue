@@ -1,0 +1,18 @@
+{% if owned_arguments %}
+    uint64_t input_size = 0;
+{% endif %}
+{% for arg in operation.arguments %}
+{% if arg.type.owned_name %}
+    const pg_status arg_status{{ loop.index }} = {{ check(arg.type, "arg" ~ loop.index, "&input_size") }};
+
+    if (arg_status{{ loop.index }} != PG_OK) {
+        return arg_status{{ loop.index }};
+    }
+
+{% elif arg.type.boolean or arg.type.c_name in checked_types %}
+    if (!{{ valid_value(arg.type, "arg" ~ loop.index) }}) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+{% endif %}
+{% endfor %}

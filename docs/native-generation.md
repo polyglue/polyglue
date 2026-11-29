@@ -1,6 +1,6 @@
 # Generate C and C++ bindings
 
-PolyGlue's C and C++ backends accept one source module with public records and synchronous or async interface operations. Fields, arguments and results can use booleans, fixed-width integers, floating-point scalars, closed enums, flags and nonempty records. Synchronous operations also accept `string` and `bytes`, including as record fields. Operations can return `void`. Unsupported declarations produce a diagnostic before publication.
+PolyGlue's C and C++ backends accept one source module with public records and synchronous or async interface operations. Fields, arguments and results can use booleans, fixed-width integers, floating-point scalars, closed enums, flags and nonempty records. Synchronous and async operations also accept `string` and `bytes`, including as record fields. Operations can return `void`. Unsupported declarations produce a diagnostic before publication.
 
 Use the [calculator IDL](../examples/native/idl/calculator.idl) to try the implementation.
 
@@ -46,7 +46,7 @@ ctest --test-dir build/value-consumer --output-on-failure
 
 ## C async operations
 
-The [sensor IDL](../examples/native-async/operations.idl) contains async record and void operations alongside a synchronous operation. Generate and run the C11 fixture with the companion support library.
+The [sensor IDL](../examples/native-async/operations.idl) contains async record, text and void operations alongside synchronous operations. Generate and run the C11 fixture with the companion support library.
 
 ```bash
 mkdir -p build
@@ -60,6 +60,12 @@ ctest --test-dir build/async-consumer --output-on-failure
 - The provider implements the table entry with typed arguments by value and separate completion and execution tickets. By returning `PG_OK` the provider takes responsibility for both tickets. It calls the generated `pg_<module>_async_<interface>_<method>_complete` with the typed value or `_fail` with a runtime status. The provider can finish inline or later. Call `pg_async_execution_end` after actual work stops, then release the execution and completion tickets. A dispatch failure before the provider takes either ticket is returned to the wrapper and delivered as the accepted operation's outcome.
 - Register an optional `pg_async_watch` wakeup and call the generated `pg_<module>_async_<interface>_<method>_take` to materialize the ready result. `PG_NOT_READY` leaves the outcome unclaimed. The output value is written only on success. `pg_async_cancel` cancels delivery, and the provider can check for cancellation with `pg_async_execution_cancelled`. The application owns when to drive delivery and how to schedule deferred work.
 - Use the generated `pg_<module>_async_<interface>_<method>_observing` entry to additionally observe a shared cancellation token from the same context. The ordinary call has independent cancellation. The [shared cancellation guide](native-support.md#shared-cancellation) covers the tickets and ownership rules.
+
+When an async operation accepts text or bytes, the generated wrapper copies the input before admission. The C provider can read its input views until it acknowledges execution end. The typed `_complete` call copies its output before returning, so the provider can then reuse its buffers.
+
+Async inputs and results each have a 256 MiB payload limit and a 64 MiB limit per text or byte value.
+
+In C, zero-initialize the owned result before calling `_take`. Once it succeeds, use `pg_value_read` for scoped reads. Use `pg_value_clear` for a single value or the generated `_clear` function for a record. C++ consumers receive their text and bytes as owning `std::string` and `std::vector<std::uint8_t>` values from `get()`.
 
 The [native support guide](native-support.md#native-async-operations) documents the underlying tickets and cleanup.
 
