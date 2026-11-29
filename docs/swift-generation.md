@@ -68,3 +68,14 @@ let empty = try await preferences.lookup(query: "")
 ```
 
 The preferences fixture exercises optional records and tagged business results in both directions and runs with the other Swift async examples. [Preferences IDL](../examples/native-optional/preferences.idl) · [Swift fixture](../examples/apple/optional/OptionalCheck.swift)
+
+## Scalar arrays
+
+Swift uses `ContiguousArray<Element>` for arrays of booleans and fixed-width numbers. Returned arrays are owning Swift values. The bridge copies elements from scoped C buffers and encodes each boolean as a byte.
+
+```swift
+let numbers = try store.wide(input: [UInt64.max, 9_007_199_254_740_993])
+let readings = try await store.measure(label: "x", readings: [0.5, -8])
+```
+
+Arrays can appear in record defaults, optionals and either branch of a business result. [Array IDL](../examples/native-arrays/arrays.idl) · [Swift fixture](../examples/apple/arrays/ArrayCheck.swift)

@@ -330,10 +330,13 @@ interface Store {
     compiler = Compiler.from_file(project(tmp_path / "input", source))
     compiler.generate("c", tmp_path / "c")
     compiler.generate("cpp", tmp_path / "cpp")
+    compiler.generate("swift", tmp_path / "swift")
     header = (tmp_path / "cpp/polyglue-native.h").read_text(encoding="utf-8")
     cpp = (tmp_path / "cpp/polyglue-native.hpp").read_text(encoding="utf-8")
+    swift = (tmp_path / "swift/polyglue-native.swift").read_text(encoding="utf-8")
 
     assert header == (tmp_path / "c/polyglue-native.h").read_text(encoding="utf-8")
+    assert header == (tmp_path / "swift/polyglue-native.h").read_text(encoding="utf-8")
     assert "typedef struct pg_demo_array_float64 {\n    const double *data;" in header
     assert "typedef struct pg_demo_array_uint16 {\n    const uint16_t *data;" in header
     assert "pg_array_capture(PG_SCALAR_F64" in header
@@ -343,10 +346,14 @@ interface Store {
     assert "::std::vector<int32_t>{}" in cpp
     assert "pg_exact = ::std::nullopt" in cpp
     assert "::polyglue::ScalarArray::copy<double>" in cpp
+    assert "Swift.ContiguousArray<Swift.Float>([Swift.Float(bitPattern: 2147483648), Swift.Float(bitPattern: 1069547520)])" in swift
+    assert "Swift.ContiguousArray<Swift.Bool>([true, false])" in swift
+    assert "Swift.ContiguousArray<Swift.Int32>([])" in swift
+    assert "PolyGlueArray.read(owner, kind: PG_SCALAR_F64)" in swift
 
     unsupported = Compiler.from_file(project(tmp_path / "managed", "module demo; interface Store { fetch(): array<int8>; }"))
     with pytest.raises(SemanticError, match="Native type is not implemented: array"):
-        unsupported.validate("swift")
+        unsupported.validate("kotlin")
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])

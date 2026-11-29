@@ -18,7 +18,7 @@ add_test(NAME array-c COMMAND array-c)
 set_tests_properties(array-c PROPERTIES TIMEOUT 10)
 
 if(POLYGLUE_CPP_SAMPLE)
-    add_executable(array-cpp array-cpp.cpp)
+    add_executable(array-cpp array-cpp.cpp array-provider.cpp)
     set_target_properties(array-cpp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
     target_link_libraries(array-cpp PRIVATE array-fixture PolyGlue::cpp)
     add_test(NAME array-cpp COMMAND array-cpp)

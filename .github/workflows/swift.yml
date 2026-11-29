@@ -54,7 +54,7 @@ jobs:
           bundle="$work/defaults-swift"
           uv run --locked polyglue generate --target swift --config examples/native-optional/record-defaults.yaml --output "$bundle"
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name DefaultsBindings -emit-module -emit-module-path "$work/modules/DefaultsBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libDefaultsBindings.a"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/optional/RecordDefaultsCheck.swift "$work/modules/libDefaultsBindings.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/defaults"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/defaults/RecordDefaultsCheck.swift "$work/modules/libDefaultsBindings.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/defaults"
           "$work/defaults"
       - name: Audio
         run: |
@@ -75,6 +75,7 @@ jobs:
           bundle="$work/audio-swift"
           arch=$(uname -m)
           sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          export SDKROOT="$sdk"
           target="$arch-apple-ios18.0-simulator"
           mkdir -p "$work/ios-modules"
           cmake -S examples/apple/audio -B "$work/ios-native" -DPOLYGLUE_CPP_BUNDLE="$work/audio-cpp" -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release

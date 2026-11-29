@@ -4,7 +4,7 @@ from struct import unpack
 
 from polyglue.collection_value import CollectionValue
 from polyglue.native_field import NativeField
-from polyglue.swift_profile import swift_identifier
+from polyglue.swift_profile import swift_identifier, swift_type
 
 
 def cpp_default(field: NativeField) -> str:
@@ -55,6 +55,12 @@ def swift_default(field: NativeField, members: dict[tuple[str, int], str]) -> st
 
     if payload is None:
         return "nil"
+
+    if isinstance(field.default, CollectionValue):
+        element = native_type.array_element
+        assert element is not None
+        values = ", ".join(swift_default(replace(field, type=element, default=value), members) for value in payload)
+        return f"{swift_type(native_type)}([{values}])"
 
     if isinstance(payload, bytes):
         escaped = "".join(f"\\u{{{ord(character):x}}}" for character in payload.decode("utf-8"))

@@ -75,6 +75,7 @@ _RESERVED_TYPES = {
     "MemoryLayout",
     "PolyGlueAsyncCancellation",
     "PolyGlueAsyncNotification",
+    "PolyGlueArray",
     "PolyGlueNativeABI",
     "PolyGlueProvider",
     "PolyGlueProviderStorage",
@@ -133,6 +134,9 @@ def swift_type(native_type: NativeType) -> str:
 
     if native_type.boolean:
         return "Swift.Bool"
+
+    if native_type.array_element is not None:
+        return f"Swift.ContiguousArray<{swift_type(native_type.array_element)}>"
 
     if native_type.value_kind:
         return "Swift.String" if native_type.value_kind == "PG_VALUE_UTF8" else "Foundation.Data"

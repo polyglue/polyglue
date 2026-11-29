@@ -30,7 +30,7 @@ The candidate C11 API in `polyglue/value.h` provides independent copies of binar
 
 `pg_array_copy` snapshots the elements into an owning ticket. Pass an empty output token. An invalid descriptor or a failed allocation leaves it empty. `pg_array_read` exposes the aligned data only for the duration of its callback. The callback receives the count and may read the data as the requested element type. A mismatched element kind fails before callback entry. Release the ticket with `pg_value_release` or `pg_value_clear`. [C11 fixture](../tests/native/array-buffer.c)
 
-Generated C and C++ bindings use these functions for IDL arrays. [Array bindings](native-generation.md#scalar-arrays)
+Generated C, C++ and Swift bindings use these functions for IDL arrays. [C and C++ bindings](native-generation.md#scalar-arrays) · [Swift bindings](swift-generation.md#scalar-arrays)
 
 ## Native async operations
 

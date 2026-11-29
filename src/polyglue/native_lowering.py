@@ -34,6 +34,7 @@ _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
+_ARRAY_TARGETS = {"c", "cpp", "swift"}
 _VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
 
 
@@ -47,7 +48,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
     prefix = "pg_" + "_".join(module_c_parts)
     namespace = "::".join(module_c_parts)
     entries = {}
-    allow_arrays = target in {"c", "cpp"}
+    allow_arrays = target in _ARRAY_TARGETS
 
     for unit, scope in zip(analysis.units, analysis.scopes, strict=True):
         if unit.header.name != module:
@@ -222,7 +223,7 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     cpp_members = {"bind", "connect", cpp_name}
     operations = []
     methods = []
-    allow_arrays = target in {"c", "cpp"}
+    allow_arrays = target in _ARRAY_TARGETS
 
     for method in body.methods:
         _check_metadata(method.metadata)

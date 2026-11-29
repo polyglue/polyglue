@@ -139,9 +139,9 @@ An omitted field uses its declared default. Pass `std::nullopt`, `null` or `nil`
 
 | IDL method | C++ | Kotlin | Swift |
 | --- | --- | --- | --- |
-| `wide(input: array<uint64>): array<uint64>;` | ✅ `auto values = api->wide({1, 2});` | 🧭 `api.wide(ulongArrayOf(1uL, 2uL))` | 🧭 `try api.wide(input: samples)` with a typed array |
+| `wide(input: array<uint64>): array<uint64>;` | ✅ `auto values = api->wide({1, 2});` | 🧭 `api.wide(ulongArrayOf(1uL, 2uL))` | ✅ `let values = try api.wide(input: [1, 2])` |
 
-C and C++ support contiguous arrays of boolean and fixed-width numeric elements. [Array example](native-generation.md#scalar-arrays)
+C, C++ and Swift support contiguous arrays of boolean and fixed-width numeric elements. [Native example](native-generation.md#scalar-arrays) · [Swift example](swift-generation.md#scalar-arrays)
 
 ## 📦 Values with planned bindings
 

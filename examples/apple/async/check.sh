@@ -10,6 +10,11 @@ cd "$repo"
 mkdir -p "$output"
 output=$(CDPATH='' cd -- "$output" && pwd -P)
 
+if [ -n "$device" ]; then
+    sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+    export SDKROOT="$sdk"
+fi
+
 run_fixture() {
     fixture=$1
     config=$2
@@ -32,7 +37,6 @@ run_fixture() {
 
     set --
     if [ -n "$device" ]; then
-        sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
         set -- -sdk "$sdk" -target "$arch-apple-ios$deployment-simulator"
     fi
     bundle="$work/swift"
@@ -50,3 +54,4 @@ run_fixture() {
 run_fixture async examples/native-async/module.yaml AsyncBindings
 run_fixture result examples/native-result/module.yaml ResultBindings
 run_fixture optional examples/native-optional/module.yaml OptionalBindings
+run_fixture arrays examples/native-arrays/module.yaml ArrayBindings
