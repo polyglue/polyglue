@@ -77,6 +77,7 @@ Check generation, runtime and build coverage in the [target matrix](PROJECT.md#2
 ## 📚 Documentation
 
 - Explore IDL features, examples and binding support in the [IDL feature guide](docs/idl-feature-guide.md).
+- See how Flutter calls a repository implemented in C++, Kotlin or Swift in the [Flutter repository guide](docs/flutter-repository.md).
 - Generate, compile and run the calculator example with the [native bindings guide](docs/native-generation.md).
 - Find the type system, runtime contracts and target matrix in the [project specification](PROJECT.md).
 

@@ -31,6 +31,8 @@ A synchronous Dart provider runs only inside an admitted FFI call on the isolate
 
 This profile covers Dart Native. Dart Web, Flutter plugins, async IDL operations, streams, and forced isolate teardown remain open.
 
+The [Flutter repository guide](flutter-repository.md) shows how the Dart API connects to C++, Kotlin or Swift in a native app.
+
 ## Text and bytes
 
 Use `String` for `string` and `Uint8List` for `bytes`. Text preserves the exact Unicode scalar sequence, including leading U+FEFF, decomposed characters and embedded NUL. An unpaired surrogate in an argument reports `PG_INVALID_ARGUMENT`. A malformed text result reports `PG_INVALID_DESCRIPTOR`.
