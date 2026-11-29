@@ -67,7 +67,25 @@ _KEYWORDS = frozenset(
         "while",
     ]
 )
-_RESERVED_TYPES = {"Any", "AnyObject", "Error", "Foundation", "MemoryLayout", "PolyGlueNativeABI", "PolyGlueProvider", "PolyGlueProviderStorage", "PolyGlueRuntimeError", "PolyGlueValue", "Self", "Swift", "Unmanaged", "UnsafeMutablePointer", "UnsafeMutableRawPointer"}
+_RESERVED_TYPES = {
+    "Any",
+    "AnyObject",
+    "Error",
+    "Foundation",
+    "MemoryLayout",
+    "PolyGlueAsyncCancellation",
+    "PolyGlueAsyncNotification",
+    "PolyGlueNativeABI",
+    "PolyGlueProvider",
+    "PolyGlueProviderStorage",
+    "PolyGlueRuntimeError",
+    "PolyGlueValue",
+    "Self",
+    "Swift",
+    "Unmanaged",
+    "UnsafeMutablePointer",
+    "UnsafeMutableRawPointer",
+}
 _SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)} | {"float": "Float", "double": "Double"}
 
 

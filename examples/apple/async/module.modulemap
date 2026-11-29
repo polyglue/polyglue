@@ -1,0 +1,4 @@
+module AsyncFixture {
+    header "async-fixture.h"
+    export *
+}

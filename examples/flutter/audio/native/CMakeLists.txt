@@ -21,6 +21,8 @@ elseif(APPLE)
     enable_language(Swift)
     target_sources(playback PRIVATE
         "${POLYGLUE_SWIFT_BUNDLE}/polyglue-native.swift"
+        "${POLYGLUE_SWIFT_BUNDLE}/support/swift/PolyGlueAsyncCancellation.swift"
+        "${POLYGLUE_SWIFT_BUNDLE}/support/swift/PolyGlueAsyncNotification.swift"
         "${POLYGLUE_SWIFT_BUNDLE}/support/swift/PolyGlueProvider.swift"
         "${POLYGLUE_SWIFT_BUNDLE}/support/swift/PolyGlueProviderStorage.swift"
         "${POLYGLUE_SWIFT_BUNDLE}/support/swift/PolyGlueRuntimeError.swift"

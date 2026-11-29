@@ -108,3 +108,9 @@ def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp
     assert "try await provider.play(url: input1)" in output
     assert "pg_demo_async_player_echo_complete(completion, native)" in output
     assert "pg_async_execution_end(execution)" in output
+    assert "public protocol Player: AnyObject, Swift.Sendable" in output
+    assert "using owner: PolyGlueProvider, in context: pg_token" in output
+    assert "pg_demo_async_player_echo_observing(context, owner, cancellation.token, _pgView1, &operation)" in output
+    assert "polyglue_private_pg_demo_async_player_echo_deliver(operation, { cookie, _, value in" in output
+    assert (swift / "support/swift/PolyGlueAsyncNotification.swift").is_file()
+    assert (swift / "support/swift/PolyGlueAsyncCancellation.swift").is_file()

@@ -6253,7 +6253,7 @@ The [Dart Native login fixture](examples/dart/result/result_check.dart) passed i
 
 #### Async playback
 
-The [Android audio fixture](examples/android/src/androidTest/kotlin/polyglue/example/AudioChecks.kt) passed on an arm64 emulator with CheckJNI enabled. An application-owned C++ thread calls the generated Kotlin provider. The provider prepares a WAV file, starts playback and pauses it on the Android main dispatcher. The fixture also verifies cancellation before entry using a closed coroutine scope. Kotlin async consumption and shared Flutter attachment remain open.
+The [Android audio fixture](examples/android/src/androidTest/kotlin/polyglue/example/AudioChecks.kt) passed on an arm64 emulator with CheckJNI enabled. An application-owned C++ thread calls the generated Kotlin provider. The provider prepares a WAV file, starts playback and pauses it on the Android main dispatcher. The fixture also verifies cancellation before entry using a closed coroutine scope. Flutter calls the same Kotlin provider through FFI and JNI in the [audio fixture](#kb-239). Kotlin async consumption remains open.
 
 #### Attachments
 
@@ -6309,7 +6309,9 @@ The [Android audio fixture](examples/android/src/androidTest/kotlin/polyglue/exa
 
 #### Async playback
 
-The [Swift playback fixture](examples/apple/audio/AudioCheck.swift) passed in Swift 6 mode on macOS arm64 and the arm64 iOS simulator. C++ calls the generated async provider from a worker. Swift plays and pauses WAV data with AVAudioPlayer on its main actor and reports an invalid source URL through the runtime status. Swift async consumption, Flutter integration and physical iOS devices remain open.
+The [Swift playback fixture](examples/apple/audio/AudioCheck.swift) passed in Swift 6 mode on macOS arm64 and the arm64 iOS simulator. C++ calls the generated async provider from a worker. Swift plays and pauses WAV data with AVAudioPlayer on its main actor and reports an invalid source URL through the runtime status. Flutter calls a Swift provider through FFI in the [audio fixture](#kb-239). Physical iOS devices remain open.
+
+The [Swift async consumer](examples/apple/async/AsyncCheck.swift) passed in Swift 6 mode on macOS and the iOS simulator. It checks inline and application-worker completion, mixed sync calls, copied text and bytes, invalid context, native errors, Swift task cancellation before admission and after provider entry, and rejection of late completion.
 
 #### Attachments
 
@@ -6778,7 +6780,7 @@ Emscripten 7.0.1 and CMake 4.4.3 compiled the shared core from a bundle generate
 
 #### Progress
 
-The [Dart Native HTTP login example](examples/login/README.md) uses the generated C++ provider on one application-owned worker with one queue slot. The loopback server holds a response until the Dart isolate observes the request and checks queue saturation. The example verifies a typed session, HTTP 401 and 503 business outcomes and a separate transport error. It passed locally in JIT and AOT on macOS arm64. Flutter and the broader application acceptance remain open.
+The [Dart Native HTTP login example](examples/login/README.md) uses the generated C++ provider on one application-owned worker with one queue slot. The loopback server holds a response until the Dart isolate observes the request and checks queue saturation. The example verifies a typed session, HTTP 401 and 503 business outcomes and a separate transport error. It passed locally in JIT and AOT on macOS arm64. The [Flutter login fixture](#kb-239) exercises the same C++ provider. Broader application acceptance remains open.
 
 #### Attachments
 

@@ -59,7 +59,9 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name PlaybackBindings -emit-module -emit-module-path "$work/modules/PlaybackBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libPlaybackBindings.a"
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/audio -Xcc "-I$bundle/support/c/include" examples/apple/audio/*.swift "$work/modules/libPlaybackBindings.a" "$work/audio-native/libapple-audio-fixture.a" "$work/audio-native/support/libpolyglue-runtime.a" -lc++ -o "$work/audio"
           "$work/audio"
-      - name: iOS audio
+      - name: Async
+        run: sh examples/apple/async/check.sh
+      - name: iOS
         run: |
           work="$PWD/build/apple"
           bundle="$work/audio-swift"
@@ -76,3 +78,4 @@ jobs:
           trap 'xcrun simctl shutdown "$device"' EXIT
           xcrun simctl bootstatus "$device" -b
           xcrun simctl spawn "$device" "$work/ios-audio"
+          sh examples/apple/async/check.sh "$PWD/build/swift-async-ios" "$device"

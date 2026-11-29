@@ -64,7 +64,7 @@ private func _pgFromNative(_ value: {{ record.type.c_name }}){% if record.type.c
 
 {% endfor %}
 {% for interface in plan.interfaces %}
-public protocol {{ interface.cpp_name }}: AnyObject {
+public protocol {{ interface.cpp_name }}: AnyObject{% if interface.has_async %}, Swift.Sendable{% endif %} {
 {% for op in interface.operations %}
     func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) {% if op.async_contract %}async {% endif %}throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif +%}
 {% endfor %}
@@ -108,17 +108,35 @@ private func _pg_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg 
 
 {% endif %}
 {% endfor %}
-{% if not interface.has_async %}
 private final class _pg_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
+{% if interface.has_async %}
+    private let owner: pg_token
+    private let context: pg_token
+
+    init(taking owner: pg_token, context: pg_token) {
+        self.owner = owner
+        self.context = context
+    }
+
+    deinit {
+        precondition(pg_provider_release(owner) == PG_OK)
+    }
+{% else %}
     private let provider: PolyGlueProvider
 
     init(provider: PolyGlueProvider) {
         self.provider = provider
     }
+{% endif %}
 
 {% for op in interface.operations %}
+{% if op.async_contract %}
+{% include "swift/async-consumer.swift.jinja" %}
+{% else %}
     func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }} _pgArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+{% if not interface.has_async %}
         let owner = try provider.borrow()
+{% endif %}
 {% if op.result.owned_name %}
         var result = {{ op.result.owned_name }}()
         defer { {{ "pg_value_clear" if op.result.value_kind else (op.result.owned_name ~ "_clear") }}(&result) }
@@ -136,11 +154,11 @@ private final class _pg_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
         return {{ from_c(op.result, "result") }}
 {% endif %}
     }
+{% endif %}
 
 {% endfor %}
 }
 
-{% endif %}
 public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in context: pg_token) throws -> PolyGlueProvider {
     let header = pg_abi_header(abi_version: PG_ABI_VERSION, struct_size: Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride))
     let table = {{ interface.c_name }}_table(header: header{% for op in interface.operations %}, {{ op.c_name }}: _pg_{{ op.function }}{% endfor %})
@@ -157,15 +175,26 @@ public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in c
     return PolyGlueProvider(taking: owner)
 }
 
-{% if not interface.has_async %}
-public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: PolyGlueProvider) throws -> any {{ interface.cpp_name }} {
+public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: PolyGlueProvider{% if interface.has_async %}, in context: pg_token{% endif %}) throws -> any {{ interface.cpp_name }} {
+{% if interface.has_async %}
+    let token = try owner.retainNativeOwner()
+    let size = Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride)
+    let status = pg_async_binding_validate(context, token, {{ interface.c_name }}_contract(), size)
+
+    guard status == PG_OK else {
+        _ = pg_provider_release(token)
+        throw PolyGlueRuntimeError(status: status)
+    }
+
+    return _pg_{{ interface.c_name }}_Proxy(taking: token, context: context)
+{% else %}
     let provider = try PolyGlueProvider(retaining: owner.borrow())
     let token = try provider.borrow()
-    var call = pg_provider_call()
     let size = Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride)
+    var call = pg_provider_call()
     try PolyGlueProvider.check(pg_provider_enter(token, {{ interface.c_name }}_contract(), size, &call))
     try PolyGlueProvider.check(pg_provider_leave(call.pin))
     return _pg_{{ interface.c_name }}_Proxy(provider: provider)
-}
 {% endif %}
+}
 {% endfor %}
