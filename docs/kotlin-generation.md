@@ -45,7 +45,7 @@ A record copies a binary field when it is constructed and when the field is read
 
 ## Asynchronous Kotlin providers
 
-An async IDL operation becomes a Kotlin `suspend` function. Bind its implementation with an explicit `CoroutineScope` that has a job and a dispatcher. Add `kotlinx-coroutines-core` to projects that generate async Kotlin bindings.
+An async IDL operation becomes a Kotlin `suspend` function. Bind its implementation with an explicit `CoroutineScope` that has a job and a dispatcher. Add `kotlinx-coroutines-core` and include `support/kotlin-async/` once in projects that use async Kotlin bindings.
 
 ```kotlin
 val owner = AudioPlayerBinding.bind(player, context, playbackScope)

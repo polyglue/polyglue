@@ -174,5 +174,8 @@ def test_kotlin_async_providers_export_suspend_methods_and_share_native_abi(tmp_
     assert "fun `pause`(): kotlin.Unit" in interface
     assert "scope: CoroutineScope" in binding
     assert "AsyncProvider.dispatch" in binding
+    assert (kotlin / "support/kotlin-async/AsyncProvider.kt").is_file()
+    assert not (native / "support/kotlin-async").exists()
+    assert not (kotlin / "kotlin/polyglue/support/AsyncProvider.kt").exists()
     assert "pg_demo_async_player_echo_complete" in bridge
     assert "pg_async_execution_end(execution)" in bridge
