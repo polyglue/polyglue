@@ -1,6 +1,6 @@
 # Generate Swift bindings
 
-The Swift backend accepts synchronous contracts over booleans, fixed-width integers, floating-point scalars, closed enums, flags and records. Swift owns the public value structs and throwing instance protocols. The generated Clang module connects them to the same C ABI used by [C and C++](native-generation.md).
+The Swift backend accepts synchronous contracts over booleans, fixed-width integers, floating-point scalars, closed enums, flags, text, bytes and records. Swift owns the public value structs and throwing instance protocols. The generated Clang module connects them to the same C ABI used by [C and C++](native-generation.md).
 
 ```bash
 uv sync --locked
@@ -22,3 +22,7 @@ The enum and flags example imports `ModeBindings`. An enum's `rawValue` is its a
 Provider registration takes an explicit native context and requires a `Sendable` Swift implementation. Use an implementation whose methods and final destruction can run on the calling native thread. `bind` holds the Swift implementation and typed table until the native runtime destroys the last reference. `connect` retains a separate ticket. `close()` releases a Swift owner. An explicitly retained native ticket must be released by its native consumer.
 
 The initial profile exercises direct synchronous calls in one native image. A combined Objective-C and native Swift product, host-bound execution, async calls, and physical-device verification remain open. The standalone Objective-C module has its own [Swift importer example](objc-generation.md).
+
+## Text and bytes
+
+Use `String` for `string` and `Data` for `bytes`, including inside a record. The binding preserves UTF-8 bytes without Unicode normalization, including embedded NUL, and copies binary data into independent values. A native provider that returns malformed UTF-8 causes the Swift call to throw `PolyGlueRuntimeError` with `PG_INVALID_DESCRIPTOR`. [Shared IDL](../examples/native-values/messages.idl) · [Swift and C++ example](../examples/apple/values/ValuesCheck.swift) · [Build commands](../.github/workflows/swift.yml)

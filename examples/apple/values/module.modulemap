@@ -1,0 +1,4 @@
+module PolyGlueValuesFixture {
+    header "../../native-values/values-interop.h"
+    export *
+}

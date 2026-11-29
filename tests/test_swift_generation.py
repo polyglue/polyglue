@@ -66,3 +66,22 @@ def test_swift_lowers_nominal_values_in_nested_records(tmp_path):
     assert "public static let Remote: Self = Self(rawValue: 2147483648)" in source
     assert "private func _pgFromNative(_ value: pg_modes_value_envelope) throws -> Envelope" in source
     assert "func configure(input: Envelope) throws -> Envelope" in source
+
+
+def test_swift_values_use_scoped_inputs_and_own_the_public_result(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: texts}\nsources: [texts.idl]\n", encoding="utf-8")
+    source = "module texts; record Model { text: string; } interface Store { combine(text: string, payload: bytes, model: Model): Model; }"
+    (tmp_path / "texts.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    swift = tmp_path / "swift"
+    native = tmp_path / "c"
+    compiler.generate("swift", swift)
+    compiler.generate("c", native)
+
+    assert (swift / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    assert (swift / "support/swift/PolyGlueValue.swift").is_file()
+    rendered = (swift / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert "func combine(text: Swift.String, payload: Foundation.Data, model: Model) throws -> Model" in rendered
+    assert "PolyGlueValue.withView(_pgArg1) { _pgView1 in\n            PolyGlueValue.withView(_pgArg2) { _pgView2 in\n                _pgWithNative(_pgArg3) { _pgView3 in" in rendered
+    assert "defer { polyglue_owned_pg_texts_value_model_clear(&result) }" in rendered

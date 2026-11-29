@@ -67,7 +67,7 @@ _KEYWORDS = frozenset(
         "while",
     ]
 )
-_RESERVED_TYPES = {"Any", "AnyObject", "Error", "MemoryLayout", "PolyGlueNativeABI", "PolyGlueProvider", "PolyGlueProviderStorage", "PolyGlueRuntimeError", "Self", "Swift", "Unmanaged", "UnsafeMutablePointer", "UnsafeMutableRawPointer"}
+_RESERVED_TYPES = {"Any", "AnyObject", "Error", "Foundation", "MemoryLayout", "PolyGlueNativeABI", "PolyGlueProvider", "PolyGlueProviderStorage", "PolyGlueRuntimeError", "PolyGlueValue", "Self", "Swift", "Unmanaged", "UnsafeMutablePointer", "UnsafeMutableRawPointer"}
 _SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)} | {"float": "Float", "double": "Double"}
 
 
@@ -87,7 +87,7 @@ def swift_throwing_types(plan: NativePlan) -> set[str]:
     throwing = {definition.type.c_name for definition in plan.enums}
 
     for record in plan.records:
-        if any(field.type.c_name in throwing for field in record.fields):
+        if any(field.type.owned_name or field.type.c_name in throwing for field in record.fields):
             throwing.add(record.type.c_name)
 
     return throwing
@@ -96,6 +96,9 @@ def swift_throwing_types(plan: NativePlan) -> set[str]:
 def swift_type(native_type: NativeType) -> str:
     if native_type.boolean:
         return "Swift.Bool"
+
+    if native_type.value_kind:
+        return "Swift.String" if native_type.value_kind == "PG_VALUE_UTF8" else "Foundation.Data"
 
     if native_type.record or native_type.nominal:
         return native_type.cpp_name

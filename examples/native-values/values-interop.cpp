@@ -1,0 +1,77 @@
+#include "values-interop.h"
+
+#include <cstdint>
+#include <memory>
+#include <new>
+#include <string>
+#include <vector>
+
+#include "polyglue-native.hpp"
+
+namespace {
+
+class StoreProvider final : public messages::Store {
+   public:
+    messages::Packet echo(messages::Packet input) override {
+        return input;
+    }
+
+    std::string text(std::string input) override {
+        if (input == "bad result") {
+            return std::string(1, static_cast<char>(0xff));
+        }
+
+        return input;
+    }
+
+    std::vector<std::uint8_t> binary(std::vector<std::uint8_t> input) override {
+        return input;
+    }
+
+    std::uint64_t length(std::string input) override {
+        return input.size();
+    }
+};
+
+}  // namespace
+
+extern "C" pg_status bind_cpp_value_store(pg_token context, pg_token* owner) {
+    try {
+        std::unique_ptr<messages::Store> provider = std::make_unique<StoreProvider>();
+        return messages::Store::bind(context, provider, owner);
+    } catch (const std::bad_alloc&) {
+        return PG_RESOURCE_EXHAUSTED;
+    } catch (...) {
+        return PG_PROVIDER_FAILED;
+    }
+}
+
+extern "C" pg_status verify_foreign_value_store(pg_token owner) {
+    try {
+        const auto consumer = messages::Store::connect(owner);
+        const std::string text("\xef\xbb\xbf\x65\xcc\x81\x00\xf0\x9f\x92\xa1", 11);
+        const std::vector<std::uint8_t> bytes{0xff, 0, 0x80};
+        const auto response = consumer->echo({bytes, {text, true}});
+
+        if (response.payload != bytes || response.header.text != text || !response.header.active || consumer->text(text) != text || consumer->binary(bytes) != bytes || consumer->length(text) != text.size()) {
+            return PG_INVALID_DESCRIPTOR;
+        }
+
+        if (!consumer->text({}).empty() || !consumer->binary({}).empty()) {
+            return PG_INVALID_DESCRIPTOR;
+        }
+
+        try {
+            (void)consumer->text("provider error");
+            return PG_INVALID_DESCRIPTOR;
+        } catch (const polyglue::RuntimeError& error) {
+            return error.status() == PG_PROVIDER_FAILED ? PG_OK : error.status();
+        }
+    } catch (const polyglue::RuntimeError& error) {
+        return error.status();
+    } catch (const std::bad_alloc&) {
+        return PG_RESOURCE_EXHAUSTED;
+    } catch (...) {
+        return PG_PROVIDER_FAILED;
+    }
+}

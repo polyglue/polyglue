@@ -1,33 +1,10 @@
 #include "polyglue-native.hpp"
+#include "values-interop.h"
 #include "values-fixture.h"
 
 #include <cstdint>
-#include <memory>
 #include <string>
 #include <vector>
-
-class StoreProvider final : public messages::Store {
-   public:
-    messages::Packet echo(messages::Packet input) override {
-        return input;
-    }
-
-    std::string text(std::string input) override {
-        if (input == "bad result") {
-            return std::string(1, static_cast<char>(0xff));
-        }
-
-        return input;
-    }
-
-    std::vector<std::uint8_t> binary(std::vector<std::uint8_t> input) override {
-        return input;
-    }
-
-    std::uint64_t length(std::string input) override {
-        return input.size();
-    }
-};
 
 int main() {
     pg_token context{};
@@ -58,8 +35,7 @@ int main() {
         REQUIRE(error.status() == PG_INVALID_ARGUMENT);
     }
 
-    std::unique_ptr<messages::Store> provider = std::make_unique<StoreProvider>();
-    REQUIRE(messages::Store::bind(context, provider, &cpp_owner) == PG_OK);
+    REQUIRE(bind_cpp_value_store(context, &cpp_owner) == PG_OK);
     check_c_values(cpp_owner);
 
     auto cpp_consumer = messages::Store::connect(cpp_owner);

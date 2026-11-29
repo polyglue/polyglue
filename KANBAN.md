@@ -4075,7 +4075,9 @@ The C11 and C++20 backends lower IDL booleans to canonical 0/1 bytes at the C AB
 
 #### Progress
 
-C11 and C++20 compile synchronous text and byte values, including nested records. The C entry points snapshot inputs before provider entry and stage returned owners before publishing them. C++ uses owning native string and vector values. The [native values fixture](examples/native-values/messages.idl) passed in both call directions on macOS arm64 with AppleClang 21.0.0 in strict Release, with ASan and UBSan, and from a wheel installed outside the checkout. It exercises supplementary Unicode, embedded NUL, empty values, binary bytes, invalid input and provider output, repeated or missing result submission, and context drain with outstanding values. Async and other backends remain open.
+C11 and C++20 compile synchronous text and byte values, including nested records. The C entry points snapshot inputs before provider entry and stage returned owners before publishing them. C++ uses owning native string and vector values. The [native values fixture](examples/native-values/messages.idl) passed in both call directions on macOS arm64 with AppleClang 21.0.0 in strict Release, with ASan and UBSan, and from a wheel installed outside the checkout. It exercises supplementary Unicode, embedded NUL, empty values, binary bytes, invalid input and provider output, repeated or missing result submission, and context drain with outstanding values.
+
+Swift uses `String` and `Data` in the same contract. The [Swift and C++ fixture](examples/apple/values/ValuesCheck.swift) passed in both directions on macOS arm64 and the arm64 iPhone 18 Pro simulator with Xcode 27.2 and Swift 6.4.2. It verified exact UTF-8, including a leading BOM and decomposed text, embedded NUL, empty values, independent binary data, nested records, malformed native results and Swift provider errors. The wheel installed outside the checkout reproduced the compiled generated sources and Swift value support. Async and other backends remain open.
 
 #### Attachments
 

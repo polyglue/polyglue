@@ -211,11 +211,11 @@ def test_rejects_unlowerable_semantics_before_creating_artifacts(tmp_path, decla
 
 
 @pytest.mark.parametrize("declarations", ["record Item { text: string; }", "interface Service { read(): bytes; }", "interface Service { write(data: bytes): void; }"])
-def test_native_value_generation_is_limited_to_native_targets(tmp_path, declarations):
+def test_value_generation_requires_a_supported_target(tmp_path, declarations):
     compiler = Compiler.from_file(project(tmp_path, f"module demo; {declarations}"))
     compiler.generate("cpp", tmp_path / "generated")
 
-    for target in ("dart", "kotlin", "objc", "swift", "wasm"):
+    for target in ("dart", "kotlin", "objc", "wasm"):
         with pytest.raises(SemanticError, match="String and bytes generation"):
             compiler.validate(target)
 

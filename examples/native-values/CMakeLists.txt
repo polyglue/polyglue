@@ -17,7 +17,7 @@ target_link_libraries(values-c PRIVATE values-fixture)
 add_test(NAME values-c COMMAND values-c)
 
 if(POLYGLUE_CPP_SAMPLE)
-    add_executable(values-cpp values-cpp.cpp)
+    add_executable(values-cpp values-cpp.cpp values-interop.cpp)
     set_target_properties(values-cpp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
     target_link_libraries(values-cpp PRIVATE values-fixture PolyGlue::cpp)
     add_test(NAME values-cpp COMMAND values-cpp)

@@ -1,0 +1,86 @@
+import Foundation
+import PolyGlueNativeABI
+
+enum PolyGlueValue {
+    static func withView<Result>(_ value: Swift.String, _ body: (pg_bytes_view) -> Result) -> Result {
+        var text = value
+
+        return text.withUTF8 { bytes in
+            body(pg_bytes_view(data: bytes.baseAddress, size: Swift.UInt64(bytes.count)))
+        }
+    }
+
+    static func withView<Result>(_ value: Foundation.Data, _ body: (pg_bytes_view) -> Result) -> Result {
+        value.withUnsafeBytes { (bytes: Swift.UnsafeRawBufferPointer) in
+            let data = bytes.bindMemory(to: Swift.UInt8.self)
+            return body(pg_bytes_view(data: data.baseAddress, size: Swift.UInt64(data.count)))
+        }
+    }
+
+    static func text(_ view: pg_bytes_view) throws -> Swift.String {
+        let bytes = try checkedBuffer(view)
+
+        guard let value = Swift.String(validating: bytes, as: Swift.UTF8.self) else {
+            throw PolyGlueRuntimeError(status: PG_INVALID_DESCRIPTOR)
+        }
+
+        return value
+    }
+
+    static func bytes(_ view: pg_bytes_view) throws -> Foundation.Data {
+        let bytes = try checkedBuffer(view)
+
+        guard let address = bytes.baseAddress, !bytes.isEmpty else {
+            return Foundation.Data()
+        }
+
+        return Foundation.Data(bytes: address, count: bytes.count)
+    }
+
+    static func text(_ owner: pg_token) throws -> Swift.String {
+        try read(owner, kind: PG_VALUE_UTF8) { cookie, view in
+            PolyGlueValue.write(cookie, reading: view, decode: PolyGlueValue.text)
+        }
+    }
+
+    static func bytes(_ owner: pg_token) throws -> Foundation.Data {
+        try read(owner, kind: PG_VALUE_BYTES) { cookie, view in
+            PolyGlueValue.write(cookie, reading: view, decode: PolyGlueValue.bytes)
+        }
+    }
+
+    private static func checkedBuffer(_ view: pg_bytes_view) throws -> Swift.UnsafeBufferPointer<Swift.UInt8> {
+        try PolyGlueProvider.check(pg_value_validate(PG_VALUE_BYTES, view))
+        return Swift.UnsafeBufferPointer(start: view.data, count: Swift.Int(view.size))
+    }
+
+    private static func read<Result>(_ owner: pg_token, kind: pg_value_kind, reader: pg_value_reader) throws -> Result {
+        var result: Result?
+        let status = withUnsafeMutablePointer(to: &result) { pointer in
+            pg_value_read(owner, kind, reader, pointer)
+        }
+        try PolyGlueProvider.check(status)
+
+        guard let result else {
+            throw PolyGlueRuntimeError(status: PG_INVALID_DESCRIPTOR)
+        }
+
+        return result
+    }
+
+    private static func write<Result>(_ cookie: Swift.UnsafeMutableRawPointer?, reading view: pg_bytes_view, decode: (pg_bytes_view) throws -> Result) -> pg_status {
+        guard let cookie else {
+            return PG_INVALID_ARGUMENT
+        }
+
+        do {
+            let value = try decode(view)
+            cookie.assumingMemoryBound(to: Swift.Optional<Result>.self).pointee = value
+            return PG_OK
+        } catch let error as PolyGlueRuntimeError {
+            return error.status
+        } catch {
+            return PG_INVALID_DESCRIPTOR
+        }
+    }
+}
