@@ -1,0 +1,51 @@
+from base64 import urlsafe_b64encode
+from hashlib import sha256
+from importlib.metadata import distribution
+from pathlib import Path
+
+from polyglue.semantic_error import SemanticError
+from polyglue.source_span import SourceSpan
+
+
+def load_native_support(span: SourceSpan) -> dict[str, bytes]:
+    package = distribution("polyglue")
+    entries = tuple(package.files or ())
+    anchors = [entry for entry in entries if entry.name == "CMakeLists.txt"]
+
+    if len(anchors) != 1:
+        raise SemanticError("SUPPORT_RESOURCES", "The installed package must contain one native support root", span)
+
+    base = anchors[0].parent
+    installed_root = Path(package.locate_file(base)).resolve()
+    resources = {}
+
+    for entry in sorted(entries):
+        if not entry.is_relative_to(base):
+            continue
+
+        relative = entry.relative_to(base)
+        source = Path(package.locate_file(entry))
+
+        if ".." in relative.parts or source.is_symlink() or not source.resolve().is_relative_to(installed_root):
+            raise SemanticError("SUPPORT_RESOURCES", f"Support resource escapes its installed root: {relative}", span)
+
+        size = entry.size
+
+        if size is None or not 0 <= size <= 16 * 1024 * 1024:
+            raise SemanticError("SUPPORT_RESOURCES", f"Installed support resource has an invalid size: {relative}", span)
+
+        try:
+            with source.open("rb") as stream:
+                contents = stream.read(size + 1)
+        except OSError as error:
+            raise SemanticError("SUPPORT_RESOURCES", f"Could not read installed support resource: {relative}", span) from error
+
+        encoded = urlsafe_b64encode(sha256(contents).digest()).decode("ascii").rstrip("=")
+        expected = entry.hash
+
+        if len(contents) != size or expected is None or expected.mode != "sha256" or expected.value != encoded:
+            raise SemanticError("SUPPORT_RESOURCES", f"Installed support resource hash mismatch: {relative}", span)
+
+        resources[f"support/{relative.as_posix()}"] = contents
+
+    return resources

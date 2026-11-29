@@ -2,7 +2,7 @@
 
 > **Current development version:** `0.0.1` (unreleased, local/CI testing only).
 >
-> **Status:** The Python package provides [source-only IDL analysis](docs/source-analysis.md). The companion library provides a [native support prototype](docs/native-support.md) for synchronous provider ownership and call admission. Binding generation and foreign-host conformance remain open.
+> **Status:** The installed Python compiler provides IDL analysis and [initial C11/C++20 binding generation](docs/native-generation.md) for synchronous integer and record contracts. It bundles matching [native support](docs/native-support.md) for provider ownership and call admission. Managed targets, broader native generation and full conformance remain open.
 
 Always write the product name as PolyGlue, with an uppercase P and G, in documentation, headings, branding, illustrations and user-facing text. Keep lowercase polyglue for technical identifiers such as the Python package, CLI command and repository path. Preserve language-specific identifier conventions.
 

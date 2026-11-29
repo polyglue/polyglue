@@ -1,0 +1,11 @@
+from dataclasses import dataclass
+
+from polyglue.native_operation import NativeOperation
+
+
+@dataclass(frozen=True, slots=True)
+class NativeInterface:
+    c_name: str
+    cpp_name: str
+    operations: tuple[NativeOperation, ...]
+    contract: bytes

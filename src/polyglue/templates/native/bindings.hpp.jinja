@@ -1,0 +1,143 @@
+{% macro qualified(type) -%}{% if type.record %}::{{ plan.namespace }}::{% endif %}{{ type.cpp_name }}{%- endmacro %}
+#ifndef {{ plan.guard }}_HPP
+#define {{ plan.guard }}_HPP
+
+#include "polyglue-native.h"
+
+#include <memory>
+#include <new>
+#include <polyglue/provider-pin.hpp>
+#include <polyglue/provider-reference.hpp>
+#include <polyglue/runtime-error.hpp>
+
+namespace {{ plan.namespace }} {
+
+{% for record in plan.records %}
+struct {{ record.type.cpp_name }} {
+{% for field in record.fields %}
+    {{ field.type.cpp_name }} {{ field.cpp_name }};
+{% endfor %}
+};
+
+{% endfor %}
+{% for interface in plan.interfaces %}
+class {{ interface.cpp_name }} {
+   public:
+    virtual ~{{ interface.cpp_name }}() = default;
+{% for operation in interface.operations %}
+    virtual {{ operation.result.cpp_name }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ arg.type.cpp_name }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) = 0;
+{% endfor %}
+
+    static pg_status bind(pg_token context, std::unique_ptr<{{ interface.cpp_name }}>& provider, pg_token* owner) noexcept;
+    static std::unique_ptr<{{ interface.cpp_name }}> connect(pg_token owner);
+};
+
+{% endfor %}
+namespace detail {
+
+{% for record in plan.records %}
+inline {{ record.type.c_name }} to_native(const {{ qualified(record.type) }}& value) noexcept {
+    return { {% for field in record.fields %}{% if field.type.record %}to_native(value.{{ field.cpp_name }}){% else %}value.{{ field.cpp_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %} };
+}
+
+inline {{ qualified(record.type) }} from_native(const {{ record.type.c_name }}& value) noexcept {
+    return { {% for field in record.fields %}{% if field.type.record %}from_native(value.{{ field.c_name }}){% else %}value.{{ field.c_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %} };
+}
+
+{% endfor %}
+{% for interface in plan.interfaces %}
+{% for operation in interface.operations %}
+extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+    auto& provider = *static_cast<::{{ plan.namespace }}::{{ interface.cpp_name }}*>(cookie);
+
+    try {
+{% if operation.result.c_name != "void" %}
+        const auto value = provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{% if arg.type.record %}from_native(arg{{ loop.index }}){% else %}arg{{ loop.index }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
+        *result = {% if operation.result.record %}to_native(value){% else %}value{% endif %};
+{% else %}
+        provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{% if arg.type.record %}from_native(arg{{ loop.index }}){% else %}arg{{ loop.index }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
+{% endif %}
+        return PG_OK;
+    } catch (const ::polyglue::RuntimeError& error) {
+        return error.status();
+    } catch (const std::bad_alloc&) {
+        return PG_RESOURCE_EXHAUSTED;
+    } catch (...) {
+        return PG_PROVIDER_FAILED;
+    }
+}
+
+{% endfor %}
+extern "C" inline void PG_CALL {{ interface.c_name }}_destroy(void* cookie) noexcept {
+    const std::unique_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> owner(static_cast<::{{ plan.namespace }}::{{ interface.cpp_name }}*>(cookie));
+}
+
+class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ interface.cpp_name }} {
+   public:
+    explicit {{ interface.cpp_name }}Proxy(pg_token owner) : reference_(owner) {
+        const ::polyglue::ProviderPin<{{ interface.c_name }}_table> call(reference_.token(), {{ interface.c_name }}_contract());
+
+        if (call.status() != PG_OK) {
+            throw ::polyglue::RuntimeError(call.status());
+        }
+    }
+
+{% for operation in interface.operations %}
+    {{ qualified(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} pg_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
+{% if operation.result.c_name != "void" %}
+        {{ operation.result.c_name }} pg_result{};
+{% endif %}
+        const auto pg_status_code = {{ operation.function }}(reference_.token(){% for arg in operation.arguments %}, {% if arg.type.record %}to_native(pg_arg{{ loop.index }}){% else %}pg_arg{{ loop.index }}{% endif %}{% endfor %}{% if operation.result.c_name != "void" %}, &pg_result{% endif %});
+
+        if (pg_status_code != PG_OK) {
+            throw ::polyglue::RuntimeError(pg_status_code);
+        }
+{% if operation.result.c_name != "void" %}
+
+        return {% if operation.result.record %}from_native(pg_result){% else %}pg_result{% endif %};
+{% endif %}
+    }
+
+{% endfor %}
+   private:
+    const ::polyglue::ProviderReference reference_;
+};
+
+{% endfor %}
+}  // namespace detail
+
+{% for interface in plan.interfaces %}
+inline pg_status {{ interface.cpp_name }}::bind(pg_token context, std::unique_ptr<{{ interface.cpp_name }}>& provider, pg_token* owner) noexcept {
+    static const {{ interface.c_name }}_table table = {
+        {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+{% for operation in interface.operations %}
+        detail::pg_bridge_{{ operation.function }},
+{% endfor %}
+    };
+
+    if (!owner || reinterpret_cast<uintptr_t>(owner) % alignof(pg_token) != 0) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    if (!provider) {
+        *owner = {};
+        return PG_INVALID_ARGUMENT;
+    }
+
+    const auto status = {{ interface.c_name }}_bind(context, &table, provider.get(), detail::{{ interface.c_name }}_destroy, owner);
+
+    if (status == PG_OK) {
+        (void)provider.release();
+    }
+
+    return status;
+}
+
+inline std::unique_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::connect(pg_token owner) {
+    return std::make_unique<detail::{{ interface.cpp_name }}Proxy>(owner);
+}
+
+{% endfor %}
+}  // namespace {{ plan.namespace }}
+
+#endif

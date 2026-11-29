@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   generator:
-    name: Python source frontend
+    name: Python compiler
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -61,6 +61,10 @@ jobs:
           printf 'module sample; record Account { id: uint64; }\n' > sample.idl
           "$consumer/venv/bin/polyglue" --version
           test "$("$consumer/venv/bin/polyglue" analyze-sources --config module.yaml --json)" = '{"source_files": 1, "declarations": 1}'
+          "$consumer/venv/bin/polyglue" generate --config module.yaml --target cpp --output generated
+          test -f generated/polyglue-native.hpp
+          test -f generated/support/CMakeLists.txt
+          test -f generated/support/c/include/polyglue/abi.h
           printf 'module sample; record Account { id: Missing; }\n' > sample.idl
           if "$consumer/venv/bin/polyglue" analyze-sources --config module.yaml --json 2> diagnostic.json; then
             exit 1
@@ -83,3 +87,35 @@ jobs:
       - run: cmake -S tests/native -B build/native -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build/native --parallel
       - run: ctest --test-dir build/native --output-on-failure
+
+  native-bindings:
+    name: Generated ${{ matrix.target }} bindings
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: c
+            cpp-sample: "OFF"
+          - target: cpp
+            cpp-sample: "ON"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Generate and execute the calculator
+        env:
+          TARGET: ${{ matrix.target }}
+          CPP_SAMPLE: ${{ matrix.cpp-sample }}
+        run: |
+          mkdir -p build
+          uv run --locked polyglue generate --config examples/native/module.yaml --target "$TARGET" --output build/generated-native
+          cmake -S examples/native -B build/consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-native" -DPOLYGLUE_CPP_SAMPLE="$CPP_SAMPLE" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/consumer --parallel
+          ctest --test-dir build/consumer --output-on-failure

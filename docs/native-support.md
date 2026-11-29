@@ -22,4 +22,4 @@ cmake --build build/native --parallel
 ctest --test-dir build/native --output-on-failure
 ```
 
-The C test uses a handwritten typed function table to exercise the ABI directly. The C++ test uses coordinated threads to verify that closing admission does not interrupt an invocation that already holds a pin, and that draining includes actual callback completion. The tests provide evidence for native support primitives. Generator integration and the managed host adapters remain open.
+The C test uses a handwritten typed function table to exercise the ABI directly. The C++ test uses coordinated threads to verify that closing admission does not interrupt an invocation that already holds a pin, and that draining includes actual callback completion. See [native generation](native-generation.md) for the independent generated C and C++ consumer fixtures. Managed host adapters remain open.

@@ -8474,21 +8474,22 @@ The source suite checks imported alias resolution, canonical overload collisions
 
 #### Acceptance criteria
 
-- [ ] Generate the minimal C11/C++20 consumer/provider pair from the IDL and execute a call, error path and explicit teardown through the companion support.
+- [x] Generate the minimal C11/C++20 consumer/provider pair from the IDL and execute a call, error path and explicit teardown through the companion support.
 - [ ] Generate Android and Apple bindings for the same contract. Compile and execute a managed call to C++ and a reverse call with actual target toolchains and fixtures.
 - [ ] Run the consumer's ordinary build and test tools directly. Record actual compiler, architecture and execution environment.
 
 #### Progress
 
-The native support prototype owns explicit context controls, provider tickets and synchronous call pins. The typed C++ pin keeps the provider alive across owner release. The next integration is emission of the C11/C++20 interface adapter and linking it against the same support library.
+The calculator IDL emits C11 and C++20 types and typed native adapters. The bundle carries version-matched support from the installed generator. Both consumer/provider directions run through the shared native tickets and explicit teardown. Android and Apple generation and consumer integration are next.
 
 #### Verification
 
-Local macOS arm64, AppleClang 21.0.0 and CMake 4.4.3. The two native fixtures passed in a strict Release build and separate AddressSanitizer/UndefinedBehaviorSanitizer and ThreadSanitizer builds. They cover typed native calls, incompatible descriptors, separate releases, stale tickets and mismatched origins, concurrent close and destructor reentry. Python regression remains 306 tests with exact 100% statement and branch coverage. Hosted execution, generated calls and mobile proof remain open.
+Local macOS arm64, AppleClang 21.0.0 and CMake 4.4.3. Independently generated C and C++ bundles compiled in separate strict Release builds. C exercised C and C++ providers, and C++ exercised a C provider. The generated C and C++ fixtures also passed under ASan/UBSan and from an isolated installed wheel outside the checkout. Python regression passed 342 tests, with 2042/2042 statements and 762/762 branches in 72 production files. The native CI matrix passed actionlint. Hosted execution and mobile proof remain open.
 
 #### Attachments
 
 - [Native support prototype](docs/native-support.md)
+- [Native generation and consumer build](docs/native-generation.md)
 
 <!-- KANBAN:CARDS:END -->
 
@@ -8496,7 +8497,7 @@ Local macOS arm64, AppleClang 21.0.0 and CMake 4.4.3. The two native fixtures pa
 
 ### Scope and flow
 
-- **Scope:** [PROJECT.md](PROJECT.md), blob `d86fd0d765e8a7ea1e440e6ed74ea19c68fe4acb`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
+- **Scope:** [PROJECT.md](PROJECT.md), blob `36c5ecb2bf9553abe3d50708bcd153eb84926251`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
 - **Traceability:** Active records point to the applicable specification sections and exact line ranges. Unchanged historical ranges use immutable links. The revised section 22 integration gates belong to KB-006. Closed scope is preserved in the archive.
 - **Execution order:** Use the active acceptance gates to pick prerequisites. Start with [KB-352](#kb-352) and prove C/C++ and mobile consumer/provider slices before freezing the ABI or expanding target coverage. Use actual local and GitHub-hosted CI evidence. Ten distinct full reviews remain mandatory at final stabilization.
 - **Start boundary:** First actual entry into doing.

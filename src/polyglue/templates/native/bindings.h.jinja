@@ -1,0 +1,96 @@
+#ifndef {{ plan.guard }}_H
+#define {{ plan.guard }}_H
+
+#include <polyglue/abi.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+#define {{ plan.guard }}_ALIGNOF alignof
+#define {{ plan.guard }}_ZERO {}
+extern "C" {
+#else
+#define {{ plan.guard }}_ALIGNOF _Alignof
+#define {{ plan.guard }}_ZERO {0}
+#endif
+
+{% for record in plan.records %}
+typedef struct {{ record.type.c_name }} {
+{% for field in record.fields %}
+    {{ field.type.c_name }} {{ field.c_name }};
+{% endfor %}
+} {{ record.type.c_name }};
+
+{% endfor %}
+{% for interface in plan.interfaces %}
+typedef struct {{ interface.c_name }}_table {
+    pg_abi_header header;
+{% for operation in interface.operations %}
+    pg_status (PG_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %});
+{% endfor %}
+} {{ interface.c_name }}_table;
+
+static inline pg_contract_id {{ interface.c_name }}_contract(void) {
+    const pg_contract_id contract = {{'{{'}}{{ interface.contract | join(", ") }}{{'}}'}};
+    return contract;
+}
+
+static inline pg_status {{ interface.c_name }}_bind(pg_token context, const {{ interface.c_name }}_table *table, void *cookie, pg_destroy_provider destroy, pg_token *owner) {
+    const pg_provider_descriptor descriptor = {
+        {PG_ABI_VERSION, (uint32_t)sizeof(pg_provider_descriptor)}, {{ interface.c_name }}_contract(),
+        (const pg_abi_header *)table, cookie, destroy,
+    };
+    return pg_provider_create(context, &descriptor, owner);
+}
+{% for operation in interface.operations %}
+
+static inline pg_status {{ operation.function }}(pg_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) {
+{% if operation.result.c_name != "void" %}
+    if (!result || (uintptr_t)result % {{ plan.guard }}_ALIGNOF({{ operation.result.c_name }}) != 0) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    {{ operation.result.c_name }} value = {{ plan.guard }}_ZERO;
+    *result = value;
+{% endif %}
+    pg_provider_call call = {{ plan.guard }}_ZERO;
+    pg_status status = pg_provider_enter(owner, {{ interface.c_name }}_contract(), (uint32_t)sizeof({{ interface.c_name }}_table), &call);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    status = PG_INVALID_DESCRIPTOR;
+
+    if ((uintptr_t)call.table % {{ plan.guard }}_ALIGNOF({{ interface.c_name }}_table) == 0) {
+        const {{ interface.c_name }}_table *table = (const {{ interface.c_name }}_table *)call.table;
+
+        if (table->{{ operation.c_name }}) {
+            status = table->{{ operation.c_name }}(call.cookie{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, &value{% endif %});
+        }
+    }
+
+    const pg_status leave_status = pg_provider_leave(call.pin);
+
+    if (status != PG_OK) {
+        return status;
+    }
+{% if operation.result.c_name != "void" %}
+
+    if (leave_status == PG_OK) {
+        *result = value;
+    }
+{% endif %}
+
+    return leave_status;
+}
+{% endfor %}
+
+{% endfor %}
+#ifdef __cplusplus
+}
+#endif
+#undef {{ plan.guard }}_ALIGNOF
+#undef {{ plan.guard }}_ZERO
+
+#endif

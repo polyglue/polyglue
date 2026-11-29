@@ -1,0 +1,286 @@
+import json
+from hashlib import sha256
+from pathlib import Path
+
+import pytest
+from filelock import FileLock
+
+from polyglue.cli import main
+from polyglue.compiler import Compiler
+from polyglue.semantic_error import SemanticError
+
+_SOURCE = """
+module demo;
+record Outer { item: Inner; }
+record Inner { account_id: uint64; }
+interface Store { load(input: Outer, count: int16): Outer; reset(): void; }
+"""
+
+
+def project(root: Path, source: str = _SOURCE, name: str = "demo") -> Path:
+    root.mkdir(exist_ok=True)
+    config = root / "module.yaml"
+    config.write_text(f"module: {{name: {name}}}\nsources: [main.idl]\n", encoding="utf-8")
+    (root / "main.idl").write_text(source, encoding="utf-8")
+    return config
+
+
+def test_native_bindings_emit_same_c_abi_for_both_targets_and_are_reproducible(tmp_path):
+    compiler = Compiler.from_file(project(tmp_path / "input"))
+    left = tmp_path / "c"
+    right = tmp_path / "cpp"
+
+    assert compiler.generate("c", left) == ("polyglue-native.h",)
+    assert compiler.generate("cpp", right) == ("polyglue-native.h", "polyglue-native.hpp")
+
+    header = (left / "polyglue-native.h").read_bytes()
+    assert header == (right / "polyglue-native.h").read_bytes()
+    assert b"uint64_t account_id;" in header
+    assert header.index(b"struct pg_demo_value_inner") < header.index(b"struct pg_demo_value_outer")
+    assert b"pg_demo_value_outer arg1, int16_t arg2" in header
+
+    cpp = (right / "polyglue-native.hpp").read_bytes()
+    assert b"uint64_t accountId;" in cpp
+    assert b"virtual Outer load(Outer input, int16_t count)" in cpp
+    assert b"virtual void reset()" in cpp
+
+    manifest = json.loads((right / "polyglue-manifest.json").read_text(encoding="utf-8"))
+    assert manifest["files"]["polyglue-native.h"] == sha256(header).hexdigest()
+    assert manifest["files"]["polyglue-native.hpp"] == sha256(cpp).hexdigest()
+    assert manifest["files"]["support/CMakeLists.txt"] == sha256((right / "support/CMakeLists.txt").read_bytes()).hexdigest()
+    assert manifest["module"] == ["demo"]
+    assert manifest["target"] == "cpp"
+
+    counterpart = Compiler.from_file(project(tmp_path / "relocated"))
+    other = tmp_path / "other"
+    counterpart.generate("cpp", other)
+
+    def snapshot(bundle: Path):
+        return {path.relative_to(bundle): path.read_bytes() for path in bundle.rglob("*") if path.is_file()}
+
+    assert snapshot(right) == snapshot(other)
+
+
+def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, capsys):
+    config = project(tmp_path)
+    destination = tmp_path / "generated"
+    initial = set(tmp_path.iterdir())
+    arguments = ["--config", str(config), "--target", "c", "--json"]
+
+    assert main(["validate", *arguments]) == 0
+    assert json.loads(capsys.readouterr().out) == {"module": "demo", "target": "c"}
+    assert set(tmp_path.iterdir()) == initial
+    assert main(["generate", *arguments, "--output", str(destination)]) == 0
+    assert json.loads(capsys.readouterr().out) == {"target": "c", "files": ["polyglue-native.h"]}
+
+
+@pytest.mark.parametrize(
+    ("declarations", "code"),
+    [
+        ("", "NATIVE_EMPTY"),
+        ("private record Hidden { id: int32; }", "NATIVE_UNSUPPORTED"),
+        ("record Empty {}", "NATIVE_UNSUPPORTED"),
+        ("record Generic<T> { id: T; }", "NATIVE_UNSUPPORTED"),
+        ("record Value { id: int32 = 3; }", "NATIVE_UNSUPPORTED"),
+        ("@other record Value { id: int32; }", "NATIVE_UNSUPPORTED"),
+        ("record Value { text: string; }", "NATIVE_UNSUPPORTED"),
+        ("interface Service { load(): Service; }", "NATIVE_UNSUPPORTED"),
+        ("interface Service { async load(): int32; }", "NATIVE_UNSUPPORTED"),
+        ("interface Parent { id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
+        ("record Value { new: int32; }", "NATIVE_NAME"),
+        ("record Value { _2: int32; }", "NATIVE_NAME"),
+        ("record FooBar { id: int32; } record Foo_Bar { id: int32; }", "NATIVE_NAME_COLLISION"),
+        ("record Value { item1: int32; item_1: int32; }", "NATIVE_NAME_COLLISION"),
+        ("interface Builder { bind(): int32; }", "NATIVE_NAME_COLLISION"),
+        ("interface FirstFoo { bar(): int32; } interface First { fooBar(): int32; }", "NATIVE_NAME_COLLISION"),
+    ],
+)
+def test_rejects_unlowerable_semantics_before_creating_artifacts(tmp_path, declarations, code):
+    compiler = Compiler.from_file(project(tmp_path, f"module demo; {declarations}"))
+    root = tmp_path / "generated"
+
+    with pytest.raises(SemanticError) as raised:
+        compiler.generate("c", root)
+
+    assert raised.value.code == code
+    assert not root.exists()
+
+
+def test_rejects_wrong_targets_empty_selection_and_multi_module_plan(tmp_path):
+    first = tmp_path / "first"
+    config = project(first)
+    with pytest.raises(SemanticError) as raised:
+        Compiler.from_file(config).validate("swift")
+    assert raised.value.code == "TARGET_UNSUPPORTED"
+
+    (first / "main.idl").unlink()
+    config.write_text("module: {name: demo}", encoding="utf-8")
+    with pytest.raises(SemanticError) as raised:
+        Compiler.from_file(config).validate("cpp")
+    assert raised.value.code == "NATIVE_EMPTY"
+
+    project(first)
+    project(tmp_path / "second", "module other; record Item { id: int32; }", "other")
+    config = tmp_path / "polyglue.yaml"
+    config.write_text("modules: [first/module.yaml, second/module.yaml]", encoding="utf-8")
+    with pytest.raises(SemanticError) as raised:
+        Compiler.from_file(config).validate("cpp")
+    assert raised.value.code == "NATIVE_MODULES"
+
+
+def test_rejects_standard_library_namespace(tmp_path):
+    config = project(tmp_path, "module std; record Item { id: int32; }", "std")
+    with pytest.raises(SemanticError) as raised:
+        Compiler.from_file(config).validate("cpp")
+    assert raised.value.code == "NATIVE_NAME"
+
+
+def test_owned_generation_reuses_bytes_regenerates_missing_and_protects_edits(tmp_path):
+    compiler = Compiler.from_file(project(tmp_path))
+    root = tmp_path / "generated"
+    compiler.generate("cpp", root)
+    header = root / "polyglue-native.h"
+    original = header.read_bytes()
+    before = header.stat().st_mtime_ns
+
+    compiler.generate("cpp", root)
+    assert header.stat().st_mtime_ns == before
+
+    header.unlink()
+    compiler.generate("cpp", root)
+    assert header.read_bytes() == original
+
+    header.write_text("edited", encoding="utf-8")
+    with pytest.raises(SemanticError) as raised:
+        compiler.generate("cpp", root)
+    assert raised.value.code == "OUTPUT_MODIFIED"
+    assert header.read_text(encoding="utf-8") == "edited"
+
+    compiler.generate("cpp", root, overwrite_owned=True)
+    assert header.read_bytes() == original
+
+
+def test_unowned_files_wrong_plan_and_invalid_manifests_are_never_replaced(tmp_path):
+    compiler = Compiler.from_file(project(tmp_path))
+    root = tmp_path / "generated"
+    root.mkdir()
+    user_file = root / "user.txt"
+    user_file.write_text("mine", encoding="utf-8")
+
+    def assert_failure(target: str):
+        with pytest.raises(SemanticError) as raised:
+            compiler.generate(target, root, overwrite_owned=True)
+        assert raised.value.code == "OUTPUT_UNOWNED"
+
+    assert_failure("c")
+    assert user_file.read_text() == "mine"
+    user_file.unlink()
+    root.rmdir()
+
+    compiler.generate("cpp", root)
+    assert_failure("c")
+    user_file.write_text("mine", encoding="utf-8")
+    assert_failure("cpp")
+    user_file.unlink()
+
+    manifest = root / "polyglue-manifest.json"
+    correct = json.loads(manifest.read_bytes())
+    for invalid in ("{", "null", " " * 65_537, json.dumps(dict(correct, files=())), json.dumps(dict(correct, files={"../escape": "0" * 64}))):
+        manifest.write_text(invalid, encoding="utf-8")
+        assert_failure("cpp")
+        assert manifest.read_text() == invalid
+
+
+def test_output_rejects_symlinks_missing_parents_and_nested_bundles(tmp_path):
+    compiler = Compiler.from_file(project(tmp_path))
+    root = tmp_path / "generated"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    redirect = tmp_path / "redirect"
+    redirect.symlink_to(outside, target_is_directory=True)
+
+    def assert_bad_path(path: Path):
+        with pytest.raises(SemanticError) as raised:
+            compiler.generate("c", path)
+        assert raised.value.code == "OUTPUT_PATH"
+
+    assert_bad_path(redirect / "bundle")
+    assert_bad_path(tmp_path / "missing-parent" / "bundle")
+    assert_bad_path(Path(tmp_path.anchor))
+    lock = tmp_path / ".generated.polyglue.lock"
+    lock.symlink_to(outside / "not-owned")
+    assert_bad_path(root)
+    lock.unlink()
+
+    compiler.generate("c", root)
+    assert_bad_path(root / "nested")
+
+    outside_file = outside / "keep"
+    outside_file.write_text("unowned", encoding="utf-8")
+    header = root / "polyglue-native.h"
+    header.unlink()
+    header.symlink_to(outside_file)
+    assert_bad_path(root)
+    assert outside_file.read_text() == "unowned"
+
+    header.unlink()
+    support = root / "support"
+    support.rename(outside / "support")
+    support.symlink_to(outside / "support", target_is_directory=True)
+    assert_bad_path(root)
+    assert (outside / "support/CMakeLists.txt").is_file()
+
+
+def test_concurrent_generation_does_not_mutate_while_locked(tmp_path):
+    compiler = Compiler.from_file(project(tmp_path))
+    root = tmp_path / "generated"
+    lock = tmp_path / ".generated.polyglue.lock"
+
+    with FileLock(lock, preserve_lock_file=True), pytest.raises(SemanticError) as raised:
+        compiler.generate("c", root)
+
+    assert raised.value.code == "OUTPUT_BUSY"
+    assert not root.exists()
+
+
+def test_recovers_complete_previous_bundle_after_failed_publication(tmp_path, monkeypatch):
+    compiler = Compiler.from_file(project(tmp_path))
+    root = tmp_path / "generated"
+    compiler.generate("c", root)
+    header_name = "polyglue-native.h"
+    previous = (root / header_name).read_bytes()
+    project(tmp_path, _SOURCE.replace("uint64", "uint32"))
+    rename = Path.rename
+
+    def interrupt_publish(self, target):
+        if self.name == "bundle":
+            raise OSError("Publication interrupted")
+        return rename(self, target)
+
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(Path, "rename", interrupt_publish)
+        with pytest.raises(SemanticError) as raised:
+            compiler.generate("c", root)
+
+    assert raised.value.code == "OUTPUT_WRITE"
+    assert not root.exists()
+    backup = tmp_path / ".generated.polyglue-previous"
+    assert (backup / header_name).read_bytes() == previous
+    compiler.generate("c", root)
+    assert b"uint32_t account_id" in (root / header_name).read_bytes()
+    assert not backup.exists()
+
+
+def test_recovery_discards_verified_backup_after_success(tmp_path):
+    from shutil import copytree
+
+    compiler = Compiler.from_file(project(tmp_path))
+    root = tmp_path / "generated"
+    compiler.generate("c", root)
+    backup = tmp_path / ".generated.polyglue-previous"
+    copytree(root, backup)
+
+    compiler.generate("c", root)
+
+    assert root.is_dir()
+    assert not backup.exists()
