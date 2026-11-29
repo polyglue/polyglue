@@ -2,6 +2,7 @@ from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 
 from polyglue.dependency_graph import dependency_closure
+from polyglue.member_validation import validate_declaration_members
 from polyglue.semantic_error import SemanticError
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_discovery import discover_sources
@@ -44,5 +45,6 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
     for unit, scope in zip(units, scopes, strict=True):
         for declaration in unit.declarations:
             validate_declaration_types(declaration, scope)
+            validate_declaration_members(declaration)
 
     return SourceAnalysis(units, symbols, scopes)
