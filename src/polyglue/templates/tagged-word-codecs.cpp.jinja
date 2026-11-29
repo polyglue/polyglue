@@ -115,7 +115,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {% elif optional %}
 {% set branches = (("", none), ("value", optional)) %}
 {% endif %}
-[[maybe_unused]] pg_status read_{{ type.c_name }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}pg_jni::ByteArrays& references, [[maybe_unused]] pg_jni::ByteArrays::Snapshot* buffers,{% else %}const polyglue::ByteValues* references,{% if packed_lists %} [[maybe_unused]] pg_wasm::ListViews& lists,{% endif %}{% endif %} [[maybe_unused]] pg_status invalid, {{ type.c_name }}& value) noexcept {
+[[maybe_unused]] pg_status read_{{ type.c_name }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}pg_jni::ByteArrays& references, [[maybe_unused]] pg_jni::ByteArrays::Snapshot* buffers,{% else %}const polyglue::ByteValues* references,{% if packed_lists %} [[maybe_unused]] polyglue::ListViews& lists,{% endif %}{% endif %} [[maybe_unused]] pg_status invalid, {{ type.c_name }}& value) noexcept {
 {% if optional or result %}
     switch (words[offset]) {
 {% for field, payload in branches %}

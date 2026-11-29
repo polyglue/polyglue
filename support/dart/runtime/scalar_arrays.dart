@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'pg_bytes_view.dart';
 import 'polyglue_error.dart';
 import 'scalar_values.dart';
 
@@ -14,7 +15,7 @@ final class ScalarArray<T> {
 
   int byteLength(T value) {
     final count = _count(value);
-    if (count > (64 * 1024 * 1024) ~/ width) {
+    if (count > maxValueBytes ~/ width) {
       throw const PolyGlueError(10);
     }
     return count * width;
@@ -41,6 +42,35 @@ final boolArray = ScalarArray<List<bool>>(1, (value) => value.length, List<bool>
     bytes[i] = value[i] ? 1 : 0;
   }
 });
+
+final boolList = boolArray;
+final int8List = _integerList(1, true, Int8List.sublistView);
+final uint8List = _integerList(1, false, Uint8List.sublistView);
+final int16List = _integerList(2, true, Int16List.sublistView);
+final uint16List = _integerList(2, false, Uint16List.sublistView);
+final int32List = _integerList(4, true, Int32List.sublistView);
+final uint32List = _integerList(4, false, Uint32List.sublistView);
+final int64List = int64Array;
+final uint64List = uint64Array;
+final float32List = _scalarList<double>(4, Float32List.sublistView, checkedFloat32);
+final float64List = _scalarList<double>(8, Float64List.sublistView, (value) => value);
+
+ScalarArray<List<int>> _integerList(int width, bool signed, List<int> Function(TypedData) view) {
+  return _scalarList<int>(width, view, (value) => checkedInt(value, width * 8, signed));
+}
+
+ScalarArray<List<T>> _scalarList<T>(int width, List<T> Function(TypedData) view, T Function(T) check) {
+  return ScalarArray<List<T>>(width, (value) => value.length, (value) => List<T>.unmodifiable(value.map(check)), (bytes) => List<T>.unmodifiable(view(bytes)), (value, bytes, invalid) {
+    final output = view(bytes);
+    try {
+      for (var index = 0; index < output.length; ++index) {
+        output[index] = check(value[index]);
+      }
+    } on RangeError {
+      throw PolyGlueError(invalid);
+    }
+  });
+}
 
 ScalarArray<T> _typed<T extends TypedData>(int width, T Function(TypedData) view, T Function(T) copy) {
   return ScalarArray<T>(width, (value) => value.lengthInBytes ~/ width, copy, (bytes) => copy(view(bytes)), (value, bytes, _) => bytes.setAll(0, Uint8List.sublistView(value)));

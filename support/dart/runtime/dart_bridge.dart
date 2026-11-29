@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 
@@ -9,6 +8,8 @@ import 'pg_bytes_view.dart';
 import 'pg_token.dart';
 import 'polyglue_error.dart';
 import 'scalar_arrays.dart';
+import 'text_values.dart';
+import 'value_lists.dart';
 
 part 'async_calls.dart';
 part 'callback_root.dart';

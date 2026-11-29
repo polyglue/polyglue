@@ -1,6 +1,6 @@
 # Generate Dart Native bindings
 
-The Dart target emits a source package and a C++ FFI adapter for boolean, integer, floating-point, enum, flags, text, bytes, scalar array and record contracts. It uses the same [native runtime](native-support.md) as C and C++. Dart models use `BigInt` for both signed and unsigned 64-bit integers and retain exact values in nested records. Floating-point fields use `double`. Conversion to float32 rounds to nearest with ties to even and rejects finite overflow.
+The Dart target emits a source package and a C++ FFI adapter for boolean, integer, floating-point, enum, flags, text, bytes, primitive list, scalar array and record contracts. It uses the same [native runtime](native-support.md) as C and C++. Dart models use `BigInt` for both signed and unsigned 64-bit integers and retain exact values in nested records. Floating-point fields use `double`. Conversion to float32 rounds to nearest with ties to even and rejects finite overflow.
 
 The example uses Dart 3.14.1 and CMake. The command below uses the macOS library name. On Linux use `libarithmetic-dart.so`. With the Visual Studio generator use `Release/arithmetic-dart.dll` inside the native build directory.
 
@@ -103,3 +103,15 @@ final cleared = ArrayDefaults(unsignedValues: const FieldValue<List<BigInt>?>(nu
 ```
 
 Calls copy the arrays across FFI. Records hold independent, unmodifiable snapshots. Omitted fields use their declared defaults. Use `FieldValue` to override a non-null array default. An empty list and `null` remain distinct. Dart can supply synchronous implementations and await native async calls that carry arrays. [Shared IDL](../examples/native-arrays/arrays.idl) · [Dart fixture](../examples/dart/arrays/array_check.dart)
+
+## Primitive lists
+
+IDL `list<T>` uses Dart `List<T>`. Use `List<bool>` for booleans, `List<int>` for integers up to 32 bits, `List<BigInt>` for 64-bit integers and `List<double>` for floating-point numbers. Text and byte lists use `List<String>` and `List<Uint8List>`.
+
+```dart
+final input = ListPacket(names: FieldValue(['first', '', 'first']), blobs: [Uint8List.fromList([0, 255])]);
+final numbers = store.numbers([255, 0, 255]);
+final outcome = await store.transfer('x', input);
+```
+
+Lists preserve order, duplicates and empty elements. Returned lists and record fields own read-only snapshots, including each mutable byte element. Declared defaults apply when a field is omitted. Optional fields distinguish `null` from an empty list. Use `FieldValue` to override a declared list default. Lists work in synchronous calls with Dart and native providers, and in asynchronous calls to native providers. [IDL](../examples/native-arrays/dart-sync.idl) · [Dart fixture](../examples/dart/arrays/array_check.dart)

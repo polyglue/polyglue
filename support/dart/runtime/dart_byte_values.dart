@@ -6,7 +6,6 @@ final class DartByteValues {
   final DartBridge _bridge;
   final Pointer<PgByteValues> _values;
   Pointer<PgBytesView> _scratch = nullptr;
-  static const _maxSize = 64 * 1024 * 1024;
 
   void writeBytes(int index, Uint8List value) {
     _allocate(index, value.length).setAll(0, value);
@@ -25,63 +24,24 @@ final class DartByteValues {
   }
 
   void writeText(int index, String value, int invalid) {
-    var size = 0;
-    for (final scalar in _scalars(value, invalid)) {
-      size += scalar < 0x80
-          ? 1
-          : scalar < 0x800
-          ? 2
-          : scalar < 0x10000
-          ? 3
-          : 4;
-      if (size > _maxSize) {
-        throw const PolyGlueError(10);
-      }
-    }
-
-    final data = _allocate(index, size);
-    var offset = 0;
-
-    for (final scalar in _scalars(value, invalid)) {
-      if (scalar < 0x80) {
-        data[offset++] = scalar;
-      } else if (scalar < 0x800) {
-        data[offset++] = 0xc0 | (scalar >> 6);
-        data[offset++] = 0x80 | (scalar & 0x3f);
-      } else {
-        if (scalar > 0xffff) {
-          data[offset++] = 0xf0 | (scalar >> 18);
-          data[offset++] = 0x80 | ((scalar >> 12) & 0x3f);
-        } else {
-          data[offset++] = 0xe0 | (scalar >> 12);
-        }
-
-        data[offset++] = 0x80 | ((scalar >> 6) & 0x3f);
-        data[offset++] = 0x80 | (scalar & 0x3f);
-      }
-    }
+    final size = textByteLength(value, invalid, maxValueBytes);
+    writeUtf8(value, _allocate(index, size), invalid);
   }
 
   Uint8List readBytes(int index) => Uint8List.fromList(_read(index));
 
-  String readText(int index) {
-    final data = _read(index);
-    var start = 0;
+  String readText(int index) => readUtf8(_read(index));
 
-    while (start + 3 <= data.length && data[start] == 0xef && data[start + 1] == 0xbb && data[start + 2] == 0xbf) {
-      start += 3;
-    }
+  void writeList<T>(int index, ValueList<T> codec, List<T> value, int invalid) {
+    codec.encode(value, invalid, (size) => _allocate(index, size));
+  }
 
-    try {
-      final text = const Utf8Decoder().convert(data, start);
-      return start == 0 ? text : '\uFEFF' * (start ~/ 3) + text;
-    } on FormatException {
-      throw const PolyGlueError(2);
-    }
+  List<T> readList<T>(int index, ValueList<T> codec) {
+    return codec.read(_read(index));
   }
 
   Uint8List _allocate(int index, int size) {
-    if (size > _maxSize) {
+    if (size > maxValueBytes) {
       throw const PolyGlueError(10);
     }
 
@@ -112,28 +72,6 @@ final class DartByteValues {
   void _close() {
     if (_scratch != nullptr) {
       _bridge._free(_scratch.cast());
-    }
-  }
-
-  static Iterable<int> _scalars(String text, int invalid) sync* {
-    for (var i = 0; i < text.length; ++i) {
-      final first = text.codeUnitAt(i);
-
-      if (first < 0xd800 || first > 0xdfff) {
-        yield first;
-        continue;
-      }
-
-      if (first > 0xdbff || ++i == text.length) {
-        throw PolyGlueError(invalid);
-      }
-
-      final second = text.codeUnitAt(i);
-      if (second < 0xdc00 || second > 0xdfff) {
-        throw PolyGlueError(invalid);
-      }
-
-      yield 0x10000 + ((first - 0xd800) << 10) + second - 0xdc00;
     }
   }
 }

@@ -164,7 +164,7 @@ jobs:
           dart run bin/optional_check.dart "$library"
           dart compile exe bin/optional_check.dart -o optional-check.exe
           ./optional-check.exe "$library"
-      - name: Arrays
+      - name: Sequences
         shell: bash
         env:
           NATIVE_LIBRARY: ${{ matrix.library }}

@@ -2,9 +2,9 @@
 {% set named_fields = record.fields | selectattr("omittable") | list %}
 {% set optional_fields = record.fields | selectattr("type.optional_payload") | list %}
 {% set optional_comparison = optional_fields | selectattr("type.optional_payload.value_kind", "equalto", "PG_VALUE_BYTES") | list + optional_fields | selectattr("type.optional_payload.float_width") | list %}
-{% set array_fields = [] %}
-{% for field in record.fields if (field.type.optional_payload or field.type).array_element %}
-{% set _ = array_fields.append(field) %}
+{% set sequence_fields = [] %}
+{% for field in record.fields if (field.type.optional_payload or field.type).array_element or (field.type.optional_payload or field.type).list_element %}
+{% set _ = sequence_fields.append(field) %}
 {% endfor %}
 {% set wrapped_fields = [] %}
 {% for field in named_fields if profile.wraps_default(field) %}
@@ -45,10 +45,13 @@ import 'support/field_value.dart' as _pgFields;
 import 'support/scalar_values.dart';
 {% endif %}
 
-{% if array_fields %}
+{% if profile.uses_arrays(record.fields | map(attribute="type")) %}
 import 'support/scalar_arrays.dart' as _pgArray;
 {% endif %}
-{% if optional_comparison or array_fields %}
+{% if profile.uses_value_lists(record.fields | map(attribute="type")) %}
+import 'support/value_lists.dart' as _pgList;
+{% endif %}
+{% if optional_comparison or sequence_fields %}
 import 'support/result_value.dart';
 {% endif %}
 {% if optional_fields %}
@@ -77,10 +80,10 @@ final class {{ record.type.cpp_name }} {
 {% endfor %}
 
     @override
-    bool operator ==(Object other) => other is {{ record.type.cpp_name }}{% for field in record.fields %} && {% if field in array_fields %}sameResultValue({{ field.cpp_name }}, other.{{ field.cpp_name }}){% elif field.type.value_kind == "PG_VALUE_BYTES" %}sameBytes(_{{ field.cpp_name }}, other._{{ field.cpp_name }}){% elif field in optional_comparison %}sameResultValue({{ "_" if field.type.optional_payload.value_kind == "PG_VALUE_BYTES" }}{{ field.cpp_name }}, other.{{ "_" if field.type.optional_payload.value_kind == "PG_VALUE_BYTES" }}{{ field.cpp_name }}){% elif field.type.float_width %}sameFloat({{ field.cpp_name }}, other.{{ field.cpp_name }}){% else %}{{ field.cpp_name }} == other.{{ field.cpp_name }}{% endif %}{% endfor %};
+    bool operator ==(Object other) => other is {{ record.type.cpp_name }}{% for field in record.fields %} && {% if field in sequence_fields %}sameResultValue({{ field.cpp_name }}, other.{{ field.cpp_name }}){% elif field.type.value_kind == "PG_VALUE_BYTES" %}sameBytes(_{{ field.cpp_name }}, other._{{ field.cpp_name }}){% elif field in optional_comparison %}sameResultValue({{ "_" if field.type.optional_payload.value_kind == "PG_VALUE_BYTES" }}{{ field.cpp_name }}, other.{{ "_" if field.type.optional_payload.value_kind == "PG_VALUE_BYTES" }}{{ field.cpp_name }}){% elif field.type.float_width %}sameFloat({{ field.cpp_name }}, other.{{ field.cpp_name }}){% else %}{{ field.cpp_name }} == other.{{ field.cpp_name }}{% endif %}{% endfor %};
 
     @override
-    int get hashCode => Object.hashAll([{% for field in record.fields %}{% if field in array_fields %}resultValueHash({{ field.cpp_name }}){% elif field.type.value_kind == "PG_VALUE_BYTES" %}Object.hashAll(_{{ field.cpp_name }}){% elif field in optional_comparison %}resultValueHash({{ "_" if field.type.optional_payload.value_kind == "PG_VALUE_BYTES" }}{{ field.cpp_name }}){% elif field.type.float_width %}floatHash({{ field.cpp_name }}){% else %}{{ field.cpp_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}]);
+    int get hashCode => Object.hashAll([{% for field in record.fields %}{% if field in sequence_fields %}resultValueHash({{ field.cpp_name }}){% elif field.type.value_kind == "PG_VALUE_BYTES" %}Object.hashAll(_{{ field.cpp_name }}){% elif field in optional_comparison %}resultValueHash({{ "_" if field.type.optional_payload.value_kind == "PG_VALUE_BYTES" }}{{ field.cpp_name }}){% elif field.type.float_width %}floatHash({{ field.cpp_name }}){% else %}{{ field.cpp_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}]);
 }
 
 {{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values{% endif %}) {

@@ -1,5 +1,5 @@
-#ifndef POLYGLUE_WASM_LIST_VIEWS_HPP
-#define POLYGLUE_WASM_LIST_VIEWS_HPP
+#ifndef POLYGLUE_LIST_VIEWS_HPP
+#define POLYGLUE_LIST_VIEWS_HPP
 
 #include <cstddef>
 #include <cstdint>
@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace polyglue::wasm {
+namespace polyglue {
 
 class ListViews {
    public:
@@ -34,7 +34,6 @@ class ListViews {
 
    private:
     pg_status snapshot(const pg_list_access* list, pg_list_view& output) noexcept {
-        static_assert(sizeof(pg_bytes_view) == 16);
         const auto count = pg_list_count(list);
 
         if (count == 0) {
@@ -73,6 +72,6 @@ class ListViews {
     std::vector<std::vector<pg_bytes_view>> snapshots_;
 };
 
-}  // namespace polyglue::wasm
+}  // namespace polyglue
 
 #endif

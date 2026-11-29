@@ -14,4 +14,10 @@ final class ArrayProvider implements SyncStore {
 
   @override
   ArrayDefaults defaults(ArrayDefaults input) => input;
+
+  @override
+  ListPacket lists(ListPacket input) => input;
+
+  @override
+  List<int> numbers(List<int> input) => input.length == 1 && input.single == 7 ? [256] : input;
 }

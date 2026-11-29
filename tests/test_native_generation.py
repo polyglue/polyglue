@@ -426,7 +426,7 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     assert "let status = try PolyGlueValue.withView(_pgArg1)" in swift
     assert "try _pgWithNative(_pgArg2)" in swift
 
-    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+, Swift or WebAssembly target"):
+    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+, Dart, Swift or WebAssembly target"):
         compiler.generate("kotlin", tmp_path / "kotlin")
 
     assert not (tmp_path / "kotlin").exists()
@@ -440,7 +440,7 @@ def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_pat
 
     assert "#include <polyglue/list-value.hpp>" in (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+, Swift or WebAssembly target"):
+    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+, Dart, Swift or WebAssembly target"):
         compiler.validate("kotlin")
 
 
@@ -471,6 +471,29 @@ def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
     assert "output_values->copy_array<uint64_t>(0, PG_LIST_U64, value)" in bridge
     assert "lists.read(0, PG_LIST_UTF8, view)" in bridge
     assert "output_values->copy_list(0, PG_LIST_BYTES, value)" in bridge
+
+
+def test_dart_lists_use_native_types_in_records_calls_and_results(tmp_path):
+    fixture = Path(__file__).resolve().parents[1] / "examples/native-arrays/dart.yaml"
+    compiler = Compiler.from_file(fixture)
+    compiler.generate("cpp", tmp_path / "cpp")
+    output = tmp_path / "dart"
+    compiler.generate("dart", output)
+
+    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "cpp/polyglue-native.h").read_bytes()
+    sources = output / "dart/lib/src"
+    model = (sources / "pg_arrays_value_list_packet.dart").read_text(encoding="utf-8")
+    assert 'static final List<String> _pgDefaultNames = ["first", "", "first"];' in model
+    assert "final List<Uint8List>? blobs;" in model
+    assert "_pgArray.uint64List.snapshot(_pgValue)" in model
+    assert "_pgList.byteList.snapshot(blobs)" in model
+    api = (sources / "pg_arrays_interface_list_store.dart").read_text(encoding="utf-8")
+    assert "List<int> numbers(List<int> input);" in api
+    assert "Future<Result<ListPacket, List<Uint8List>>> transfer(String label, ListPacket? input);" in api
+    source = (output / "polyglue-dart.cpp").read_text(encoding="utf-8")
+    assert "polyglue::ListViews lists(input_values);" in source
+    assert "references->pack_list(offset + 1, PG_LIST_BYTES, " in source
+    assert "output_values->copy_array<uint8_t>(0, PG_LIST_U8, value)" in source
 
 
 def test_swift_scalar_lists_use_native_arrays_and_preserve_distinct_scalar_kinds(tmp_path):

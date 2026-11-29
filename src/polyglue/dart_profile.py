@@ -80,7 +80,11 @@ class DartProfile:
     @staticmethod
     def uses_binary(types: Iterable[NativeType]) -> bool:
         payloads = (native_type.optional_payload or native_type for native_type in types)
-        return any(payload.value_kind == "PG_VALUE_BYTES" or (payload.array_element is not None and DartProfile.type(payload).endswith("List")) for payload in payloads)
+        return any(payload.value_kind in {"PG_VALUE_BYTES", "PG_LIST_BYTES"} or (payload.array_element is not None and DartProfile.type(payload).endswith("List")) for payload in payloads)
+
+    @staticmethod
+    def uses_value_lists(types: Iterable[NativeType]) -> bool:
+        return any((native_type.optional_payload or native_type).list_element is not None for native_type in types)
 
     @staticmethod
     def uses_arrays(types: Iterable[NativeType]) -> bool:
@@ -88,12 +92,19 @@ class DartProfile:
 
     @staticmethod
     def array_codec(native_type: NativeType) -> str:
-        return f"_pgArray.{(native_type.optional_payload or native_type).identity[1]}Array"
+        payload = native_type.optional_payload or native_type
+        suffix = "List" if payload.identity[0] == "list" else "Array"
+        return f"_pgArray.{payload.identity[1]}{suffix}"
+
+    @staticmethod
+    def list_codec(native_type: NativeType) -> str:
+        name = "textList" if native_type.value_kind == "PG_LIST_UTF8" else "byteList"
+        return f"_pgList.{name}"
 
     @staticmethod
     def wraps_default(field: NativeField) -> bool:
         native_type = field.type.optional_payload or field.type
-        return field.default is not None and field.default.payload is not None and (native_type.c_name in {"int64_t", "uint64_t"} or native_type.array_element is not None)
+        return field.default is not None and field.default.payload is not None and (native_type.c_name in {"int64_t", "uint64_t"} or native_type.array_element is not None or native_type.list_element is not None)
 
     @staticmethod
     def type(native_type: NativeType) -> str:
@@ -114,6 +125,11 @@ class DartProfile:
 
         if native_type.float_width:
             return "double"
+
+        if native_type.identity[0] == "list":
+            element = native_type.array_element or native_type.list_element
+            assert element is not None
+            return f"List<{DartProfile.type(element)}>"
 
         if native_type.array_element is not None:
             return DART_ARRAY_TYPES[native_type.identity[1]]
@@ -141,6 +157,9 @@ class DartProfile:
         if native_type.array_element is not None:
             return f"{DartProfile.array_codec(native_type)}.snapshot({value})"
 
+        if native_type.list_element is not None:
+            return f"{DartProfile.list_codec(native_type)}.snapshot({value})"
+
         if native_type.boolean or native_type.float_width == 64 or native_type.value_kind:
             return value
 
@@ -166,6 +185,9 @@ class DartProfile:
 
         if native_type.array_element is not None:
             return f"{references}.writeArray({offset}, {DartProfile.array_codec(native_type)}, {value}, {invalid})"
+
+        if native_type.list_element is not None:
+            return f"{references}.writeList({offset}, {DartProfile.list_codec(native_type)}, {value}, {invalid})"
 
         if native_type.value_kind:
             if native_type.value_kind == "PG_VALUE_UTF8":
@@ -199,6 +221,9 @@ class DartProfile:
 
         if native_type.array_element is not None:
             return f"{references}.readArray({offset}, {DartProfile.array_codec(native_type)})"
+
+        if native_type.list_element is not None:
+            return f"{references}.readList({offset}, {DartProfile.list_codec(native_type)})"
 
         if native_type.value_kind:
             reader = "readText" if native_type.value_kind == "PG_VALUE_UTF8" else "readBytes"

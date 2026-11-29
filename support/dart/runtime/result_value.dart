@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 
+import 'byte_equality.dart';
 import 'scalar_arrays.dart';
 import 'scalar_values.dart';
+import 'value_lists.dart';
 
 T snapshotResultValue<T>(T value) {
   final snapshot = switch (value) {
@@ -13,8 +15,13 @@ T snapshotResultValue<T>(T value) {
     Uint32List items => uint32Array.snapshot(items),
     Float32List items => float32Array.snapshot(items),
     Float64List items => float64Array.snapshot(items),
+    List<Never> items => List<Never>.unmodifiable(items),
     List<bool> items => boolArray.snapshot(items),
     List<BigInt> items => List<BigInt>.unmodifiable(items),
+    List<int> items => List<int>.unmodifiable(items),
+    List<double> items => List<double>.unmodifiable(items),
+    List<String> items => textList.snapshot(items),
+    List<Uint8List> items => byteList.snapshot(items),
     _ => value,
   };
   return snapshot as T;
@@ -26,7 +33,11 @@ bool sameResultValue(Object? left, Object? right) {
     for (var i = 0; i < left.length; ++i) {
       final first = left[i];
       final second = right[i];
-      if (first is double && second is double ? !sameFloat(first, second) : first != second) return false;
+      if (first is Uint8List && second is Uint8List) {
+        if (!sameBytes(first, second)) return false;
+      } else if (first is double && second is double ? !sameFloat(first, second) : first != second) {
+        return false;
+      }
     }
     return true;
   }
@@ -40,7 +51,15 @@ bool sameResultValue(Object? left, Object? right) {
 
 int resultValueHash(Object? value) {
   if (value is List) {
-    return Object.hashAll(value.map((item) => item is double ? floatHash(item) : item.hashCode));
+    return Object.hashAll(
+      value.map(
+        (item) => switch (item) {
+          Uint8List bytes => Object.hashAll(bytes),
+          double scalar => floatHash(scalar),
+          _ => item.hashCode,
+        },
+      ),
+    );
   }
 
   if (value is double) {

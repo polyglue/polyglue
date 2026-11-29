@@ -6,7 +6,7 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_start_{{ operation.function 
     if (!attachment->on_owner_thread()) {
         return PG_INVALID_STATE;
     }
-{{ decode_arguments(operation, profile) }}
+{{ decode_arguments(operation, profile, packed_lists=plan.lists) }}
     const pg_dart::Entry entry(attachment);
     return {{ operation.function }}(*context, *owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, pending);
 }

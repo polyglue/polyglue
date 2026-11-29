@@ -153,6 +153,8 @@ C, C++ and Swift support ordered lists of strings and byte values. Duplicates an
 
 JavaScript and TypeScript support these lists in synchronous WebAssembly calls. Each byte element is an independent `Uint8Array`. [WebAssembly list example](wasm-generation.md#lists-of-text-and-bytes)
 
+Dart Native uses `List<String>` and `List<Uint8List>`, including in asynchronous calls to native providers. [Dart list example](dart-generation.md#primitive-lists)
+
 ## 📋 Scalar lists
 
 | IDL method | C++ | Kotlin | Swift |
@@ -162,6 +164,8 @@ JavaScript and TypeScript support these lists in synchronous WebAssembly calls. 
 C, C++ and Swift support ordered lists of booleans and fixed-width numbers. C++ uses `std::vector<bool>` for boolean lists and Swift uses `[Bool]`. [Native scalar list example](native-generation.md#scalar-lists) · [Swift scalar list example](swift-generation.md#scalar-lists)
 
 JavaScript uses arrays for synchronous WebAssembly calls. TypeScript exposes them as `ReadonlyArray<T>`. [WebAssembly scalar list example](wasm-generation.md#scalar-lists)
+
+Dart Native uses `List<T>` with exact `BigInt` values for 64-bit integers. [Dart scalar list example](dart-generation.md#primitive-lists)
 
 ## 📦 Values with planned bindings
 

@@ -10,11 +10,15 @@
 #include <emscripten.h>
 #include <memory>
 {% if plan.lists %}
-#include <polyglue/wasm-list-views.hpp>
+#include <polyglue/list-views.hpp>
 {% endif %}
 #include <polyglue/wasm-provider.hpp>
 
 namespace pg_wasm = polyglue::wasm;
+{% if plan.lists %}
+
+static_assert(sizeof(pg_bytes_view) == 16);
+{% endif %}
 
 extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_check_contract(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
     const auto supplied = std::array{first, second, third, fourth};

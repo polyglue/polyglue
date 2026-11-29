@@ -164,10 +164,14 @@ def dart_default(field: NativeField, members: dict[tuple[str, int], str]) -> str
         return "null"
 
     if isinstance(field.default, CollectionValue):
-        element = native_type.array_element
+        element = native_type.array_element or native_type.list_element
         assert element is not None
-        array_type = DART_ARRAY_TYPES[element.identity[0]]
         items = ", ".join(dart_default(replace(field, type=element, default=value), members) for value in payload)
+
+        if native_type.identity[0] == "list":
+            return f"[{items}]"
+
+        array_type = DART_ARRAY_TYPES[element.identity[0]]
         return f"{array_type}.of([{items}])" if array_type.startswith("List<") else f"{array_type}.fromList([{items}])"
 
     if isinstance(payload, bytes):

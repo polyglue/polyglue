@@ -10,6 +10,9 @@
 #include <memory>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/dart-provider.hpp>
+{% if plan.lists %}
+#include <polyglue/list-views.hpp>
+{% endif %}
 
 namespace pg_dart = polyglue::dart;
 
@@ -22,12 +25,12 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_check_contract(std::uint64_t
 namespace {
 
 {% for layout in plan.value_layouts + plan.results %}
-{{ codec(layout, profile, jni=false) | trim }}
+{{ codec(layout, profile, jni=false, packed_lists=plan.lists) | trim }}
 
 {% endfor %}
 {% for interface in plan.interfaces if not interface.has_async %}
 {% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile, "pg_dart") -}}
+{{ provide(operation, loop.index0, profile, "pg_dart", packed_lists=plan.lists) -}}
 {% endfor %}
 const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
     {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
@@ -63,7 +66,7 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_{{ operation.function
         return PG_INVALID_ARGUMENT;
     }
 
-{{ decode_arguments(operation, profile) }}
+{{ decode_arguments(operation, profile, packed_lists=plan.lists) }}
 {% if output_width %}
     {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% else %}

@@ -1,7 +1,7 @@
 {% from "tagged-word-codecs.cpp.jinja" import read_value, write_value %}
 {% macro decode_arguments(operation, profile, words="arguments", packed_lists=false) %}
 {% if packed_lists %}
-    [[maybe_unused]] pg_wasm::ListViews lists(input_values);
+    [[maybe_unused]] polyglue::ListViews lists(input_values);
 {% endif %}
 {% if not operation.arguments %}
     (void){{ words }};
@@ -53,7 +53,7 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
     {{ operation.result.c_name }} value{};
 {% endif %}
 {% if packed_lists %}
-    [[maybe_unused]] pg_wasm::ListViews lists({{ "output_values.get()" if output_bytes else "nullptr" }});
+    [[maybe_unused]] polyglue::ListViews lists({{ "output_values.get()" if output_bytes else "nullptr" }});
 {% endif %}
 {{ read_value(operation.result, "value" if operation.result.owned_name else "*result", "output.data()", 0, "output_values.get()" if output_bytes else "nullptr", "", "PG_INVALID_DESCRIPTOR", jni=false, packed_lists=packed_lists) | trim | indent(4, first=true) }}
 {% endif %}

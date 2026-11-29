@@ -17,6 +17,9 @@ import 'support/dart_bridge.dart';
 {% if profile.uses_arrays(profile.operation_types(interface)) %}
 import 'support/scalar_arrays.dart' as _pgArray;
 {% endif %}
+{% if profile.uses_value_lists(profile.operation_types(interface)) %}
+import 'support/value_lists.dart' as _pgList;
+{% endif %}
 {% if profile.needs_scalar_codec(profile.operation_types(interface)) %}
 import 'support/scalar_values.dart';
 {% endif %}
