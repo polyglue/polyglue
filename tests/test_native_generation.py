@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from filelock import FileLock
 
+from polyglue import generated_output
 from polyglue.cli import main
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -185,10 +186,24 @@ def test_unowned_files_wrong_plan_and_invalid_manifests_are_never_replaced(tmp_p
 
     manifest = root / "polyglue-manifest.json"
     correct = json.loads(manifest.read_bytes())
-    for invalid in ("{", "null", " " * 65_537, json.dumps(dict(correct, files=())), json.dumps(dict(correct, files={"../escape": "0" * 64}))):
+    invalid_inventories = [(), {}, {"../escape": "0" * 64}, {"NUL.kt": "0" * 64}, {"a": 123}, {"a": "invalid"}, {"A": "0" * 64, "a": "0" * 64}]
+
+    for invalid in ("{", "null", " " * 65_537, *(json.dumps(dict(correct, files=files)) for files in invalid_inventories)):
         manifest.write_text(invalid, encoding="utf-8")
         assert_failure("cpp")
         assert manifest.read_text() == invalid
+
+
+def test_rejects_an_oversized_generated_inventory_before_creating_a_bundle(tmp_path, monkeypatch):
+    compiler = Compiler.from_file(project(tmp_path))
+    root = tmp_path / "generated"
+    monkeypatch.setattr(generated_output, "_MAX_MANIFEST_BYTES", 20)
+
+    with pytest.raises(SemanticError) as raised:
+        compiler.generate("c", root)
+
+    assert raised.value.code == "OUTPUT_INVENTORY"
+    assert not root.exists()
 
 
 def test_output_rejects_symlinks_missing_parents_and_nested_bundles(tmp_path):

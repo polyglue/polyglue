@@ -144,3 +144,48 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/swift/native-abi" -Xcc "-I$work/swift/support/c/include" -parse-as-library -module-name CalculatorBindings -emit-module -emit-module-path "$work/modules/CalculatorBindings.swiftmodule" -emit-library -static "$work/swift/polyglue-native.swift" "$work/swift/support/swift/"*.swift -o "$work/modules/libCalculatorBindings.a"
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/swift/native-abi" -I "$work/modules" -I examples/apple -Xcc "-I$work/swift/support/c/include" examples/apple/*.swift "$work/modules/libCalculatorBindings.a" "$work/native/libapple-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/calculator"
           "$work/calculator"
+
+  kotlin-android-bindings:
+    name: Generated Kotlin bindings on Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: corretto
+          java-version: "17.0.21.1.2"
+      - name: Generate bindings and assemble Android APKs
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.16248370' 'cmake;4.1.2'
+          uv sync --locked
+          work="$PWD/build/android"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target kotlin --config examples/native/module.yaml --output "$work/kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/native/module.yaml --output "$work/cpp"
+          examples/android/gradlew --no-daemon --project-dir examples/android -PpolyglueKotlinBundle="$work/kotlin" -PpolyglueCppBundle="$work/cpp" -PpolyglueAbi=x86_64 assembleDebug assembleDebugAndroidTest
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-polyglue-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Execute Kotlin and C++ interop with CheckJNI
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: |
+            adb shell getprop ro.product.cpu.abi
+            adb shell getprop ro.build.version.sdk
+            adb shell setprop debug.checkjni 1
+            adb install examples/android/build/outputs/apk/debug/polyglue-calculator-debug.apk
+            adb install examples/android/build/outputs/apk/androidTest/debug/polyglue-calculator-debug-androidTest.apk
+            result=$(adb shell am instrument -w -r polyglue.example.test/polyglue.example.CalculatorInstrumentation) && printf '%s\n' "$result" && printf '%s\n' "$result" | grep -q 'Android calculator interop passed' && printf '%s\n' "$result" | grep -q 'INSTRUMENTATION_CODE: -1'

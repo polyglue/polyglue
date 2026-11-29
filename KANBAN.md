@@ -8480,17 +8480,20 @@ The source suite checks imported alias resolution, canonical overload collisions
 
 #### Progress
 
-The calculator IDL emits C11, C++20 and Swift types and typed native adapters. Each bundle carries version-matched support from the installed generator. The Swift consumer imports a separately built bindings module, calls a C++ provider and exposes a Swift provider to an application-owned C++ thread. Android generation and public Objective-C wrappers remain open.
+The calculator IDL emits C11, C++20, Swift and Kotlin/JNI bindings with version-matched support. Swift imports a separately built bindings module. The Android app compiles generated Kotlin sources and links the JNI adapter with the shared C++ runtime. Both managed consumers call a C++ provider and expose their own provider to an application-owned C++ thread. Public Objective-C wrappers and hosted mobile verification remain open.
 
 #### Verification
 
-Local macOS arm64, AppleClang 21.0.0 and CMake 4.4.3. Independently generated C and C++ bundles compiled in separate strict Release builds. C exercised C and C++ providers, and C++ exercised a C provider. The generated C and C++ fixtures also passed under ASan/UBSan and from an isolated installed wheel outside the checkout. Xcode 27.2 and Swift 6.4.2 compiled and executed the Swift/C++ fixture on macOS arm64 and the iOS 27.2 arm64 simulator. The fixture checked errors and provider lifetime, including the release of the Swift instance after the last native ticket. An isolated installed wheel generated a separate Swift bundle that passed strict Swift 6 type checking. Python regression passed 344 tests, with 2070/2070 statements and 772/772 branches in 73 production files. The updated CI workflow passed actionlint. Hosted execution of the Swift job remains open.
+Local macOS arm64, AppleClang 21.0.0 and CMake 4.4.3. Independently generated C and C++ bundles compiled in separate strict Release builds. C exercised C and C++ providers, and C++ exercised a C provider. The generated C and C++ fixtures also passed under ASan/UBSan and from an isolated installed wheel outside the checkout. Xcode 27.2 and Swift 6.4.2 compiled and executed the Swift/C++ fixture on macOS arm64 and the iOS 27.2 arm64 simulator. The fixture checked errors and provider lifetime, including the release of the Swift instance after the last native ticket. An isolated installed wheel generated a separate Swift bundle that passed strict Swift 6 type checking. The macOS Swift fixture also passed after moving the shared calculator into the native example.
+
+The Android 16 API 36 arm64 emulator passed bidirectional Kotlin/C++ instrumentation with CheckJNI using a bundle generated from the installed wheel. The app and test APKs compiled with Gradle 9.9.3, AGP 9.5.2, Kotlin 2.2.10, Corretto 17.0.20.1, NDK r30 Clang 21.0.0 and CMake 4.1.2. The same build produced an x86_64 APK with the JNI library. A local Corretto JVM probe with CheckJNI also exercised nested records, the signed int16 minimum and the uint64 high bit in both directions. Python regression passed 352 tests with 2178/2178 statements and 810/810 branches in 74 production files. The updated CI workflow passed actionlint. Hosted execution of the Android and Swift jobs remains open.
 
 #### Attachments
 
 - [Native support prototype](docs/native-support.md)
 - [Native generation and consumer build](docs/native-generation.md)
 - [Swift generation and consumer build](docs/swift-generation.md)
+- [Kotlin generation and Android consumer build](docs/kotlin-generation.md)
 
 <!-- KANBAN:CARDS:END -->
 
@@ -8498,7 +8501,7 @@ Local macOS arm64, AppleClang 21.0.0 and CMake 4.4.3. Independently generated C 
 
 ### Scope and flow
 
-- **Scope:** [PROJECT.md](PROJECT.md), blob `d3c2b62ff64a7146334ef7e67023d9d3993a585c`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
+- **Scope:** [PROJECT.md](PROJECT.md), blob `4420b8a5883a7d7e7dfaf8d19aa19ff23f9c6a64`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
 - **Traceability:** Active records point to the applicable specification sections and exact line ranges. Unchanged historical ranges use immutable links. The revised section 22 integration gates belong to KB-006. Closed scope is preserved in the archive.
 - **Execution order:** Use the active acceptance gates to pick prerequisites. Start with [KB-352](#kb-352) and prove C/C++ and mobile consumer/provider slices before freezing the ABI or expanding target coverage. Use actual local and GitHub-hosted CI evidence. Ten distinct full reviews remain mandatory at final stabilization.
 - **Start boundary:** First actual entry into doing.

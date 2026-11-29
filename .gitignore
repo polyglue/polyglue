@@ -16,6 +16,11 @@ __pycache__/
 /coverage.xml
 /htmlcov/
 /build/
+/examples/android/.gradle/
+/examples/android/.kotlin/
+/examples/android/.cxx/
+/examples/android/build/
+/examples/android/local.properties
 /dist/
 /tmp/
 /.aws/

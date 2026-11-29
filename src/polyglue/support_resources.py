@@ -6,8 +6,10 @@ from pathlib import Path
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
+_COMPONENT_TARGETS = {"jni": {"kotlin"}, "kotlin": {"kotlin"}, "swift": {"swift"}}
 
-def load_native_support(span: SourceSpan, *, swift: bool = False) -> dict[str, bytes]:
+
+def load_native_support(span: SourceSpan, *, target: str = "c") -> dict[str, bytes]:
     package = distribution("polyglue")
     entries = tuple(package.files or ())
     anchors = [entry for entry in entries if entry.name == "CMakeLists.txt"]
@@ -25,7 +27,9 @@ def load_native_support(span: SourceSpan, *, swift: bool = False) -> dict[str, b
 
         relative = entry.relative_to(base)
 
-        if relative.parts[:1] == ("swift",) and not swift:
+        component = relative.parts[0]
+
+        if component in _COMPONENT_TARGETS and target not in _COMPONENT_TARGETS[component]:
             continue
 
         source = Path(package.locate_file(entry))

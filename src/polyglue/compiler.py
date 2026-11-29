@@ -4,6 +4,7 @@ from pathlib import Path
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
 from polyglue.generated_output import publish_native
+from polyglue.kotlin_profile import KotlinProfile
 from polyglue.native_lowering import lower_native
 from polyglue.native_plan import NativePlan
 from polyglue.semantic_error import SemanticError
@@ -22,9 +23,13 @@ class Compiler:
         return cls(Path(config))
 
     def validate(self, target: str) -> NativePlan:
+        plan, _, _ = self._prepare(target)
+        return plan
+
+    def _prepare(self, target: str) -> tuple[NativePlan, SourceSpan, KotlinProfile | None]:
         span = SourceSpan(self.config.as_posix(), 1, 1, 1, 1, 0, 0)
 
-        if target not in {"c", "cpp", "swift"}:
+        if target not in {"c", "cpp", "swift", "kotlin"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
         plan = lower_native(analyze_source_config(self.config), span)
@@ -32,10 +37,12 @@ class Compiler:
         if target == "swift":
             validate_swift(plan, span)
 
-        return plan
+        profile = KotlinProfile(plan, span) if target == "kotlin" else None
+
+        return plan, span, profile
 
     def generate(self, target: str, output: Path, *, overwrite_owned: bool = False) -> tuple[str, ...]:
-        plan = self.validate(target)
+        plan, span, profile = self._prepare(target)
         environment = Environment(loader=PackageLoader("polyglue", "templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
         files = {"polyglue-native.h": environment.get_template("native/bindings.h.jinja").render(plan=plan).encode("utf-8")}
 
@@ -47,7 +54,9 @@ class Compiler:
             files["polyglue-native.swift"] = environment.get_template("swift/bindings.swift.jinja").render(plan=plan).encode("utf-8")
             files["native-abi/module.modulemap"] = environment.get_template("swift/module.modulemap.jinja").render().encode("utf-8")
 
-        span = SourceSpan(self.config.as_posix(), 1, 1, 1, 1, 0, 0)
-        bundle = files | load_native_support(span, swift=target == "swift")
+        if profile is not None:
+            files.update(profile.render(environment, plan))
+
+        bundle = files | load_native_support(span, target=target)
         publish_native(output, plan.module, target, version("polyglue"), bundle, overwrite_owned=overwrite_owned)
         return tuple(files)

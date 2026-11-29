@@ -56,7 +56,7 @@ struct CalculatorCheck {
 
         let token = try owner.retainNativeOwner()
         try owner.close()
-        try check(verify_swift_calculator(token))
+        try check(verify_foreign_calculator(token))
         precondition(observed != nil)
         try check(pg_provider_release(token))
         precondition(observed == nil)

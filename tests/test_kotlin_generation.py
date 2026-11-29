@@ -1,0 +1,83 @@
+import json
+
+import pytest
+
+from polyglue.compiler import Compiler
+from polyglue.semantic_error import SemanticError
+
+
+def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo_tools}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo_tools; record Part { id: uint64; } record Box { item: Part; object: int16; } interface Store { roundTrip(item: Box, count: uint32): Box; reset(): void; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    result = tmp_path / "bundle"
+    native = tmp_path / "c"
+
+    assert compiler.validate("kotlin").module == ("demo_tools",)
+    paths = compiler.generate("kotlin", result)
+    compiler.generate("c", native)
+
+    assert (result / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    kotlin = result / "kotlin/polyglue/generated/demo_tools"
+    assert set(paths) == {"polyglue-native.h", "polyglue-kotlin.cpp", *(f"kotlin/polyglue/generated/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding"))}
+    assert "val `id`: kotlin.ULong" in (kotlin / "Part.kt").read_text(encoding="utf-8")
+    assert "val `object`: kotlin.Short" in (kotlin / "Box.kt").read_text(encoding="utf-8")
+    assert "fun `roundTrip`(`item`: Box, `count`: kotlin.UInt): Box" in (kotlin / "Store.kt").read_text(encoding="utf-8")
+    assert "kotlin.LongArray(3)" in (kotlin / "StoreBinding.kt").read_text(encoding="utf-8")
+    shim = (result / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    assert "Java_polyglue_generated_demo_1tools_StoreBinding_nativeBind" in shim
+    assert "provider->call(1, input, output)" in shim
+
+    manifest = json.loads((result / "polyglue-manifest.json").read_text(encoding="utf-8"))
+    assert "support/jni/owner.cpp" in manifest["files"]
+    assert "support/kotlin/PolyGlueProvider.kt" in manifest["files"]
+    assert not (result / "support/swift").exists()
+    assert not (native / "support/jni").exists()
+
+
+@pytest.mark.parametrize(
+    ("body", "code"),
+    [
+        ("record PolyGlueProvider { value: int64; }", "KOTLIN_NAME_COLLISION"),
+        ("record StoreBinding { value: int64; } interface Store { reset(): void; }", "KOTLIN_NAME_COLLISION"),
+        ("interface Store { getClass(): int32; }", "KOTLIN_NAME_COLLISION"),
+        ("record Large { " + " ".join(f"f{index}: int64;" for index in range(121)) + " }", "KOTLIN_PARAMETER_LIMIT"),
+        ("record Atom { " + " ".join(f"f{index}: int32;" for index in range(86)) + " } interface Store { consume(a: Atom, b: Atom, c: Atom): void; }", "KOTLIN_BRIDGE_LIMIT"),
+    ],
+)
+def test_kotlin_profile_rejects_jvm_conflicts_and_excessive_values_before_publishing(tmp_path, body, code):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    (tmp_path / "demo.idl").write_text(f"module demo; {body}", encoding="utf-8")
+    output = tmp_path / "output"
+
+    with pytest.raises(SemanticError) as raised:
+        Compiler.from_file(config).generate("kotlin", output)
+
+    assert raised.value.code == code
+    assert not output.exists()
+
+
+def test_kotlin_regeneration_updates_the_owned_file_set_without_losing_edits(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = tmp_path / "demo.idl"
+    source.write_text("module demo; record First { id: uint64; }", encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    root = tmp_path / "output"
+    compiler.generate("kotlin", root)
+    kotlin = root / "kotlin/polyglue/generated/demo"
+    old = kotlin / "First.kt"
+    old.write_text("edited", encoding="utf-8")
+    source.write_text("module demo; record Second { id: uint64; }", encoding="utf-8")
+
+    with pytest.raises(SemanticError) as raised:
+        compiler.generate("kotlin", root)
+
+    assert raised.value.code == "OUTPUT_MODIFIED"
+    assert old.read_text(encoding="utf-8") == "edited"
+    compiler.generate("kotlin", root, overwrite_owned=True)
+    assert not old.exists()
+    assert (kotlin / "Second.kt").is_file()

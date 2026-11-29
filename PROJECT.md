@@ -2,7 +2,7 @@
 
 > **Current development version:** `0.0.1` (unreleased, local/CI testing only).
 >
-> **Status:** The installed Python compiler provides IDL analysis and initial [C11/C++20](docs/native-generation.md) and [Swift](docs/swift-generation.md) binding generation for synchronous integer and record contracts. The matching [native support](docs/native-support.md) handles provider ownership and call admission. Swift and C++ calls run in both directions on macOS and the iOS simulator. Broader generation, remaining targets and full conformance remain open.
+> **Status:** The installed Python compiler provides IDL analysis and initial [C11/C++20](docs/native-generation.md), [Swift](docs/swift-generation.md) and [Kotlin/JNI](docs/kotlin-generation.md) binding generation for synchronous integer and record contracts. The matching [native support](docs/native-support.md) handles provider ownership and call admission. Calls with C++ run in both directions for Swift on macOS and the iOS simulator and for Kotlin on the Android emulator. Broader generation, remaining targets and full conformance remain open.
 
 Always write the product name as PolyGlue, with an uppercase P and G, in documentation, headings, branding, illustrations and user-facing text. Keep lowercase polyglue for technical identifiers such as the Python package, CLI command and repository path. Preserve language-specific identifier conventions.
 

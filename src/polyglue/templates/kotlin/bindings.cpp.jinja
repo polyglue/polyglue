@@ -1,0 +1,157 @@
+#include "polyglue-native.h"
+
+#include <polyglue/jni-provider.hpp>
+
+namespace pg_jni = polyglue::jni;
+
+{% macro read_value(type, words, offset) -%}
+{% if type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}){% else %}pg_jni::decode<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
+{%- endmacro %}
+{% macro write_value(type, value, words, offset) -%}
+{% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% else %}{{ words }}[{{ offset }}] = pg_jni::encode({{ value }}){% endif %}
+{%- endmacro %}
+namespace {
+
+{% for record in plan.records %}
+[[maybe_unused]] {{ record.type.c_name }} read_{{ record.type.c_name }}(const jlong* words, std::size_t offset) noexcept {
+    return {{ "{" }}{% for field, offset in profile.fields(record.fields) %}{{ read_value(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %}};
+}
+
+[[maybe_unused]] void write_{{ record.type.c_name }}(const {{ record.type.c_name }}& value, jlong* words, std::size_t offset) noexcept {
+{% for field, offset in profile.fields(record.fields) %}
+    {{ write_value(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset) }};
+{% endfor %}
+}
+
+{% endfor %}
+{% for interface in plan.interfaces %}
+{% for operation in interface.operations %}
+pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+    std::array<jlong, {{ profile.argument_width(operation.arguments) }}> input{};
+    std::array<jlong, {{ profile.widths[operation.result.c_name] }}> output{};
+{% for arg, offset in profile.fields(operation.arguments) %}
+    {{ write_value(arg.type, "arg" ~ loop.index, "input.data()" if arg.type.record else "input", offset) }};
+{% endfor %}
+
+    const auto provider = static_cast<pg_jni::Provider*>(cookie);
+    const auto status = provider->call({{ loop.index0 }}, input, output);
+{% if operation.result.c_name != "void" %}
+
+    if (status == PG_OK) {
+        *result = {{ read_value(operation.result, "output.data()" if operation.result.record else "output", 0) }};
+    }
+{% endif %}
+
+    return status;
+}
+
+pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArray arguments, jlongArray result) noexcept {
+    std::array<jlong, {{ profile.argument_width(operation.arguments) }}> input{};
+    std::array<jlong, {{ profile.widths[operation.result.c_name] }}> output{};
+
+    if (!pg_jni::matches<{{ profile.widths[operation.result.c_name] }}>(env, result) || !pg_jni::read(env, arguments, input)) {
+        return PG_INVALID_ARGUMENT;
+    }
+{% if operation.result.c_name != "void" %}
+
+    {{ operation.result.c_name }} native_result{};
+{% endif %}
+
+    const auto status = {{ operation.function }}(owner{% for arg, offset in profile.fields(operation.arguments) %}, {{ read_value(arg.type, "input.data()" if arg.type.record else "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &native_result{% endif %});
+
+    if (status != PG_OK) {
+        return status;
+    }
+{% if operation.result.c_name != "void" %}
+
+    {{ write_value(operation.result, "native_result", "output.data()" if operation.result.record else "output", 0) }};
+{% endif %}
+
+    return pg_jni::write(env, result, output) ? PG_OK : PG_INVALID_ARGUMENT;
+}
+
+{% endfor %}
+const {{ interface.c_name }}_table {{ interface.c_name }}_jvm_table = {
+    {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+{% for operation in interface.operations %}
+    provide_{{ operation.function }},
+{% endfor %}
+};
+
+{% endfor %}
+}
+
+{% for interface in plan.interfaces %}
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeBind(JNIEnv* env, jobject, jlongArray context, jobject callback, jlongArray output) {
+    pg_token control{};
+
+    if (!pg_jni::matches<4>(env, output) || !pg_jni::read_token(env, context, control)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    pg_jni::Provider* provider = nullptr;
+    const auto created = pg_jni::Provider::create(env, callback, provider);
+
+    if (created != PG_OK) {
+        return pg_jni::status_word(created);
+    }
+
+    pg_token owner{};
+    const auto status = {{ interface.c_name }}_bind(control, &{{ interface.c_name }}_jvm_table, provider, pg_jni::Provider::destroy, &owner);
+
+    if (status != PG_OK) {
+        pg_jni::Provider::destroy(provider);
+        return pg_jni::status_word(status);
+    }
+
+    return pg_jni::status_word(pg_jni::publish_owner(env, output, owner));
+}
+
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeConnect(JNIEnv* env, jobject, jlongArray owner, jlongArray output) {
+    pg_token token{};
+
+    if (!pg_jni::matches<4>(env, output) || !pg_jni::read_token(env, owner, token)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    pg_provider_call call{};
+    const auto entered = pg_provider_enter(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
+
+    if (entered != PG_OK) {
+        return pg_jni::status_word(entered);
+    }
+
+    pg_token retained{};
+    const auto status = pg_provider_retain(token, &retained);
+    const auto left = pg_provider_leave(call.pin);
+
+    if (status != PG_OK) {
+        return pg_jni::status_word(status);
+    }
+
+    if (left != PG_OK) {
+        pg_provider_release(retained);
+        return pg_jni::status_word(left);
+    }
+
+    return pg_jni::status_word(pg_jni::publish_owner(env, output, retained));
+}
+
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeInvoke(JNIEnv* env, jobject, jlongArray owner, jint operation, jlongArray arguments, jlongArray result) {
+    pg_token token{};
+
+    if (!pg_jni::read_token(env, owner, token)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    switch (operation) {
+{% for operation in interface.operations %}
+        case {{ loop.index0 }}:
+            return pg_jni::status_word(consume_{{ operation.function }}(env, token, arguments, result));
+{% endfor %}
+        default:
+            return PG_INVALID_ARGUMENT;
+    }
+}
+
+{% endfor %}

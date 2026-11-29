@@ -1,5 +1,7 @@
 import json
+import re
 from hashlib import file_digest, sha256
+from ntpath import isreserved
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -9,6 +11,9 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 _MANIFEST = "polyglue-manifest.json"
+_MAX_MANIFEST_BYTES = 65_536
+_OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
+_SHA256 = re.compile(r"[a-f0-9]{64}")
 
 
 def publish_native(output: Path, module: tuple[str, ...], target: str, generator_version: str, files: dict[str, bytes], *, overwrite_owned: bool) -> None:
@@ -21,6 +26,10 @@ def publish_native(output: Path, module: tuple[str, ...], target: str, generator
     hashes = {name: sha256(contents).hexdigest() for name, contents in files.items()}
     manifest = dict(identity, generator_version=generator_version, files=hashes)
     expected = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+    if not _valid_inventory(hashes) or len(expected) > _MAX_MANIFEST_BYTES:
+        raise _error("OUTPUT_INVENTORY", root, "The generated output inventory has invalid paths or exceeds the manifest limit")
+
     backup = root.with_name(f".{root.name}.polyglue-previous")
     lock_path = root.with_name(f".{root.name.casefold()}.polyglue.lock")
 
@@ -44,13 +53,11 @@ def publish_native(output: Path, module: tuple[str, ...], target: str, generator
 
 
 def _publish(root: Path, backup: Path, identity: dict, expected: bytes, files: dict[str, bytes], overwrite_owned: bool) -> None:
-    names = set(files)
-
     if backup.exists() or backup.is_symlink():
-        _existing(backup, identity, names, overwrite_owned=True)
+        _existing(backup, identity, overwrite_owned=True)
 
         if root.exists():
-            _existing(root, identity, names, overwrite_owned)
+            _existing(root, identity, overwrite_owned)
             _discard(backup)
         else:
             backup.rename(root)
@@ -58,7 +65,7 @@ def _publish(root: Path, backup: Path, identity: dict, expected: bytes, files: d
     has_current = root.exists()
 
     if has_current:
-        actual = _existing(root, identity, names, overwrite_owned)
+        actual = _existing(root, identity, overwrite_owned)
 
         if actual == expected:
             return
@@ -83,28 +90,49 @@ def _publish(root: Path, backup: Path, identity: dict, expected: bytes, files: d
             _discard(backup)
 
 
-def _existing(root: Path, identity: dict, names: set[str], overwrite_owned: bool) -> bytes | None:
+def _valid_inventory(files: object) -> bool:
+    if not isinstance(files, dict) or not files:
+        return False
+
+    seen = {_MANIFEST}
+
+    for name, digest in files.items():
+        if not isinstance(digest, str) or _SHA256.fullmatch(digest) is None:
+            return False
+
+        folded = name.casefold()
+
+        if folded in seen or any(_OUTPUT_COMPONENT.fullmatch(part) is None or isreserved(part) for part in name.split("/")):
+            return False
+
+        seen.add(folded)
+
+    return True
+
+
+def _existing(root: Path, identity: dict, overwrite_owned: bool) -> bytes | None:
     manifest = root / _MANIFEST
 
     if root.is_symlink() or not manifest.is_file(follow_symlinks=False):
         raise _error("OUTPUT_UNOWNED", root, "Existing output has no PolyGlue ownership manifest")
 
     with manifest.open("rb") as stream:
-        raw = stream.read(65_537)
+        raw = stream.read(_MAX_MANIFEST_BYTES + 1)
 
     try:
         data = json.loads(raw)
     except (ValueError, RecursionError) as error:
         raise _error("OUTPUT_UNOWNED", root, "Output ownership manifest is invalid") from error
 
-    if len(raw) > 65_536 or not isinstance(data, dict) or any(data.get(key) != value for key, value in identity.items()):
+    if len(raw) > _MAX_MANIFEST_BYTES or not isinstance(data, dict) or any(data.get(key) != value for key, value in identity.items()):
         raise _error("OUTPUT_UNOWNED", root, "Existing output belongs to another module, target or format")
 
     files = data.get("files")
 
-    if not isinstance(files, dict) or files.keys() != names:
+    if not _valid_inventory(files):
         raise _error("OUTPUT_UNOWNED", root, "Output ownership inventory is invalid")
 
+    names = set(files)
     directories = {directory.as_posix() for name in names for directory in Path(name).parents}
     allowed = names | directories | {_MANIFEST}
 

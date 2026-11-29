@@ -1,0 +1,17 @@
+package {{ profile.package_declaration }}
+
+public data class {{ record.type.cpp_name }}(
+{% for field in record.fields %}
+    val `{{ field.cpp_name }}`: {{ profile.type(field.type) }},
+{% endfor %}
+)
+
+internal fun _pgRead{{ record.type.cpp_name }}(words: kotlin.LongArray, offset: kotlin.Int): {{ record.type.cpp_name }} {
+    return {{ record.type.cpp_name }}({% for field, offset in profile.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
+}
+
+internal fun _pgWrite{{ record.type.cpp_name }}(value: {{ record.type.cpp_name }}, words: kotlin.LongArray, offset: kotlin.Int) {
+{% for field, offset in profile.fields(record.fields) %}
+    {{ profile.encode(field.type, "value.`" ~ field.cpp_name ~ "`", "words", "offset + " ~ offset) }}
+{% endfor %}
+}

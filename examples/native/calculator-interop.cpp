@@ -1,4 +1,4 @@
-#include "calculator-fixture.h"
+#include "calculator-interop.h"
 
 #include <cstdint>
 #include <memory>
@@ -54,6 +54,8 @@ pg_status verify_calculator(pg_token owner) {
         }
 
         return PG_INTERNAL_ERROR;
+    } catch (const polyglue::RuntimeError& error) {
+        return error.status();
     } catch (...) {
         return PG_INTERNAL_ERROR;
     }
@@ -61,7 +63,7 @@ pg_status verify_calculator(pg_token owner) {
 
 }  // namespace
 
-extern "C" pg_status verify_swift_calculator(pg_token owner) {
+extern "C" pg_status verify_foreign_calculator(pg_token owner) {
     try {
         pg_status result = PG_INTERNAL_ERROR;
         // clang-format off

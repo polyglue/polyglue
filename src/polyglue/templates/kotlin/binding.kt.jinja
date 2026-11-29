@@ -1,0 +1,58 @@
+package {{ profile.package_declaration }}
+
+import polyglue.support.PolyGlueCallback
+import polyglue.support.PolyGlueContext
+import polyglue.support.PolyGlueProvider
+import polyglue.support.PolyGlueRuntimeError
+
+public object {{ interface.cpp_name }}Binding {
+    public fun bind(provider: {{ interface.cpp_name }}, context: PolyGlueContext): PolyGlueProvider {
+        val callback = PolyGlueCallback { operation, input, output ->
+            try {
+                when (operation) {
+{% for operation in interface.operations %}
+                    {{ loop.index0 }} -> {
+{% if operation.result.c_name != "void" %}
+                        val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
+                        {{ profile.encode(operation.result, "value", "output", 0) }}
+{% else %}
+                        provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
+{% endif %}
+                        0
+                    }
+{% endfor %}
+                    else -> 1
+                }
+            } catch (error: PolyGlueRuntimeError) {
+                error.status
+            }
+        }
+        return PolyGlueProvider.acquire { owner -> nativeBind(context.token, callback, owner) }
+    }
+
+    public fun <_PgResult> connect(owner: PolyGlueProvider, use: ({{ interface.cpp_name }}) -> _PgResult): _PgResult {
+        val retained = PolyGlueProvider.acquire { token -> nativeConnect(owner.borrow(), token) }
+        return retained.use {
+            val proxy = object : {{ interface.cpp_name }} {
+{% for operation in interface.operations %}
+                override fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
+                    val _pgInput = kotlin.LongArray({{ profile.argument_width(operation.arguments) }})
+                    val _pgResult = kotlin.LongArray({{ profile.widths[operation.result.c_name] }})
+{% for arg, offset in profile.fields(operation.arguments) %}
+                    {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "_pgInput", offset) }}
+{% endfor %}
+                    PolyGlueRuntimeError.check(nativeInvoke(retained.borrow(), {{ loop.index0 }}, _pgInput, _pgResult))
+{% if operation.result.c_name != "void" %}
+                    return {{ profile.decode(operation.result, "_pgResult", 0) }}
+{% endif %}
+                }
+{% endfor %}
+            }
+            use(proxy)
+        }
+    }
+
+    private external fun nativeBind(context: kotlin.LongArray, provider: PolyGlueCallback, owner: kotlin.LongArray): kotlin.Int
+    private external fun nativeConnect(owner: kotlin.LongArray, retained: kotlin.LongArray): kotlin.Int
+    private external fun nativeInvoke(owner: kotlin.LongArray, operation: kotlin.Int, input: kotlin.LongArray, output: kotlin.LongArray): kotlin.Int
+}
