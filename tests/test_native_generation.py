@@ -426,12 +426,6 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     assert "let status = try PolyGlueValue.withView(_pgArg1)" in swift
     assert "try _pgWithNative(_pgArg2)" in swift
 
-    unsupported = Compiler.from_file(project(tmp_path / "list-input", "module demo; interface Probe { texts(input: list<string>): list<string>; }"))
-    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+, Dart, Kotlin, Swift or WebAssembly target"):
-        unsupported.generate("objc", tmp_path / "objc")
-
-    assert not (tmp_path / "objc").exists()
-
 
 def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_path):
     source = "module demo; interface Probe { bits(input: list<bool>): list<bool>; }"
@@ -441,8 +435,28 @@ def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_pat
 
     assert "#include <polyglue/list-value.hpp>" in (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+, Dart, Kotlin, Swift or WebAssembly target"):
+    with pytest.raises(SemanticError, match="Objective-C scalar lists are not supported yet"):
         compiler.validate("objc")
+
+
+def test_objc_value_lists_use_foundation_types_and_scoped_native_storage(tmp_path):
+    fixture = Path(__file__).resolve().parents[1] / "examples/apple/objc/optional/module.yaml"
+    compiler = Compiler.from_file(fixture)
+    compiler.generate("cpp", tmp_path / "cpp")
+    output = tmp_path / "objc"
+    compiler.generate("objc", output)
+
+    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "cpp/polyglue-native.h").read_bytes()
+    sources = output / "objc"
+    header = (sources / "pg-objc-options-value-batch.h").read_text(encoding="utf-8")
+    assert "NSArray<NSString *> *names" in header
+    assert "NSArray<NSData *> *blobs" in header
+    model = (sources / "pg-objc-options-value-batch.mm").read_text(encoding="utf-8")
+    assert "snapshotList<NSData, polyglue::ObjcValues::bytes>" in model
+    assert "options.names = @[" in model
+    internal = (sources / "records-private.h").read_text(encoding="utf-8")
+    assert "decodeList<NSString, polyglue::ObjcValues::text>" in internal
+    assert "capture.captureList<NSData>(value)" in internal
 
 
 def test_kotlin_lists_use_collection_types_and_jni_byte_transport(tmp_path):

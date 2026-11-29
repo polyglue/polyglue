@@ -155,6 +155,8 @@ JavaScript and TypeScript support these lists in synchronous WebAssembly calls. 
 
 Dart Native uses `List<String>` and `List<Uint8List>`, including in asynchronous calls to native providers. [Dart list example](dart-generation.md#primitive-lists)
 
+Objective-C uses Foundation arrays for synchronous calls. Swift imports them as `[String]` and `[Data]`. [Objective-C list example](objc-generation.md#lists-of-text-and-bytes)
+
 ## 📋 Scalar lists
 
 | IDL method | C++ | Kotlin | Swift |

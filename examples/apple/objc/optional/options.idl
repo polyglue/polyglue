@@ -26,6 +26,11 @@ record Settings {
     samples: optional<array<float32>> = null;
 }
 
+record Batch {
+    names: list<string> = [Greeting, "", Greeting];
+    blobs: optional<list<bytes>>;
+}
+
 interface OptionsStore {
     select(input: optional<Options>): optional<Options>;
     wide(value: optional<uint64>): optional<uint64>;
@@ -35,4 +40,6 @@ interface OptionsStore {
     exact(input: array<uint64>): array<uint64>;
     samples(input: optional<array<float32>>): optional<array<float32>>;
     settings(input: Settings): Settings;
+    texts(input: list<string>): list<string>;
+    batch(input: Batch): Batch;
 }

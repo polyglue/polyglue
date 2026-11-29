@@ -104,6 +104,36 @@ int main(void) {
         PGOptionsOptions *invalidMode = [[PGOptionsOptions alloc] initWithLabel:nil payload:nil enabled:nil limit:nil ratio:nil mode:@0];
         CHECK(![client select:invalidMode result:&selected error:&error] && error.code == PG_INVALID_ARGUMENT);
 
+        const unsigned char sequence[] = {0xef, 0xbb, 0xbf, 'e', 0xcc, 0x81, 0, 0xf0, 0x9f, 0x92, 0xa1};
+        NSString *name = [[NSString alloc] initWithBytes:sequence + 3 length:sizeof(sequence) - 3 encoding:NSUTF8StringEncoding];
+        name = [@"\uFEFF" stringByAppendingString:name];
+        NSArray<NSString *> *names = @[name, @"", name];
+        NSArray<NSString *> *returnedNames = [client texts:names error:&error];
+        CHECK([returnedNames isEqualToArray:names] && returnedNames.count == 3 && error == nil);
+        CHECK([[returnedNames.firstObject dataUsingEncoding:NSUTF8StringEncoding] isEqualToData:[NSData dataWithBytes:sequence length:sizeof(sequence)]]);
+        CHECK([client texts:@[] error:&error].count == 0 && error == nil);
+        CHECK([client texts:(NSArray<NSString *> *)(id)@[@42] error:&error] == nil && error.code == PG_INVALID_ARGUMENT);
+        NSString *largeText = [@"" stringByPaddingToLength:32 * 1024 * 1024 withString:@"x" startingAtIndex:0];
+        CHECK(([client texts:@[largeText, largeText] error:&error] == nil && error.code == PG_RESOURCE_EXHAUSTED));
+
+        NSMutableData *mutableBlob = [original mutableCopy];
+        NSMutableArray<NSData *> *inputBlobs = [NSMutableArray arrayWithArray:@[mutableBlob, [NSData data], mutableBlob]];
+        NSMutableString *mutableName = [name mutableCopy];
+        NSArray<NSString *> *inputNames = @[mutableName, @"", mutableName];
+        PGOptionsBatch *batch = [[PGOptionsBatch alloc] initWithNames:inputNames blobs:inputBlobs];
+        ((uint8_t *)mutableBlob.mutableBytes)[1] = 7;
+        [inputBlobs removeAllObjects];
+        [mutableName appendString:@" changed"];
+        PGOptionsBatch *out = [client batch:batch error:&error];
+        CHECK([out isEqual:batch] && out.hash == batch.hash && [out.names isEqualToArray:names]);
+        CHECK(out.blobs.count == 3 && [out.blobs[0] isEqualToData:original] && out.blobs[1].length == 0 && [out.blobs[2] isEqualToData:original]);
+        CHECK(![out.blobs[0] isKindOfClass:[NSMutableData class]]);
+        CHECK([client batch:[PGOptionsBatch makeWithConfiguration:nil] error:&error].blobs == nil);
+        PGOptionsBatch *emptyBlobs = [[PGOptionsBatch alloc] initWithNames:@[] blobs:@[]];
+        CHECK([client batch:emptyBlobs error:&error].blobs != nil && [client batch:emptyBlobs error:&error].blobs.count == 0);
+        NSString *defaultName = [[NSString alloc] initWithBytes:greeting length:sizeof(greeting) - 1 encoding:NSUTF8StringEncoding];
+        CHECK(([[PGOptionsBatch makeWithConfiguration:nil].names isEqualToArray:@[defaultName, @"", defaultName]]));
+
         PGObjcProvider *managed = PGOptionsOptionsStoreBind([ObjcOptionsStore new], context, &error);
         CHECK(managed != nil);
         pg_token managedToken = {0};

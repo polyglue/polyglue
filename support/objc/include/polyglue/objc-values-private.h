@@ -5,6 +5,7 @@
 #import <objc/runtime.h>
 
 #include <polyglue/array.h>
+#include <polyglue/list.h>
 #include <polyglue/value-capture.h>
 #include <polyglue/runtime-error.hpp>
 
@@ -86,7 +87,7 @@ class ObjcValues {
         }
     }
 
-    pg_bytes_view capture(NSString *text) {
+    pg_bytes_view capture(NSString *text, uint64_t limit = PG_DEFAULT_MAX_VALUE_BYTES) {
         if (![text isKindOfClass:[NSString class]]) {
             throw RuntimeError(invalid_);
         }
@@ -99,6 +100,10 @@ class ObjcValues {
 
         if (measured != range.length) {
             throw RuntimeError(invalid_);
+        }
+
+        if (static_cast<uint64_t>(length) > limit) {
+            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
         }
 
         reserve(static_cast<uint64_t>(length));
@@ -120,13 +125,58 @@ class ObjcValues {
         return keep(data);
     }
 
-    pg_bytes_view capture(NSData *data) {
+    pg_bytes_view capture(NSData *data, uint64_t limit = PG_DEFAULT_MAX_VALUE_BYTES) {
         if (![data isKindOfClass:[NSData class]]) {
             throw RuntimeError(invalid_);
         }
 
-        reserve(data.length);
+        const auto length = data.length;
+
+        if (length > limit) {
+            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+        }
+
+        reserve(length);
         return keep([data copy]);
+    }
+
+    template <typename Element>
+    pg_list_view captureList(NSArray *values) {
+        requireObject(values, [NSArray class]);
+        const auto count = values.count;
+        uint64_t remaining = 0;
+        const auto status = pg_list_payload_limit(count, &remaining);
+
+        if (status != PG_OK) {
+            throw RuntimeError(status);
+        }
+
+        reserve(count * sizeof(pg_bytes_view));
+        std::vector<pg_bytes_view> items;
+        items.reserve(count);
+
+        for (id element in values) {
+            if (items.size() == count) {
+                throw RuntimeError(invalid_);
+            }
+
+            Element *value = element;
+            const auto item = capture(value, remaining);
+
+            if (item.size > remaining) {
+                throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+            }
+
+            remaining -= item.size;
+            items.push_back(item);
+        }
+
+        if (items.size() != count) {
+            throw RuntimeError(invalid_);
+        }
+
+        lists_.push_back(std::move(items));
+        return {lists_.back().data(), count};
     }
 
     pg_array_view keepArray(id value, pg_array_view view, size_t width) {
@@ -173,12 +223,78 @@ class ObjcValues {
         return read<NSData, pg_bytes_view, bytes, pg_value_read>(owner, PG_VALUE_BYTES);
     }
 
+    template <typename Element, Element *(*Decode)(pg_bytes_view)>
+    static NSArray *decodeList(pg_list_view value, pg_list_kind kind) {
+        const auto status = pg_list_validate(kind, value);
+
+        if (status != PG_OK) {
+            throw RuntimeError(status == PG_INVALID_ARGUMENT ? PG_INVALID_DESCRIPTOR : status);
+        }
+
+        return materializeList(value.count, [&](uint64_t index) { return Decode(value.elements[index]); });
+    }
+
+    template <typename Element, Element *(*Decode)(pg_bytes_view)>
+    static NSArray *readList(pg_token owner, pg_list_kind kind) {
+        return read<NSArray, const pg_list_access *, decodeListAccess<Element, Decode>, pg_list_read>(owner, kind);
+    }
+
+    template <typename Element, Element *(*Decode)(pg_bytes_view)>
+    static NSArray *snapshotList(NSArray *value, pg_list_kind kind) {
+        try {
+            ObjcValues capture(PG_INVALID_ARGUMENT);
+            return decodeList<Element, Decode>(capture.captureList<Element>(value), kind);
+        } catch (const RuntimeError &error) {
+            NSExceptionName name = error.status() == PG_RESOURCE_EXHAUSTED ? NSMallocException : NSInvalidArgumentException;
+            [NSException raise:name format:@"Invalid list value (status %u)", error.status()];
+        } catch (const std::bad_alloc &) {
+            [NSException raise:NSMallocException format:@"Could not copy the list"];
+        }
+
+        __builtin_unreachable();
+    }
+
     template <typename Object, Object *(*Decode)(pg_array_view)>
     static Object *readArray(pg_token owner, pg_scalar_kind kind) {
         return read<Object, pg_array_view, Decode, pg_array_read>(owner, kind);
     }
 
    private:
+    template <typename Decode>
+    static NSArray *materializeList(uint64_t count, Decode decode) {
+        NSMutableArray *items = [[NSMutableArray alloc] initWithCapacity:count];
+
+        if (items == nil) {
+            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+        }
+
+        for (uint64_t index = 0; index < count; ++index) {
+            [items addObject:decode(index)];
+        }
+
+        NSArray *result = [items copy];
+
+        if (result == nil) {
+            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+        }
+
+        return result;
+    }
+
+    template <typename Element, Element *(*Decode)(pg_bytes_view)>
+    static NSArray *decodeListAccess(const pg_list_access *access) {
+        return materializeList(pg_list_count(access), [&](uint64_t index) {
+            pg_bytes_view value{};
+            const auto status = pg_list_get(access, index, &value);
+
+            if (status != PG_OK) {
+                throw RuntimeError(status);
+            }
+
+            return Decode(value);
+        });
+    }
+
     template <typename Value, typename Source>
     Value narrowInteger(Source value) const {
         if (!std::in_range<Value>(value)) {
@@ -270,6 +386,7 @@ class ObjcValues {
     const pg_status invalid_;
     uint64_t captured_ = 0;
     NSMutableArray *storage_ = nil;
+    std::vector<std::vector<pg_bytes_view>> lists_;
 };
 
 }  // namespace polyglue

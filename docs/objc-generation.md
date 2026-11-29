@@ -78,3 +78,16 @@ if (output.count != 0) {
 Boolean arrays accept a buffer of `uint8_t` values restricted to `0` and `1` and return `BOOL` values. Initialization errors are reported through `NSError`. Check the count before indexing. An index outside the count raises `NSRangeException`.
 
 Use `nil` for an absent optional array and pass `NULL` with count zero to construct an empty one. Omitted fields use their declared defaults. Swift imports the same classes without the Objective-C prefix, such as `UInt64Array`. [Objective-C fixture](../examples/apple/objc/optional/optional-check.m) · [Swift importer](../examples/apple/objc/optional/ImportedOptionalCheck.swift)
+
+## Lists of text and bytes
+
+`list<string>` maps to `NSArray<NSString *> *`, and `list<bytes>` maps to `NSArray<NSData *> *`. Swift imports these as `[String]` and `[Data]`.
+
+```objective-c
+NSError *error = nil;
+NSArray<NSString *> *names = [store texts:@[@"first", @"", @"first"] error:&error];
+PGOptionsBatch *batch = [[PGOptionsBatch alloc] initWithNames:names blobs:@[[NSData data]]];
+PGOptionsBatch *echoed = [store batch:batch error:&error];
+```
+
+Synchronous calls preserve order, duplicates, Unicode and empty elements. Record fields hold immutable copies of the list and each element. Optional lists distinguish `nil` from an empty list. Omit a field in the configuration block to keep its declared default. [IDL](../examples/apple/objc/optional/options.idl) · [Objective-C fixture](../examples/apple/objc/optional/optional-check.m) · [Swift importer](../examples/apple/objc/optional/ImportedOptionalCheck.swift)

@@ -53,4 +53,14 @@
     return input;
 }
 
+- (NSArray<NSString *> *)texts:(NSArray<NSString *> *)input error:(NSError **)error {
+    (void)error;
+    return [input isEqualToArray:@[@"reject"]] ? (NSArray<NSString *> *)(id)@[@42] : input;
+}
+
+- (PGOptionsBatch *)batch:(PGOptionsBatch *)input error:(NSError **)error {
+    (void)error;
+    return input;
+}
+
 @end

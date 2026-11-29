@@ -15,6 +15,23 @@ NS_ASSUME_NONNULL_BEGIN
 {{ array.c_name }} pg_from_objc_{{ array.c_name }}({{ profile.type(array) }}value, polyglue::ObjcValues& capture);
 {% endfor %}
 
+{% for list in plan.lists %}
+{% set element = "NSString" if list.value_kind == "PG_LIST_UTF8" else "NSData" %}
+{% set decoder = "text" if list.value_kind == "PG_LIST_UTF8" else "bytes" %}
+[[maybe_unused]] static inline {{ profile.type(list) }}pg_to_objc_{{ list.c_name }}({{ list.c_name }} value) {
+    return polyglue::ObjcValues::decodeList<{{ element }}, polyglue::ObjcValues::{{ decoder }}>(polyglue_private_view_{{ list.c_name }}(value), {{ list.value_kind }});
+}
+
+[[maybe_unused]] static inline {{ profile.type(list) }}pg_to_objc_{{ list.c_name }}(pg_token owner) {
+    return polyglue::ObjcValues::readList<{{ element }}, polyglue::ObjcValues::{{ decoder }}>(owner, {{ list.value_kind }});
+}
+
+[[maybe_unused]] static inline {{ list.c_name }} pg_from_objc_{{ list.c_name }}({{ profile.type(list) }}value, polyglue::ObjcValues& capture) {
+    return polyglue_private_list_{{ list.c_name }}(capture.captureList<{{ element }}>(value));
+}
+
+{% endfor %}
+
 {% for record in plan.records %}
 {{ profile.type(record.type) }} pg_to_objc_{{ record.type.c_name }}({{ record.type.c_name }} value);
 {% if record.type.owned_name %}

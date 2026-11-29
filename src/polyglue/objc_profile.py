@@ -83,6 +83,9 @@ class ObjcProfile:
         if native_type.array_element is not None:
             return f"{self.prefix}{self.array_name(native_type)} *"
 
+        if native_type.list_element is not None:
+            return f"NSArray<{self.type(native_type.list_element)}> *"
+
         if native_type.value_kind:
             return "NSString *" if native_type.value_kind == "PG_VALUE_UTF8" else "NSData *"
 
@@ -106,7 +109,7 @@ class ObjcProfile:
     @staticmethod
     def copies_field(native_type: NativeType) -> bool:
         payload = native_type.optional_payload or native_type
-        return payload.value_kind in {"PG_VALUE_BYTES", "PG_VALUE_UTF8"}
+        return payload.value_kind in {"PG_VALUE_BYTES", "PG_VALUE_UTF8", "PG_LIST_BYTES", "PG_LIST_UTF8"}
 
     def returns_object(self, native_type: NativeType) -> bool:
         return self.is_object(native_type) and native_type.optional_payload is None

@@ -28,7 +28,9 @@
     self = [super init];
     if (self != nil) {
 {% for field in record.fields %}
-        _{{ field.cpp_name }} = {% if (field.type.optional_payload or field.type).value_kind == "PG_VALUE_BYTES" %}{% if field.type.optional_payload %}field{{ loop.index }} == nil ? nil : {% endif %}[[NSData alloc] initWithBytes:field{{ loop.index }}.bytes length:field{{ loop.index }}.length]{% elif profile.copies_field(field.type) %}[field{{ loop.index }} copy]{% elif field.type.boolean %}field{{ loop.index }} != 0{% else %}field{{ loop.index }}{% endif %};
+{% set payload = field.type.optional_payload or field.type %}
+{% set text_list = payload.value_kind == "PG_LIST_UTF8" %}
+        _{{ field.cpp_name }} = {% if payload.list_element %}{% if field.type.optional_payload %}field{{ loop.index }} == nil ? nil : {% endif %}polyglue::ObjcValues::snapshotList<{{ "NSString" if text_list else "NSData" }}, polyglue::ObjcValues::{{ "text" if text_list else "bytes" }}>(field{{ loop.index }}, {{ payload.value_kind }}){% elif payload.value_kind == "PG_VALUE_BYTES" %}{% if field.type.optional_payload %}field{{ loop.index }} == nil ? nil : {% endif %}[[NSData alloc] initWithBytes:field{{ loop.index }}.bytes length:field{{ loop.index }}.length]{% elif profile.copies_field(field.type) %}[field{{ loop.index }} copy]{% elif field.type.boolean %}field{{ loop.index }} != 0{% else %}field{{ loop.index }}{% endif %};
 {% endfor %}
     }
 

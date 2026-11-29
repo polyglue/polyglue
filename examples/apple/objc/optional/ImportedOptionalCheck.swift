@@ -49,6 +49,14 @@ struct ImportedOptionalCheck {
             let echoed = try api.exact(array)
             precondition(echoed.count == 2 && echoed.value(at: 0) == UInt64.max && echoed.value(at: 1) == values[1])
 
+            let names: [String] = ["\u{feff}e\u{301}\0💡", "", "\u{feff}e\u{301}\0💡"]
+            let blobs: [Data] = [Data([0, 255]), Data(), Data([0, 255])]
+            let echoedNames = try api.texts(names)
+            precondition(echoedNames.map { Array($0.utf8) } == names.map { Array($0.utf8) })
+            let batch = try api.batch(Batch(names: names, blobs: blobs))
+            precondition(batch.names == names && batch.blobs == blobs)
+            precondition(Batch.make(configure: nil).names == ["New user\0💡", "", "New user\0💡"])
+
             do {
                 try api.text("fail", result: &text)
                 preconditionFailure("Runtime failure must throw")

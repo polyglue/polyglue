@@ -174,8 +174,8 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
                 candidates = (operation.result, *operation.result.result_arguments, *(arg.type for arg in operation.arguments))
                 _collect_layouts(layouts, arrays, lists, candidates)
 
-    if target not in {"c", "cpp", "dart", "kotlin", "swift", "wasm"} and (lists or any(sequence.identity[0] == "list" for sequence in arrays.values())):
-        raise _unsupported("Lists currently require the C, C++, Dart, Kotlin, Swift or WebAssembly target", source_span)
+    if target == "objc" and any(sequence.identity[0] == "list" for sequence in arrays.values()):
+        raise _unsupported("Objective-C scalar lists are not supported yet", source_span)
 
     return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()))
 

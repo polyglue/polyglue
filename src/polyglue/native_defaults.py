@@ -202,6 +202,10 @@ def objc_default(field: NativeField, prefix: str) -> str:
         return "nil"
 
     if isinstance(field.default, CollectionValue):
+        if native_type.list_element is not None:
+            values = ", ".join(objc_default(replace(field, type=native_type.list_element, default=value), prefix) for value in payload)
+            return f"@[{values}]"
+
         element = native_type.array_element
         assert element is not None
         items = ", ".join(cpp_default(replace(field, type=element, default=value)) for value in payload)

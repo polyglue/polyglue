@@ -21,6 +21,8 @@ class NativeOptions final : public objc_options::OptionsStore {
     std::vector<std::uint64_t> exact(std::vector<std::uint64_t> input) override { return input; }
     std::optional<std::vector<float>> samples(std::optional<std::vector<float>> input) override { return input; }
     objc_options::Settings settings(objc_options::Settings input) override { return input; }
+    std::vector<std::string> texts(std::vector<std::string> input) override { return input; }
+    objc_options::Batch batch(objc_options::Batch input) override { return input; }
 
     std::optional<std::string> text(std::optional<std::string> value) override {
         if (value == "fail") {
@@ -66,6 +68,23 @@ extern "C" pg_status pg_fixture_verify_options(pg_token owner) {
         }
 
         bool rejected = false;
+
+        const std::vector<std::string> names{std::string{"a\0b", 3}, "", std::string{"a\0b", 3}};
+        const std::vector<std::vector<std::uint8_t>> blobs{bytes, {}, bytes};
+        const auto batch = client->batch(objc_options::Batch{names, blobs});
+
+        if (client->texts(names) != names || !client->texts({}).empty() || batch.names != names || batch.blobs != blobs) {
+            return PG_INVALID_DESCRIPTOR;
+        }
+
+        try {
+            (void)client->texts({"reject"});
+            return PG_INVALID_DESCRIPTOR;
+        } catch (const polyglue::RuntimeError& error) {
+            if (error.status() != PG_INVALID_DESCRIPTOR) {
+                return error.status();
+            }
+        }
 
         try {
             (void)client->exact({42});
