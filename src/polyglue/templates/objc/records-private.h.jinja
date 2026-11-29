@@ -6,13 +6,32 @@
 {% if plan.has_owned_values %}
 #include <polyglue/objc-values-private.h>
 {% endif %}
+{% if profile.scalar_lists(plan) %}
+#include <polyglue/objc-scalar-lists-private.h>
+{% endif %}
 
 NS_ASSUME_NONNULL_BEGIN
 
-{% for array in plan.arrays %}
+{% for array in profile.arrays(plan) %}
 {{ profile.type(array) }}pg_to_objc_{{ array.c_name }}({{ array.c_name }} value);
 {{ profile.type(array) }}pg_to_objc_{{ array.c_name }}(pg_token owner);
 {{ array.c_name }} pg_from_objc_{{ array.c_name }}({{ profile.type(array) }}value, polyglue::ObjcValues& capture);
+{% endfor %}
+
+{% for list in profile.scalar_lists(plan) %}
+{% set storage = list.array_element.c_name ~ ", " ~ ("true" if list.array_element.boolean else "false") %}
+[[maybe_unused]] static inline {{ profile.type(list) }}pg_to_objc_{{ list.c_name }}({{ list.c_name }} value) {
+    return polyglue::ObjcScalarLists::decode<{{ storage }}>(polyglue_private_view_{{ list.c_name }}(value), {{ list.value_kind }});
+}
+
+[[maybe_unused]] static inline {{ profile.type(list) }}pg_to_objc_{{ list.c_name }}(pg_token owner) {
+    return polyglue::ObjcScalarLists::read<{{ storage }}>(owner, {{ list.value_kind }});
+}
+
+[[maybe_unused]] static inline {{ list.c_name }} pg_from_objc_{{ list.c_name }}({{ profile.type(list) }}value, polyglue::ObjcValues& capture) {
+    return polyglue_private_array_{{ list.c_name }}(capture.captureScalarList<{{ storage }}>(value));
+}
+
 {% endfor %}
 
 {% for list in plan.lists %}

@@ -91,3 +91,15 @@ PGOptionsBatch *echoed = [store batch:batch error:&error];
 ```
 
 Synchronous calls preserve order, duplicates, Unicode and empty elements. Record fields hold immutable copies of the list and each element. Optional lists distinguish `nil` from an empty list. Omit a field in the configuration block to keep its declared default. [IDL](../examples/apple/objc/optional/options.idl) · [Objective-C fixture](../examples/apple/objc/optional/optional-check.m) · [Swift importer](../examples/apple/objc/optional/ImportedOptionalCheck.swift)
+
+## Scalar lists
+
+Lists of booleans and fixed-width numbers use `NSArray<NSNumber *> *`. Use `@YES` and `@NO` for boolean elements. Integer lists check the declared range. Floating-point lists accept floating-point boxes and check finite overflow.
+
+```objective-c
+NSError *error = nil;
+NSArray<NSNumber *> *input = @[@(UINT64_MAX), @(UINT64_C(9007199254740993))];
+NSArray<NSNumber *> *output = [store boxes:input error:&error];
+```
+
+Swift imports these lists as `[NSNumber]`. Values preserve order, duplicate elements and exact 64-bit integers. Optional fields distinguish `nil` from an empty list. Record comparisons preserve the distinction between positive and negative zero and treat NaN values as equal. [IDL](../examples/apple/objc/optional/options.idl) · [Objective-C fixture](../examples/apple/objc/optional/optional-check.m) · [Swift importer](../examples/apple/objc/optional/ImportedOptionalCheck.swift)

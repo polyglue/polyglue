@@ -57,6 +57,20 @@ struct ImportedOptionalCheck {
             precondition(batch.names == names && batch.blobs == blobs)
             precondition(Batch.make(configure: nil).names == ["New user\0💡", "", "New user\0💡"])
 
+            let boxes: [NSNumber] = [NSNumber(value: UInt64.max), NSNumber(value: UInt64(9_007_199_254_740_993))]
+            let numbers = try api.boxes(boxes)
+            precondition(numbers.map(\.uint64Value) == boxes.map(\.uint64Value))
+            let bits = try api.bits([NSNumber(value: true), NSNumber(value: false)])
+            precondition(bits.map(\.boolValue) == [true, false])
+            let numeric = NumericLists.make { fields in
+                fields.samples = [NSNumber(value: -Float.zero), NSNumber(value: Float.infinity), NSNumber(value: Float.nan)]
+            }
+            let numericResult = try api.numbers(numeric)
+            guard let samples = numericResult.samples else {
+                preconditionFailure("The returned scalar list is absent")
+            }
+            precondition(samples[0].floatValue.sign == .minus && samples[1].floatValue.isInfinite && samples[2].floatValue.isNaN)
+
             do {
                 try api.text("fail", result: &text)
                 preconditionFailure("Runtime failure must throw")

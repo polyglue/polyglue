@@ -10,7 +10,9 @@
 #include <polyglue/runtime-error.hpp>
 
 #include <cmath>
+#include <cstdlib>
 #include <limits>
+#include <memory>
 #include <new>
 #include <type_traits>
 #include <utility>
@@ -185,6 +187,32 @@ class ObjcValues {
         return view;
     }
 
+    template <typename Element, bool Boolean>
+    pg_array_view captureScalarList(NSArray<NSNumber *> *values) {
+        requireObject(values, [NSArray class]);
+        const auto count = values.count;
+        auto *items = allocateScalars<Element>(count);
+        uint64_t index = 0;
+
+        for (NSNumber *number in values) {
+            if (index == count) {
+                throw RuntimeError(invalid_);
+            }
+
+            if constexpr (Boolean) {
+                items[index++] = captureBoolean(number);
+            } else {
+                items[index++] = captureNumber<Element>(number);
+            }
+        }
+
+        if (index != count) {
+            throw RuntimeError(invalid_);
+        }
+
+        return {items, count};
+    }
+
     static NSString *text(pg_bytes_view view) {
         check(view, PG_VALUE_UTF8);
 
@@ -241,9 +269,16 @@ class ObjcValues {
 
     template <typename Element, Element *(*Decode)(pg_bytes_view)>
     static NSArray *snapshotList(NSArray *value, pg_list_kind kind) {
-        try {
+        return snapshotCollection([&] {
             ObjcValues capture(PG_INVALID_ARGUMENT);
             return decodeList<Element, Decode>(capture.captureList<Element>(value), kind);
+        });
+    }
+
+    template <typename Snapshot>
+    static NSArray *snapshotCollection(Snapshot snapshot) {
+        try {
+            return snapshot();
         } catch (const RuntimeError &error) {
             NSExceptionName name = error.status() == PG_RESOURCE_EXHAUSTED ? NSMallocException : NSInvalidArgumentException;
             [NSException raise:name format:@"Invalid list value (status %u)", error.status()];
@@ -260,6 +295,30 @@ class ObjcValues {
     }
 
    private:
+    template <typename Element>
+    Element *allocateScalars(uint64_t count) {
+        if (count > PG_DEFAULT_MAX_VALUE_BYTES / sizeof(Element)) {
+            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+        }
+
+        const auto size = count * sizeof(Element);
+        reserve(size);
+
+        if (size == 0) {
+            return nullptr;
+        }
+
+        std::unique_ptr<void, decltype(&std::free)> storage(std::malloc(size), std::free);
+
+        if (!storage) {
+            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+        }
+
+        const auto buffer = static_cast<Element *>(storage.get());
+        scalars_.push_back(std::move(storage));
+        return buffer;
+    }
+
     template <typename Decode>
     static NSArray *materializeList(uint64_t count, Decode decode) {
         NSMutableArray *items = [[NSMutableArray alloc] initWithCapacity:count];
@@ -387,6 +446,7 @@ class ObjcValues {
     uint64_t captured_ = 0;
     NSMutableArray *storage_ = nil;
     std::vector<std::vector<pg_bytes_view>> lists_;
+    std::vector<std::unique_ptr<void, decltype(&std::free)>> scalars_;
 };
 
 }  // namespace polyglue

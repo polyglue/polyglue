@@ -169,6 +169,8 @@ JavaScript uses arrays for synchronous WebAssembly calls. TypeScript exposes the
 
 Dart Native uses `List<T>` with exact `BigInt` values for 64-bit integers. [Dart scalar list example](dart-generation.md#primitive-lists)
 
+Objective-C uses checked `NSNumber` elements in Foundation arrays for synchronous calls. [Objective-C scalar list example](objc-generation.md#scalar-lists)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.

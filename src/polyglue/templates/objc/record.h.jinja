@@ -11,7 +11,7 @@
 {% for field in record.fields if (field.type.optional_payload or field.type).record %}
 @class {{ profile.prefix }}{{ (field.type.optional_payload or field.type).cpp_name }};
 {% endfor %}
-{% for field in record.fields if (field.type.optional_payload or field.type).array_element %}
+{% for field in record.fields if profile.is_array(field.type.optional_payload or field.type) %}
 #import "{{ profile.stem((field.type.optional_payload or field.type).c_name) }}.h"
 {% endfor %}
 

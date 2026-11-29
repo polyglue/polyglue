@@ -26,7 +26,7 @@ class ObjcProfile:
         symbols = {f"{self.prefix}{record.type.cpp_name}" for record in plan.records}
         symbols.update(f"{self.prefix}{interface.cpp_name}{suffix}" for interface in plan.interfaces for suffix in ("", "Bind", "Connect"))
 
-        for array in plan.arrays:
+        for array in self.arrays(plan):
             symbol = f"{self.prefix}{self.array_name(array)}"
 
             if symbol in symbols:
@@ -80,11 +80,11 @@ class ObjcProfile:
         if native_type.boolean:
             return "BOOL"
 
-        if native_type.array_element is not None:
-            return f"{self.prefix}{self.array_name(native_type)} *"
-
         if native_type.list_element is not None:
             return f"NSArray<{self.type(native_type.list_element)}> *"
+
+        if native_type.array_element is not None:
+            return "NSArray<NSNumber *> *" if self.is_scalar_list(native_type) else f"{self.prefix}{self.array_name(native_type)} *"
 
         if native_type.value_kind:
             return "NSString *" if native_type.value_kind == "PG_VALUE_UTF8" else "NSData *"
@@ -109,7 +109,21 @@ class ObjcProfile:
     @staticmethod
     def copies_field(native_type: NativeType) -> bool:
         payload = native_type.optional_payload or native_type
-        return payload.value_kind in {"PG_VALUE_BYTES", "PG_VALUE_UTF8", "PG_LIST_BYTES", "PG_LIST_UTF8"}
+        return payload.identity[0] == "list" or payload.value_kind in {"PG_VALUE_BYTES", "PG_VALUE_UTF8"}
+
+    @staticmethod
+    def is_scalar_list(native_type: NativeType) -> bool:
+        return native_type.array_element is not None and native_type.identity[0] == "list"
+
+    @staticmethod
+    def is_array(native_type: NativeType) -> bool:
+        return native_type.array_element is not None and native_type.identity[0] == "array"
+
+    def arrays(self, plan: NativePlan) -> tuple[NativeType, ...]:
+        return tuple(array for array in plan.arrays if self.is_array(array))
+
+    def scalar_lists(self, plan: NativePlan) -> tuple[NativeType, ...]:
+        return tuple(array for array in plan.arrays if self.is_scalar_list(array))
 
     def returns_object(self, native_type: NativeType) -> bool:
         return self.is_object(native_type) and native_type.optional_payload is None
@@ -133,7 +147,7 @@ class ObjcProfile:
             contents = environment.get_template("objc/enum.h.jinja").render(definition=definition, profile=self)
             files[f"objc/{self.stem(definition.type.c_name)}.h"] = contents.encode("utf-8")
 
-        for array in plan.arrays:
+        for array in self.arrays(plan):
             for extension in ("h", "mm"):
                 contents = environment.get_template(f"objc/array.{extension}.jinja").render(array=array, profile=self)
                 files[f"objc/{self.stem(array.c_name)}.{extension}"] = contents.encode("utf-8")

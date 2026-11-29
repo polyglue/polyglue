@@ -31,6 +31,20 @@ record Batch {
     blobs: optional<list<bytes>>;
 }
 
+record NumericLists {
+    switches: list<bool> = [true, false, true];
+    int8_values: list<int8> = [-128, 127];
+    uint8_values: list<uint8> = [0, 255];
+    int16_values: list<int16> = [-32768, 32767];
+    uint16_values: list<uint16> = [0, 65535];
+    int32_values: list<int32> = [-2147483648, 2147483647];
+    uint32_values: list<uint32> = [0, 4294967295];
+    int64_values: list<int64> = [-9223372036854775808, 9223372036854775807];
+    uint64_values: list<uint64> = [18446744073709551615, 9007199254740993];
+    samples: optional<list<float32>> = null;
+    measurements: list<float64> = [-0.0, 1.5];
+}
+
 interface OptionsStore {
     select(input: optional<Options>): optional<Options>;
     wide(value: optional<uint64>): optional<uint64>;
@@ -42,4 +56,7 @@ interface OptionsStore {
     settings(input: Settings): Settings;
     texts(input: list<string>): list<string>;
     batch(input: Batch): Batch;
+    boxes(input: list<uint64>): list<uint64>;
+    bits(input: list<bool>): list<bool>;
+    numbers(input: NumericLists): NumericLists;
 }

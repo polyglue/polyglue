@@ -208,6 +208,11 @@ def objc_default(field: NativeField, prefix: str) -> str:
 
         element = native_type.array_element
         assert element is not None
+
+        if native_type.identity[0] == "list":
+            items = ("@YES" if value.payload else "@NO" for value in payload) if element.boolean else (f"@({cpp_default(replace(field, type=element, default=value))})" for value in payload)
+            return f"@[{', '.join(items)}]"
+
         items = ", ".join(cpp_default(replace(field, type=element, default=value)) for value in payload)
         return f"pg_to_objc_{native_type.c_name}({native_type.c_name}{{std::array<{element.c_name}, {len(payload)}>{{{items}}}.data(), {len(payload)}}})"
 

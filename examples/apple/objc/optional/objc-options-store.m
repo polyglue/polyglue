@@ -63,4 +63,19 @@
     return input;
 }
 
+- (NSArray<NSNumber *> *)boxes:(NSArray<NSNumber *> *)input error:(NSError **)error {
+    (void)error;
+    return [input isEqualToArray:@[@42]] ? @[@(-1)] : input;
+}
+
+- (NSArray<NSNumber *> *)bits:(NSArray<NSNumber *> *)input error:(NSError **)error {
+    (void)error;
+    return input;
+}
+
+- (PGOptionsNumericLists *)numbers:(PGOptionsNumericLists *)input error:(NSError **)error {
+    (void)error;
+    return input;
+}
+
 @end

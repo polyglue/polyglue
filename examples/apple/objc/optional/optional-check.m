@@ -134,6 +134,60 @@ int main(void) {
         NSString *defaultName = [[NSString alloc] initWithBytes:greeting length:sizeof(greeting) - 1 encoding:NSUTF8StringEncoding];
         CHECK(([[PGOptionsBatch makeWithConfiguration:nil].names isEqualToArray:@[defaultName, @"", defaultName]]));
 
+        NSArray<NSNumber *> *wideBoxes = @[@(UINT64_MAX), @(UINT64_C(9007199254740993)), @(UINT64_MAX)];
+        NSArray<NSNumber *> *boxed = [client boxes:wideBoxes error:&error];
+        CHECK([boxed isEqualToArray:wideBoxes] && boxed[0].unsignedLongLongValue == UINT64_MAX && boxed[1].unsignedLongLongValue == UINT64_C(9007199254740993));
+        CHECK([client boxes:@[] error:&error].count == 0 && error == nil);
+        CHECK([client boxes:@[@(-1)] error:&error] == nil && error.code == PG_INVALID_ARGUMENT);
+        CHECK([client boxes:@[@YES] error:&error] == nil && error.code == PG_INVALID_ARGUMENT);
+        CHECK([client boxes:@[@1.0] error:&error] == nil && error.code == PG_INVALID_ARGUMENT);
+        NSArray<NSNumber *> *bools = @[@YES, @NO, @YES];
+        CHECK([[client bits:bools error:&error] isEqualToArray:bools] && error == nil);
+        CHECK([client bits:@[@1] error:&error] == nil && error.code == PG_INVALID_ARGUMENT);
+
+        NSMutableArray<NSNumber *> *floatList = [NSMutableArray arrayWithArray:@[@(-0.0f), @(INFINITY), @(NAN)]];
+        PGOptionsNumericLists *numeric = [PGOptionsNumericLists makeWithConfiguration:^(PGOptionsNumericListsOptions *fields) {
+            fields.samples = floatList;
+        }];
+        [floatList removeAllObjects];
+        PGOptionsNumericLists *numericResult = [client numbers:numeric error:&error];
+        CHECK([numericResult isEqual:numeric] && numericResult.hash == numeric.hash);
+        CHECK(signbit(numericResult.samples[0].floatValue) && isinf(numericResult.samples[1].floatValue) && isnan(numericResult.samples[2].floatValue));
+        CHECK(signbit(numericResult.measurements[0].doubleValue) && numericResult.measurements[1].doubleValue == 1.5);
+        CHECK(numericResult.int8Values[0].charValue == INT8_MIN && numericResult.int8Values[1].charValue == INT8_MAX && numericResult.uint8Values[1].unsignedCharValue == UINT8_MAX);
+        CHECK(numericResult.int16Values[0].shortValue == INT16_MIN && numericResult.int16Values[1].shortValue == INT16_MAX && numericResult.uint16Values[1].unsignedShortValue == UINT16_MAX);
+        CHECK(numericResult.int32Values[0].intValue == INT32_MIN && numericResult.int32Values[1].intValue == INT32_MAX && numericResult.uint32Values[1].unsignedIntValue == UINT32_MAX);
+        CHECK(numericResult.int64Values[0].longLongValue == INT64_MIN && numericResult.int64Values[1].longLongValue == INT64_MAX && numericResult.uint64Values[0].unsignedLongLongValue == UINT64_MAX);
+        PGOptionsNumericLists *positiveZero = [PGOptionsNumericLists makeWithConfiguration:^(PGOptionsNumericListsOptions *fields) {
+            fields.samples = @[@(0.0f), @(INFINITY), @(NAN)];
+        }];
+        CHECK(![numericResult isEqual:positiveZero]);
+        CHECK([client numbers:[PGOptionsNumericLists makeWithConfiguration:nil] error:&error].samples == nil);
+        PGOptionsNumericLists *emptySamples = [PGOptionsNumericLists makeWithConfiguration:^(PGOptionsNumericListsOptions *fields) {
+            fields.samples = @[];
+        }];
+        CHECK([client numbers:emptySamples error:&error].samples != nil && [client numbers:emptySamples error:&error].samples.count == 0);
+
+        BOOL invalidListDefault = NO;
+        @try {
+            (void)[PGOptionsNumericLists makeWithConfiguration:^(PGOptionsNumericListsOptions *fields) {
+                fields.int8Values = @[@128];
+            }];
+        } @catch (NSException *exception) {
+            invalidListDefault = [exception.name isEqualToString:NSInvalidArgumentException];
+        }
+        CHECK(invalidListDefault);
+
+        BOOL invalidFloatList = NO;
+        @try {
+            (void)[PGOptionsNumericLists makeWithConfiguration:^(PGOptionsNumericListsOptions *fields) {
+                fields.samples = @[@(DBL_MAX)];
+            }];
+        } @catch (NSException *exception) {
+            invalidFloatList = [exception.name isEqualToString:NSInvalidArgumentException];
+        }
+        CHECK(invalidFloatList);
+
         PGObjcProvider *managed = PGOptionsOptionsStoreBind([ObjcOptionsStore new], context, &error);
         CHECK(managed != nil);
         pg_token managedToken = {0};

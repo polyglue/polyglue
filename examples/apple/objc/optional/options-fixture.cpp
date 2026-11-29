@@ -23,6 +23,9 @@ class NativeOptions final : public objc_options::OptionsStore {
     objc_options::Settings settings(objc_options::Settings input) override { return input; }
     std::vector<std::string> texts(std::vector<std::string> input) override { return input; }
     objc_options::Batch batch(objc_options::Batch input) override { return input; }
+    std::vector<std::uint64_t> boxes(std::vector<std::uint64_t> input) override { return input; }
+    std::vector<bool> bits(std::vector<bool> input) override { return input; }
+    objc_options::NumericLists numbers(objc_options::NumericLists input) override { return input; }
 
     std::optional<std::string> text(std::optional<std::string> value) override {
         if (value == "fail") {
@@ -75,6 +78,26 @@ extern "C" pg_status pg_fixture_verify_options(pg_token owner) {
 
         if (client->texts(names) != names || !client->texts({}).empty() || batch.names != names || batch.blobs != blobs) {
             return PG_INVALID_DESCRIPTOR;
+        }
+
+        auto values = objc_options::NumericLists{};
+        values.samples = std::vector<float>{-0.0f, std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()};
+        const auto returned = client->numbers(values);
+
+        if (client->boxes(exact) != exact || !client->boxes({}).empty() || client->bits({true, false, true}) != std::vector<bool>{true, false, true} ||
+            returned.uint64Values != exact || returned.int64Values != std::vector<std::int64_t>{INT64_MIN, INT64_MAX} || !returned.samples ||
+            returned.samples->size() != 3 || !std::signbit((*returned.samples)[0]) || !std::isinf((*returned.samples)[1]) || !std::isnan((*returned.samples)[2]) ||
+            returned.measurements.size() != 2 || !std::signbit(returned.measurements[0]) || returned.measurements[1] != 1.5) {
+            return PG_INVALID_DESCRIPTOR;
+        }
+
+        try {
+            (void)client->boxes({42});
+            return PG_INVALID_DESCRIPTOR;
+        } catch (const polyglue::RuntimeError& error) {
+            if (error.status() != PG_INVALID_DESCRIPTOR) {
+                return error.status();
+            }
         }
 
         try {

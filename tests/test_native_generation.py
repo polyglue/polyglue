@@ -427,7 +427,7 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     assert "try _pgWithNative(_pgArg2)" in swift
 
 
-def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_path):
+def test_scalar_only_lists_preserve_boolean_capture_and_foundation_boxing(tmp_path):
     source = "module demo; interface Probe { bits(input: list<bool>): list<bool>; }"
     compiler = Compiler.from_file(project(tmp_path / "input", source))
     output = tmp_path / "cpp"
@@ -435,8 +435,12 @@ def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_pat
 
     assert "#include <polyglue/list-value.hpp>" in (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="Objective-C scalar lists are not supported yet"):
-        compiler.validate("objc")
+    objc = tmp_path / "objc"
+    compiler.generate("objc", objc)
+    assert (objc / "polyglue-native.h").read_bytes() == (output / "polyglue-native.h").read_bytes()
+    header = (objc / "objc/pg-demo-interface-probe.h").read_text(encoding="utf-8")
+    assert "NSArray<NSNumber *> *)bits:(NSArray<NSNumber *> *)" in header
+    assert not (objc / "objc/pg-demo-list-bool.h").exists()
 
 
 def test_objc_value_lists_use_foundation_types_and_scoped_native_storage(tmp_path):
@@ -457,6 +461,11 @@ def test_objc_value_lists_use_foundation_types_and_scoped_native_storage(tmp_pat
     internal = (sources / "records-private.h").read_text(encoding="utf-8")
     assert "decodeList<NSString, polyglue::ObjcValues::text>" in internal
     assert "capture.captureList<NSData>(value)" in internal
+    numeric = (sources / "pg-objc-options-value-numeric-lists.mm").read_text(encoding="utf-8")
+    assert "options.switches = @[@YES, @NO, @YES];" in numeric
+    assert "polyglue::ObjcScalarLists::equalFloats<float>" in numeric
+    assert "polyglue::ObjcScalarLists::hashFloats<double>" in numeric
+    assert "read<uint64_t, false>(owner, PG_LIST_U64)" in internal
 
 
 def test_kotlin_lists_use_collection_types_and_jni_byte_transport(tmp_path):
