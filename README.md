@@ -6,11 +6,9 @@
 
 ## Project
 
-> PolyGlue is currently a design specification. The compiler, runtime and bindings described below are planned features, not available implementations. See [PROJECT.md](PROJECT.md) for the complete architecture and acceptance criteria.
-
 PolyGlue is a code generator that allows different programming languages to call each other's methods and exchange data within the same application.
 
-Define your data types and interfaces once in a common definition language (IDL). PolyGlue generates the native bindings for each selected language, removing the need to write and maintain the connecting code by hand.
+Define your data types and interfaces once in a common definition language (IDL). PolyGlue generates native bindings for each selected language. Compile them with the matching PolyGlue support library using your project's existing toolchain.
 
 For example, share the same C++ code between an iOS app written in Swift and an Android app written in Kotlin. Calls work in both directions within each app, without a server or mandatory JSON serialization.
 
@@ -28,9 +26,6 @@ For example, share the same C++ code between an iOS app written in Swift and an 
 - 💾 **Memory:** borrowed views, owning references and zero-copy buffers where supported.
 - 🔄 **Services:** optional registration, discovery and replacement of implementations.
 - 🎨 **Customization:** module-specific naming, prefixes, annotations and template overrides.
-- 🛠️ **Build tools:** generate, compile and test with one Python command-line tool.
-- 📦 **Library packaging:** versioned native libraries, AARs, XCFrameworks and language packages.
-- ☁️ **Deploy:** distribute validated libraries through configurable storage destinations or your own release pipeline.
 
 ## Languages
 
@@ -68,7 +63,7 @@ For example, share the same C++ code between an iOS app written in Swift and an 
     <img src="extras/images/languages/webassembly.svg" width="88" height="88" alt="WebAssembly" title="WebAssembly">
 </p>
 
-Choose the languages and targets for your project and compile the generated code with the appropriate toolchains. See the [target matrix](PROJECT.md#2-supported-languages-and-platforms) for runtime and build coverage.
+Choose the languages and targets for your project and compile the generated code with the appropriate toolchains. See the [target matrix](PROJECT.md#2-supported-languages-and-platforms) for language, runtime and platform coverage.
 
 ## Documentation
 

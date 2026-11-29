@@ -2,31 +2,32 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (23 tasks, 30 days) |
+| TODO (292 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (23 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
 | **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
 | **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
 | **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-008 · Complete CI matrix and ten final reviews](#kb-008)**<br>🔴 critical · `test` · 10/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-012 · P0 · 3.1 Project usage](#kb-012)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-013 · P0 · 3.2 Official and local generator](#kb-013)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-014 · P0 · 3.3 Tooling](#kb-014)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-015 · P0 · 3.4 Build, test and packaging commands](#kb-015)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-016 · P0 · 3.5 Development version and release authorization](#kb-016)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-017 · P0 · 3.6 PyPI Trusted Publishing (future, disabled)](#kb-017)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-018 · P0 · 3.7 Current stable tools and dependencies](#kb-018)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-019 · P0 · 4.1 Domain and repository example](#kb-019)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-020 · P0 · 4.2 Language constructs](#kb-020)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-021 · P0 · 4.3 Imports and aliases](#kb-021)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-022 · P0 · 4.4 User-defined generics](#kb-022)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-023 · P0 · 4.5 Constants, inheritance and factory flow](#kb-023)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-024 · P0 · 4.6 Static operations and factories](#kb-024)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-025 · P0 · 4.7 Inheritance, properties, overloads and generic specialization](#kb-025)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-026 · P0 · 4.7.1 Concrete generic ownership and resolver limits](#kb-026)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-027 · P0 · 4.8 Declaration syntax and semantic validation baseline](#kb-027)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-028 · P0 · 11.1 Pipeline](#kb-028)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-006 · Complete generated source and support integration](#kb-006)**<br>🔴 critical · `build` · 8/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-008 · Complete CI matrix and ten final reviews](#kb-008)**<br>🔴 critical · `test` · 10/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-012 · P0 · 3.1 Project usage](#kb-012)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-013 · P0 · 3.2 Official and local generator](#kb-013)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-014 · P0 · 3.3 Tooling](#kb-014)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-015 · P0 · 3.4 Source generation commands](#kb-015)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-016 · P0 · 3.5 Development version and release authorization](#kb-016)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-017 · P0 · 3.6 PyPI Trusted Publishing (future, disabled)](#kb-017)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-018 · P0 · 3.7 Current stable tools and dependencies](#kb-018)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-019 · P0 · 4.1 Domain and repository example](#kb-019)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-020 · P0 · 4.2 Language constructs](#kb-020)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-021 · P0 · 4.3 Imports and aliases](#kb-021)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-022 · P0 · 4.4 User-defined generics](#kb-022)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-023 · P0 · 4.5 Constants, inheritance and factory flow](#kb-023)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-024 · P0 · 4.6 Static operations and factories](#kb-024)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-025 · P0 · 4.7 Inheritance, properties, overloads and generic specialization](#kb-025)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-026 · P0 · 4.7.1 Concrete generic ownership and resolver limits](#kb-026)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-027 · P0 · 4.8 Declaration syntax and semantic validation baseline](#kb-027)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-028 · P0 · 11.1 Pipeline](#kb-028)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-029 · P0 · 11.2 Responsibilities](#kb-029)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-030 · P0 · 11.7 Compiler input bounds, trust and transactional output](#kb-030)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-031 · P0 · 12. Native runtime and ABI](#kb-031)**<br>🔴 critical · `feature` · 4/10 | — | — | — | — | — |
@@ -115,10 +116,7 @@
 | **[KB-114 · P0 · 15.8 · Composing providers rather than replacing their logic](#kb-114)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-115 · P0 · 15.8 · Explicit removal and independent subscriptions](#kb-115)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-116 · P0 · 15.9 Registration ownership, detach and shutdown](#kb-116)**<br>🔴 critical · `feature` · 4/10 | — | — | — | — | — |
-| **[KB-117 · P0 · 20.4.1 Generated integration contract](#kb-117)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
-| **[KB-118 · P0 · 20.4.4 Conventional project and module integration](#kb-118)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-119 · P0 · 20.4.7 Support library and per-module CMake source selection](#kb-119)**<br>🔴 critical · `feature` · 5/10 | — | — | — | — | — |
-| **[KB-120 · P0 · 20.6.6 Generated build and test projects](#kb-120)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-121 · P0 · 5. Type system](#kb-121)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-122 · P0 · 5.1 Types to implement and test](#kb-122)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-123 · P0 · 5.2 Return mapping examples](#kb-123)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
@@ -172,13 +170,10 @@
 | **[KB-171 · P0 · 7.6.1 Discoverable defaults and resolved configuration](#kb-171)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-172 · P0 · 7.6.2 Default versus required input](#kb-172)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-173 · P0 · 7.6.3 Operational defaults and diagnostics](#kb-173)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
-| **[KB-174 · P0 · 7.7 Library and build configuration](#kb-174)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
+| **[KB-174 · P0 · 7.7 Library source configuration](#kb-174)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-175 · P0 · 7.7.1 Minimal library and explicit overrides](#kb-175)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-176 · P0 · 7.7.2 Export selection and dependency closure](#kb-176)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
-| **[KB-177 · P0 · 7.7.3 Native build configuration and platform defaults](#kb-177)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
-| **[KB-178 · P0 · 7.8 Library version and build number](#kb-178)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
-| **[KB-179 · P0 · 7.8.1 Propagation to toolchains](#kb-179)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
-| **[KB-180 · P0 · 7.8.2 Acceptance](#kb-180)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
+| **[KB-178 · P0 · 7.8 Generator, module and ABI identity](#kb-178)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-181 · P0 · 7.9 · Configuration, naming and annotations](#kb-181)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-182 · P0 · 7.10 Single configuration and runtime options inventory](#kb-182)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-183 · P0 · 8.1 Naming categories and defaults](#kb-183)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
@@ -256,11 +251,11 @@
 | **[KB-255 · P0 · 17.5 Cross-language application acceptance](#kb-255)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-256 · P0 · 17.6 · HTTP and fake login](#kb-256)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-257 · P0 · 17.6 · Camera and grayscale](#kb-257)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
-| **[KB-258 · P0/P1/P2 · 1. Product and scope](#kb-258)**<br>🔴 critical · `docs` · 2/10 | — | — | — | — | — |
-| **[KB-259 · P0/P1/P2 · 1.0 The idea in one picture](#kb-259)**<br>🔴 critical · `docs` · 4/10 | — | — | — | — | — |
-| **[KB-260 · P0/P1/P2 · 1.1 Required outcomes](#kb-260)**<br>🔴 critical · `docs` · 4/10 | — | — | — | — | — |
-| **[KB-261 · P0/P1/P2 · 1.2 Non-goals and decisions](#kb-261)**<br>🔴 critical · `docs` · 2/10 | — | — | — | — | — |
-| **[KB-262 · P0/P1/P2 · 1.3 Engineering boundaries](#kb-262)**<br>🔴 critical · `docs` · 2/10 | — | — | — | — | — |
+| **[KB-258 · P0 · 1. Product and scope](#kb-258)**<br>🔴 critical · `docs` · 2/10 | — | — | — | — | — |
+| **[KB-259 · P0 · 1.0 The idea in one picture](#kb-259)**<br>🔴 critical · `docs` · 4/10 | — | — | — | — | — |
+| **[KB-260 · P0 · 1.1 Required outcomes](#kb-260)**<br>🔴 critical · `docs` · 4/10 | — | — | — | — | — |
+| **[KB-261 · P0 · 1.2 Non-goals and decisions](#kb-261)**<br>🔴 critical · `docs` · 2/10 | — | — | — | — | — |
+| **[KB-262 · P0 · 1.3 Engineering boundaries](#kb-262)**<br>🔴 critical · `docs` · 2/10 | — | — | — | — | — |
 | **[KB-263 · P0 · 18.0 Coverage and test design policy](#kb-263)**<br>🔴 critical · `test` · 3/10 | — | — | — | — | — |
 | **[KB-264 · P0 · 18.0.1 Mandatory 100% Python generator coverage](#kb-264)**<br>🔴 critical · `test` · 2/10 | — | — | — | — | — |
 | **[KB-265 · P0 · 18.1 Shared conformance suite](#kb-265)**<br>🔴 critical · `test` · 2/10 | — | — | — | — | — |
@@ -288,7 +283,7 @@
 | **[KB-287 · P0 · 19.2 CI rules](#kb-287)**<br>🔴 critical · `test` · 2/10 | — | — | — | — | — |
 | **[KB-288 · P0 · 19.3 Target coverage and evidence gates](#kb-288)**<br>🔴 critical · `test` · 2/10 | — | — | — | — | — |
 | **[KB-289 · P0 · 19.4 Review checklist per backend](#kb-289)**<br>🔴 critical · `test` · 2/10 | — | — | — | — | — |
-| **[KB-290 · P0 · 19.5 Package-level CI gates](#kb-290)**<br>🔴 critical · `test` · 2/10 | — | — | — | — | — |
+| **[KB-290 · P0 · 19.5 Installed generator and consumer integration checks](#kb-290)**<br>🔴 critical · `test` · 2/10 | — | — | — | — | — |
 | **[KB-291 · P0 · 19.6 Fast CI and cache policy](#kb-291)**<br>🔴 critical · `test` · 2/10 | — | — | — | — | — |
 | **[KB-292 · P0 · 19.6.1 CI trust boundaries](#kb-292)**<br>🔴 critical · `test` · 2/10 | — | — | — | — | — |
 | **[KB-293 · P0 · 19.7 CI cache and evidence flow](#kb-293)**<br>🔴 critical · `test` · 2/10 | — | — | — | — | — |
@@ -297,40 +292,10 @@
 | **[KB-296 · P0 · 20.2 README and logo](#kb-296)**<br>🔴 critical · `docs` · 2/10 | — | — | — | — | — |
 | **[KB-297 · P0 · 20.3 AGENTS.md and documentation](#kb-297)**<br>🔴 critical · `docs` · 2/10 | — | — | — | — | — |
 | **[KB-298 · P0 · 20.9 Owner engineering standards and AGENTS.md](#kb-298)**<br>🔴 critical · `docs` · 2/10 | — | — | — | — | — |
-| **[KB-299 · P0/P1/P2 · 21. Implementation phases and reviews](#kb-299)**<br>🔴 critical · `test` · 3/10 | — | — | — | — | — |
-| **[KB-006 · Complete build and package orchestration](#kb-006)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | — |
-| **[KB-300 · P1 · 20.4 Native build system and CMake organization](#kb-300)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-301 · P1 · 20.4.2 Complete project-owned CMake starter](#kb-301)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-302 · P1 · 20.4.3 Dependency preparation without duplicate configuration](#kb-302)**<br>🟠 high · `build` · 3/10 | — | — | — | — | — |
-| **[KB-303 · P1 · 20.4.5 Calling CMake](#kb-303)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-304 · P1 · 20.4.6 Platform catalog and command contracts](#kb-304)**<br>🟠 high · `build` · 4/10 | — | — | — | — | — |
-| **[KB-305 · P1 · 20.5 Python build orchestration and artifact pipeline](#kb-305)**<br>🟠 high · `build` · 3/10 | — | — | — | — | — |
-| **[KB-306 · P1 · 20.5.1 Build directories and incremental behavior](#kb-306)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-307 · P1 · 20.5.2 Optional project-local delivery actions](#kb-307)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-308 · P1 · 20.6 Binary and package outputs by target](#kb-308)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-309 · P1 · 20.6.1 Android AAR and desktop JVM JAR](#kb-309)**<br>🟠 high · `build` · 3/10 | — | — | — | — | — |
-| **[KB-310 · P1 · 20.6.2 Apple XCFramework and SwiftPM](#kb-310)**<br>🟠 high · `build` · 3/10 | — | — | — | — | — |
-| **[KB-311 · P1 · 20.6.3 Desktop libraries and native packages](#kb-311)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-312 · P1 · 20.6.4 Python, Dart, Flutter, C# and web packages](#kb-312)**<br>🟠 high · `build` · 3/10 | — | — | — | — | — |
-| **[KB-313 · P1 · 20.6.5 Per-platform build recipes and consumer integration](#kb-313)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-314 · P1 · 20.6.5 · C and C++: native desktop and mobile libraries](#kb-314)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-315 · P1 · 20.6.5 · Java and Kotlin: desktop JVM](#kb-315)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-316 · P1 · 20.6.5 · Android and Android XR: AAR](#kb-316)**<br>🟠 high · `build` · 3/10 | — | — | — | — | — |
-| **[KB-317 · P1 · 20.6.5 · Apple: Objective-C and Swift XCFramework / SwiftPM](#kb-317)**<br>🟠 high · `build` · 3/10 | — | — | — | — | — |
-| **[KB-318 · P1 · 20.6.5 · Python: native bindings wheel](#kb-318)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-319 · P1 · 20.6.5 · Dart and Flutter: packages and plugins](#kb-319)**<br>🟠 high · `build` · 3/10 | — | — | — | — | — |
-| **[KB-320 · P1 · 20.6.5 · C#/.NET: NuGet](#kb-320)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-321 · P1 · 20.6.5 · JavaScript, TypeScript and WebAssembly](#kb-321)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-322 · P1 · 20.6.5 · Multi-host artifact assembly](#kb-322)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-323 · P1 · 20.7 Artifact provenance and release validation](#kb-323)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-324 · P1 · 20.8 Build and packaging documentation](#kb-324)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
-| **[KB-007 · Complete optional deployment](#kb-007)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
-| **[KB-325 · P2 · 20.10 Library deployment to S3-compatible object storage](#kb-325)**<br>🟡 medium · `feature` · 2/10 | — | — | — | — | — |
-| **[KB-326 · P2 · 20.10.1 Destination configuration](#kb-326)**<br>🟡 medium · `feature` · 2/10 | — | — | — | — | — |
-| **[KB-327 · P2 · 20.10.2 CLI and versioned object keys](#kb-327)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
-| **[KB-328 · P2 · 20.10.3 Upload, integrity and interruption](#kb-328)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
-| **[KB-329 · P2 · 20.10.4 Deployment tests and documentation](#kb-329)**<br>🟡 medium · `feature` · 2/10 | — | — | — | — | — |
-| **[KB-330 · P2 · 20.11 · Immutable library deployment](#kb-330)**<br>🟡 medium · `feature` · 2/10 | — | — | — | — | — |
+| **[KB-299 · P0 · 21. Implementation phases and reviews](#kb-299)**<br>🔴 critical · `test` · 3/10 | — | — | — | — | — |
+| **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 | — | — | — | — | — |
+| **[KB-300 · P0 · 20.4 Generated source and support integration](#kb-300)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
+| **[KB-324 · P0 · Document generated source integration](#kb-324)**<br>🟠 high · `build` · 2/10 | — | — | — | — | — |
 
 <!-- KANBAN:BOARD:END -->
 
@@ -428,17 +393,17 @@ PROJECT.md 22.3–22.5: module/library graph, defaults, types, templates and tra
 
 This is a roll-up, not a second implementation task. Complete the linked detailed work, reconcile the entire formal checklist below against evidence, and only then close this gate. A completed slice does not close the gate.
 
-**Detailed cards (104):** [KB-121](#kb-121), [KB-122](#kb-122), [KB-123](#kb-123), [KB-124](#kb-124), [KB-125](#kb-125), [KB-126](#kb-126), [KB-127](#kb-127), [KB-128](#kb-128), [KB-129](#kb-129), [KB-130](#kb-130), [KB-131](#kb-131), [KB-132](#kb-132), [KB-133](#kb-133), [KB-134](#kb-134), [KB-135](#kb-135), [KB-136](#kb-136), [KB-137](#kb-137), [KB-138](#kb-138), [KB-139](#kb-139), [KB-140](#kb-140), [KB-141](#kb-141), [KB-142](#kb-142), [KB-143](#kb-143), [KB-144](#kb-144), [KB-145](#kb-145), [KB-146](#kb-146), [KB-147](#kb-147), [KB-148](#kb-148), [KB-149](#kb-149), [KB-150](#kb-150), [KB-151](#kb-151), [KB-152](#kb-152), [KB-153](#kb-153), [KB-154](#kb-154), [KB-155](#kb-155), [KB-156](#kb-156), [KB-157](#kb-157), [KB-158](#kb-158), [KB-159](#kb-159), [KB-160](#kb-160), [KB-161](#kb-161), [KB-162](#kb-162), [KB-163](#kb-163), [KB-164](#kb-164), [KB-165](#kb-165), [KB-166](#kb-166), [KB-167](#kb-167), [KB-168](#kb-168), [KB-169](#kb-169), [KB-170](#kb-170), [KB-171](#kb-171), [KB-172](#kb-172), [KB-173](#kb-173), [KB-174](#kb-174), [KB-175](#kb-175), [KB-176](#kb-176), [KB-177](#kb-177), [KB-178](#kb-178), [KB-179](#kb-179), [KB-180](#kb-180), [KB-181](#kb-181), [KB-182](#kb-182), [KB-183](#kb-183), [KB-184](#kb-184), [KB-185](#kb-185), [KB-186](#kb-186), [KB-187](#kb-187), [KB-188](#kb-188), [KB-189](#kb-189), [KB-190](#kb-190), [KB-191](#kb-191), [KB-192](#kb-192), [KB-193](#kb-193), [KB-194](#kb-194), [KB-195](#kb-195), [KB-196](#kb-196), [KB-197](#kb-197), [KB-198](#kb-198), [KB-199](#kb-199), [KB-200](#kb-200), [KB-201](#kb-201), [KB-202](#kb-202), [KB-203](#kb-203), [KB-204](#kb-204), [KB-205](#kb-205), [KB-206](#kb-206), [KB-207](#kb-207), [KB-208](#kb-208), [KB-209](#kb-209), [KB-210](#kb-210), [KB-211](#kb-211), [KB-212](#kb-212), [KB-213](#kb-213), [KB-214](#kb-214), [KB-215](#kb-215), [KB-216](#kb-216), [KB-217](#kb-217), [KB-218](#kb-218), [KB-219](#kb-219), [KB-220](#kb-220), [KB-221](#kb-221), [KB-222](#kb-222), [KB-223](#kb-223), [KB-224](#kb-224)
+**Detailed cards (101):** [KB-121](#kb-121), [KB-122](#kb-122), [KB-123](#kb-123), [KB-124](#kb-124), [KB-125](#kb-125), [KB-126](#kb-126), [KB-127](#kb-127), [KB-128](#kb-128), [KB-129](#kb-129), [KB-130](#kb-130), [KB-131](#kb-131), [KB-132](#kb-132), [KB-133](#kb-133), [KB-134](#kb-134), [KB-135](#kb-135), [KB-136](#kb-136), [KB-137](#kb-137), [KB-138](#kb-138), [KB-139](#kb-139), [KB-140](#kb-140), [KB-141](#kb-141), [KB-142](#kb-142), [KB-143](#kb-143), [KB-144](#kb-144), [KB-145](#kb-145), [KB-146](#kb-146), [KB-147](#kb-147), [KB-148](#kb-148), [KB-149](#kb-149), [KB-150](#kb-150), [KB-151](#kb-151), [KB-152](#kb-152), [KB-153](#kb-153), [KB-154](#kb-154), [KB-155](#kb-155), [KB-156](#kb-156), [KB-157](#kb-157), [KB-158](#kb-158), [KB-159](#kb-159), [KB-160](#kb-160), [KB-161](#kb-161), [KB-162](#kb-162), [KB-163](#kb-163), [KB-164](#kb-164), [KB-165](#kb-165), [KB-166](#kb-166), [KB-167](#kb-167), [KB-168](#kb-168), [KB-169](#kb-169), [KB-170](#kb-170), [KB-171](#kb-171), [KB-172](#kb-172), [KB-173](#kb-173), [KB-174](#kb-174), [KB-175](#kb-175), [KB-176](#kb-176), [KB-178](#kb-178), [KB-181](#kb-181), [KB-182](#kb-182), [KB-183](#kb-183), [KB-184](#kb-184), [KB-185](#kb-185), [KB-186](#kb-186), [KB-187](#kb-187), [KB-188](#kb-188), [KB-189](#kb-189), [KB-190](#kb-190), [KB-191](#kb-191), [KB-192](#kb-192), [KB-193](#kb-193), [KB-194](#kb-194), [KB-195](#kb-195), [KB-196](#kb-196), [KB-197](#kb-197), [KB-198](#kb-198), [KB-199](#kb-199), [KB-200](#kb-200), [KB-201](#kb-201), [KB-202](#kb-202), [KB-203](#kb-203), [KB-204](#kb-204), [KB-205](#kb-205), [KB-206](#kb-206), [KB-207](#kb-207), [KB-208](#kb-208), [KB-209](#kb-209), [KB-210](#kb-210), [KB-211](#kb-211), [KB-212](#kb-212), [KB-213](#kb-213), [KB-214](#kb-214), [KB-215](#kb-215), [KB-216](#kb-216), [KB-217](#kb-217), [KB-218](#kb-218), [KB-219](#kb-219), [KB-220](#kb-220), [KB-221](#kb-221), [KB-222](#kb-222), [KB-223](#kb-223), [KB-224](#kb-224)
 
 - [ ] **22.3.1** ([L7138](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7138)) — Implement the complete built-in default profiles, project/library/module defaults, target overrides and declaration annotations with defined precedence, validated machine-readable schema, type checking, normalized naming shorthand and config-relative paths. Implement config defaults/schema/resolved from the same definitions. Do not expose settings that disable safety or deterministic generation. Reject wall-clock timestamps in generated source and preserve the complete template lookup precedence.
 - [ ] **22.3.2** ([L7139](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7139)) — Support independent Domain, Repository and Network module configurations and IDL sources, with correct import resolution regardless of physical paths, prefixes and package names.
 - [ ] **22.3.3** ([L7140](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7140)) — Implement source and prebuilt dependencies, transitive resolution, compatible canonical symbol metadata and artifact validation. Reject duplicate or incompatible artifacts without trying old formats.
-- [ ] **22.3.4** ([L7141](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7141)) — Implement per-target paths, header/source directories, package, namespace, module, assembly, naming, prefix/suffix by symbol category, acronym rules, visibility, availability and build settings. All applicable presentation settings must have documented defaults and granular overrides. Enforce C++ camelCase defaults and independent language-native public signatures.
+- [ ] **22.3.4** ([L6335](PROJECT.md#223-module-system-configuration-and-output-planning)) — Implement per-target paths, header/source directories, package, namespace, module, assembly, naming, prefix/suffix by symbol category, acronym rules, visibility, availability and source integration settings. All applicable presentation settings must have documented defaults and granular overrides. Enforce C++ camelCase defaults and independent language-native public signatures.
 - [ ] **22.3.5** ([L7142](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7142)) — Resolve one complete target artifact plan before rendering, including public/internal signatures, exact concrete type/ABI conversion and ownership plans, names/includes/imports, Java/Kotlin and Apple shared ownership, JS/TS and Dart/Flutter shared output. Use the same plan for consumer/provider, docs, manifests, CMake and tests (11.3).
 - [ ] **22.3.6** ([L7143](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7143)) — Implement libraries and --library selection, unified public entrypoint by default, modular mode, export closure, validated aliases, independent library API manifests, collision diagnostics and isolated output plans. Implement shared artifact ownership defaults, library dependency graph and module-version checks. Test real installed imports across every selected language.
 - [ ] **22.3.7** ([L7144](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7144)) — Detect case-folded filename collisions, reserved names, overlapping outputs, path traversal, invalid symlinks and incompatible dependency identities. Preserve user-owned files.
 - [ ] **22.3.8** ([L7145](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7145)) — Implement deterministic input/content fingerprints, whole-artifact reuse, staged rendering/formatting, ownership/lock/transaction recovery, retired-file cleanup and accurate module/library manifests (11.4, 11.7). Prove all applicable generator.* fixtures in 18.3; no false success from partial or stale output.
-- [ ] **22.4.1** ([L7149](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7149)) — Package Jinja2 templates for every target, including models, interfaces, proxies, providers, marshalling and build/package metadata. Keep business rules and type/import resolution in Python, not templates.
+- [ ] **22.4.1** ([L6343](PROJECT.md#224-templates-and-annotations)) — Package Jinja2 templates for every target, including models, interfaces, proxies, providers, marshalling and source integration metadata. Keep business rules and type/import resolution in Python, not templates.
 - [ ] **22.4.2** ([L7150](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7150)) — Implement project/library/module/target directory and individual template overrides, explicit inheritance of unmodified templates, documented IDs, StrictUndefined, partials, export/list/check and content fingerprinting.
 - [ ] **22.4.3** ([L7151](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7151)) — Reject unknown IDs, missing explicit files, render failures, traversal and incompatible contexts. Never recover from an invalid custom template by silently selecting another.
 - [ ] **22.4.4** ([L7152](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7152)) — Implement universal deprecated, thread, ownership and availability metadata and validate placement/arguments, including scoped/retained/one-shot callback parameters as specified in section 14.2. Enforce actual semantics where applicable, not comments alone.
@@ -477,7 +442,7 @@ PROJECT.md 22.6: C11 ABI, C++20 support, lifecycle, buffers, async and registry.
 
 This is a roll-up, not a second implementation task. Complete the linked detailed work, reconcile the entire formal checklist below against evidence, and only then close this gate. A completed slice does not close the gate.
 
-**Detailed cards (90):** [KB-031](#kb-031), [KB-032](#kb-032), [KB-033](#kb-033), [KB-034](#kb-034), [KB-035](#kb-035), [KB-036](#kb-036), [KB-037](#kb-037), [KB-038](#kb-038), [KB-039](#kb-039), [KB-040](#kb-040), [KB-041](#kb-041), [KB-042](#kb-042), [KB-043](#kb-043), [KB-044](#kb-044), [KB-045](#kb-045), [KB-046](#kb-046), [KB-047](#kb-047), [KB-048](#kb-048), [KB-049](#kb-049), [KB-050](#kb-050), [KB-051](#kb-051), [KB-052](#kb-052), [KB-053](#kb-053), [KB-054](#kb-054), [KB-055](#kb-055), [KB-056](#kb-056), [KB-057](#kb-057), [KB-058](#kb-058), [KB-059](#kb-059), [KB-060](#kb-060), [KB-061](#kb-061), [KB-062](#kb-062), [KB-063](#kb-063), [KB-064](#kb-064), [KB-065](#kb-065), [KB-066](#kb-066), [KB-067](#kb-067), [KB-068](#kb-068), [KB-069](#kb-069), [KB-070](#kb-070), [KB-071](#kb-071), [KB-072](#kb-072), [KB-073](#kb-073), [KB-074](#kb-074), [KB-075](#kb-075), [KB-076](#kb-076), [KB-077](#kb-077), [KB-078](#kb-078), [KB-079](#kb-079), [KB-080](#kb-080), [KB-081](#kb-081), [KB-082](#kb-082), [KB-083](#kb-083), [KB-084](#kb-084), [KB-085](#kb-085), [KB-086](#kb-086), [KB-087](#kb-087), [KB-088](#kb-088), [KB-089](#kb-089), [KB-090](#kb-090), [KB-091](#kb-091), [KB-092](#kb-092), [KB-093](#kb-093), [KB-094](#kb-094), [KB-095](#kb-095), [KB-096](#kb-096), [KB-097](#kb-097), [KB-098](#kb-098), [KB-099](#kb-099), [KB-100](#kb-100), [KB-101](#kb-101), [KB-102](#kb-102), [KB-103](#kb-103), [KB-104](#kb-104), [KB-105](#kb-105), [KB-106](#kb-106), [KB-107](#kb-107), [KB-108](#kb-108), [KB-109](#kb-109), [KB-110](#kb-110), [KB-111](#kb-111), [KB-112](#kb-112), [KB-113](#kb-113), [KB-114](#kb-114), [KB-115](#kb-115), [KB-116](#kb-116), [KB-117](#kb-117), [KB-118](#kb-118), [KB-119](#kb-119), [KB-120](#kb-120)
+**Detailed cards (88):** [KB-031](#kb-031), [KB-032](#kb-032), [KB-033](#kb-033), [KB-034](#kb-034), [KB-035](#kb-035), [KB-036](#kb-036), [KB-037](#kb-037), [KB-038](#kb-038), [KB-039](#kb-039), [KB-040](#kb-040), [KB-041](#kb-041), [KB-042](#kb-042), [KB-043](#kb-043), [KB-044](#kb-044), [KB-045](#kb-045), [KB-046](#kb-046), [KB-047](#kb-047), [KB-048](#kb-048), [KB-049](#kb-049), [KB-050](#kb-050), [KB-051](#kb-051), [KB-052](#kb-052), [KB-053](#kb-053), [KB-054](#kb-054), [KB-055](#kb-055), [KB-056](#kb-056), [KB-057](#kb-057), [KB-058](#kb-058), [KB-059](#kb-059), [KB-060](#kb-060), [KB-061](#kb-061), [KB-062](#kb-062), [KB-063](#kb-063), [KB-064](#kb-064), [KB-065](#kb-065), [KB-066](#kb-066), [KB-067](#kb-067), [KB-068](#kb-068), [KB-069](#kb-069), [KB-070](#kb-070), [KB-071](#kb-071), [KB-072](#kb-072), [KB-073](#kb-073), [KB-074](#kb-074), [KB-075](#kb-075), [KB-076](#kb-076), [KB-077](#kb-077), [KB-078](#kb-078), [KB-079](#kb-079), [KB-080](#kb-080), [KB-081](#kb-081), [KB-082](#kb-082), [KB-083](#kb-083), [KB-084](#kb-084), [KB-085](#kb-085), [KB-086](#kb-086), [KB-087](#kb-087), [KB-088](#kb-088), [KB-089](#kb-089), [KB-090](#kb-090), [KB-091](#kb-091), [KB-092](#kb-092), [KB-093](#kb-093), [KB-094](#kb-094), [KB-095](#kb-095), [KB-096](#kb-096), [KB-097](#kb-097), [KB-098](#kb-098), [KB-099](#kb-099), [KB-100](#kb-100), [KB-101](#kb-101), [KB-102](#kb-102), [KB-103](#kb-103), [KB-104](#kb-104), [KB-105](#kb-105), [KB-106](#kb-106), [KB-107](#kb-107), [KB-108](#kb-108), [KB-109](#kb-109), [KB-110](#kb-110), [KB-111](#kb-111), [KB-112](#kb-112), [KB-113](#kb-113), [KB-114](#kb-114), [KB-115](#kb-115), [KB-116](#kb-116), [KB-119](#kb-119), [KB-352](#kb-352)
 
 - [ ] **22.6.1** ([L7169](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7169)) — Define and implement the versioned C/WASM ABI, fixed-width layout, typed function tables, opaque generation-checked handles, logical IDs and distinct semantic/ABI/public artifact fingerprints from sections 12.6–12.8. Prototype in phase 1, verify and freeze concrete headers, status codes, layout inventory and recursive descriptor encoding at the end of phase 2, before broad adapter rollout. Reject incompatible artifacts, with no compatibility translation.
 - [ ] **22.6.2** ([L7170](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7170)) — Implement the common support core and selected host helpers, C/C++ consumers/providers, typed calls, generated proxies/adapters, explicit static bindings, transactional startup/rollback, executor bindings and reentrant-safe lifecycle controls (sections 12.9, 14.7 and 20.4.7). Never expose STL or managed pointers as ABI values.
@@ -489,7 +454,6 @@ This is a roll-up, not a second implementation task. Complete the linked detaile
 - [ ] **22.6.8** ([L7176](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7176)) — Implement per-attachment registration ownership, generation-checked admission, partial detach and safe invalidation of fixed references to closing runtimes. Verify independent registries/engines, registration-owner versus actual provider attachment, atomic admission and dispatch gating, owner-specific active/hidden removal, in-flight execution, safe release outside locks and hot restart without stale tokens affecting newer registrations. Prove the deterministic lifecycle fixtures in section 18.8.
 - [ ] **22.6.9** ([L7177](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7177)) — Support application-defined single-listener and multi-listener subscription patterns using existing typed callbacks/interfaces and streams. Verify scoped/retained/one-shot callback lifetimes, replace/clear, independent cancellation, no new admissions after removal, unclaimed subscription cleanup, reentrancy, bounded delivery and error propagation, async stream acquisition, explicit stream rebinding and owner-specific cleanup without a new global event bus.
 - [ ] **22.6.10** ([L7178](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7178)) — Prove native memory safety and concurrency with actual reachable use-after-free, double-free, leak, overflow, race, deadlock, reentrancy, shutdown and cancellation scenarios and supported sanitizers.
-- [ ] **22.8.1** ([L7201](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7201)) — P0: generate ordinary source integration, the checked-in support CMake entry and per-module fragments, and real test projects; execute native and managed tools directly. P1: thin build/package orchestration; P2: explicit deployment.
 
 #### Attachments
 
@@ -551,61 +515,28 @@ This is a roll-up, not a second implementation task. Complete the linked detaile
 
 ### KB-006
 
-- **Title:** Complete build and package orchestration
+- **Title:** Complete generated source and support integration
 - **Status:** todo
-- **Type:** feature
-- **Priority:** high
-- **Complexity:** 9
+- **Type:** build
+- **Priority:** critical
+- **Complexity:** 8
 
 #### Description
 
-PROJECT.md 22.8: P1 native build and packaging.
+[PROJECT.md §20.4, L6221–L6270](PROJECT.md#204-generated-source-and-support-integration) and [PROJECT.md §22.8, L6393–L6399](PROJECT.md#228-generated-source-and-support-integration). Compile and run the generated bindings with the selected companion support in consumer projects.
 
 #### Acceptance criteria
 
-- [ ] Verified native artifacts and independent installed-consumer tests.
+- [ ] Every applicable target has verified relocated source and support integration.
 
 #### Detailed work and formal closure gates
 
-This is a roll-up, not a second implementation task. Complete the linked detailed work, reconcile the entire formal checklist below against evidence, and only then close this gate. A completed slice does not close the gate.
+**Detailed cards (3):** [KB-119](#kb-119), [KB-300](#kb-300), [KB-324](#kb-324)
 
-**Detailed cards (25):** [KB-300](#kb-300), [KB-301](#kb-301), [KB-302](#kb-302), [KB-303](#kb-303), [KB-304](#kb-304), [KB-305](#kb-305), [KB-306](#kb-306), [KB-307](#kb-307), [KB-308](#kb-308), [KB-309](#kb-309), [KB-310](#kb-310), [KB-311](#kb-311), [KB-312](#kb-312), [KB-313](#kb-313), [KB-314](#kb-314), [KB-315](#kb-315), [KB-316](#kb-316), [KB-317](#kb-317), [KB-318](#kb-318), [KB-319](#kb-319), [KB-320](#kb-320), [KB-321](#kb-321), [KB-322](#kb-322), [KB-323](#kb-323), [KB-324](#kb-324)
-
-- [ ] **22.8.2** ([L7202](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7202)) — Provide the project-owned CMakeLists.txt template in section 20.4, with optional CPM or Conan integration, normal CMake targets, explicit user sources, install rules and native toolchain presets. Test both dependency tools using real fixtures, without YAML dependency declarations or mandatory per-slice presets/profiles.
-- [ ] **22.8.3** ([L7203](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7203)) — Validate generated and user-owned roots, per-component cmake/module.cmake selection and target-local composition (20.4.7), optional platform-specific CMake directory, presets, exact ABI/owner identity, public header/link closure and relocated installed artifacts. Prove all support.* fixtures in 18.17.1; preserve user files.
-- [ ] **22.8.4** ([L7204](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7204)) — Keep compile flags, linkages, dependency versions, sources, include directories and sanitizer settings in native tool files; shared SDK floors and dependency-tool selection resolve from the catalog/YAML. Python resolves the shared platform coordinates, selects SDK/toolchain, prepares optional Conan profiles and invokes native tools, checks exits and verifies outputs. Do not write a CMake interpreter or package resolver. Verify format ambiguity, explicit variant/architecture filtering, catalog-default resolution, optional Conan profiles, lockfile behavior and Catalyst destination staging.
-- [ ] **22.8.5** ([L7205](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7205)) — Implement build/test/package/clean/doctor with direct subprocess arguments, explicit cwd, errors and owned stage directories. Delegate incremental compilation to CMake and other ecosystem tools; never reuse stale artifacts.
-- [ ] **22.8.6** ([L7206](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7206)) — Verify relocated C/C++ installs, JVM JAR and Android AAR with native slices, Apple XCFramework/SwiftPM with actual SDK variants, Python wheels, Dart/Flutter packages, NuGet and npm/WASM with independent consumers. Test explicit cross-host stage manifest assembly and reject wrong or stale slice identity. Keep one native compilation path per slice.
-- [ ] **22.8.7** ([L7207](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7207)) — Record actual package metadata, architecture, dependencies, runtime ownership, checksums and evidence; validate version/build coordinates from one source. Distinguish structural validation from passing tests.
-- [ ] **22.8.8** ([L7208](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7208)) — Implement optional trusted project-local delivery action only as an escape hatch; no separate dependency setup API. Validate returned artifacts; never execute during generation/inspection/dry-run.
-
-#### Attachments
-
-- None
-
-### KB-007
-
-- **Title:** Complete optional deployment
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 7
-
-#### Description
-
-PROJECT.md 20.10 and 22.10: P2 deploy with exact manifest and conditional writes.
-
-#### Acceptance criteria
-
-- [ ] Network-free tests and explicit authorization for real cloud delivery.
-
-#### Detailed work and formal closure gates
-
-This is a roll-up, not a second implementation task. Complete the linked detailed work, reconcile the entire formal checklist below against evidence, and only then close this gate. A completed slice does not close the gate.
-
-**Detailed cards (6):** [KB-325](#kb-325), [KB-326](#kb-326), [KB-327](#kb-327), [KB-328](#kb-328), [KB-329](#kb-329), [KB-330](#kb-330)
-
-- [ ] **22.8.9** ([L7209](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7209)) — Implement optional S3-compatible deploy from exact tested package bytes; no rebuilding, automatic publication, version changes or duplicate packaging. Test conditional uploads, full-object hashes, partial/externally damaged completed sets, concurrent readers/writers, path safety, source-only identities, exact remote SwiftPM references and conflicting public coordinates.
+- [ ] **22.8.1** ([L6395](PROJECT.md#228-generated-source-and-support-integration)) — Generate source integration with exact generated and support components for each applicable target. Build and execute real consumer/provider fixtures using their existing toolchains.
+- [ ] **22.8.2** ([L6396](PROJECT.md#228-generated-source-and-support-integration)) — Verify target-local CMake composition, component selection, public header and link closure, shared core ownership and relocated consumer integration under section 20.4.7. Prove the support cases in section 18.17.1.
+- [ ] **22.8.3** ([L6397](PROJECT.md#228-generated-source-and-support-integration)) — Verify the installed generator can materialize version-matched support and complete generated source integrations offline. Pin evidence to the tested source and support bytes.
+- [ ] **22.8.4** ([L6398](PROJECT.md#228-generated-source-and-support-integration)) — Document how to include generated sources and support in the applicable native and ecosystem projects. Verify the examples with their real tools.
 
 #### Attachments
 
@@ -638,7 +569,7 @@ This is a roll-up, not a second implementation task. Complete the linked detaile
 - [ ] **22.10.3** ([L7229](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7229)) — Implement safe ecosystem dependency caches and compiler caching where useful. Reuse verified same-run artifacts only for secondary jobs, always regenerate in independent baseline target jobs, parallelize and measure cold/warm duration. Never cache test verdicts.
 - [ ] **22.10.4** ([L7230](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7230)) — Keep routine CI bounded and fast without reducing required coverage. Run long stress/fuzz/device validation deliberately when relevant and before authorized release. Inspect real logs, fix root causes and rerun affected checks.
 - [ ] **22.10.5** ([L7231](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7231)) — Maintain the original SVG logo at extras/images/logo.svg and the concise owner-style README with a centered header, brief feature list, complete language and platform scope, no temporary development-status labels and real badges when available. Track actual implementation and verification status in the technical documents. Keep the PROJECT.md feature flowcharts consistent with all call/return, memory, type, service, compiler and distribution contracts, including explicit cancellation tokens and runtime initialization. Keep PROJECT.md the sole normative source of type/platform tables; AGENTS.md links to them rather than duplicating them. Maintain AGENTS.md with current architecture and verified commands, and user documentation for each implemented feature and target.
-- [ ] **22.10.6** ([L7232](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7232)) — Document IDL, types/date/time, custom types, config/modules/naming/annotations/templates, runtime/ABI/ownership, async/registry, build/dependencies, packaging, library version/build configuration, S3-compatible deployment, all language guides and example execution.
+- [ ] **22.10.6** ([L6421](PROJECT.md#2210-ci-performance-documentation-and-final-delivery)) — Document IDL, types, external types, configuration, modules, naming, annotations, templates, runtime ownership, async, registry and generated-source integration for every target. Verify example execution.
 - [ ] **22.10.7** ([L7233](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7233)) — Reconcile README.md, PROJECT.md, AGENTS.md and existing docs against actual source, command behavior, capabilities and CI. Validate links, anchors, code examples and installation steps. Remove outdated descriptions and broken references.
 - [ ] **22.10.8** ([L7234](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7234)) — Perform a final deep review of actual affected code, generated APIs, ABI, memory, concurrency, security, build and documentation. Fix substantiated defects, rerun relevant checks and remove redundant tests/unused code.
 - [ ] **22.10.9** ([L7235](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7235)) — Clean temporary files, stale build outputs, abandoned scripts, obsolete generated files, unused dependencies and unrelated scaffolding within the authorized scope. Preserve user-owned files, source assets and required evidence. Review final diff and repository tree.
@@ -669,29 +600,6 @@ PROJECT.md 4.3 and 4.8: flatten import paths and preserve immutable logical impo
 #### Verification
 
 Local Linux, Python 3.13.5 and Lark 1.3.1: 23 pytest cases passed; 75/75 statements and 24/24 branches covered. GitHub Actions and other hosts are not verified. This is a partial compiler slice, not section 22.2 completion.
-
-#### Attachments
-
-- None
-
-### KB-010
-
-- **Title:** Authorize and prepare optional paid cloud batches
-- **Status:** blocked
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 4
-- **Blocked from:** todo
-- **Blocker:** No approved paid budget or verified cloud provider access; local controller lacks AWS, Azure and Google Cloud CLIs.
-- **Unblock action:** Use free local/GitHub-hosted checks first; obtain owner approval and verified access only if a paid batch is required.
-
-#### Description
-
-Use Cloud Batch after local and GitHub-hosted capacity is insufficient. On 2026-11-29 the controller still had no AWS, Azure or Google Cloud CLI, and no paid batch was started. This optional paid-infrastructure gate does not stop free local development. The hard budget and verified provider access remain necessary before a paid batch.
-
-#### Acceptance criteria
-
-- [ ] Owner-approved hard monthly budget, provider access checks and a reviewed cost/cleanup plan.
 
 #### Attachments
 
@@ -758,18 +666,18 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: all 29 pytest cases passed, 148/148 s
 
 #### Description
 
-[PROJECT.md §3.2 — 3.2 Official and local generator](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L340-L373). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §3.2, L331–L364](PROJECT.md#32-official-and-local-generator). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L342 — After release:
-- [ ] L344–348 — Verify the bash example/fixture against the contract: uvx polyglue generate
-- [ ] L350 — From source:
-- [ ] L352–358 — Verify the bash example/fixture against the contract: git clone https://github.com/polyglue/polyglue.git
-- [ ] L360 — A consumer may pin an official version or run a modified local checkout without changing the IDL. The package must work offline after installation. Wheel and sdist include the grammar, built-in templates and…
-- [ ] L362 — Python API:
-- [ ] L364–370 — Verify the python example/fixture against the contract: from polyglue.compiler import Compiler
-- [ ] L372 — Use an installed CLI as the baseline. A bundled executable without a separately installed Python is optional only if a real deployment need justifies it after the wheel works. Do not publish packages before all…
+- [ ] L333 — After release:
+- [ ] L335–339 — Verify the bash example/fixture against the contract: uvx polyglue generate
+- [ ] L341 — From source:
+- [ ] L343–349 — Verify the bash example/fixture against the contract: git clone https://github.com/polyglue/polyglue.git
+- [ ] L351 — A consumer may pin an official version or run a modified local checkout without changing the IDL. The package must work offline after installation. Wheel and sdist include the grammar, built-in templates and…
+- [ ] L353 — Python API:
+- [ ] L355–361 — Verify the python example/fixture against the contract: from polyglue.compiler import Compiler
+- [ ] L363 — Use an installed CLI as the baseline. An installed Python distribution is the baseline for the generator. Do not publish packages before all required release gates and owner authorization.
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -800,7 +708,7 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: all 29 pytest cases passed, 148/148 s
 
 ### KB-015
 
-- **Title:** P0 · 3.4 Build, test and packaging commands
+- **Title:** P0 · 3.4 Source generation commands
 - **Status:** todo
 - **Type:** build
 - **Priority:** critical
@@ -809,19 +717,13 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: all 29 pytest cases passed, 148/148 s
 
 #### Description
 
-[PROJECT.md §3.4 — 3.4 Build, test and packaging commands](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L378-L422). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §3.4, L369–L386](PROJECT.md#34-source-generation-commands).
 
 #### Acceptance criteria
 
-- [ ] L380 — One installed Python CLI is the entry point for generation and optional native build orchestration. The build/package/deploy conveniences actually produce the requested library formats from the standard layout,…
-- [ ] L382–391 — Implement/verify every table row: polyglue doctor; polyglue validate; polyglue list targets; polyglue generate; polyglue build; polyglue test; polyglue package; polyglue deploy
-- [ ] L392–399 — Implement/verify every table row: polyglue run; polyglue clean; polyglue config defaults; polyglue config schema; polyglue config resolved; polyglue templates list; polyglue templates export; polyglue templates check
-- [ ] L401 — Illustrative CLI (commands to implement and test, not available yet):
-- [ ] L403–415 — Verify the bash example/fixture against the contract: uv run --locked polyglue doctor --target kotlin --platform android
-- [ ] L417 — Use the selection rules in section 3.1 for generation/validation. Build/package require --library; packaged-artifact test/deploy require either explicit library selectors or --artifact-manifest (20.10.2).…
-- [ ] L419 — All CLI entry points use the same project/config resolver and immutable generation/build plan. generate and validate remain SDK-free. build calls generation when required; package ensures generation and a…
-- [ ] L421 — Module discovery and generated source planning use one resolver. The project-owned CMakeLists.txt and ecosystem files own handwritten implementation and native compilation. Optional project-local delivery…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+- [ ] Generate, validate, list targets and inspect configs and templates through the installed CLI.
+- [ ] Use the same source resolver and plan for CLI and Python API. Keep generation and validation offline and SDK-free.
+- [ ] Verify supported commands, diagnostics and source integration from a clean installation.
 
 #### Attachments
 
@@ -838,17 +740,17 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: all 29 pytest cases passed, 148/148 s
 
 #### Description
 
-[PROJECT.md §3.5 — 3.5 Development version and release authorization](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L423-L433). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §3.5, L387–L397](PROJECT.md#35-development-version-and-release-authorization). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L425 — The current project version is **0.0.1**, an unreleased development version. Use a single canonical package version in pyproject.toml once the Python package is bootstrapped. Derive the CLI version, runtime…
-- [ ] L427 — Continue development and local/CI testing at 0.0.1 until the owner explicitly requests another version.
-- [ ] L428 — Advance to 0.0.2, 0.0.3 and subsequent versions only when explicitly authorized. Never increment the version automatically for commits, builds or successful CI.
-- [ ] L429 — An authorization to change the development version does not authorize a Git tag, GitHub Release, TestPyPI upload, PyPI upload or any other external publication.
-- [ ] L430 — Local builds and GitHub Actions test artifacts may use the current development version without creating a public release. Identify individual builds by commit SHA and artifact checksum.
-- [ ] L431 — Do not create tags, releases, registry uploads, library cloud deployments or publication automation capable of running automatically during normal development. An explicit consumer invocation of deploy…
-- [ ] L432 — Production PyPI publication is prohibited until every mandatory acceptance gate passes on the exact candidate revision, the project is complete to the owner's satisfaction and the owner explicitly approves that…
+- [ ] L389 — The current project version is **0.0.1**, an unreleased development version. Use a single canonical package version in pyproject.toml once the Python package is bootstrapped. Derive the CLI version, runtime…
+- [ ] L391 — Continue development and local/CI testing at 0.0.1 until the owner explicitly requests another version.
+- [ ] L392 — Advance to 0.0.2, 0.0.3 and subsequent versions only when explicitly authorized. Never increment the version automatically for commits, builds or successful CI.
+- [ ] L393 — An authorization to change the development version does not authorize a Git tag, GitHub Release, TestPyPI upload, PyPI upload or any other external publication.
+- [ ] L394 — Local builds and GitHub Actions test artifacts may use the current development version without creating a public release. Identify individual builds by commit SHA and artifact checksum.
+- [ ] L395 — - Repository tags, releases and registry uploads require explicit owner authorization. Normal CI builds and retains verification artifacts for the generator and its support resources.
+- [ ] L396 — Production PyPI publication is prohibited until every mandatory acceptance gate passes on the exact candidate revision, the project is complete to the owner's satisfaction and the owner explicitly approves that…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -1539,12 +1441,12 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §12.8 — 12.8 Canonical recursive contract fingerprints](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L3830-L3835). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §12.8, L3545–L3550](PROJECT.md#128-canonical-recursive-contract-fingerprints). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L3832 — Compute fingerprints over a canonical graph, not recursively nested hashes of neighbors. Build the complete reachable closure of concrete declared types, operations, generic specializations, external canonical…
-- [ ] L3834 — Public API hashing includes externally significant parameter names (Python/Kotlin/C# named arguments, Swift external labels) but excludes a purely local implementation parameter identifier. Source…
+- [ ] L3547 — Compute fingerprints over a canonical graph, not recursively nested hashes of neighbors. Build the complete reachable closure of concrete declared types, operations, generic specializations, external canonical…
+- [ ] L3549 — Public API hashing includes externally significant parameter names (Python/Kotlin/C# named arguments, Swift external labels) but excludes a purely local implementation parameter identifier. Source formatting/comments…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -3405,51 +3307,6 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 - None
 
-### KB-117
-
-- **Title:** P0 · 20.4.1 Generated integration contract
-- **Status:** todo
-- **Type:** feature
-- **Priority:** critical
-- **Complexity:** 2
-- **Parent gate:** [KB-004](#kb-004)
-
-#### Description
-
-[PROJECT.md §20.4.1 — 20.4.1 Generated integration contract](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6511-L6516). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6513 — The ordinary generator emits polyglue-integration.cmake with polyglue_attach_generated(target), per-module generated source fragments and the support selection contract (20.4.7). The project creates the target…
-- [ ] L6515 — The required invocation inputs are POLYGLUE_INTEGRATION_FILE (absolute generated fragment), POLYGLUE_LIBRARY_ID, POLYGLUE_ARTIFACT_NAME, POLYGLUE_LIBRARY_VERSION and POLYGLUE_LIBRARY_BUILD_NUMBER (both absent…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-118
-
-- **Title:** P0 · 20.4.4 Conventional project and module integration
-- **Status:** todo
-- **Type:** feature
-- **Priority:** critical
-- **Complexity:** 2
-- **Parent gate:** [KB-004](#kb-004)
-
-#### Description
-
-[PROJECT.md §20.4.4 — 20.4.4 Conventional project and module integration](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6537-L6540). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6539 — The recommended native root is implementation/CMakeLists.txt. Optional project.cmake and per-module implementation/module.cmake are normal user CMake files explicitly included by the project. They may declare…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
 ### KB-119
 
 - **Title:** P0 · 20.4.7 Support library and per-module CMake source selection
@@ -3457,50 +3314,27 @@ Source import binding and top-level symbol reference resolution are implemented 
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 5
-- **Parent gate:** [KB-004](#kb-004)
+- **Parent gate:** [KB-006](#kb-006)
 
 #### Description
 
-[PROJECT.md §20.4.7 — 20.4.7 Support library and per-module CMake source selection](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6588-L6631). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §20.4.7, L6227–L6270](PROJECT.md#2047-support-library-and-per-module-cmake-source-selection). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L6590 — Keep one handwritten support/ tree. support/cmake/support-lib.cmake validates the target and selects components; support/CMakeLists.txt creates/exports the core only when needed. Every component containing…
-- [ ] L6592 — **Integration.** Generated polyglue-integration.cmake calls polyglue_attach_support(target COMPONENTS <ids...>) once, then attaches the selected IDL modules' generated fragments in dependency order. The…
-- [ ] L6594 — **Selection.** Use the existing POLYGLUE_PLATFORM, POLYGLUE_SDK_VARIANT, POLYGLUE_ARCH and POLYGLUE_TARGETS (20.4.5), plus actual required bridge IDs. Validate after project()/language enablement against the…
-- [ ] L6596–6604 — Implement/verify every table row: core + c; cpp; jni; objc; python; dart / dotnet; wasm
-- [ ] L6606 — Select only required components and their dependencies. Flutter FFI alone does not select JNI or ObjC; actual provider/plugin glue may require them. Android JNI needs no desktop JVM; desktop JNI loaded by a VM…
-- [ ] L6608 — **CMake rules.** Use target_sources, target_include_directories, target_compile_features, target_compile_definitions/options and target_link_libraries/options. Sources and private headers are PRIVATE; expose…
-- [ ] L6610 — Deduplicate components and canonical file paths per real target; conflicting owners/flags fail. Validate aliases, target kind, selected SDKs, ABI/resource identity and existing ownership before attaching.…
-- [ ] L6612 — **Runtime linkage (12.11).** The core target is polyglue-runtime, exposed as PolyGlue::runtime in build and installed exports. Use the existing native target property POLYGLUE_CORE_MODE:
-- [ ] L6614–6618 — Implement/verify every table row: embedded (default); shared; borrowed
-- [ ] L6620 — Compile core/c implementation only in its owner; create no core target in a borrowed-only build. Reuse a core only with matching type, ABI profile, support identity and dependencies; incompatible profiles need…
-- [ ] L6622 — Consumer integration (planned):
-- [ ] L6624–6628 — Verify the cmake example/fixture against the contract: add_library(example SHARED)
-- [ ] L6630 — The consumer never lists support files manually. The existing manifest records the support resource version/hash, relative file hashes and required component IDs. Ship the canonical tree in wheel/sdist,…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-120
-
-- **Title:** P0 · 20.6.6 Generated build and test projects
-- **Status:** todo
-- **Type:** feature
-- **Priority:** critical
-- **Complexity:** 2
-- **Parent gate:** [KB-004](#kb-004)
-
-#### Description
-
-[PROJECT.md §20.6.6 — 20.6.6 Generated build and test projects](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6942-L6947). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6944 — Use the existing deterministic template system to generate bindings, an integration CMake fragment, and optional editable starter projects for each ecosystem. The project CMakeLists.txt is the authority for all…
-- [ ] L6946 — For the repository's own tests, generate real CMake/CTest, JVM Gradle/JUnit, Apple Swift/XCTest, pytest, Dart/Flutter, .NET and Node/browser/TypeScript projects with the normal templates and independent…
+- [ ] L6229 — Keep one handwritten support/ tree. support/cmake/support-lib.cmake validates the target and selects components; support/CMakeLists.txt creates/exports the core only when needed. Every component containing…
+- [ ] L6231 — **Integration.** Generated polyglue-integration.cmake calls polyglue_attach_support(target COMPONENTS <ids...>) once, then attaches the selected IDL modules' generated fragments in dependency order. The…
+- [ ] L6233 — **Selection.** Select support components for the requested bindings and validate them against the configured target SDK and toolchain. Consume the project’s actual CMake target properties, compiler target, Android…
+- [ ] L6235–6243 — Implement/verify every table row: core + c; cpp; jni; objc; python; dart / dotnet; wasm
+- [ ] L6245 — Select only required components and their dependencies. Flutter FFI alone does not select JNI or ObjC; actual provider/plugin glue may require them. Android JNI needs no desktop JVM; desktop JNI loaded by a VM…
+- [ ] L6247 — **CMake rules.** Use target_sources, target_include_directories, target_compile_features, target_compile_definitions/options and target_link_libraries/options. Sources and private headers are PRIVATE; expose…
+- [ ] L6249 — Deduplicate components and canonical file paths per real target; conflicting owners/flags fail. Validate aliases, target kind, selected SDKs, ABI/resource identity and existing ownership before attaching.…
+- [ ] L6251 — **Runtime linkage (12.11).** The core target is polyglue-runtime, exposed as PolyGlue::runtime in build and installed exports. Use the existing native target property POLYGLUE_CORE_MODE:
+- [ ] L6253–6257 — Implement/verify every table row: embedded (default); shared; borrowed
+- [ ] L6259 — Compile core/c implementation only in its owner; create no core target in a borrowed-only build. Reuse a core only with matching type, ABI profile, support identity and dependencies; incompatible profiles need…
+- [ ] L6261 — Consumer integration (planned):
+- [ ] L6263–6267 — Verify the cmake example/fixture against the contract: add_library(example SHARED)
+- [ ] L6269 — The consumer never lists support files manually. The existing manifest records the support resource version/hash, relative file hashes and required component IDs. Ship the canonical tree in wheel/sdist,…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -4485,13 +4319,13 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §6.1.1 — 6.1.1 Conventional implementation layout](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L1562-L1601). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §6.1.1, L1526–L1529](PROJECT.md#611-conventional-implementation-layout). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L1564–1596 — Verify the text example/fixture against the contract: my-project/
-- [ ] L1598 — All handwritten implementation files are optional; no empty scaffolding. A module may contain only IDL. Project CMakeLists.txt and managed ecosystem files explicitly choose handwritten sources and dependencies.…
-- [ ] L1600 — A module is the unit of logical compilation, dependency resolution and independent generation; it may be distributed independently or composed into a library. A project is a collection of modules, optional…
+- [ ] L1528 — A module may contain only `module.yaml` and its IDL source files. An application locates its generated outputs and version-matched support through the integration files for its selected targets. Keep handwritten…
+- [ ] L1528 — A module may contain only `module.yaml` and its IDL source files. An application locates its generated outputs and version-matched support through the integration files for its selected targets. Keep handwritten…
+- [ ] L1528 — A module may contain only `module.yaml` and its IDL source files. An application locates its generated outputs and version-matched support through the integration files for its selected targets. Keep handwritten…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -4639,23 +4473,23 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §7.1 — 7.1 Precedence and semantics](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L1692-L1724). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §7.1, L1620–L1652](PROJECT.md#71-precedence-and-semantics). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L1694 — From lowest to highest priority:
-- [ ] L1696 — Built-in generator defaults for the selected target.
-- [ ] L1697 — Project-wide defaults, including target-specific defaults.
-- [ ] L1698 — Selected library defaults, only when generating or assembling that library.
-- [ ] L1699 — Module-wide defaults.
-- [ ] L1700 — Explicit target settings inside that module.
-- [ ] L1701 — Declaration annotations for supported properties.
-- [ ] L1703 — Library public entry-point identities and exposure rules are assembly settings, not inherited module naming overrides. They are resolved separately from module defaults. A library can specify its public module,…
-- [ ] L1705 — Project, library and module defaults use the same defaults key, with shared settings and nested targets. Library defaults are configured at libraries.<id>.defaults. Apply shared settings before target-specific…
-- [ ] L1707 — One schema and merge engine serves generation, annotations, template lookup and build planning. Normalize supported shorthand once, retain origin metadata for each resolved value (including list replacements…
-- [ ] L1709 — Minimal standalone configuration (all output, source discovery and naming defaults are derived):
-- [ ] L1711–1721 — Verify the yaml example/fixture against the contract: module:
-- [ ] L1723 — Only explicit application choices and integration requirements should need configuration; do not require callers to repeat generated technical defaults.
+- [ ] L1622 — From lowest to highest priority:
+- [ ] L1624 — Built-in generator defaults for the selected target.
+- [ ] L1625 — Project-wide defaults, including target-specific defaults.
+- [ ] L1626 — Selected library defaults, only when generating or assembling that library.
+- [ ] L1627 — Module-wide defaults.
+- [ ] L1628 — Explicit target settings inside that module.
+- [ ] L1629 — Declaration annotations for supported properties.
+- [ ] L1631 — Library public entry-point identities and exposure rules are assembly settings, not inherited module naming overrides. They are resolved separately from module defaults. A library can specify its public module,…
+- [ ] L1633 — Project, library and module defaults use the same defaults key, with shared settings and nested targets. Library defaults are configured at libraries.<id>.defaults. Apply shared settings before target-specific…
+- [ ] L1635 — One schema and merge engine serves generation, annotations, template lookup and source integration. Normalize supported shorthand once, retain origin metadata for each resolved value (including list replacements and…
+- [ ] L1637 — Minimal standalone configuration (all output, source discovery and naming defaults are derived):
+- [ ] L1639–1649 — Verify the yaml example/fixture against the contract: module:
+- [ ] L1651 — Only explicit application choices and integration requirements should need configuration; do not require callers to repeat generated technical defaults.
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -4768,14 +4602,14 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §7.6 — 7.6 Configuration schema coverage](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L1955-L1979). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §7.6, L1883–L1907](PROJECT.md#76-configuration-schema-coverage). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L1957–1966 — Implement/verify every table row: Sources; Paths; Naming; Namespace; Package; Module; Assembly; Imports
-- [ ] L1967–1974 — Implement/verify every table row: Templates; Formatting; Annotations; Visibility; Availability; Build; Runtime; ABI
-- [ ] L1975–1976 — Implement/verify every table row: Documentation; Headers
-- [ ] L1978 — Define a machine-readable schema with examples and reject unknown options. Do not invent settings without implementing their semantics. Test inherited defaults, module-only generation, target-specific overrides…
+- [ ] L1885–1894 — Implement/verify every table row: Sources; Paths; Naming; Namespace; Package; Module; Assembly; Imports
+- [ ] L1895–1902 — | Templates | Override directory and explicit inheritance policy |
+- [ ] L1903–1904 — Implement/verify every table row: Documentation; Headers
+- [ ] L1906 — Define a machine-readable schema with examples and reject unknown options. Do not invent settings without implementing their semantics. Test inherited defaults, module-only generation, target-specific overrides…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -4817,14 +4651,14 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §7.6.2 — 7.6.2 Default versus required input](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L1995-L2021). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §7.6.2, L1923–L1941](PROJECT.md#762-default-versus-required-input). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L1997–2006 — Implement/verify every table row: IDL source discovery; Module/target selection; Output root; Generation mode; Build root / artifact root; Dependency tool and platform coordinates; Handwritten sources and native dependencies; Native CMake root
-- [ ] L2007–2014 — Implement/verify every table row: Build configuration; Library API exposure; Public imports; Runtime linking; Registry; Templates; Text; Source documentation
-- [ ] L2015–2018 — Implement/verify every table row: Optional formatting tools; Package versions; Deployment; Tests
-- [ ] L2020 — Derived defaults are deterministic and schema-validated. Required business intent, target selection, public release coordinates, credentials, platform capability and safe executor choice are not guessed. Every…
+- [ ] L1925–1930 — | Area | Built-in default | Explicit input / override |
+- [ ] L1929–1937 — | Output root | generated/<module-id>/<target-id> relative to the module manifest for standalone generation | Explicit output roots and public/private, header and source subdirectories |
+- [ ] L1938 — | Optional formatting tools | Off; built-in templates readable | Explicit supported formatter and settings |
+- [ ] L1940 — Derived defaults are deterministic and schema-validated. Required business intent, target selection, public release coordinates, credentials, platform capability and safe executor choice are not guessed. Every…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Progress
@@ -4846,15 +4680,15 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §7.6.3 — 7.6.3 Operational defaults and diagnostics](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L2022-L2043). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §7.6.3, L1942–L1960](PROJECT.md#763-operational-defaults-and-diagnostics). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L2024 — Keep presentation/build options, context creation options and declaration semantics distinct. Runtime defaults are passed through typed initialization or provider/subscription options; no second hidden global…
-- [ ] L2026–2035 — Implement/verify every table row: Native linkage; Generation and build; Parallel jobs; Logging; Diagnostics; Visibility; Dispatch; Registry
-- [ ] L2036–2038 — Implement/verify every table row: Direct callback; Stream; Deployment
-- [ ] L2040 — Define defaults.generation.incremental (true by default, same generation-default scopes as other generation settings), project diagnostics.format and diagnostics.log_level, and the build schema in 7.7.3. Use…
-- [ ] L2042 — Diagnostics have stable symbolic codes, severity, message, source path, line/column/span where applicable, related locations, module/target/library context and actionable guidance. Examples: CONFIG_UNKNOWN_KEY,…
+- [ ] L1944 — Keep generation options, context creation options and declaration semantics distinct. Runtime defaults are passed through typed initialization or provider/subscription options. Generation never mutates the policy of an…
+- [ ] L1946–1953 — | Setting | Built-in default |
+- [ ] L1954–1955 — | Direct callback | scoped |
+- [ ] L1957 — Define `defaults.generation.incremental` (true) and project `diagnostics.format` and `diagnostics.log_level` in the source configuration schema. Use the output-ownership and regeneration checks in section 11.7.
+- [ ] L1959 — Diagnostics have stable symbolic codes, severity, message, source path, line/column/span where applicable, related locations, module/target/library context and actionable guidance. Examples: CONFIG_UNKNOWN_KEY,…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -4863,7 +4697,7 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 ### KB-174
 
-- **Title:** P0 · 7.7 Library and build configuration
+- **Title:** P0 · 7.7 Library source configuration
 - **Status:** todo
 - **Type:** feature
 - **Priority:** critical
@@ -4872,18 +4706,12 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §7.7 — 7.7 Library and build configuration](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L2044-L2120). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §7.7, L1961–L2035](PROJECT.md#77-library-source-configuration).
 
 #### Acceptance criteria
 
-- [ ] L2046 — A module remains the unit of logical generation. A library is an explicit aggregation of already-defined modules for public API exposure, linking, packaging and distribution. The configuration root is…
-- [ ] L2048 — A library without artifact settings can generate its source facade and selected bindings. Packaging a distributed library (binary or source) requires an explicit release version and build number. Library target…
-- [ ] L2050 — Module and target settings define generated API names, output paths and source/package generation mode. Library build/platform settings resolve at the orchestration boundary, not through the module…
-- [ ] L2053 — Illustrative project-level libraries in polyglue.yaml (in addition to module paths and defaults from section 7.2). This unified-library example assumes source modules with derived package/namespace identities;…
-- [ ] L2055–2115 — Verify the yaml example/fixture against the contract: build:
-- [ ] L2117 — The examples select slices; verify every requested slice against the actual toolchain (20.4.6). The format catalog in 20.6.5 defines applicable outputs from the declared targets and platforms. When…
-- [ ] L2119 — IDL dependencies and native build dependencies are distinct. Native dependency targets, sources and link settings belong to CMake or the relevant managed ecosystem. No arbitrary shell execution from IDL.
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+- [ ] Select module membership, target IDs and optional public API overrides with the library configuration.
+- [ ] Resolve the export closure and defining artifact ownership before target filtering.
 
 #### Attachments
 
@@ -4900,15 +4728,15 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §7.7.1 — 7.7.1 Minimal library and explicit overrides](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L2121-L2189). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §7.7.1, L1965–L2029](PROJECT.md#771-minimal-library-and-explicit-overrides). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L2123–2137 — Verify the yaml example/fixture against the contract: project:
-- [ ] L2139 — This is sufficient to generate a source library, provided the referenced module manifests declare valid module IDs and IDL sources (or use the default idl/**/*.idl glob). No boilerplate case, prefix, filename,…
-- [ ] L2141 — A full override of the public surface can be expressed as follows. Unspecified keys still inherit defaults. The artifact name is a distribution name, not an implicit override of a target's import name.
-- [ ] L2143–2186 — Verify the yaml example/fixture against the contract: libraries:
-- [ ] L2188 — This example selects public names and release metadata, not all platform builds. Use the format/slice resolution rules in section 7.7 and the platform catalog in 20.4.6. Source generation is SDK-free. Platform…
+- [ ] L1967–1981 — Verify the yaml example/fixture against the contract: project:
+- [ ] L1983 — This is sufficient to generate a source library, provided the referenced module manifests declare valid module IDs and IDL sources (or use the default idl/**/*.idl glob). No boilerplate case, prefix, filename,…
+- [ ] L1985 — A full override of the public surface can be expressed as follows. Unspecified keys still inherit defaults. The import name is a public property of the selected target.
+- [ ] L1987–2026 — ```yaml
+- [ ] L2028 — This example selects explicit public names. The consumer chooses the platform variants and toolchain when compiling the generated sources.
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -4938,37 +4766,9 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 - None
 
-### KB-177
-
-- **Title:** P0 · 7.7.3 Native build configuration and platform defaults
-- **Status:** todo
-- **Type:** feature
-- **Priority:** critical
-- **Complexity:** 3
-- **Parent gate:** [KB-003](#kb-003)
-
-#### Description
-
-[PROJECT.md §7.7.3 — 7.7.3 Native build configuration and platform defaults](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L2196-L2251). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L2198 — A project selects its native CMake root, library products, platform slices and shared build coordinates. Distinguish SDK-free declarative resolution from build-time tool discovery: config inspection displays…
-- [ ] L2200–2209 — Implement/verify every table row: build.root / build.artifacts; build.configuration; build.dependency_tool; build.cmake.source_dir; build.cmake.presets; build.cmake.toolchain_file; build.conan.build_profile / host_profile; build.conan.lockfile
-- [ ] L2210–2217 — Implement/verify every table row: build.conan.build_missing; platforms.android.abis / platforms.android-xr.abis; platforms.android.api_level / platforms.android-xr.api_level; platforms.android.compile_sdk / platforms.android-xr.compile_sdk; platforms.<apple>.deployment_target; platforms.<apple mobile>.device_architectures / simulator_architecture…; platforms.<desktop or mac-catalyst>.architectures; platforms.web.architectures / platforms.nodejs.architectures
-- [ ] L2219 — Resolve built-in defaults, project build settings, library build settings, library platform build overrides, and command-local overrides in that order. Paths are relative to their declaring YAML; lists replace,…
-- [ ] L2221 — Example without any user-created presets, profiles or build scripts:
-- [ ] L2223–2248 — Verify the yaml example/fixture against the contract: build:
-- [ ] L2250 — The same project switches to Conan through build.dependency_tool or --dependency-tool conan. Its conanfile defines real dependency requirements, not a YAML dependency list. Generated Gradle settings, Conan host…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
 ### KB-178
 
-- **Title:** P0 · 7.8 Library version and build number
+- **Title:** P0 · 7.8 Generator, module and ABI identity
 - **Status:** todo
 - **Type:** feature
 - **Priority:** critical
@@ -4977,73 +4777,12 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §7.8 — 7.8 Library version and build number](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L2252-L2287). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §7.8, L2036–L2039](PROJECT.md#78-generator-module-and-abi-identity).
 
 #### Acceptance criteria
 
-- [ ] L2254 — Keep the following identities independent. Never infer one from another.
-- [ ] L2256–2262 — Implement/verify every table row: PolyGlue version; ABI version and contract fingerprints; Module version; Library version; Library build number
-- [ ] L2264 — The library version and build number are required for every distributed library package, including source-only ecosystem packages, not only native binaries. They are not required for source-only IDL generation.…
-- [ ] L2266 — Example:
-- [ ] L2268–2282 — Verify the yaml example/fixture against the contract: libraries:
-- [ ] L2284 — Resolve these two values once in the Python build plan and pass the same immutable values to every downstream tool. Do not maintain duplicated editable versions in Gradle, CMake, Xcode, manifests or templates.…
-- [ ] L2286 — Validate version constraints for the selected ecosystems before building. Do not truncate, clamp, round, append an invented suffix or silently substitute a different value to fit a platform field. The library…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-179
-
-- **Title:** P0 · 7.8.1 Propagation to toolchains
-- **Status:** todo
-- **Type:** feature
-- **Priority:** critical
-- **Complexity:** 3
-- **Parent gate:** [KB-003](#kb-003)
-
-#### Description
-
-[PROJECT.md §7.8.1 — 7.8.1 Propagation to toolchains](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L2288-L2315). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L2290–2299 — Implement/verify every table row: C / C++ / CMake; Windows native; Android AAR; JVM JAR; Apple framework; SwiftPM; Python generated bindings; Dart / Flutter
-- [ ] L2300–2302 — Implement/verify every table row: C#; JS / TS; WASM
-- [ ] L2304 — AAR libraries do not have an application versionCode requirement. Only an application artifact with a supported versionCode field may map the library build number to it. Do not pretend JARs, archives, static…
-- [ ] L2306 — For CMake, pass explicit cache inputs from Python:
-- [ ] L2308–2310 — Verify the bash example/fixture against the contract: cmake -S . -B build/example -DPOLYGLUE_LIBRARY_VERSION=1.2.3 -DPOLYGLUE_LIBRARY_BUILD_NUMBER=42
-- [ ] L2312 — The product integration uses these values for its project VERSION, configure_file version metadata and native target version properties as appropriate. Do not overwrite the parent project's version or set…
-- [ ] L2314 — For Apple libraries, verify the framework Info.plist values after building each device/simulator slice and before assembling the XCFramework. Use the same library build identity across all constituent…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-180
-
-- **Title:** P0 · 7.8.2 Acceptance
-- **Status:** todo
-- **Type:** feature
-- **Priority:** critical
-- **Complexity:** 3
-- **Parent gate:** [KB-003](#kb-003)
-
-#### Description
-
-[PROJECT.md §7.8.2 — 7.8.2 Acceptance](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L2316-L2324). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L2318 — A single resolved library identity propagates matching version/build metadata to every applicable output and manifest.
-- [ ] L2319 — Changing only the build number invalidates relevant generated metadata and builds without changing logical type IDs or ABI fingerprints.
-- [ ] L2320 — Two builds with the same library version but different build numbers have separate output directories and can coexist.
-- [ ] L2321 — Distinct library versions or concurrent library builds do not overwrite common module source files.
-- [ ] L2322 — Invalid or unrepresentable version/build values fail before compilation. No silently modified version.
-- [ ] L2323 — Build and deploy reject a manifest whose version, build number, files or selected library identity differ from the requested configuration.
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+- [ ] Keep generator/support, IDL module and binary ABI compatibility identities separate.
+- [ ] Generate standalone and composed source libraries without consumer release coordinates.
 
 #### Attachments
 
@@ -5903,11 +5642,11 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §10.5.1 — 10.5.1 Library API manifest and compatibility](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L3340-L3343). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §10.5.1, L3055–L3058](PROJECT.md#1051-library-api-manifest-and-compatibility). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L3342 — Alongside module manifests, emit a library API manifest derived from the resolved public plan. Include library ID, selected targets, api.mode, exported canonical declaration IDs, target public qualified names…
+- [ ] L3057 — Alongside module manifests, emit a library API manifest derived from the resolved public plan. Include library ID, selected targets, api.mode, exported canonical declaration IDs, target public qualified names and…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -7027,7 +6766,7 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 ### KB-258
 
-- **Title:** P0/P1/P2 · 1. Product and scope
+- **Title:** P0 · 1. Product and scope
 - **Status:** todo
 - **Type:** docs
 - **Priority:** critical
@@ -7052,7 +6791,7 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 ### KB-259
 
-- **Title:** P0/P1/P2 · 1.0 The idea in one picture
+- **Title:** P0 · 1.0 The idea in one picture
 - **Status:** todo
 - **Type:** docs
 - **Priority:** critical
@@ -7061,19 +6800,19 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §1.0 — 1.0 The idea in one picture](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L176-L219). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §1.0, L167–L210](PROJECT.md#10-the-idea-in-one-picture). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L178 — The same contract generates both sides of a connection. At run time either language can be the caller or the implementation, when their runtimes can safely coexist.
-- [ ] L180–189 — Validate the diagram against the actual contract
-- [ ] L191 — Terms used throughout this document:
-- [ ] L193–202 — Implement/verify every table row: IDL; Record; Interface; Consumer; Provider; Proxy; Adapter; ABI
-- [ ] L203–210 — Implement/verify every table row: Service registry; Project; IDL module; Target; Library; Public module / namespace / package; Package; Artifact
-- [ ] L211–212 — Implement/verify every table row: Runtime; SDK
-- [ ] L214 — A record carries data, an enum names allowed choices, and an interface describes actions. A service is an interface implementation registered for discovery. PolyGlue generates the connection between languages,…
-- [ ] L216 — For a first project, start with a record and one interface method. Generate bindings for two languages, implement the method in one language and call it from the other. Once that works, add a second module,…
-- [ ] L218 — **Product priority.** PolyGlue is first a source generator. P0: correct, deterministic, intelligent Python generation for all declared targets, 100% Python statement and branch coverage, and real compile/run…
+- [ ] L169 — The same contract generates both sides of a connection. At run time either language can be the caller or the implementation, when their runtimes can safely coexist.
+- [ ] L171–180 — Validate the diagram against the actual contract
+- [ ] L182 — Terms used throughout this document:
+- [ ] L184–193 — Implement/verify every table row: IDL; Record; Interface; Consumer; Provider; Proxy; Adapter; ABI
+- [ ] L194–201 — | Service registry | An optional place to register and find implementations |
+- [ ] L202–203 — Implement/verify every table row: Runtime; SDK
+- [ ] L205 — A record carries data, an enum names allowed choices, and an interface describes actions. A service is an interface implementation registered for discovery. PolyGlue generates the connection between languages,…
+- [ ] L207 — For a first project, start with a record and one interface method. Generate bindings for two languages, implement the method in one language and call it from the other. Once that works, add a second module,…
+- [ ] L209 — **Product scope.** PolyGlue consists of a deterministic Python source generator and the companion `support/` library. The generator reads IDL and emits types, bindings, adapters and the integration files those bindings…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -7082,7 +6821,7 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 ### KB-260
 
-- **Title:** P0/P1/P2 · 1.1 Required outcomes
+- **Title:** P0 · 1.1 Required outcomes
 - **Status:** todo
 - **Type:** docs
 - **Priority:** critical
@@ -7113,7 +6852,7 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 ### KB-261
 
-- **Title:** P0/P1/P2 · 1.2 Non-goals and decisions
+- **Title:** P0 · 1.2 Non-goals and decisions
 - **Status:** todo
 - **Type:** docs
 - **Priority:** critical
@@ -7137,7 +6876,7 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 ### KB-262
 
-- **Title:** P0/P1/P2 · 1.3 Engineering boundaries
+- **Title:** P0 · 1.3 Engineering boundaries
 - **Status:** todo
 - **Type:** docs
 - **Priority:** critical
@@ -7146,14 +6885,14 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §1.3 — 1.3 Engineering boundaries](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L253-L262). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §1.3, L244–L253](PROJECT.md#13-engineering-boundaries). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L255 — The final implementation must be small, direct and maintainable. Use the simplest architecture that satisfies the explicit requirements. Do not add features, dependencies, extension frameworks, generators,…
-- [ ] L257 — Implement only the new final contract. Remove replaced implementations, obsolete configuration, compatibility aliases, version-detection branches, dead code and unused dependencies together with their callers.…
-- [ ] L259 — Follow the owner rules in AGENTS.md. Review actual impact, fix substantiated problems and do not perform unrelated speculative refactors. Preserve user data, unrelated work, security and release authorization.
-- [ ] L261 — **Architecture budget.** Organize the implementation around five responsibilities: IDL/configuration; one canonical compiler and semantic IR; language-native backend planning/rendering; one shared…
+- [ ] L246 — The final implementation must be small, direct and maintainable. Use the simplest architecture that satisfies the explicit requirements. Do not add features, dependencies, extension frameworks, generators,…
+- [ ] L248 — Implement only the new final contract. Remove replaced implementations, obsolete configuration, compatibility aliases, version-detection branches, dead code and unused dependencies together with their callers.…
+- [ ] L250 — Follow the owner rules in AGENTS.md. Review actual impact, fix substantiated problems and do not perform unrelated speculative refactors. Preserve user data, unrelated work, security and release authorization.
+- [ ] L252 — **Architecture budget.** Keep the generator as one pipeline from IDL and configuration through semantic IR, target planning and rendering. Keep reusable ABI, ownership and invocation machinery in one support core with…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -7197,14 +6936,14 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §18.0.1 — 18.0.1 Mandatory 100% Python generator coverage](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L5860-L5871). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §18.0.1, L5575–L5586](PROJECT.md#1801-mandatory-100-python-generator-coverage). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L5862 — All first-party Python production files under src/polyglue must reach 100% statement (line) coverage AND 100% measurable branch coverage. Include CLI, parser, config, schema, resolution, IR, mappings, naming,…
-- [ ] L5864 — Use pytest, pytest-cov and coverage.py branch measurement. Run the complete Python suite in an independent generator CI job without native SDKs; inject tool/OS test doubles for generator planning and errors,…
-- [x] L5866–5868 — Run `make test` locally and verify exact production inventory and coverage counts. See [KB-348](#kb-348) for local results.
-- [ ] L5870 — Every registered grammar/type/annotation/config/lowering path needs meaningful valid and invalid generation fixtures, output/semantic assertions and deterministic generation. Templates are covered by generation…
+- [ ] L5577 — All first-party Python production files under src/polyglue must reach 100% statement (line) coverage AND 100% measurable branch coverage. Include CLI, parser, config, schema, resolution, IR, mappings, naming,…
+- [ ] L5579 — Use pytest, pytest-cov and coverage.py branch measurement. Run the complete Python suite in an independent generator CI job without native SDKs; inject tool/OS test doubles for generator planning and errors,…
+- [x] L5581–5583 — ```bash
+- [ ] L5585 — Every registered grammar/type/annotation/config/lowering path needs meaningful valid and invalid generation fixtures, output/semantic assertions and deterministic generation. Templates are covered by generation…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -7418,14 +7157,14 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §18.9 — 18.9 Default profiles and installed public API conformance](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6031-L6055). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §18.9, L5746–L5770](PROJECT.md#189-default-profiles-and-installed-public-api-conformance). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L6033 — Test the minimal config and one intentional customized config per distinct backend, with fixtures shared across targets. The expected public signature inventory is independently written from the documented…
-- [ ] L6035–6044 — Implement/verify every table row: config.minimal; config.precedence; config.schema; naming.cpp-default; naming.target-overrides; naming.swift-default; naming.swift-labels; naming.swift-shared-model
-- [ ] L6045–6052 — Implement/verify every table row: naming.collision; api.unified; api.modular; api.prebuilt; api.visibility; api.multiple-libraries; config.formatting; library.version
-- [ ] L6054 — For Swift compile and execute a fresh consumer containing import Ubook and the repository/helper call-site fixture. Verify both the native Swift module and the Objective-C importer path with actual Apple SDK…
+- [ ] L5748 — Test the minimal config and one intentional customized config per distinct backend, with fixtures shared across targets. The expected public signature inventory is independently written from the documented…
+- [ ] L5750–5759 — Implement/verify every table row: config.minimal; config.precedence; config.schema; naming.cpp-default; naming.target-overrides; naming.swift-default; naming.swift-labels; naming.swift-shared-model
+- [ ] L5760–5767 — | naming.collision | Different IDL declarations normalize to same public name/signature or file path; generation fails before writes with source locations |
+- [ ] L5769 — For Swift compile and execute a fresh consumer containing import Ubook and the repository/helper call-site fixture. Verify both the native Swift module and the Objective-C importer path with actual Apple SDK…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -7469,14 +7208,14 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §18.11 — 18.11 Cross-boundary consistency checks](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6082-L6104). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §18.11, L5797–L5819](PROJECT.md#1811-cross-boundary-consistency-checks). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L6084 — Add focused regressions for the remaining cross-contract risks, reusing existing fixtures where they prove the same invariant.
-- [ ] L6086–6095 — Implement/verify every table row: idl.grammar-baseline; value.canonical-key; value.float32-boundary; value.nested-legality; dart.portable-api; apple.module-default; config.yaml-strict; output.incremental-integrity
-- [ ] L6096–6101 — Implement/verify every table row: abi.identity-fingerprint; runtime.handle-reuse; stream.acquisition-identity; listener.unclaimed-owner; package.evidence-closure; deploy.completion-determinism
-- [ ] L6103 — Use actual compiler/runtime and installed-package evidence for backend-specific checks. Documentation and schema checks do not substitute for those tests. Keep all cases planned until the required evidence…
+- [ ] L5799 — Add focused regressions for the remaining cross-contract risks, reusing existing fixtures where they prove the same invariant.
+- [ ] L5801–5810 — Implement/verify every table row: idl.grammar-baseline; value.canonical-key; value.float32-boundary; value.nested-legality; dart.portable-api; apple.module-default; config.yaml-strict; output.incremental-integrity
+- [ ] L5811–5816 — | abi.identity-fingerprint | Naming-only change preserves canonical ABI; field/order/ownership/signature changes reject incompatible adapters; same identity with mismatched descriptor fails |
+- [ ] L5818 — Use actual compiler/runtime and installed-package evidence for backend-specific checks. Documentation and schema checks do not substitute for those tests. Keep all cases planned until the required evidence…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -7621,14 +7360,14 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §18.17 — 18.17 Final contract closure and negative evidence](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6228-L6251). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §18.17, L5943–L5966](PROJECT.md#1817-final-contract-closure-and-negative-evidence). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L6230 — Use existing test infrastructure and expand the same independent case inventory. These are planned acceptance requirements, not implementation evidence.
-- [ ] L6232–6241 — Implement/verify every table row: idl.operation-identity; config.schema-closure; abi.ownership-ticket; abi.error-isolation; async.delivery-protocol; async.prepared-start-once; async.accepted-rejection; stream.single-subscription
-- [ ] L6242–6248 — Implement/verify every table row: stream.end-demand; stream.credit-reservation; runtime.multi-context-core; memory.accounting-peak; runtime.quiescence; host.suspension-lifecycle; executor.fifo-publication
-- [ ] L6250 — Update existing cross-language conformance fixtures rather than adding a parallel test system. Before implementation, verify that every documented public type and operation has an authoritative semantic rule, a…
+- [ ] L5945 — Use existing test infrastructure and expand the same independent case inventory. These are planned acceptance requirements, not implementation evidence.
+- [ ] L5947–5956 — Implement/verify every table row: idl.operation-identity; config.schema-closure; abi.ownership-ticket; abi.error-isolation; async.delivery-protocol; async.prepared-start-once; async.accepted-rejection; stream.single-subscription
+- [ ] L5957–5963 — Implement/verify every table row: stream.end-demand; stream.credit-reservation; runtime.multi-context-core; memory.accounting-peak; runtime.quiescence; host.suspension-lifecycle; executor.fifo-publication
+- [ ] L5965 — Update existing cross-language conformance fixtures rather than adding a parallel test system. Before implementation, verify that every documented public type and operation has an authoritative semantic rule, a planned…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -7646,13 +7385,13 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §18.17.1 — 18.17.1 Support library integration evidence](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6252-L6268). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §18.17.1, L5967–L5983](PROJECT.md#18171-support-library-integration-evidence). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L6254 — Use CMake/CTest and real host fixtures. Test shared primitives once in a minimal C/C++ project without IDL or managed SDKs; use actual generated bindings for each distinct host boundary.
-- [ ] L6256–6265 — Implement/verify every table row: support.component-selection; support.platform-validation; support.module-composition; support.headers-and-linkage; support.owner-bootstrap; support.loader-entry; support.resources; support.incremental
-- [ ] L6267 — Verify configure, compile, link, install and execution where applicable. Inspect actual symbols/imports and loader identity; configure alone is not proof. Record results in existing reports; no new test…
+- [ ] L5969 — Use CMake/CTest and real host fixtures. Test shared primitives once in a minimal C/C++ project without IDL or managed SDKs; use actual generated bindings for each distinct host boundary.
+- [ ] L5971–5980 — | Case ID | Required evidence |
+- [ ] L5982 — Verify configure, compile, link, install and execution where applicable. Inspect actual symbols/imports and loader identity; configure alone is not proof. Record results in existing reports; no new test…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -7718,15 +7457,15 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §19.1 — 19.1 Workflows and independent checks](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6302-L6333). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §19.1, L6017–L6048](PROJECT.md#191-workflows-and-independent-checks). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L6304–6313 — Implement/verify every table row: generator; c; cpp; java; kotlin (desktop); kotlin-android; objc; swift
-- [ ] L6314–6321 — Implement/verify every table row: apple-platforms; python; dart; flutter; csharp; javascript; typescript; wasm
-- [ ] L6322–6328 — Implement/verify every table row: android-xr; interop; sanitizers; fuzz-stress; docs; packaging; httpbin-live
-- [ ] L6330 — One independently runnable baseline GitHub Actions job per target: c, cpp, java, kotlin, objc, swift, python, dart, flutter, csharp, javascript, typescript and wasm, plus generator. Platform-specific variants…
-- [ ] L6332 — Share setup scripts, reusable workflow definitions, fixture inputs and safely keyed dependency/compiler caches, not a serial build prerequisite. Even paired Java/Kotlin, Apple, JS/TS and Dart/Flutter baseline…
+- [ ] L6019–6028 — Implement/verify every table row: generator; c; cpp; java; kotlin (desktop); kotlin-android; objc; swift
+- [ ] L6029–6036 — Implement/verify every table row: apple-platforms; python; dart; flutter; csharp; javascript; typescript; wasm
+- [ ] L6037–6043 — | android-xr | SDK and compatible emulator/device evidence |
+- [ ] L6045 — One independently runnable baseline GitHub Actions job per target: c, cpp, java, kotlin, objc, swift, python, dart, flutter, csharp, javascript, typescript and wasm, plus generator. Platform-specific variants…
+- [ ] L6047 — Share setup scripts, reusable workflow definitions, fixture inputs and safely keyed dependency/compiler caches, not a serial build prerequisite. Even paired Java/Kotlin, Apple, JS/TS and Dart/Flutter baseline…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -7829,7 +7568,7 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 ### KB-290
 
-- **Title:** P0 · 19.5 Package-level CI gates
+- **Title:** P0 · 19.5 Installed generator and consumer integration checks
 - **Status:** todo
 - **Type:** test
 - **Priority:** critical
@@ -7838,12 +7577,12 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §19.5 — 19.5 Package-level CI gates](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6382-L6385). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §19.5, L6097–L6100](PROJECT.md#195-installed-generator-and-consumer-integration-checks).
 
 #### Acceptance criteria
 
-- [ ] L6384 — Every baseline target job invokes the actual generator and compiles/runs its output independently. Secondary build/package convenience is tested in separate package jobs when implemented; incomplete…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+- [ ] Verify the generator wheel and sdist and run relocated consumers with matching support.
+- [ ] Compile and run each generated target independently with its native toolchain.
 
 #### Attachments
 
@@ -7930,11 +7669,11 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §20 — 20. Repository documentation and branding](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6426-L6429). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §20, L6141–L6144](PROJECT.md#20-repository-documentation-and-branding). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L6428 — **Delivery priority.** P0 generation/conformance, P1 build/package and P2 explicit deployment are independently testable (sections 1 and 20.4–20.10).
+- [ ] L6143 — **Delivery scope.** The repository develops, tests and distributes the generator and its matching support sources.
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -7952,12 +7691,12 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §20.1 — 20.1 Repository layout](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6430-L6488). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §20.1, L6145–L6202](PROJECT.md#201-repository-layout). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L6432–6485 — Verify the text example/fixture against the contract: polyglue/
-- [ ] L6487 — Keep directories meaningful. Do not create empty scaffolding just to match the tree. PolyGlue is licensed under the MIT License. Preserve the root LICENSE file and applicable third-party license notices.
+- [ ] L6147–6199 — ```text
+- [ ] L6201 — Keep directories meaningful. Do not create empty scaffolding just to match the tree. PolyGlue is licensed under the MIT License. Preserve the root LICENSE file and applicable third-party license notices.
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -8040,7 +7779,7 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 ### KB-299
 
-- **Title:** P0/P1/P2 · 21. Implementation phases and reviews
+- **Title:** P0 · 21. Implementation phases and reviews
 - **Status:** todo
 - **Type:** test
 - **Priority:** critical
@@ -8049,15 +7788,15 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §21 — 21. Implementation phases and reviews](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7089-L7109). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §21, L6283–L6303](PROJECT.md#21-implementation-phases-and-reviews). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
 
 #### Acceptance criteria
 
-- [ ] L7091 — Use the detailed checklist in section 22 as the implementation backlog. Check an item only when its implementation, meaningful tests and documentation are complete. Record evidence in the normal test reports…
-- [ ] L7093–7102 — Implement/verify every table row: 0 — specification; 1 — minimum vertical slice; 2 — prove host boundaries; 3 — complete shared runtime; 4 — main host integrations (P0); 5 — generator completion (P0); 6 — build/package (P1), distribution (P2); 7 — stabilization
-- [ ] L7104 — Every phase includes implementation, purposeful automated tests, review and fixes. P0 includes HTTP, camera/grayscale and login fixtures, actual native compile/run and independent per-target CI; no need to wait…
-- [ ] L7106 — During phase 2, use small actual cross-host vertical slices to test Swift mixed module import and actor-safe callback, JVM unsigned/boxed conversion and native-thread attach, Dart isolate delivery plus portable…
-- [ ] L7108 — Explicit implementation gates to settle with proof-of-concept and tests: complete grammar against the specified constructs, concrete ABI declarations and numeric status codes, safe handle representation, exact…
+- [ ] L6285 — Use the detailed checklist in section 22 as the implementation backlog. Check an item only when its implementation, meaningful tests and documentation are complete. Record evidence in the normal test reports…
+- [ ] L6287–6296 — | Phase | Deliverables | Gate |
+- [ ] L6298 — Every phase includes implementation, automated tests, review and fixes. P0 includes HTTP, camera/grayscale and login fixtures, actual native compile/run and independent per-target CI. Establish the generator coverage…
+- [ ] L6300 — During phase 2, use small actual cross-host vertical slices to test Swift mixed module import and actor-safe callback, JVM unsigned/boxed conversion and native-thread attach, Dart isolate delivery plus portable int64,…
+- [ ] L6302 — Explicit implementation gates to settle with proof-of-concept and tests: complete grammar against the specified constructs, concrete ABI declarations and numeric status codes, safe handle representation, exact…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
 #### Attachments
@@ -8066,7 +7805,7 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 ### KB-300
 
-- **Title:** P1 · 20.4 Native build system and CMake organization
+- **Title:** P0 · 20.4 Generated source and support integration
 - **Status:** todo
 - **Type:** build
 - **Priority:** high
@@ -8075,586 +7814,12 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §20.4 — 20.4 Native build system and CMake organization](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6507-L6510). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §20.4, L6221–L6270](PROJECT.md#204-generated-source-and-support-integration).
 
 #### Acceptance criteria
 
-- [ ] L6509 — **One authority for native compilation: the project's CMakeLists.txt.** PolyGlue generates the interoperability sources and a small CMake integration fragment. It does not select business source files, resolve…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-301
-
-- **Title:** P1 · 20.4.2 Complete project-owned CMake starter
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.4.2 — 20.4.2 Complete project-owned CMake starter](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6517-L6522). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6519 — Ship an editable starter at [extras/templates/native/CMakeLists.txt](extras/templates/native/CMakeLists.txt). It illustrates how to consume the selected system, CPM or Conan tool from the orchestration plan or…
-- [ ] L6521 — For mixed Objective-C/Swift frameworks enable the needed languages in CMake and declare the actual framework target, public umbrella header, module map, Swift module and required metadata; CMake/Xcode own build…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-302
-
-- **Title:** P1 · 20.4.3 Dependency preparation without duplicate configuration
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 3
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.4.3 — 20.4.3 Dependency preparation without duplicate configuration](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6523-L6536). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6525 — The selected dependency tool is resolved before configuring CMake and passed once as POLYGLUE_DEPENDENCY_TOOL. CPM and system use the same normal native platform toolchain; CPM loading and package declarations…
-- [ ] L6527 — Conan uses one native CLI adapter for all platforms. It discovers the conventional conanfile.py or conanfile.txt in the selected CMake root (exactly one), prepares a build-machine profile from an explicit…
-- [ ] L6529 — Per slice, run the following argument structure, substituting actual paths and selected settings:
-- [ ] L6531–6533 — Verify the bash example/fixture against the contract: conan install /project/implementation -pr:b /stage/profiles/build -pr:h /stage/profiles/android -s:h…
-- [ ] L6535 — Add --lockfile only when selected; release packaging requires a reviewed existing compatible lock. Do not use --update or automatically regenerate lockfiles. An explicitly selected custom recipe/layout must…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-303
-
-- **Title:** P1 · 20.4.5 Calling CMake
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.4.5 — 20.4.5 Calling CMake](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6541-L6554). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6543 — The common runner supplies the selected CMake root, owned binary directory, install prefix and generated integration, library identity/name/version/build, public target/bridge selection, selected platform, SDK…
-- [ ] L6545 — Common argument shape:
-- [ ] L6547–6551 — Verify the bash example/fixture against the contract: cmake -S /project/implementation -B /stage/cmake -DCMAKE_BUILD_TYPE=Release…
-- [ ] L6553 — Versioned builds also pass POLYGLUE_LIBRARY_VERSION and POLYGLUE_LIBRARY_BUILD_NUMBER. POLYGLUE_TARGETS is the resolved selected generated target list (CMake list), not a manually duplicated target definition.…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-304
-
-- **Title:** P1 · 20.4.6 Platform catalog and command contracts
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 4
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.4.6 — 20.4.6 Platform catalog and command contracts](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6555-L6587). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6557 — Keep one small catalog under src/polyglue/build/platforms/ (android.py, apple.py, linux.py, windows.py, wasm.py), one normalized immutable slice record and one native invocation path. A slice record contains…
-- [ ] L6559 — Proposed baseline catalog (default choices, not a claim of currently tested support; revise only against verified toolchain capability):
-- [ ] L6561–6570 — Implement/verify every table row: Android / device; Android XR / device; iOS/iPadOS / device; iOS/iPadOS / simulator; macOS / host; tvOS / device, simulator; watchOS / device, simulator; visionOS / device, simulator
-- [ ] L6571–6574 — Implement/verify every table row: Mac Catalyst / catalyst; Linux / host; Windows / host; Web / wasm, Node.js / wasm
-- [ ] L6576 — Use the listed mobile Apple slices by default; macOS XCFramework defaults to both listed architectures, native macOS builds default to host architecture. A request for unsupported explicit slice fails; do not…
-- [ ] L6578 — **Android / Android XR:** discover NDK from explicit project toolchain or ANDROID_NDK_ROOT/installed selected Android SDK, check source.properties and compiler, JDK and Gradle wrapper when packaging. Standard…
-- [ ] L6580 — **Apple:** use Xcode on macOS, xcrun --sdk <sdk> --show-sdk-path and xcodebuild SDK/destination discovery. Standard system/CPM configure uses -G Xcode, -DCMAKE_SYSTEM_NAME=iOS/tvOS/watchOS/visionOS where…
-- [ ] L6582 — **Desktop C/C++ and JVM:** resolve host OS and architecture, toolchain and actual compiler; standard native builds use the native CMake generator (Ninja if available or explicitly selected native generator).…
-- [ ] L6584 — **WebAssembly:** resolve EMSDK and its official Emscripten.cmake under upstream/emscripten/cmake/Modules/Platform (or emcmake), or the Conan-composed toolchain with os=Emscripten and arch=wasm. CMake owns…
-- [ ] L6586 — **Managed ecosystems:** CPython, Dart/Flutter, .NET and JS/TS use the package recipes in 20.6.5. Compile native code once per compatible slice, either directly through CMake or through an ecosystem backend…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-305
-
-- **Title:** P1 · 20.5 Python build orchestration and artifact pipeline
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 3
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.5 — 20.5 Python build orchestration and artifact pipeline](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6632-L6701). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6634 — The CLI coordinates native tools; it does not reimplement them. Use standard subprocess APIs with argument lists, explicit cwd and environment, checked exit codes and bounded timeouts. No shell-string…
-- [ ] L6636 — Proposed package organization:
-- [ ] L6638–6670 — Verify the text example/fixture against the contract: src/polyglue/
-- [ ] L6672 — This structure is conceptual. Consolidate small functions rather than creating excessive files. Build plans are immutable data describing commands, input fingerprints, dependencies and expected outputs. The…
-- [ ] L6674 — Use the same resolved library version/build throughout. Cloud deployment is explicit and optional.
-- [ ] L6676–6696 — Validate the diagram against the actual contract
-- [ ] L6698 — Each command must stop on its own failure. Packaging writes a structurally valid artifact without implicitly running the separate test or deploy command. A failed test does not turn an existing artifact into an…
-- [ ] L6700 — The same generator CLI and generation path are used locally, by Makefile and in GitHub Actions. Baseline P0 tests use real generated integration and may run native tool commands directly; P1/P2 CLI tests…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-306
-
-- **Title:** P1 · 20.5.1 Build directories and incremental behavior
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.5.1 — 20.5.1 Build directories and incremental behavior](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6702-L6705). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6704 — Use build/polyglue/<library>/<version>/build-<number>/<platform>/<variant>/<arch>/<configuration>/<plan-id>/ for native build and staging; use local instead of release coordinates for unversioned builds. The…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-307
-
-- **Title:** P1 · 20.5.2 Optional project-local delivery actions
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.5.2 — 20.5.2 Optional project-local delivery actions](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6706-L6711). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6708 — Normal projects need no Python hook. For exceptional packaging or delivery requirements, preserve the optional trusted project-local build.py, package.py or deploy.py under implementation/; a matching…
-- [ ] L6710 — Pass only non-secret resolved project/library/module/target/slice metadata, generated/staging paths, selected CMake root/preset, version/build, action and expected artifact identity. Transfer structured…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-308
-
-- **Title:** P1 · 20.6 Binary and package outputs by target
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6 — 20.6 Binary and package outputs by target](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6712-L6735). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6714 — All formats below are intended P1 delivery conveniences. P0 real generated-code compilation/execution does not wait for packaging automation. A binary artifact is not considered supported until a separate…
-- [ ] L6716–6725 — Implement/verify every table row: C; C++; Java desktop; Kotlin desktop; Java/Kotlin Android; Objective-C; Swift; Python generator
-- [ ] L6726–6732 — Implement/verify every table row: Python bindings; Dart; Flutter; C#; JavaScript; TypeScript; WebAssembly
-- [ ] L6734 — Examples are real applications but are not substitutes for reusable library artifacts. Platform application artifacts (APK, desktop executable, simulator .app, web bundle) are built and exercised separately.…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-309
-
-- **Title:** P1 · 20.6.1 Android AAR and desktop JVM JAR
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 3
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.1 — 20.6.1 Android AAR and desktop JVM JAR](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6736-L6756). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6738 — AAR packaging must support Java-only, Kotlin-only and intentional shared Java/Kotlin output.
-- [ ] L6740–6749 — Verify the text example/fixture against the contract: app_bridge.aar
-- [ ] L6751 — Illustrative ABI list. The artifact must match the explicitly configured requested ABIs. Build one CMake slice per ABI with the official NDK, selected API floor and consistent C++ runtime/linkage. Stage only…
-- [ ] L6753 — Inspect AAR ZIP contents, class signatures, ABI directories, ELF machine type, dynamic dependencies, exported JNI entry points and applicable Android page-size/alignment requirements using SDK/NDK tools. Verify…
-- [ ] L6755 — For desktop JAR, use a documented native-loader strategy and platform/architecture-specific native resources or explicit native companion artifacts. Validate library paths, classpath and Maven dependencies.…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-310
-
-- **Title:** P1 · 20.6.2 Apple XCFramework and SwiftPM
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 3
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.2 — 20.6.2 Apple XCFramework and SwiftPM](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6757-L6790). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6759 — Build Apple platforms through explicit SDK and architecture slices. Keep device, simulator and Mac Catalyst distinct even when all use arm64. Merge architectures only inside the same SDK/platform variant and…
-- [ ] L6761–6768 — Implement/verify every table row: iOS/iPadOS; macOS; tvOS; watchOS; visionOS; Mac Catalyst
-- [ ] L6770 — Use Xcode/Apple SDK tools to build frameworks or static libraries with headers. For Swift public binary distribution, use library evolution/module stability where applicable, verify .swiftinterface and module…
-- [ ] L6772–6785 — Verify the text example/fixture against the contract: AppBridge.xcframework/
-- [ ] L6787 — Apple tools produce XCFramework slice identifiers; keep them distinct from PolyGlue's canonical plan IDs. Preserve the public identities of generated Swift and Objective-C modules. An XCFramework contains…
-- [ ] L6789 — SwiftPM binary packaging defaults to a local Package.swift with binaryTarget(name:path:) and the required XCFrameworks. For an explicit remote distribution, use binaryTarget(name:url:checksum:) and the verified…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-311
-
-- **Title:** P1 · 20.6.3 Desktop libraries and native packages
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.3 — 20.6.3 Desktop libraries and native packages](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6791-L6794). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6793 — Stage CMake install output: include/, lib/, bin/ where applicable, CMake package config/targets, runtime dependency metadata and license notices. Build .a/.so, .a/.dylib or .lib/.dll with correct platform…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-312
-
-- **Title:** P1 · 20.6.4 Python, Dart, Flutter, C# and web packages
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 3
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.4 — 20.6.4 Python, Dart, Flutter, C# and web packages](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6795-L6802). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6797 — Python: generator wheel remains pure Python and includes resource files. Compiled bindings wheel has correct platform/interpreter tags, native dependencies and loader paths. Test import in clean venv outside…
-- [ ] L6798 — Dart: produce source package and native library asset configuration for supported native targets. Verify loading from an independent pub consumer. Web package uses conditional imports and JS/WASM adapter. No…
-- [ ] L6799 — Flutter: generate platform plugin integration and stage AAR/JNI or XCFramework/native source integration where appropriate. Keep one runtime instance per intended shared context. Desktop plugins use CMake/SDK…
-- [ ] L6800 — C#: dotnet pack emits .nupkg with managed assemblies and native assets under runtimes/<rid>/native plus appropriate dependency metadata. Validate RID and ABI resolution, package dependencies, managed…
-- [ ] L6801 — JS/TS/WASM: package exports and types resolve from a clean consumer. Include .wasm and required JS/worker assets, correct loader URL handling and relative asset paths. Verify npm pack contents, browser and Node…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-313
-
-- **Title:** P1 · 20.6.5 Per-platform build recipes and consumer integration
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.5 — 20.6.5 Per-platform build recipes and consumer integration](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6803-L6822). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6805 — The following recipes use the same YAML library/slice selection, generated bindings, project-owned CMake root and optional preset from sections 7.7.3 and 20.4. Native compilation is delegated to CMake, with…
-- [ ] L6807–6816 — Implement/verify every table row: C/C++ desktop and supported mobile; Java/Kotlin desktop JVM; Java/Kotlin Android and XR; Objective-C/Swift Apple platforms; Python desktop CPython; Python bindings source distribution; Dart native; Flutter Android, Apple, desktop, Web
-- [ ] L6817–6819 — Implement/verify every table row: C#/.NET; JavaScript/TypeScript browser/Node; WASM Web/Node
-- [ ] L6821 — This is the canonical format inventory for artifact.formats and --format; no per-language aliases. For sdist, package complete generated and authorized handwritten source/build inputs, without native…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-314
-
-- **Title:** P1 · 20.6.5 · C and C++: native desktop and mobile libraries
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.5 — C and C++: native desktop and mobile libraries](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6823-L6830). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6825 — Generate C headers and typed ABI adapter, C++ API, shared support and build integration. Select the CMake root and resolved platform slice from YAML/catalog; CMake owns linkage and compilation, with optional…
-- [ ] L6827–6829 — Verify the bash example/fixture against the contract: polyglue package --library desktop --platform linux --format cmake
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-315
-
-- **Title:** P1 · 20.6.5 · Java and Kotlin: desktop JVM
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.5 — Java and Kotlin: desktop JVM](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6831-L6838). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6833 — Generate Java and/or Kotlin native public callable APIs and one shared JNI adapter, preserving the paired package/model ownership of section 10.6. Compile the native JNI shared library through CMake per…
-- [ ] L6835–6837 — Verify the bash example/fixture against the contract: polyglue package --library jvm --platform linux --format jar
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-316
-
-- **Title:** P1 · 20.6.5 · Android and Android XR: AAR
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 3
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.5 — Android and Android XR: AAR](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6839-L6855). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6841 — Select SDK/JDK/NDK and AGP/Gradle versions compatible with the resolved API floor, project-owned Gradle settings and requested ABIs. Generate actual Java/Kotlin classes, JNI adapter and native CMake…
-- [ ] L6843–6846 — Verify the bash example/fixture against the contract: cmake -S /project/native/android -B /stage/arm64-v8a/cmake -DCMAKE_TOOLCHAIN_FILE=/sdk/ndk/build/cma…
-- [ ] L6848 — A Conan-prepared native build uses its single composed toolchain, not a second independent NDK toolchain. Verify dependency API floors, actual architecture and consistent C++ runtime. Generate Gradle library…
-- [ ] L6850–6852 — Verify the bash example/fixture against the contract: polyglue package --library mobile --platform android --format aar
-- [ ] L6854 — References: [NDK CMake](https://developer.android.com/ndk/guides/cmake), [Android library packaging](https://developer.android.com/studio/projects/android-library), [native dependencies /…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-317
-
-- **Title:** P1 · 20.6.5 · Apple: Objective-C and Swift XCFramework / SwiftPM
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 3
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.5 — Apple: Objective-C and Swift XCFramework / SwiftPM](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6856-L6884). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6858 — Generate native Swift and Objective-C API under the actual planned public module, native C/C++ support, headers/module map and required framework integration. Select each SDK variant and architecture…
-- [ ] L6860–6868 — Implement/verify every table row: iOS/iPadOS device; iOS/iPadOS simulator; macOS; tvOS; watchOS; visionOS; Mac Catalyst
-- [ ] L6870 — iPadOS shares the iOS SDK/variant; do not duplicate the slice. Verify installed Xcode SDK names, actual target triples, SDK availability, deployment floor, architecture support and native dependency linkage.…
-- [ ] L6872–6874 — Verify the bash example/fixture against the contract: xcodebuild -create-xcframework -framework /stage/ios-device/Example.framework -framework…
-- [ ] L6876 — The actual configured slices and optional matching debug symbols replace the example paths; use -library and -headers for a static-library slice, not -framework. Validate Info.plist, Mach-O platform,…
-- [ ] L6878–6881 — Verify the bash example/fixture against the contract: polyglue package --library apple --format xcframework
-- [ ] L6883 — The Apple library selects its declared compatible platform set; --platform can restrict an unambiguous requested slice set according to the plan. A SwiftPM package reuses the verified local XCFramework stage or…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-318
-
-- **Title:** P1 · 20.6.5 · Python: native bindings wheel
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.5 — Python: native bindings wheel](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6885-L6894). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6887 — Keep the pure Python generator wheel separate from generated consumer/provider bindings. Generate Python API, CPython native adapter, CMake integration and package pyproject.toml. Choose one verified PEP 517…
-- [ ] L6889–6891 — Verify the bash example/fixture against the contract: polyglue package --library python-api --platform linux --format wheel
-- [ ] L6893 — References: [Python binary extensions](https://packaging.python.org/en/latest/guides/packaging-binary-extensions/), [wheel tags](https://packaging.python.org/en/latest/specifications/platform-compatibility-tags…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-319
-
-- **Title:** P1 · 20.6.5 · Dart and Flutter: packages and plugins
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 3
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.5 — Dart and Flutter: packages and plugins](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6895-L6916). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6897 — Generate one public Dart model and callable API, native FFI and Web conditional adapters. Standalone Dart requires no Flutter SDK. Native CMake compiles the shared library with the required typed exported C…
-- [ ] L6899–6906 — Implement/verify every table row: Android; iOS/iPadOS; macOS; Linux; Windows; Web
-- [ ] L6908 — Use the current verified Flutter SDK plugin integration (native assets, SwiftPM or CocoaPods as appropriate) without duplicate native library owners. Flutter visionOS and other targets require actual upstream…
-- [ ] L6910–6913 — Verify the bash example/fixture against the contract: polyglue package --library dart-api --platform linux --format dart
-- [ ] L6915 — Reference: [Flutter package/plugin integration](https://docs.flutter.dev/packages-and-plugins/developing-packages).
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-320
-
-- **Title:** P1 · 20.6.5 · C#/.NET: NuGet
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.5 — C#/.NET: NuGet](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6917-L6926). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6919 — Generate managed types and API, native interop declarations, CMake integration and .csproj. Compile the actual native dependencies for each requested OS/architecture, derive validated .NET runtime identifiers…
-- [ ] L6921–6923 — Verify the bash example/fixture against the contract: polyglue package --library dotnet-api --platform linux --format nuget
-- [ ] L6925 — References: [NuGet native files](https://learn.microsoft.com/nuget/create-packages/native-files-in-net-packages), [.NET RID catalog](https://learn.microsoft.com/dotnet/core/rid-catalog).
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-321
-
-- **Title:** P1 · 20.6.5 · JavaScript, TypeScript and WebAssembly
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.5 — JavaScript, TypeScript and WebAssembly](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6927-L6937). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6929 — Generate one ESM implementation, TypeScript declarations and typed WASM bridge, with common C/C++ core compiled by Emscripten. System/CPM uses emcmake cmake -S ... -B ... or one explicit official Emscripten…
-- [ ] L6931–6934 — Verify the bash example/fixture against the contract: polyglue package --library web-api --platform web --format npm
-- [ ] L6936 — References: [Emscripten CMake](https://emscripten.org/docs/compiling/Building-Projects.html), [npm pack](https://docs.npmjs.com/cli/commands/npm-pack/).
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-322
-
-- **Title:** P1 · 20.6.5 · Multi-host artifact assembly
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.6.5 — Multi-host artifact assembly](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6938-L6941). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6940 — One host can package the selected platform without installing all other SDKs. A genuinely multi-platform JAR, NuGet or Flutter artifact may assemble validated stages from separate build hosts through the…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-323
-
-- **Title:** P1 · 20.7 Artifact provenance and release validation
-- **Status:** todo
-- **Type:** build
-- **Priority:** high
-- **Complexity:** 2
-- **Parent gate:** [KB-006](#kb-006)
-
-#### Description
-
-[PROJECT.md §20.7 — 20.7 Artifact provenance and release validation](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6948-L6955). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6950 — Emit the final artifact manifest only after inspecting architecture, ABI, files and metadata of the complete package. Stage and final manifests record structural validity, not test approval. The test command…
-- [ ] L6952 — Distinguish integrity (hash matches bytes), compatibility (descriptors and actual ABI match), provenance (recorded build inputs and producer), authenticity (trusted origin) and conformance (actual required test…
-- [ ] L6954 — Record input identity and output checksums separately. Store completed test reports outside the immutable package payload directory. Test and deploy hold a compatible read lock or consume a verified immutable…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+- [ ] Emit source integration and manifest resource identity for the selected binding and support components.
+- [ ] Compile and execute generated sources in existing CMake and ecosystem consumer targets without the Python generator at build time.
 
 #### Attachments
 
@@ -8662,7 +7827,7 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 ### KB-324
 
-- **Title:** P1 · 20.8 Build and packaging documentation
+- **Title:** P0 · Document generated source integration
 - **Status:** todo
 - **Type:** build
 - **Priority:** high
@@ -8671,168 +7836,12 @@ Source import binding and top-level symbol reference resolution are implemented 
 
 #### Description
 
-[PROJECT.md §20.8 — 20.8 Build and packaging documentation](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6956-L6959). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+[PROJECT.md §22.8, L6393–L6399](PROJECT.md#228-generated-source-and-support-integration).
 
 #### Acceptance criteria
 
-- [ ] L6958 — Add docs/build.md, docs/dependencies.md, docs/packaging.md, docs/deployment.md, docs/templates.md and per-format guides for CMake, Android AAR/JAR, Apple XCFramework/SwiftPM, Python wheels, Dart/Flutter, NuGet…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-325
-
-- **Title:** P2 · 20.10 Library deployment to S3-compatible object storage
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 2
-- **Parent gate:** [KB-007](#kb-007)
-
-#### Description
-
-[PROJECT.md §20.10 — 20.10 Library deployment to S3-compatible object storage](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6970-L6975). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6972 — Support one optional S3-compatible deployment implementation for AWS S3, Cloudflare R2 and compatible services, using the already validated artifact plan and hashes. Users may deploy the same output through…
-- [ ] L6974 — Use the latest stable verified boto3/botocore versions through a Python optional dependency extra named deploy. Keep the compiler, native runtime, generation and ordinary packaging independent of the deployment…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-326
-
-- **Title:** P2 · 20.10.1 Destination configuration
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 2
-- **Parent gate:** [KB-007](#kb-007)
-
-#### Description
-
-[PROJECT.md §20.10.1 — 20.10.1 Destination configuration](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6976-L7004). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L6978 — Use named destinations at project level. Each destination has the same S3 protocol configuration. Deploy selects a named destination explicitly. Identical artifact bytes may be uploaded to another bucket…
-- [ ] L6980–7001 — Verify the yaml example/fixture against the contract: deploy:
-- [ ] L7003 — The destination names/account values are illustrative; do not commit real account or credential values. An omitted endpoint uses the official AWS SDK endpoint resolution. Custom endpoints are explicit HTTPS S3…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-327
-
-- **Title:** P2 · 20.10.2 CLI and versioned object keys
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 3
-- **Parent gate:** [KB-007](#kb-007)
-
-#### Description
-
-[PROJECT.md §20.10.2 — 20.10.2 CLI and versioned object keys](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7005-L7038). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L7007–7013 — Verify the bash example/fixture against the contract: uv sync --locked --extra deploy
-- [ ] L7015 — These are planned commands, not working commands yet. The deploy command uses exactly one selected artifact manifest. Library, format, platform/slice set, configuration and local plan identity must resolve…
-- [ ] L7017 — Use stable public coordinates beneath the configured prefix: library/version/build-<number>/format/platform-set/slice-set/configuration/instrumentation-id/payload-relative-path. Instrumentation ID is the…
-- [ ] L7019–7033 — Verify the text example/fixture against the contract: s3://company-libraries/libraries/
-- [ ] L7035 — A library with multiple frameworks may emit multiple archives within the same selected artifact set. Use actual validated platform and slice identity, not the placeholder above. Preserve archive filenames…
-- [ ] L7037 — For SwiftPM, libraries.<id>.artifact.swiftpm.mode is local (default) or remote. Remote mode requires xcframework_manifest (config-relative path to an existing verified artifact manifest), destination (ID from…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-328
-
-- **Title:** P2 · 20.10.3 Upload, integrity and interruption
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 5
-- **Parent gate:** [KB-007](#kb-007)
-
-#### Description
-
-[PROJECT.md §20.10.3 — 20.10.3 Upload, integrity and interruption](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7039-L7059). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L7041 — Validate the manifest schema, selected identity, listed relative paths, byte lengths and SHA-256 values of all files before any network write. Reject symlink escapes and undeclared files. Reject duplicate…
-- [ ] L7042 — Before any write, inspect an existing deployment-manifest.json. If present, validate the expected completion identity and all referenced object bytes: identical intact sets succeed without writes; missing,…
-- [ ] L7043 — Upload only the manifest allowlist and accompanying checksum/manifest files. Record the library version, build number and checksum in object metadata where appropriate. Set content types correctly. Do not treat…
-- [ ] L7044 — Use conditional creation with If-None-Match: * on PutObject or CompleteMultipartUpload. Check required operations against the current provider API. A preliminary HEAD followed by unconditional PUT is not an…
-- [ ] L7045 — Use single PUT for appropriate file sizes and multipart for files that require it. Reuse the official SDK's protocol functionality. If its high-level transfer helper cannot pass the required condition, use the…
-- [ ] L7046 — Verify remote bytes through a provider-verified full-object SHA-256 checksum or a streaming read and hash. Multipart composite checksums are not full-object SHA-256. A checksum advertised only in user metadata…
-- [ ] L7047 — Publish deployment-manifest.json last using the same conditional write. It records the artifact manifest hash, library version/build, selected artifact identity and the verified object keys and hashes. Its…
-- [ ] L7048 — If interrupted, leave committed immutable objects intact. An explicit re-run with the exact same artifact can verify and reuse already committed identical bytes, then upload missing objects and finish the…
-- [ ] L7049 — Report actual completed keys, errors and the final deployment manifest path. Return nonzero when upload or verification fails, even if some objects were committed. Do not mark unverified content complete.
-- [ ] L7051 — The initial protocol surface is deliberately small: object creation, read/head verification and multipart creation, part upload, conditional completion and abort when required. Document least-privilege…
-- [ ] L7053 — Official implementation references:
-- [ ] L7055 — https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html
-- [ ] L7056 — https://developers.cloudflare.com/r2/api/s3/conditional-operations/
-- [ ] L7057 — https://developers.cloudflare.com/r2/api/s3/api/
-- [ ] L7058 — https://docs.aws.amazon.com/boto3/latest/reference/services/s3.html
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-329
-
-- **Title:** P2 · 20.10.4 Deployment tests and documentation
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 2
-- **Parent gate:** [KB-007](#kb-007)
-
-#### Description
-
-[PROJECT.md §20.10.4 — 20.10.4 Deployment tests and documentation](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7060-L7065). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L7062 — Keep ordinary deployment tests network-free and cloud-credential-free. Ordinary CI may still fetch its declared toolchain and dependency downloads under the existing cache policy. Test version/build propagation…
-- [ ] L7064 — Provide docs/deployment.md with AWS S3, R2 and generic S3-compatible configuration, optional extra installation, credential setup without exposing secrets, versioned bucket layout, dry-run, actual explicit…
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
-
-#### Attachments
-
-- None
-
-### KB-330
-
-- **Title:** P2 · 20.11 · Immutable library deployment
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 2
-- **Parent gate:** [KB-007](#kb-007)
-
-#### Description
-
-[PROJECT.md §20.11 — Immutable library deployment](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7068-L7088). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
-
-#### Acceptance criteria
-
-- [ ] L7070 — The selected artifact is uploaded without rebuilding it or changing its version.
-- [ ] L7072–7087 — Validate the diagram against the actual contract
-- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+- [ ] Show how each consumer toolchain integrates the generated files and matching support sources.
+- [ ] Verify integration recipes with actual native and ecosystem tools.
 
 #### Attachments
 
@@ -9451,15 +8460,38 @@ The source suite checks imported alias resolution, canonical overload collisions
 
 - None
 
+### KB-352
+
+- **Title:** P0 · Compile and run the first generated native and mobile bindings
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 8
+- **Parent gate:** [KB-004](#kb-004)
+
+#### Description
+
+[PROJECT.md §21, L6283–L6303](PROJECT.md#21-implementation-phases-and-reviews) and [PROJECT.md §20.4, L6221–L6270](PROJECT.md#204-generated-source-and-support-integration). Start with one IDL module containing a record and one typed interface operation. Use the same contract to exercise direct calls through generated adapters and shared support.
+
+#### Acceptance criteria
+
+- [ ] Generate the minimal C11/C++20 consumer/provider pair from the IDL and execute a call, error path and explicit teardown through the companion support.
+- [ ] Generate Android and Apple bindings for the same contract. Compile and execute a managed call to C++ and a reverse call with actual target toolchains and fixtures.
+- [ ] Run the consumer's ordinary build and test tools directly. Record actual compiler, architecture and execution environment.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
 
 ### Scope and flow
 
-- **Scope:** All normative sections of PROJECT.md (1–22), including detailed requirements, examples, tables and every formal checklist item; baseline [e8e9709](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md) (PROJECT.md blob `ab2d5ca0ad4d6c1224c9745f48f9e72b358b28ab`). The current PROJECT.md blob `8ba082fb08ac99e1803eaab25a82669881bc02ca` updates source analysis status, the coverage command in KB-264 and the verified ignore-file criterion in KB-001 without shifting source ranges. The Contents section is navigation, not work.
-- **Traceability:** Each nonempty section or subsection in sections 1–21 has a detailed card with its exact source range. Empty umbrella headings are covered by their descendant cards. Each paragraph, list, table-row group and fenced example is represented by an acceptance range. Abbreviated labels are navigation only: the full linked text is mandatory. The 91 section-22 checklist items are reproduced verbatim as formal gates in KB-001–KB-008; their identifiers are checklist subsection plus 1-based item number, not additional PROJECT.md section numbers. No independent requirement may be dropped just because it appears in an example, table or cross-reference. Section 22 introductory closure rules and completion definition apply to all gates. On PROJECT.md changes, reconcile ranges and criteria against the new blob before starting affected work.
-- **Execution order:** Macro cards KB-001–KB-008 are acceptance roll-ups; select a detailed card by prerequisites and P0 → P1 → P2, not by card count or ID alone. Prove a minimum vertical slice and representative host boundaries before ABI freeze or broad adapter rollout (section 21). Reuse shared implementation and tests across cards, and record actual evidence for each requirement. Do not start paid batches without owner approval. Ten distinct final full reviews remain mandatory under KB-008 and AGENTS.md.
+- **Scope:** [PROJECT.md](PROJECT.md), blob `dbab20e993a8c947cb44614abb706bf15df2ac41`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
+- **Traceability:** Active records point to the applicable specification sections and exact line ranges. Unchanged historical ranges use immutable links. The revised section 22 integration gates belong to KB-006. Closed scope is preserved in the archive.
+- **Execution order:** Use the active acceptance gates to pick prerequisites. Start with [KB-352](#kb-352) and prove C/C++ and mobile consumer/provider slices before freezing the ABI or expanding target coverage. Use actual local and GitHub-hosted CI evidence. Ten distinct full reviews remain mandatory at final stabilization.
 - **Start boundary:** First actual entry into doing.
 - **Finish boundary:** Accepted outcome and applicable verification recorded before done.
 - **Active WIP limit:** 1, an initial single-worker policy. Agree shared-team capacity explicitly.
@@ -9473,7 +8505,7 @@ The source suite checks imported alias resolution, canonical overload collisions
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-352. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-353. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
@@ -9495,3 +8527,1046 @@ The source suite checks imported alias resolution, canonical overload collisions
 ## Archive
 
 <!-- KANBAN:ARCHIVE -->
+
+### KB-007
+
+- **Title:** Complete optional deployment
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 7
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+PROJECT.md 20.10 and 22.10: P2 deploy with exact manifest and conditional writes.
+
+#### Acceptance criteria
+
+- [ ] Network-free tests and explicit authorization for real cloud delivery.
+
+#### Detailed work and formal closure gates
+
+This is a roll-up, not a second implementation task. Complete the linked detailed work, reconcile the entire formal checklist below against evidence, and only then close this gate. A completed slice does not close the gate.
+
+**Detailed cards (6):** [KB-325](#kb-325), [KB-326](#kb-326), [KB-327](#kb-327), [KB-328](#kb-328), [KB-329](#kb-329), [KB-330](#kb-330)
+
+- [ ] **22.8.9** ([L7209](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7209)) — Implement optional S3-compatible deploy from exact tested package bytes; no rebuilding, automatic publication, version changes or duplicate packaging. Test conditional uploads, full-object hashes, partial/externally damaged completed sets, concurrent readers/writers, path safety, source-only identities, exact remote SwiftPM references and conflicting public coordinates.
+
+#### Attachments
+
+- None
+
+### KB-010
+
+- **Title:** Authorize and prepare optional paid cloud batches
+- **Status:** blocked
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 4
+- **Blocked from:** todo
+- **Blocker:** No approved paid budget or verified cloud provider access; local controller lacks AWS, Azure and Google Cloud CLIs.
+- **Unblock action:** Use free local/GitHub-hosted checks first; obtain owner approval and verified access only if a paid batch is required.
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The project uses local machines and GitHub-hosted CI.
+
+#### Description
+
+Use Cloud Batch after local and GitHub-hosted capacity is insufficient. On 2026-11-29 the controller still had no AWS, Azure or Google Cloud CLI, and no paid batch was started. This optional paid-infrastructure gate does not stop free local development. The hard budget and verified provider access remain necessary before a paid batch.
+
+#### Acceptance criteria
+
+- [ ] Owner-approved hard monthly budget, provider access checks and a reviewed cost/cleanup plan.
+
+#### Attachments
+
+- None
+
+### KB-117
+
+- **Title:** P0 · 20.4.1 Generated integration contract
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 2
+- **Parent gate:** [KB-004](#kb-004)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.4.1 — 20.4.1 Generated integration contract](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6511-L6516). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6513 — The ordinary generator emits polyglue-integration.cmake with polyglue_attach_generated(target), per-module generated source fragments and the support selection contract (20.4.7). The project creates the target…
+- [ ] L6515 — The required invocation inputs are POLYGLUE_INTEGRATION_FILE (absolute generated fragment), POLYGLUE_LIBRARY_ID, POLYGLUE_ARTIFACT_NAME, POLYGLUE_LIBRARY_VERSION and POLYGLUE_LIBRARY_BUILD_NUMBER (both absent…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-118
+
+- **Title:** P0 · 20.4.4 Conventional project and module integration
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 2
+- **Parent gate:** [KB-004](#kb-004)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.4.4 — 20.4.4 Conventional project and module integration](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6537-L6540). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6539 — The recommended native root is implementation/CMakeLists.txt. Optional project.cmake and per-module implementation/module.cmake are normal user CMake files explicitly included by the project. They may declare…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-120
+
+- **Title:** P0 · 20.6.6 Generated build and test projects
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 2
+- **Parent gate:** [KB-004](#kb-004)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.6 — 20.6.6 Generated build and test projects](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6942-L6947). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6944 — Use the existing deterministic template system to generate bindings, an integration CMake fragment, and optional editable starter projects for each ecosystem. The project CMakeLists.txt is the authority for all…
+- [ ] L6946 — For the repository's own tests, generate real CMake/CTest, JVM Gradle/JUnit, Apple Swift/XCTest, pytest, Dart/Flutter, .NET and Node/browser/TypeScript projects with the normal templates and independent…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-177
+
+- **Title:** P0 · 7.7.3 Native build configuration and platform defaults
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 3
+- **Parent gate:** [KB-003](#kb-003)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §7.7.3 — 7.7.3 Native build configuration and platform defaults](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L2196-L2251). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L2198 — A project selects its native CMake root, library products, platform slices and shared build coordinates. Distinguish SDK-free declarative resolution from build-time tool discovery: config inspection displays…
+- [ ] L2200–2209 — Implement/verify every table row: build.root / build.artifacts; build.configuration; build.dependency_tool; build.cmake.source_dir; build.cmake.presets; build.cmake.toolchain_file; build.conan.build_profile / host_profile; build.conan.lockfile
+- [ ] L2210–2217 — Implement/verify every table row: build.conan.build_missing; platforms.android.abis / platforms.android-xr.abis; platforms.android.api_level / platforms.android-xr.api_level; platforms.android.compile_sdk / platforms.android-xr.compile_sdk; platforms.<apple>.deployment_target; platforms.<apple mobile>.device_architectures / simulator_architecture…; platforms.<desktop or mac-catalyst>.architectures; platforms.web.architectures / platforms.nodejs.architectures
+- [ ] L2219 — Resolve built-in defaults, project build settings, library build settings, library platform build overrides, and command-local overrides in that order. Paths are relative to their declaring YAML; lists replace,…
+- [ ] L2221 — Example without any user-created presets, profiles or build scripts:
+- [ ] L2223–2248 — Verify the yaml example/fixture against the contract: build:
+- [ ] L2250 — The same project switches to Conan through build.dependency_tool or --dependency-tool conan. Its conanfile defines real dependency requirements, not a YAML dependency list. Generated Gradle settings, Conan host…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-179
+
+- **Title:** P0 · 7.8.1 Propagation to toolchains
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 3
+- **Parent gate:** [KB-003](#kb-003)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §7.8.1 — 7.8.1 Propagation to toolchains](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L2288-L2315). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L2290–2299 — Implement/verify every table row: C / C++ / CMake; Windows native; Android AAR; JVM JAR; Apple framework; SwiftPM; Python generated bindings; Dart / Flutter
+- [ ] L2300–2302 — Implement/verify every table row: C#; JS / TS; WASM
+- [ ] L2304 — AAR libraries do not have an application versionCode requirement. Only an application artifact with a supported versionCode field may map the library build number to it. Do not pretend JARs, archives, static…
+- [ ] L2306 — For CMake, pass explicit cache inputs from Python:
+- [ ] L2308–2310 — Verify the bash example/fixture against the contract: cmake -S . -B build/example -DPOLYGLUE_LIBRARY_VERSION=1.2.3 -DPOLYGLUE_LIBRARY_BUILD_NUMBER=42
+- [ ] L2312 — The product integration uses these values for its project VERSION, configure_file version metadata and native target version properties as appropriate. Do not overwrite the parent project's version or set…
+- [ ] L2314 — For Apple libraries, verify the framework Info.plist values after building each device/simulator slice and before assembling the XCFramework. Use the same library build identity across all constituent…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-180
+
+- **Title:** P0 · 7.8.2 Acceptance
+- **Status:** todo
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 3
+- **Parent gate:** [KB-003](#kb-003)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §7.8.2 — 7.8.2 Acceptance](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L2316-L2324). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L2318 — A single resolved library identity propagates matching version/build metadata to every applicable output and manifest.
+- [ ] L2319 — Changing only the build number invalidates relevant generated metadata and builds without changing logical type IDs or ABI fingerprints.
+- [ ] L2320 — Two builds with the same library version but different build numbers have separate output directories and can coexist.
+- [ ] L2321 — Distinct library versions or concurrent library builds do not overwrite common module source files.
+- [ ] L2322 — Invalid or unrepresentable version/build values fail before compilation. No silently modified version.
+- [ ] L2323 — Build and deploy reject a manifest whose version, build number, files or selected library identity differ from the requested configuration.
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-301
+
+- **Title:** P1 · 20.4.2 Complete project-owned CMake starter
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.4.2 — 20.4.2 Complete project-owned CMake starter](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6517-L6522). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6519 — Ship an editable starter at [extras/templates/native/CMakeLists.txt](extras/templates/native/CMakeLists.txt). It illustrates how to consume the selected system, CPM or Conan tool from the orchestration plan or…
+- [ ] L6521 — For mixed Objective-C/Swift frameworks enable the needed languages in CMake and declare the actual framework target, public umbrella header, module map, Swift module and required metadata; CMake/Xcode own build…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-302
+
+- **Title:** P1 · 20.4.3 Dependency preparation without duplicate configuration
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 3
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.4.3 — 20.4.3 Dependency preparation without duplicate configuration](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6523-L6536). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6525 — The selected dependency tool is resolved before configuring CMake and passed once as POLYGLUE_DEPENDENCY_TOOL. CPM and system use the same normal native platform toolchain; CPM loading and package declarations…
+- [ ] L6527 — Conan uses one native CLI adapter for all platforms. It discovers the conventional conanfile.py or conanfile.txt in the selected CMake root (exactly one), prepares a build-machine profile from an explicit…
+- [ ] L6529 — Per slice, run the following argument structure, substituting actual paths and selected settings:
+- [ ] L6531–6533 — Verify the bash example/fixture against the contract: conan install /project/implementation -pr:b /stage/profiles/build -pr:h /stage/profiles/android -s:h…
+- [ ] L6535 — Add --lockfile only when selected; release packaging requires a reviewed existing compatible lock. Do not use --update or automatically regenerate lockfiles. An explicitly selected custom recipe/layout must…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-303
+
+- **Title:** P1 · 20.4.5 Calling CMake
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.4.5 — 20.4.5 Calling CMake](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6541-L6554). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6543 — The common runner supplies the selected CMake root, owned binary directory, install prefix and generated integration, library identity/name/version/build, public target/bridge selection, selected platform, SDK…
+- [ ] L6545 — Common argument shape:
+- [ ] L6547–6551 — Verify the bash example/fixture against the contract: cmake -S /project/implementation -B /stage/cmake -DCMAKE_BUILD_TYPE=Release…
+- [ ] L6553 — Versioned builds also pass POLYGLUE_LIBRARY_VERSION and POLYGLUE_LIBRARY_BUILD_NUMBER. POLYGLUE_TARGETS is the resolved selected generated target list (CMake list), not a manually duplicated target definition.…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-304
+
+- **Title:** P1 · 20.4.6 Platform catalog and command contracts
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 4
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.4.6 — 20.4.6 Platform catalog and command contracts](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6555-L6587). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6557 — Keep one small catalog under src/polyglue/build/platforms/ (android.py, apple.py, linux.py, windows.py, wasm.py), one normalized immutable slice record and one native invocation path. A slice record contains…
+- [ ] L6559 — Proposed baseline catalog (default choices, not a claim of currently tested support; revise only against verified toolchain capability):
+- [ ] L6561–6570 — Implement/verify every table row: Android / device; Android XR / device; iOS/iPadOS / device; iOS/iPadOS / simulator; macOS / host; tvOS / device, simulator; watchOS / device, simulator; visionOS / device, simulator
+- [ ] L6571–6574 — Implement/verify every table row: Mac Catalyst / catalyst; Linux / host; Windows / host; Web / wasm, Node.js / wasm
+- [ ] L6576 — Use the listed mobile Apple slices by default; macOS XCFramework defaults to both listed architectures, native macOS builds default to host architecture. A request for unsupported explicit slice fails; do not…
+- [ ] L6578 — **Android / Android XR:** discover NDK from explicit project toolchain or ANDROID_NDK_ROOT/installed selected Android SDK, check source.properties and compiler, JDK and Gradle wrapper when packaging. Standard…
+- [ ] L6580 — **Apple:** use Xcode on macOS, xcrun --sdk <sdk> --show-sdk-path and xcodebuild SDK/destination discovery. Standard system/CPM configure uses -G Xcode, -DCMAKE_SYSTEM_NAME=iOS/tvOS/watchOS/visionOS where…
+- [ ] L6582 — **Desktop C/C++ and JVM:** resolve host OS and architecture, toolchain and actual compiler; standard native builds use the native CMake generator (Ninja if available or explicitly selected native generator).…
+- [ ] L6584 — **WebAssembly:** resolve EMSDK and its official Emscripten.cmake under upstream/emscripten/cmake/Modules/Platform (or emcmake), or the Conan-composed toolchain with os=Emscripten and arch=wasm. CMake owns…
+- [ ] L6586 — **Managed ecosystems:** CPython, Dart/Flutter, .NET and JS/TS use the package recipes in 20.6.5. Compile native code once per compatible slice, either directly through CMake or through an ecosystem backend…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-305
+
+- **Title:** P1 · 20.5 Python build orchestration and artifact pipeline
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 3
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.5 — 20.5 Python build orchestration and artifact pipeline](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6632-L6701). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6634 — The CLI coordinates native tools; it does not reimplement them. Use standard subprocess APIs with argument lists, explicit cwd and environment, checked exit codes and bounded timeouts. No shell-string…
+- [ ] L6636 — Proposed package organization:
+- [ ] L6638–6670 — Verify the text example/fixture against the contract: src/polyglue/
+- [ ] L6672 — This structure is conceptual. Consolidate small functions rather than creating excessive files. Build plans are immutable data describing commands, input fingerprints, dependencies and expected outputs. The…
+- [ ] L6674 — Use the same resolved library version/build throughout. Cloud deployment is explicit and optional.
+- [ ] L6676–6696 — Validate the diagram against the actual contract
+- [ ] L6698 — Each command must stop on its own failure. Packaging writes a structurally valid artifact without implicitly running the separate test or deploy command. A failed test does not turn an existing artifact into an…
+- [ ] L6700 — The same generator CLI and generation path are used locally, by Makefile and in GitHub Actions. Baseline P0 tests use real generated integration and may run native tool commands directly; P1/P2 CLI tests…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-306
+
+- **Title:** P1 · 20.5.1 Build directories and incremental behavior
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.5.1 — 20.5.1 Build directories and incremental behavior](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6702-L6705). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6704 — Use build/polyglue/<library>/<version>/build-<number>/<platform>/<variant>/<arch>/<configuration>/<plan-id>/ for native build and staging; use local instead of release coordinates for unversioned builds. The…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-307
+
+- **Title:** P1 · 20.5.2 Optional project-local delivery actions
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.5.2 — 20.5.2 Optional project-local delivery actions](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6706-L6711). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6708 — Normal projects need no Python hook. For exceptional packaging or delivery requirements, preserve the optional trusted project-local build.py, package.py or deploy.py under implementation/; a matching…
+- [ ] L6710 — Pass only non-secret resolved project/library/module/target/slice metadata, generated/staging paths, selected CMake root/preset, version/build, action and expected artifact identity. Transfer structured…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-308
+
+- **Title:** P1 · 20.6 Binary and package outputs by target
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6 — 20.6 Binary and package outputs by target](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6712-L6735). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6714 — All formats below are intended P1 delivery conveniences. P0 real generated-code compilation/execution does not wait for packaging automation. A binary artifact is not considered supported until a separate…
+- [ ] L6716–6725 — Implement/verify every table row: C; C++; Java desktop; Kotlin desktop; Java/Kotlin Android; Objective-C; Swift; Python generator
+- [ ] L6726–6732 — Implement/verify every table row: Python bindings; Dart; Flutter; C#; JavaScript; TypeScript; WebAssembly
+- [ ] L6734 — Examples are real applications but are not substitutes for reusable library artifacts. Platform application artifacts (APK, desktop executable, simulator .app, web bundle) are built and exercised separately.…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-309
+
+- **Title:** P1 · 20.6.1 Android AAR and desktop JVM JAR
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 3
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.1 — 20.6.1 Android AAR and desktop JVM JAR](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6736-L6756). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6738 — AAR packaging must support Java-only, Kotlin-only and intentional shared Java/Kotlin output.
+- [ ] L6740–6749 — Verify the text example/fixture against the contract: app_bridge.aar
+- [ ] L6751 — Illustrative ABI list. The artifact must match the explicitly configured requested ABIs. Build one CMake slice per ABI with the official NDK, selected API floor and consistent C++ runtime/linkage. Stage only…
+- [ ] L6753 — Inspect AAR ZIP contents, class signatures, ABI directories, ELF machine type, dynamic dependencies, exported JNI entry points and applicable Android page-size/alignment requirements using SDK/NDK tools. Verify…
+- [ ] L6755 — For desktop JAR, use a documented native-loader strategy and platform/architecture-specific native resources or explicit native companion artifacts. Validate library paths, classpath and Maven dependencies.…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-310
+
+- **Title:** P1 · 20.6.2 Apple XCFramework and SwiftPM
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 3
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.2 — 20.6.2 Apple XCFramework and SwiftPM](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6757-L6790). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6759 — Build Apple platforms through explicit SDK and architecture slices. Keep device, simulator and Mac Catalyst distinct even when all use arm64. Merge architectures only inside the same SDK/platform variant and…
+- [ ] L6761–6768 — Implement/verify every table row: iOS/iPadOS; macOS; tvOS; watchOS; visionOS; Mac Catalyst
+- [ ] L6770 — Use Xcode/Apple SDK tools to build frameworks or static libraries with headers. For Swift public binary distribution, use library evolution/module stability where applicable, verify .swiftinterface and module…
+- [ ] L6772–6785 — Verify the text example/fixture against the contract: AppBridge.xcframework/
+- [ ] L6787 — Apple tools produce XCFramework slice identifiers; keep them distinct from PolyGlue's canonical plan IDs. Preserve the public identities of generated Swift and Objective-C modules. An XCFramework contains…
+- [ ] L6789 — SwiftPM binary packaging defaults to a local Package.swift with binaryTarget(name:path:) and the required XCFrameworks. For an explicit remote distribution, use binaryTarget(name:url:checksum:) and the verified…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-311
+
+- **Title:** P1 · 20.6.3 Desktop libraries and native packages
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.3 — 20.6.3 Desktop libraries and native packages](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6791-L6794). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6793 — Stage CMake install output: include/, lib/, bin/ where applicable, CMake package config/targets, runtime dependency metadata and license notices. Build .a/.so, .a/.dylib or .lib/.dll with correct platform…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-312
+
+- **Title:** P1 · 20.6.4 Python, Dart, Flutter, C# and web packages
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 3
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.4 — 20.6.4 Python, Dart, Flutter, C# and web packages](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6795-L6802). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6797 — Python: generator wheel remains pure Python and includes resource files. Compiled bindings wheel has correct platform/interpreter tags, native dependencies and loader paths. Test import in clean venv outside…
+- [ ] L6798 — Dart: produce source package and native library asset configuration for supported native targets. Verify loading from an independent pub consumer. Web package uses conditional imports and JS/WASM adapter. No…
+- [ ] L6799 — Flutter: generate platform plugin integration and stage AAR/JNI or XCFramework/native source integration where appropriate. Keep one runtime instance per intended shared context. Desktop plugins use CMake/SDK…
+- [ ] L6800 — C#: dotnet pack emits .nupkg with managed assemblies and native assets under runtimes/<rid>/native plus appropriate dependency metadata. Validate RID and ABI resolution, package dependencies, managed…
+- [ ] L6801 — JS/TS/WASM: package exports and types resolve from a clean consumer. Include .wasm and required JS/worker assets, correct loader URL handling and relative asset paths. Verify npm pack contents, browser and Node…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-313
+
+- **Title:** P1 · 20.6.5 Per-platform build recipes and consumer integration
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.5 — 20.6.5 Per-platform build recipes and consumer integration](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6803-L6822). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6805 — The following recipes use the same YAML library/slice selection, generated bindings, project-owned CMake root and optional preset from sections 7.7.3 and 20.4. Native compilation is delegated to CMake, with…
+- [ ] L6807–6816 — Implement/verify every table row: C/C++ desktop and supported mobile; Java/Kotlin desktop JVM; Java/Kotlin Android and XR; Objective-C/Swift Apple platforms; Python desktop CPython; Python bindings source distribution; Dart native; Flutter Android, Apple, desktop, Web
+- [ ] L6817–6819 — Implement/verify every table row: C#/.NET; JavaScript/TypeScript browser/Node; WASM Web/Node
+- [ ] L6821 — This is the canonical format inventory for artifact.formats and --format; no per-language aliases. For sdist, package complete generated and authorized handwritten source/build inputs, without native…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-314
+
+- **Title:** P1 · 20.6.5 · C and C++: native desktop and mobile libraries
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.5 — C and C++: native desktop and mobile libraries](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6823-L6830). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6825 — Generate C headers and typed ABI adapter, C++ API, shared support and build integration. Select the CMake root and resolved platform slice from YAML/catalog; CMake owns linkage and compilation, with optional…
+- [ ] L6827–6829 — Verify the bash example/fixture against the contract: polyglue package --library desktop --platform linux --format cmake
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-315
+
+- **Title:** P1 · 20.6.5 · Java and Kotlin: desktop JVM
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.5 — Java and Kotlin: desktop JVM](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6831-L6838). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6833 — Generate Java and/or Kotlin native public callable APIs and one shared JNI adapter, preserving the paired package/model ownership of section 10.6. Compile the native JNI shared library through CMake per…
+- [ ] L6835–6837 — Verify the bash example/fixture against the contract: polyglue package --library jvm --platform linux --format jar
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-316
+
+- **Title:** P1 · 20.6.5 · Android and Android XR: AAR
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 3
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.5 — Android and Android XR: AAR](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6839-L6855). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6841 — Select SDK/JDK/NDK and AGP/Gradle versions compatible with the resolved API floor, project-owned Gradle settings and requested ABIs. Generate actual Java/Kotlin classes, JNI adapter and native CMake…
+- [ ] L6843–6846 — Verify the bash example/fixture against the contract: cmake -S /project/native/android -B /stage/arm64-v8a/cmake -DCMAKE_TOOLCHAIN_FILE=/sdk/ndk/build/cma…
+- [ ] L6848 — A Conan-prepared native build uses its single composed toolchain, not a second independent NDK toolchain. Verify dependency API floors, actual architecture and consistent C++ runtime. Generate Gradle library…
+- [ ] L6850–6852 — Verify the bash example/fixture against the contract: polyglue package --library mobile --platform android --format aar
+- [ ] L6854 — References: [NDK CMake](https://developer.android.com/ndk/guides/cmake), [Android library packaging](https://developer.android.com/studio/projects/android-library), [native dependencies /…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-317
+
+- **Title:** P1 · 20.6.5 · Apple: Objective-C and Swift XCFramework / SwiftPM
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 3
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.5 — Apple: Objective-C and Swift XCFramework / SwiftPM](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6856-L6884). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6858 — Generate native Swift and Objective-C API under the actual planned public module, native C/C++ support, headers/module map and required framework integration. Select each SDK variant and architecture…
+- [ ] L6860–6868 — Implement/verify every table row: iOS/iPadOS device; iOS/iPadOS simulator; macOS; tvOS; watchOS; visionOS; Mac Catalyst
+- [ ] L6870 — iPadOS shares the iOS SDK/variant; do not duplicate the slice. Verify installed Xcode SDK names, actual target triples, SDK availability, deployment floor, architecture support and native dependency linkage.…
+- [ ] L6872–6874 — Verify the bash example/fixture against the contract: xcodebuild -create-xcframework -framework /stage/ios-device/Example.framework -framework…
+- [ ] L6876 — The actual configured slices and optional matching debug symbols replace the example paths; use -library and -headers for a static-library slice, not -framework. Validate Info.plist, Mach-O platform,…
+- [ ] L6878–6881 — Verify the bash example/fixture against the contract: polyglue package --library apple --format xcframework
+- [ ] L6883 — The Apple library selects its declared compatible platform set; --platform can restrict an unambiguous requested slice set according to the plan. A SwiftPM package reuses the verified local XCFramework stage or…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-318
+
+- **Title:** P1 · 20.6.5 · Python: native bindings wheel
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.5 — Python: native bindings wheel](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6885-L6894). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6887 — Keep the pure Python generator wheel separate from generated consumer/provider bindings. Generate Python API, CPython native adapter, CMake integration and package pyproject.toml. Choose one verified PEP 517…
+- [ ] L6889–6891 — Verify the bash example/fixture against the contract: polyglue package --library python-api --platform linux --format wheel
+- [ ] L6893 — References: [Python binary extensions](https://packaging.python.org/en/latest/guides/packaging-binary-extensions/), [wheel tags](https://packaging.python.org/en/latest/specifications/platform-compatibility-tags…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-319
+
+- **Title:** P1 · 20.6.5 · Dart and Flutter: packages and plugins
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 3
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.5 — Dart and Flutter: packages and plugins](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6895-L6916). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6897 — Generate one public Dart model and callable API, native FFI and Web conditional adapters. Standalone Dart requires no Flutter SDK. Native CMake compiles the shared library with the required typed exported C…
+- [ ] L6899–6906 — Implement/verify every table row: Android; iOS/iPadOS; macOS; Linux; Windows; Web
+- [ ] L6908 — Use the current verified Flutter SDK plugin integration (native assets, SwiftPM or CocoaPods as appropriate) without duplicate native library owners. Flutter visionOS and other targets require actual upstream…
+- [ ] L6910–6913 — Verify the bash example/fixture against the contract: polyglue package --library dart-api --platform linux --format dart
+- [ ] L6915 — Reference: [Flutter package/plugin integration](https://docs.flutter.dev/packages-and-plugins/developing-packages).
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-320
+
+- **Title:** P1 · 20.6.5 · C#/.NET: NuGet
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.5 — C#/.NET: NuGet](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6917-L6926). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6919 — Generate managed types and API, native interop declarations, CMake integration and .csproj. Compile the actual native dependencies for each requested OS/architecture, derive validated .NET runtime identifiers…
+- [ ] L6921–6923 — Verify the bash example/fixture against the contract: polyglue package --library dotnet-api --platform linux --format nuget
+- [ ] L6925 — References: [NuGet native files](https://learn.microsoft.com/nuget/create-packages/native-files-in-net-packages), [.NET RID catalog](https://learn.microsoft.com/dotnet/core/rid-catalog).
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-321
+
+- **Title:** P1 · 20.6.5 · JavaScript, TypeScript and WebAssembly
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.5 — JavaScript, TypeScript and WebAssembly](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6927-L6937). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6929 — Generate one ESM implementation, TypeScript declarations and typed WASM bridge, with common C/C++ core compiled by Emscripten. System/CPM uses emcmake cmake -S ... -B ... or one explicit official Emscripten…
+- [ ] L6931–6934 — Verify the bash example/fixture against the contract: polyglue package --library web-api --platform web --format npm
+- [ ] L6936 — References: [Emscripten CMake](https://emscripten.org/docs/compiling/Building-Projects.html), [npm pack](https://docs.npmjs.com/cli/commands/npm-pack/).
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-322
+
+- **Title:** P1 · 20.6.5 · Multi-host artifact assembly
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.6.5 — Multi-host artifact assembly](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6938-L6941). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6940 — One host can package the selected platform without installing all other SDKs. A genuinely multi-platform JAR, NuGet or Flutter artifact may assemble validated stages from separate build hosts through the…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-323
+
+- **Title:** P1 · 20.7 Artifact provenance and release validation
+- **Status:** todo
+- **Type:** build
+- **Priority:** high
+- **Complexity:** 2
+- **Parent gate:** [KB-006](#kb-006)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.7 — 20.7 Artifact provenance and release validation](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6948-L6955). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6950 — Emit the final artifact manifest only after inspecting architecture, ABI, files and metadata of the complete package. Stage and final manifests record structural validity, not test approval. The test command…
+- [ ] L6952 — Distinguish integrity (hash matches bytes), compatibility (descriptors and actual ABI match), provenance (recorded build inputs and producer), authenticity (trusted origin) and conformance (actual required test…
+- [ ] L6954 — Record input identity and output checksums separately. Store completed test reports outside the immutable package payload directory. Test and deploy hold a compatible read lock or consume a verified immutable…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-325
+
+- **Title:** P2 · 20.10 Library deployment to S3-compatible object storage
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 2
+- **Parent gate:** [KB-007](#kb-007)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.10 — 20.10 Library deployment to S3-compatible object storage](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6970-L6975). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6972 — Support one optional S3-compatible deployment implementation for AWS S3, Cloudflare R2 and compatible services, using the already validated artifact plan and hashes. Users may deploy the same output through…
+- [ ] L6974 — Use the latest stable verified boto3/botocore versions through a Python optional dependency extra named deploy. Keep the compiler, native runtime, generation and ordinary packaging independent of the deployment…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-326
+
+- **Title:** P2 · 20.10.1 Destination configuration
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 2
+- **Parent gate:** [KB-007](#kb-007)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.10.1 — 20.10.1 Destination configuration](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L6976-L7004). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L6978 — Use named destinations at project level. Each destination has the same S3 protocol configuration. Deploy selects a named destination explicitly. Identical artifact bytes may be uploaded to another bucket…
+- [ ] L6980–7001 — Verify the yaml example/fixture against the contract: deploy:
+- [ ] L7003 — The destination names/account values are illustrative; do not commit real account or credential values. An omitted endpoint uses the official AWS SDK endpoint resolution. Custom endpoints are explicit HTTPS S3…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-327
+
+- **Title:** P2 · 20.10.2 CLI and versioned object keys
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 3
+- **Parent gate:** [KB-007](#kb-007)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.10.2 — 20.10.2 CLI and versioned object keys](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7005-L7038). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L7007–7013 — Verify the bash example/fixture against the contract: uv sync --locked --extra deploy
+- [ ] L7015 — These are planned commands, not working commands yet. The deploy command uses exactly one selected artifact manifest. Library, format, platform/slice set, configuration and local plan identity must resolve…
+- [ ] L7017 — Use stable public coordinates beneath the configured prefix: library/version/build-<number>/format/platform-set/slice-set/configuration/instrumentation-id/payload-relative-path. Instrumentation ID is the…
+- [ ] L7019–7033 — Verify the text example/fixture against the contract: s3://company-libraries/libraries/
+- [ ] L7035 — A library with multiple frameworks may emit multiple archives within the same selected artifact set. Use actual validated platform and slice identity, not the placeholder above. Preserve archive filenames…
+- [ ] L7037 — For SwiftPM, libraries.<id>.artifact.swiftpm.mode is local (default) or remote. Remote mode requires xcframework_manifest (config-relative path to an existing verified artifact manifest), destination (ID from…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-328
+
+- **Title:** P2 · 20.10.3 Upload, integrity and interruption
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 5
+- **Parent gate:** [KB-007](#kb-007)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.10.3 — 20.10.3 Upload, integrity and interruption](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7039-L7059). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L7041 — Validate the manifest schema, selected identity, listed relative paths, byte lengths and SHA-256 values of all files before any network write. Reject symlink escapes and undeclared files. Reject duplicate…
+- [ ] L7042 — Before any write, inspect an existing deployment-manifest.json. If present, validate the expected completion identity and all referenced object bytes: identical intact sets succeed without writes; missing,…
+- [ ] L7043 — Upload only the manifest allowlist and accompanying checksum/manifest files. Record the library version, build number and checksum in object metadata where appropriate. Set content types correctly. Do not treat…
+- [ ] L7044 — Use conditional creation with If-None-Match: * on PutObject or CompleteMultipartUpload. Check required operations against the current provider API. A preliminary HEAD followed by unconditional PUT is not an…
+- [ ] L7045 — Use single PUT for appropriate file sizes and multipart for files that require it. Reuse the official SDK's protocol functionality. If its high-level transfer helper cannot pass the required condition, use the…
+- [ ] L7046 — Verify remote bytes through a provider-verified full-object SHA-256 checksum or a streaming read and hash. Multipart composite checksums are not full-object SHA-256. A checksum advertised only in user metadata…
+- [ ] L7047 — Publish deployment-manifest.json last using the same conditional write. It records the artifact manifest hash, library version/build, selected artifact identity and the verified object keys and hashes. Its…
+- [ ] L7048 — If interrupted, leave committed immutable objects intact. An explicit re-run with the exact same artifact can verify and reuse already committed identical bytes, then upload missing objects and finish the…
+- [ ] L7049 — Report actual completed keys, errors and the final deployment manifest path. Return nonzero when upload or verification fails, even if some objects were committed. Do not mark unverified content complete.
+- [ ] L7051 — The initial protocol surface is deliberately small: object creation, read/head verification and multipart creation, part upload, conditional completion and abort when required. Document least-privilege…
+- [ ] L7053 — Official implementation references:
+- [ ] L7055 — https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html
+- [ ] L7056 — https://developers.cloudflare.com/r2/api/s3/conditional-operations/
+- [ ] L7057 — https://developers.cloudflare.com/r2/api/s3/api/
+- [ ] L7058 — https://docs.aws.amazon.com/boto3/latest/reference/services/s3.html
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-329
+
+- **Title:** P2 · 20.10.4 Deployment tests and documentation
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 2
+- **Parent gate:** [KB-007](#kb-007)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.10.4 — 20.10.4 Deployment tests and documentation](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7060-L7065). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L7062 — Keep ordinary deployment tests network-free and cloud-credential-free. Ordinary CI may still fetch its declared toolchain and dependency downloads under the existing cache policy. Test version/build propagation…
+- [ ] L7064 — Provide docs/deployment.md with AWS S3, R2 and generic S3-compatible configuration, optional extra installation, credential setup without exposing secrets, versioned bucket layout, dry-run, actual explicit…
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None
+
+### KB-330
+
+- **Title:** P2 · 20.11 · Immutable library deployment
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 2
+- **Parent gate:** [KB-007](#kb-007)
+- **Archived:** 2026-11-29
+- **Closed as:** canceled
+- **Decision notes:** The owner assigned native builds, packaging and distribution to the consumer. Source and support integration is tracked in [KB-006](#kb-006).
+
+#### Description
+
+[PROJECT.md §20.11 — Immutable library deployment](https://github.com/polyglue/polyglue/blob/e8e9709d51beb00efe39b263eb38cc4699076509/PROJECT.md#L7068-L7088). Deliver the complete applicable contract in this source range, not just the abbreviated criterion labels.
+
+#### Acceptance criteria
+
+- [ ] L7070 — The selected artifact is uploaded without rebuilding it or changing its version.
+- [ ] L7072–7087 — Validate the diagram against the actual contract
+- [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
+
+#### Attachments
+
+- None

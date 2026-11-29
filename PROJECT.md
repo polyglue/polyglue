@@ -41,9 +41,8 @@ Start with chapters 1 through 5 if this is your first time using a cross-languag
   - [Module versions and dependency identity](#621-module-versions-and-dependency-identity)
 - [7. Module-first configuration](#7-module-first-configuration)
   - [Operational defaults and diagnostics](#763-operational-defaults-and-diagnostics)
-  - [Library and build configuration](#77-library-and-build-configuration)
-  - [Native build configuration and platform defaults](#773-native-build-configuration-and-platform-defaults)
-  - [Library version and build number](#78-library-version-and-build-number)
+  - [Library source configuration](#77-library-source-configuration)
+  - [Generator, module and ABI identity](#78-generator-module-and-abi-identity)
   - [Single configuration and runtime options inventory](#710-single-configuration-and-runtime-options-inventory)
 - [8. Naming and file formatting](#8-naming-and-file-formatting)
   - [Complete public naming defaults](#85-complete-public-naming-defaults)
@@ -140,16 +139,8 @@ Start with chapters 1 through 5 if this is your first time using a cross-languag
   - [CI trust boundaries](#1961-ci-trust-boundaries)
 - [20. Repository documentation and branding](#20-repository-documentation-and-branding)
   - [README and logo](#202-readme-and-logo)
-  - [Native build system and CMake organization](#204-native-build-system-and-cmake-organization)
-  - [Conventional project and module integration](#2044-conventional-project-and-module-integration)
-  - [Calling CMake](#2045-calling-cmake)
-  - [Platform catalog and command contracts](#2046-platform-catalog-and-command-contracts)
-  - [Python build orchestration and artifact pipeline](#205-python-build-orchestration-and-artifact-pipeline)
-  - [Optional project-local delivery actions](#2052-optional-project-local-delivery-actions)
-  - [Binary and package outputs by target](#206-binary-and-package-outputs-by-target)
-  - [Per-platform build recipes and consumer integration](#2065-per-platform-build-recipes-and-consumer-integration)
-  - [Generated build and test projects](#2066-generated-build-and-test-projects)
-  - [Library deployment to S3-compatible object storage](#2010-library-deployment-to-s3-compatible-object-storage)
+  - [Generated source and support integration](#204-generated-source-and-support-integration)
+    - [Support library and per-module CMake source selection](#2047-support-library-and-per-module-cmake-source-selection)
 - [21. Implementation phases and reviews](#21-implementation-phases-and-reviews)
 - [22. Implementation and acceptance checklist](#22-implementation-and-acceptance-checklist)
   - [Repository and tooling](#221-repository-tooling-and-engineering-rules)
@@ -159,7 +150,7 @@ Start with chapters 1 through 5 if this is your first time using a cross-languag
   - [Built-in and external types](#225-built-in-types-and-extension-mechanism)
   - [Runtime and ownership](#226-native-abi-ownership-and-runtime)
   - [Language backends](#227-language-specific-backends-and-platform-support)
-  - [Build and artifacts](#228-cmake-python-build-tool-and-binary-artifacts)
+  - [Generated source and support integration](#228-generated-source-and-support-integration)
   - [Applications and conformance](#229-real-applications-and-conformance)
   - [CI and delivery](#2210-ci-performance-documentation-and-final-delivery)
 
@@ -207,7 +198,7 @@ Terms used throughout this document:
 | Library | The reusable public API and implementation delivered to a consumer |
 | Public module / namespace / package | The language-native name through which a consumer imports the library |
 | Package | An ecosystem-specific installable distribution of a library |
-| Artifact | An actual generated or built file, archive or package |
+| Artifact | A generated file or a consumer-built library or package |
 | Runtime | Native support code that connects compatible language attachments |
 | SDK | A broader development kit or a third-party platform toolchain, such as Android SDK or Apple SDK |
 
@@ -215,7 +206,7 @@ A record carries data, an enum names allowed choices, and an interface describes
 
 For a first project, start with a record and one interface method. Generate bindings for two languages, implement the method in one language and call it from the other. Once that works, add a second module, optional values, asynchronous methods and callbacks. Use shared buffers when the application needs to avoid copying large data. Use the registry when the application needs to find or replace an implementation at runtime. Build and package the library after the calls work. Deployment is optional. The later chapters explain each step in depth.
 
-**Product priority.** PolyGlue is first a source generator. P0: correct, deterministic, intelligent Python generation for all declared targets, 100% Python statement and branch coverage, and real compile/run conformance of generated bindings with the shared runtime. P1: conventional per-platform build and package convenience, including handwritten implementations, AAR and XCFramework assembly. P2: optional distribution/deploy convenience, including S3/R2. Real native builds and execution for P0 conformance do not depend on completion of the P1/P2 CLI. All remain required planned deliverables before full project release; P1/P2 must not delay the generator. Source generation requires the Python generator, but no native SDK, CMake, cloud access or execution of project-owned build code.
+**Product scope.** PolyGlue consists of a deterministic Python source generator and the companion `support/` library. The generator reads IDL and emits types, bindings, adapters and the integration files those bindings need. The support library provides shared runtime machinery and host-specific helpers for every declared target. Consumers use their own toolchains and release pipelines to compile, test, package and distribute their applications and libraries. Verify every declared binding feature by compiling and executing generated code with matching support.
 
 ### 1.1 Required outcomes
 
@@ -258,7 +249,7 @@ Implement only the new final contract. Remove replaced implementations, obsolete
 
 Follow the owner rules in AGENTS.md. Review actual impact, fix substantiated problems and do not perform unrelated speculative refactors. Preserve user data, unrelated work, security and release authorization.
 
-**Architecture budget.** Organize the implementation around five responsibilities: IDL/configuration; one canonical compiler and semantic IR; language-native backend planning/rendering; one shared interoperability core and host-family adapters; and a thin build/package/deploy orchestrator. A responsibility does not mandate a class, package or framework. Prefer plain typed data, small functions and composition over abstract factories, dynamic plugins or extra registries. Before adding a mechanism, identify its distinct semantics and why an existing one cannot implement it. Reuse safe machinery without merging different public contracts. Measure before introducing caches, pooling, reflection or specialized fast paths; no speculative alternate implementation. Do not introduce an application framework, network RPC, event bus, scheduler framework, package manager or separate runtime per language.
+**Architecture budget.** Keep the generator as one pipeline from IDL and configuration through semantic IR, target planning and rendering. Keep reusable ABI, ownership and invocation machinery in one support core with host-specific helpers. Use plain typed data and composition. Add abstractions only where a real integration requires them. Native toolchains and ecosystem projects own the build and delivery pipeline.
 
 ## 2. Supported languages and platforms
 
@@ -369,56 +360,29 @@ compiler.validate()
 compiler.generate()
 ```
 
-Use an installed CLI as the baseline. A bundled executable without a separately installed Python is optional only if a real deployment need justifies it after the wheel works. Do not publish packages before all required release gates and owner authorization.
+Use an installed CLI as the baseline. An installed Python distribution is the baseline for the generator. Do not publish packages before all required release gates and owner authorization.
 
 ### 3.3 Tooling
 
 Latest stable CPython (verify actual release and dependency compatibility before locking), uv, pyproject.toml, uv.lock, Lark, Jinja2, safe YAML loading, typed dataclasses, argparse, pytest, pytest-cov/coverage.py with branch measurement, Hypothesis and Ruff. Native support: C++20, C11 ABI, ordinary CMake and selected SDK/toolchains; no required third-party runtime dependency. Avoid duplicate configuration or CLI frameworks, mandatory formatters, generators requiring Scala/JVM and unnecessary build systems.
 
-### 3.4 Build, test and packaging commands
+### 3.4 Source generation commands
 
-One installed Python CLI is the entry point for generation and optional native build orchestration. The build/package/deploy conveniences actually produce the requested library formats from the standard layout, but are secondary to source generation. A repository-local invocation uses the same code as the installed CLI. Do not maintain a second independent task runner.
+The installed CLI and Python API use the same config resolver and source plan.
 
 | Command | Responsibility |
 | --- | --- |
-| polyglue doctor | Discover host, installed SDKs, compilers and tool versions. Show missing requirements for the selected target |
-| polyglue validate | Validate the selected source/prebuilt graph, semantic contracts, names and output plan; no rendering, SDK probe or writes |
-| polyglue list targets | List canonical target IDs and declared capability scope, not claims of installed SDKs or completed verification |
-| polyglue generate | Generate source files and configured integration metadata. No native SDK required |
-| polyglue build | Resolve the selected native product, generate inputs if needed, configure/build/install and emit verified stage manifests |
-| polyglue test | Run target-specific tests, conformance or installed-package tests against selected artifact bytes, optionally with sanitizer configuration |
-| polyglue package | Build or consume explicit verified native stages, assemble and inspect the distributable, and write the final artifact manifest |
-| polyglue deploy | Upload an explicitly selected, already packaged library to an S3-compatible bucket using its validated version and build number |
-| polyglue run | Run the selected example where the current host or device allows execution |
-| polyglue clean | Remove selected owned intermediate build outputs; --generated explicitly removes retired generated files in that scope, never unowned or modified files |
-| polyglue config defaults | Inspect the complete applicable built-in defaults and derivation rules |
-| polyglue config schema | Emit the machine-readable configuration schema |
-| polyglue config resolved | Inspect effective settings, paths, names, export closure and origins |
-| polyglue templates list | Show template IDs, target, source and render-model version |
-| polyglue templates export | Export selected built-in templates for local customization |
-| polyglue templates check | Validate a template override set against its declared target and context contract |
+| `polyglue generate` | Generate types, bindings, adapters and source integration for the selected targets |
+| `polyglue validate` | Validate the selected graph, semantic contracts and output plan without writing files |
+| `polyglue list targets` | List canonical target IDs and declared capabilities |
+| `polyglue config defaults` | Inspect built-in defaults and derivation rules |
+| `polyglue config schema` | Emit the machine-readable configuration schema |
+| `polyglue config resolved` | Inspect effective settings, paths, names, export closure and origins |
+| `polyglue templates list` | List template IDs, targets, sources and render-model versions |
+| `polyglue templates export` | Export selected built-in templates for local customization |
+| `polyglue templates check` | Validate a template override set against its target and render model |
 
-Illustrative CLI (commands to implement and test, not available yet):
-
-```bash
-uv run --locked polyglue doctor --target kotlin --platform android
-uv run --locked polyglue generate --module repository --target kotlin
-uv run --locked polyglue build --library mobile --platform android --format aar --configuration release
-uv run --locked polyglue package --library mobile --format aar
-uv run --locked polyglue test --library mobile --format aar
-uv run --locked polyglue package --library apple --format xcframework
-uv run --locked polyglue package --library apple --format swiftpm
-uv run --locked polyglue package --library desktop --platform linux --format cmake
-uv run --locked polyglue test --target cpp --preset linux-asan
-uv run --locked polyglue test --target cpp --preset linux-tsan
-uv run --locked polyglue run --target flutter --platform android
-```
-
-Use the selection rules in section 3.1 for generation/validation. Build/package require --library; packaged-artifact test/deploy require either explicit library selectors or --artifact-manifest (20.10.2). Source test/run and doctor accept their documented module/target selections. Deploy consumes a previously validated artifact manifest and never implicitly builds, bumps a version, publishes to a package registry or uploads as a side effect of generate/build/package/test. Resolve missing or ambiguous library/format/SDK combinations before modifying outputs. Build/test/package may require native SDKs. Generate/validate must remain offline Python-only. Use verified incremental reuse by default with input fingerprint validation, support an explicit clean build, a dry-run build plan, bounded parallelism, nonzero exit on failure/signal, and a machine-readable result option. Never report success just because an external command returned zero: verify expected artifacts and test results.
-
-All CLI entry points use the same project/config resolver and immutable generation/build plan. generate and validate remain SDK-free. build calls generation when required; package ensures generation and a matching staged build, building missing/stale prerequisites through the same planner; test without a format runs the selected source/native tests, while test with a format requires the exact existing package and never rebuilds or mutates it; deploy consumes the verified existing package. No parallel implementations of dependency discovery, toolchain selection, version propagation, artifact hashing or command execution. The commands are thin entry points, not separate orchestration engines. Reuse native ecosystem tooling and explicit user source/build integration rather than reimplementing it.
-
-Module discovery and generated source planning use one resolver. The project-owned CMakeLists.txt and ecosystem files own handwritten implementation and native compilation. Optional project-local delivery actions are described in section 20.5.2. Existing projects can build generated sources directly without PolyGlue. Never execute local Python or CMake during generate, validate or configuration inspection.
+Generation and validation work offline with the installed Python package and explicit source or prebuilt inputs. The project includes the generated files and matching support in its native or ecosystem targets. The consumer owns handwritten sources, SDK and toolchain setup, dependency management, compiler and linker settings, application builds, tests and distribution. PolyGlue CI invokes those tools directly to verify its output.
 
 ### 3.5 Development version and release authorization
 
@@ -428,7 +392,7 @@ The current project version is **0.0.1**, an unreleased development version. Use
 - Advance to 0.0.2, 0.0.3 and subsequent versions only when explicitly authorized. Never increment the version automatically for commits, builds or successful CI.
 - An authorization to change the development version does not authorize a Git tag, GitHub Release, TestPyPI upload, PyPI upload or any other external publication.
 - Local builds and GitHub Actions test artifacts may use the current development version without creating a public release. Identify individual builds by commit SHA and artifact checksum.
-- Do not create tags, releases, registry uploads, library cloud deployments or publication automation capable of running automatically during normal development. An explicit consumer invocation of deploy authorizes only that selected library artifact and destination. For this repository, actual external deployment requires the owner's explicit authorization. No cloud upload or credential setup is authorized by implementing or documenting the feature.
+- Repository tags, releases and registry uploads require explicit owner authorization. Normal CI builds and retains verification artifacts for the generator and its support resources.
 - Production PyPI publication is prohibited until every mandatory acceptance gate passes on the exact candidate revision, the project is complete to the owner's satisfaction and the owner explicitly approves that specific version for PyPI. Never publish placeholder packages to reserve the name.
 
 ### 3.6 PyPI Trusted Publishing (future, disabled)
@@ -1561,43 +1525,7 @@ my-project/
 
 #### 6.1.1 Conventional implementation layout
 
-```text
-my-project/
-├── polyglue.yaml
-├── implementation/
-│   ├── CMakeLists.txt          # optional project-owned native entrypoint
-│   ├── project.cmake
-│   ├── build.py
-│   ├── package.py
-│   ├── deploy.py
-│   └── android/
-│       └── package.py
-└── modules/
-    └── repository/
-        ├── module.yaml
-        ├── idl/
-        │   └── user-repository.idl
-        └── implementation/
-            ├── module.cmake
-            ├── c/
-            ├── cpp/
-            ├── java/
-            ├── kotlin/
-            ├── objc/
-            ├── swift/
-            ├── python/
-            ├── dart/
-            ├── csharp/
-            ├── javascript/
-            └── platforms/
-                ├── android/
-                ├── ios/
-                └── linux/
-```
-
-All handwritten implementation files are optional; no empty scaffolding. A module may contain only IDL. Project CMakeLists.txt and managed ecosystem files explicitly choose handwritten sources and dependencies. The generator never discovers native implementation sources or rewrites user files. Only the selected IDL dependency closure contributes generated sources. Optional project/module CMake fragments are ordinary files included by the project itself. See sections 20.4 and 20.5.2.
-
-A module is the unit of logical compilation, dependency resolution and independent generation; it may be distributed independently or composed into a library. A project is a collection of modules, optional library definitions and shared defaults, not a mandatory monolithic input. A logical module name is not automatically a public language import name.
+A module may contain only `module.yaml` and its IDL source files. An application locates its generated outputs and version-matched support through the integration files for its selected targets. Keep handwritten consumer/provider implementations and toolchain settings in the existing application or library project. See section 20.4.
 
 ### 6.2 Independent dependencies
 
@@ -1704,7 +1632,7 @@ Library public entry-point identities and exposure rules are assembly settings, 
 
 Project, library and module defaults use the same defaults key, with shared settings and nested targets. Library defaults are configured at libraries.<id>.defaults. Apply shared settings before target-specific settings at each level. Normalize naming shorthand before merging, for example methods: camelCase means methods: {case: camelCase}. Merge mappings recursively. Scalar and list values replace inherited values unless explicitly documented otherwise. Missing values inherit. Null is only valid for nullable options. Unknown keys, conflicting options and invalid types fail validation. Relative paths resolve from the file that originally declares them, even after inheritance. Reject duplicate YAML mapping keys, unsafe YAML tags, cyclic aliases and unbounded alias expansion before merge. Source roots and authorized output roots are distinct. External output paths are allowed when explicitly configured, but traversal outside the configured output root and unintended symlink writes are forbidden.
 
-One schema and merge engine serves generation, annotations, template lookup and build planning. Normalize supported shorthand once, retain origin metadata for each resolved value (including list replacements and explicit empty values), derive missing public identities once and feed every command the same resolved model. Validate schema keys, declaration/annotation placement and allowed scopes across all loaded config layers, including currently unselected known targets; apply target-dependent representability/collision checks to the selected artifact closure. No target filter may mask malformed configuration or change the defaults used for a shared artifact. Runtime creation options are a typed resource policy, not a second configuration language. Keep internal naming and implementation switches out of YAML; reject obsolete options, no compatibility aliases.
+One schema and merge engine serves generation, annotations, template lookup and source integration. Normalize supported shorthand once, retain origin metadata for each resolved value (including list replacements and explicit empty values), derive missing public identities once and feed every command the same resolved model. Validate schema keys, declaration/annotation placement and allowed scopes across all loaded config layers, including currently unselected known targets; apply target-dependent representability/collision checks to the selected artifact closure. No target filter may mask malformed configuration or change the defaults used for a shared artifact. Runtime creation options are a typed resource policy, not a second configuration language. Keep internal naming and implementation switches out of YAML; reject obsolete options, no compatibility aliases.
 
 Minimal standalone configuration (all output, source discovery and naming defaults are derived):
 
@@ -1968,8 +1896,8 @@ None of these choices is imposed on domain or repository.
 | Formatting | Indentation, line endings, final newline, brace style where supported |
 | Annotations | Registered semantic metadata and target-specific public names/labels/selectors; derive backend attributes automatically |
 | Visibility | Exported/public/private/internal symbols |
-| Availability | Platforms, semantic availability and capability checks; shared SDK floors resolve from the platform catalog/YAML |
-| Build | Native project directory, optional preset/toolchain, dependency tool and shared platform coordinates; no source/flag/dependency declaration settings |
+| Availability | Supported platforms and public API availability metadata, validated against the target capability catalog |
+| Integration | Generated sources, public imports and headers, required support, and target-specific integration files |
 | Runtime | Shared runtime integration and supported version |
 | ABI | Version and binary contract checks |
 | Documentation | Comments and generated API docs |
@@ -1998,13 +1926,8 @@ Defaults output contains all applicable presentation and integration settings, i
 | --- | --- | --- |
 | IDL source discovery | idl/**/*.idl relative to module.yaml, sorted by normalized path | Source globs, files and excludes |
 | Module/target selection | Only requested standalone targets or explicit library target closure | Module IDs, library IDs, public targets |
-| Output root | generated/<module-id>/<target-id> relative to module manifest for standalone generation; isolated library output under configured build root when necessary | Output paths, public/private dirs, header/source dirs |
-| Generation mode | sources | package integration metadata when selected |
-| Build root / artifact root | build/polyglue and dist relative to project config | Config-relative paths |
-| Dependency tool and platform coordinates | CPM and catalog defaults | build.dependency_tool and library platform ABI/SDK floor overrides; Conan profile/toolchain customization optional |
-| Handwritten sources and native dependencies | Project CMakeLists.txt / ecosystem files | Edit the native build files, never duplicate in YAML |
-| Native CMake root | implementation/CMakeLists.txt when present, otherwise generated starter | build.cmake.source_dir and optional preset/toolchain |
-| Build configuration | release for library orchestration | Requested configuration; native options belong to CMake, optionally presets |
+| Output root | generated/<module-id>/<target-id> relative to the module manifest for standalone generation | Explicit output roots and public/private, header and source subdirectories |
+| Generation mode | sources | Target-specific source layout and integration metadata |
 | Library API exposure | unified, public selected modules plus required signature types | modular, export allowlist, aliases, entrypoint and public identities |
 | Public imports | Resolved automatically from defining manifests and selected library export graph | Include/import prefixes, module/package/namespace, supported import strategies |
 | Runtime linking | Explicit context selection per library integration; cooperating libraries may share a context; generated internal native adapter as needed | Static/shared linkage and explicit existing-context attachment |
@@ -2013,21 +1936,16 @@ Defaults output contains all applicable presentation and integration settings, i
 | Text | UTF-8, LF, final newline, no timestamp, deterministic ordering | Supported encoding/layout overrides only when valid; deterministic source is mandatory |
 | Source documentation | Propagate IDL docs, generated warning on, source path/version metadata off unless enabled | Header, license, copyright, doc layout, source metadata |
 | Optional formatting tools | Off; built-in templates readable | Explicit supported formatter and settings |
-| Package versions | No invented release version/build number | Required explicit version and build number for release artifact |
-| Deployment | Off; local artifact only | Explicit destination, artifact identity and authorized invocation |
-| Tests | 100% Python statement and branch coverage, full contract coverage, real selected target evidence | Selection of local test scope, sanitizer/configuration, bounded resources; no release bypass |
 
 Derived defaults are deterministic and schema-validated. Required business intent, target selection, public release coordinates, credentials, platform capability and safe executor choice are not guessed. Every applicable configurable property has a documented override path; options that cannot be implemented without changing the IDL contract or breaking security are not offered. A user may configure a safe policy, not disable required validation, reference checks, type precision, deterministic generation or platform restrictions. Preserve security defaults and explicit failure semantics from sections 12–15.
 
 #### 7.6.3 Operational defaults and diagnostics
 
-Keep presentation/build options, context creation options and declaration semantics distinct. Runtime defaults are passed through typed initialization or provider/subscription options; no second hidden global configuration. A generator must not mutate the policy of an explicitly supplied live context.
+Keep generation options, context creation options and declaration semantics distinct. Runtime defaults are passed through typed initialization or provider/subscription options. Generation never mutates the policy of an existing context.
 
 | Setting | Built-in default |
 | --- | --- |
-| Native linkage | project CMake target type; generated starter uses an appropriate type for the requested format |
-| Generation and build | incremental reuse of validated matching fingerprints; explicit clean supported |
-| Parallel jobs | auto, max(1, detected available logical CPU count), subject to configured resource limits |
+| Generation | Incremental reuse of matching validated fingerprints |
 | Logging | info; diagnostics on stderr; debug/quiet configurable |
 | Diagnostics | human-readable; JSON on request |
 | Visibility | IDL declarations public unless private; generated marshalling helpers internal |
@@ -2035,88 +1953,14 @@ Keep presentation/build options, context creation options and declaration semant
 | Registry | Reject; no implicit context creation |
 | Direct callback | scoped |
 | Stream | ordered bounded lossless demand (section 14.3.1) |
-| Deployment | disabled until explicitly selected |
 
-Define defaults.generation.incremental (true by default, same generation-default scopes as other generation settings), project diagnostics.format and diagnostics.log_level, and the build schema in 7.7.3. Use --jobs (positive integer), --clean (reset the selected intermediate native build directory/stage, not generated source, user files or packaged artifacts), --preset (explicit native configure preset for a single slice) and --dependency-tool (override build.dependency_tool) as invocation controls where applicable, passing jobs to the native tool; native instrumentation and compiler flags belong to CMake, optionally presets. --diagnostics and --log-level control diagnostics only. Config --format json is distinct from artifact --format. No duplicate native build configuration schema.
+Define `defaults.generation.incremental` (true) and project `diagnostics.format` and `diagnostics.log_level` in the source configuration schema. Use the output-ownership and regeneration checks in section 11.7.
 
 Diagnostics have stable symbolic codes, severity, message, source path, line/column/span where applicable, related locations, module/target/library context and actionable guidance. Examples: CONFIG_UNKNOWN_KEY, IDL_UNRESOLVED_SYMBOL, NAME_COLLISION, ABI_INCOMPATIBLE, OUTPUT_UNOWNED and TOOLCHAIN_MISSING. Sort diagnostics deterministically by location and code. JSON emits structured records rather than scraped terminal text; ordinary result output stays separate. Exit 0 for success, 2 for invalid input/configuration, 1 for operation/build/test failure and host-conventional interruption status. Keep one typed code registry. Redact secrets and sensitive arguments; generated files remain free of machine-specific paths. Local diagnostic paths are allowed. Never downgrade errors to hide a missing toolchain or target failure.
 
-### 7.7 Library and build configuration
+### 7.7 Library source configuration
 
-A module remains the unit of logical generation. A library is an explicit aggregation of already-defined modules for public API exposure, linking, packaging and distribution. The configuration root is libraries, and the CLI selector is --library. A build system may call a library a product (for example a SwiftPM library product), but that ecosystem term is not a separate PolyGlue config entity. Do not implement an obsolete products key or --product alias. The library's identity does not override IDL type identities. The default unified public API exposes the chosen modules through an ecosystem-native entry point with one intended runtime context. Modular exposure is opt-in. See section 10.5.
-
-A library without artifact settings can generate its source facade and selected bindings. Packaging a distributed library (binary or source) requires an explicit release version and build number. Library target selection is a list; per-target public identity and export customization belongs under api.targets. Keep this distinction rather than supporting competing YAML shapes for the same property.
-
-Module and target settings define generated API names, output paths and source/package generation mode. Library build/platform settings resolve at the orchestration boundary, not through the module naming/defaults merge. They do not declare handwritten sources, CMake dependencies, native linkage, compiler flags or Gradle options. The project owns those in its CMakeLists.txt and ordinary ecosystem build files. The following library examples select distributables, not compiler settings.
-
-
-Illustrative project-level libraries in polyglue.yaml (in addition to module paths and defaults from section 7.2). This unified-library example assumes source modules with derived package/namespace identities; it is an alternative to the explicit independent package/namespace layouts in sections 7.3–7.5. To use those exact independent module configurations, choose api.mode: modular or explicitly adapt their source package identities and export plans before using unified mode. Do not silently relocate prebuilt or explicitly scoped types:
-
-```yaml
-build:
-  root: build/polyglue
-  artifacts: dist
-  configuration: release
-
-libraries:
-  mobile:
-    modules: [domain, repository, network]
-    targets: [c, cpp, java, kotlin]
-    artifact:
-      formats: [aar]
-      name: app_bridge
-      version: "1.0.0"
-      build_number: 1
-    platforms:
-      android:
-        abis: [arm64-v8a, armeabi-v7a, x86_64]
-
-  apple:
-    modules: [domain, repository, network]
-    targets: [c, cpp, objc, swift]
-    api:
-      mode: unified
-      targets:
-        swift:
-          module: AppBridge
-        objc:
-          module: AppBridge
-          prefix: AB
-    artifact:
-      formats: [xcframework, swiftpm]
-      name: AppBridge
-      version: "1.0.0"
-      build_number: 1
-    platforms:
-      ios:
-        device_architectures: [arm64]
-        simulator_architectures: [arm64, x86_64]
-      macos:
-        architectures: [arm64, x86_64]
-      visionos:
-        device_architectures: [arm64]
-        simulator_architectures: [arm64]
-
-  desktop:
-    modules: [domain, repository, network]
-    targets: [c, cpp]
-    artifact:
-      formats: [cmake]
-      name: AppBridge
-      version: "1.0.0"
-      build_number: 1
-    platforms:
-      linux:
-        architectures: [x86_64, arm64]
-      windows:
-        architectures: [x86_64, arm64]
-      macos:
-        architectures: [arm64, x86_64]
-```
-
-The examples select slices; verify every requested slice against the actual toolchain (20.4.6). The format catalog in 20.6.5 defines applicable outputs from the declared targets and platforms. When artifact.formats is present, it is a nonempty allowlist of unique valid IDs; when absent, derive candidates from the catalog. Both build and package use this selection rule (source-only formats have no native build stage): explicit --format must be allowed and applicable; otherwise use an applicable configured artifact.default_format, or infer the sole remaining candidate. Reject a default not in the permitted format catalog/allowlist during configuration validation. An inapplicable configured default requires explicit applicable --format; never silently choose another. A source-only library does not need artifact metadata; native build may be local/unversioned, while package requires version/build (7.8). Fix format, native product kind, adapter closure and requested slices before compilation. An explicit incompatible selector fails. Never drop unavailable requested slices. Multi-host builds require explicit host-compatible subsets when the full matrix cannot be built locally; package may also consume verified stages (20.6.5). Local SwiftPM may assemble its private XCFramework prerequisite without a separately permitted xcframework deliverable; remote SwiftPM follows the explicit artifact reference in 20.10.2. Validate source/prebuilt compatibility and retain independent module versions. Isolate library outputs; no library definition is required for standalone generation.
-
-IDL dependencies and native build dependencies are distinct. Native dependency targets, sources and link settings belong to CMake or the relevant managed ecosystem. No arbitrary shell execution from IDL.
+Modules are logical generation units. A library is an explicit aggregation of declared modules for one public source API. Set its module list, selected targets and optional API overrides under `libraries`. Select it with `--library`. Public import names, export closure and artifact ownership are determined before target filtering. A consumer can compile and distribute those outputs using its own project configuration.
 
 #### 7.7.1 Minimal library and explicit overrides
 
@@ -2138,7 +1982,7 @@ libraries:
 
 This is sufficient to generate a source library, provided the referenced module manifests declare valid module IDs and IDL sources (or use the default idl/**/*.idl glob). No boilerplate case, prefix, filename, import, template or formatter declarations are required. Library ID is explicit; public names derive deterministically from it, for example Ubook for Swift and C#, ubook for C++ and Python. Do not invent an organization reverse-DNS identifier or registry account: the minimal local JVM package is ubook; the application can explicitly set com.ubook. The same applies to Maven groups, npm scopes, signing identities and public release coordinates. Require real explicit identity where an ecosystem requires it. If the derived legal public name would collide or be invalid, diagnose it and require an override.
 
-A full override of the public surface can be expressed as follows. Unspecified keys still inherit defaults. The artifact name is a distribution name, not an implicit override of a target's import name.
+A full override of the public surface can be expressed as follows. Unspecified keys still inherit defaults. The import name is a public property of the selected target.
 
 ```yaml
 libraries:
@@ -2179,13 +2023,9 @@ libraries:
           package: "@ubook/core"
         wasm:
           module: ubook
-    artifact:
-      name: Ubook
-      version: "1.0.0"
-      build_number: 1
 ```
 
-This example selects public names and release metadata, not all platform builds. Use the format/slice resolution rules in section 7.7 and the platform catalog in 20.4.6. Source generation is SDK-free. Platform integrations may have separate package identities while sharing canonical Dart models.
+This example selects explicit public names. The consumer chooses the platform variants and toolchain when compiling the generated sources.
 
 #### 7.7.2 Export selection and dependency closure
 
@@ -2193,134 +2033,9 @@ By default expose the public declarations of explicitly listed modules and the p
 
 A library is not allowed to re-declare an interface with a different logical identity merely to move it to a convenient namespace. Re-exports, aliases, native public module ownership and forwarding facades must preserve canonical type identity and ownership. Validate the complete public symbol graph before rendering. If the target cannot offer a chosen unified layout with compatible prebuilt dependencies, require a compatible explicit modular layout or source rebuild. Do not silently generate duplicate classes or a second registry.
 
-#### 7.7.3 Native build configuration and platform defaults
+### 7.8 Generator, module and ABI identity
 
-A project selects its native CMake root, library products, platform slices and shared build coordinates. Distinguish SDK-free declarative resolution from build-time tool discovery: config inspection displays unresolved host-dependent derivation rules instead of inventing paths or requiring installed SDKs. PolyGlue ships a reusable platform catalog and resolves one immutable build plan before invoking tools. This is not a second CMake language. Only values that orchestrate or must agree across tools belong in YAML. CMake owns sources, includes, dependency declarations, compile/link flags, actual targets, linkage and instrumentation; ecosystem files own managed dependencies, compiler settings and package-specific customization.
-
-| YAML path | Meaning and default |
-| --- | --- |
-| build.root / build.artifacts | Owned build and final artifact roots; build/polyglue and dist. |
-| build.configuration | Native configuration, release by default; debug, relwithdebinfo, minsizerel also supported. |
-| build.dependency_tool | cpm (default), conan or system; selects preparation and a CMake cache input, never dependency versions. |
-| build.cmake.source_dir | Directory with CMakeLists.txt; implementation/ when present, otherwise the generated starter. |
-| build.cmake.presets | Optional exact slice-ID to configure-preset map, default empty; no preset required. |
-| build.cmake.toolchain_file | Optional explicit project toolchain; otherwise platform adapter selects the appropriate native toolchain. Must compose with Conan when selected. |
-| build.conan.build_profile / host_profile | Optional project profile paths or installed profile names; default detected build profile and catalog-derived host profile, generated in owned staging. Host profile can be overridden per platform. |
-| build.conan.lockfile | Optional project-owned lockfile; exact slice map or one compatible lock. Release packaging requires reproducible pinned dependency resolution and an existing compatible lock for Conan; never rewrite locks implicitly. |
-| build.conan.build_missing | Boolean, default true for unversioned local development and false for release-coordinate builds. Explicit override permits compiling missing packages with the same pinned graph; false does not imply offline. No automatic remote updates. |
-| platforms.android.abis / platforms.android-xr.abis | Android ABI selection; default arm64-v8a and x86_64 for Android, arm64-v8a for Android XR; other catalog ABIs explicit. |
-| platforms.android.api_level / platforms.android-xr.api_level | Minimum native API and generated Gradle minSdk; proposed default 26 for Android, XR requires the actual SDK capability floor. |
-| platforms.android.compile_sdk / platforms.android-xr.compile_sdk | Optional SDK selection shared by generated Android package; default from the pinned template toolchain baseline, validated locally. Never infer from an arbitrary installed version. |
-| platforms.<apple>.deployment_target | Minimum OS version shared by CMake, Conan, framework metadata and SwiftPM; see catalog below. |
-| platforms.<apple mobile>.device_architectures / simulator_architectures | Explicit slice sets; omitted uses the catalog. An explicit empty list disables that variant, not the entire platform. |
-| platforms.<desktop or mac-catalyst>.architectures | Explicit architecture set; desktop native default host architecture, macOS XCFramework/SwiftPM and Catalyst default arm64 and x86_64. |
-| platforms.web.architectures / platforms.nodejs.architectures | wasm32 only in baseline; browser/Node share compatible native slices, but runtime evidence is independent. |
-
-Resolve built-in defaults, project build settings, library build settings, library platform build overrides, and command-local overrides in that order. Paths are relative to their declaring YAML; lists replace, not append. Scope platform-specific coordinates to libraries.<id>.platforms.<platform>. Shared build keys apply at build, libraries.<id>.build and libraries.<id>.platforms.<platform>.build; root/artifact output directories are project/library-level only. Do not accept Conan settings for a selected non-Conan invocation as active settings; inherited inactive blocks may remain for switching providers and are shown as inactive in resolved config. The command --platform selects platforms; --arch filters canonical architecture across remaining variants, and --variant filters SDK variant. All selectors use catalog IDs; specify repeatable options for multiple values, not comma-parsing aliases. Reject unknown values before probing SDKs. Filters select a nonempty subset of the resolved matrix, not new slices. An architecture value is interpreted in its selected platform's catalog (e.g. Android arm64-v8a is not Apple arm64). Every supplied filter must match at least one selected slice; fail if it empties an explicitly selected platform. When --platform is omitted, arch/variant filters may narrow inferred platforms; report the resolved matrix. --configuration and --dependency-tool override the selected invocation. Reject duplicate selections. An Apple arm64 filter alone selects both device and simulator where declared. --preset is valid for a single slice, overriding its configured preset. Explicit unsupported selections fail. Source-only libraries may omit platforms. Native delivery requires a nonempty declared platform map, an explicit compatible platform selection when the map is omitted, or a format with a unique compatible platform; derive only documented default slices. An explicit map is never expanded silently. The existing config schema is the only schema; config defaults --platform android and config resolved --library example show values and origins without executing tools. build --dry-run prints the resolved declarative plan and command templates, with deferred tool/SDK probes explicitly marked; it performs no tool discovery subprocess, writes, dependency execution or hooks. An exact executable command is available only after the real discovery phase. Build-only SDK checks do not block source generation.
-
-Example without any user-created presets, profiles or build scripts:
-
-```yaml
-build:
-  dependency_tool: cpm
-  cmake:
-    source_dir: implementation
-
-libraries:
-  example:
-    modules: [repository]
-    targets: [c, cpp, java, kotlin, objc, swift]
-    artifact:
-      name: Example
-      formats: [cmake, aar, xcframework, swiftpm]
-      version: "1.2.3"
-      build_number: 42
-    platforms:
-      android:
-        api_level: 26
-        abis: [arm64-v8a, x86_64]
-      ios:
-        deployment_target: "17.0"
-      macos:
-        deployment_target: "14.0"
-      linux:
-        architectures: [x86_64]
-```
-
-The same project switches to Conan through build.dependency_tool or --dependency-tool conan. Its conanfile defines real dependency requirements, not a YAML dependency list. Generated Gradle settings, Conan host settings and CMake invocation consume the same selected API/deployment target and architecture; reject contradictory user-owned settings rather than silently override them. CMake presets and custom toolchains are optional advanced integrations, not prerequisites. The actual platform capabilities remain subject to section 2 and real SDK/compiler validation. Examples are fragments to merge into projects declaring the referenced modules and satisfying the native integration contract.
-
-### 7.8 Library version and build number
-
-Keep the following identities independent. Never infer one from another.
-
-| Identity | Source | Purpose |
-| --- | --- | --- |
-| PolyGlue version | Tool pyproject.toml | Generator and support library release |
-| ABI version and contract fingerprints | Runtime and canonical IDL | Reject incompatible binary contracts |
-| Module version | module.yaml | Logical module dependency metadata |
-| Library version | libraries.<id>.artifact.version | Distributed library release version |
-| Library build number | libraries.<id>.artifact.build_number | Identifies a particular build of that library version |
-
-The library version and build number are required for every distributed library package, including source-only ecosystem packages, not only native binaries. They are not required for source-only IDL generation. Use an explicit numeric MAJOR.MINOR.PATCH string without leading zeroes and a positive integer build_number. The version is not derived from the Git tag, module version, tool version, CI run number or current time. The build number is supplied by the product owner, not incremented automatically. Keep library build numbers monotonic within a version for operational clarity. The tool need not contact a remote service to allocate a number. Use the same version/build identity across requested architectures and formats. Within a final artifact set, require compatible native configurations and instrumentation; mixed configurations must be packaged separately, not mislabeled as one release. Different platform and format outputs are distinct artifact sets under that identity. To distribute changed bytes at occupied public artifact coordinates, assign a new build number explicitly. Never replace an immutable deployed artifact or bypass it through a different local plan ID. Local development may regenerate an unpublished artifact set at the same build number.
-
-Example:
-
-```yaml
-libraries:
-  apple:
-    modules: [domain, repository, network]
-    targets: [c, cpp, objc, swift]
-    artifact:
-      name: AppBridge
-      formats: [xcframework, swiftpm]
-      version: "1.2.3"
-      build_number: 42
-    platforms:
-      ios:
-        device_architectures: [arm64]
-        simulator_architectures: [arm64, x86_64]
-```
-
-Resolve these two values once in the Python build plan and pass the same immutable values to every downstream tool. Do not maintain duplicated editable versions in Gradle, CMake, Xcode, manifests or templates. Expose library_version and library_build_number in the existing versioned template context when generating for a versioned library package. For source generation without release metadata, these values are absent and templates must not invent a release version. A standalone module generation must not invent library metadata. Keep library-specific generated version files in the selected library staging directory so multiple libraries cannot overwrite shared module source. A module's logical ID and ABI fingerprint do not change merely because the library build number changed. The build and artifact fingerprints do change.
-
-Validate version constraints for the selected ecosystems before building. Do not truncate, clamp, round, append an invented suffix or silently substitute a different value to fit a platform field. The library version remains the ecosystem package version. Build number is separate build metadata, not a new Maven/PyPI/npm/NuGet package version. Two builds of one ecosystem version are not two independently publishable releases in an immutable registry. Local and bucket paths distinguish them. Use a new library version if a registry requires a unique release coordinate.
-
-#### 7.8.1 Propagation to toolchains
-
-| Target | Library version | Build number |
-| --- | --- | --- |
-| C / C++ / CMake | Library project VERSION, generated library version header and package config version, target VERSION where applicable | Library version header and manifest |
-| Windows native | File/Product version resource where emitted, checked platform representation | Checked fourth file version component when representable |
-| Android AAR | Gradle project/publication version and local Maven coordinates | Packaged library metadata resource and native version metadata |
-| JVM JAR | Gradle/Maven version and JAR Implementation-Version | JAR metadata and native version metadata |
-| Apple framework | MARKETING_VERSION / CFBundleShortVersionString | CURRENT_PROJECT_VERSION / CFBundleVersion |
-| SwiftPM | Distribution package metadata, archive and URL path. SwiftPM dependency versions are selected by actual Git tags or package configuration | Packaged metadata and referenced artifact build path |
-| Python generated bindings | Wheel/sdist project version | Packaged metadata resource and native library version metadata |
-| Dart / Flutter | pubspec.yaml package version | Packaged metadata and native library version metadata |
-| C# | PackageVersion, Version and checked assembly/file version mapping | Informational metadata and checked file version where applicable |
-| JS / TS | package.json version | Packaged library metadata |
-| WASM | Product metadata emitted with the JS loader or packaged WASM assets | Same metadata and native library version where applicable |
-
-AAR libraries do not have an application versionCode requirement. Only an application artifact with a supported versionCode field may map the library build number to it. Do not pretend JARs, archives, static libraries or WASM modules have a standard OS-level build number field. Where native metadata has no matching field, include the canonical values in a small packaged metadata resource. Use the resolved build plan as the source for embedded metadata and the final artifact manifest. Only add a small version header/resource where a runtime or ecosystem needs it. Never embed the final artifact manifest inside a file whose own hash that manifest records. Verify metadata in installed consumers. Do not add a new version service or ABI call solely for build numbers.
-
-For CMake, pass explicit cache inputs from Python:
-
-```bash
-cmake -S . -B build/example -DPOLYGLUE_LIBRARY_VERSION=1.2.3 -DPOLYGLUE_LIBRARY_BUILD_NUMBER=42
-```
-
-The product integration uses these values for its project VERSION, configure_file version metadata and native target version properties as appropriate. Do not overwrite the parent project's version or set unrelated global version properties when using add_subdirectory. The shared support runtime's SOVERSION follows its ABI major. A generated product's shared-library compatibility identity belongs to that product's actual exported binary contract and native build policy, not the support runtime ABI or library build number; never imply compatibility from an unchanged runtime ABI. Verify full descriptor/ABI digests before invocation. Do not apply versioned shared-library properties to static archives. Keep compiler, platform SDK deployment floor and library version separate. Resolve the library version before the product CMake project() call. The PolyGlue runtime's own CMake project retains the tool/runtime version when built as a dependency. A generated product header must not redefine runtime version macros or collide with another product's header.
-
-For Apple libraries, verify the framework Info.plist values after building each device/simulator slice and before assembling the XCFramework. Use the same library build identity across all constituent frameworks. For Windows/.NET numeric file version fields, check the range of each component before assigning it. For Android and JVM, verify the publication metadata and the packaged resource independently. For all formats, inspect final manifests and packaged version metadata and reject any mismatch with the resolved plan.
-
-#### 7.8.2 Acceptance
-
-- A single resolved library identity propagates matching version/build metadata to every applicable output and manifest.
-- Changing only the build number invalidates relevant generated metadata and builds without changing logical type IDs or ABI fingerprints.
-- Two builds with the same library version but different build numbers have separate output directories and can coexist.
-- Distinct library versions or concurrent library builds do not overwrite common module source files.
-- Invalid or unrepresentable version/build values fail before compilation. No silently modified version.
-- Build and deploy reject a manifest whose version, build number, files or selected library identity differ from the requested configuration.
+Generator version identifies the release of the source-generation tool and its support resources. Logical module versions identify source and prebuilt dependencies under section 6.2.1. The ABI compatibility profile identifies the contract between generated adapters and the shared runtime. None of these identities determines a consumer's release version or build number. A consumer sets its package identity and publication coordinates in its own ecosystem project.
 
 ### 7.9 How configuration reaches generated files
 
@@ -3339,7 +3054,7 @@ In modular mode, expose selected modules through their own configured package/mo
 
 #### 10.5.1 Library API manifest and compatibility
 
-Alongside module manifests, emit a library API manifest derived from the resolved public plan. Include library ID, selected targets, api.mode, exported canonical declaration IDs, target public qualified names and signatures, actual defining artifact owners, import/include/entrypoint names, required dependencies, runtime/ABI identity, visibility, effective config fingerprint and the owned files/content hashes. Version/build identity is included only for packaging as defined in section 7.8. Different libraries with the same logical type may have distinct physical presentation plans; the runtime must still validate matching logical identity and compatible ABI before sharing a handle. Record the resolved public signature inventory from section 8.8 (including external labels, keyword names, local identifiers, member kind, host-mapped signature, owner and exposure strategy) and a separate deterministic public API fingerprint. A naming-only change does not alter the logical ID or canonical operation contract, but can change source/binary public compatibility, selectors, JVM class identities and package fingerprints. Distinguish those changes from ABI compatibility. Build plans and installed consumer checks use actual names and fingerprinted artifacts. Never silently publish a changed public API under already committed immutable package coordinates.
+Alongside module manifests, emit a library API manifest derived from the resolved public plan. Include library ID, selected targets, api.mode, exported canonical declaration IDs, target public qualified names and signatures, actual defining artifact owners, import/include/entrypoint names, required dependencies, runtime/ABI identity, visibility, effective config fingerprint and the owned files/content hashes. Different libraries with the same logical type may have distinct physical presentation plans; the runtime must still validate matching logical identity and compatible ABI before sharing a handle. Record the resolved public signature inventory from section 8.8 (including external labels, keyword names, local identifiers, member kind, host-mapped signature, owner and exposure strategy) and a separate deterministic public API fingerprint. A naming-only change does not alter the logical ID or canonical operation contract, but can change source/binary public compatibility, selectors, JVM class identities and package fingerprints. Distinguish those changes from ABI compatibility. Build plans and installed consumer checks use actual names and fingerprinted artifacts. Never silently publish a changed public API under already committed immutable package coordinates.
 
 ### 10.6 Shared target artifact ownership
 
@@ -3831,7 +3546,7 @@ Runtime errors use an allocation-independent status code, including resource exh
 
 Compute fingerprints over a canonical graph, not recursively nested hashes of neighbors. Build the complete reachable closure of concrete declared types, operations, generic specializations, external canonical mappings and contract-relevant semantics. Each node has a stable case-sensitive logical ID and kind. Encode nodes sorted by logical ID (UTF-8 byte ordering), references as length-delimited logical IDs, and declared ordered fields/arguments/variant alternatives in contract order. Include explicit normalized tags, widths, defaults, ownership, execution/cancellation semantics and relevant constraints. Sort unordered semantic sets by their canonical encoding; do not sort ordered declarations or include generated names, paths, comments, timestamps or filesystem order. Encode signed/unsigned literals exactly, canonical string UTF-8, and floating values in their declared IEEE width: normalize NaN to one canonical encoding, preserve signed zero and infinities. Never hash host JSON float coercion or a source spelling that does not change semantic value. Use versioned length-delimited encoding with domain separators for semantic, ABI and public artifact hashes and SHA-256. Include the root logical ID and its reachable canonical node table in a root digest; cycles through reference types terminate because each logical node is visited once. A dependency's change changes every root digest whose closure actually reaches it. No iterative fixed-point hash or language-native hashCode. For ABI digests include the compatible semantic closure and physical lowering/profile/layout inventory; presentation-only changes must not alter those two digests. Public signature and artifact-content fingerprints remain separate where formatting changes bytes without changing API. Freeze encoding and golden digests independent of traversal order; test mutually recursive interfaces, nested concrete generics, renamed generated symbols and changed dependent field. Reject recursive expansion without finite concrete identity. Do not conflate a legal reference cycle with an illegal infinitely sized by-value layout.
 
-Public API hashing includes externally significant parameter names (Python/Kotlin/C# named arguments, Swift external labels) but excludes a purely local implementation parameter identifier. Source formatting/comments and artifact byte changes do not change logical, semantic, ABI or public API digests unless they actually change the corresponding contract projection. Store separate file SHA-256 hashes in the manifest; do not hash a manifest recursively. Build plans and semantic descriptors share the same underlying resolved catalog but different projections.
+Public API hashing includes externally significant parameter names (Python/Kotlin/C# named arguments, Swift external labels) but excludes a purely local implementation parameter identifier. Source formatting/comments and artifact byte changes do not change logical, semantic, ABI or public API digests unless they actually change the corresponding contract projection. Store separate file SHA-256 hashes in the manifest; do not hash a manifest recursively. Source plans and semantic descriptors use the same resolved catalog.
 
 ### 12.9 Explicit initialization, construction and teardown
 
@@ -6049,7 +5764,7 @@ Test the minimal config and one intentional customized config per distinct backe
 | api.visibility | Selected public signature closure remains usable; internal adapters and raw ABI details are absent from normal public API |
 | api.multiple-libraries | Same modules in distinct library configurations produce isolated output and no accidental duplicate runtime or public identity |
 | config.formatting | Built-in output readable without external formatters; supported override honored; unchanged generation byte-identical |
-| library.version | Source-only library needs no fabricated release metadata; package requires explicit valid version/build and propagates exact values |
+| library.version | A source library generates without consumer release metadata. Explicit dependency versions preserve their own identity |
 
 For Swift compile and execute a fresh consumer containing import Ubook and the repository/helper call-site fixture. Verify both the native Swift module and the Objective-C importer path with actual Apple SDK tooling. For Java and Kotlin verify real class/package ownership, not only archive contents. For Python keep all __init__.py files empty and exercise the explicit api module from an installed wheel. For C/C++, check self-contained umbrella headers and installed CMake targets. For Dart/Flutter, C# and JS/TS/WASM, validate native package imports and real calls through the packaged library. Reuse existing conformance fixtures; do not build another test framework. Mark cases planned until executed with real evidence.
 
@@ -6097,8 +5812,8 @@ Add focused regressions for the remaining cross-contract risks, reusing existing
 | runtime.handle-reuse | Stale/foreign tokens, weak expiry, generation/refcount exhaustion and concurrent validation/release never resurrect objects |
 | stream.acquisition-identity | Distinct owning stream and subscription handles; second subscribe rejected; inline end and canceled acquisition release correctly |
 | listener.unclaimed-owner | Explicit provider-owned cleanup removes abandoned subscription; ordinary interface release never invokes arbitrary cancel method |
-| package.evidence-closure | Reject missing required case IDs, mismatched hashes or self-declared approval; source package metadata required |
-| deploy.completion-determinism | Concurrent identical upload proposals produce identical completion bytes; different artifacts fail before payload mutation |
+| integration.source-evidence | Verify the source and support hashes, expected test IDs and actual execution for each target |
+
 
 Use actual compiler/runtime and installed-package evidence for backend-specific checks. Documentation and schema checks do not substitute for those tests. Keep all cases planned until the required evidence exists.
 
@@ -6247,7 +5962,7 @@ Use existing test infrastructure and expand the same independent case inventory.
 | host.suspension-lifecycle | Pause/resume preserves only live generation, actual host loss denies stale callbacks, no implicit permissions or background execution |
 | executor.fifo-publication | Reservation ordering preserved by supported FIFO scheduler including inline enqueue/reentry; unsupported FIFO not claimed |
 
-Update existing cross-language conformance fixtures rather than adding a parallel test system. Before implementation, verify that every documented public type and operation has an authoritative semantic rule, a planned lowering and ownership model, applicable executor/lifecycle constraints and an independent acceptance case. Actual compiler/runtime proof is an implementation gate, not a claim made by documentation review. P0 requires actual generated-source execution, including installed-generator resource tests; P1 additionally requires actual packaged consumer proof; P2 requires delivery proof. Record unsupported/blocked paths explicitly. Use the same independent expected-case catalog and do not mark planned cases passed. This gate is not a guarantee that future compiler/SDK defects cannot exist; review actual implementation and update the specification for newly discovered constraints without silently changing semantics.
+Update existing cross-language conformance fixtures rather than adding a parallel test system. Before implementation, verify that every documented public type and operation has an authoritative semantic rule, a planned lowering and ownership model, applicable executor/lifecycle constraints and an independent acceptance case. Actual compiler/runtime proof is an implementation gate, not a claim made by documentation review. Verify every declared contract with generated-source execution, including a relocated consumer and installed-generator resource tests.
 
 ### 18.17.1 Support library integration evidence
 
@@ -6262,7 +5977,7 @@ Use CMake/CTest and real host fixtures. Test shared primitives once in a minimal
 | support.owner-bootstrap | Embedded/shared/borrowed actual identity; borrowed-only build has no local core/direct imports; one owner per final image; foreign handles rejected; pending releases protect storage/code. |
 | support.loader-entry | One definition of each required loader symbol; correct JNI VM/class-loader and CPython interpreter/module isolation; no business initialization on load. |
 | support.resources | Installed wheel/sdist, relocated offline CMake without Python; reject missing, modified, escaping or incompatible resources. |
-| support.incremental | Changes reconfigure/rebuild correctly; no stale stage/receipt or cross-slice reuse; parent settings and other targets unchanged. |
+| support.incremental | Changes reconfigure/rebuild correctly; no stale support resources or cross-target reuse; parent settings and other targets unchanged. |
 
 Verify configure, compile, link, install and execution where applicable. Inspect actual symbols/imports and loader identity; configure alone is not proof. Record results in existing reports; no new test framework.
 
@@ -6324,7 +6039,7 @@ Compile installed consumers with exact section 8.11 call shapes for all targets,
 | sanitizers | ASan/LSan/UBSan, TSan separately, MSan where valid |
 | fuzz-stress | Fuzz, stress, lifetime and concurrency regression |
 | docs | Links, snippets and example validation |
-| packaging | Wheel/sdist install, resource availability, CLI from clean environment. Independent native and ecosystem package consumer matrix |
+| python-distribution | Wheel/sdist install, support resource availability and CLI execution from a clean environment |
 | httpbin-live | External HTTP smoke with separate network failure reporting |
 
 One independently runnable baseline GitHub Actions job per target: c, cpp, java, kotlin, objc, swift, python, dart, flutter, csharp, javascript, typescript and wasm, plus generator. Platform-specific variants are independent named matrix jobs, including Android, Apple device/simulator variants, desktop OSes, Web and XR. A single ci.yml or separate target workflow files may be used; preserve independently rerunnable named checks. Each baseline job generates its own selected bindings from the checked-out SHA and required source/private adapter closure, then compiles and executes its own tests. No needs: generator, centralized generation/build prerequisite or downloaded generated bindings. Only aggregate evidence checks may depend on baseline jobs. Use fail-fast false on matrices. No placeholder jobs, allowed failures or zero-test success. Add badges only for real workflows.
@@ -6379,9 +6094,9 @@ Document exact commands and pinned toolchains once implemented. Do not claim tha
 
 Apply the common acceptance contract in section 16.4 and the detailed language, conformance and delivery checklist in section 22. Record evidence once per case and reference it from all relevant requirements rather than maintaining duplicate checklists.
 
-### 19.5 Package-level CI gates
+### 19.5 Installed generator and consumer integration checks
 
-Every baseline target job invokes the actual generator and compiles/runs its output independently. Secondary build/package convenience is tested in separate package jobs when implemented; incomplete packaging/deploy automation must not block P0 source generator and target tests. P1 formats are supported only after independent installed-consumer verification. Inspect each advertised CMake, AAR/JAR, XCFramework/SwiftPM, wheel, Dart/Flutter, NuGet and npm/WASM package, including actual ABI/slice metadata, no source fallback, debug symbol correspondence where applicable, and focused real consumer calls. Verify failure paths, incremental builds, stale/corrupt artifacts and clean isolation. Upload CI reports and test artifacts only; no external publication. All applicable package gates remain required for final project release.
+Every baseline target job invokes the generator and independently compiles and runs the output with the matching support library. Relocated consumer tests verify the public headers, imports and required native dependencies. The Python distribution job verifies the generator's own wheel and sdist.
 
 ### 19.6 Fast CI and cache policy
 
@@ -6425,7 +6140,7 @@ flowchart TD
 
 ## 20. Repository documentation and branding
 
-**Delivery priority.** P0 generation/conformance, P1 build/package and P2 explicit deployment are independently testable (sections 1 and 20.4–20.10).
+**Delivery scope.** The repository develops, tests and distributes the generator and its matching support sources.
 
 ### 20.1 Repository layout
 
@@ -6448,8 +6163,7 @@ polyglue/
 │   ├── ir/
 │   ├── diagnostics/
 │   ├── backends/
-│   ├── templates/
-│   └── build/
+│   └── templates/
 ├── support/
 │   ├── CMakeLists.txt
 │   ├── cmake/support-lib.cmake
@@ -6504,86 +6218,11 @@ Documentation files cover getting started, IDL grammar and type system, modules/
 
 PROJECT.md is the normative product/semantic contract. AGENTS.md describes permanent engineering behavior and points to its normative sections; README is the concise product introduction. Do not hand-maintain duplicate type mapping tables or runtime rules in multiple documents: generate reference material from the compiler catalog once implemented, and link to the normative sections until then. Organize the repository by real responsibilities; diagram/tree examples are conceptual, not a requirement to create empty directories, one-class files, wrappers or scaffolding. Keep dash-based file naming policy and owner standards.
 
-### 20.4 Native build system and CMake organization
+### 20.4 Generated source and support integration
 
-**One authority for native compilation: the project's CMakeLists.txt.** PolyGlue generates the interoperability sources and a small CMake integration fragment. It does not select business source files, resolve native dependencies, calculate compiler flags, choose link libraries, recreate platform toolchain files or implement CMake inside Python/YAML. The consumer can use CMake directly without the PolyGlue CLI. The platform catalog and YAML own shared invocation coordinates; optional CMakePresets.json and toolchain files own custom compiler/build options. Gradle, SwiftPM, Python, Dart/Flutter, .NET and npm own their ecosystem settings.
+The generator emits the planned source files, manifest and ordinary source integration for the selected targets. Its manifest fingerprints source, effective generation settings, resolved dependencies, generated files and required matching support resources. Native build graphs, toolchain flags, dependencies, stage directories, package versions and release destinations belong to the consuming project.
 
-#### 20.4.1 Generated integration contract
-
-The ordinary generator emits polyglue-integration.cmake with polyglue_attach_generated(target), per-module generated source fragments and the support selection contract (20.4.7). The project creates the target first and calls the function once. The function attaches only the selected generated native sources, required generated public include roots, private bridge sources, actual support runtime targets and mandatory ABI features/definitions. It exposes the generated public header directory as POLYGLUE_GENERATED_INCLUDE_DIR, sets target property POLYGLUE_LIBRARY_ID and uses target-scoped requirements. Set the public include directory in the caller's scope. Export the selected primary target identity in a small generated build-tree receipt (target name and library ID); ordinary CMake File API codemodel does not expose arbitrary custom target properties. It must be callable for libraries or WASM executables as appropriate, preserve C/C++ baselines (C11/C++20), avoid duplicates and enforce required runtime ownership. It neither selects arbitrary handwritten sources nor creates a competing final product. A parent project consumes the common support target and selected host helpers through the single entry point in section 20.4.7, or an ABI-compatible installed PolyGlue::runtime. Provide relocatable exports and verify independent consumers. Static archives must distribute the real transitive support archive/headers through relocatable target exports, or deliberately merge verified objects into one owner archive without also linking the original core. target_link_libraries does not merge archives. For shared products, distribute the exact required shared runtime/loader dependency or the embedded core owner, not both. Use PIC where required; preserve parent settings and private symbols (20.4.7).
-
-The required invocation inputs are POLYGLUE_INTEGRATION_FILE (absolute generated fragment), POLYGLUE_LIBRARY_ID, POLYGLUE_ARTIFACT_NAME, POLYGLUE_LIBRARY_VERSION and POLYGLUE_LIBRARY_BUILD_NUMBER (both absent for unversioned local build), selected platform/variant/architecture coordinates and ordinary CMake binary/install paths. The resolved build.dependency_tool (or CLI override) is forwarded as a single CMake cache selection; CMake implements dependency integration. Direct CMake invocations may use the starter's standalone system default; PolyGlue always passes its resolved provider explicitly. Native target selection belongs to CMake. The artifact name defaults to the library ID (validated for the selected ecosystem); the starter uses POLYGLUE_ARTIFACT_NAME as its output name. It is not the CMake logical target or public import name. Request the CMake File API codemodel before configure, then use the generated target identity receipt, fresh matching reply and install metadata to locate the selected product; the CMake root declares one unambiguous primary product by attaching the generated integration to it. Verify the receipt against the actual codemodel and staged output. Missing/ambiguous product, missing integration, incompatible native type or absent installed output fails. No arbitrary binary scanning. Require the exact selected configuration in multi-config replies. Reject multiple primary target receipts for one library/slice; generated integration must not overwrite a competing receipt. Verify only outputs from the current successful configure/build/install transaction.
-
-#### 20.4.2 Complete project-owned CMake starter
-
-Ship an editable starter at [extras/templates/native/CMakeLists.txt](extras/templates/native/CMakeLists.txt). It illustrates how to consume the selected system, CPM or Conan tool from the orchestration plan or direct CMake invocation, link the same ordinary dependency targets, attach generated bindings and declare handwritten sources. The accompanying optional conanfile.txt demonstrates the same dependency graph. These files are examples, not dependencies of the generator or runtime. The shipped desktop reference is an editable example; the generator must provide the corresponding CMake starter variants for native library, JNI/FFI shared library, Apple framework and WASM, using the same integration fragment and actual target-specific sources, headers and install layout. Users edit or replace their own copy; never regenerate over it. Do not make the example dependency mandatory. CPM is a pinned user-owned script; Conan is a project-owned recipe/profile and standard CMakeToolchain/CMakeDeps. Use a tested pinned dependency version in the illustrative starter and deliberate lockfile upgrades, not floating downloads.
-
-For mixed Objective-C/Swift frameworks enable the needed languages in CMake and declare the actual framework target, public umbrella header, module map, Swift module and required metadata; CMake/Xcode own build flags and the framework layout. JNI/FFI uses a shared library target, C/C++ static/shared as selected by the project, WASM uses add_executable and official Emscripten options. Ecosystem templates select the correct starter variant, not a Python compiler/linker implementation. A source-only integration can use the fragment from any existing CMake project. The starter demonstrates native C/C++ staging; a distributed CMake package additionally requires real relocatable package exports and transitive dependency closure. Ecosystem-specific variants in 20.6 use the appropriate artifact contract.
-
-#### 20.4.3 Dependency preparation without duplicate configuration
-
-The selected dependency tool is resolved before configuring CMake and passed once as POLYGLUE_DEPENDENCY_TOOL. CPM and system use the same normal native platform toolchain; CPM loading and package declarations stay in project CMake. A pinned reviewed CPM script may be supplied by the generated starter; honor the standard CPM_SOURCE_CACHE (default user cache when unset). Do not require Conan or install dependencies for a source-only command. System mode runs no dependency preparation.
-
-Conan uses one native CLI adapter for all platforms. It discovers the conventional conanfile.py or conanfile.txt in the selected CMake root (exactly one), prepares a build-machine profile from an explicit profile or a detected profile in the owned build directory, and renders one host profile per platform family using the catalog and real compiler/SDK identity. Use the same family profile for multiple architectures; pass exact per-slice architecture, configuration, OS version, SDK, subsystem or API settings through the standard Conan CLI. Do not generate a new handwritten profile requirement for every architecture. Explicit profiles override defaults but their resolved ABI must match the plan. Detect the build-machine profile with an explicit owned output path or use the selected profile; never mutate the user's default profile or global settings. Detect compiler version/runtime from the selected toolchain, not Python host guesses when cross-compiling. For Android and Emscripten, a reviewed profile can select the installed SDK/toolchain or an explicit Conan tool requirement; do not use competing SDK versions. Apple SDK names and Catalyst subsystem settings come from the same platform catalog. Profiles and recipe templates ship with the generator; the consumer owns requirements, options, lockfiles and business dependencies. Use only project-owned requirements and supported Conan settings.
-
-Per slice, run the following argument structure, substituting actual paths and selected settings:
-
-```bash
-conan install /project/implementation -pr:b /stage/profiles/build -pr:h /stage/profiles/android -s:h arch=armv8 -s:h build_type=Release -s:h os.api_level=26 --output-folder /stage/conan --build=missing
-```
-
-Add --lockfile only when selected; release packaging requires a reviewed existing compatible lock. Do not use --update or automatically regenerate lockfiles. An explicitly selected custom recipe/layout must expose its actual generator output through the documented tool contract; fail ambiguous discovery. --build=missing follows the resolved development/release policy. Use CMakeToolchain and CMakeDeps; obtain the actual recipe generators folder, with the generated starter using the explicit output folder. Reject an absent generated toolchain; never consume a stale file left by an earlier failed install. CMake receives exactly one CMAKE_TOOLCHAIN_FILE (the Conan-generated toolchain). Compose any underlying NDK, Apple, Emscripten or explicit project toolchain through the supported Conan integration, never overwrite it with a second -D argument. Verify resolved settings, actual compiler/runtime/SDK, output architecture and transitive dependency closure. Preparation cache is isolated by slice, profile, lock and build configuration. Do not skip dependency preparation merely because an incremental build was requested. A lockfile constrains dependency resolution, not SDK availability or binary ABI; validate actual inputs and toolchain independently. Conan/CPM failures propagate, never fall back silently. See platform command contract in 20.4.6.
-
-#### 20.4.4 Conventional project and module integration
-
-The recommended native root is implementation/CMakeLists.txt. Optional project.cmake and per-module implementation/module.cmake are normal user CMake files explicitly included by the project. They may declare target_sources, target_include_directories, target_link_libraries, add_subdirectory and platform conditions. No automatic Python scanning or extra source lists in YAML. Generated source manifests and per-module integration fragments list only generated files and required support; support selects its own sources through section 20.4.7. Managed source sets are configured in their ecosystem files. A generated starter can include known fixture paths as explicit CMake statements; the project owns its handwritten files after export. A module may contain only IDL. Preserve all handwritten code and never add synthetic providers to conceal link errors.
-
-#### 20.4.5 Calling CMake
-
-The common runner supplies the selected CMake root, owned binary directory, install prefix and generated integration, library identity/name/version/build, public target/bridge selection, selected platform, SDK variant and architecture, dependency tool, and normal CMake configuration. The platform adapter adds native toolchain arguments; the project CMakeLists.txt selects the real target type, sources, native dependencies and install rules. This same path works for generated and user-owned roots. No manual preset is needed for supported standard toolchains. When the default native starter is used, its resolved product kind selects the target template; the checked-in desktop example is not a JNI/Apple/WASM template. Use optional explicit project preset/toolchain only when selected; if both specify a toolchain, require the same resolved identity. Validate conflicting reserved coordinates, generator and toolchain rather than silently overriding them. With a preset use cmake --preset <name> -S <root> -B <owned-binary-dir> and build/install by directory. Native flags and sanitizers are CMake-owned. Do not parse CMakeLists.txt or build a parallel source graph.
-
-Common argument shape:
-
-```bash
-cmake -S /project/implementation -B /stage/cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/stage/install -DPOLYGLUE_INTEGRATION_FILE=/stage/generated/polyglue-integration.cmake -DPOLYGLUE_LIBRARY_ID=example -DPOLYGLUE_ARTIFACT_NAME=Example -DPOLYGLUE_DEPENDENCY_TOOL=cpm -DPOLYGLUE_PLATFORM=linux -DPOLYGLUE_SDK_VARIANT=host -DPOLYGLUE_ARCH=x86_64 -DPOLYGLUE_TARGETS='c;cpp' -DPOLYGLUE_NATIVE_KIND=native
-cmake --build /stage/cmake --config Release --parallel 4
-cmake --install /stage/cmake --config Release --prefix /stage/install
-```
-
-Versioned builds also pass POLYGLUE_LIBRARY_VERSION and POLYGLUE_LIBRARY_BUILD_NUMBER. POLYGLUE_TARGETS is the resolved selected generated target list (CMake list), not a manually duplicated target definition. For multiple distinct native products (e.g. a native archive versus JNI shared library) isolate the product purpose in the plan and expose POLYGLUE_NATIVE_KIND (native, shared, framework, wasm; native permits project-selected static or shared linkage) as the requested artifact requirement to the editable starter; CMake chooses and creates the target, and the verifier rejects incompatible actual output. Native C/C++ CMake package defaults to static when the starter is used; a user-owned target may be shared if compatible with the selected format. No competing final target. A native stage is reusable across formats only when their actual native requirements match; SwiftPM assembly reuses the matching XCFramework instead of rebuilding it. Multi-config generators use --config for build/install/CTest; do not rely on CMAKE_BUILD_TYPE. Check command exit and installed output. Clear inherited SDKROOT in the child environment for SDK selection unless explicitly required by the chosen toolchain; no global mutation. Pure managed output may skip native build only when the capability graph permits.
-
-#### 20.4.6 Platform catalog and command contracts
-
-Keep one small catalog under src/polyglue/build/platforms/ (android.py, apple.py, linux.py, windows.py, wasm.py), one normalized immutable slice record and one native invocation path. A slice record contains platform, SDK variant, canonical architecture, native tool architecture spelling, Conan architecture/OS/SDK/subsystem mapping, expected binary platform, default deployment floor, required host/tool capabilities and output grouping. SDK paths and tool versions are discovered at build time. The catalog is immutable and does not duplicate project business dependencies. Architecture spelling is per tool and OS, not a universal string. A packager filters/combines these same records; Android AAR and Flutter Android, Apple XCFramework and Flutter Apple, desktop JNI/FFI and native libraries share them. Reuse a native artifact only if generated adapter closure, target kind, source graph, ABI, toolchain, configuration and actual manifest hashes match.
-
-Proposed baseline catalog (default choices, not a claim of currently tested support; revise only against verified toolchain capability):
-
-| Platform / variant | Native SDK or system | Architectures / Conan mapping | Default floor |
-| --- | --- | --- | --- |
-| Android / device | NDK | arm64-v8a:armv8, armeabi-v7a:armv7, x86:x86, x86_64:x86_64 | API 26 |
-| Android XR / device | NDK + real XR SDK | arm64-v8a:armv8 | actual XR capability floor |
-| iOS/iPadOS / device | iphoneos | arm64:armv8 | 17.0 |
-| iOS/iPadOS / simulator | iphonesimulator | arm64:armv8, x86_64:x86_64 | 17.0 |
-| macOS / host | macosx | arm64:armv8, x86_64:x86_64 | 14.0 |
-| tvOS / device, simulator | appletvos, appletvsimulator | device arm64:armv8; simulator arm64:armv8, x86_64:x86_64 | 17.0 |
-| watchOS / device, simulator | watchos, watchsimulator | device arm64_32:armv8_32; simulator arm64:armv8, x86_64:x86_64 | 10.0 |
-| visionOS / device, simulator | xros, xrsimulator | arm64:armv8 | 1.0 |
-| Mac Catalyst / catalyst | macosx + Catalyst destination | arm64:armv8, x86_64:x86_64 | iOS subsystem 17.0 |
-| Linux / host | Linux | arm64:armv8, x86_64:x86_64 | selected toolchain/sysroot |
-| Windows / host | Windows | arm64:armv8, x86_64:x86_64 | selected Windows SDK/CRT |
-| Web / wasm, Node.js / wasm | Emscripten | wasm32:wasm | selected emsdk |
-
-Use the listed mobile Apple slices by default; macOS XCFramework defaults to both listed architectures, native macOS builds default to host architecture. A request for unsupported explicit slice fails; do not silently omit it. Optional architecture support and current SDK support are separate from catalog recognition. iPadOS is an iOS SDK alias, not a second binary. Canonical platform IDs are android, android-xr, ios (including iPadOS), macos, tvos, watchos, visionos, mac-catalyst, linux, windows, web and nodejs. Canonical slice IDs are platform/variant/architecture; use android/device/arm64-v8a, ios/simulator/arm64, macos/host/arm64, web/wasm/wasm32. Android XR uses distinct platform identity, while reusing Android mechanics. Conan's platform-specific settings and compiler support must be verified against the actual installed Conan release; if a platform is unsupported by Conan, fail that dependency-tool selection, not the CPM path.
-
-**Android / Android XR:** discover NDK from explicit project toolchain or ANDROID_NDK_ROOT/installed selected Android SDK, check source.properties and compiler, JDK and Gradle wrapper when packaging. Standard CPM/system configure adds -DCMAKE_TOOLCHAIN_FILE=<ndk>/build/cmake/android.toolchain.cmake, -DANDROID_ABI=<abi>, -DANDROID_PLATFORM=android-<api_level>. Conan uses os=Android, os.api_level and arch mapping with its composed toolchain. Build each ABI independently. Reject API level below the selected SDK/ABI minimum; compileSdk must be at least minSdk. The Gradle variant is derived from the selected native configuration (Debug maps to debug; other standard configurations map to release unless explicitly customized). CMake owns JNI exports, C++ runtime linkage and native flags; inspect ELF architecture, API compatibility, dependent .so files and applicable 16 KiB load alignment. Verify final APK native-library ZIP alignment in the independent app when relevant; an AAR alone does not prove APK packaging alignment. Gradle consumes staged jniLibs/<abi> and exactly the selected ABI set, same api_level as minSdk, and compatible compile SDK/NDK. Pass stage path/version/build/ABI list using generated Gradle properties; no hardcoded four-ABI list or filesystem scan. Invoke :library:assembleRelease (or selected variant) through the wrapper; inspect exact AAR and metadata. Flutter Android consumes the compatible AAR or staged native assets, never both.
-
-**Apple:** use Xcode on macOS, xcrun --sdk <sdk> --show-sdk-path and xcodebuild SDK/destination discovery. Standard system/CPM configure uses -G Xcode, -DCMAKE_SYSTEM_NAME=iOS/tvOS/watchOS/visionOS where appropriate (Darwin for macOS), -DCMAKE_OSX_SYSROOT=<sdk>, -DCMAKE_OSX_ARCHITECTURES=<arch>, -DCMAKE_OSX_DEPLOYMENT_TARGET=<floor>. Use actual SDK-supported toolchain integration and compiler triple; do not guess unsupported SDK identifiers. Conan uses the matching os, os.sdk, os.version and arch where supported, with one composed toolchain. Catalyst is distinct: use a verified Catalyst toolchain/triple, -DCMAKE_XCODE_GENERATE_SCHEME=ON, correct iOS subsystem deployment target and xcodebuild -project <actual project> -scheme <actual scheme> -configuration <config> -destination "generic/platform=macOS,variant=Mac Catalyst" build. Do not use a generic cmake --build path that silently produces macOS for Catalyst. CMake owns ARC, visibility, framework/module map, Swift compiler metadata and build-for-distribution properties. Verify actual Mach-O LC_BUILD_VERSION platform, architecture and minimum OS before assembling. Build/install each slice; merge only compatible same-variant framework binaries with lipo or a verified multi-arch build, preserve per-architecture Swift modules/interfaces, verify generated Objective-C compatibility header across architectures (no brittle textual merge), matching dSYM UUIDs and final signing when required. Use xcodebuild -create-xcframework with one framework or library/header pair per variant and matching debug symbols. For Catalyst, stage the actual scheme/destination output using resolved Xcode build settings or a verified archive/install action with the same destination, not a generic CMake install path that stages macOS instead. Local SwiftPM uses binaryTarget(path:); remote uses actual URL and swift package compute-checksum on the exact ZIP. No fabricated URL or automatic publish.
-
-**Desktop C/C++ and JVM:** resolve host OS and architecture, toolchain and actual compiler; standard native builds use the native CMake generator (Ninja if available or explicitly selected native generator). Windows Visual Studio selects the real generator architecture (-A x64 or ARM64); Ninja relies on a matching configured compiler environment, never -A. Linux cross-build requires a compatible explicit sysroot/toolchain; no fake cross support. macOS adds architecture and deployment target. Conan host settings match actual CRT/compiler/sysroot. CMake installs archives/shared libraries, headers, import libraries, relocatable package exports and native dependencies; Windows runtime DLLs may be in bin, Unix libraries in lib. Desktop Java/Kotlin uses target-compatible JDK headers and one JNI shared library; Gradle jar consumes verified staged native resources keyed by OS/arch, not the first directory found. Multi-host JAR assembly validates each slice. Python/Dart/C#/Flutter use the same desktop slice mechanism with their own ABI adapters where necessary.
-
-**WebAssembly:** resolve EMSDK and its official Emscripten.cmake under upstream/emscripten/cmake/Modules/Platform (or emcmake), or the Conan-composed toolchain with os=Emscripten and arch=wasm. CMake owns Emscripten link/export/memory/thread flags, producing the actual .wasm, ESM loader and required worker assets. Stage the complete declared output set, npm pack for JS/TS with declarations, and test browser and Node. Flutter Web consumes the same compatible WASM/JS core. No standalone OS shared library assumption.
-
-**Managed ecosystems:** CPython, Dart/Flutter, .NET and JS/TS use the package recipes in 20.6.5. Compile native code once per compatible slice, either directly through CMake or through an ecosystem backend delegating to the same root. Do not duplicate compilation.
+A generated CMake fragment attaches generated sources and the required support components to an existing consumer library or WASM executable. Other ecosystem integrations supply the source or import metadata needed to consume those same bindings. Application code stays in the consumer's project. Integration files do not fetch dependencies, invoke tools or rewrite project files. The generated sources and version-matched support can be relocated and compiled offline without a running Python generator.
 
 #### 20.4.7 Support library and per-module CMake source selection
 
@@ -6591,7 +6230,7 @@ Keep one handwritten support/ tree. support/cmake/support-lib.cmake validates th
 
 **Integration.** Generated polyglue-integration.cmake calls polyglue_attach_support(target COMPONENTS <ids...>) once, then attaches the selected IDL modules' generated fragments in dependency order. The compiler supplies required bridge IDs, not native support filenames. A user-owned implementation/module.cmake adds its own handwritten files. Each native component fragment contains its explicit common and platform-specific sources, headers, include directories, compile requirements and link dependencies. Use a uniquely named function accepting the real target and validated coordinates; attach only to that target. The selector uses a fixed component catalog and dependency order, not a configurable plugin graph. No Python invocation, downloads, user-source scanning, recursive glob or global source-list cache.
 
-**Selection.** Use the existing POLYGLUE_PLATFORM, POLYGLUE_SDK_VARIANT, POLYGLUE_ARCH and POLYGLUE_TARGETS (20.4.5), plus actual required bridge IDs. Validate after project()/language enablement against the configured toolchain (CMAKE_SYSTEM_NAME, ANDROID, EMSCRIPTEN, compiler target/architecture, Android ABI/API, Apple sysroot/SDK/triple or Xcode destination). Do not infer from host OS, UNIX/APPLE, pointer width or CMAKE_CROSSCOMPILING alone. One architecture per slice. Direct CMake consumers can infer only unambiguous coordinates; otherwise require them. Android XR needs explicit XR capability; Apple device, simulator and Catalyst are distinct; browser and Node may reuse compatible WASM32. Fail unsupported/mismatched combinations with requested and observed coordinates; verify destination-specific Xcode settings and actual binary identity before staging.
+**Selection.** Select support components for the requested bindings and validate them against the configured target SDK and toolchain. Consume the project’s actual CMake target properties, compiler target, Android ABI/API, Apple SDK and variant or Emscripten profile where applicable. Use target SDK paths in cross builds. Require explicit inputs when the configured toolchain cannot identify a required capability.
 
 | Component | Native requirements and reuse |
 | --- | --- |
@@ -6629,334 +6268,6 @@ polyglue_attach_generated(example)
 
 The consumer never lists support files manually. The existing manifest records the support resource version/hash, relative file hashes and required component IDs. Ship the canonical tree in wheel/sdist, materialize immutable resources in owned output, and reject missing/modified/escaping paths. Configured headers belong to the build tree. Standalone relocated CMake works without Python, checkout or network. An installed core may replace the corresponding source build only with verified matching headers, ABI and ownership; selected host helpers remain available. Record actual selected sources/headers, include/link requirements, core mode, support hash and toolchain in the existing build receipt/codemodel, not a new manifest system. Reconfigure on selection, fragment or profile changes; rebuild edited development sources/headers; changed packaged resources require new identity. Reject stale receipts/slices and remove stale files only from owned output. Tests: 18.17.1.
 
-### 20.5 Python build orchestration and artifact pipeline
-
-The CLI coordinates native tools; it does not reimplement them. Use standard subprocess APIs with argument lists, explicit cwd and environment, checked exit codes and bounded timeouts. No shell-string concatenation or task-specific global mutable state. Log tool commands and versions with secrets redacted. SDK discovery runs only for commands that need the SDK.
-
-Proposed package organization:
-
-```text
-src/polyglue/
-├── cli/
-├── config/
-├── parser/
-├── semantic/
-├── ir/
-├── backends/
-├── templates/
-└── build/
-    ├── platforms/
-    │   ├── android.py
-    │   ├── apple.py
-    │   ├── linux.py
-    │   ├── windows.py
-    │   └── wasm.py
-    ├── conan.py
-    ├── plan.py
-    ├── runner.py
-    ├── toolchains.py
-    ├── cmake.py
-    ├── artifacts.py
-    ├── verify.py
-    ├── deploy.py
-    └── packagers/
-        ├── android.py
-        ├── apple.py
-        ├── desktop.py
-        ├── python.py
-        ├── dart.py
-        ├── dotnet.py
-        └── web.py
-```
-
-This structure is conceptual. Consolidate small functions rather than creating excessive files. Build plans are immutable data describing commands, input fingerprints, dependencies and expected outputs. The plan is inspectable before execution, supports host/target distinction, and validates requested SDKs/platforms/architectures up front.
-
-Use the same resolved library version/build throughout. Cloud deployment is explicit and optional.
-
-```mermaid
-flowchart TD
-    product["Library configuration and version/build"] --> resolve["Resolve IDL modules and selected deliverables"]
-    resolve --> doctor["Validate host tools and target capabilities"]
-    doctor --> generate["Generate selected module sources"]
-    generate --> slices["Plan platform and architecture slices"]
-    slices --> native["CMake configure, compile and stage"]
-    native --> ecosystem["Build ecosystem packages where required"]
-    ecosystem --> assemble["Assemble final package and debug symbols"]
-    assemble --> inspect["Inspect ABI, metadata, architectures and hashes"]
-    inspect --> artifact["Package command: local artifact and manifest"]
-    artifact --> consumer["Test command: install exact package and execute checks"]
-    consumer --> ready{"Required checks passed?"}
-    ready -->|No| failed["Keep local artifact, block deployment and release"]
-    ready -->|Yes| evidence["Record test evidence for exact artifact hashes"]
-    evidence --> choice{"Explicit deploy requested?"}
-    choice -->|No| done["Keep local library"]
-    choice -->|Yes| upload["Deploy command: upload exact packaged bytes to S3-compatible storage"]
-    upload --> verify["Verify remote hashes"]
-    verify --> complete["Write deployment completion manifest"]
-```
-
-Each command must stop on its own failure. Packaging writes a structurally valid artifact without implicitly running the separate test or deploy command. A failed test does not turn an existing artifact into an approved release. Packaging does not implicitly deploy. The deploy command consumes the existing validated package rather than recompiling or re-archiving it. A failed consumer or deployment check must never be reported as successful.
-
-The same generator CLI and generation path are used locally, by Makefile and in GitHub Actions. Baseline P0 tests use real generated integration and may run native tool commands directly; P1/P2 CLI tests exercise the delivery path independently. The Makefile exposes thin aliases such as setup, lint, test, build, package, docs and clean. It must not duplicate build logic or assume all SDKs are available. No hidden IDE-only steps. If generating sources for an existing project, users can still build them using their own tools without the PolyGlue CLI.
-
-#### 20.5.1 Build directories and incremental behavior
-
-Use build/polyglue/<library>/<version>/build-<number>/<platform>/<variant>/<arch>/<configuration>/<plan-id>/ for native build and staging; use local instead of release coordinates for unversioned builds. The plan ID separates incompatible native product kinds, adapter closures, CMake roots, presets, dependency tools, SDKs, profiles, toolchains and generator inputs; sanitizer and other settings are read from the real native build, not a second YAML model. Native tools own build graphs, caches and incremental invalidation; the common plan owns preparation and platform coordinates. Always invoke the selected native build before treating a locally built stage as current. Install to a fresh owned temporary prefix (or an empty verified owned prefix), inspect the complete stage and publish it only on success; do not install over a previous package or retain removed files. Preserve the incremental CMake binary directory separately; do not attempt to parse CMake or independently discover transitive C++ sources. Validate the actual installed outputs and record resolved toolchain/build metadata. Use the native stage manifest (20.6.5) for staged byte identity and provenance; final artifact manifests belong to package (20.7). Stage final packages under dist/<library>/<version>/build-<number>/<format-segment>/<platform-set>/<slice-set>/<configuration>/<plan-id>/; source-only and SwiftPM layout segments follow 20.6.5 and 20.10.2. The plan ID is local staging/cache identity, not a public release coordinate. Keep different native profiles and incompatible slices isolated. Do not invent release coordinates. Clean only positively identified owned intermediate directories and files; never infer ownership from a directory's conventional name. Imported native stages and prebuilt artifacts are read-only. Do not delete completed packages or test reports as a side effect of build --clean. Publish a validated local package by an owned directory transaction where supported; otherwise follow the recovery/manifest-last rule in 11.7. Never leave partial success or mutate a verified package while readers hold it. Incremental generated code remains byte-equivalent to clean generation; do not promise deterministic signed or compiler-produced bytes.
-
-#### 20.5.2 Optional project-local delivery actions
-
-Normal projects need no Python hook. For exceptional packaging or delivery requirements, preserve the optional trusted project-local build.py, package.py or deploy.py under implementation/; a matching implementation/<platform>/<action>.py may override a single-platform action. Use one small loader for run(params: dict) -> dict, invoked only for the explicitly selected action or package's build prerequisite. An explicitly selected trusted project's existing hook replaces only the corresponding built-in action; missing hook uses the built-in action and invalid hook fails. Imported modules/manifests and generated directories cannot install or select hooks. A custom build invokes the project's native tools itself, with no second built-in build or dependency preparation. Invoke hooks in a separate child process with the same bounded timeout/signal, environment and output containment policy as other native tools. This is trusted code execution, not a sandbox. Custom package consumes staged outputs; deploy consumes exact verified package bytes and never rebuilds.
-
-Pass only non-secret resolved project/library/module/target/slice metadata, generated/staging paths, selected CMake root/preset, version/build, action and expected artifact identity. Transfer structured parameters/results without interpreting child stdout as code; separate logs from the result and reject malformed, missing or oversized results. Build/package returns {"artifacts": [actual staged paths]}; require paths relative to the owned stage and validate containment, bytes, architecture, metadata and required outputs through the normal verifier. Generate the normal stage/final manifests only after verification. Deploy returns a receipt for the exact artifact/destination; label custom receipts as user-defined unless independently verified. No arbitrary YAML commands or remote hook discovery. Treat explicit local scripts as trusted executable project code. Generate, config, validate and dry-run never load hooks. Do not introduce a plugin framework, dependency setup hook or additional build DSL.
-
-### 20.6 Binary and package outputs by target
-
-All formats below are intended P1 delivery conveniences. P0 real generated-code compilation/execution does not wait for packaging automation. A binary artifact is not considered supported until a separate consumer project installs/links and executes it.
-
-| Target | Required final artifact / integration | Producer |
-| --- | --- | --- |
-| C | Static archive, shared library, public headers, relocatable CMake package | CMake |
-| C++ | Static/shared library, C++ headers, generated module targets, CMake package | CMake |
-| Java desktop | JAR with Java API and declared platform native library packaging. Maven metadata | Gradle + CMake JNI |
-| Kotlin desktop | JAR with Kotlin/JVM API and native loader/distribution. Maven metadata | Gradle + CMake JNI |
-| Java/Kotlin Android | AAR with classes.jar, manifest, consumer rules, ABI-specific JNI .so, POM/dependency metadata as required | Gradle + Android NDK/CMake |
-| Objective-C | Native library/framework, public headers and module map, XCFramework for supported Apple slices | CMake + Apple SDK/Xcode |
-| Swift | Swift module/framework, XCFramework and source or binary SwiftPM integration | SwiftPM/Xcode + CMake |
-| Python generator | Pure Python wheel and sdist with templates, grammar and runtime sources | Python build backend / uv |
-| Python bindings | Target-specific wheel with Python API and compiled native adapter. Source distribution | Python packaging + CMake |
-| Dart | Dart package with generated API and native assets/loading integration, plus separate web adapter | pub tooling + CMake |
-| Flutter | Flutter plugin package and native dependencies for selected platforms. Example app builds | Flutter + Gradle/Xcode/CMake |
-| C# | NuGet package with managed assemblies and native RID-specific assets | dotnet pack + CMake |
-| JavaScript | npm package with actual JS loader/runtime, ESM exports, WASM assets where needed | npm + Emscripten/CMake |
-| TypeScript | npm package with valid declarations and matching JS runtime/exports | tsc + npm |
-| WebAssembly | .wasm binary, generated JS loader, declarations and any required worker assets | Emscripten + CMake |
-
-Examples are real applications but are not substitutes for reusable library artifacts. Platform application artifacts (APK, desktop executable, simulator .app, web bundle) are built and exercised separately. Signing, notarization, mobile distribution and registry publication require appropriate credentials and explicit authorization. Local unsigned/test artifacts remain supported when the SDK permits.
-
-#### 20.6.1 Android AAR and desktop JVM JAR
-
-AAR packaging must support Java-only, Kotlin-only and intentional shared Java/Kotlin output.
-
-```text
-app_bridge.aar
-├── AndroidManifest.xml
-├── classes.jar
-├── proguard.txt                 # consumer rules when needed
-└── jni/
-    ├── arm64-v8a/libapp_bridge.so
-    ├── armeabi-v7a/libapp_bridge.so
-    └── x86_64/libapp_bridge.so
-```
-
-Illustrative ABI list. The artifact must match the explicitly configured requested ABIs. Build one CMake slice per ABI with the official NDK, selected API floor and consistent C++ runtime/linkage. Stage only current native outputs. Gradle assembles the AAR using generated Java/Kotlin classes and native libraries, correct namespace/minSdk, dependency metadata and consumer R8 rules for any JNI-resolved methods/classes. Preserve required native library loading names and register JNI methods reliably. Handle shared C++ runtime dependencies without duplicate inconsistent copies.
-
-Inspect AAR ZIP contents, class signatures, ABI directories, ELF machine type, dynamic dependencies, exported JNI entry points and applicable Android page-size/alignment requirements using SDK/NDK tools. Verify release shrinker behavior with R8 and real release consumer invocation. Strip production symbols as configured. Retain matching external debug symbols and build IDs. Install the AAR in a separate Android sample via local Maven or direct AAR with explicitly declared transitive dependencies. Run instrumented tests on configured emulator/device. Verify the package rather than compiling the source module directly.
-
-For desktop JAR, use a documented native-loader strategy and platform/architecture-specific native resources or explicit native companion artifacts. Validate library paths, classpath and Maven dependencies. Test loading in a clean process on each advertised host and architecture. Do not assume an Android AAR can serve desktop JVM consumers.
-
-#### 20.6.2 Apple XCFramework and SwiftPM
-
-Build Apple platforms through explicit SDK and architecture slices. Keep device, simulator and Mac Catalyst distinct even when all use arm64. Merge architectures only inside the same SDK/platform variant and compatible deployment/build configuration. Do not merge device and simulator binaries into a single Mach-O.
-
-| Platform | Slice policy |
-| --- | --- |
-| iOS/iPadOS | Device and simulator variants |
-| macOS | Requested supported arm64/x86_64 architectures |
-| tvOS | Device and simulator variants |
-| watchOS | Device and simulator variants supported by selected SDK |
-| visionOS | Device and simulator variants |
-| Mac Catalyst | Separate macabi variant, not ordinary macOS |
-
-Use Xcode/Apple SDK tools to build frameworks or static libraries with headers. For Swift public binary distribution, use library evolution/module stability where applicable, verify .swiftinterface and module metadata, and avoid forcing it for source-only builds. Objective-C headers, module maps and umbrella header names must agree with configured module prefixes and Swift imports. Preserve framework symlinks, resources and bundle metadata when staging/archiving. Use xcodebuild -create-xcframework for final assembly, not a hand-written fake bundle.
-
-```text
-AppBridge.xcframework/
-├── Info.plist
-├── <ios-device-slice>/
-│   └── AppBridge.framework/
-├── <ios-simulator-slice>/
-│   └── AppBridge.framework/
-├── <macos-slice>/
-│   └── AppBridge.framework/
-├── <visionos-device-slice>/
-│   └── AppBridge.framework/
-└── <visionos-simulator-slice>/
-    └── AppBridge.framework/
-```
-
-Apple tools produce XCFramework slice identifiers; keep them distinct from PolyGlue's canonical plan IDs. Preserve the public identities of generated Swift and Objective-C modules. An XCFramework contains variants of one library product, not unrelated modules as architecture slices. If separate frameworks are needed, produce one XCFramework per framework and a SwiftPM product referencing the required binary targets. Unified mode is the library default and requires a real importable public Swift/Clang module layout and compilation proof, even if several implementation frameworks are needed. Modular mode may distribute separately importable frameworks. SwiftPM product names alone do not satisfy this contract. Build the default mixed Apple framework under section 10.6.1 and package its XCFramework; test both installed consumer imports. Include requested tvOS/watchOS/Catalyst variants as configured. Verify Info.plist library descriptors, Mach-O architecture, LC_BUILD_VERSION platform and minimum OS, actual optimization settings, public symbols, module interfaces, dependency install names/rpaths, and any required code signatures. Generate debug symbols where applicable and verify dSYM UUIDs match the exact slice binaries. Static libraries need a documented symbolication strategy rather than invented dSYM guarantees. Preserve original Swift compiler interface metadata. Remove machine-specific paths only by supported reproducible build configuration, never by modifying binary signatures or invalidating module interfaces. Signing policy is explicit. No credentials required for unsigned simulator builds.
-
-SwiftPM binary packaging defaults to a local Package.swift with binaryTarget(name:path:) and the required XCFrameworks. For an explicit remote distribution, use binaryTarget(name:url:checksum:) and the verified ZIP/checksum contract in 20.10.2. Keep local and remote representations distinct; neither packaging nor testing implicitly uploads. No fabricated URL. Verify fresh SwiftPM/Xcode consumers import generated APIs and run on requested simulator/device. Include Objective-C and Swift consumers. Test visionOS independently. Verify package contains exactly the requested valid slices and no stale sanitizer/debug slice.
-
-#### 20.6.3 Desktop libraries and native packages
-
-Stage CMake install output: include/, lib/, bin/ where applicable, CMake package config/targets, runtime dependency metadata and license notices. Build .a/.so, .a/.dylib or .lib/.dll with correct platform naming. Windows import libraries travel with DLLs. Inspect exports, architecture, runtime dependencies, SONAME/install name/rpath, CRT configuration and public ABI. Package relocatable install archives without build-machine absolute paths. Verify find_package after moving the install tree and run a separate consumer with custom generated modules. Distribute per-platform/architecture artifacts rather than implying binary portability across OSes.
-
-#### 20.6.4 Python, Dart, Flutter, C# and web packages
-
-- Python: generator wheel remains pure Python and includes resource files. Compiled bindings wheel has correct platform/interpreter tags, native dependencies and loader paths. Test import in clean venv outside source tree, installed package resource access and native calls. Do not publish a platform binary as a universal wheel.
-- Dart: produce source package and native library asset configuration for supported native targets. Verify loading from an independent pub consumer. Web package uses conditional imports and JS/WASM adapter. No FFI on web.
-- Flutter: generate platform plugin integration and stage AAR/JNI or XCFramework/native source integration where appropriate. Keep one runtime instance per intended shared context. Desktop plugins use CMake/SDK builds. Web bundles use JS/WASM. Validate actual plugin installation into clean app, build and run for every supported platform. No symlink pointing back into a developer's build tree in a distributable.
-- C#: dotnet pack emits .nupkg with managed assemblies and native assets under runtimes/<rid>/native plus appropriate dependency metadata. Validate RID and ABI resolution, package dependencies, managed assembly/native version pairing, and install from a local NuGet feed into a new project. Test native callback and ownership across the packaged ABI.
-- JS/TS/WASM: package exports and types resolve from a clean consumer. Include .wasm and required JS/worker assets, correct loader URL handling and relative asset paths. Verify npm pack contents, browser and Node execution, memory growth, BigInt mapping and TypeScript declaration compatibility. Do not claim a .d.ts-only package is an implementation.
-
-#### 20.6.5 Per-platform build recipes and consumer integration
-
-The following recipes use the same YAML library/slice selection, generated bindings, project-owned CMake root and optional preset from sections 7.7.3 and 20.4. Native compilation is delegated to CMake, with managed compilation and packaging delegated to ecosystem tools. All commands are planned interfaces. package builds missing or stale prerequisites and produces the final artifact under dist; running build first is optional. Test with an explicit format uses exact packaged bytes. Deploy consumes those bytes without rebuilding or repackaging. P0 conformance does not wait for P1 automation.
-
-| Target / platform | Format | Native compilation and final tool |
-| --- | --- | --- |
-| C/C++ desktop and supported mobile | cmake | CMake configure/build/install, archive |
-| Java/Kotlin desktop JVM | jar | Native JNI CMake per host ABI, Gradle JAR |
-| Java/Kotlin Android and XR | aar | Android NDK CMake per ABI, Gradle AAR |
-| Objective-C/Swift Apple platforms | xcframework, swiftpm | CMake/Xcode slices, xcodebuild, SwiftPM |
-| Python desktop CPython | wheel | Native extension CMake, Python wheel backend |
-| Python bindings source distribution | sdist | Source packaging; no native stage |
-| Dart native | dart | CMake FFI library, pub package integration |
-| Flutter Android, Apple, desktop, Web | flutter | Same native slices, generated Flutter plugin |
-| C#/.NET | nuget | CMake native RID slices, dotnet pack |
-| JavaScript/TypeScript browser/Node | npm | Emscripten CMake, ESM and types, npm pack |
-| WASM Web/Node | wasm | Emscripten CMake, binary/loader/assets |
-
-This is the canonical format inventory for artifact.formats and --format; no per-language aliases. For sdist, package complete generated and authorized handwritten source/build inputs, without native compilation. Test by building/installing a wheel from the exact sdist in an independent compatible environment. build --format sdist rejects with a diagnostic directing the user to package; no artificial native slice or stage. Source-only package identity uses platform-set=source, slice-set=source, configuration=none and instrumentation=none. Record the intended supported platform/target scope separately; do not confuse it with built slices. Reject native arch/variant/configuration/preset overrides for sdist; use its declared source support scope, not a fabricated platform binary. Generator wheel/sdist distribution is separate. A format is not a platform. A platform build never claims slices it did not produce. The full platform/capability matrix in section 2 remains authoritative.
-
-##### C and C++: native desktop and mobile libraries
-
-Generate C headers and typed ABI adapter, C++ API, shared support and build integration. Select the CMake root and resolved platform slice from YAML/catalog; CMake owns linkage and compilation, with optional custom toolchain/preset. Linux uses compatible GCC/Clang or an explicit cross-toolchain/sysroot; Windows uses supported MSVC or another verified toolchain with correct CRT and generator architecture; macOS uses Apple SDK, architecture and deployment floor. Configure/build/install per slice using the common plan. Stage actual .a/.so, .lib/.dll or .a/.dylib, headers, import libraries, declared native dependency closure and relocatable CMake package. Static library assembly must include actual objects or publish required transitive archives. Inspect ABI, exports, runtime dependencies and install paths. Test separate C11 and C++20 consumers with find_package from a relocated install root. For Android use NDK ABI/API settings below; for iOS/iPadOS, tvOS, watchOS, visionOS and Catalyst use proper Apple variants. Native archives are valid only for the slice actually produced, never interchangeable device/simulator outputs. If the user selects an Apple container or Android library format, use that format's packaging recipe instead of duplicating compilation.
-
-```bash
-polyglue package --library desktop --platform linux --format cmake
-```
-
-##### Java and Kotlin: desktop JVM
-
-Generate Java and/or Kotlin native public callable APIs and one shared JNI adapter, preserving the paired package/model ownership of section 10.6. Compile the native JNI shared library through CMake per OS/architecture; use actual target-compatible JDK headers, native runtime and project-owned dependencies. Generate the Gradle library project/source sets and native resource layout, or integrate with an explicit consumer-owned project that follows the same plan. Gradle compiles Java and Kotlin as selected and produces the JAR plus required dependency metadata. Include native resources organized by actual platform/architecture, or explicit compatible native companion libraries; a loader must use the exact verified native library and never fall back to another host's binary. A multi-OS JAR is assembled from validated slices from actual supported build hosts. Test independent Java and Kotlin consumers in a fresh JVM including CompletableFuture, suspend, JNI roots and native calls. Android AAR is a separate output, not a desktop JAR.
-
-```bash
-polyglue package --library jvm --platform linux --format jar
-```
-
-##### Android and Android XR: AAR
-
-Select SDK/JDK/NDK and AGP/Gradle versions compatible with the resolved API floor, project-owned Gradle settings and requested ABIs. Generate actual Java/Kotlin classes, JNI adapter and native CMake integration. For each configured ABI, use the official NDK toolchain or its correct Conan composition. Example NDK-specific configure excerpt (append the common required inputs from 20.4.5):
-
-```bash
-cmake -S /project/native/android -B /stage/arm64-v8a/cmake -DCMAKE_TOOLCHAIN_FILE=/sdk/ndk/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DPOLYGLUE_INTEGRATION_FILE=/stage/integration/polyglue-integration.cmake
-cmake --build /stage/arm64-v8a/cmake --config Release
-```
-
-A Conan-prepared native build uses its single composed toolchain, not a second independent NDK toolchain. Verify dependency API floors, actual architecture and consistent C++ runtime. Generate Gradle library settings, namespace, manifest, source sets, dependency metadata, optional consumer shrinker rules and native staging paths. Stage native slices and declared shared dependencies in jniLibs/<abi>; AGP packages them into jni/<abi> inside the AAR. Default packager stages verified precompiled slices and invokes the generated/selected Gradle wrapper's :library:assembleRelease or actual requested variant. Do not also build the same native library via externalNativeBuild. If an explicit existing project delegates native compilation to AGP, use its one validated path with the same source/toolchain inputs; no duplicate binaries. Resolve exact output via task metadata and verify AAR contents rather than copying any AAR found in build directories. Include POM/dependency metadata where needed; a raw AAR alone does not carry all transitive Maven dependencies. Native C++ consumers can use Prefab only when explicitly selected and verified; Java/Kotlin callers need not configure Prefab. Android XR follows the same Android build/AAR format with actual XR SDK/device capabilities, not an invented new binary format. Test an independent app using the resulting AAR, including release R8 behavior, real native loading, ABI and alignment requirements.
-
-```bash
-polyglue package --library mobile --platform android --format aar
-```
-
-References: [NDK CMake](https://developer.android.com/ndk/guides/cmake), [Android library packaging](https://developer.android.com/studio/projects/android-library), [native dependencies / Prefab](https://developer.android.com/build/native-dependencies).
-
-##### Apple: Objective-C and Swift XCFramework / SwiftPM
-
-Generate native Swift and Objective-C API under the actual planned public module, native C/C++ support, headers/module map and required framework integration. Select each SDK variant and architecture independently. CMake compiles native code and either the generated framework target or native objects consumed by a generated Xcode framework project. Select one proven integration path per framework; do not duplicate native compilation or generate competing public Swift modules. Use appropriate Swift module interfaces/library evolution for binary distribution, not mandatory for source-only compilation.
-
-| Platform / variant | SDK selection and slice |
-| --- | --- |
-| iOS/iPadOS device | iphoneos, requested supported device arch |
-| iOS/iPadOS simulator | iphonesimulator, supported simulator arch |
-| macOS | macosx, configured supported arm64/x86_64 |
-| tvOS | appletvos and appletvsimulator separately |
-| watchOS | watchos and watchsimulator separately |
-| visionOS | xros and xrsimulator separately |
-| Mac Catalyst | Explicit macabi target/destination, not ordinary macOS |
-
-iPadOS shares the iOS SDK/variant; do not duplicate the slice. Verify installed Xcode SDK names, actual target triples, SDK availability, deployment floor, architecture support and native dependency linkage. Use CMake sysroot, architecture, deployment settings and correct generator/toolchain. Catalyst requires actual compatible target/compiler flags and destination, not just a macOS flag. For an Xcode archive-based framework build use the real scheme, generic destination, SKIP_INSTALL=NO and BUILD_LIBRARY_FOR_DISTRIBUTION=YES where appropriate. Merge architectures only within the same platform variant and compatible settings; keep device/simulator separate. Stage complete framework bundles or native static libraries plus headers. Assemble actual XCFramework with official Xcode tooling:
-
-```bash
-xcodebuild -create-xcframework -framework /stage/ios-device/Example.framework -framework /stage/ios-simulator/Example.framework -framework /stage/macos/Example.framework -output /stage/Example.xcframework
-```
-
-The actual configured slices and optional matching debug symbols replace the example paths; use -library and -headers for a static-library slice, not -framework. Validate Info.plist, Mach-O platform, architecture, public Swift/Clang modules, metadata and debug symbols per 20.6.2. Generate local binary targets with paths; remote mode consumes the exact existing separately packaged XCFramework ZIPs and computes SwiftPM checksums under section 20.10.2, without rebuilding or rearchiving. Preserve same public library identity, correct native dependencies, Apple code signing requirements and no mandatory signing for unsigned simulator artifacts. Test separate Objective-C and Swift consumers, including device/simulator evidence when available.
-
-```bash
-polyglue package --library apple --format xcframework
-polyglue package --library apple --format swiftpm
-```
-
-The Apple library selects its declared compatible platform set; --platform can restrict an unambiguous requested slice set according to the plan. A SwiftPM package reuses the verified local XCFramework stage or explicitly referenced remote XCFramework artifact (20.10.2). References: [Apple XCFrameworks](https://developer.apple.com/documentation/xcode/creating-a-multi-platform-binary-framework-bundle), [binary Swift packages](https://developer.apple.com/documentation/xcode/distributing-binary-frameworks-as-swift-packages).
-
-##### Python: native bindings wheel
-
-Keep the pure Python generator wheel separate from generated consumer/provider bindings. Generate Python API, CPython native adapter, CMake integration and package pyproject.toml. Choose one verified PEP 517 backend with CMake integration (e.g. scikit-build-core, subject to actual stable dependency review). A backend may execute the common CMake configure/build/install with the selected root and project-owned toolchain/preset, or package an already built verified extension when supported. Never compile two competing native extensions. Use the correct target CPython headers and ABI. Produce platform/interpreter/ABI-specific wheel through uv build --wheel or standard backend frontend; no universal or abi3 claim unless proven. Repair/audit shared dependencies through ecosystem-supported tooling as needed, including Linux compatibility tags, Windows DLL and macOS dylib paths. The required sdist follows the source-only recipe in 20.6.5, not a stub that fails at import. Until actual source-install proof exists, report that format as unimplemented, not supported. Install wheel outside source tree in a clean venv and run real generated calls, native callbacks, lifetime and asyncio tests.
-
-```bash
-polyglue package --library python-api --platform linux --format wheel
-```
-
-References: [Python binary extensions](https://packaging.python.org/en/latest/guides/packaging-binary-extensions/), [wheel tags](https://packaging.python.org/en/latest/specifications/platform-compatibility-tags/).
-
-##### Dart and Flutter: packages and plugins
-
-Generate one public Dart model and callable API, native FFI and Web conditional adapters. Standalone Dart requires no Flutter SDK. Native CMake compiles the shared library with the required typed exported C ABI. Generate the SDK-supported native asset/loader configuration and pubspec; use one verified integration mechanism, not multiple equivalent runtime loaders. A binary package includes the actual compatible native library; a source package explicitly contains required native sources/build hook and dependencies. Do not claim an unbuilt source artifact is a binary library.
-
-| Flutter platform | Build and package integration |
-| --- | --- |
-| Android | Reuse Android AAR or verified JNI/native slices in generated plugin Gradle module; native Java/Kotlin registration when needed. |
-| iOS/iPadOS | Reuse selected XCFramework or explicitly supported source integration, actual plugin Swift/Obj-C, correct static/dynamic link/embed. |
-| macOS | Native macOS framework/library and plugin integration, own deployment floor and architecture. |
-| Linux | Generated CMake plugin, actual .so/native dependency closure. |
-| Windows | Generated CMake plugin, DLL/import library and required native dependencies. |
-| Web | Emscripten WASM and JS assets, conditional Dart Web adapter; no dart:ffi. |
-
-Use the current verified Flutter SDK plugin integration (native assets, SwiftPM or CocoaPods as appropriate) without duplicate native library owners. Flutter visionOS and other targets require actual upstream capability as in section 2. Generate pubspec.yaml, public lib entrypoint, platform integration files/registrants when needed and real packaged assets. No developer-machine symlinks in output. Use Dart/Flutter pub tools to resolve and validate; create a local package artifact, never publish to pub.dev implicitly. A multi-platform plugin assembles explicitly selected compatible native stages; one public Dart API does not imply every requested platform binary was built. Test a clean independent Flutter app using the actual package on each required platform, including initialization and teardown, not only dart analyze.
-
-```bash
-polyglue package --library dart-api --platform linux --format dart
-polyglue package --library flutter-api --platform android --format flutter
-```
-
-Reference: [Flutter package/plugin integration](https://docs.flutter.dev/packages-and-plugins/developing-packages).
-
-##### C#/.NET: NuGet
-
-Generate managed types and API, native interop declarations, CMake integration and .csproj. Compile the actual native dependencies for each requested OS/architecture, derive validated .NET runtime identifiers (RID) from real mapping, not guesses. Stage .dll/.so/.dylib and native dependency closure under runtimes/<rid>/native and managed assemblies under proper target-framework paths. Use dotnet build and dotnet pack with exact resolved library version and build metadata. Keep the canonical native loader identity, SafeHandle/delegate ownership and genuinely async Task/Async APIs. Multi-RID packages require actual compatible native slices; do not claim unbuilt RIDs. Mobile/AOT linkage and loader support must be proven on the selected SDK separately from ordinary desktop P/Invoke. Test from a clean local NuGet feed, with managed-to-native and reverse callback execution.
-
-```bash
-polyglue package --library dotnet-api --platform linux --format nuget
-```
-
-References: [NuGet native files](https://learn.microsoft.com/nuget/create-packages/native-files-in-net-packages), [.NET RID catalog](https://learn.microsoft.com/dotnet/core/rid-catalog).
-
-##### JavaScript, TypeScript and WebAssembly
-
-Generate one ESM implementation, TypeScript declarations and typed WASM bridge, with common C/C++ core compiled by Emscripten. System/CPM uses emcmake cmake -S ... -B ... or one explicit official Emscripten toolchain; Conan composes that toolchain in its verified host configuration. Baseline wasm32, additional threads/worker assets only on explicitly supported configurations. Build a library/module without fake main, with required exports, imports, .wasm and real ESM loader. Use actual browser/Node-compatible asset paths, worker files and memory configuration. A standalone WASM artifact contains the real loader and required assets/metadata, not an undocumented binary. Generate package.json exports/types/files, verify strict tsc, then npm pack the actual ESM implementation, declaration and WASM assets. TypeScript does not require a second runtime. JS-only providers use the same selected WASM core for interop capabilities (13.7). Test a clean npm consumer and actual Node/browser WASM calls, BigInt, memory growth, cancellation and supported workers.
-
-```bash
-polyglue package --library web-api --platform web --format npm
-polyglue package --library web-api --platform web --format wasm
-```
-
-References: [Emscripten CMake](https://emscripten.org/docs/compiling/Building-Projects.html), [npm pack](https://docs.npmjs.com/cli/commands/npm-pack/).
-
-##### Multi-host artifact assembly
-
-One host can package the selected platform without installing all other SDKs. A genuinely multi-platform JAR, NuGet or Flutter artifact may assemble validated stages from separate build hosts through the existing manifest infrastructure. Build emits a native stage manifest per completed native slice (library identity, slice/product kind, resolved inputs, configuration, semantic/public/ABI digests, actual toolchain, installed file hashes and relative paths). Package accepts repeatable --stage-manifest <path> for explicitly supplied immutable stages; verify each against the selected matrix before native tool execution. Build missing locally producible slices normally; fail missing nonlocal slices or any explicitly supplied incompatible stage. An explicit bad stage never falls back to a rebuild. Never regenerate or rebuild an imported stage. Require exactly one matching stage per required slice/product; reject duplicate or unused explicit stage inputs. Validate their manifests and actual files before executing package tools; keep them immutable during consumption. This is an input to the existing packager, not another build system. Match actual source/input content identity (including handwritten sources and dirty changes, not just Git revision), generator/runtime version, semantic/shared public API fingerprints, library coordinates, dependency policy and configuration. Use a trusted immutable checkout/source snapshot identity plus declared generated and dependency inputs; capture dirty/untracked inputs when allowed. A non-Git project uses the same source snapshot contract. Obtain actual native input evidence from the project/native tools, not Python source discovery; when a complete shared source identity cannot be verified, reject cross-host assembly. Each slice's physical ABI fingerprint, architecture, SDK, toolchain and native dependency graph must satisfy that slice's expected plan, not be equal across architectures/OSes. Host-local paths and plan IDs are not cross-host identities. Native byte hashes are verified individually. Never compare Linux ELF and Windows PE ABI digests as if they should match. Reject missing/incompatible slices, no silent omission or unsupported cross-compilation claim. Example: polyglue package --library jvm --format jar --stage-manifest /stages/linux/stage-manifest.json --stage-manifest /stages/windows/stage-manifest.json, assuming those are the declared slices. The manifests and referenced stage files travel together, with all paths relative to their validated stage roots. A secondary assembly job may consume exact trusted immutable inputs; baseline CI target jobs still generate independently. Test missing, duplicate, tampered, mixed-revision, mixed-configuration and wrong-ABI stages, plus valid cross-host assembly without the other host SDK. No remote build service, general package manager or mandatory all-platform aggregate archive.
-
-#### 20.6.6 Generated build and test projects
-
-Use the existing deterministic template system to generate bindings, an integration CMake fragment, and optional editable starter projects for each ecosystem. The project CMakeLists.txt is the authority for all native compilation; the generated fragment contains only the known generated source/headers/support graph. User-owned sources and dependencies are declared in the project's native tool files. Never overwrite them. Use the generated starter, export it once for editing, or select a user-owned CMake root. Generate never executes CMake, SDKs, dependency managers or local Python.
-
-For the repository's own tests, generate real CMake/CTest, JVM Gradle/JUnit, Apple Swift/XCTest, pytest, Dart/Flutter, .NET and Node/browser/TypeScript projects with the normal templates and independent handwritten fixtures. P0 uses direct native commands, P1 tests the same projects with the convenience CLI and installed consumers. Exercise generated and project roots, explicit per-platform root and preset selection, CPM and Conan, static/shared native installs, Android ABIs, Apple SDK variants, desktop/Web, changed sources and dependencies, version propagation and failures. No duplicate Cartesian test matrix; preserve 100% first-party Python line/branch coverage and the full semantic conformance contract.
-
-### 20.7 Artifact provenance and release validation
-
-Emit the final artifact manifest only after inspecting architecture, ABI, files and metadata of the complete package. Stage and final manifests record structural validity, not test approval. The test command runs applicable installed-consumer checks against the exact artifact, recording the artifact manifest hash and the actual payload hashes in its separate test report. Do not mutate the artifact manifest after testing. A successful report for other bytes, even with the same library version and build number, cannot approve this artifact. A compile-only result must not be reported as a runtime test. Deploy checks applicable required library test evidence before uploading, without rerunning tests or rebuilding. Derive the required package case inventory independently from the artifact's declared targets, platform/slice plan and documented verification policy; a report cannot approve itself by omitting failing or missing cases. Match case IDs, manifest and payload hashes, selected configuration, toolchain/runtime identity and actual tested platform evidence. Reject skipped or blocked required cases. Local reports are evidence from the configured test execution, not cryptographic attestation of arbitrary third-party files; never accept an untrusted self-declared pass as proof. Local packaging does not require completed tests; deploy requires all applicable consumer-library evidence, distinct from PolyGlue's own release checklist. Define a non-recursive integrity layout: artifact-manifest.json lists final distributable payloads, their relative paths, byte sizes and SHA-256 hashes, but not itself or the checksum file. checksums.sha256 covers those payloads and the completed artifact-manifest.json, never itself. The deployment manifest separately records the verified hashes of the payloads, artifact manifest and checksum file. Built-in deployment evidence refers to actual storage verification; a custom delivery receipt remains explicitly user-defined unless independently verified by the same applicable storage protocol. It does not hash itself. A checksum file must agree with the artifact manifest, not authorize additional payloads. Record library/version/build, generator/runtime identity, format/layout, requested and actual slices, semantic/public/ABI digests, toolchain and source identity, dependencies/templates/flags, configuration/instrumentation, payload hashes and applicable binary inspection results. Mark source-only fields as not applicable; never fabricate binary architecture, ABI inspection or debug-symbol evidence. Use portable paths relative to the artifact root. Record test evidence separately from build provenance.
-
-Distinguish integrity (hash matches bytes), compatibility (descriptors and actual ABI match), provenance (recorded build inputs and producer), authenticity (trusted origin) and conformance (actual required test evidence). SHA-256 alone establishes none of origin, trust or execution. Use a trusted local build/CI channel and reviewed manifest producer for acceptance; optional ecosystem signing/attestation is explicit and verified against a configured trusted identity when required, not a new mandatory signing service. Reject unverifiable provenance for privileged release; ordinary local packaging can remain structurally valid without being release-approved. Preserve exact immutable bytes and verify dependencies before loading or publication; no automatic external distribution. A package manifest never claims deployment/publication; the separate deployment manifest records verified upload. Release approval additionally requires independent installed-consumer tests and all applicable release gates.
-
-Record input identity and output checksums separately. Store completed test reports outside the immutable package payload directory. Test and deploy hold a compatible read lock or consume a verified immutable snapshot of exactly the selected package and report; clean/package writers must not race those readers. Recheck hashes of the actual consumed bytes, not merely a preflight path. A clean build may produce different bytes because of toolchain or signing nondeterminism. Equal inputs do not guarantee identical binary/signed archive bytes. Verify reproducibility where tools permit it; deterministic source generation is mandatory. Use checksums to identify final bytes and store release/debug variants separately. Never reuse stale binaries or overwrite an existing published release. Local packaging never publishes to registries or uploads to storage; deployment is separate (20.10).
-
-### 20.8 Build and packaging documentation
-
-Add docs/build.md, docs/dependencies.md, docs/packaging.md, docs/deployment.md, docs/templates.md and per-format guides for CMake, Android AAR/JAR, Apple XCFramework/SwiftPM, Python wheels, Dart/Flutter, NuGet and npm/WASM. Explain prerequisites, CLI commands, configuration, output directory, standalone consumer integration, debugging, supported architectures and offline dependency setup. Include complete copyable examples and verify them in CI. AGENTS.md requires keeping the toolchain/build layout consistent, using the generator CLI for every baseline CI job, using optional delivery commands for separate packaging tests once implemented, testing artifacts independently and not introducing duplicate build systems.
-
 ### 20.9 Owner engineering standards and AGENTS.md
 
 The owner requires the engineering practices from https://github.com/paulocoutinhox/skills. AGENTS.md is the repository-level operating contract and records the applied rules, current repository map and actual commands. PROJECT.md describes the planned product and acceptance gates. Keep those roles separate. Review the applicable skill entrypoints and language references before changing code. Record the inspected revision when applying a significant policy change. The initial reviewed skills revision is fcca67d378ee025d646aa70c2b6f514c151fa5c4.
@@ -6967,124 +6278,7 @@ Mandatory conventions: English code, comments, docs and commit messages. Meaning
 
 AGENTS.md must cover architecture, code ownership, repository organization, Git delivery, privacy, security, dependency policy, generated artifacts, version and publication authorization, actual test commands and CI evidence. No task diary or claims of implemented features that are still planned. No unconditional force push, history rewrite, deletion, tag or release without specific authorization. Follow the Git skill's task-aware naming and reviewed change procedure. The single-root snapshot policy expressly authorized for the skills repository does not automatically authorize rewriting PolyGlue history. Keep main as the current development branch for explicitly requested repository edits. Do not create extra branches or pull requests without an actual need or instruction. Use real human author identity for local Git commits. Connector-created commits may use the integration identity and must be reported accurately.
 
-### 20.10 Library deployment to S3-compatible object storage
 
-Support one optional S3-compatible deployment implementation for AWS S3, Cloudflare R2 and compatible services, using the already validated artifact plan and hashes. Users may deploy the same output through their own pipeline; no mandatory cloud dependency. Do not build separate AWS and Cloudflare SDKs, a cloud provider plugin system, a registry, a release server, a CDN manager or a custom signing implementation. Other protocols or private deployment processes can use the project-local deploy.py action or consumer CI. Custom delivery still requires the verified local manifest and applicable passing test evidence under section 20.7; no bypass of artifact identity or release authorization. Built-in S3/R2 remains a fully specified P2 deliverable; custom actions need not install boto3 unless they use it.
-
-Use the latest stable verified boto3/botocore versions through a Python optional dependency extra named deploy. Keep the compiler, native runtime, generation and ordinary packaging independent of the deployment dependency. An installed tool without the extra produces a clear instruction to install it when built-in S3 deploy is explicitly requested; a selected custom deploy action does not require boto3 unless its own code needs it. No AWS CLI or cloud credentials required for local generation/build/package.
-
-#### 20.10.1 Destination configuration
-
-Use named destinations at project level. Each destination has the same S3 protocol configuration. Deploy selects a named destination explicitly. Identical artifact bytes may be uploaded to another bucket without rebuilding; remote SwiftPM manifests retain their original referenced XCFramework destination and URL.
-
-```yaml
-deploy:
-  destinations:
-    aws:
-      bucket: company-libraries
-      prefix: libraries
-      region: us-east-1
-
-    r2:
-      bucket: company-libraries
-      prefix: libraries
-      endpoint_url: https://ACCOUNT_ID.r2.cloudflarestorage.com
-      region: auto
-      addressing_style: path
-
-    compatible:
-      bucket: company-libraries
-      prefix: internal/libraries
-      endpoint_url: https://storage.example.com
-      region: us-east-1
-      addressing_style: path
-```
-
-The destination names/account values are illustrative; do not commit real account or credential values. An omitted endpoint uses the official AWS SDK endpoint resolution. Custom endpoints are explicit HTTPS S3 API endpoints, not public CDN URLs. Allow an explicit local HTTP endpoint only in an isolated test fixture without real credentials. Keep TLS certificate verification enabled. Validate bucket, prefix, region, endpoint and addressing style. Reject embedded endpoint credentials and ambiguous path segments. Credentials come from the standard AWS credential provider chain, such as environment variables AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, an explicitly selected local profile or temporary AWS role credentials. R2 uses its S3 API access key pair with scoped permissions. A custom S3 endpoint must be explicitly trusted and use credentials intended for that service; prohibit cross-origin credential-bearing redirects or endpoint changes unless the resulting origin is independently validated as the same authorized service. Do not silently use AWS role or instance credentials against a custom endpoint. For a custom endpoint, require an explicitly selected service profile or explicitly supplied environment credentials. Keep actual credentials out of the project configuration. Validate the effective endpoint, including SDK environment overrides, against the destination selected by the user before creating a client. Do not store keys in YAML, manifests, command arguments, logs or generated library. Do not discover or provision buckets, change IAM, public access, ACLs, lifecycle or CDN settings.
-
-#### 20.10.2 CLI and versioned object keys
-
-```bash
-uv sync --locked --extra deploy
-uv run --locked polyglue package --library apple --format xcframework
-uv run --locked polyglue test --library apple --format xcframework
-uv run --locked --extra deploy polyglue deploy --library apple --format xcframework --destination r2 --dry-run
-uv run --locked --extra deploy polyglue deploy --library apple --format xcframework --destination r2
-```
-
-These are planned commands, not working commands yet. The deploy command uses exactly one selected artifact manifest. Library, format, platform/slice set, configuration and local plan identity must resolve unambiguously; actual sanitizer and toolchain are recorded in the manifest. Accept --artifact-manifest <path> for an exact existing artifact. It supplies artifact selection but not release or destination authorization: if additional library/format/platform/configuration selectors are supplied, they must match the manifest exactly. Reject native-build overrides with existing-artifact test/deploy; never rebuild. The manifest's library/version/build and selected layout must match the active project's declared contract. Packaged-artifact tests use the same selection rules and never rebuild. Missing or ambiguous packages are errors, not a reason to rebuild or select the newest directory. Dry-run prints destination and the exact object keys, sizes, version/build and checksums without opening a cloud connection or requiring credentials.
-
-Use stable public coordinates beneath the configured prefix: library/version/build-<number>/format/platform-set/slice-set/configuration/instrumentation-id/payload-relative-path. Instrumentation ID is the normalized actual sanitizer set (none for ordinary release). Exclude the local plan ID from remote keys: different bytes at the same public coordinates must conflict, not create another release under a new plan hash. Use deterministic sorted canonical platform/slice IDs, safe path segments and forward slashes. Source-only artifacts use the source/none coordinates defined in 20.6.5; SwiftPM layout discriminators follow this section. Encode composite slice sets as one unambiguous, bounded key segment (e.g. a versioned digest of the sorted length-delimited IDs); store the full set in the manifest. Never embed raw slash-containing slice IDs as unvalidated object-key components. Example for an Apple product with library version 1.2.3 and build number 42:
-
-```text
-s3://company-libraries/libraries/
-└── apple/
-    └── 1.2.3/
-        └── build-42/
-            └── xcframework/
-                └── ios/
-                    └── <actual-slice-set>/
-                        └── release/
-                            └── none/
-                                ├── AppBridge.xcframework.zip
-                                ├── artifact-manifest.json
-                                ├── checksums.sha256
-                                └── deployment-manifest.json
-```
-
-A library with multiple frameworks may emit multiple archives within the same selected artifact set. Use actual validated platform and slice identity, not the placeholder above. Preserve archive filenames required by package ecosystems. Archive directory-based distributions during package, not deploy. Include those exact downloadable archives in the artifact manifest and checksums. Never archive a directory again at deploy time because the bytes and SwiftPM checksum could change. Debug-symbol archives may be included only if explicitly listed for distribution. Do not upload source trees, .env, unlisted build logs, caches, credentials or arbitrary files under dist. No mutable latest key, automatic promotion, public ACL, object deletion, bucket sync or overwrite command.
-
-For SwiftPM, libraries.<id>.artifact.swiftpm.mode is local (default) or remote. Remote mode requires xcframework_manifest (config-relative path to an existing verified artifact manifest), destination (ID from deploy.destinations), and download_base_url (explicit HTTPS download origin/base path, independent of the S3 API endpoint) within that same block. Resolve the destination's bucket/prefix/endpoint from its named configuration; record its non-secret identity and reject later destination changes for the referenced XCFramework. Local mode rejects these remote-only settings. No credentials, network discovery or upload during package. The download base maps to the selected destination prefix; append the escaped relative object key once. Reject userinfo, query, fragment and path traversal in the base URL; URL-encode each key segment without changing the S3 key. The xcframework format must be permitted as a separate distributable for that library. Build the remote Package.swift from that artifact's exact immutable ZIP object key and checksum, never from a newly archived private SwiftPM stage. Store the referenced manifest hash, destination, object key and ZIP hash in the SwiftPM manifest. Remote and local SwiftPM variants use distinct format path segments (swiftpm-local or swiftpm-remote) locally and remotely, but the only CLI format ID is swiftpm. Include the mode and referenced artifact hash (remote only) in the local plan identity; never infer mode from the presence of an existing directory. Remote packaging and dry-run are offline. Match the referenced XCFramework library/version/build, public contract, selected compatible slices and instrumentation; reject missing ZIPs, incompatible Swift/Clang modules or ambiguous framework ownership. Compute swift package compute-checksum over each exact referenced ZIP. Before real remote SwiftPM deployment, verify the referenced XCFramework completion manifest and ZIP bytes at its recorded destination; do not upload that prerequisite implicitly. Test remote Package.swift and the exact referenced ZIP using a controlled local HTTP fixture with a test-only URL substitution; retain the original manifest bytes and check their real URL and checksum independently. Actual remote download verification requires explicit network/deployment authorization. Never upload prerequisites implicitly, expose private buckets, set public ACLs or embed expiring links in permanent SwiftPM manifests. Consumers provide authorized download access. Local packages require no destination.
-
-#### 20.10.3 Upload, integrity and interruption
-
-- Validate the manifest schema, selected identity, listed relative paths, byte lengths and SHA-256 values of all files before any network write. Reject symlink escapes and undeclared files. Reject duplicate normalized paths, case-insensitive destination collisions where applicable, traversal, absolute paths, unsafe archive entries, and payload names reserved for artifact-manifest.json, checksums.sha256 or deployment-manifest.json at the artifact root. Validate archives before extraction and preserve only safe relative framework symlinks contained within the artifact. Use the immutable packaged bytes for upload. Prevent concurrent mutation of the selected local package during upload.
-- Before any write, inspect an existing deployment-manifest.json. If present, validate the expected completion identity and all referenced object bytes: identical intact sets succeed without writes; missing, altered or conflicting sets fail. Only when no completion manifest exists may the invocation resume or begin an incomplete upload. First conditionally create artifact-manifest.json at the destination, before uploading any payload. This existing manifest serves as the immutable identity of the intended artifact set, not a completion signal. When it already exists, compare its exact bytes or verified SHA-256 with the local manifest and reject a different artifact set before writing any other object. This prevents concurrent deployments of different builds at the same identity from mixing their payloads. The later deployment-manifest.json is still the only completion signal.
-- Upload only the manifest allowlist and accompanying checksum/manifest files. Record the library version, build number and checksum in object metadata where appropriate. Set content types correctly. Do not treat an S3 ETag as SHA-256 or as a universal MD5.
-- Use conditional creation with If-None-Match: * on PutObject or CompleteMultipartUpload. Check required operations against the current provider API. A preliminary HEAD followed by unconditional PUT is not an atomic overwrite guard. Do not remove the condition if a compatible provider rejects it. Report an unsupported deployment endpoint explicitly.
-- Use single PUT for appropriate file sizes and multipart for files that require it. Reuse the official SDK's protocol functionality. If its high-level transfer helper cannot pass the required condition, use the necessary low-level SDK operations rather than inventing a client. Stream bounded chunks and abort only multipart sessions created by this invocation on a known failure. Never delete committed objects automatically. A conditional-write conflict or an ambiguous completion response must be reconciled by reading the exact destination object and verifying its bytes. An existing identical object may be reused. A different object is an error. If no committed object exists and an S3 multipart completion cannot be retried with its original upload ID, fail cleanly and let an explicit rerun start a new multipart upload. Never retry as an unconditional write.
-- Verify remote bytes through a provider-verified full-object SHA-256 checksum or a streaming read and hash. Multipart composite checksums are not full-object SHA-256. A checksum advertised only in user metadata is not proof of transferred bytes. Use the storage API, not a potentially stale CDN cache, for verification. Set bounded network timeouts and SDK transport retries for safe transient failures. Never retry by dropping a conditional write or changing the destination.
-- Publish deployment-manifest.json last using the same conditional write. It records the artifact manifest hash, library version/build, selected artifact identity and the verified object keys and hashes. Its presence marks the artifact set as complete. Do not claim a multi-object atomic transaction. A partial upload is not a successful deployment and consumers must use the completion manifest rather than directory listing. If a concurrent identical invocation finishes first, verify its completion manifest and object bytes; use the same intact-set rule. Construct completion manifest bytes deterministically from the selected immutable identity, destination-relative keys and verified hashes, without wall-clock timestamps, run IDs or upload-order-dependent fields. Store observational timestamps and request IDs in separate local logs/evidence, not in the immutable completion manifest; concurrent identical uploads must propose identical completion bytes.
-- If interrupted, leave committed immutable objects intact. An explicit re-run with the exact same artifact can verify and reuse already committed identical bytes, then upload missing objects and finish the deployment manifest. If an existing object or completion manifest differs, fail and require a new explicitly selected build number or destination. No silent overwrite or automatic rollback/deletion. Concurrent identical uploads converge to one complete artifact set. Concurrent differing bytes cannot replace a committed object or completion manifest. The first conditional manifest claim prevents conflicting deployments from mixing payloads. This guarantee assumes other writers respect the immutable destination policy. PolyGlue does not control external writers, bucket lifecycle or deletion policies.
-- Report actual completed keys, errors and the final deployment manifest path. Return nonzero when upload or verification fails, even if some objects were committed. Do not mark unverified content complete.
-
-The initial protocol surface is deliberately small: object creation, read/head verification and multipart creation, part upload, conditional completion and abort when required. Document least-privilege permissions scoped to the chosen bucket/prefix, including read permission for verification and multipart cleanup permission when required. AWS and R2 both document conditional writes. Other S3-compatible implementations must prove the required behavior before being listed as verified.
-
-Official implementation references:
-
-- https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html
-- https://developers.cloudflare.com/r2/api/s3/conditional-operations/
-- https://developers.cloudflare.com/r2/api/s3/api/
-- https://docs.aws.amazon.com/boto3/latest/reference/services/s3.html
-
-#### 20.10.4 Deployment tests and documentation
-
-Keep ordinary deployment tests network-free and cloud-credential-free. Ordinary CI may still fetch its declared toolchain and dependency downloads under the existing cache policy. Test version/build propagation through the existing build fixtures, deterministic key calculation, dry-run, manifest selection and file checksum verification, optional dependency handling, invalid configuration and secret redaction. Test actual SDK requests and response handling with the official SDK's supported test facilities. Cover conditional conflicts, two different artifact manifests targeting the same prefix, identical re-run, partial failure, multipart abort and ambiguous completion, changed bytes, remote checksum mismatch and completion manifest ordering. Use a single focused fixture for the manifest-first conflict. Reuse the existing SDK request tests. Verify a custom endpoint does not acquire unrelated AWS role credentials. Use one focused S3-compatible integration fixture if it exercises protocol behavior that the existing SDK tests do not prove. Do not start a cloud emulator in every language job. A mocked or local fixture does not prove actual AWS/R2 interoperability. Execute a separately authorized live smoke against each claimed service using isolated test prefixes and scoped credentials. If credentials or authorization are unavailable, report the live verification as blocked. No normal push, PR, scheduled CI or package command deploys to the cloud.
-
-Provide docs/deployment.md with AWS S3, R2 and generic S3-compatible configuration, optional extra installation, credential setup without exposing secrets, versioned bucket layout, dry-run, actual explicit command, partial-failure handling, integrity checks, remote SwiftPM URL/checksum integration and using the manifest in a consumer-owned custom deployment script. No new publishing framework for other services.
-
-### 20.11 Package and deploy detail
-
-#### Immutable library deployment
-
-The selected artifact is uploaded without rebuilding it or changing its version.
-
-```mermaid
-flowchart TD
-    A["Select library version, build and manifest"] --> B["Verify local paths and SHA-256"]
-    B --> C{"Dry run?"}
-    C -->|Yes| D["Print exact destination and files"]
-    C -->|No| E["Resolve scoped credentials and S3 endpoint"]
-    E --> Q["Conditionally claim exact artifact manifest"]
-    Q -->|Different manifest| X["Fail without overwriting"]
-    Q -->|Same or newly created| F["Conditionally create payload objects"]
-    F --> G{"Remote bytes match?"}
-    G -->|No| X["Fail without overwriting"]
-    G -->|Yes| H["Write completion manifest last"]
-    H --> I["Report completed library deployment"]
-    F -->|Conflict| J["Verify existing exact bytes"]
-    J --> G
-```
 
 ## 21. Implementation phases and reviews
 
@@ -7098,12 +6292,12 @@ Use the detailed checklist in section 22 as the implementation backlog. Check an
 | 3 — complete shared runtime | Reusable ownership, callback, memory, cancellation, stream and registry/static machinery; canonical lowering, generic ownership and external adapter proof in C/C++ | Sanitizers, deterministic lifecycle races, typed static/instance calls and registry fixed/dynamic semantics, no duplicate core |
 | 4 — main host integrations (P0) | Complete JVM/Apple and Dart/Flutter, C++ → platform → Dart provider selection, generator config and naming | Both directions, actual teardown, native APIs; independent target CI |
 | 5 — generator completion (P0) | Python, C#, JS/TS/WASM, Dart Web; all mappings, configuration/schema/templates and real target conformance | 100% Python statement AND branch coverage, all feasible target tests; exact web values and common core |
-| 6 — build/package (P1), distribution (P2) | Conventional implementation roots, native builds, all specified formats, local Python actions and S3-compatible deployment; complete guides | Independently installed artifact tests, 100% Python coverage of added helpers, explicit deployment only |
+| 6 — consumer integration | Complete source integration files, version-matched support resources and platform-specific guides | Relocated consumers compile and execute through ordinary native and ecosystem tools |
 | 7 — stabilization | Full finite conformance matrix, CI, sanitizer, fuzz, performance and review | All applicable required gates pass on exact candidate SHA; owner release approval remains separate |
 
-Every phase includes implementation, purposeful automated tests, review and fixes. P0 includes HTTP, camera/grayscale and login fixtures, actual native compile/run and independent per-target CI; no need to wait for the secondary artifact CLI. Establish the generator coverage gate from the first production Python code. P1/P2 work can begin independently when prerequisites exist but must not displace unfinished generator behavior. All supported targets and formats retain final acceptance gates. Define the canonical semantics before implementation; build small executable vertical slices rather than completing every compiler customization before proving the ABI. Prove advanced types, external adapters, streams and registry in the common core before replicating host integrations. Develop tests together with each slice; do not postpone real target evidence.
+Every phase includes implementation, automated tests, review and fixes. P0 includes HTTP, camera/grayscale and login fixtures, actual native compile/run and independent per-target CI. Establish the generator coverage gate from the first production Python source. Build small executable slices and prove representative ABI, lifecycle and host integration boundaries before broad rollout. Develop tests with each feature.
 
-During phase 2, use small actual cross-host vertical slices to test Swift mixed module import and actor-safe callback, JVM unsigned/boxed conversion and native-thread attach, Dart isolate delivery plus portable int64, and WASM32 layout and async host return. Reuse eventual adapter code/fixtures rather than separate throwaway architectures. Include one sync call, async completion/cancel, owning result and explicit teardown in each feasible proof. Freeze the physical ABI only after these representative constraints are checked; blocked toolchain evidence remains a gate, not permission to claim compatibility. Complete all backend coverage in later phases. Link each checklist requirement to existing case IDs or an independently defined gate in the implementation evidence; do not create a second task tracker. Each new backend implements the established contracts and generated metadata; native package-specific version/build verification is P1, not a P0 dependency. Do not mark a backend complete until its full checklist and actual execution evidence are satisfied. Tests are developed alongside the feature, not deferred to phase 7. Review runtime contracts and compiler configuration before freezing public APIs. At completion, inspect the actual repository tree and final diff, remove unused code, obsolete tests, duplicate paths and temporary artifacts within the authorized scope. Reconcile README.md, AGENTS.md, PROJECT.md and all existing docs with implementation and CI. Verify links and examples using their actual tools. Do not delete user files or release artifacts outside the task scope.
+During phase 2, use small actual cross-host vertical slices to test Swift mixed module import and actor-safe callback, JVM unsigned/boxed conversion and native-thread attach, Dart isolate delivery plus portable int64, and WASM32 layout and async host return. Reuse eventual adapter code/fixtures rather than separate throwaway architectures. Include one sync call, async completion/cancel, owning result and explicit teardown in each feasible proof. Freeze the physical ABI only after these representative constraints are checked. Record unavailable toolchain evidence as blocked. Complete all backend coverage in later phases. Link each checklist requirement to existing case IDs or an independently defined gate in the implementation evidence; do not create a second task tracker. Each new backend implements the established contracts and generated source integration. Do not mark a backend complete until its full checklist and actual execution evidence are satisfied. Tests are developed alongside the feature, not deferred to phase 7. Review runtime contracts and compiler configuration before freezing public APIs. At completion, inspect the actual repository tree and final diff, remove unused code, obsolete tests, duplicate paths and temporary artifacts within the authorized scope. Reconcile README.md, AGENTS.md, PROJECT.md and all existing docs with implementation and CI. Verify links and examples using their actual tools. Do not delete user files or release artifacts outside the task scope.
 
 Explicit implementation gates to settle with proof-of-concept and tests: complete grammar against the specified constructs, concrete ABI declarations and numeric status codes, safe handle representation, exact unsigned/64-bit web conversions, actual executor capabilities, compiler-proven JVM/Apple ownership layouts, bounded stream implementation and concrete idiomatic lifecycle/registry/static facade signatures. Defaults and semantic policies are fixed by sections 4, 5, 7, 10, 12, 13, 14 and 15; changes require specification review, not convenient implementation fallbacks. These are engineering design gates, not permission to drop requirements.
 
@@ -7138,7 +6332,7 @@ Use the section 1.3 architecture budget as an acceptance gate. For each item ide
 - [ ] Implement the complete built-in default profiles, project/library/module defaults, target overrides and declaration annotations with defined precedence, validated machine-readable schema, type checking, normalized naming shorthand and config-relative paths. Implement config defaults/schema/resolved from the same definitions. Do not expose settings that disable safety or deterministic generation. Reject wall-clock timestamps in generated source and preserve the complete template lookup precedence.
 - [ ] Support independent Domain, Repository and Network module configurations and IDL sources, with correct import resolution regardless of physical paths, prefixes and package names.
 - [ ] Implement source and prebuilt dependencies, transitive resolution, compatible canonical symbol metadata and artifact validation. Reject duplicate or incompatible artifacts without trying old formats.
-- [ ] Implement per-target paths, header/source directories, package, namespace, module, assembly, naming, prefix/suffix by symbol category, acronym rules, visibility, availability and build settings. All applicable presentation settings must have documented defaults and granular overrides. Enforce C++ camelCase defaults and independent language-native public signatures.
+- [ ] Implement per-target paths, header/source directories, package, namespace, module, assembly, naming, prefix/suffix by symbol category, acronym rules, visibility, availability and source integration settings. All applicable presentation settings must have documented defaults and granular overrides. Enforce C++ camelCase defaults and independent language-native public signatures.
 - [ ] Resolve one complete target artifact plan before rendering, including public/internal signatures, exact concrete type/ABI conversion and ownership plans, names/includes/imports, Java/Kotlin and Apple shared ownership, JS/TS and Dart/Flutter shared output. Use the same plan for consumer/provider, docs, manifests, CMake and tests (11.3).
 - [ ] Implement libraries and --library selection, unified public entrypoint by default, modular mode, export closure, validated aliases, independent library API manifests, collision diagnostics and isolated output plans. Implement shared artifact ownership defaults, library dependency graph and module-version checks. Test real installed imports across every selected language.
 - [ ] Detect case-folded filename collisions, reserved names, overlapping outputs, path traversal, invalid symlinks and incompatible dependency identities. Preserve user-owned files.
@@ -7146,7 +6340,7 @@ Use the section 1.3 architecture budget as an acceptance gate. For each item ide
 
 ### 22.4 Templates and annotations
 
-- [ ] Package Jinja2 templates for every target, including models, interfaces, proxies, providers, marshalling and build/package metadata. Keep business rules and type/import resolution in Python, not templates.
+- [ ] Package Jinja2 templates for every target, including models, interfaces, proxies, providers, marshalling and source integration metadata. Keep business rules and type/import resolution in Python, not templates.
 - [ ] Implement project/library/module/target directory and individual template overrides, explicit inheritance of unmodified templates, documented IDs, StrictUndefined, partials, export/list/check and content fingerprinting.
 - [ ] Reject unknown IDs, missing explicit files, render failures, traversal and incompatible contexts. Never recover from an invalid custom template by silently selecting another.
 - [ ] Implement universal deprecated, thread, ownership and availability metadata and validate placement/arguments, including scoped/retained/one-shot callback parameters as specified in section 14.2. Enforce actual semantics where applicable, not comments alone.
@@ -7196,17 +6390,12 @@ Use the section 1.3 architecture budget as an acceptance gate. For each item ide
 - [ ] Verify Android and Android XR SDK/ABI/device or emulator evidence. Verify iOS/iPadOS, tvOS, watchOS, visionOS and Mac Catalyst independently, separating device, simulator and build-only results.
 - [ ] Maintain a concise capability matrix with every feasible ordered language pair, type and distinct usage case, actual platform evidence and explicit unsupported/blocker reasons. Do not infer support from a declaration.
 
-### 22.8 CMake, Python build tool and binary artifacts
+### 22.8 Generated source and support integration
 
-- [ ] P0: generate ordinary source integration, the checked-in support CMake entry and per-module fragments, and real test projects; execute native and managed tools directly. P1: thin build/package orchestration; P2: explicit deployment.
-- [ ] Provide the project-owned CMakeLists.txt template in section 20.4, with optional CPM or Conan integration, normal CMake targets, explicit user sources, install rules and native toolchain presets. Test both dependency tools using real fixtures, without YAML dependency declarations or mandatory per-slice presets/profiles.
-- [ ] Validate generated and user-owned roots, per-component cmake/module.cmake selection and target-local composition (20.4.7), optional platform-specific CMake directory, presets, exact ABI/owner identity, public header/link closure and relocated installed artifacts. Prove all support.* fixtures in 18.17.1; preserve user files.
-- [ ] Keep compile flags, linkages, dependency versions, sources, include directories and sanitizer settings in native tool files; shared SDK floors and dependency-tool selection resolve from the catalog/YAML. Python resolves the shared platform coordinates, selects SDK/toolchain, prepares optional Conan profiles and invokes native tools, checks exits and verifies outputs. Do not write a CMake interpreter or package resolver. Verify format ambiguity, explicit variant/architecture filtering, catalog-default resolution, optional Conan profiles, lockfile behavior and Catalyst destination staging.
-- [ ] Implement build/test/package/clean/doctor with direct subprocess arguments, explicit cwd, errors and owned stage directories. Delegate incremental compilation to CMake and other ecosystem tools; never reuse stale artifacts.
-- [ ] Verify relocated C/C++ installs, JVM JAR and Android AAR with native slices, Apple XCFramework/SwiftPM with actual SDK variants, Python wheels, Dart/Flutter packages, NuGet and npm/WASM with independent consumers. Test explicit cross-host stage manifest assembly and reject wrong or stale slice identity. Keep one native compilation path per slice.
-- [ ] Record actual package metadata, architecture, dependencies, runtime ownership, checksums and evidence; validate version/build coordinates from one source. Distinguish structural validation from passing tests.
-- [ ] Implement optional trusted project-local delivery action only as an escape hatch; no separate dependency setup API. Validate returned artifacts; never execute during generation/inspection/dry-run.
-- [ ] Implement optional S3-compatible deploy from exact tested package bytes; no rebuilding, automatic publication, version changes or duplicate packaging. Test conditional uploads, full-object hashes, partial/externally damaged completed sets, concurrent readers/writers, path safety, source-only identities, exact remote SwiftPM references and conflicting public coordinates.
+- [ ] Generate source integration with exact generated and support components for each applicable target. Build and execute real consumer/provider fixtures using their existing toolchains.
+- [ ] Verify target-local CMake composition, component selection, public header and link closure, shared core ownership and relocated consumer integration under section 20.4.7. Prove the support cases in section 18.17.1.
+- [ ] Verify the installed generator can materialize version-matched support and complete generated source integrations offline. Pin evidence to the tested source and support bytes.
+- [ ] Document how to include generated sources and support in the applicable native and ecosystem projects. Verify the examples with their real tools.
 
 ### 22.9 Real applications and conformance
 
@@ -7229,7 +6418,7 @@ Use the section 1.3 architecture budget as an acceptance gate. For each item ide
 - [ ] Implement safe ecosystem dependency caches and compiler caching where useful. Reuse verified same-run artifacts only for secondary jobs, always regenerate in independent baseline target jobs, parallelize and measure cold/warm duration. Never cache test verdicts.
 - [ ] Keep routine CI bounded and fast without reducing required coverage. Run long stress/fuzz/device validation deliberately when relevant and before authorized release. Inspect real logs, fix root causes and rerun affected checks.
 - [ ] Maintain the original SVG logo at extras/images/logo.svg and the concise owner-style README with a centered header, brief feature list, complete language and platform scope, no temporary development-status labels and real badges when available. Track actual implementation and verification status in the technical documents. Keep the PROJECT.md feature flowcharts consistent with all call/return, memory, type, service, compiler and distribution contracts, including explicit cancellation tokens and runtime initialization. Keep PROJECT.md the sole normative source of type/platform tables; AGENTS.md links to them rather than duplicating them. Maintain AGENTS.md with current architecture and verified commands, and user documentation for each implemented feature and target.
-- [ ] Document IDL, types/date/time, custom types, config/modules/naming/annotations/templates, runtime/ABI/ownership, async/registry, build/dependencies, packaging, library version/build configuration, S3-compatible deployment, all language guides and example execution.
+- [ ] Document IDL, types, external types, configuration, modules, naming, annotations, templates, runtime ownership, async, registry and generated-source integration for every target. Verify example execution.
 - [ ] Reconcile README.md, PROJECT.md, AGENTS.md and existing docs against actual source, command behavior, capabilities and CI. Validate links, anchors, code examples and installation steps. Remove outdated descriptions and broken references.
 - [ ] Perform a final deep review of actual affected code, generated APIs, ABI, memory, concurrency, security, build and documentation. Fix substantiated defects, rerun relevant checks and remove redundant tests/unused code.
 - [ ] Clean temporary files, stale build outputs, abandoned scripts, obsolete generated files, unused dependencies and unrelated scaffolding within the authorized scope. Preserve user-owned files, source assets and required evidence. Review final diff and repository tree.
