@@ -1,0 +1,40 @@
+{% for definition in plan.enums %}
+{% set name = definition.type.cpp_name %}
+{% set native = definition.type.c_name %}
+{% if definition.flags %}
+public struct {{ name }}: Swift.OptionSet, Swift.Sendable {
+    public let rawValue: Swift.UInt32
+
+    public init(rawValue: Swift.UInt32) {
+        self.rawValue = rawValue
+    }
+
+{% for member in definition.members %}
+    public static let {{ member.cpp_name | swift_id }}: Self = {{ "Self(rawValue: " ~ member.value ~ ")" if member.value else "[]" }}
+{% endfor %}
+}
+
+private func _pgFromNative(_ value: {{ native }}) throws -> {{ name }} {
+    guard polyglue_private_valid_{{ native }}(value) != 0 else {
+        throw PolyGlueRuntimeError(status: PG_INVALID_ARGUMENT)
+    }
+
+    return {{ name }}(rawValue: value)
+}
+{% else %}
+public enum {{ name }}: Swift.Int32, Swift.Sendable {
+{% for member in definition.members %}
+    case {{ member.cpp_name | swift_id }} = {{ member.value }}
+{% endfor %}
+}
+
+private func _pgFromNative(_ value: {{ native }}) throws -> {{ name }} {
+    guard let result = {{ name }}(rawValue: value) else {
+        throw PolyGlueRuntimeError(status: PG_INVALID_ARGUMENT)
+    }
+
+    return result
+}
+{% endif %}
+
+{% endfor %}

@@ -72,7 +72,7 @@ _SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in ((
 
 
 def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
-    names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces}
+    names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
 
     if names & _RESERVED_TYPES:
         name = min(names & _RESERVED_TYPES)
@@ -83,11 +83,21 @@ def swift_identifier(name: str) -> str:
     return f"`{name}`" if name in _KEYWORDS else name
 
 
+def swift_throwing_types(plan: NativePlan) -> set[str]:
+    throwing = {definition.type.c_name for definition in plan.enums}
+
+    for record in plan.records:
+        if any(field.type.c_name in throwing for field in record.fields):
+            throwing.add(record.type.c_name)
+
+    return throwing
+
+
 def swift_type(native_type: NativeType) -> str:
     if native_type.boolean:
         return "Swift.Bool"
 
-    if native_type.record:
+    if native_type.record or native_type.nominal:
         return native_type.cpp_name
 
     return f"Swift.{_SCALAR_NAMES[native_type.c_name]}"

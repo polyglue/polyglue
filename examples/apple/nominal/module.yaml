@@ -1,0 +1,4 @@
+module:
+  name: modes
+sources:
+  - modes.idl

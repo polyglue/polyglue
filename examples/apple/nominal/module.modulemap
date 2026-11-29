@@ -1,0 +1,4 @@
+module PolyGlueNominalFixture {
+    header "modes-interop.h"
+    export *
+}

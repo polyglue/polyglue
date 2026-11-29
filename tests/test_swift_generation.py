@@ -45,3 +45,24 @@ def test_rejects_a_swift_type_that_collides_with_support_namespace(tmp_path):
 
     assert raised.value.code == "SWIFT_NAME_COLLISION"
     assert not output.exists()
+
+
+def test_swift_lowers_nominal_values_in_nested_records(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: modes}\nsources: [modes.idl]\n", encoding="utf-8")
+    idl = "module modes; enum Mode { Default = -2147483648, Current = 7 } flags Access { None = 0, Read = 1, Remote = 2147483648 } record Request { mode: Mode; access: Access; } record Envelope { input: Request; } interface Service { configure(input: Envelope): Envelope; }"
+    (tmp_path / "modes.idl").write_text(idl, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    output = tmp_path / "swift"
+    compiler.generate("swift", output)
+    compiler.generate("cpp", tmp_path / "cpp")
+
+    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "cpp" / "polyglue-native.h").read_bytes()
+    source = (output / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert "public enum Mode: Swift.Int32, Swift.Sendable" in source
+    assert "case Default = -2147483648" in source
+    assert "public struct Access: Swift.OptionSet, Swift.Sendable" in source
+    assert "public static let None: Self = []" in source
+    assert "public static let Remote: Self = Self(rawValue: 2147483648)" in source
+    assert "private func _pgFromNative(_ value: pg_modes_value_envelope) throws -> Envelope" in source
+    assert "func configure(input: Envelope) throws -> Envelope" in source

@@ -1,0 +1,20 @@
+module modes;
+
+enum Mode { Default = -2147483648, Current = 7 }
+
+flags Access { None = 0, Read = 1, Remote = 2147483648, All = 2147483649 }
+
+record Settings {
+    mode: Mode;
+    access: Access;
+}
+
+record Envelope {
+    settings: Settings;
+}
+
+interface Configuration {
+    configure(input: Envelope): Envelope;
+    invalidResult(): Mode;
+    invalidFlags(): Access;
+}

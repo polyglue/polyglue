@@ -66,12 +66,14 @@ The `owner` comes from a provider binding in an explicit context. See the runnab
 | --- | --- | --- | --- | --- |
 | Record | `record Operands { leftValue: int32; rightValue: int32; }` | ✅ `calculator::Operands{20, 22}` | ✅ `Operands(20, 22)` | ✅ `Operands(leftValue: 20, rightValue: 22)` |
 | Nested record | `record Request { input: Operands; }` | ✅ `Request{{20, 22}}` | ✅ `Request(Operands(20, 22))` | ✅ `Request(input: Operands(leftValue: 20, rightValue: 22))` |
-| Closed enum | `enum Mode { Default = -2147483648, Current = 7 }` | ✅ `Mode::Current` | 🧭 `Mode.Current` | 🧭 `Mode.current` |
-| Flags | `flags Access { Read = 1, Remote = 2147483648 }` | ✅ `Access::fromBits(2147483649u)` | 🧭 `access` as a typed `Access` mask | 🧭 `let access: Access = [.read, .remote]` |
+| Closed enum | `enum Mode { Default = -2147483648, Current = 7 }` | ✅ `Mode::Current` | 🧭 `Mode.Current` | ✅ `Mode.Current` |
+| Flags | `flags Access { Read = 1, Remote = 2147483648 }` | ✅ `Access::fromBits(2147483649u)` | 🧭 `access` as a typed `Access` mask | ✅ `let access: Access = [.Read, .Remote]` |
 | Interface and instance call | `interface Calculator { sum(input: Operands): Answer; }` | ✅ `api->sum({20, 22})` | ✅ `api.sum(Operands(20, 22))` | ✅ `try api.sum(input: operands)` |
-| Async instance call | `async update(mode: Mode, access: Access): Access;` | ✅ `api->update(Mode::Current, Access::Read).get()` | 🧭 `api.update(Mode.Current, access)` in a suspending function | 🧭 `try await api.update(mode: .current, access: access)` |
+| Async instance call | `async update(mode: Mode, access: Access): Access;` | ✅ `api->update(Mode::Current, Access::Read).get()` | 🧭 `api.update(Mode.Current, access)` in a suspending function | 🧭 `try await api.update(mode: .Current, access: access)` |
 
 Enums use their assigned values. Flags can combine declared bits and accept the empty mask. The C++ `get()` call waits for the result on the calling thread. The fixture also exercises an explicit future cancellation. [Native async IDL and fixtures](../examples/native-async/operations.idl)
+
+Swift uses `Int32` raw values for enums and a `UInt32` `OptionSet` for flags. The generated `configure` call accepts both inside a nested record. [Swift and C++ enum and flags fixture](../examples/apple/nominal/NominalCheck.swift)
 
 ## 📦 Values with planned bindings
 

@@ -1,14 +1,16 @@
 {% macro c_type(type) -%}
-{% if type.record %}{{ type.c_name }}{% elif type.boolean %}Swift.UInt8{% else %}{{ type | swift_type }}{% endif %}
+{% if type.record or type.nominal %}{{ type.c_name }}{% elif type.boolean %}Swift.UInt8{% else %}{{ type | swift_type }}{% endif %}
 {%- endmacro %}
 {% macro to_c(type, value) -%}
-{% if type.record %}_pgToNative({{ value }}){% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
+{% if type.record %}_pgToNative({{ value }}){% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro from_c(type, value) -%}
-{% if type.record %}_pgFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
+{% if type.c_name in throwing_types %}try {% endif -%}
+{% if type.record or type.nominal %}_pgFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 import PolyGlueNativeABI
 
+{% include "swift/enums.swift.jinja" %}
 {% for record in plan.records %}
 public struct {{ record.type.cpp_name }} {
 {% for field in record.fields %}
@@ -26,7 +28,7 @@ private func _pgToNative(_ value: {{ record.type.cpp_name }}) -> {{ record.type.
     {{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name }}: {{ to_c(field.type, "value." ~ (field.cpp_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 
-private func _pgFromNative(_ value: {{ record.type.c_name }}) -> {{ record.type.cpp_name }} {
+private func _pgFromNative(_ value: {{ record.type.c_name }}){% if record.type.c_name in throwing_types %} throws{% endif %} -> {{ record.type.cpp_name }} {
     {{ record.type.cpp_name }}({% for field in record.fields %}{{ field.cpp_name }}: {{ from_c(field.type, "value." ~ (field.c_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 

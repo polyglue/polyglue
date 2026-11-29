@@ -1,6 +1,6 @@
 # Generate Swift bindings
 
-The initial Swift backend accepts synchronous contracts over booleans, fixed-width integers, floating-point scalars and records. Swift owns the public value structs and throwing instance protocols. The generated Clang module connects them to the same C ABI used by [C and C++](native-generation.md).
+The Swift backend accepts synchronous contracts over booleans, fixed-width integers, floating-point scalars, closed enums, flags and records. Swift owns the public value structs and throwing instance protocols. The generated Clang module connects them to the same C ABI used by [C and C++](native-generation.md).
 
 ```bash
 uv sync --locked
@@ -16,6 +16,8 @@ swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I 
 ```
 
 The example imports `CalculatorBindings` as a separate Swift module. It calls a C++ provider from Swift and a Swift provider from an application-owned C++ thread. For an iOS simulator build, give CMake the iOS simulator SDK, architecture and deployment version. Pass the same SDK and simulator target triple to both Swift compilation steps through `xcrun --sdk iphonesimulator swiftc`. Run the linked fixture on the selected booted simulator using `xcrun simctl spawn`.
+
+The enum and flags example imports `ModeBindings`. An enum's `rawValue` is its assigned `Int32` value. A flags value uses Swift's `OptionSet` and carries a `UInt32` mask. The call rejects unknown bits before entering the provider and rejects invalid values returned by a provider. [IDL](../examples/apple/nominal/modes.idl) · [Interop fixture](../examples/apple/nominal/NominalCheck.swift) · [Build commands](../.github/workflows/swift.yml)
 
 Provider registration takes an explicit native context and requires a `Sendable` Swift implementation. Use an implementation whose methods and final destruction can run on the calling native thread. `bind` holds the Swift implementation and typed table until the native runtime destroys the last reference. `connect` retains a separate ticket. `close()` releases a Swift owner. An explicitly retained native ticket must be released by its native consumer.
 

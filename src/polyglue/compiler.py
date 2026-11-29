@@ -13,7 +13,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_config import analyze_source_config
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
-from polyglue.swift_profile import swift_identifier, swift_type, validate_swift
+from polyglue.swift_profile import swift_identifier, swift_throwing_types, swift_type, validate_swift
 from polyglue.wasm_profile import WasmProfile
 
 
@@ -37,7 +37,7 @@ class Compiler:
 
         plan = lower_native(analyze_source_config(self.config), span, allow_async=target in {"c", "cpp"})
 
-        if plan.enums and target not in {"c", "cpp"}:
+        if plan.enums and target not in {"c", "cpp", "swift"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Enum and flags bindings are not implemented for target: {target}", span)
 
         if target == "swift":
@@ -69,7 +69,8 @@ class Compiler:
 
         if target == "swift":
             environment.filters.update(swift_id=swift_identifier, swift_type=swift_type)
-            files["polyglue-native.swift"] = environment.get_template("swift/bindings.swift.jinja").render(plan=plan).encode("utf-8")
+            throwing_types = swift_throwing_types(plan)
+            files["polyglue-native.swift"] = environment.get_template("swift/bindings.swift.jinja").render(plan=plan, throwing_types=throwing_types).encode("utf-8")
             files["native-abi/module.modulemap"] = environment.get_template("swift/module.modulemap.jinja").render().encode("utf-8")
 
         if profile is not None:
