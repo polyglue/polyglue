@@ -1,0 +1,29 @@
+#ifndef POLYGLUE_KOTLIN_LIST_PROVIDER_H
+#define POLYGLUE_KOTLIN_LIST_PROVIDER_H
+
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "polyglue-native.hpp"
+
+class KotlinListProvider final : public arrays::ListStore::Provider {
+   public:
+    arrays::Series echo(arrays::Series input) override { return input; }
+
+    polyglue::Result<std::vector<float>, std::vector<bool>> inspect(std::optional<std::vector<float>> input) override {
+        using Outcome = polyglue::Result<std::vector<float>, std::vector<bool>>;
+        return input ? Outcome::success(*input) : Outcome::failure({true, false, true});
+    }
+
+    void measure(std::string label, std::vector<double> readings, polyglue::Completion<std::vector<double>> completion) override {
+        if (label != "x") {
+            completion.fail(PG_INVALID_ARGUMENT);
+            return;
+        }
+
+        completion.complete(readings);
+    }
+};
+
+#endif

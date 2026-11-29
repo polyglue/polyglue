@@ -19,7 +19,7 @@ class KotlinProfile:
         self.package = package if package is not None else f"polyglue.generated.{plan.namespace.replace('::', '.')}"
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
-        self.unsigned_arrays = any(array.identity[1].startswith("uint") for array in plan.arrays)
+        self.unsigned_arrays = any(array.identity[0] == "array" and array.identity[1].startswith("uint") for array in plan.arrays)
         names = _RESERVED_TYPES.copy()
 
         for definition in plan.enums:
@@ -106,6 +106,9 @@ class KotlinProfile:
             return "kotlin.Boolean"
 
         if native_type.array_element is not None:
+            if native_type.identity[0] == "list":
+                return f"kotlin.collections.List<{KotlinProfile.type(native_type.array_element)}>"
+
             return f"kotlin.{KOTLIN_ARRAY_ELEMENTS[native_type.identity[1]]}Array"
 
         if native_type.value_kind:
@@ -149,14 +152,14 @@ class KotlinProfile:
 
         return f"{words}[{offset}].to{self.type(native_type).removeprefix('kotlin.')}()"
 
-    def has_text(self, native_type: NativeType) -> bool:
-        return any(kind == "PG_VALUE_UTF8" for _, _, kind in self.layout.byte_slots(native_type))
+    def needs_failure_status(self, native_type: NativeType) -> bool:
+        return any(kind == "PG_VALUE_UTF8" or kind.startswith("PG_LIST_") for _, _, kind in self.layout.byte_slots(native_type))
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str) -> str:
         if native_type.optional_payload is not None:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
 
-            if self.has_text(native_type):
+            if self.needs_failure_status(native_type):
                 payload += f", {failure}"
 
             return f"_pgWrite_{native_type.c_name}({value}, {words}, {offset}{payload})"
@@ -172,6 +175,9 @@ class KotlinProfile:
             return f"{words}[{offset}] = {bits}.toUInt().toLong()" if native_type.float_width == 32 else f"{words}[{offset}] = {bits}"
 
         if native_type.array_element is not None:
+            if native_type.identity[0] == "list":
+                return f"{references}[{offset}] = _pgWrite_{native_type.c_name}({value}, {failure})"
+
             return f"{references}[{offset}] = _pgWrite_{native_type.c_name}({value})"
 
         if native_type.value_kind:
@@ -181,7 +187,7 @@ class KotlinProfile:
         if native_type.record:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
 
-            if self.has_text(native_type):
+            if self.needs_failure_status(native_type):
                 payload += f", {failure}"
 
             return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"

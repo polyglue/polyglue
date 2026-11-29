@@ -10,6 +10,27 @@ import polyglue.support.decodeScalarArray
 {% set signed = element.removeprefix("U") %}
 {% set width = widths[signed] %}
 {% set view = "" if width == 1 else ".as" ~ signed ~ "Buffer()" %}
+{% if array.identity[0] == "list" %}
+{% set method = "" if width == 1 else signed %}
+internal fun _pgWrite_{{ array.c_name }}(value: {{ profile.type(array) }}, failure: kotlin.Int): kotlin.ByteArray {
+    val buffer = allocateScalarArray(value.size, {{ width }})
+
+    for (item in value) {
+        if (buffer.remaining() < {{ width }}) throw PolyGlueRuntimeError(failure)
+        buffer.put{{ method }}({% if element == "Boolean" %}if (item) 1 else 0{% else %}item{% if element != signed %}.to{{ signed }}(){% endif %}{% endif %})
+    }
+
+    if (buffer.hasRemaining()) throw PolyGlueRuntimeError(failure)
+    return buffer.array()
+}
+
+internal fun _pgRead_{{ array.c_name }}(value: kotlin.ByteArray?): {{ profile.type(array) }} {
+    val buffer = decodeScalarArray(value, {{ width }})
+    return java.util.Collections.unmodifiableList(kotlin.collections.List(buffer.remaining() / {{ width }}) {
+        {% if element == "Boolean" %}polyglue.support.decodeBoolean(buffer.get().toLong()){% else %}buffer.get{{ method }}(){% if element != signed %}.to{{ element }}(){% endif %}{% endif +%}
+    })
+}
+{% else %}
 internal fun _pgWrite_{{ array.c_name }}(value: {{ profile.type(array) }}): kotlin.ByteArray {
     val buffer = allocateScalarArray(value.size, {{ width }})
 {% if element == "Boolean" %}
@@ -39,4 +60,5 @@ internal fun _pgRead_{{ array.c_name }}(value: kotlin.ByteArray?): {{ profile.ty
 {% endif %}
 }
 
+{% endif %}
 {% endfor %}

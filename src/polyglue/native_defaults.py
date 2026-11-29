@@ -94,6 +94,10 @@ def kotlin_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
         assert element is not None
         name = KOTLIN_ARRAY_ELEMENTS[element.identity[0]]
         values = ", ".join(kotlin_default(replace(field, type=element, default=value), members) for value in payload)
+
+        if native_type.identity[0] == "list":
+            return f"kotlin.collections.listOf({values})"
+
         return f"kotlin.{name[0].lower() + name[1:]}ArrayOf({values})"
 
     if isinstance(payload, bytes):

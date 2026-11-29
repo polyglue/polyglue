@@ -1,5 +1,7 @@
 package polyglue.support
 
+import java.util.Collections
+
 public sealed class PolyGlueResult<out Value, out Error> {
     public class Success<out Value>(value: Value) : PolyGlueResult<Value, Nothing>() {
         private val payload = snapshot(value)
@@ -19,7 +21,11 @@ public sealed class PolyGlueResult<out Value, out Error> {
 
     private companion object {
         @Suppress("UNCHECKED_CAST")
-        fun <T> snapshot(value: T): T = if (value is ByteArray) value.copyOf() as T else value
+        fun <T> snapshot(value: T): T = when (value) {
+            is ByteArray -> value.copyOf() as T
+            is List<*> -> Collections.unmodifiableList(ArrayList(value)) as T
+            else -> value
+        }
 
         fun equalPayload(first: Any?, second: Any?): Boolean = if (first is ByteArray && second is ByteArray) first.contentEquals(second) else first == second
 

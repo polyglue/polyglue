@@ -159,9 +159,9 @@ Dart Native uses `List<String>` and `List<Uint8List>`, including in asynchronous
 
 | IDL method | C++ | Kotlin | Swift |
 | --- | --- | --- | --- |
-| `async measure(input: list<float64>): list<float64>;` | ✅ `auto values = api->measure({2, 3, 2}).get();` | 🧭 `val values = api.measure(listOf(2.0, 3.0, 2.0))` | ✅ `let values = try await api.measure(input: [2, 3, 2])` |
+| `async measure(input: list<float64>): list<float64>;` | ✅ `auto values = api->measure({2, 3, 2}).get();` | ✅ `val values = api.measure(listOf(2.0, 3.0, 2.0))` | ✅ `let values = try await api.measure(input: [2, 3, 2])` |
 
-C, C++ and Swift support ordered lists of booleans and fixed-width numbers. C++ uses `std::vector<bool>` for boolean lists and Swift uses `[Bool]`. [Native scalar list example](native-generation.md#scalar-lists) · [Swift scalar list example](swift-generation.md#scalar-lists)
+C, C++, Kotlin and Swift support ordered lists of booleans and fixed-width numbers. C++ uses `std::vector<bool>` for boolean lists, Kotlin uses `List<Boolean>` and Swift uses `[Bool]`. [Native scalar list example](native-generation.md#scalar-lists) · [Kotlin scalar list example](kotlin-generation.md#scalar-lists) · [Swift scalar list example](swift-generation.md#scalar-lists)
 
 JavaScript uses arrays for synchronous WebAssembly calls. TypeScript exposes them as `ReadonlyArray<T>`. [WebAssembly scalar list example](wasm-generation.md#scalar-lists)
 

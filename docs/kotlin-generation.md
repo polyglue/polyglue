@@ -115,3 +115,14 @@ fun roundTrip(store: Store): ULongArray {
 ```
 
 Calls copy the array values in both directions. A record copies its inputs and returns a fresh array on field access. An omitted field uses its declared default. An empty array and `null` remain distinct. Arrays work in synchronous calls, suspend calls and business result branches. [Shared IDL](../examples/native-arrays/arrays.idl) · [Android fixture](../examples/android/src/androidTest/kotlin/polyglue/example/ArrayChecks.kt)
+
+## Scalar lists
+
+Use Kotlin `List<T>` for IDL lists of booleans and fixed-width numbers. For example, `list<bool>` maps to `List<Boolean>` and `list<uint64>` to `List<ULong>`.
+
+```kotlin
+val received = store.echo(Series(exact = listOf(ULong.MAX_VALUE, 9_007_199_254_740_993uL)))
+val measured = store.measure("x", listOf(-0.0, 1.5, -0.0))
+```
+
+Lists preserve order, duplicates and exact 64-bit integer values. Records and results keep read-only snapshots. An optional list distinguishes `null` from an empty list. The bindings support lists in synchronous and suspend calls with providers on either side of JNI. [IDL](../examples/native-arrays/kotlin-lists.idl) · [Android fixture](../examples/android/src/androidTest/kotlin/polyglue/example/ArrayChecks.kt)

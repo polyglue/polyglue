@@ -13,7 +13,7 @@ internal fun _pgRead_{{ optional.c_name }}(words: kotlin.LongArray, offset: kotl
     }
 }
 
-internal fun _pgWrite_{{ optional.c_name }}(value: {{ profile.type(optional) }}, words: kotlin.LongArray, offset: kotlin.Int{% if has_bytes %}, bytes: kotlin.Array<kotlin.ByteArray?>{% endif %}{% if profile.has_text(optional) %}, failure: kotlin.Int{% endif %}) {
+internal fun _pgWrite_{{ optional.c_name }}(value: {{ profile.type(optional) }}, words: kotlin.LongArray, offset: kotlin.Int{% if has_bytes %}, bytes: kotlin.Array<kotlin.ByteArray?>{% endif %}{% if profile.needs_failure_status(optional) %}, failure: kotlin.Int{% endif %}) {
     if (value == null) {
         words[offset] = 0L
         return

@@ -440,8 +440,30 @@ def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_pat
 
     assert "#include <polyglue/list-value.hpp>" in (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match=r"Lists currently require the C, C\+\+, Dart, Swift or WebAssembly target"):
-        compiler.validate("kotlin")
+    with pytest.raises(SemanticError, match=r"Scalar lists currently require the C, C\+\+, Dart, Kotlin, Swift or WebAssembly target"):
+        compiler.validate("objc")
+
+
+def test_kotlin_scalar_lists_use_collection_types_and_jni_array_transport(tmp_path):
+    fixture = Path(__file__).resolve().parents[1] / "examples/native-arrays/kotlin.yaml"
+    compiler = Compiler.from_file(fixture)
+    compiler.generate("cpp", tmp_path / "cpp")
+    output = tmp_path / "kotlin"
+    compiler.generate("kotlin", output)
+
+    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "cpp/polyglue-native.h").read_bytes()
+    package = output / "kotlin/polyglue/generated/arrays"
+    model = (package / "Series.kt").read_text(encoding="utf-8")
+    assert "`exact`: kotlin.collections.List<kotlin.ULong> = kotlin.collections.listOf(18446744073709551615uL" in model
+    assert "`floats`?.let { java.util.Collections.unmodifiableList(java.util.ArrayList(it)) }" in model
+    api = (package / "ListStore.kt").read_text(encoding="utf-8")
+    assert "`readings`: kotlin.collections.List<kotlin.Double>" in api
+    codecs = (package / "_pg-arrays.kt").read_text(encoding="utf-8")
+    assert "buffer.putLong(item.toLong())" in codecs
+    assert "buffer.getLong().toULong()" in codecs
+    bridge = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    assert "readScalarArray<uint64_t>(offset + 1, PG_LIST_U64" in bridge
+    assert "writeScalarArray<double>(0, PG_LIST_F64" in bridge
 
 
 def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
