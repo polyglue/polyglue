@@ -6396,6 +6396,10 @@ Dart 3.14.1 on macOS arm64 passed analyzer checks and JIT and AOT execution agai
 - [ ] L5503 — **CI:** flutter.yml has distinct jobs for Android emulator, iOS simulator, macOS, Windows, Linux and Web. Run flutter analyze/test plus integration_test and actual native plugin build/run. Verify Android Kotlin…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Audio example
+
+The [Flutter audio integration test](examples/flutter/audio/integration_test/audio_test.dart) passed locally with Flutter 3.50.1 and Dart 3.14.0 on macOS and the iOS simulator. The Flutter app loads one packaged Apple framework containing both generated adapters and the shared runtime. The test presses Play and Pause, verifies a runtime error for an invalid source and closes the session. Android playback, Flutter login, and the remaining platform and lifecycle acceptance cases are open.
+
 #### Attachments
 
 - None

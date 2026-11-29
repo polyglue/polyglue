@@ -13,6 +13,7 @@
     <a href="https://github.com/polyglue/polyglue/actions/workflows/kotlin.yml"><img src="https://github.com/polyglue/polyglue/actions/workflows/kotlin.yml/badge.svg?branch=main&amp;event=push" alt="Kotlin CI status"></a>
     <a href="https://github.com/polyglue/polyglue/actions/workflows/wasm.yml"><img src="https://github.com/polyglue/polyglue/actions/workflows/wasm.yml/badge.svg?branch=main&amp;event=push" alt="WASM CI status"></a>
     <a href="https://github.com/polyglue/polyglue/actions/workflows/dart.yml"><img src="https://github.com/polyglue/polyglue/actions/workflows/dart.yml/badge.svg?branch=main&amp;event=push" alt="Dart CI status"></a>
+    <a href="https://github.com/polyglue/polyglue/actions/workflows/flutter.yml"><img src="https://github.com/polyglue/polyglue/actions/workflows/flutter.yml/badge.svg?branch=main&amp;event=push" alt="Flutter CI status"></a>
 </p>
 
 <p align="center">Generate type-safe native bindings from a shared interface definition.</p>

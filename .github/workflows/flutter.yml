@@ -1,0 +1,50 @@
+name: Flutter
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  apple:
+    name: ${{ matrix.platform }}
+    runs-on: macos-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macOS, iOS]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - name: Flutter SDK
+        run: |
+          archive="$RUNNER_TEMP/flutter.zip"
+          curl --fail --silent --show-error --location https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.1-stable.zip -o "$archive"
+          printf '%s  %s\n' 872883d49965e0cc1d8e477d2d87f2f45930d13f94b34889e53783586f04c715 "$archive" | shasum -a 256 -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Audio
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          uv sync --locked
+          flutter --version
+          if [ "$PLATFORM" = iOS ]; then
+            device=$(xcrun simctl list devices available -j | jq -er 'first(.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.isAvailable and (.name | startswith("iPhone"))) | .udid)')
+            xcrun simctl boot "$device"
+            trap 'xcrun simctl shutdown "$device"' EXIT
+            xcrun simctl bootstatus "$device" -b
+            sh examples/flutter/audio/check.sh "$PWD/build/flutter-audio-ios" "$device"
+          else
+            sh examples/flutter/audio/check.sh
+          fi

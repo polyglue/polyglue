@@ -63,6 +63,8 @@ Android   Flutter/Dart → FFI → C ABI → JNI → Kotlin AudioPlayer
 iOS       Flutter/Dart → FFI → C ABI → Apple adapter → Swift AudioPlayer
 ```
 
+The Flutter audio sample runs this path with Swift on macOS and the iOS simulator. The same Dart screen plays and pauses a generated tone. [Flutter audio example](../examples/flutter/audio/README.md)
+
 The runtime routes commands to the chosen provider. Audio stays in the platform player. In this contract, `await play` waits for the player to handle the command. Playback can continue after the call returns. A C++ caller can also use the connected audio provider through its generated binding.
 
 ## 🔌 Connect the services at startup
@@ -77,4 +79,4 @@ Flutter Web uses JS interop and can share the typed contracts with browser-compa
 
 ## 🧪 Current coverage
 
-These snippets describe the intended Flutter APIs. Dart Native ↔ C++, Kotlin ↔ C++ and Swift ↔ C++ have separate executable synchronous fixtures. Dart Native can await generated C and C++ providers, including for text, bytes and record results. The Dart Native login fixture calls a C++ provider over HTTP. The Android and Apple fixtures play and pause audio through generated Kotlin and Swift providers. Flutter integration remains open. [Android audio fixture](../examples/android/src/androidTest/kotlin/polyglue/example/AudioChecks.kt) · [Apple audio fixture](../examples/apple/audio/AudioCheck.swift) · [Dart](dart-generation.md) · [Kotlin](kotlin-generation.md) · [Swift](swift-generation.md) · [Native async operations](native-generation.md#c-async-operations)
+These snippets describe the intended Flutter APIs. Dart Native ↔ C++, Kotlin ↔ C++ and Swift ↔ C++ have separate executable synchronous fixtures. Dart Native can await generated C and C++ providers, including for text, bytes and record results. The Dart Native login fixture calls a C++ provider over HTTP. The Android and Apple fixtures play and pause audio through generated Kotlin and Swift providers. The Flutter audio sample runs on Apple hosts. Flutter Android playback and the Flutter login flow remain open. [Android audio fixture](../examples/android/src/androidTest/kotlin/polyglue/example/AudioChecks.kt) · [Apple audio fixture](../examples/apple/audio/AudioCheck.swift) · [Dart](dart-generation.md) · [Kotlin](kotlin-generation.md) · [Swift](swift-generation.md) · [Native async operations](native-generation.md#c-async-operations)
