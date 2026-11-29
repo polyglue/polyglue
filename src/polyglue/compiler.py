@@ -7,6 +7,7 @@ from jinja2 import Environment, PackageLoader, StrictUndefined
 from polyglue.dart_profile import DartProfile
 from polyglue.generated_output import publish_native
 from polyglue.kotlin_profile import KotlinProfile
+from polyglue.native_defaults import cpp_default, swift_default
 from polyglue.native_lowering import lower_native
 from polyglue.native_names import valid_cpp_namespace
 from polyglue.native_plan import NativePlan
@@ -75,13 +76,15 @@ class Compiler:
         files = {"polyglue-native.h": environment.get_template("native/bindings.h.jinja").render(plan=plan).encode("utf-8")}
 
         if target == "cpp":
+            environment.filters["cpp_default"] = cpp_default
             files["polyglue-native.hpp"] = environment.get_template("native/bindings.hpp.jinja").render(plan=plan).encode("utf-8")
 
         if target == "swift":
-            environment.filters.update(swift_id=swift_identifier, swift_type=swift_type)
+            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_type=swift_type)
             throwing_types = swift_throwing_types(plan)
             error_enums = {result.result_arguments[1].c_name for result in plan.results}
-            files["polyglue-native.swift"] = environment.get_template("swift/bindings.swift.jinja").render(plan=plan, throwing_types=throwing_types, error_enums=error_enums).encode("utf-8")
+            members = {(definition.type.c_name, member.value): member.cpp_name for definition in plan.enums for member in definition.members}
+            files["polyglue-native.swift"] = environment.get_template("swift/bindings.swift.jinja").render(plan=plan, throwing_types=throwing_types, error_enums=error_enums, members=members).encode("utf-8")
             files["native-abi/module.modulemap"] = environment.get_template("swift/module.modulemap.jinja").render().encode("utf-8")
 
         if profile is not None:

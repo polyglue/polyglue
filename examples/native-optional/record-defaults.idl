@@ -1,0 +1,17 @@
+module preferences;
+
+private const Greeting: string = "New user\u0000💡";
+
+enum ProfileMode {
+    Ready = 4
+}
+
+record ProfileSettings {
+    biography: optional<string> = Greeting;
+    account_id: uint64;
+    retry_count: int64 = -9223372036854775808;
+    disabled: bool = false;
+    scale: float32 = -0.0;
+    mode: ProfileMode = ProfileMode.Ready;
+    attachment: optional<bytes> = null;
+}

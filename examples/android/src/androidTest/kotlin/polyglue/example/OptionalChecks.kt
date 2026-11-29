@@ -5,6 +5,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import polyglue.generated.preferences.PreferencesBinding
+import polyglue.generated.preferences.ProfileMode
+import polyglue.generated.preferences.ProfileSettings
 import polyglue.generated.preferences.Search
 import polyglue.generated.preferences.Selection
 import polyglue.support.PolyGlueContext
@@ -15,6 +17,14 @@ import polyglue.support.PolyGlueRuntimeError
 internal object OptionalChecks {
     fun verify(control: LongArray, context: PolyGlueContext) = runBlocking {
         withTimeout(15_000) {
+            val defaults = ProfileSettings(accountId = 7uL)
+            val absent = ProfileSettings(biography = null, accountId = 8uL)
+            val empty = ProfileSettings(biography = "", accountId = 9uL)
+            check(defaults.biography == "New user\u0000💡" && defaults.accountId == 7uL)
+            check(defaults.retryCount == Long.MIN_VALUE && !defaults.disabled)
+            check(defaults.scale.toRawBits() == Int.MIN_VALUE && defaults.mode == ProfileMode.Ready)
+            check(defaults.attachment == null && absent.biography == null && empty.biography == "")
+
             val nativeOwner = LongArray(4)
             check(nativeBind(control, nativeOwner) == 0)
 

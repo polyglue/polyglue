@@ -9,7 +9,7 @@ package {{ profile.package_declaration }}
 {% endfor %}
 public {% if not binary_fields %}data {% endif %}class {{ record.type.cpp_name }}(
 {% for field in record.fields %}
-{{ "    " }}{% if field not in binary_fields %}val {% endif %}`{{ field.cpp_name }}`: {{ profile.type(field.type) }}{% if field.type.optional_payload %} = null{% endif %},
+{{ "    " }}{% if field not in binary_fields %}val {% endif %}`{{ field.cpp_name }}`: {{ profile.type(field.type) }}{% if field.default is not none %} = {{ field | kotlin_default(members) }}{% elif field.type.optional_payload %} = null{% endif %},
 {% endfor %}
 ){% if binary_fields %} {
 {% for field in binary_fields %}

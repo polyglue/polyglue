@@ -183,7 +183,7 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
         ("private record Hidden { id: int32; }", "NATIVE_UNSUPPORTED"),
         ("record Empty {}", "NATIVE_UNSUPPORTED"),
         ("record Generic<T> { id: T; }", "NATIVE_UNSUPPORTED"),
-        ("record Value { id: int32 = 3; }", "NATIVE_UNSUPPORTED"),
+        ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
         ("@other record Value { id: int32; }", "NATIVE_UNSUPPORTED"),
         ("record Value { items: list<int32>; }", "NATIVE_UNSUPPORTED"),
         ("interface Service { load(): Service; }", "NATIVE_UNSUPPORTED"),
@@ -219,6 +219,70 @@ def test_synchronous_values_share_the_c_header_across_targets(tmp_path, declarat
     for target in ("cpp", "dart", "kotlin", "objc", "swift", "wasm"):
         compiler.generate(target, tmp_path / target)
         assert (tmp_path / target / "polyglue-native.h").read_bytes() == header
+
+
+def test_scalar_record_defaults_are_applied_only_by_supported_host_constructors(tmp_path):
+    source = r"""
+module demo;
+private const Greeting: string = "\u0000💡\"$";
+private const Alias: string = Greeting;
+enum Mode { Ready = 4 }
+flags Rights { High = 2147483648 }
+record Settings {
+    label: optional<string> = Alias;
+    enabled: bool = false;
+    signed_min: int64 = -9223372036854775808;
+    signed_positive: int64 = 42;
+    maximum: uint64 = 18446744073709551615;
+    small: int8 = -128;
+    short_value: int16 = -32768;
+    byte_value: uint8 = 255;
+    unsigned_short: uint16 = 65535;
+    unsigned_int: uint32 = 4294967295;
+    negative_zero: float32 = -0.0;
+    tiny: float64 = 5e-324;
+    mode: Mode = Mode.Ready;
+    rights: optional<Rights> = Rights.High;
+    absent: optional<int32> = null;
+    attachment: optional<bytes> = null;
+    required: int32;
+}
+interface Store { load(input: Settings): Settings; }
+"""
+    compiler = Compiler.from_file(project(tmp_path / "input", source))
+    compiler.generate("c", tmp_path / "c")
+    baseline = (tmp_path / "c/polyglue-native.h").read_bytes()
+
+    for target in ("cpp", "swift", "kotlin"):
+        compiler.generate(target, tmp_path / target)
+        assert (tmp_path / target / "polyglue-native.h").read_bytes() == baseline
+
+    cpp = (tmp_path / "cpp/polyglue-native.hpp").read_text(encoding="utf-8")
+    assert 'label = ::std::string("\\x00\\xf0\\x9f\\x92\\xa1\\x22\\x24", 7)' in cpp
+    assert "signed_min = INT64_MIN" in cpp
+    assert "maximum = UINT64_C(18446744073709551615)" in cpp
+    assert "negative_zero = -0x0.0p+0f" in cpp
+    assert "attachment = ::std::nullopt" in cpp
+
+    swift = (tmp_path / "swift/polyglue-native.swift").read_text(encoding="utf-8")
+    assert r'Swift.String? = "\u{0}\u{1f4a1}\u{22}\u{24}"' in swift
+    assert "Swift.Float(bitPattern: 2147483648)" in swift
+    assert "Swift.Double(bitPattern: 1)" in swift
+    assert "Mode = Mode.Ready" in swift
+    assert "Swift.Int32)" in swift
+
+    kotlin = (tmp_path / "kotlin/kotlin/polyglue/generated/demo/Settings.kt").read_text(encoding="utf-8")
+    assert r'kotlin.String? = "\u0000\ud83d\udca1\u0022\u0024"' in kotlin
+    assert "kotlin.Long.MIN_VALUE" in kotlin
+    assert "kotlin.Boolean = false," in kotlin
+    assert "kotlin.Float.fromBits(0x80000000u.toInt())" in kotlin
+    assert "kotlin.Double.fromBits(0x0000000000000001uL.toLong())" in kotlin
+    assert "Rights? = Rights." in kotlin
+    assert "val `required`: kotlin.Int," in kotlin
+
+    for target in ("dart", "objc", "wasm"):
+        with pytest.raises(SemanticError, match="Record defaults currently require"):
+            compiler.validate(target)
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])

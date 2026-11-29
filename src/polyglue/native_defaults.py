@@ -1,0 +1,98 @@
+from struct import unpack
+
+from polyglue.native_field import NativeField
+from polyglue.swift_profile import swift_identifier
+
+
+def cpp_default(field: NativeField) -> str:
+    assert field.default is not None
+    payload = field.default.payload
+    native_type = field.type.optional_payload or field.type
+
+    if payload is None:
+        return "::std::nullopt"
+
+    if isinstance(payload, bytes):
+        escaped = "".join(f"\\x{byte:02x}" for byte in payload)
+        return f'::std::string("{escaped}", {len(payload)})'
+
+    if native_type.float_width:
+        width = native_type.float_width
+        number = unpack(">f" if width == 32 else ">d", payload.to_bytes(width // 8, "big"))[0]
+        return number.hex() + ("f" if width == 32 else "")
+
+    if native_type.nominal == "flags":
+        return f"{native_type.cpp_name}::fromBits(UINT32_C({payload}))"
+
+    if native_type.nominal == "enum":
+        return f"static_cast<{native_type.cpp_name}>({payload})"
+
+    if native_type.boolean:
+        return str(payload).lower()
+
+    if native_type.c_name == "uint64_t":
+        return f"UINT64_C({payload})"
+
+    if native_type.c_name == "int64_t":
+        return "INT64_MIN" if payload == -(1 << 63) else f"INT64_C({payload})"
+
+    return str(payload)
+
+
+def swift_default(field: NativeField, members: dict[tuple[str, int], str]) -> str:
+    assert field.default is not None
+    payload = field.default.payload
+    native_type = field.type.optional_payload or field.type
+
+    if payload is None:
+        return "nil"
+
+    if isinstance(payload, bytes):
+        escaped = "".join(f"\\u{{{ord(character):x}}}" for character in payload.decode("utf-8"))
+        return f'"{escaped}"'
+
+    if native_type.float_width:
+        name = "Float" if native_type.float_width == 32 else "Double"
+        return f"Swift.{name}(bitPattern: {payload})"
+
+    if native_type.nominal:
+        member = swift_identifier(members[native_type.c_name, payload])
+        return f"{native_type.cpp_name}.{member}"
+
+    return str(payload).lower()
+
+
+def kotlin_default(field: NativeField, members: dict[tuple[str, int], str]) -> str:
+    assert field.default is not None
+    payload = field.default.payload
+    native_type = field.type.optional_payload or field.type
+
+    if payload is None:
+        return "null"
+
+    if isinstance(payload, bytes):
+        utf16 = payload.decode("utf-8").encode("utf-16-be")
+        escaped = "".join(f"\\u{utf16[index : index + 2].hex()}" for index in range(0, len(utf16), 2))
+        return f'"{escaped}"'
+
+    if native_type.float_width:
+        if native_type.float_width == 32:
+            return f"kotlin.Float.fromBits(0x{payload:08x}u.toInt())"
+
+        return f"kotlin.Double.fromBits(0x{payload:016x}uL.toLong())"
+
+    if native_type.nominal:
+        return f"{native_type.cpp_name}.`{members[native_type.c_name, payload]}`"
+
+    if native_type.boolean:
+        return str(payload).lower()
+
+    if native_type.c_name == "int64_t":
+        return "kotlin.Long.MIN_VALUE" if payload == -(1 << 63) else f"{payload}L"
+
+    suffix = {"int8_t": ".toByte()", "int16_t": ".toShort()", "uint8_t": "u.toUByte()", "uint16_t": "u.toUShort()", "uint32_t": "u", "uint64_t": "uL"}.get(native_type.c_name, "")
+
+    if suffix.startswith("."):
+        return f"({payload}){suffix}"
+
+    return f"{payload}{suffix}"

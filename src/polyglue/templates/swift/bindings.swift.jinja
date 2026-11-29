@@ -37,7 +37,7 @@ public struct {{ record.type.cpp_name }}{% if plan.has_async or plan.results %}:
     public let {{ field.cpp_name | swift_id }}: {{ field.type | swift_type }}
 {% endfor %}
 
-    public init({% for field in record.fields %}{{ field.cpp_name | swift_id }} _pgField{{ loop.index }}: {{ field.type | swift_type }}{% if field.type.optional_payload %} = nil{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}) {
+    public init({% for field in record.fields %}{{ field.cpp_name | swift_id }} _pgField{{ loop.index }}: {{ field.type | swift_type }}{% if field.default is not none %} = {{ field | swift_default(members) }}{% elif field.type.optional_payload %} = nil{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {% for field in record.fields %}
         self.{{ field.cpp_name | swift_id }} = _pgField{{ loop.index }}
 {% endfor %}

@@ -4,11 +4,13 @@ from dataclasses import replace
 from graphlib import TopologicalSorter
 from hashlib import sha256
 
+from polyglue.constant_body import ConstantBody
 from polyglue.declaration import Declaration
 from polyglue.declaration_kind import DeclarationKind
 from polyglue.enum_body import EnumBody
 from polyglue.integer_literal import parse_integer_token
 from polyglue.interface_body import InterfaceBody
+from polyglue.literal_kind import LiteralKind
 from polyglue.native_enum import NativeEnum
 from polyglue.native_enum_member import NativeEnumMember
 from polyglue.native_field import NativeField
@@ -19,6 +21,7 @@ from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.record_body import RecordBody
+from polyglue.scalar_value import ScalarValue
 from polyglue.semantic_error import SemanticError
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_scope import SourceScope
@@ -65,6 +68,9 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
     for identity, (declaration, _) in sorted(entries.items()):
         _check_metadata(declaration.metadata)
 
+        if isinstance(declaration.body, ConstantBody) and not declaration.public and declaration.body.value.span in analysis.scalar_values:
+            continue
+
         if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody, EnumBody)):
             raise _unsupported("Expected a public record, interface, enum or flags declaration", declaration.span)
 
@@ -93,11 +99,31 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
         if body.parameters or not body.fields:
             raise _unsupported("Expected a nonempty record without generic parameters", declaration.span)
 
-        if any(field.default is not None for field in body.fields):
-            raise _unsupported("Native record defaults are not implemented", declaration.span)
-
         fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix)
-        records[identity] = NativeRecord(types[identity], fields)
+        fields_with_defaults = []
+
+        for field, source_field in zip(fields, body.fields, strict=True):
+            literal = source_field.default
+
+            if literal is None:
+                fields_with_defaults.append(field)
+                continue
+
+            if target not in {"c", "cpp", "swift", "kotlin"}:
+                raise _unsupported("Record defaults currently require the C, C++, Kotlin or Swift target", literal.span)
+
+            value = analysis.scalar_values.get(literal.span)
+
+            if value is None:
+                if literal.kind != LiteralKind.NULL:
+                    raise _unsupported("Expected a scalar record default or explicit null", literal.span)
+
+                assert field.type.optional_payload is not None
+                value = ScalarValue(field.type.optional_payload.identity, True, None)
+
+            fields_with_defaults.append(replace(field, default=value))
+
+        records[identity] = NativeRecord(types[identity], tuple(fields_with_defaults))
 
     graph = {}
 

@@ -1,0 +1,3 @@
+module:
+  name: preferences
+sources: [preferences.idl, record-defaults.idl]

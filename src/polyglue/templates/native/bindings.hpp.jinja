@@ -16,6 +16,8 @@
 {% if plan.has_async %}
 #include <polyglue/async-completion.hpp>
 #include <polyglue/async-future.hpp>
+{% endif %}
+{% if plan.has_async or plan.records | selectattr("has_defaults") | first is defined %}
 #include <utility>
 {% endif %}
 {% if plan.has_async or plan.optionals %}
@@ -42,6 +44,11 @@ struct {{ record.type.cpp_name }} {
 {% for field in record.fields %}
     {{ qualified(field.type, local=true) }} {{ field.cpp_name }};
 {% endfor %}
+{% if record.has_defaults %}
+
+    explicit {{ record.type.cpp_name }}({% for field in record.cpp_constructor_fields %}{{ qualified(field.type) }} pg_{{ field.c_name }}{% if field.default is not none %} = {{ field | cpp_default }}{% elif field.type.optional_payload %} = ::std::nullopt{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
+        : {% for field in record.fields %}{{ field.cpp_name }}(::std::move(pg_{{ field.c_name }})){% if not loop.last %}, {% endif %}{% endfor %} {}
+{% endif %}
 };
 
 {% endfor %}
@@ -93,12 +100,12 @@ inline {{ record.type.c_name }} to_native(const {{ qualified(record.type) }}& va
 }
 
 inline {{ qualified(record.type) }} from_native(const {{ record.type.c_name }}& value){% if not record.type.owned_name %} noexcept{% endif %} {
-    return { {% for field in record.fields %}{{ from_c(field.type, "value." ~ field.c_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
+    return {{ qualified(record.type) }}{ {% for field in record.cpp_constructor_fields %}{{ from_c(field.type, "value." ~ field.c_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 }
 
 {% if record.type.owned_name %}
 inline {{ qualified(record.type) }} from_owned(const {{ record.type.owned_name }}& value) {
-    return { {% for field in record.fields %}{{ from_c(field.type, "value." ~ field.c_name, owned=true) }}{% if not loop.last %}, {% endif %}{% endfor %} };
+    return {{ qualified(record.type) }}{ {% for field in record.cpp_constructor_fields %}{{ from_c(field.type, "value." ~ field.c_name, owned=true) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 }
 
 {% endif %}

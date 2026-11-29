@@ -22,8 +22,8 @@ uv run --locked polyglue generate --target kotlin --config examples/native-async
 uv run --locked polyglue generate --target cpp --config examples/native-async/module.yaml --output "$work/async-cpp"
 uv run --locked polyglue generate --target kotlin --config examples/native-result/module.yaml --output "$work/result-kotlin"
 uv run --locked polyglue generate --target cpp --config examples/native-result/module.yaml --output "$work/result-cpp"
-uv run --locked polyglue generate --target kotlin --config examples/native-optional/module.yaml --output "$work/optional-kotlin"
-uv run --locked polyglue generate --target cpp --config examples/native-optional/module.yaml --output "$work/optional-cpp"
+uv run --locked polyglue generate --target kotlin --config examples/native-optional/record-defaults.yaml --output "$work/optional-kotlin"
+uv run --locked polyglue generate --target cpp --config examples/native-optional/record-defaults.yaml --output "$work/optional-cpp"
 examples/android/gradlew --project-dir examples/android -PpolyglueKotlinBundle="$work/kotlin" -PpolyglueCppBundle="$work/cpp" -PpolyglueNominalKotlinBundle="$work/nominal-kotlin" -PpolyglueNominalCppBundle="$work/nominal-cpp" -PpolyglueValuesKotlinBundle="$work/values-kotlin" -PpolyglueValuesCppBundle="$work/values-cpp" -PpolyglueAudioKotlinBundle="$work/audio-kotlin" -PpolyglueAudioCppBundle="$work/audio-cpp" -PpolyglueAsyncKotlinBundle="$work/async-kotlin" -PpolyglueAsyncCppBundle="$work/async-cpp" -PpolyglueResultKotlinBundle="$work/result-kotlin" -PpolyglueResultCppBundle="$work/result-cpp" -PpolyglueOptionalKotlinBundle="$work/optional-kotlin" -PpolyglueOptionalCppBundle="$work/optional-cpp" -PpolyglueAbi=arm64-v8a assembleDebug assembleDebugAndroidTest
 adb -s "$ANDROID_SERIAL" shell setprop debug.checkjni 1
 adb -s "$ANDROID_SERIAL" install -r examples/android/build/outputs/apk/debug/polyglue-calculator-debug.apk

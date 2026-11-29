@@ -127,6 +127,14 @@ WebAssembly supports optionals in synchronous calls and records. JavaScript and 
 
 Objective-C uses `nil` with nullable objects and boxes scalars in `NSNumber`. A nullable result has a separate success status. [Objective-C example](objc-generation.md#optional-values)
 
+## 📝 Record defaults
+
+| IDL field | C++ | Kotlin | Swift |
+| --- | --- | --- | --- |
+| `biography: optional<string> = "New user";` | ✅ `ProfileSettings{7}` | ✅ `ProfileSettings(accountId = 7uL)` | ✅ `ProfileSettings(accountId: 7)` |
+
+An omitted field uses its declared default. Pass `std::nullopt`, `null` or `nil` to set the biography to absent. Scalar literals, enum and flags members, private scalar constants and optional `null` defaults are supported in C++, Kotlin and Swift. [Record defaults fixture](../examples/native-optional/record-defaults.idl)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.

@@ -48,6 +48,14 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name MessagesBindings -emit-module -emit-module-path "$work/modules/MessagesBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libMessagesBindings.a"
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/values -Xcc "-I$bundle/support/c/include" examples/apple/values/*.swift "$work/modules/libMessagesBindings.a" "$work/native/libapple-values-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/values"
           "$work/values"
+      - name: Defaults
+        run: |
+          work="$PWD/build/apple"
+          bundle="$work/defaults-swift"
+          uv run --locked polyglue generate --target swift --config examples/native-optional/record-defaults.yaml --output "$bundle"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name DefaultsBindings -emit-module -emit-module-path "$work/modules/DefaultsBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libDefaultsBindings.a"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/optional/RecordDefaultsCheck.swift "$work/modules/libDefaultsBindings.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/defaults"
+          "$work/defaults"
       - name: Audio
         run: |
           work="$PWD/build/apple"

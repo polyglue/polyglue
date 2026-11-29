@@ -1,5 +1,6 @@
 from jinja2 import Environment
 
+from polyglue.native_defaults import kotlin_default
 from polyglue.native_field import NativeField
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
@@ -40,19 +41,21 @@ class KotlinProfile:
         self.layout = WordLayout(plan, span, "KOTLIN")
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        environment.filters["kotlin_default"] = kotlin_default
         directory = "kotlin/" + self.package.replace(".", "/")
         record_template = environment.get_template("kotlin/record.kt.jinja")
         interface_template = environment.get_template("kotlin/interface.kt.jinja")
         binding_template = environment.get_template("kotlin/binding.kt.jinja")
         jni_template = environment.get_template("kotlin/bindings.cpp.jinja")
         files = {"polyglue-kotlin.cpp": jni_template.render(plan=plan, profile=self).encode("utf-8")}
+        members = {(definition.type.c_name, member.value): member.cpp_name for definition in plan.enums for member in definition.members}
 
         for definition in plan.enums:
             template = environment.get_template("kotlin/flags.kt.jinja" if definition.flags else "kotlin/enum.kt.jinja")
             files[f"{directory}/{definition.type.cpp_name}.kt"] = template.render(definition=definition, profile=self).encode("utf-8")
 
         for record in plan.records:
-            files[f"{directory}/{record.type.cpp_name}.kt"] = record_template.render(record=record, profile=self).encode("utf-8")
+            files[f"{directory}/{record.type.cpp_name}.kt"] = record_template.render(record=record, profile=self, members=members).encode("utf-8")
 
         if plan.optionals:
             template = environment.get_template("kotlin/optionals.kt.jinja")
