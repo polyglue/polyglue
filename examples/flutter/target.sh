@@ -57,10 +57,17 @@ run_flutter_test() {
     fi
 
     cp "$example/../ios/RunnerTests.swift" ios/RunnerTests/RunnerTests.swift
-    flutter build ios --config-only --simulator --debug --no-pub --target "$test_source"
+    flutter build ios --config-only --simulator --debug --no-pub --dart-define=INTEGRATION_TEST_SHOULD_REPORT_RESULTS_TO_NATIVE=true --target "$test_source"
 
     results=$(mktemp -d "$work/ios-results.XXXXXX")
-    xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -destination "id=$device" -derivedDataPath "$work/xctest" -resultBundlePath "$results/tests.xcresult" -parallel-testing-enabled NO -quiet
+    test_status=0
+    xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -destination "platform=iOS Simulator,id=$device,arch=$architecture" -derivedDataPath "$work/xctest" -resultBundlePath "$results/tests.xcresult" -parallel-testing-enabled NO -quiet || test_status=$?
+    if [ "$test_status" -ne 0 ]; then
+        xcrun xcresulttool get test-results summary --path "$results/tests.xcresult" >&2 || :
+        xcrun simctl spawn "$device" log show --last 5m --style compact --predicate 'process == "Runner"' | tail -100 >&2
+        return "$test_status"
+    fi
+
     xcrun xcresulttool get test-results summary --path "$results/tests.xcresult" >"$results/summary.json"
     uv run --project "$repo" --locked python - "$results/summary.json" <<'PY'
 import json

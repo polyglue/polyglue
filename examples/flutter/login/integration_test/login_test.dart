@@ -30,7 +30,9 @@ Future<void> _expectStatus(WidgetTester tester, String message) async {
 }
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => binding.platformDispatcher.semanticsEnabledTestValue = true);
+  tearDownAll(binding.platformDispatcher.clearSemanticsEnabledTestValue);
 
   testWidgets('Flutter signs in through the C++ HTTP provider', (tester) async {
     tester.testTextInput.register();
@@ -90,5 +92,6 @@ void main() {
     await server.close(force: true);
     await _submit(tester, 'offline');
     await _expectStatus(tester, 'Sign-in request failed');
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

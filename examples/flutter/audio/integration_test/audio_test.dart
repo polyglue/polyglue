@@ -16,7 +16,9 @@ Future<void> _expectStatus(WidgetTester tester, String message) async {
 }
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => binding.platformDispatcher.semanticsEnabledTestValue = true);
+  tearDownAll(binding.platformDispatcher.clearSemanticsEnabledTestValue);
 
   testWidgets('Flutter plays and pauses through the platform provider', (tester) async {
     final tone = await writeTone();
@@ -40,5 +42,6 @@ void main() {
     addTearDown(reopened.close);
     await reopened.play(tone.uri);
     await reopened.pause();
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }
