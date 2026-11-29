@@ -3,6 +3,8 @@
     <strong>PolyGlue</strong>
 </p>
 
+<p align="center">Generate type-safe native bindings from a shared interface definition.</p>
+
 <p align="center">
     <a href="https://github.com/polyglue/polyglue/actions/workflows/python.yml"><img src="https://github.com/polyglue/polyglue/actions/workflows/python.yml/badge.svg?branch=main&amp;event=push" alt="Python CI status"></a>
     <a href="https://github.com/polyglue/polyglue/actions/workflows/support.yml"><img src="https://github.com/polyglue/polyglue/actions/workflows/support.yml/badge.svg?branch=main&amp;event=push" alt="Support CI status"></a>
@@ -15,8 +17,6 @@
     <a href="https://github.com/polyglue/polyglue/actions/workflows/dart.yml"><img src="https://github.com/polyglue/polyglue/actions/workflows/dart.yml/badge.svg?branch=main&amp;event=push" alt="Dart CI status"></a>
     <a href="https://github.com/polyglue/polyglue/actions/workflows/flutter.yml"><img src="https://github.com/polyglue/polyglue/actions/workflows/flutter.yml/badge.svg?branch=main&amp;event=push" alt="Flutter CI status"></a>
 </p>
-
-<p align="center">Generate type-safe native bindings from a shared interface definition.</p>
 
 ## 🚀 Project
 
