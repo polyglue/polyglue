@@ -185,3 +185,28 @@ def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_p
     assert "_echo_deliver(" in bridge
     assert "PlayerBinding_nativeInvoke" in bridge
     assert (kotlin / "support/kotlin-async/AsyncConsumer.kt").is_file()
+
+
+def test_kotlin_business_results_export_typed_branches_in_both_directions(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; record Item { title: string; } enum Rejection { Failed = 1 } interface Service { async load(): Result<Item, Rejection>; async reset(): Result<void, string>; verify(): Result<int32, int32>; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    kotlin = tmp_path / "kotlin"
+    native = tmp_path / "c"
+    compiler.generate("kotlin", kotlin)
+    compiler.generate("c", native)
+
+    assert (kotlin / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    source_dir = kotlin / "kotlin/polyglue/generated/demo"
+    interface = (source_dir / "Service.kt").read_text(encoding="utf-8")
+    results = (source_dir / "_pg-results.kt").read_text(encoding="utf-8")
+    bridge = (kotlin / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    assert "PolyGlueResult<Item, Rejection>" in interface
+    assert "PolyGlueResult<kotlin.Unit, kotlin.String>" in interface
+    assert "PolyGlueResult.Success(kotlin.Unit)" in results
+    assert "read_result(output.data(), references, buffers.data(), value)" in bridge
+    assert "write_result(value, words.data(), bytes)" in bridge
+    assert "write_result(native_result, output.data(), output_values)" in bridge
+    assert (kotlin / "support/kotlin/PolyGlueResult.kt").is_file()

@@ -23,9 +23,8 @@ class AsyncConsumer {
     pg_status materialize(JNIEnv* env, const std::array<jlong, Width>& words, jsize byte_slots, Copy copy) noexcept {
         const auto values = env->NewLongArray(static_cast<jsize>(Width));
 
-        if (values == nullptr || !write(env, values, words)) {
+        if (values == nullptr) {
             env->ExceptionClear();
-            env->DeleteLocalRef(values);
             return PG_RESOURCE_EXHAUSTED;
         }
 
@@ -37,7 +36,11 @@ class AsyncConsumer {
             status = copy(output);
 
             if (status == PG_OK) {
-                status = static_cast<pg_status>(env->CallIntMethod(root_, materialize_, values, bytes));
+                if (write(env, values, words)) {
+                    status = static_cast<pg_status>(env->CallIntMethod(root_, materialize_, values, bytes));
+                } else {
+                    status = PG_RESOURCE_EXHAUSTED;
+                }
             }
         }
 

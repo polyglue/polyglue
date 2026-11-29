@@ -20,14 +20,16 @@ uv run --locked polyglue generate --target kotlin --config examples/audio/module
 uv run --locked polyglue generate --target cpp --config examples/audio/module.yaml --output "$work/audio-cpp"
 uv run --locked polyglue generate --target kotlin --config examples/native-async/module.yaml --output "$work/async-kotlin"
 uv run --locked polyglue generate --target cpp --config examples/native-async/module.yaml --output "$work/async-cpp"
-examples/android/gradlew --project-dir examples/android -PpolyglueKotlinBundle="$work/kotlin" -PpolyglueCppBundle="$work/cpp" -PpolyglueNominalKotlinBundle="$work/nominal-kotlin" -PpolyglueNominalCppBundle="$work/nominal-cpp" -PpolyglueValuesKotlinBundle="$work/values-kotlin" -PpolyglueValuesCppBundle="$work/values-cpp" -PpolyglueAudioKotlinBundle="$work/audio-kotlin" -PpolyglueAudioCppBundle="$work/audio-cpp" -PpolyglueAsyncKotlinBundle="$work/async-kotlin" -PpolyglueAsyncCppBundle="$work/async-cpp" -PpolyglueAbi=arm64-v8a assembleDebug assembleDebugAndroidTest
+uv run --locked polyglue generate --target kotlin --config examples/native-result/module.yaml --output "$work/result-kotlin"
+uv run --locked polyglue generate --target cpp --config examples/native-result/module.yaml --output "$work/result-cpp"
+examples/android/gradlew --project-dir examples/android -PpolyglueKotlinBundle="$work/kotlin" -PpolyglueCppBundle="$work/cpp" -PpolyglueNominalKotlinBundle="$work/nominal-kotlin" -PpolyglueNominalCppBundle="$work/nominal-cpp" -PpolyglueValuesKotlinBundle="$work/values-kotlin" -PpolyglueValuesCppBundle="$work/values-cpp" -PpolyglueAudioKotlinBundle="$work/audio-kotlin" -PpolyglueAudioCppBundle="$work/audio-cpp" -PpolyglueAsyncKotlinBundle="$work/async-kotlin" -PpolyglueAsyncCppBundle="$work/async-cpp" -PpolyglueResultKotlinBundle="$work/result-kotlin" -PpolyglueResultCppBundle="$work/result-cpp" -PpolyglueAbi=arm64-v8a assembleDebug assembleDebugAndroidTest
 adb -s "$ANDROID_SERIAL" shell setprop debug.checkjni 1
 adb -s "$ANDROID_SERIAL" install -r examples/android/build/outputs/apk/debug/polyglue-calculator-debug.apk
 adb -s "$ANDROID_SERIAL" install -r examples/android/build/outputs/apk/androidTest/debug/polyglue-calculator-debug-androidTest.apk
 adb -s "$ANDROID_SERIAL" shell am instrument -w -r polyglue.example.test/polyglue.example.CalculatorInstrumentation
 ```
 
-A successful run prints `Android calculator interop passed`, `Android enum and flags interop passed`, `Android text and bytes interop passed`, `Android async playback passed`, `Android async consumer passed` and `INSTRUMENTATION_CODE: -1`. The calculator checks synchronous calls in both directions, scoped calls, context closure and native-thread release. The enum and flags example checks signed enum values, masks and malformed JNI words. [Shared IDL](../examples/nominal/modes.idl)
+A successful run prints `Android calculator interop passed`, `Android enum and flags interop passed`, `Android text and bytes interop passed`, `Android async playback passed`, `Android async consumer passed`, `Android business results passed` and `INSTRUMENTATION_CODE: -1`. The calculator checks synchronous calls in both directions, scoped calls, context closure and native-thread release. The enum and flags example checks signed enum values, masks and malformed JNI words. [Shared IDL](../examples/nominal/modes.idl)
 
 Use `Mode.Current` or `Mode.fromRawValue(7)` for a declared enum value. Combine flags with `Access.Read or Access.Remote`. Use `Access.fromBits(bits)` to validate a raw mask, including zero. `and`, `xor` and `inv()` only produce combinations of known bits.
 
@@ -70,3 +72,18 @@ val reading = SensorBinding.connect(owner, context) { sensor ->
 The continuation resumes on its coroutine dispatcher. Cancelling the coroutine requests cancellation of the native operation. The native provider may still be unwinding when the coroutine finishes. Drain its work before tearing down the context.
 
 The Android fixture verifies inline and deferred results, completion from a C++ thread, runtime errors and cancellation with a late completion. [Async IDL](../examples/native-async/operations.idl) · [Android consumer](../examples/android/src/androidTest/kotlin/polyglue/example/AsyncChecks.kt)
+
+## Business results
+
+An IDL `Result<T, E>` becomes `PolyGlueResult<T, E>`. Handle both branches with `when`. A payload-free success uses Kotlin's `Unit` marker. Runtime failures throw `PolyGlueRuntimeError`.
+
+```kotlin
+val message = LoginServiceBinding.connect(owner, context) { login ->
+    when (val outcome = login.login(email, password)) {
+        is PolyGlueResult.Success -> "Signed in as ${outcome.value.userId}"
+        is PolyGlueResult.Failure -> "Login failed: ${outcome.error}"
+    }
+}
+```
+
+The Android fixture checks typed values and business failures in both directions. [Login IDL](../examples/native-result/login.idl) · [Android fixture](../examples/android/src/androidTest/kotlin/polyglue/example/ResultChecks.kt)

@@ -29,7 +29,7 @@ enum ResultCheck {
 
     private static func verifyNativeProvider(_ context: pg_token) async throws {
         var token = pg_token()
-        try check(pg_swift_result_bind(context, &token))
+        try check(pg_result_fixture_bind(context, &token))
         defer { precondition(pg_provider_release(token) == PG_OK) }
         let owner = try PolyGlueProvider(retaining: token)
         let client = try connect(LoginService.self, using: owner, in: context)
@@ -58,7 +58,7 @@ enum ResultCheck {
         defer { precondition(pg_provider_release(token) == PG_OK) }
         let status = await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
-                continuation.resume(returning: pg_swift_result_verify(context, token))
+                continuation.resume(returning: pg_result_fixture_verify(context, token))
             }
         }
 

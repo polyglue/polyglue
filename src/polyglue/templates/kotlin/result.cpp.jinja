@@ -1,0 +1,43 @@
+{% set branches = (("success", result.result_arguments[0]), ("failure", result.result_arguments[1])) %}
+{% for owned in (false, true) %}
+[[maybe_unused]] pg_status write_result(const {{ result.owned_name if owned else result.c_name }}& value, jlong* words, [[maybe_unused]] pg_jni::ByteArrays& values) noexcept {
+    switch (value.tag) {
+{% for label, branch in branches %}
+        case {{ loop.index0 }}: {
+{% for index, path, kind in profile.layout.byte_slots(branch) %}
+{% set argument = kind ~ ", " if owned else "" %}
+{{ preserved("copied" ~ index, "values.write(" ~ (index + 1) ~ ", " ~ argument ~ "value.payload." ~ label ~ path ~ ")") | indent(12, first=true) -}}
+{% endfor %}
+{% if branch.c_name != "void" and not branch.value_kind %}
+            {{ write_word(branch, "value.payload." ~ label, "words", 1) }};
+{% endif %}
+            words[0] = {{ loop.index0 }};
+            return PG_OK;
+        }
+{% endfor %}
+        default:
+            return PG_INVALID_DESCRIPTOR;
+    }
+}
+
+{% endfor %}
+pg_status read_result(const jlong* output, [[maybe_unused]] pg_jni::ByteArrays& references, [[maybe_unused]] std::vector<std::uint8_t>* buffers, {{ result.c_name }}& value) noexcept {
+    switch (output[0]) {
+{% for label, branch in branches %}
+        case {{ loop.index0 }}: {
+{% set checks = [] %}
+{% for offset, maximum in profile.layout.checks(branch) %}
+{% set _ = checks.append((offset + 1, maximum)) %}
+{% endfor %}
+{{ check_words("output", checks, "PG_INVALID_DESCRIPTOR") | indent(8, first=true) }}
+{% for index, path, kind in profile.layout.byte_slots(branch) %}
+{{ preserved("read" ~ index, "references.read(" ~ (index + 1) ~ ", buffers[" ~ (index + 1) ~ "], PG_INVALID_DESCRIPTOR)") | indent(12, first=true) -}}
+{% endfor %}
+            value = {{ result.c_name }}_{{ label }}({% if branch.c_name != "void" %}{{ read_value(branch, "output", 1) }}{% endif %});
+            return PG_OK;
+        }
+{% endfor %}
+        default:
+            return PG_INVALID_DESCRIPTOR;
+    }
+}

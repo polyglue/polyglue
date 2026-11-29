@@ -1,0 +1,31 @@
+package {{ profile.package_declaration }}
+
+import polyglue.support.PolyGlueResult
+import polyglue.support.PolyGlueRuntimeError
+
+{% for result in plan.results %}
+{% set success, failure = result.result_arguments %}
+internal fun _pgRead_{{ result.c_name }}(words: kotlin.LongArray, {% if not profile.layout.byte_slots(result) %}@Suppress("UNUSED_PARAMETER") {% endif %}bytes: kotlin.Array<kotlin.ByteArray?>?): {{ profile.type(result) }} {
+    return when (words[0]) {
+        0L -> PolyGlueResult.Success({{ "kotlin.Unit" if success.c_name == "void" else profile.decode(success, "words", 1, "bytes") }})
+        1L -> PolyGlueResult.Failure({{ profile.decode(failure, "words", 1, "bytes") }})
+        else -> throw PolyGlueRuntimeError(2)
+    }
+}
+
+internal fun _pgWrite_{{ result.c_name }}(value: {{ profile.type(result) }}, words: kotlin.LongArray, {% if not profile.layout.byte_slots(result) %}@Suppress("UNUSED_PARAMETER") {% endif %}bytes: kotlin.Array<kotlin.ByteArray?>?) {
+    when (value) {
+        is PolyGlueResult.Success -> {
+            words[0] = 0L
+{% if success.c_name != "void" %}
+            {{ profile.encode(success, "value.value", "words", 1, "bytes!!" if success.owned_name else "bytes", "2") }}
+{% endif %}
+        }
+        is PolyGlueResult.Failure -> {
+            words[0] = 1L
+            {{ profile.encode(failure, "value.error", "words", 1, "bytes!!" if failure.owned_name else "bytes", "2") }}
+        }
+    }
+}
+
+{% endfor %}

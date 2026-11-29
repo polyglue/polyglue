@@ -54,6 +54,10 @@ namespace {
 {{ write_record(record, record.type.owned_name) -}}
 {% endif %}
 {% endfor %}
+{% for result in plan.results %}
+{% include "kotlin/result.cpp.jinja" %}
+
+{% endfor %}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
@@ -68,7 +72,7 @@ namespace {
 {% include "kotlin/async-consumer.cpp.jinja" %}
 
 {% else %}
-pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if output_slots %}, {{ submit_type(operation) }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ submit_type(operation) }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, {{ output_width }}> output{};
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
@@ -78,7 +82,7 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
 {% endfor %}
 
     const auto provider = static_cast<pg_jni::Provider*>(cookie);
-{% if input_refs or output_refs %}
+{% if input_refs or operation.result.owned_name %}
     const auto send = [&]([[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {% set argument = "arg" ~ loop.index %}
@@ -89,7 +93,12 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
         return PG_OK;
     };
     const auto receive = [&]([[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
-{% if output_slots %}
+{% if operation.result.result_arguments %}
+        std::array<std::vector<std::uint8_t>, {{ output_width if output_slots else 0 }}> buffers{};
+        {{ operation.result.c_name }} value{};
+        const auto read = read_result(output.data(), references, buffers.data(), value);
+        return read == PG_OK ? submit(result_cookie, value) : read;
+{% elif output_slots %}
         std::array<std::vector<std::uint8_t>, {{ output_width }}> buffers{};
 {{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}
 {{ read_bytes("references", output_slots, "PG_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
@@ -103,7 +112,7 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
 {% else %}
     const auto status = provider->call({{ loop.index0 }}, input, output);
 {% endif %}
-{% if output_width and not output_slots %}
+{% if output_width and not operation.result.owned_name %}
 
     if (status == PG_OK) {
 {{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}        *result = {{ read_value(operation.result, "output.data()" if operation.result.record else "output", 0) }};
@@ -136,16 +145,20 @@ pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArr
     if (status != PG_OK) {
         return status;
     }
-{% if output_slots %}
+{% if operation.result.owned_name %}
 
 {% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&native_result, {{ release }});
     pg_jni::ByteArrays output_values(env, result_bytes);
+{% if operation.result.result_arguments %}
+{{ preserved("written", "write_result(native_result, output.data(), output_values)") | indent(4, first=true) -}}
+{% else %}
 {% for index, path, kind in output_slots %}
 {{ preserved("materialized" ~ index, "output_values.write(" ~ index ~ ", " ~ kind ~ ", native_result" ~ path ~ ")") | indent(4, first=true) -}}
 {% endfor %}
 {% endif %}
-{% if output_width and not operation.result.value_kind %}
+{% endif %}
+{% if output_width and not operation.result.value_kind and not operation.result.result_arguments %}
 
     {{ write_word(operation.result, "native_result", "output.data()" if operation.result.record else "output", 0) }};
 {% endif %}

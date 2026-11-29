@@ -459,7 +459,7 @@ def test_result_specializations_share_one_c_type_and_track_payload_shape(tmp_pat
     unsupported = Compiler.from_file(project(tmp_path / "managed", source.replace("async ", "")))
 
     with pytest.raises(SemanticError, match="Result operations"):
-        unsupported.validate("kotlin")
+        unsupported.validate("objc")
 
     other = tmp_path / "other"
     other.mkdir()

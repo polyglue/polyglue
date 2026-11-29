@@ -9,14 +9,18 @@ pg_status deliver_{{ operation.function }}(pg_jni::AsyncConsumer& consumer, JNIE
     const auto decode = [](void* cookie, pg_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> pg_status {
         const auto& target = *static_cast<Materializer*>(cookie);
         std::array<jlong, {{ output_width }}> words{};
-{% if output_width and not operation.result.value_kind %}
+{% if output_width and not operation.result.value_kind and not operation.result.result_arguments %}
         {{ write_word(operation.result, "value", "words.data()", 0) }};
 {% endif %}
         const auto copy = [&]([[maybe_unused]] pg_jni::ByteArrays& bytes) noexcept -> pg_status {
+{% if operation.result.result_arguments %}
+            return write_result(value, words.data(), bytes);
+{% else %}
 {% for index, path, kind in output_slots %}
 {{ preserved("copied" ~ index, "bytes.write(" ~ index ~ ", value" ~ path ~ ")") | indent(12, first=true) -}}
 {% endfor %}
             return PG_OK;
+{% endif %}
         };
         return target.consumer.materialize(target.env, words, {{ output_refs }}, copy);
     };

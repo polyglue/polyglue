@@ -138,10 +138,10 @@ A `Ready` variant case has a payload, and `Pending` represents a state by itself
 
 | Feature | IDL method | C++ | Kotlin | Swift |
 | --- | --- | --- | --- | --- |
-| Business result | `async login(email: string, password: string): Result<Session, LoginError>;` | ✅ `auto outcome = api->login(email, password).get()` | 🧭 `val outcome = api.login(email, password)` in a suspending function | ✅ `let outcome = try await api.login(email: email, password: password)` |
-| Payload-free success | `async logout(): Result<void, string>;` | ✅ `auto outcome = api->logout().get()` | 🧭 `val outcome = api.logout()` in a suspending function | ✅ `let outcome = try await api.logout()` |
+| Business result | `async login(email: string, password: string): Result<Session, LoginError>;` | ✅ `auto outcome = api->login(email, password).get()` | ✅ `val outcome = api.login(email, password)` | ✅ `let outcome = try await api.login(email: email, password: password)` |
+| Payload-free success | `async logout(): Result<void, string>;` | ✅ `auto outcome = api->logout().get()` | ✅ `val outcome = api.logout()` in a suspending function | ✅ `let outcome = try await api.logout()` |
 
-`LoginError` is an IDL enum. Swift exposes it with `Swift.Result`. The string error in `logout` uses `PolyGlueVoidResult<String>`. Invocation failure uses a separate runtime status. [Login IDL](../examples/native-result/login.idl) · [Swift business results](swift-generation.md#business-results)
+`LoginError` is an IDL enum. Kotlin exposes `PolyGlueResult<Session, LoginError>` and uses `Unit` for a payload-free success. Swift exposes `Swift.Result<Session, LoginError>` and uses `PolyGlueVoidResult<String>` for `logout`. Invocation failure uses a separate runtime status. [Login IDL](../examples/native-result/login.idl) · [Kotlin business results](kotlin-generation.md#business-results) · [Swift business results](swift-generation.md#business-results)
 
 ## 🔗 References, events and memory
 

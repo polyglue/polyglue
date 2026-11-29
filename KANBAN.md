@@ -6257,6 +6257,8 @@ The [Android audio fixture](examples/android/src/androidTest/kotlin/polyglue/exa
 
 The [Android async consumer fixture](examples/android/src/androidTest/kotlin/polyglue/example/AsyncChecks.kt) passed on an Android 17 arm64 emulator with CheckJNI. The scoped Kotlin consumer calls synchronous and suspending methods on a C++ provider. The fixture verifies inline completion, a deferred result from a C++ thread, resumption on the Kotlin caller's dispatcher, nested text and bytes, runtime errors and late completion after cancellation. Streams, Java interop and desktop JVM conformance remain open.
 
+The [Android business result fixture](examples/android/src/androidTest/kotlin/polyglue/example/ResultChecks.kt) passed with CheckJNI on the same Android guest profile. Both call directions exercise typed login results, a payload-free success or string error in logout, and synchronous success and error with the same payload type. The Kotlin consumer also checks separate runtime errors and byte array value semantics.
+
 #### Attachments
 
 - None

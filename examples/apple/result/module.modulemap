@@ -1,4 +1,4 @@
 module ResultFixture {
-    header "result-fixture.h"
+    header "../../native-result/managed-fixture.h"
     export *
 }

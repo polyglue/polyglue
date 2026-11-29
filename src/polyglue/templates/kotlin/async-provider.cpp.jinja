@@ -29,13 +29,21 @@ void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, pg_token comp
     }
 
     std::array<jlong, {{ output_width }}> output{};
-{% if output_slots %}
-    std::array<std::vector<std::uint8_t>, {{ output_width }}> buffers{};
+{% if output_slots or operation.result.result_arguments %}
+    std::array<std::vector<std::uint8_t>, {{ output_width if output_slots else 0 }}> buffers{};
+{% endif %}
+{% if operation.result.result_arguments %}
+    {{ operation.result.c_name }} value{};
 {% endif %}
     const auto validate = [&]() noexcept -> pg_status {
         if (!pg_jni::read(env, result, output) || !pg_jni::ByteArrays::matches(env, result_bytes, {{ output_refs }})) {
             return PG_INVALID_DESCRIPTOR;
         }
+{% if operation.result.result_arguments %}
+
+        pg_jni::ByteArrays references(env, result_bytes);
+        return read_result(output.data(), references, buffers.data(), value);
+{% else %}
 {% if output_slots %}
 
         pg_jni::ByteArrays references(env, result_bytes);
@@ -43,11 +51,12 @@ void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, pg_token comp
 {% endif %}
 {{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}
         return PG_OK;
+{% endif %}
     };
     const auto valid = validate();
 
     if (valid == PG_OK) {
-        (void){{ operation.async_prefix }}_complete(completion{% if output_width %}, {{ read_value(operation.result, "output.data()" if operation.result.record else "output", 0, "buffers.data()") }}{% endif %});
+        (void){{ operation.async_prefix }}_complete(completion{% if operation.result.result_arguments %}, value{% elif output_width %}, {{ read_value(operation.result, "output.data()" if operation.result.record else "output", 0, "buffers.data()") }}{% endif %});
     } else {
         (void){{ operation.async_prefix }}_fail(completion, valid);
     }

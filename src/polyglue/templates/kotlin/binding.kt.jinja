@@ -17,8 +17,11 @@ public object {{ interface.cpp_name }}Binding {
 {% endif %}
 {% set input_bytes = interface.operations | map(attribute="arguments") | map("selectattr", "type.owned_name") | map("list") | select | list %}
 {% set sync_results = interface.operations | rejectattr("async_contract") | rejectattr("result.c_name", "eq", "void") | list %}
-{% set sync_bytes = sync_results | selectattr("result.owned_name") | list %}
-        val callback = PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes else "_" }}, {{ "output" if sync_results else "_" }}, {{ "outputBytes" if sync_bytes else "_" }}, {{ "completion, execution" if interface.has_async else "_, _" }} ->
+{% set sync_bytes = namespace(present=false) %}
+{% for operation in sync_results if profile.layout.byte_slots(operation.result) %}
+{% set sync_bytes.present = true %}
+{% endfor %}
+        val callback = PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes else "_" }}, {{ "output" if sync_results else "_" }}, {{ "outputBytes" if sync_bytes.present else "_" }}, {{ "completion, execution" if interface.has_async else "_, _" }} ->
             try {
                 when (operation) {
 {% for operation in interface.operations %}
@@ -27,7 +30,7 @@ public object {{ interface.cpp_name }}Binding {
                         val complete = completion ?: return@PolyGlueCallback 1
                         val execute = execution ?: return@PolyGlueCallback 1
                         val words = kotlin.LongArray({{ profile.layout.width(operation.result) }})
-                        val bytes = {% if operation.result.owned_name %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
+                        val bytes = {% if profile.layout.byte_slots(operation.result) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
                         AsyncProvider.dispatch(scope, execute, words, bytes, {
 {% if operation.result.c_name != "void" %}
                             val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
@@ -39,10 +42,10 @@ public object {{ interface.cpp_name }}Binding {
 {% else %}
 {% if operation.result.c_name != "void" %}
                         val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
-{% if operation.result.owned_name %}
+{% if profile.layout.byte_slots(operation.result) %}
                         val resultBytes = outputBytes ?: return@PolyGlueCallback 2
 {% endif %}
-                        {{ profile.encode(operation.result, "value", "output", 0, "resultBytes", "2") }}
+                        {{ profile.encode(operation.result, "value", "output", 0, "resultBytes" if profile.layout.byte_slots(operation.result) else "null", "2") }}
 {% else %}
                         provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
@@ -71,7 +74,7 @@ public object {{ interface.cpp_name }}Binding {
 {% endif %}
                     val _pgInputBytes = {% if operation.arguments | selectattr("type.owned_name") | list %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
 {% if not operation.async_contract %}
-                    val _pgResultBytes = {% if operation.result.owned_name %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
+                    val _pgResultBytes = {% if profile.layout.byte_slots(operation.result) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
 {% endif %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
                     {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "_pgInput", offset, "_pgInputBytes", "1") }}

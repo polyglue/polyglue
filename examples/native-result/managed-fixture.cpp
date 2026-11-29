@@ -1,14 +1,14 @@
-#include "result-fixture.h"
+#include "managed-fixture.h"
 
 #include "polyglue-native.hpp"
 
 pg_status bind_login_provider(pg_token context, pg_token* owner);
 
-pg_status pg_swift_result_bind(pg_token context, pg_token* owner) {
+pg_status pg_result_fixture_bind(pg_token context, pg_token* owner) {
     return bind_login_provider(context, owner);
 }
 
-pg_status pg_swift_result_verify(pg_token context, pg_token owner) {
+pg_status pg_result_fixture_verify(pg_token context, pg_token owner) {
     try {
         const auto client = auth::LoginService::connect(context, owner);
         const auto accepted = client->login("user@example.org", "test").get();

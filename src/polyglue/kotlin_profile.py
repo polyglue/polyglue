@@ -8,7 +8,7 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 _SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))} | {"float": "kotlin.Float", "double": "kotlin.Double"}
-_RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueContext", "PolyGlueProvider", "PolyGlueRuntimeError"}
+_RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueContext", "PolyGlueProvider", "PolyGlueResult", "PolyGlueRuntimeError"}
 _OBJECT_MEMBERS = {"clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
 _MAX_JVM_PARAMETER_SLOTS = 240
 
@@ -54,6 +54,10 @@ class KotlinProfile:
         for record in plan.records:
             files[f"{directory}/{record.type.cpp_name}.kt"] = record_template.render(record=record, profile=self).encode("utf-8")
 
+        if plan.results:
+            template = environment.get_template("kotlin/results.kt.jinja")
+            files[f"{directory}/_pg-results.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+
         for interface in plan.interfaces:
             files[f"{directory}/{interface.cpp_name}.kt"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
             files[f"{directory}/{interface.cpp_name}Binding.kt"] = binding_template.render(interface=interface, profile=self).encode("utf-8")
@@ -76,6 +80,13 @@ class KotlinProfile:
 
     @staticmethod
     def type(native_type: NativeType) -> str:
+        if native_type.result_arguments:
+            arguments = ", ".join(KotlinProfile.type(branch) for branch in native_type.result_arguments)
+            return f"polyglue.support.PolyGlueResult<{arguments}>"
+
+        if native_type.c_name == "void":
+            return "kotlin.Unit"
+
         if native_type.boolean:
             return "kotlin.Boolean"
 
@@ -88,6 +99,9 @@ class KotlinProfile:
         return _SCALAR_TYPES[native_type.c_name]
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+        if native_type.result_arguments:
+            return f"_pgRead_{native_type.c_name}({words}, {references})"
+
         if native_type.boolean:
             return f"polyglue.support.decodeBoolean({words}[{offset}])"
 
@@ -114,6 +128,9 @@ class KotlinProfile:
         return any(kind == "PG_VALUE_UTF8" for _, _, kind in self.layout.byte_slots(native_type))
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str) -> str:
+        if native_type.result_arguments:
+            return f"_pgWrite_{native_type.c_name}({value}, {words}, {references})"
+
         if native_type.boolean:
             return f"{words}[{offset}] = if ({value}) 1L else 0L"
 
