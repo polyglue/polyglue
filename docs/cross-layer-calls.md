@@ -35,6 +35,8 @@ Flutter/Dart → FFI → C ABI → C++ LoginService → HTTP API
 
 The platform plugin can load the native library and supply the provider reference at startup. The same C++ provider serves both apps. It uses asynchronous HTTP or runs blocking HTTP work on an application-owned executor. The result returns to the Dart isolate that started the call. [Execution and thread rules](../PROJECT.md#1477-blocking-native-http-from-a-host-owned-worker-concrete-usage)
 
+The runnable Dart Native example starts a loopback HTTP API and calls it through the generated C++ provider. The application owns one worker with a bounded queue. The test holds the response open while Dart continues processing events. [HTTP login example](../examples/login/README.md)
+
 ## 🎵 AudioPlayer in Kotlin or Swift
 
 Define one playback interface for Flutter. Implement it in Kotlin with Media3 on Android and in Swift with AVPlayer on iOS. Each implementation owns its player and runs playback commands on the executor required by its platform API. [Android playback](https://developer.android.com/media/implement/playback-app) · [Apple playback](https://developer.apple.com/documentation/avfoundation/avplayer)
@@ -75,4 +77,4 @@ Flutter Web uses JS interop and can share the typed contracts with browser-compa
 
 ## 🧪 Current coverage
 
-These snippets describe the intended Flutter APIs. Dart Native ↔ C++, Kotlin ↔ C++ and Swift ↔ C++ have separate executable synchronous fixtures. Dart Native can await generated C and C++ providers, including for text, bytes and record results. The Dart Native login fixture calls a C++ provider and verifies typed success, business failure and invocation failure. HTTP transport and the combined Flutter paths remain open. [Dart Native login fixture](../examples/dart/result/result_check.dart) [Dart](dart-generation.md) · [Kotlin](kotlin-generation.md) · [Swift](swift-generation.md) · [Native async operations](native-generation.md#c-async-operations)
+These snippets describe the intended Flutter APIs. Dart Native ↔ C++, Kotlin ↔ C++ and Swift ↔ C++ have separate executable synchronous fixtures. Dart Native can await generated C and C++ providers, including for text, bytes and record results. The Dart Native login fixture calls a C++ provider over HTTP. The Flutter app and its platform playback providers remain open. [Dart](dart-generation.md) · [Kotlin](kotlin-generation.md) · [Swift](swift-generation.md) · [Native async operations](native-generation.md#c-async-operations)

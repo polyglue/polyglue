@@ -1,0 +1,14 @@
+module auth;
+
+record Session {
+    userId: string;
+}
+
+enum LoginError {
+    InvalidCredentials = 1,
+    Unavailable = 2,
+}
+
+interface LoginService {
+    async login(email: string, password: string): Result<Session, LoginError>;
+}

@@ -1,0 +1,154 @@
+#include <curl/curl.h>
+
+#include <memory>
+
+#include "http-login-worker.hpp"
+
+namespace {
+
+using LoginResult = polyglue::Result<auth::Session, auth::LoginError>;
+constexpr std::size_t max_field_size = 1024;
+
+std::size_t write_response(char* data, std::size_t unit, std::size_t count, void* cookie) noexcept {
+    auto& response = *static_cast<std::string*>(cookie);
+
+    if (unit != 1 || count > max_field_size - response.size()) {
+        return 0;
+    }
+
+    try {
+        response.append(data, count);
+        return count;
+    } catch (...) {
+        return 0;
+    }
+}
+
+void authenticate(const std::string& endpoint, const LoginRequest& request) {
+    const std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
+
+    if (!curl) {
+        (void)request.completion.fail(PG_RESOURCE_EXHAUSTED);
+        return;
+    }
+
+    const auto escape = [&](const std::string& value) {
+        return std::unique_ptr<char, decltype(&curl_free)>(curl_easy_escape(curl.get(), value.c_str(), static_cast<int>(value.size())), curl_free);
+    };
+    const auto email = escape(request.email);
+    const auto password = escape(request.password);
+
+    if (!email || !password) {
+        (void)request.completion.fail(PG_RESOURCE_EXHAUSTED);
+        return;
+    }
+
+    const auto body = std::string("email=") + email.get() + "&password=" + password.get();
+    std::string response;
+    const auto configure = [&]<typename Value>(CURLoption option, Value value) {
+        return curl_easy_setopt(curl.get(), option, value) == CURLE_OK;
+    };
+
+    if (!configure(CURLOPT_URL, endpoint.c_str()) || !configure(CURLOPT_NOPROXY, "*") || !configure(CURLOPT_NOSIGNAL, 1L) || !configure(CURLOPT_TIMEOUT_MS, 5000L) || !configure(CURLOPT_POSTFIELDS, body.c_str()) || !configure(CURLOPT_WRITEFUNCTION, write_response) || !configure(CURLOPT_WRITEDATA, &response)) {
+        (void)request.completion.fail(PG_INTERNAL_ERROR);
+        return;
+    }
+
+    long status = 0;
+
+    if (curl_easy_perform(curl.get()) != CURLE_OK || curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status) != CURLE_OK) {
+        (void)request.completion.fail(PG_PROVIDER_FAILED);
+        return;
+    }
+
+    switch (status) {
+        case 200:
+            if (response.empty()) {
+                (void)request.completion.fail(PG_INVALID_DESCRIPTOR);
+                return;
+            }
+
+            (void)request.completion.complete(LoginResult::success(auth::Session{std::move(response)}));
+            return;
+        case 401:
+            (void)request.completion.complete(LoginResult::failure(auth::LoginError::InvalidCredentials));
+            return;
+        case 503:
+            (void)request.completion.complete(LoginResult::failure(auth::LoginError::Unavailable));
+            return;
+        default:
+            (void)request.completion.fail(PG_PROVIDER_FAILED);
+    }
+}
+
+}
+
+HttpLoginWorker::HttpLoginWorker(std::uint16_t port) : endpoint_("http://127.0.0.1:" + std::to_string(port) + "/login"), worker_(&HttpLoginWorker::run, this) {}
+
+HttpLoginWorker::~HttpLoginWorker() {
+    drain();
+}
+
+pg_status HttpLoginWorker::submit(LoginRequest&& request) {
+    {
+        const std::lock_guard lock(mutex_);
+
+        if (closing_) {
+            return PG_INVALID_STATE;
+        }
+
+        if (pending_) {
+            return PG_SCHEDULER_REJECTED;
+        }
+
+        if (request.email.size() > max_field_size || request.password.size() > max_field_size) {
+            return PG_INVALID_ARGUMENT;
+        }
+
+        pending_.emplace(std::move(request));
+    }
+
+    ready_.notify_one();
+    return PG_OK;
+}
+
+void HttpLoginWorker::drain() {
+    {
+        const std::lock_guard lock(mutex_);
+        closing_ = true;
+    }
+
+    ready_.notify_one();
+
+    if (worker_.joinable()) {
+        worker_.join();
+    }
+}
+
+void HttpLoginWorker::run() noexcept {
+    for (;;) {
+        std::optional<LoginRequest> request;
+
+        {
+            std::unique_lock lock(mutex_);
+            ready_.wait(lock, [this] { return pending_.has_value() || closing_; });
+
+            if (!pending_) {
+                return;
+            }
+
+            request.emplace(std::move(*pending_));
+            pending_.reset();
+        }
+
+        try {
+            if (!request->completion.cancelled()) {
+                authenticate(endpoint_, *request);
+            }
+        } catch (const std::bad_alloc&) {
+            (void)request->completion.fail(PG_RESOURCE_EXHAUSTED);
+        } catch (...) {
+            (void)request->completion.fail(PG_PROVIDER_FAILED);
+        }
+    }
+}

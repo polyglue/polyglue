@@ -1,0 +1,4 @@
+module:
+  name: auth
+sources:
+  - login.idl

@@ -6764,6 +6764,10 @@ Emscripten 7.0.1 and CMake 4.4.3 compiled the shared core from a bundle generate
 - [ ] L5808 — A minimal login form or CLI submits fictional username/password values, calls the Auth implementation defined by the Result example in section 5.3 in another runtime, and receives a populated User with id,…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Progress
+
+The [Dart Native HTTP login example](examples/login/README.md) uses the generated C++ provider on one application-owned worker with one queue slot. The loopback server holds a response until the Dart isolate observes the request and checks queue saturation. The example verifies a typed session, HTTP 401 and 503 business outcomes and a separate transport error. It passed locally in JIT and AOT on macOS arm64. Flutter and the broader application acceptance remain open.
+
 #### Attachments
 
 - None

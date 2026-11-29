@@ -143,3 +143,24 @@ jobs:
           dart run bin/result_check.dart "$library"
           dart compile exe bin/result_check.dart -o result-check.exe
           ./result-check.exe "$library"
+      - name: HTTP login
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          NATIVE_LIBRARY: ${{ matrix.library }}
+        run: |
+          work="$PWD/build/dart-login"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/login/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/login/module.yaml --output "$work/cpp"
+          cmake -S examples/login -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          cp examples/login/pubspec.yaml examples/login/pubspec.lock "$work/app/"
+          cp examples/login/login_check.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          library="../native/${NATIVE_LIBRARY/arithmetic/login}"
+          dart run bin/login_check.dart "$library"
+          dart compile exe bin/login_check.dart -o login-check
+          ./login-check "$library"
