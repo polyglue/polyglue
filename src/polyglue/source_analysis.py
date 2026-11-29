@@ -3,7 +3,9 @@ from dataclasses import dataclass
 
 from polyglue.declaration import Declaration
 from polyglue.source_scope import SourceScope
+from polyglue.source_span import SourceSpan
 from polyglue.source_unit import SourceUnit
+from polyglue.value_reference import ValueReference
 
 
 @dataclass(frozen=True, slots=True)
@@ -11,3 +13,4 @@ class SourceAnalysis:
     units: tuple[SourceUnit, ...]
     symbols: Mapping[tuple[str, ...], Declaration]
     scopes: tuple[SourceScope, ...]
+    value_references: Mapping[SourceSpan, ValueReference]

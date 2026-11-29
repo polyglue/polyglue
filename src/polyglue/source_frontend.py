@@ -13,6 +13,7 @@ from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
 from polyglue.symbol_table import index_symbols
 from polyglue.type_validation import validate_declaration_types
+from polyglue.value_references import bind_value_references
 
 
 def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iterable[tuple[str, ...]], *, max_file_bytes: int = 16 * 1024 * 1024, max_total_bytes: int = 256 * 1024 * 1024, max_depth: int = 256, max_declarations: int = 100_000) -> SourceAnalysis:
@@ -49,4 +50,5 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
             validate_declaration_members(declaration)
             validate_declaration_literals(declaration)
 
-    return SourceAnalysis(units, symbols, scopes)
+    references = bind_value_references(units, scopes)
+    return SourceAnalysis(units, symbols, scopes, references)
