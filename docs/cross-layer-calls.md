@@ -39,7 +39,7 @@ The runnable Dart Native example starts a loopback HTTP API and calls it through
 
 ## 🎵 AudioPlayer in Kotlin or Swift
 
-Define one playback interface for Flutter. Implement it in Kotlin with Media3 on Android and in Swift with AVPlayer on iOS. Each implementation owns its player and runs playback commands on the executor required by its platform API. [Android playback](https://developer.android.com/media/implement/playback-app) · [Apple playback](https://developer.apple.com/documentation/avfoundation/avplayer)
+Define one playback interface for Flutter. The Android example implements it in Kotlin with MediaPlayer. The iOS design uses Swift and AVPlayer. Each implementation owns its player and runs playback commands on the executor required by its platform API. [Android playback](https://developer.android.com/reference/android/media/MediaPlayer) · [Apple playback](https://developer.apple.com/documentation/avfoundation/avplayer)
 
 ```text
 module playback;
@@ -77,4 +77,4 @@ Flutter Web uses JS interop and can share the typed contracts with browser-compa
 
 ## 🧪 Current coverage
 
-These snippets describe the intended Flutter APIs. Dart Native ↔ C++, Kotlin ↔ C++ and Swift ↔ C++ have separate executable synchronous fixtures. Dart Native can await generated C and C++ providers, including for text, bytes and record results. The Dart Native login fixture calls a C++ provider over HTTP. The Flutter app and its platform playback providers remain open. [Dart](dart-generation.md) · [Kotlin](kotlin-generation.md) · [Swift](swift-generation.md) · [Native async operations](native-generation.md#c-async-operations)
+These snippets describe the intended Flutter APIs. Dart Native ↔ C++, Kotlin ↔ C++ and Swift ↔ C++ have separate executable synchronous fixtures. Dart Native can await generated C and C++ providers, including for text, bytes and record results. The Dart Native login fixture calls a C++ provider over HTTP. The Android fixture plays and pauses audio through the generated Kotlin provider. Flutter integration and the Swift playback provider remain open. [Android audio fixture](../examples/android/src/androidTest/kotlin/polyglue/example/AudioChecks.kt) · [Dart](dart-generation.md) · [Kotlin](kotlin-generation.md) · [Swift](swift-generation.md) · [Native async operations](native-generation.md#c-async-operations)

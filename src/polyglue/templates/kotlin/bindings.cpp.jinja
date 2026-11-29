@@ -59,6 +59,11 @@ namespace {
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set input_refs = input_width if input_slots else 0 %}
 {% set output_refs = output_width if output_slots else 0 %}
+{% set operation_index = loop.index0 %}
+{% if operation.async_contract %}
+{% include "kotlin/async-provider.cpp.jinja" %}
+
+{% else %}
 pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if output_slots %}, {{ submit_type(operation) }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, {{ output_width }}> output{};
@@ -104,6 +109,7 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
     return status;
 }
 
+{% if not interface.has_async %}
 pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArray arguments, jobjectArray argument_bytes, jlongArray result, jobjectArray result_bytes) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, {{ output_width }}> output{};
@@ -144,6 +150,8 @@ pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArr
     return pg_jni::write(env, result, output) ? PG_OK : PG_INVALID_ARGUMENT;
 }
 
+{% endif %}
+{% endif %}
 {% endfor %}
 const {{ interface.c_name }}_table {{ interface.c_name }}_jvm_table = {
     {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
@@ -181,6 +189,33 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
     return pg_jni::status_word(pg_jni::publish_owner(env, output, owner));
 }
 
+{% if interface.has_async %}
+extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeFinish(JNIEnv* env, jobject, jint operation, jlongArray completion_words, jlongArray execution_words, jint status, jlongArray result, jobjectArray result_bytes) {
+    pg_token completion{};
+    pg_token execution{};
+
+    if (!pg_jni::read_token(env, completion_words, completion) || !pg_jni::read_token(env, execution_words, execution)) {
+        return;
+    }
+
+    switch (operation) {
+{% for operation in interface.operations %}
+{% if operation.async_contract %}
+        case {{ loop.index0 }}:
+            finish_{{ operation.function }}(env, completion, static_cast<pg_status>(status), result, result_bytes);
+            break;
+{% endif %}
+{% endfor %}
+        default:
+            break;
+    }
+
+    (void)pg_async_execution_end(execution);
+    (void)pg_async_execution_release(execution);
+    (void)pg_async_completion_release(completion);
+}
+
+{% else %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeConnect(JNIEnv* env, jobject, jlongArray owner, jlongArray output) {
     pg_token token{};
 
@@ -228,4 +263,5 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
     }
 }
 
+{% endif %}
 {% endfor %}

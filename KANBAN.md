@@ -6251,6 +6251,10 @@ The [Dart Native login fixture](examples/dart/result/result_check.dart) passed i
 - [ ] L5416 — **CI:** kotlin-desktop.yml exercises JVM on desktop and Kotlin↔Java/C++. Kotlin-android.yml builds Android Gradle project, packages ABI-specific .so, runs instrumented tests/emulator and Flutter↔Kotlin…
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Async playback
+
+The [Android audio fixture](examples/android/src/androidTest/kotlin/polyglue/example/AudioChecks.kt) passed on an arm64 emulator with CheckJNI enabled. An application-owned C++ thread calls the generated Kotlin provider. The provider prepares a WAV file, starts playback and pauses it on the Android main dispatcher. The fixture also verifies cancellation before entry using a closed coroutine scope. Kotlin async consumption and shared Flutter attachment remain open.
+
 #### Attachments
 
 - None

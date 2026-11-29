@@ -13,10 +13,16 @@ target_include_directories(values-fixture PRIVATE "${POLYGLUE_VALUES_CPP_BUNDLE}
 target_link_libraries(values-fixture PRIVATE PolyGlue::cpp)
 target_compile_options(values-fixture PRIVATE -Wall -Wextra -Werror)
 
+add_library(audio-fixture OBJECT audio-fixture.cpp)
+target_include_directories(audio-fixture PRIVATE "${POLYGLUE_AUDIO_CPP_BUNDLE}")
+target_link_libraries(audio-fixture PRIVATE PolyGlue::cpp PolyGlue::jni)
+target_compile_options(audio-fixture PRIVATE -Wall -Wextra -Werror)
+
 add_library(android-fixture SHARED
     "${POLYGLUE_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     "${POLYGLUE_NOMINAL_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     "${POLYGLUE_VALUES_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
+    "${POLYGLUE_AUDIO_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     ../native/calculator-interop.cpp
     calculator-fixture.cpp
     nominal-fixture.cpp
@@ -26,5 +32,5 @@ target_include_directories(android-fixture PRIVATE
     "${POLYGLUE_CPP_BUNDLE}"
     ../native
 )
-target_link_libraries(android-fixture PRIVATE PolyGlue::cpp PolyGlue::jni nominal-fixture values-fixture)
+target_link_libraries(android-fixture PRIVATE PolyGlue::cpp PolyGlue::jni nominal-fixture values-fixture audio-fixture)
 target_compile_options(android-fixture PRIVATE -Wall -Wextra -Werror)

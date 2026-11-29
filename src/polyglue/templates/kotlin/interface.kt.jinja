@@ -2,6 +2,6 @@ package {{ profile.package_declaration }}
 
 public interface {{ interface.cpp_name }} {
 {% for operation in interface.operations %}
-    fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }}
+    {% if operation.async_contract %}suspend {% endif %}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }}
 {% endfor %}
 }

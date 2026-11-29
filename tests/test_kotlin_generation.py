@@ -152,3 +152,27 @@ def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path)
     assert "polyglue.support.encodeText(`label`, 1)" in binding
     assert "output_values.write(0, PG_VALUE_BYTES, native_result.body.payload)" in shim
     assert "output_values.write(1, PG_VALUE_UTF8, native_result.label)" in shim
+
+
+def test_kotlin_async_providers_export_suspend_methods_and_share_native_abi(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; record Item { title: string; data: bytes; } interface Player { async play(url: string): void; async echo(input: Item): Item; pause(): void; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    kotlin = tmp_path / "kotlin"
+    native = tmp_path / "c"
+    compiler.generate("kotlin", kotlin)
+    compiler.generate("c", native)
+
+    assert (kotlin / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    source_dir = kotlin / "kotlin/polyglue/generated/demo"
+    interface = (source_dir / "Player.kt").read_text(encoding="utf-8")
+    binding = (source_dir / "PlayerBinding.kt").read_text(encoding="utf-8")
+    bridge = (kotlin / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    assert "suspend fun `play`(`url`: kotlin.String): kotlin.Unit" in interface
+    assert "fun `pause`(): kotlin.Unit" in interface
+    assert "scope: CoroutineScope" in binding
+    assert "AsyncProvider.dispatch" in binding
+    assert "pg_demo_async_player_echo_complete" in bridge
+    assert "pg_async_execution_end(execution)" in bridge

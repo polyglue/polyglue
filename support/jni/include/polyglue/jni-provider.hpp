@@ -25,7 +25,7 @@ class Provider {
             return PG_INVALID_ARGUMENT;
         }
 
-        const auto invoke = env->GetMethodID(type, "invoke", "(I[J[[B[J[[B)I");
+        const auto invoke = env->GetMethodID(type, "invoke", "(I[J[[B[J[[B[J[J)I");
         env->DeleteLocalRef(type);
 
         if (invoke == nullptr) {
@@ -91,7 +91,7 @@ class Provider {
     }
 
     template <std::size_t Input, std::size_t Output, typename SendBytes, typename ReceiveBytes>
-    pg_status call(jint operation, const std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive) const noexcept {
+    pg_status call(jint operation, const std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive, const pg_token* completion = nullptr, const pg_token* execution = nullptr) const noexcept {
         const Thread thread(vm_);
         auto* env = thread.environment();
 
@@ -99,12 +99,12 @@ class Provider {
             return PG_PROVIDER_FAILED;
         }
 
-        if (env->PushLocalFrame(6) != JNI_OK) {
+        if (env->PushLocalFrame(8) != JNI_OK) {
             env->ExceptionClear();
             return PG_RESOURCE_EXHAUSTED;
         }
 
-        const auto status = invoke(env, operation, input, output, input_width, output_width, send, receive);
+        const auto status = invoke(env, operation, input, output, input_width, output_width, send, receive, completion, execution);
         env->PopLocalFrame(nullptr);
         return status;
     }
@@ -126,7 +126,7 @@ class Provider {
     }
 
     template <std::size_t Input, std::size_t Output, typename SendBytes, typename ReceiveBytes>
-    pg_status invoke(JNIEnv* env, jint operation, const std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive) const noexcept {
+    pg_status invoke(JNIEnv* env, jint operation, const std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive, const pg_token* completion, const pg_token* execution) const noexcept {
         const auto arguments = env->NewLongArray(static_cast<jsize>(Input));
 
         if (arguments == nullptr || !write(env, arguments, input)) {
@@ -162,14 +162,30 @@ class Provider {
             return sent;
         }
 
-        const auto status = std::bit_cast<pg_status>(env->CallIntMethod(callback_, invoke_, operation, arguments, input_bytes, result, output_bytes));
+        jlongArray completion_words = nullptr;
+        jlongArray execution_words = nullptr;
+
+        if (completion != nullptr && execution != nullptr) {
+            completion_words = env->NewLongArray(4);
+
+            if (completion_words != nullptr) {
+                execution_words = env->NewLongArray(4);
+            }
+
+            if (execution_words == nullptr || !write_token(env, completion_words, *completion) || !write_token(env, execution_words, *execution)) {
+                env->ExceptionClear();
+                return PG_RESOURCE_EXHAUSTED;
+            }
+        }
+
+        const auto status = std::bit_cast<pg_status>(env->CallIntMethod(callback_, invoke_, operation, arguments, input_bytes, result, output_bytes, completion_words, execution_words));
 
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
             return PG_PROVIDER_FAILED;
         }
 
-        if (status != PG_OK) {
+        if (status != PG_OK || completion_words != nullptr) {
             return status;
         }
 

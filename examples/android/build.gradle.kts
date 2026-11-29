@@ -9,6 +9,13 @@ val nominalCppBundle = file(providers.gradleProperty("polyglueNominalCppBundle")
 val valuesKotlinBundle = file(providers.gradleProperty("polyglueValuesKotlinBundle").get())
 val valuesCppBundle = file(providers.gradleProperty("polyglueValuesCppBundle").get())
 
+val audioKotlinBundle = file(providers.gradleProperty("polyglueAudioKotlinBundle").get())
+val audioCppBundle = file(providers.gradleProperty("polyglueAudioCppBundle").get())
+
+dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+}
+
 dependencyLocking {
     lockAllConfigurations()
 }
@@ -28,7 +35,7 @@ android {
         }
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DPOLYGLUE_KOTLIN_BUNDLE=${kotlinBundle.absolutePath}", "-DPOLYGLUE_CPP_BUNDLE=${cppBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_KOTLIN_BUNDLE=${nominalKotlinBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_CPP_BUNDLE=${nominalCppBundle.absolutePath}", "-DPOLYGLUE_VALUES_KOTLIN_BUNDLE=${valuesKotlinBundle.absolutePath}", "-DPOLYGLUE_VALUES_CPP_BUNDLE=${valuesCppBundle.absolutePath}")
+                arguments += listOf("-DPOLYGLUE_KOTLIN_BUNDLE=${kotlinBundle.absolutePath}", "-DPOLYGLUE_CPP_BUNDLE=${cppBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_KOTLIN_BUNDLE=${nominalKotlinBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_CPP_BUNDLE=${nominalCppBundle.absolutePath}", "-DPOLYGLUE_VALUES_KOTLIN_BUNDLE=${valuesKotlinBundle.absolutePath}", "-DPOLYGLUE_VALUES_CPP_BUNDLE=${valuesCppBundle.absolutePath}", "-DPOLYGLUE_AUDIO_KOTLIN_BUNDLE=${audioKotlinBundle.absolutePath}", "-DPOLYGLUE_AUDIO_CPP_BUNDLE=${audioCppBundle.absolutePath}")
             }
         }
     }
@@ -41,6 +48,6 @@ android {
     }
 
     sourceSets.named("main") {
-        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath))
+        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("kotlin").absolutePath))
     }
 }

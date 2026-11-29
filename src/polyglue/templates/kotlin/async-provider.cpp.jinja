@@ -1,0 +1,54 @@
+pg_status PG_CALL provide_{{ operation.function }}(void* cookie, pg_token completion, pg_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
+    std::array<jlong, {{ input_width }}> input{};
+    std::array<jlong, 0> output{};
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{% if not arg.type.value_kind %}
+    {{ write_word(arg.type, "arg" ~ loop.index, "input.data()" if arg.type.record else "input", offset) }};
+{% endif %}
+{% endfor %}
+
+    const auto send = [&]([[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{% set argument = "arg" ~ loop.index %}
+{% for index, path, kind in profile.layout.byte_slots(arg.type) %}
+{{ preserved("sent" ~ (offset + index), "references.write(" ~ (offset + index) ~ ", " ~ argument ~ path ~ ")") | indent(8, first=true) -}}
+{% endfor %}
+{% endfor %}
+        return PG_OK;
+    };
+    const auto receive = [](pg_jni::ByteArrays&) noexcept -> pg_status { return PG_OK; };
+    const auto* provider = static_cast<const pg_jni::Provider*>(cookie);
+    return provider->call({{ operation_index }}, input, output, {{ input_refs }}, 0, send, receive, &completion, &execution);
+}
+
+void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, pg_token completion, pg_status status, jlongArray result, jobjectArray result_bytes) noexcept {
+    if (status != PG_OK) {
+        const auto terminal = status <= PG_SCHEDULER_REJECTED && status != PG_DRAIN_PENDING && status != PG_NOT_READY ? status : PG_PROVIDER_FAILED;
+        (void){{ operation.async_prefix }}_fail(completion, terminal);
+        return;
+    }
+
+    std::array<jlong, {{ output_width }}> output{};
+{% if output_slots %}
+    std::array<std::vector<std::uint8_t>, {{ output_width }}> buffers{};
+{% endif %}
+    const auto validate = [&]() noexcept -> pg_status {
+        if (!pg_jni::read(env, result, output) || !pg_jni::ByteArrays::matches(env, result_bytes, {{ output_refs }})) {
+            return PG_INVALID_DESCRIPTOR;
+        }
+{% if output_slots %}
+
+        pg_jni::ByteArrays references(env, result_bytes);
+{{ read_bytes("references", output_slots, "PG_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
+{% endif %}
+{{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}
+        return PG_OK;
+    };
+    const auto valid = validate();
+
+    if (valid == PG_OK) {
+        (void){{ operation.async_prefix }}_complete(completion{% if output_width %}, {{ read_value(operation.result, "output.data()" if operation.result.record else "output", 0, "buffers.data()") }}{% endif %});
+    } else {
+        (void){{ operation.async_prefix }}_fail(completion, valid);
+    }
+}

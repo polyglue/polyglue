@@ -105,7 +105,7 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     assert "virtual void load(::demo::Value input, ::polyglue::Completion<::demo::Value>)" in cpp_header
     assert "connect(pg_token context, pg_token owner)" in cpp_header
 
-    for target in ("kotlin", "objc", "swift", "wasm"):
+    for target in ("objc", "swift", "wasm"):
         with pytest.raises(SemanticError, match="Async operations"):
             compiler.validate(target)
 

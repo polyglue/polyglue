@@ -47,6 +47,10 @@ class KotlinProfile:
         jni_template = environment.get_template("kotlin/bindings.cpp.jinja")
         files = {"polyglue-kotlin.cpp": jni_template.render(plan=plan, profile=self).encode("utf-8")}
 
+        if plan.has_async:
+            support = environment.get_template("kotlin/async-support.kt.jinja")
+            files["kotlin/polyglue/support/AsyncProvider.kt"] = support.render().encode("utf-8")
+
         for definition in plan.enums:
             template = environment.get_template("kotlin/flags.kt.jinja" if definition.flags else "kotlin/enum.kt.jinja")
             files[f"{directory}/{definition.type.cpp_name}.kt"] = template.render(definition=definition, profile=self).encode("utf-8")

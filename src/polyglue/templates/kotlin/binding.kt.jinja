@@ -1,19 +1,41 @@
 package {{ profile.package_declaration }}
 
+{% if interface.has_async %}
+import kotlinx.coroutines.CoroutineScope
+import polyglue.support.AsyncProvider
+{% endif %}
 import polyglue.support.PolyGlueCallback
 import polyglue.support.PolyGlueContext
 import polyglue.support.PolyGlueProvider
 import polyglue.support.PolyGlueRuntimeError
 
 public object {{ interface.cpp_name }}Binding {
-    public fun bind(provider: {{ interface.cpp_name }}, context: PolyGlueContext): PolyGlueProvider {
-        {% set input_bytes = interface.operations | map(attribute="arguments") | map("selectattr", "type.owned_name") | map("list") | select | list %}
-{% set output_bytes = interface.operations | selectattr("result.owned_name") | list %}
-        val callback = PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes else "_" }}, output, {{ "outputBytes" if output_bytes else "_" }} ->
+    public fun bind(provider: {{ interface.cpp_name }}, context: PolyGlueContext{% if interface.has_async %}, scope: CoroutineScope{% endif %}): PolyGlueProvider {
+{% if interface.has_async %}
+        AsyncProvider.validate(scope)
+{% endif %}
+{% set input_bytes = interface.operations | map(attribute="arguments") | map("selectattr", "type.owned_name") | map("list") | select | list %}
+{% set sync_results = interface.operations | rejectattr("async_contract") | rejectattr("result.c_name", "eq", "void") | list %}
+{% set sync_bytes = sync_results | selectattr("result.owned_name") | list %}
+        val callback = PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes else "_" }}, {{ "output" if sync_results else "_" }}, {{ "outputBytes" if sync_bytes else "_" }}, {{ "completion, execution" if interface.has_async else "_, _" }} ->
             try {
                 when (operation) {
 {% for operation in interface.operations %}
                     {{ loop.index0 }} -> {
+{% if operation.async_contract %}
+                        val complete = completion ?: return@PolyGlueCallback 1
+                        val execute = execution ?: return@PolyGlueCallback 1
+                        val words = kotlin.LongArray({{ profile.layout.width(operation.result) }})
+                        val bytes = {% if operation.result.owned_name %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
+                        AsyncProvider.dispatch(scope, execute, words, bytes, {
+{% if operation.result.c_name != "void" %}
+                            val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                            {{ profile.encode(operation.result, "value", "words", 0, "bytes", "2") }}
+{% else %}
+                            provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
+{% endif %}
+                        }, { status, result, resultBytes -> nativeFinish({{ loop.index0 }}, complete, execute, status, result, resultBytes) })
+{% else %}
 {% if operation.result.c_name != "void" %}
                         val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% if operation.result.owned_name %}
@@ -24,6 +46,7 @@ public object {{ interface.cpp_name }}Binding {
                         provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
                         0
+{% endif %}
                     }
 {% endfor %}
                     else -> 1
@@ -35,6 +58,7 @@ public object {{ interface.cpp_name }}Binding {
         return PolyGlueProvider.acquire { owner -> nativeBind(context.token, callback, owner) }
     }
 
+{% if not interface.has_async %}
     public fun <_PgResult> connect(owner: PolyGlueProvider, use: ({{ interface.cpp_name }}) -> _PgResult): _PgResult {
         val retained = PolyGlueProvider.acquire { token -> nativeConnect(owner.borrow(), token) }
         return retained.use {
@@ -59,7 +83,12 @@ public object {{ interface.cpp_name }}Binding {
         }
     }
 
+{% endif %}
     private external fun nativeBind(context: kotlin.LongArray, provider: PolyGlueCallback, owner: kotlin.LongArray): kotlin.Int
+{% if interface.has_async %}
+    private external fun nativeFinish(operation: kotlin.Int, completion: kotlin.LongArray, execution: kotlin.LongArray, status: kotlin.Int, output: kotlin.LongArray, outputBytes: kotlin.Array<kotlin.ByteArray?>?)
+{% else %}
     private external fun nativeConnect(owner: kotlin.LongArray, retained: kotlin.LongArray): kotlin.Int
     private external fun nativeInvoke(owner: kotlin.LongArray, operation: kotlin.Int, input: kotlin.LongArray, inputBytes: kotlin.Array<kotlin.ByteArray?>?, output: kotlin.LongArray, outputBytes: kotlin.Array<kotlin.ByteArray?>?): kotlin.Int
+{% endif %}
 }

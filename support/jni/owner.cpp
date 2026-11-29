@@ -1,4 +1,5 @@
 #include <polyglue/jni-provider.hpp>
+#include <polyglue/async.h>
 
 namespace pg_jni = polyglue::jni;
 
@@ -26,4 +27,10 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueProvider_nativeR
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueProvider_nativeDrain(JNIEnv* env, jclass) {
     return pg_jni::status_word(pg_jni::Provider::drain(env));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_support_AsyncProvider_nativeCancelled(JNIEnv* env, jclass, jlongArray execution) {
+    pg_token token{};
+    uint8_t cancelled = 0;
+    return !pg_jni::read_token(env, execution, token) || pg_async_execution_cancelled(token, &cancelled) != PG_OK || cancelled ? JNI_TRUE : JNI_FALSE;
 }
