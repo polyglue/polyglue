@@ -1,10 +1,12 @@
 #ifndef POLYGLUE_BYTE_VALUES_HPP
 #define POLYGLUE_BYTE_VALUES_HPP
 
+#include <polyglue/array.h>
 #include <polyglue/value-capture.h>
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <new>
@@ -58,13 +60,15 @@ class ByteValues {
 
         auto& storage = slots_[index].storage;
 
-        try {
-            storage.resize(static_cast<std::size_t>(size));
-        } catch (const std::bad_alloc&) {
-            return PG_RESOURCE_EXHAUSTED;
+        if (size != 0) {
+            storage.reset(std::calloc(static_cast<std::size_t>(size), 1));
+
+            if (!storage) {
+                return PG_RESOURCE_EXHAUSTED;
+            }
         }
 
-        output = {storage.data(), size};
+        output = {static_cast<const std::uint8_t*>(storage.get()), size};
         publish(index, output);
         return PG_OK;
     }
@@ -78,27 +82,74 @@ class ByteValues {
         Target target{*this, index};
         const auto reader = [](void* cookie, pg_bytes_view value) noexcept -> pg_status {
             const auto& target = *static_cast<const Target*>(cookie);
-            pg_bytes_view output{};
-            const auto status = target.values.allocate(target.index, value.size, output);
-
-            if (status == PG_OK && value.size != 0) {
-                std::memcpy(target.values.slots_[target.index].storage.data(), value.data, static_cast<std::size_t>(value.size));
-            }
-
-            return status;
+            return target.values.copy_bytes(target.index, value);
         };
 
         return pg_value_read(owner, kind, reader, &target);
     }
 
+    template <typename Element>
+    pg_status array(std::uint32_t index, pg_scalar_kind kind, pg_array_view& output) const noexcept {
+        if (!has(index)) {
+            return PG_INVALID_ARGUMENT;
+        }
+
+        const auto bytes = view(index);
+
+        if (bytes.size % sizeof(Element) != 0) {
+            return PG_INVALID_ARGUMENT;
+        }
+
+        output = {bytes.data, bytes.size / sizeof(Element)};
+        return pg_array_validate(kind, output);
+    }
+
+    template <typename Element>
+    pg_status borrow_array(std::uint32_t index, pg_scalar_kind kind, pg_array_view value) noexcept {
+        const auto status = pg_array_validate(kind, value);
+        return status == PG_OK ? borrow(index, array_bytes<Element>(value)) : status;
+    }
+
+    template <typename Element>
+    pg_status copy_array(std::uint32_t index, pg_scalar_kind kind, pg_token owner) noexcept {
+        struct Target {
+            ByteValues& values;
+            std::uint32_t index;
+        };
+
+        Target target{*this, index};
+        const auto reader = [](void* cookie, pg_array_view value) noexcept -> pg_status {
+            const auto& target = *static_cast<const Target*>(cookie);
+            return target.values.copy_bytes(target.index, array_bytes<Element>(value));
+        };
+
+        return pg_array_read(owner, kind, reader, &target);
+    }
+
    private:
     struct Slot {
-        std::vector<std::uint8_t> storage;
+        std::unique_ptr<void, decltype(&std::free)> storage{nullptr, std::free};
         pg_bytes_view view{};
         bool present = false;
     };
 
     explicit ByteValues(std::uint32_t count) : slots_(count) {}
+
+    template <typename Element>
+    static pg_bytes_view array_bytes(pg_array_view value) noexcept {
+        return {static_cast<const std::uint8_t*>(value.data), value.count * sizeof(Element)};
+    }
+
+    pg_status copy_bytes(std::uint32_t index, pg_bytes_view value) noexcept {
+        pg_bytes_view output{};
+        const auto status = allocate(index, value.size, output);
+
+        if (status == PG_OK && value.size != 0) {
+            std::memcpy(slots_[index].storage.get(), value.data, static_cast<std::size_t>(value.size));
+        }
+
+        return status;
+    }
 
     pg_status reserve(std::uint32_t index, std::uint64_t size) const noexcept {
         if (index >= slots_.size() || slots_[index].present) {

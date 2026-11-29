@@ -1,12 +1,11 @@
+#include <emscripten.h>
+
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <polyglue/wasm-values.hpp>
 #include <string>
 #include <vector>
-
-#include <emscripten.h>
-
-#include <polyglue/wasm-values.hpp>
 
 #include "polyglue-native.hpp"
 
@@ -31,9 +30,13 @@ class PreferencesProvider final : public web_preferences::Preferences {
     std::optional<std::int32_t> limit(std::optional<std::int32_t> value) override {
         return value;
     }
+
+    std::vector<std::uint64_t> wide(std::vector<std::uint64_t> input) override {
+        return input;
+    }
 };
 
-}
+}  // namespace
 
 extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_bind(std::uint32_t input, std::uint32_t output) {
     pg_token control{};
@@ -64,13 +67,15 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_check_host(std::uint32_t in
         const auto provider = web_preferences::Preferences::connect(owner);
         const std::vector<std::uint8_t> bytes{0, 255};
         const auto selection = provider->select(web_preferences::Selection{"", false, bytes, std::nullopt, 0});
+        const std::vector<std::uint64_t> wide{UINT64_MAX, UINT64_C(9007199254740993)};
 
-        if (provider->select(std::nullopt) || provider->lookup(std::nullopt) || provider->lookup("") != "" || provider->limit(std::nullopt) || provider->limit(0) != 0) {
+        if (provider->select(std::nullopt) || provider->lookup(std::nullopt) || provider->lookup("") != "" || provider->limit(std::nullopt) || provider->limit(0) != 0 || provider->wide(wide) != wide) {
             return PG_INVALID_DESCRIPTOR;
         }
 
         const bool correct = selection && selection->enabled == false && selection->label.empty() && selection->attachment == bytes &&
-                             !selection->biography && selection->accountId == 0 && selection->mode == web_preferences::Mode::Ready;
+                             !selection->biography && selection->accountId == 0 && selection->mode == web_preferences::Mode::Ready &&
+                             selection->switches == polyglue::BoolArray{true, false} && !selection->samples && selection->maxima == std::vector<std::uint64_t>{UINT64_MAX};
         return correct ? PG_OK : PG_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();

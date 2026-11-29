@@ -1,5 +1,5 @@
 {% if plan.has_owned_values %}
-import { requireText, snapshotBytes } from "./support/wasm/byte-values.mjs";
+import { requireText, {% if plan.arrays %}snapshotArray, {% endif %}snapshotBytes } from "./support/wasm/byte-values.mjs";
 {% endif %}
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { WasmBridge } from "./support/wasm/wasm-bridge.mjs";
@@ -15,11 +15,11 @@ export { PolyGlueError };
 const _pg{{ record.type.cpp_name }}Instances = new WeakSet();
 
 export class {{ record.type.cpp_name }} {
-{% for field in record.fields if (field.type.optional_payload or field.type).value_kind == "PG_VALUE_BYTES" %}
+{% for field in record.fields if profile.copies_member(field.type) %}
     #{{ field.cpp_name }};
 
     get {{ field.cpp_name }}() {
-        return {% if field.type.optional_payload %}this.#{{ field.cpp_name }} === null ? null : {% endif %}new Uint8Array(this.#{{ field.cpp_name }});
+        return {% if field.type.optional_payload %}this.#{{ field.cpp_name }} === null ? null : {% endif %}new {{ profile.js_type(field.type.optional_payload or field.type) }}(this.#{{ field.cpp_name }});
     }
 
 {% endfor %}
@@ -33,11 +33,11 @@ export class {{ record.type.cpp_name }} {
 
 {% endif %}
 {% for field, offset in required_fields %}
-        this.{% if field.type.value_kind == "PG_VALUE_BYTES" %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "_field" ~ loop.index) }};
+        this.{% if profile.copies_member(field.type) %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "_field" ~ loop.index) }};
 {% endfor %}
 {% for field, offset in option_fields %}
         const _option{{ loop.index }} = Object.hasOwn(options, "{{ field.cpp_name }}") ? options.{{ field.cpp_name }} : {{ field | wasm_default }};
-        this.{% if (field.type.optional_payload or field.type).value_kind == "PG_VALUE_BYTES" %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "_option" ~ loop.index) }};
+        this.{% if profile.copies_member(field.type) %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "_option" ~ loop.index) }};
 {% endfor %}
         _pg{{ record.type.cpp_name }}Instances.add(this);
         Object.freeze(this);

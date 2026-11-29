@@ -8,6 +8,7 @@ const arrayBuffer = Object.getOwnPropertyDescriptor(typedArray, "buffer").get;
 const bufferLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "byteLength").get;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const littleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
 function checkSize(size) {
     if (size > maxValueBytes) {
@@ -54,7 +55,14 @@ export function requireText(value) {
 }
 
 export function snapshotBytes(value, invalid = 1) {
-    if (arrayTag.call(value) !== "Uint8Array") {
+    return snapshotArray(value, "Uint8Array", invalid);
+}
+
+export function snapshotArray(value, kind, invalid = 1) {
+    const name = kind === "bool" ? "Uint8Array" : kind;
+    const Type = globalThis[name];
+
+    if (typeof Type !== "function" || arrayTag.call(value) !== name) {
         throw new PolyGlueError(invalid);
     }
 
@@ -62,13 +70,41 @@ export function snapshotBytes(value, invalid = 1) {
 
     try {
         bufferLength.call(arrayBuffer.call(value));
-        return new Uint8Array(value);
+        const copy = new Type(value);
+        checkBooleanBytes(copy, kind, invalid);
+        return copy;
     } catch (error) {
         if (error instanceof TypeError) {
             throw new PolyGlueError(invalid);
         }
 
         throw error;
+    }
+}
+
+function checkBooleanBytes(values, kind, invalid) {
+    if (kind !== "bool") {
+        return;
+    }
+
+    for (const value of values) {
+        if (value > 1) {
+            throw new PolyGlueError(invalid);
+        }
+    }
+}
+
+function convertByteOrder(bytes, width) {
+    if (littleEndian || width === 1) {
+        return;
+    }
+
+    for (let offset = 0; offset < bytes.length; offset += width) {
+        for (let left = offset, right = offset + width - 1; left < right; left += 1, right -= 1) {
+            const value = bytes[left];
+            bytes[left] = bytes[right];
+            bytes[right] = value;
+        }
     }
 }
 
@@ -98,6 +134,13 @@ export class ByteValues {
         this.#allocate(index, bytes.length).set(bytes);
     }
 
+    writeArray(index, value, kind, invalid) {
+        const array = snapshotArray(value, kind, invalid);
+        const bytes = new Uint8Array(array.buffer);
+        convertByteOrder(bytes, array.BYTES_PER_ELEMENT);
+        this.#allocate(index, bytes.length).set(bytes);
+    }
+
     readText(index) {
         const view = this.#read(index);
 
@@ -114,6 +157,23 @@ export class ByteValues {
 
     readBytes(index) {
         return new Uint8Array(this.#read(index));
+    }
+
+    readArray(index, kind) {
+        const view = this.#read(index);
+        const Type = kind === "bool" ? Uint8Array : globalThis[kind];
+        const width = Type.BYTES_PER_ELEMENT;
+
+        if (view.byteLength % width !== 0) {
+            throw new PolyGlueError(2);
+        }
+
+        const result = new Type(view.byteLength / width);
+        const bytes = new Uint8Array(result.buffer);
+        bytes.set(view);
+        convertByteOrder(bytes, width);
+        checkBooleanBytes(result, kind, 2);
+        return result;
     }
 
     #allocate(index, size) {

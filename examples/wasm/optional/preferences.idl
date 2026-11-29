@@ -14,10 +14,14 @@ record Selection {
     account_id: uint64 = 18446744073709551615;
     scale: float32 = -0.0;
     mode: Mode = Mode.Ready;
+    switches: array<bool> = [true, false];
+    samples: optional<array<float32>> = null;
+    maxima: array<uint64> = [18446744073709551615];
 }
 
 interface Preferences {
     select(input: optional<Selection>): optional<Selection>;
     lookup(query: optional<string>): optional<string>;
     limit(value: optional<int32>): optional<int32>;
+    wide(input: array<uint64>): array<uint64>;
 }

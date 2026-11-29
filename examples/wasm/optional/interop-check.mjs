@@ -38,6 +38,17 @@ export async function verifyInterop(createModule, api) {
         check(defaults.attachment === null, "Omitted nullable field without a default becomes null");
         check(defaults.enabled === false && defaults.biography === "New user\0💡", "Omitted nullable fields use their declared defaults");
         check(defaults.accountId === 18446744073709551615n && Object.is(defaults.scale, -0) && defaults.mode === api.Mode.Ready, "Default values preserve exact numbers and nominal types");
+        check(defaults.switches instanceof Uint8Array && defaults.switches[0] === 1 && defaults.switches[1] === 0, "Boolean defaults use checked bytes");
+        check(defaults.samples === null && defaults.maxima instanceof BigUint64Array && defaults.maxima[0] === 18446744073709551615n, "Array defaults preserve absence and uint64 precision");
+        const samples = new Float32Array([-0, Infinity, NaN]);
+        const packet = new api.Selection("", { samples });
+        samples.fill(2);
+        const received = native.select(packet);
+        received.samples.fill(3);
+        check(Object.is(received.samples[0], -0) && received.samples[1] === Infinity && Number.isNaN(received.samples[2]), "Array fields snapshot input and access");
+        check(native.select(new api.Selection("", { samples: new Float32Array() })).samples.length === 0, "An empty array stays present");
+        const wide = native.wide(new BigUint64Array([18446744073709551615n, 9007199254740993n]));
+        check(wide instanceof BigUint64Array && wide[0] === 18446744073709551615n && wide[1] === 9007199254740993n, "Direct array calls preserve exact uint64 values");
         const overrides = native.select(new api.Selection("", { enabled: null, biography: "", accountId: 0n }));
         check(overrides.enabled === null && overrides.biography === "" && overrides.accountId === 0n, "Explicit absence, empty text and zero override defaults");
         const inherited = Object.create({ biography: "ignored" });
@@ -54,6 +65,15 @@ export async function verifyInterop(createModule, api) {
         rejects(() => new api.Selection("", { accountId: null }), (error) => error instanceof TypeError);
         rejects(() => new api.Selection("", { accountId: undefined }), (error) => error instanceof TypeError);
         rejects(() => new api.Selection(), (error) => error instanceof api.PolyGlueError && error.status === 1);
+        rejects(() => new api.Selection("", { switches: new Uint8Array([2]) }), (error) => error.status === 1);
+        rejects(() => new api.Selection("", { samples: new Float64Array(1) }), (error) => error.status === 1);
+        rejects(() => native.wide([1n]), (error) => error.status === 1);
+        const detached = new BigUint64Array(1);
+        structuredClone(detached, { transfer: [detached.buffer] });
+        rejects(() => native.wide(detached), (error) => error.status === 1);
+        if (typeof SharedArrayBuffer === "function") {
+            rejects(() => native.wide(new BigUint64Array(new SharedArrayBuffer(8))), (error) => error.status === 1);
+        }
 
         nativeOwner.withNativeOwner((owner) => {
             const scratch = wasm._malloc(32) >>> 0;
@@ -69,6 +89,9 @@ export async function verifyInterop(createModule, api) {
                 check(call() === 1, "A present string requires an active byte slot");
                 words.setBigUint64(scratch, 0n, true);
                 check(call() === 0 && words.getBigUint64(scratch + 16, true) === 0n, "An absent string needs no byte slot");
+                check(wasm._pg_wasm_values_allocate(bytesIn, 0, 3, scratch + 24) === 0, "Allocate a malformed array slot");
+                const malformed = wasm._pg_wasm_invoke_pg_web_preferences_call_preferences_wide(owner, scratch, scratch + 16, bytesIn, bytesOut);
+                check(malformed === 1, "The native adapter rejects a uint64 array with a partial element");
             } finally {
                 wasm._pg_wasm_values_release(bytesIn);
                 wasm._pg_wasm_values_release(bytesOut);
@@ -80,8 +103,9 @@ export async function verifyInterop(createModule, api) {
             select: (input) => input,
             lookup: (query) => query,
             limit: (value) => value,
+            wide: (input) => input,
         });
-        check(managedOwner.withNativeOwner((owner) => wasm._pg_fixture_check_host(owner)) === 0, "C++ invokes the JavaScript provider with nullable values");
+        check(managedOwner.withNativeOwner((owner) => wasm._pg_fixture_check_host(owner)) === 0, "C++ invokes the JavaScript provider with nullable values and scalar arrays");
     } finally {
         managedOwner?.close();
         native.close();

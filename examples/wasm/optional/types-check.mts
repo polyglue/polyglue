@@ -6,6 +6,14 @@ export function select(preferences: Preferences): Selection | null {
     const missing = new Selection("");
     const enabled: boolean | null = missing.enabled;
     const accountId: bigint = missing.accountId;
+    const maxima: BigUint64Array = missing.maxima;
+    const samples: Float32Array | null = missing.samples;
+    preferences.wide(maxima);
+    new Selection("", { samples, switches: new Uint8Array([1, 0]) });
+    // @ts-expect-error The array element width must be exact.
+    preferences.wide(new Uint32Array(2));
+    // @ts-expect-error Float64Array has a different binary representation.
+    new Selection("", { samples: new Float64Array(1) });
     new Selection("", { biography: null, accountId });
     preferences.lookup(null);
     preferences.limit(enabled ? 0 : null);

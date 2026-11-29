@@ -1,7 +1,7 @@
 from jinja2 import Environment
 
 from polyglue.native_contract import contract_words
-from polyglue.native_defaults import wasm_default
+from polyglue.native_defaults import WASM_ARRAY_TYPES, wasm_default
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
@@ -9,7 +9,7 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 _TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-_RESERVED_TYPES = {"BigInt", "BigUint64Array", "Bindings", "Context", "Error", "Object", "PolyGlueError", "ProviderOwner", "TypeError", "Uint8Array", "WasmBridge", "WeakSet"}
+_RESERVED_TYPES = {"BigInt", "Bindings", "Context", "Error", "Object", "PolyGlueError", "ProviderOwner", "TypeError", "WasmBridge", "WeakSet"} | set(WASM_ARRAY_TYPES.values())
 
 
 class WasmProfile:
@@ -43,6 +43,9 @@ class WasmProfile:
         if native_type.float_width:
             return "number"
 
+        if native_type.array_element is not None:
+            return WASM_ARRAY_TYPES[native_type.array_element.identity[0]]
+
         if native_type.value_kind:
             return "string" if native_type.value_kind == "PG_VALUE_UTF8" else "Uint8Array"
 
@@ -65,6 +68,9 @@ class WasmProfile:
 
         if native_type.float_width:
             return f"requireFloat({value}, {native_type.float_width})"
+
+        if native_type.array_element is not None:
+            return f"snapshotArray({value}, {WasmProfile.array_kind(native_type)})"
 
         if native_type.value_kind:
             helper = "requireText" if native_type.value_kind == "PG_VALUE_UTF8" else "snapshotBytes"
@@ -90,6 +96,9 @@ class WasmProfile:
         if native_type.record:
             payload = f", {references}, {invalid}" if native_type.owned_name else ""
             return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
+
+        if native_type.array_element is not None:
+            return f"{references}.writeArray({offset}, {value}, {self.array_kind(native_type)}, {invalid})"
 
         if native_type.value_kind:
             writer = "writeText" if native_type.value_kind == "PG_VALUE_UTF8" else "writeBytes"
@@ -119,6 +128,9 @@ class WasmProfile:
             payload = f", {references}" if native_type.owned_name else ""
             return f"_pgRead{native_type.cpp_name}({words}, {offset}{payload})"
 
+        if native_type.array_element is not None:
+            return f"{references}.readArray({offset}, {WasmProfile.array_kind(native_type)})"
+
         if native_type.value_kind:
             reader = "readText" if native_type.value_kind == "PG_VALUE_UTF8" else "readBytes"
             return f"{references}.{reader}({offset})"
@@ -129,3 +141,14 @@ class WasmProfile:
 
         width, signed = _TYPES[native_type.c_name]
         return f"decodeInteger({words}[{offset}], {width}, {signed})"
+
+    @staticmethod
+    def array_kind(native_type: NativeType) -> str:
+        element = native_type.array_element
+        assert element is not None
+        return '"bool"' if element.boolean else f'"{WASM_ARRAY_TYPES[element.identity[0]]}"'
+
+    @staticmethod
+    def copies_member(native_type: NativeType) -> bool:
+        payload = native_type.optional_payload or native_type
+        return payload.value_kind == "PG_VALUE_BYTES" or payload.array_element is not None

@@ -6,6 +6,8 @@ from polyglue.collection_value import CollectionValue
 from polyglue.native_field import NativeField
 from polyglue.swift_profile import swift_identifier, swift_type
 
+WASM_ARRAY_TYPES = {"bool": "Uint8Array", "float32": "Float32Array", "float64": "Float64Array", "int64": "BigInt64Array", "uint64": "BigUint64Array"} | {f"{name}{width}": f"{prefix}{width}Array" for name, prefix in (("int", "Int"), ("uint", "Uint")) for width in (8, 16, 32)}
+
 
 def cpp_default(field: NativeField) -> str:
     assert field.default is not None
@@ -119,6 +121,12 @@ def wasm_default(field: NativeField) -> str:
 
     payload = field.default.payload
     native_type = field.type.optional_payload or field.type
+
+    if isinstance(field.default, CollectionValue):
+        element = native_type.array_element
+        assert element is not None
+        entries = (str(int(value.payload)) if element.boolean else wasm_default(replace(field, type=element, default=value)) for value in payload)
+        return f"new globalThis.{WASM_ARRAY_TYPES[element.identity[0]]}([{', '.join(entries)}])"
 
     if isinstance(payload, bytes):
         return json.dumps(payload.decode("utf-8"))

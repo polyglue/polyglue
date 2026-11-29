@@ -124,3 +124,31 @@ def test_wasm_optional_values_distinguish_null_omission_and_undefined(tmp_path):
     assert 'Object.hasOwn(options, "attachment") ? options.attachment : null' in js
     assert "decodeOptional(words[offset + 0], () => values.readBytes(offset + 0 + 1))" in js
     assert 'invoke(retained, "_pg_wasm_invoke_pg_demo_call_store_limit", 2, 2, false, false,' in js
+
+
+def test_wasm_generates_scalar_arrays_with_typed_defaults_and_shared_c_descriptors(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; record Sample { switches: array<bool> = [true, false]; maxima: array<uint64> = [18446744073709551615]; samples: optional<array<float32>> = null; } interface Probe { echo(input: Sample): Sample; wide(input: array<uint64>): array<uint64>; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    output = tmp_path / "wasm"
+    native = tmp_path / "c"
+    compiler.generate("wasm", output)
+    compiler.generate("c", native)
+
+    assert (output / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    types = (output / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
+    assert "readonly switches: Uint8Array;" in types
+    assert "readonly samples: Float32Array | null;" in types
+    assert "wide(_arg1: BigUint64Array): BigUint64Array;" in types
+    js = (output / "polyglue-wasm.mjs").read_text(encoding="utf-8")
+    assert "new globalThis.Uint8Array([1, 0])" in js
+    assert "new globalThis.BigUint64Array([18446744073709551615n])" in js
+    assert "return new BigUint64Array(this.#maxima)" in js
+    assert '"bool"' in js
+    assert 'outputValues.readArray(0, "BigUint64Array")' in js
+    bridge = (output / "polyglue-wasm.cpp").read_text(encoding="utf-8")
+    assert "references->array<uint8_t>" in bridge
+    assert "references->borrow_array<uint64_t>" in bridge
+    assert "references->copy_array<float>" in bridge

@@ -1,6 +1,6 @@
 # Generate WebAssembly bindings
 
-PolyGlue generates a WASM32 adapter, a JavaScript ES module and TypeScript declarations for synchronous boolean, integer, floating-point, enum, flags, text, bytes and record contracts. The adapter compiles the same [C/C++ support runtime](native-support.md) with Emscripten. JavaScript and C++ can both supply implementations.
+PolyGlue generates a WASM32 adapter, a JavaScript ES module and TypeScript declarations for synchronous boolean, integer, floating-point, enum, flags, text, bytes, scalar array and record contracts. The adapter compiles the same [C/C++ support runtime](native-support.md) with Emscripten. JavaScript and C++ can both supply implementations.
 
 Activate Emscripten 7.0.1 before configuring the sample. Use Node.js 26 for the test commands.
 
@@ -50,3 +50,17 @@ const cleared = new Selection("Example", { biography: null, accountId: 0n });
 Omitting `biography` uses its declared string default. Passing `null` keeps it absent. The non-nullable `accountId` uses its declared `bigint` default when omitted and accepts explicit values like `0n`. Explicit `undefined` is rejected. An optional field without a default becomes `null` when omitted.
 
 The fixture runs both call directions in Node and Chromium and checks the declarations with `strictNullChecks` and `exactOptionalPropertyTypes`. [Preferences IDL](../examples/wasm/optional/preferences.idl) · [JavaScript checks](../examples/wasm/optional/interop-check.mjs) · [TypeScript checks](../examples/wasm/optional/types-check.mts)
+
+## Scalar arrays
+
+Use the typed array that matches the IDL element type. For example, `array<uint64>` maps to `BigUint64Array`, `array<float32>` to `Float32Array`, and `array<bool>` to `Uint8Array` with elements restricted to 0 and 1.
+
+```typescript
+const values = preferences.wide(new BigUint64Array([9007199254740993n]));
+const selection = new Selection("Example", {
+    switches: new Uint8Array([1, 0]),
+    samples: new Float32Array([-0, 1.5]),
+});
+```
+
+Synchronous calls copy arrays in both directions. Records snapshot array fields at construction and return a fresh copy on access. Declared defaults apply when a field is omitted. An empty array is still present in an optional field. The bridge rejects detached, out-of-bounds and shared-memory views. [Preferences fixture](../examples/wasm/optional/interop-check.mjs)

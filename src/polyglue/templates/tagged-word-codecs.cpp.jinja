@@ -7,6 +7,17 @@
         return decoded;
     }
 }
+{% elif type.array_element and not jni %}
+{
+    pg_array_view view{};
+    const auto decoded = {{ references }}->array<{{ type.array_element.c_name }}>({{ offset }}, {{ type.value_kind }}, view);
+
+    if (decoded != PG_OK) {
+        return decoded == PG_INVALID_ARGUMENT ? {{ invalid }} : decoded;
+    }
+
+    {{ value }} = polyglue_private_array_{{ type.c_name }}(view);
+}
 {% elif type.value_kind %}
 {% if jni %}
 {
@@ -43,6 +54,14 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {% if type.record or type.result_arguments or type.optional_payload %}
 {
     const auto encoded = write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}, {{ references }});
+
+    if (encoded != PG_OK) {
+        return encoded;
+    }
+}
+{% elif type.array_element and not jni %}
+{
+    const auto encoded = {{ references }}->{{ "copy_array" if owned else "borrow_array" }}<{{ type.array_element.c_name }}>({{ offset }}, {{ type.value_kind }}, {% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %});
 
     if (encoded != PG_OK) {
         return encoded;
