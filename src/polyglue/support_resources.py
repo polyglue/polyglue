@@ -7,7 +7,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 
-def load_native_support(span: SourceSpan) -> dict[str, bytes]:
+def load_native_support(span: SourceSpan, *, swift: bool = False) -> dict[str, bytes]:
     package = distribution("polyglue")
     entries = tuple(package.files or ())
     anchors = [entry for entry in entries if entry.name == "CMakeLists.txt"]
@@ -24,6 +24,10 @@ def load_native_support(span: SourceSpan) -> dict[str, bytes]:
             continue
 
         relative = entry.relative_to(base)
+
+        if relative.parts[:1] == ("swift",) and not swift:
+            continue
+
         source = Path(package.locate_file(entry))
 
         if ".." in relative.parts or source.is_symlink() or not source.resolve().is_relative_to(installed_root):

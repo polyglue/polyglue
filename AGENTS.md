@@ -2,7 +2,7 @@
 
 ## Purpose and capabilities
 
-PolyGlue is a Python interface compiler and source generator project for typed, bidirectional interoperability between native and managed runtimes. The current development version is 0.0.1. The installable package provides source-only IDL analysis through the CLI and Python APIs. It loads bounded UTF-8 source project and module manifests, resolves local dependencies and file-local imports, and builds immutable syntax trees and a logical symbol index. The analyzer checks type references and arity, value positions, declaration members, literals, constant and default references, scalar collection keys, interface inheritance and direct non-generic value layouts. It resolves explicit specialization aliases for local overload and value-reference identity, checks alias cycles and expansion limits, and rejects empty root interfaces and all-static instance uses. Native support has a C11 ABI prototype for context controls, provider ownership and pinned synchronous calls. The compiler validates and generates an initial source-only C11/C++20 profile for public records and synchronous operations over fixed-width integers and nested records. Generated bundles carry verified version-matched native support. Full canonical IR, remaining bindings and runtime subsystems, and the platform matrix remain open.
+PolyGlue is a Python interface compiler and source generator project for typed, bidirectional interoperability between native and managed runtimes. The current development version is 0.0.1. The installable package provides source-only IDL analysis through the CLI and Python APIs. It loads bounded UTF-8 source project and module manifests, resolves local dependencies and file-local imports, and builds immutable syntax trees and a logical symbol index. The analyzer checks type references and arity, value positions, declaration members, literals, constant and default references, scalar collection keys, interface inheritance and direct non-generic value layouts. It resolves explicit specialization aliases for local overload and value-reference identity, checks alias cycles and expansion limits, and rejects empty root interfaces and all-static instance uses. Native support has a C11 ABI prototype for context controls, provider ownership and pinned synchronous calls. The compiler validates and generates initial C11, C++20 and Swift profiles for public records and synchronous operations over fixed-width integers and nested records. Generated bundles carry verified version-matched support. The Swift example exercises calls to and from C++ on macOS and the iOS simulator. Full canonical IR, remaining bindings and runtime subsystems, and the platform matrix remain open.
 
 Read [PROJECT.md](PROJECT.md) before implementation. It defines product scope, all target languages and platforms, IDL semantics, module-first configuration, template overrides, ABI, companion support, examples, test matrix and acceptance gates. Do not claim a planned capability has been implemented.
 
@@ -41,14 +41,15 @@ Current files:
 - README.md: concise public product introduction.
 - AGENTS.md: working rules.
 - KANBAN.md: versioned implementation work queue.
-- src/polyglue/: grammar, parser, immutable syntax and source analysis, source manifest loading, the native C/C++ plan and templates, output ownership and the installed CLI.
+- src/polyglue/: grammar, parser, immutable syntax and source analysis, source manifest loading, the C/C++ and Swift generation profiles and templates, output ownership and the installed CLI.
 - tests/: parser, manifest and CLI integration, symbol and import resolution, type and value validation, scalar evaluation, interface inheritance, layout cycles and specialization identity.
 - pyproject.toml and uv.lock: package metadata and locked dependencies for Python 3.15.
-- support/: native C11/C++20 support prototype and typed C++ invocation pin.
-- .github/workflows/ci.yml: independent Python compiler, Python distribution, native support and generated C/C++ jobs.
+- support/: native C11/C++20 support prototype, typed C++ invocation pin and Swift provider ownership helpers.
+- .github/workflows/ci.yml: independent Python compiler, Python distribution, native support, generated C/C++ and generated Swift jobs.
 - docs/source-analysis.md: supported source manifest settings and CLI examples.
 - docs/native-support.md: prototype ownership and native test commands.
 - docs/native-generation.md and examples/native/: installed generator usage, the calculator IDL and independently implemented C and C++ consumers and providers.
+- docs/swift-generation.md and examples/apple/: Swift module generation and bidirectional Swift and C++ calculator fixture.
 - extras/images/logo.svg: original vector logo used by the README.
 
 Planned implementation map (create directories when they contain actual functionality):
@@ -112,7 +113,7 @@ Maintain the original clean vector logo in extras/images/logo.svg. Use the exist
 
 Use uv 0.13.10 with the CPython version in .python-version. Run make sync to install the locked environment, make lint for Ruff lint and format checks, make format to apply formatting, make test for pytest and exact coverage verification, and make dist for the wheel and source distribution. Run uv run --locked polyglue --version or uv run --locked polyglue analyze-sources --config path/to/module.yaml. See [source analysis](docs/source-analysis.md) for the manifest contract.
 
-The GitHub Actions workflow uses the same Makefile checks and tests a wheel built from the source distribution in an isolated environment. Use the CMake and CTest commands in [native support](docs/native-support.md) for standalone C11/C++20 tests. Use [native generation](docs/native-generation.md) for the currently supported C and C++ profiles of validate and generate. Full target selection, config inspection and template management remain planned.
+The GitHub Actions workflow uses the same Makefile checks and tests a wheel built from the source distribution in an isolated environment. Use the CMake and CTest commands in [native support](docs/native-support.md) for standalone C11/C++20 tests. Use [native generation](docs/native-generation.md) and [Swift generation](docs/swift-generation.md) for the supported C, C++ and Swift profiles. Full target selection, config inspection and template management remain planned.
 
 Use uv for Python dependencies and explicitly requested standalone Python tooling. Use the language's proper SDK and toolchain for native and application code. Do not create unrelated wrappers or background refresh automation.
 

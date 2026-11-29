@@ -1,0 +1,4 @@
+module PolyGlueAppleFixture {
+    header "calculator-fixture.h"
+    export *
+}

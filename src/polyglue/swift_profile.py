@@ -1,0 +1,90 @@
+from polyglue.native_plan import NativePlan
+from polyglue.native_type import NativeType
+from polyglue.semantic_error import SemanticError
+from polyglue.source_span import SourceSpan
+
+_KEYWORDS = frozenset(
+    [
+        "actor",
+        "any",
+        "as",
+        "associatedtype",
+        "await",
+        "borrowing",
+        "break",
+        "case",
+        "catch",
+        "class",
+        "consuming",
+        "continue",
+        "default",
+        "defer",
+        "deinit",
+        "do",
+        "else",
+        "enum",
+        "extension",
+        "fallthrough",
+        "false",
+        "for",
+        "func",
+        "guard",
+        "if",
+        "import",
+        "in",
+        "init",
+        "inout",
+        "internal",
+        "is",
+        "isolated",
+        "let",
+        "nil",
+        "nonisolated",
+        "open",
+        "operator",
+        "package",
+        "private",
+        "protocol",
+        "public",
+        "repeat",
+        "rethrows",
+        "return",
+        "self",
+        "sending",
+        "some",
+        "static",
+        "struct",
+        "subscript",
+        "super",
+        "switch",
+        "throw",
+        "throws",
+        "true",
+        "try",
+        "typealias",
+        "var",
+        "where",
+        "while",
+    ]
+)
+_RESERVED_TYPES = {"Any", "AnyObject", "Error", "MemoryLayout", "PolyGlueNativeABI", "PolyGlueProvider", "PolyGlueProviderStorage", "PolyGlueRuntimeError", "Self", "Swift", "Unmanaged", "UnsafeMutablePointer", "UnsafeMutableRawPointer"}
+_INTEGER_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)}
+
+
+def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
+    names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces}
+
+    if names & _RESERVED_TYPES:
+        name = min(names & _RESERVED_TYPES)
+        raise SemanticError("SWIFT_NAME_COLLISION", f"Swift type conflicts with the native support module: {name}", span)
+
+
+def swift_identifier(name: str) -> str:
+    return f"`{name}`" if name in _KEYWORDS else name
+
+
+def swift_type(native_type: NativeType) -> str:
+    if native_type.record:
+        return native_type.cpp_name
+
+    return f"Swift.{_INTEGER_NAMES[native_type.c_name]}"

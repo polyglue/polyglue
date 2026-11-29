@@ -1,0 +1,22 @@
+# Generate Swift bindings
+
+The initial Swift backend accepts the same integer and record contracts as [native generation](native-generation.md). Swift owns the public value structs and throwing instance protocols. The generated Clang module connects them to the same C ABI used by C and C++.
+
+```bash
+uv sync --locked
+mkdir -p build/apple/modules
+work="$PWD/build/apple"
+uv run --locked polyglue generate --target swift --config examples/native/module.yaml --output "$work/swift"
+uv run --locked polyglue generate --target cpp --config examples/native/module.yaml --output "$work/cpp"
+cmake -S examples/apple -B "$work/native" -DPOLYGLUE_SWIFT_BUNDLE="$work/swift" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$work/native" --parallel
+swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/swift/native-abi" -Xcc "-I$work/swift/support/c/include" -parse-as-library -module-name CalculatorBindings -emit-module -emit-module-path "$work/modules/CalculatorBindings.swiftmodule" -emit-library -static "$work/swift/polyglue-native.swift" "$work/swift/support/swift/"*.swift -o "$work/modules/libCalculatorBindings.a"
+swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/swift/native-abi" -I "$work/modules" -I examples/apple -Xcc "-I$work/swift/support/c/include" examples/apple/*.swift "$work/modules/libCalculatorBindings.a" "$work/native/libapple-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/calculator"
+"$work/calculator"
+```
+
+The example imports `CalculatorBindings` as a separate Swift module. It calls a C++ provider from Swift and a Swift provider from an application-owned C++ thread. For an iOS simulator build, give CMake the iOS simulator SDK, architecture and deployment version. Pass the same SDK and simulator target triple to both Swift compilation steps through `xcrun --sdk iphonesimulator swiftc`. Run the linked fixture on the selected booted simulator using `xcrun simctl spawn`.
+
+Provider registration takes an explicit native context and requires a `Sendable` Swift implementation. Use an implementation whose methods and final destruction can run on the calling native thread. `bind` holds the Swift implementation and typed table until the native runtime destroys the last reference. `connect` retains a separate ticket. `close()` releases a Swift owner. An explicitly retained native ticket must be released by its native consumer.
+
+The initial profile exercises direct synchronous calls in one native image. Objective-C public wrappers, host-bound execution, async calls, and physical-device verification remain open.

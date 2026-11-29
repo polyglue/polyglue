@@ -8480,16 +8480,17 @@ The source suite checks imported alias resolution, canonical overload collisions
 
 #### Progress
 
-The calculator IDL emits C11 and C++20 types and typed native adapters. The bundle carries version-matched support from the installed generator. Both consumer/provider directions run through the shared native tickets and explicit teardown. Android and Apple generation and consumer integration are next.
+The calculator IDL emits C11, C++20 and Swift types and typed native adapters. Each bundle carries version-matched support from the installed generator. The Swift consumer imports a separately built bindings module, calls a C++ provider and exposes a Swift provider to an application-owned C++ thread. Android generation and public Objective-C wrappers remain open.
 
 #### Verification
 
-Local macOS arm64, AppleClang 21.0.0 and CMake 4.4.3. Independently generated C and C++ bundles compiled in separate strict Release builds. C exercised C and C++ providers, and C++ exercised a C provider. The generated C and C++ fixtures also passed under ASan/UBSan and from an isolated installed wheel outside the checkout. Python regression passed 342 tests, with 2042/2042 statements and 762/762 branches in 72 production files. The native CI matrix passed actionlint. Hosted execution and mobile proof remain open.
+Local macOS arm64, AppleClang 21.0.0 and CMake 4.4.3. Independently generated C and C++ bundles compiled in separate strict Release builds. C exercised C and C++ providers, and C++ exercised a C provider. The generated C and C++ fixtures also passed under ASan/UBSan and from an isolated installed wheel outside the checkout. Xcode 27.2 and Swift 6.4.2 compiled and executed the Swift/C++ fixture on macOS arm64 and the iOS 27.2 arm64 simulator. The fixture checked errors and provider lifetime, including the release of the Swift instance after the last native ticket. An isolated installed wheel generated a separate Swift bundle that passed strict Swift 6 type checking. Python regression passed 344 tests, with 2070/2070 statements and 772/772 branches in 73 production files. The updated CI workflow passed actionlint. Hosted execution of the Swift job remains open.
 
 #### Attachments
 
 - [Native support prototype](docs/native-support.md)
 - [Native generation and consumer build](docs/native-generation.md)
+- [Swift generation and consumer build](docs/swift-generation.md)
 
 <!-- KANBAN:CARDS:END -->
 
@@ -8497,7 +8498,7 @@ Local macOS arm64, AppleClang 21.0.0 and CMake 4.4.3. Independently generated C 
 
 ### Scope and flow
 
-- **Scope:** [PROJECT.md](PROJECT.md), blob `36c5ecb2bf9553abe3d50708bcd153eb84926251`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
+- **Scope:** [PROJECT.md](PROJECT.md), blob `d3c2b62ff64a7146334ef7e67023d9d3993a585c`, defines the generator and the companion support library for every declared target. The archived cards retain the original scope and historical references.
 - **Traceability:** Active records point to the applicable specification sections and exact line ranges. Unchanged historical ranges use immutable links. The revised section 22 integration gates belong to KB-006. Closed scope is preserved in the archive.
 - **Execution order:** Use the active acceptance gates to pick prerequisites. Start with [KB-352](#kb-352) and prove C/C++ and mobile consumer/provider slices before freezing the ABI or expanding target coverage. Use actual local and GitHub-hosted CI evidence. Ten distinct full reviews remain mandatory at final stabilization.
 - **Start boundary:** First actual entry into doing.
