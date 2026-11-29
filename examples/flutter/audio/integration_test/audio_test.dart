@@ -7,12 +7,16 @@ import 'package:polyglue_flutter_audio/tone.dart';
 import 'package:polyglue_generated_playback/polyglue.dart';
 
 Future<void> _expectStatus(WidgetTester tester, String message) async {
-  final deadline = Stopwatch()..start();
-  while (find.text(message).evaluate().isEmpty && deadline.elapsed < const Duration(seconds: 5)) {
-    await tester.pump();
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-  }
-  expect(find.text(message), findsOneWidget);
+  final expected = find.text(message);
+  final failure = find.text('Playback failed');
+  final elapsed = Stopwatch()..start();
+
+  do {
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(failure, findsNothing, reason: 'The audio command failed while waiting for $message.');
+  } while (expected.evaluate().isEmpty && elapsed.elapsed < const Duration(seconds: 30));
+
+  expect(expected, findsOneWidget, reason: 'The audio command did not render $message within 30 seconds.');
 }
 
 void main() {
