@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (16 tasks, 30 days) |
+| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (1 task) | DONE (16 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
 | **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
 | **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
 | **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
@@ -687,7 +687,7 @@ Local Linux, Python 3.13.5 and Lark 1.3.1: 23 pytest cases passed; 75/75 stateme
 
 #### Description
 
-Use Cloud Batch after local and GitHub-hosted capacity is insufficient.
+Use Cloud Batch after local and GitHub-hosted capacity is insufficient. On 2026-11-29 the controller still had no AWS, Azure or Google Cloud CLI, and no paid batch was started. This optional paid-infrastructure gate does not stop free local development. The hard budget and verified provider access remain necessary before a paid batch.
 
 #### Acceptance criteria
 
@@ -9249,6 +9249,34 @@ Local Linux Python 3.13.5. Baseline: 227 tests passed, 1209/1209 statements and 
 
 - None
 
+### KB-345
+
+- **Title:** P0 · Reject cyclic source interface inheritance
+- **Status:** testing
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 4
+- **Parent gate:** [KB-002](#kb-002)
+
+#### Description
+
+Implement iterative single-base interface cycle detection under PROJECT.md sections 4.7, 4.8 and 11.1. Use canonical source identities, file-local bindings and actual cycle-edge spans. Legal reference cycles are not inheritance cycles.
+
+#### Acceptance criteria
+
+- [x] Reject self and multi-file inheritance cycles with deterministic diagnostic chains and related spans.
+- [x] Accept deep valid inheritance chains and shared bases through imported names without recursive Python calls.
+- [x] Integrate after declaration type checks and verify focused tests including the real source frontend.
+- [ ] Execute the complete repository regression suite and confirm exact 100% first-party statement and branch coverage before marking done.
+
+#### Verification
+
+Linux Python 3.13.5. The reconstructed 54-file production/grammar baseline and two existing test files matched the Git blobs at `2cb7013aa70ad4adcefeb5a6e05da743b3ea177b` before changes. Candidate: 41 focused tests passed, including four new tests. The three affected or directly related modules reached 202/202 statements and 106/106 branches, with no missing lines. Compileall passed. Full repository regression, native targets and hosted CI were not run in this execution.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -9271,7 +9299,7 @@ Local Linux Python 3.13.5. Baseline: 227 tests passed, 1209/1209 statements and 
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-345. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-346. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
