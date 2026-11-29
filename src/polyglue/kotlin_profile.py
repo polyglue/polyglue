@@ -14,8 +14,8 @@ _MAX_JVM_PARAMETER_SLOTS = 240
 
 
 class KotlinProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan) -> None:
-        self.package = f"polyglue.generated.{plan.namespace.replace('::', '.')}"
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None) -> None:
+        self.package = package if package is not None else f"polyglue.generated.{plan.namespace.replace('::', '.')}"
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
         names = _RESERVED_TYPES.copy()

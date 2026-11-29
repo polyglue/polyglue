@@ -83,6 +83,30 @@ def test_kotlin_generates_closed_nominal_values_and_checks_jni_word_widths(tmp_p
     assert "static_cast<std::uint32_t>(value.mode)" in shim
 
 
+def test_kotlin_package_override_keeps_the_logical_module_and_c_contract(tmp_path):
+    config = tmp_path / "module.yaml"
+    manifest = "module: {name: demo_tools}\nsources: [records.idl, service.idl]\n"
+    config.write_text(manifest, encoding="utf-8")
+    (tmp_path / "records.idl").write_text("module demo_tools; record Request { value: int32; }", encoding="utf-8")
+    (tmp_path / "service.idl").write_text("module demo_tools; interface Store { configure(input: Request): void; }", encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    compiler.generate("kotlin", tmp_path / "default")
+
+    config.write_text(manifest + "targets: {kotlin: {package: com.example.store_bindings}}\n", encoding="utf-8")
+    project_config = tmp_path / "polyglue.yaml"
+    project_config.write_text("modules: [module.yaml]\n", encoding="utf-8")
+    compiler = Compiler.from_file(project_config)
+    output = tmp_path / "custom"
+    paths = compiler.generate("kotlin", output)
+
+    assert "kotlin/com/example/store_bindings/Store.kt" in paths
+    assert "kotlin/com/example/store_bindings/Request.kt" in paths
+    assert (output / "kotlin/com/example/store_bindings/Store.kt").read_text(encoding="utf-8").startswith("package `com`.`example`.`store_bindings`\n")
+    assert "Java_com_example_store_1bindings_StoreBinding_nativeBind" in (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "default/polyglue-native.h").read_bytes()
+    assert compiler.validate("kotlin").module == ("demo_tools",)
+
+
 def test_kotlin_regeneration_updates_the_owned_file_set_without_losing_edits(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")

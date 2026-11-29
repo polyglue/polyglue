@@ -10,7 +10,7 @@ from polyglue.native_lowering import lower_native
 from polyglue.native_plan import NativePlan
 from polyglue.objc_profile import ObjcProfile
 from polyglue.semantic_error import SemanticError
-from polyglue.source_config import analyze_source_config
+from polyglue.source_config import load_source_config
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
 from polyglue.swift_profile import swift_identifier, swift_throwing_types, swift_type, validate_swift
@@ -35,7 +35,8 @@ class Compiler:
         if target not in {"c", "cpp", "dart", "swift", "kotlin", "objc", "wasm"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
-        plan = lower_native(analyze_source_config(self.config), span, allow_async=target in {"c", "cpp"})
+        analysis, manifests = load_source_config(self.config)
+        plan = lower_native(analysis, span, allow_async=target in {"c", "cpp"})
 
         if plan.enums and target not in {"c", "cpp", "swift", "kotlin"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Enum and flags bindings are not implemented for target: {target}", span)
@@ -49,7 +50,7 @@ class Compiler:
             profile = DartProfile(plan, span)
 
         if target == "kotlin":
-            profile = KotlinProfile(plan, span)
+            profile = KotlinProfile(plan, span, package=manifests[plan.module].kotlin_package)
 
         if target == "objc":
             profile = ObjcProfile(plan, span)

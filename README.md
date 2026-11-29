@@ -79,7 +79,7 @@ Choose the languages and targets for your project and compile the generated code
 
 ## Documentation
 
-- [IDL feature guide](docs/idl-feature-guide.md) — feature examples and support across C++, Kotlin and Swift.
+- [IDL feature guide](docs/idl-feature-guide.md) — language features, usage examples and binding support.
 - [Project specification](PROJECT.md) — architecture, types, diagrams, examples and roadmap.
 - [Engineering guidelines](AGENTS.md) — development and contribution rules.
 

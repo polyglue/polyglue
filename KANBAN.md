@@ -4512,9 +4512,13 @@ The C11 and C++20 backends lower IDL booleans to canonical 0/1 bytes at the C AB
 - [ ] L1651 — Only explicit application choices and integration requirements should need configuration; do not require callers to repeat generated technical defaults.
 - [ ] Relevant implementation, automated positive/negative checks and documentation verified; record exact evidence or blocker before completion.
 
+#### Progress
+
+`targets.kotlin.package` overrides the Kotlin package derived from the IDL module. The same setting controls generated directories, Kotlin names and JNI symbols. Tests cover declarations shared across two IDL files, unchanged C headers, project manifests and invalid package settings. Android API 37 arm64 CheckJNI passed with the derived calculator package and the explicitly configured enum and flags package in the same application.
+
 #### Attachments
 
-- None
+- [Kotlin generation](docs/kotlin-generation.md)
 
 ### KB-166
 

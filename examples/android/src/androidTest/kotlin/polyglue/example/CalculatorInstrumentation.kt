@@ -5,11 +5,11 @@ import android.app.Instrumentation
 import android.os.Bundle
 import polyglue.generated.calculator.CalculatorBinding
 import polyglue.generated.calculator.Operands
-import polyglue.generated.modes.Access
-import polyglue.generated.modes.ConfigurationBinding
-import polyglue.generated.modes.Envelope
-import polyglue.generated.modes.Mode
-import polyglue.generated.modes.Settings
+import polyglue.example.modes_bindings.Access
+import polyglue.example.modes_bindings.ConfigurationBinding
+import polyglue.example.modes_bindings.Envelope
+import polyglue.example.modes_bindings.Mode
+import polyglue.example.modes_bindings.Settings
 import polyglue.support.PolyGlueContext
 import polyglue.support.PolyGlueProvider
 import polyglue.support.PolyGlueRuntimeError

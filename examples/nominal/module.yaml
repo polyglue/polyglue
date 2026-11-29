@@ -2,3 +2,6 @@ module:
   name: modes
 sources:
   - modes.idl
+targets:
+  kotlin:
+    package: polyglue.example.modes_bindings

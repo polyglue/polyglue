@@ -16,6 +16,11 @@ _MAX_MANIFESTS = 256
 
 
 def analyze_source_config(config: Path) -> SourceAnalysis:
+    analysis, _ = load_source_config(config)
+    return analysis
+
+
+def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ...], SourceManifest]]:
     config = _manifest_path(config)
     document = read_config_yaml(config)
 
@@ -66,7 +71,8 @@ def analyze_source_config(config: Path) -> SourceAnalysis:
 
         modules[manifest.name] = SourceModule(path, frozenset(dependencies), manifest.sources, manifest.excludes)
 
-    return analyze_sources(modules, (manifests[path].name for path in root_paths))
+    analysis = analyze_sources(modules, (manifests[path].name for path in root_paths))
+    return analysis, {name: manifests[path] for name, path in owners.items()}
 
 
 def _load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceManifest:
@@ -80,7 +86,7 @@ def _load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceM
 
 
 def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
-    config = _mapping(path, document, "module configuration", {"module", "sources", "excludes", "dependencies"})
+    config = _mapping(path, document, "module configuration", {"module", "sources", "excludes", "dependencies", "targets"})
     metadata = _mapping(path, config.get("module"), "module", {"name", "version"})
     name = _text(path, metadata.get("name"), "module.name")
 
@@ -108,7 +114,17 @@ def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
         dependency_version = _version(path, dependency)
         edges.append((_manifest_path(path.parent / relative_path), dependency_version))
 
-    return SourceManifest(tuple(name.split(".")), version, sources, excludes, tuple(edges))
+    targets = _mapping(path, config.get("targets", {}), "targets", {"kotlin"})
+    kotlin = _mapping(path, targets.get("kotlin", {}), "targets.kotlin", {"package"})
+    package = None
+
+    if "package" in kotlin:
+        package = _text(path, kotlin["package"], "targets.kotlin.package")
+
+        if not _MODULE_NAME.fullmatch(package) or package.split(".", 1)[0] in {"java", "kotlin"}:
+            raise config_error(path, f"Invalid Kotlin package: {package}")
+
+    return SourceManifest(tuple(name.split(".")), version, sources, excludes, tuple(edges), package)
 
 
 def _manifest_path(path: Path) -> Path:

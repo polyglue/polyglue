@@ -1,9 +1,9 @@
 package polyglue.example
 
-import polyglue.generated.modes.Access
-import polyglue.generated.modes.Configuration
-import polyglue.generated.modes.Envelope
-import polyglue.generated.modes.Mode
+import polyglue.example.modes_bindings.Access
+import polyglue.example.modes_bindings.Configuration
+import polyglue.example.modes_bindings.Envelope
+import polyglue.example.modes_bindings.Mode
 
 internal class KotlinConfiguration : Configuration {
     override fun configure(input: Envelope): Envelope = input

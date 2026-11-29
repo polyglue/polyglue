@@ -9,3 +9,4 @@ class SourceManifest:
     sources: tuple[str, ...]
     excludes: tuple[str, ...]
     dependencies: tuple[tuple[Path, str | None], ...]
+    kotlin_package: str | None

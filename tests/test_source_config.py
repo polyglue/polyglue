@@ -42,7 +42,12 @@ def test_loads_project_module_paths_through_bounded_yaml_alias(tmp_path):
     ("text", "message"),
     [
         ("[]", "module configuration must be a mapping"),
-        ("module: {name: sample}\ntargets: {}", "unsupported module configuration keys: targets"),
+        ("module: {name: sample}\ntargets: {unknown: {}}", "unsupported targets keys: unknown"),
+        ("module: {name: sample}\ntargets: {kotlin: {unknown: pkg}}", "unsupported targets.kotlin keys: unknown"),
+        ('module: {name: sample}\ntargets: {kotlin: {package: ""}}', "targets.kotlin.package must be a nonempty string"),
+        ("module: {name: sample}\ntargets: {kotlin: {package: com..sample}}", "Invalid Kotlin package"),
+        ("module: {name: sample}\ntargets: {kotlin: {package: java.sample}}", "Invalid Kotlin package"),
+        ("module: {name: sample}\ntargets: {kotlin: {package: kotlin.sample}}", "Invalid Kotlin package"),
         ("module: []", "module must be a mapping"),
         ("module: {name: ''}", "module.name must be a nonempty string"),
         ("module: {name: 'bad-name'}", "Invalid module name"),

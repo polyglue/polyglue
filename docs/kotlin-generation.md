@@ -1,6 +1,8 @@
 # Generate Kotlin bindings for Android
 
-The Kotlin backend emits immutable data classes, typed interfaces and a JNI adapter for synchronous boolean, integer, floating-point, enum, flags and record contracts. It shares the C ABI and native ownership runtime used by [C and C++](native-generation.md). The generated Kotlin files use the `polyglue.generated` package prefix followed by the normalized module name.
+The Kotlin backend emits immutable data classes, typed interfaces and a JNI adapter for synchronous boolean, integer, floating-point, enum, flags and record contracts. It shares the C ABI and native ownership runtime used by [C and C++](native-generation.md).
+
+Set `targets.kotlin.package` in `module.yaml` to choose the public package. When omitted, the generator uses `polyglue.generated` followed by the normalized IDL module name. The public package controls Kotlin imports, the generated directory and the JNI names. The IDL module and native contract keep their identities. The shared [enum and flags manifest](../examples/nominal/module.yaml) uses the explicit package `polyglue.example.modes_bindings`.
 
 The example uses JDK 17, the checked-in Gradle wrapper, Android SDK 36, NDK r30 and CMake 4.1.2. Start an emulator matching the selected ABI and use its serial in the installation commands.
 
