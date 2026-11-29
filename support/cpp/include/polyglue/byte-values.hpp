@@ -2,6 +2,7 @@
 #define POLYGLUE_BYTE_VALUES_HPP
 
 #include <polyglue/array.h>
+#include <polyglue/list-capture.h>
 #include <polyglue/value-capture.h>
 
 #include <cstddef>
@@ -40,6 +41,10 @@ class ByteValues {
         return slots_[index].view;
     }
 
+    std::uint64_t size() const noexcept {
+        return size_;
+    }
+
     pg_status borrow(std::uint32_t index, pg_bytes_view value) noexcept {
         const auto status = reserve(index, value.size);
 
@@ -74,18 +79,29 @@ class ByteValues {
     }
 
     pg_status copy(std::uint32_t index, pg_value_kind kind, pg_token owner) noexcept {
+        return copy_value(index, kind, owner, pg_value_read);
+    }
+
+    pg_status pack_list(std::uint32_t index, pg_list_kind kind, pg_list_view value) noexcept {
         struct Target {
             ByteValues& values;
             std::uint32_t index;
         };
 
         Target target{*this, index};
-        const auto reader = [](void* cookie, pg_bytes_view value) noexcept -> pg_status {
+        const auto allocator = [](void* cookie, std::uint64_t size, std::uint8_t** output) noexcept -> pg_status {
             const auto& target = *static_cast<const Target*>(cookie);
-            return target.values.copy_bytes(target.index, value);
+            pg_bytes_view bytes{};
+            const auto status = target.values.allocate(target.index, size, bytes);
+            *output = const_cast<std::uint8_t*>(bytes.data);
+            return status;
         };
 
-        return pg_value_read(owner, kind, reader, &target);
+        return pg_list_pack(kind, value, allocator, &target);
+    }
+
+    pg_status copy_list(std::uint32_t index, pg_list_kind kind, pg_token owner) noexcept {
+        return copy_value(index, kind, owner, pg_list_read_packed);
     }
 
     template <typename Element>
@@ -138,6 +154,21 @@ class ByteValues {
     template <typename Element>
     static pg_bytes_view array_bytes(pg_array_view value) noexcept {
         return {static_cast<const std::uint8_t*>(value.data), value.count * sizeof(Element)};
+    }
+
+    pg_status copy_value(std::uint32_t index, pg_value_kind kind, pg_token owner, decltype(&pg_value_read) read) noexcept {
+        struct Target {
+            ByteValues& values;
+            std::uint32_t index;
+        };
+
+        Target target{*this, index};
+        const auto reader = [](void* cookie, pg_bytes_view value) noexcept -> pg_status {
+            const auto& target = *static_cast<const Target*>(cookie);
+            return target.values.copy_bytes(target.index, value);
+        };
+
+        return read(owner, kind, reader, &target);
     }
 
     pg_status copy_bytes(std::uint32_t index, pg_bytes_view value) noexcept {

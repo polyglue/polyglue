@@ -1,6 +1,8 @@
 import { PolyGlueError } from "./polyglue-error.mjs";
 
 const maxValueBytes = 64 * 1024 * 1024;
+const wordBytes = 8;
+const maxListElements = maxValueBytes / 16;
 const typedArray = Object.getPrototypeOf(Uint8Array.prototype);
 const arrayTag = Object.getOwnPropertyDescriptor(typedArray, Symbol.toStringTag).get;
 const arrayLength = Object.getOwnPropertyDescriptor(typedArray, "byteLength").get;
@@ -10,13 +12,13 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const littleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
-function checkSize(size) {
-    if (size > maxValueBytes) {
+function checkSize(size, limit = maxValueBytes) {
+    if (size > limit) {
         throw new PolyGlueError(10);
     }
 }
 
-function textSize(value, invalid) {
+function textSize(value, invalid, limit = maxValueBytes) {
     if (typeof value !== "string") {
         throw new PolyGlueError(invalid);
     }
@@ -43,7 +45,7 @@ function textSize(value, invalid) {
             bytes += 4;
         }
 
-        checkSize(bytes);
+        checkSize(bytes, limit);
     }
 
     return bytes;
@@ -58,7 +60,7 @@ export function snapshotBytes(value, invalid = 1) {
     return snapshotArray(value, "Uint8Array", invalid);
 }
 
-export function snapshotArray(value, kind, invalid = 1) {
+export function snapshotArray(value, kind, invalid = 1, limit = maxValueBytes) {
     const name = kind === "bool" ? "Uint8Array" : kind;
     const Type = globalThis[name];
 
@@ -66,7 +68,7 @@ export function snapshotArray(value, kind, invalid = 1) {
         throw new PolyGlueError(invalid);
     }
 
-    checkSize(arrayLength.call(value));
+    checkSize(arrayLength.call(value), limit);
 
     try {
         bufferLength.call(arrayBuffer.call(value));
@@ -82,18 +84,22 @@ export function snapshotArray(value, kind, invalid = 1) {
     }
 }
 
-export function snapshotScalarList(value, kind, check, invalid = 1, typed = false) {
+function listLength(value, invalid) {
     if (!Array.isArray(value)) {
         throw new PolyGlueError(invalid);
     }
 
     const length = value.length;
-    const Type = kind === "bool" ? Uint8Array : globalThis[kind];
-
     if (!Number.isSafeInteger(length) || length < 0) {
         throw new PolyGlueError(invalid);
     }
 
+    return length;
+}
+
+export function snapshotScalarList(value, kind, check, invalid = 1, typed = false) {
+    const length = listLength(value, invalid);
+    const Type = kind === "bool" ? Uint8Array : globalThis[kind];
     checkSize(length * Type.BYTES_PER_ELEMENT);
     const copy = typed ? new Type(length) : new Array(length);
 
@@ -114,6 +120,49 @@ export function snapshotScalarList(value, kind, check, invalid = 1, typed = fals
     }
 
     return copy;
+}
+
+function prepareValueList(value, text, invalid) {
+    const length = listLength(value, invalid);
+    checkSize(length, maxListElements);
+    let size = (length + 1) * wordBytes;
+    const items = new Array(length);
+
+    for (let index = 0; index < length; index += 1) {
+        if (!Object.hasOwn(value, index)) {
+            throw new PolyGlueError(invalid);
+        }
+
+        const item = value[index];
+        const remaining = maxValueBytes - size;
+
+        if (text) {
+            size += textSize(item, invalid, remaining);
+            items[index] = item;
+        } else {
+            const copy = snapshotArray(item, "Uint8Array", invalid, remaining);
+            size += copy.length;
+            items[index] = copy;
+        }
+    }
+
+    return { items, size };
+}
+
+export function snapshotValueList(value, text) {
+    return prepareValueList(value, text, 1).items;
+}
+
+function decodeText(view) {
+    try {
+        return decoder.decode(view);
+    } catch (error) {
+        if (error instanceof TypeError) {
+            throw new PolyGlueError(2);
+        }
+
+        throw error;
+    }
 }
 
 function checkBooleanBytes(values, kind, invalid) {
@@ -184,18 +233,36 @@ export class ByteValues {
         this.#allocate(index, bytes.length).set(bytes);
     }
 
-    readText(index) {
-        const view = this.#read(index);
+    writeValueList(index, value, text, invalid) {
+        const { items, size } = prepareValueList(value, text, invalid);
+        const view = this.#allocate(index, size);
+        const table = new DataView(view.buffer, view.byteOffset, view.length);
+        const payload = view.subarray((items.length + 1) * wordBytes);
+        let end = 0;
+        table.setBigUint64(0, BigInt(items.length), true);
 
-        try {
-            return decoder.decode(view);
-        } catch (error) {
-            if (error instanceof TypeError) {
-                throw new PolyGlueError(2);
+        for (let index = 0; index < items.length; index += 1) {
+            const item = items[index];
+
+            if (text) {
+                const { read, written } = encoder.encodeInto(item, payload.subarray(end));
+
+                if (read !== item.length) {
+                    throw new PolyGlueError(12);
+                }
+
+                end += written;
+            } else {
+                payload.set(item, end);
+                end += item.length;
             }
 
-            throw error;
+            table.setBigUint64((index + 1) * wordBytes, BigInt(end), true);
         }
+    }
+
+    readText(index) {
+        return decodeText(this.#read(index));
     }
 
     readBytes(index) {
@@ -222,6 +289,44 @@ export class ByteValues {
     readScalarList(index, kind) {
         const array = this.readArray(index, kind);
         return kind === "bool" ? Array.from(array, Boolean) : Array.from(array);
+    }
+
+    readValueList(index, text) {
+        const view = this.#read(index);
+
+        if (view.length < wordBytes) {
+            throw new PolyGlueError(2);
+        }
+
+        const table = new DataView(view.buffer, view.byteOffset, view.length);
+        const count = Number(table.getBigUint64(0, true));
+        const start = (count + 1) * wordBytes;
+
+        if (count > maxListElements || start > view.length) {
+            throw new PolyGlueError(2);
+        }
+
+        const result = new Array(count);
+        const payload = view.subarray(start);
+        let offset = 0;
+
+        for (let index = 0; index < count; index += 1) {
+            const end = Number(table.getBigUint64((index + 1) * wordBytes, true));
+
+            if (end < offset || end > payload.length) {
+                throw new PolyGlueError(2);
+            }
+
+            const item = payload.subarray(offset, end);
+            result[index] = text ? decodeText(item) : new Uint8Array(item);
+            offset = end;
+        }
+
+        if (offset !== payload.length) {
+            throw new PolyGlueError(2);
+        }
+
+        return result;
     }
 
     #allocate(index, size) {

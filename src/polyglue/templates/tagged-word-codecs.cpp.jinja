@@ -1,11 +1,22 @@
-{% macro read_value(type, value, words, offset, references, buffers, invalid, jni=true) -%}
+{% macro read_value(type, value, words, offset, references, buffers, invalid, jni=true, packed_lists=false) -%}
 {% if type.record or type.result_arguments or type.optional_payload %}
 {
-    const auto decoded = read_{{ type.c_name }}({{ words }}, {{ offset }}, {{ references }}, {% if jni %}{{ buffers }}, {% endif %}{{ invalid }}, {{ value }});
+    const auto decoded = read_{{ type.c_name }}({{ words }}, {{ offset }}, {{ references }}, {% if jni %}{{ buffers }}, {% elif packed_lists %}lists, {% endif %}{{ invalid }}, {{ value }});
 
     if (decoded != PG_OK) {
         return decoded;
     }
+}
+{% elif type.list_element %}
+{
+    pg_list_view view{};
+    const auto decoded = lists.read({{ offset }}, {{ type.value_kind }}, view);
+
+    if (decoded != PG_OK) {
+        return decoded == PG_INVALID_ARGUMENT ? {{ invalid }} : decoded;
+    }
+
+    {{ value }} = polyglue_private_list_{{ type.c_name }}(view);
 }
 {% elif type.array_element %}
 {
@@ -63,6 +74,14 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
         return encoded;
     }
 }
+{% elif type.list_element %}
+{
+    const auto encoded = {{ references }}->{{ "copy_list" if owned else "pack_list" }}({{ offset }}, {{ type.value_kind }}, {% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %});
+
+    if (encoded != PG_OK) {
+        return encoded;
+    }
+}
 {% elif type.array_element %}
 {
     const auto encoded = {{ references }}{% if jni %}.writeScalarArray{% else %}->{{ "copy_array" if owned else "borrow_array" }}{% endif %}<{{ type.array_element.c_name }}>({{ offset }}, {{ type.value_kind }}, {% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %});
@@ -87,7 +106,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {{ words }}[{{ offset }}] = {{ "pg_jni::encode" if jni else "static_cast<std::uint64_t>" }}({{ value }});
 {% endif %}
 {%- endmacro %}
-{% macro codec(layout, profile, jni=true) %}
+{% macro codec(layout, profile, jni=true, packed_lists=false) %}
 {% set type = layout.type if layout.type is defined else layout %}
 {% set optional = type.optional_payload %}
 {% set result = type.result_arguments %}
@@ -96,14 +115,14 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {% elif optional %}
 {% set branches = (("", none), ("value", optional)) %}
 {% endif %}
-[[maybe_unused]] pg_status read_{{ type.c_name }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}pg_jni::ByteArrays& references, [[maybe_unused]] pg_jni::ByteArrays::Snapshot* buffers,{% else %}const polyglue::ByteValues* references,{% endif %} [[maybe_unused]] pg_status invalid, {{ type.c_name }}& value) noexcept {
+[[maybe_unused]] pg_status read_{{ type.c_name }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}pg_jni::ByteArrays& references, [[maybe_unused]] pg_jni::ByteArrays::Snapshot* buffers,{% else %}const polyglue::ByteValues* references,{% if packed_lists %} [[maybe_unused]] pg_wasm::ListViews& lists,{% endif %}{% endif %} [[maybe_unused]] pg_status invalid, {{ type.c_name }}& value) noexcept {
 {% if optional or result %}
     switch (words[offset]) {
 {% for field, payload in branches %}
         case {{ loop.index0 }}: {
 {% if payload and payload.c_name != "void" %}
             {{ payload.c_name }} payload{};
-{{ read_value(payload, "payload", "words", "offset + 1", "references", "buffers", "invalid", jni=jni) | trim | indent(12, first=true) }}
+{{ read_value(payload, "payload", "words", "offset + 1", "references", "buffers", "invalid", jni=jni, packed_lists=packed_lists) | trim | indent(12, first=true) }}
 {% endif %}
 {% if optional %}
             value = {{ type.c_name }}_{{ "some(payload)" if payload else "none()" }};
@@ -118,7 +137,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
     }
 {% else %}
 {% for field, offset in profile.layout.fields(layout.fields) %}
-{{ read_value(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset, "references", "buffers", "invalid", jni=jni) | trim | indent(4, first=true) }}
+{{ read_value(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset, "references", "buffers", "invalid", jni=jni, packed_lists=packed_lists) | trim | indent(4, first=true) }}
 {% endfor %}
     return PG_OK;
 {% endif %}

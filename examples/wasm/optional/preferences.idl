@@ -20,6 +20,8 @@ record Selection {
     digits: list<uint64> = [18446744073709551615, 9007199254740993];
     decisions: list<bool> = [true, false, true];
     rates: optional<list<float32>> = null;
+    names: list<string> = [Greeting, "", Greeting];
+    blobs: optional<list<bytes>>;
 }
 
 interface Preferences {
@@ -28,4 +30,6 @@ interface Preferences {
     limit(value: optional<int32>): optional<int32>;
     wide(input: array<uint64>): array<uint64>;
     sequence(input: list<uint64>): list<uint64>;
+    texts(input: list<string>): list<string>;
+    binary(input: list<bytes>): list<bytes>;
 }

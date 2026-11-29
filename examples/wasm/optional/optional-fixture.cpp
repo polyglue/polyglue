@@ -38,6 +38,14 @@ class PreferencesProvider final : public web_preferences::Preferences {
     std::vector<std::uint64_t> sequence(std::vector<std::uint64_t> input) override {
         return input;
     }
+
+    std::vector<std::string> texts(std::vector<std::string> input) override {
+        return input;
+    }
+
+    std::vector<std::vector<std::uint8_t>> binary(std::vector<std::vector<std::uint8_t>> input) override {
+        return input;
+    }
 };
 
 }  // namespace
@@ -70,7 +78,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_check_host(std::uint32_t in
     try {
         const auto provider = web_preferences::Preferences::connect(owner);
         const std::vector<std::uint8_t> bytes{0, 255};
-        const auto selection = provider->select(web_preferences::Selection{"", false, bytes, std::nullopt, 0});
+        auto supplied = web_preferences::Selection{"", false, bytes, std::nullopt, 0};
+        const std::vector<std::vector<std::uint8_t>> blobs{bytes, {}, bytes};
+        supplied.blobs = blobs;
+        const auto selection = provider->select(supplied);
         const std::vector<std::uint64_t> wide{UINT64_MAX, UINT64_C(9007199254740993)};
 
         if (provider->select(std::nullopt) || provider->lookup(std::nullopt) || provider->lookup("") != "" || provider->limit(std::nullopt) || provider->limit(0) != 0 || provider->wide(wide) != wide) {
@@ -78,6 +89,13 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_check_host(std::uint32_t in
         }
 
         if (provider->sequence(wide) != wide || !provider->sequence({}).empty()) {
+            return PG_INVALID_DESCRIPTOR;
+        }
+
+        const std::string greeting{"New user\0💡", 13};
+        const std::vector<std::string> names{greeting, "", greeting};
+
+        if (provider->texts(names) != names || provider->binary(blobs) != blobs || !provider->binary({}).empty()) {
             return PG_INVALID_DESCRIPTOR;
         }
 
@@ -93,7 +111,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_check_host(std::uint32_t in
         const bool correct = selection && selection->enabled == false && selection->label.empty() && selection->attachment == bytes &&
                              !selection->biography && selection->accountId == 0 && selection->mode == web_preferences::Mode::Ready &&
                              selection->switches == polyglue::BoolArray{true, false} && !selection->samples && selection->maxima == std::vector<std::uint64_t>{UINT64_MAX} &&
-                             selection->digits == wide && selection->decisions == std::vector<bool>{true, false, true} && !selection->rates;
+                             selection->digits == wide && selection->decisions == std::vector<bool>{true, false, true} && !selection->rates &&
+                             selection->names == names && selection->blobs == blobs;
         return correct ? PG_OK : PG_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();

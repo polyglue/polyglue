@@ -1,5 +1,5 @@
 {% if plan.has_owned_values %}
-import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% endif %}snapshotBytes } from "./support/wasm/byte-values.mjs";
+import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% endif %}snapshotBytes{% if plan.lists %}, snapshotValueList{% endif %} } from "./support/wasm/byte-values.mjs";
 {% endif %}
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { WasmBridge } from "./support/wasm/wasm-bridge.mjs";

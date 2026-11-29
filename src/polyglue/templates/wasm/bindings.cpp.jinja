@@ -9,6 +9,9 @@
 #include <cstdint>
 #include <emscripten.h>
 #include <memory>
+{% if plan.lists %}
+#include <polyglue/wasm-list-views.hpp>
+{% endif %}
 #include <polyglue/wasm-provider.hpp>
 
 namespace pg_wasm = polyglue::wasm;
@@ -22,12 +25,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_check_contract(std::uint64_t f
 namespace {
 
 {% for layout in plan.value_layouts %}
-{{ codec(layout, profile, jni=false) | trim }}
+{{ codec(layout, profile, jni=false, packed_lists=plan.lists) | trim }}
 
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile, "pg_wasm") -}}
+{{ provide(operation, loop.index0, profile, "pg_wasm", packed_lists=plan.lists) -}}
 {% endfor %}
 const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_table = {
     {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
@@ -74,7 +77,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_invoke_{{ operation.function }
     {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% endif %}
 
-{{ decode_arguments(operation, profile, "input.data()") }}
+{{ decode_arguments(operation, profile, "input.data()", packed_lists=plan.lists) }}
     const auto status = {{ operation.function }}(token{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}{% if output_width %}, &value{% endif %});
 
     if (status != PG_OK) {

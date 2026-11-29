@@ -11,6 +11,11 @@ export function select(preferences: Preferences): Selection | null {
     preferences.wide(maxima);
     const digits: ReadonlyArray<bigint> = preferences.sequence([maxima[0]]);
     new Selection("", { digits, decisions: [true], rates: [0.1] });
+    const names: ReadonlyArray<string> = preferences.texts(["hello", ""]);
+    const blobs: ReadonlyArray<Uint8Array> = preferences.binary([new Uint8Array([0, 255])]);
+    new Selection("", { names, blobs });
+    // @ts-expect-error Binary list elements are typed byte arrays.
+    preferences.binary([[0, 255]]);
     // @ts-expect-error A typed array has a different public contract from a list.
     preferences.sequence(maxima);
     // @ts-expect-error A list requires the canonical scalar type.

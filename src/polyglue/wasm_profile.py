@@ -49,6 +49,9 @@ class WasmProfile:
 
             return WASM_ARRAY_TYPES[native_type.array_element.identity[0]]
 
+        if native_type.list_element is not None:
+            return f"ReadonlyArray<{WasmProfile.js_type(native_type.list_element)}>"
+
         if native_type.value_kind:
             return "string" if native_type.value_kind == "PG_VALUE_UTF8" else "Uint8Array"
 
@@ -78,6 +81,9 @@ class WasmProfile:
                 return f"snapshotScalarList({value}, {kind}, {check})"
 
             return f"snapshotArray({value}, {WasmProfile.array_kind(native_type)})"
+
+        if native_type.list_element is not None:
+            return f"snapshotValueList({value}, {WasmProfile.is_text_list(native_type)})"
 
         if native_type.value_kind:
             helper = "requireText" if native_type.value_kind == "PG_VALUE_UTF8" else "snapshotBytes"
@@ -111,6 +117,9 @@ class WasmProfile:
 
             return f"{references}.writeArray({offset}, {value}, {self.array_kind(native_type)}, {invalid})"
 
+        if native_type.list_element is not None:
+            return f"{references}.writeValueList({offset}, {value}, {self.is_text_list(native_type)}, {invalid})"
+
         if native_type.value_kind:
             writer = "writeText" if native_type.value_kind == "PG_VALUE_UTF8" else "writeBytes"
             return f"{references}.{writer}({offset}, {value}, {invalid})"
@@ -143,6 +152,9 @@ class WasmProfile:
             reader = "readScalarList" if native_type.identity[0] == "list" else "readArray"
             return f"{references}.{reader}({offset}, {WasmProfile.array_kind(native_type)})"
 
+        if native_type.list_element is not None:
+            return f"{references}.readValueList({offset}, {WasmProfile.is_text_list(native_type)})"
+
         if native_type.value_kind:
             reader = "readText" if native_type.value_kind == "PG_VALUE_UTF8" else "readBytes"
             return f"{references}.{reader}({offset})"
@@ -170,12 +182,19 @@ class WasmProfile:
     def copy_expression(native_type: NativeType, value: str) -> str:
         payload = native_type.optional_payload or native_type
 
+        if payload.value_kind == "PG_LIST_BYTES":
+            return f"{value}.map((item) => new Uint8Array(item))"
+
         if payload.identity[0] == "list":
             return f"{value}.slice()"
 
         return f"new {WasmProfile.js_type(payload)}({value})"
 
     @staticmethod
+    def is_text_list(native_type: NativeType) -> str:
+        return "true" if native_type.value_kind == "PG_LIST_UTF8" else "false"
+
+    @staticmethod
     def copies_member(native_type: NativeType) -> bool:
         payload = native_type.optional_payload or native_type
-        return payload.value_kind == "PG_VALUE_BYTES" or payload.array_element is not None
+        return payload.value_kind == "PG_VALUE_BYTES" or payload.array_element is not None or payload.list_element is not None

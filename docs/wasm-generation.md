@@ -1,6 +1,6 @@
 # Generate WebAssembly bindings
 
-PolyGlue generates a WASM32 adapter, a JavaScript ES module and TypeScript declarations for synchronous boolean, integer, floating-point, enum, flags, text, bytes, scalar list, scalar array and record contracts. The adapter compiles the same [C/C++ support runtime](native-support.md) with Emscripten. JavaScript and C++ can both supply implementations.
+PolyGlue generates a WASM32 adapter, a JavaScript ES module and TypeScript declarations for synchronous boolean, integer, floating-point, enum, flags, text, bytes, primitive list, scalar array and record contracts. The adapter compiles the same [C/C++ support runtime](native-support.md) with Emscripten. JavaScript and C++ can both supply implementations.
 
 Activate Emscripten 7.0.1 before configuring the sample. Use Node.js 26 for the test commands.
 
@@ -75,3 +75,15 @@ const selection = new Selection("Example", { digits, decisions: [true, false], r
 ```
 
 The bridge preserves order, duplicates and empty lists and validates each element before conversion. Record fields take a snapshot at construction and give callers a fresh copy on access. Optional lists accept `null` for absence. [Preferences fixture](../examples/wasm/optional/interop-check.mjs)
+
+## Lists of text and bytes
+
+Use an array of strings for `list<string>` and an array of `Uint8Array` values for `list<bytes>`. TypeScript declares them as `ReadonlyArray<string>` and `ReadonlyArray<Uint8Array>`.
+
+```typescript
+const names = preferences.texts(["first", "", "first"]);
+const blobs = preferences.binary([new Uint8Array([0, 255]), new Uint8Array()]);
+const selection = new Selection("Example", { names, blobs });
+```
+
+Synchronous calls preserve order, duplicates, embedded NUL and empty elements. The returned lists own their elements. Records copy both the list and its byte elements at construction and on access. Optional lists distinguish `null` from `[]`. Oversized lists report `PG_RESOURCE_EXHAUSTED`. [Preferences fixture](../examples/wasm/optional/interop-check.mjs)

@@ -1,6 +1,7 @@
 #include <polyglue/list-capture.h>
 #include <polyglue/value-capture.h>
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -35,13 +36,29 @@ pg_value_kind element_kind(pg_list_kind kind) noexcept {
 }
 
 std::uint64_t read_word(const std::uint8_t* source) noexcept {
-    std::uint64_t value;
-    std::memcpy(&value, source, word);
+    std::uint64_t value = 0;
+
+    if constexpr (std::endian::native == std::endian::little) {
+        std::memcpy(&value, source, word);
+        return value;
+    }
+
+    for (std::size_t index = 0; index < word; ++index) {
+        value |= static_cast<std::uint64_t>(source[index]) << (index * 8);
+    }
+
     return value;
 }
 
 void write_word(std::uint8_t* destination, std::uint64_t value) noexcept {
-    std::memcpy(destination, &value, word);
+    if constexpr (std::endian::native == std::endian::little) {
+        std::memcpy(destination, &value, word);
+        return;
+    }
+
+    for (std::size_t index = 0; index < word; ++index) {
+        destination[index] = static_cast<std::uint8_t>(value >> (index * 8));
+    }
 }
 
 pg_status measure(pg_list_view view, pg_value_kind kind, const pg_token* owner, std::uint64_t& size) noexcept {
@@ -89,6 +106,36 @@ pg_status measure(pg_list_view view, pg_value_kind kind, const pg_token* owner, 
     return PG_OK;
 }
 
+pg_status pack(pg_list_view view, pg_value_kind element, std::span<std::uint8_t> output) noexcept {
+    const auto table_size = (view.count + 1) * word;
+    const auto payload = output.subspan(table_size);
+    std::uint64_t end = 0;
+    write_word(output.data(), view.count);
+
+    for (std::uint64_t index = 0; index < view.count; ++index) {
+        const auto item = view.elements[index];
+
+        if (item.size > payload.size() - end) {
+            return PG_INVALID_ARGUMENT;
+        }
+
+        if (item.size != 0) {
+            auto* const data = payload.data() + end;
+            std::memcpy(data, item.data, static_cast<std::size_t>(item.size));
+            const auto status = polyglue::validate_value_payload(element, {data, item.size});
+
+            if (status != PG_OK) {
+                return status;
+            }
+        }
+
+        end += item.size;
+        write_word(output.data() + (index + 1) * word, end);
+    }
+
+    return end == payload.size() ? PG_OK : PG_INVALID_ARGUMENT;
+}
+
 }  // namespace
 
 extern "C" pg_status PG_CALL pg_list_payload_limit(std::uint64_t count, std::uint64_t* limit) {
@@ -134,40 +181,14 @@ extern "C" pg_status PG_CALL pg_list_copy(pg_token scope, pg_list_kind kind, pg_
     const Input input{view, element};
     const auto capture = [](const void* opaque, std::span<std::uint8_t> output) noexcept -> pg_status {
         const auto& [view, element] = *static_cast<const Input*>(opaque);
-        const auto table_size = (view.count + 1) * word;
-        const auto payload = output.subspan(table_size);
-        std::uint64_t end = 0;
-        write_word(output.data(), view.count);
-
-        for (std::uint64_t index = 0; index < view.count; ++index) {
-            const auto item = view.elements[index];
-
-            if (item.size > payload.size() - end) {
-                return PG_INVALID_ARGUMENT;
-            }
-
-            if (item.size != 0) {
-                auto* const data = payload.data() + end;
-                std::memcpy(data, item.data, static_cast<std::size_t>(item.size));
-                const auto status = polyglue::validate_value_payload(element, {data, item.size});
-
-                if (status != PG_OK) {
-                    return status;
-                }
-            }
-
-            end += item.size;
-            write_word(output.data() + (index + 1) * word, end);
-        }
-
-        return end == payload.size() ? PG_OK : PG_INVALID_ARGUMENT;
+        return pack(view, element, output);
     };
 
     return polyglue::abi::call_runtime(&polyglue::Runtime::capture_value, scope, kind, size, capture, &input, *owner);
 }
 
 extern "C" pg_status PG_CALL pg_list_read(pg_token owner, pg_list_kind kind, pg_list_reader reader, void* cookie) {
-    if (reader == nullptr || element_kind(kind) == 0) {
+    if (reader == nullptr) {
         return PG_INVALID_ARGUMENT;
     }
 
@@ -183,7 +204,79 @@ extern "C" pg_status PG_CALL pg_list_read(pg_token owner, pg_list_kind kind, pg_
         return read(cookie, &access);
     };
 
-    return polyglue::abi::call_runtime(&polyglue::Runtime::read_value, owner, kind, scoped, &reader_state);
+    return pg_list_read_packed(owner, kind, scoped, &reader_state);
+}
+
+extern "C" pg_status PG_CALL pg_list_read_packed(pg_token owner, pg_list_kind kind, pg_value_reader reader, void* cookie) {
+    if (reader == nullptr || element_kind(kind) == 0) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return polyglue::abi::call_runtime(&polyglue::Runtime::read_value, owner, kind, reader, cookie);
+}
+
+extern "C" pg_status PG_CALL pg_list_pack(pg_list_kind kind, pg_list_view view, pg_list_packed_allocator allocate, void* cookie) {
+    const auto element = element_kind(kind);
+
+    if (element == 0 || allocate == nullptr) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    std::uint64_t size = 0;
+    const auto measured = measure(view, PG_VALUE_BYTES, nullptr, size);
+
+    if (measured != PG_OK) {
+        return measured;
+    }
+
+    std::uint8_t* output = nullptr;
+    const auto status = allocate(cookie, size, &output);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    return output == nullptr ? PG_INVALID_ARGUMENT : pack(view, element, {output, static_cast<std::size_t>(size)});
+}
+
+extern "C" pg_status PG_CALL pg_list_unpack(pg_list_kind kind, pg_bytes_view bytes, pg_list_reader reader, void* cookie) {
+    const auto element = element_kind(kind);
+
+    if (reader == nullptr || element == 0 || bytes.size < word || pg_value_validate(PG_VALUE_BYTES, bytes) != PG_OK) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    const auto count = read_word(bytes.data);
+
+    if (payload_limit(count) == 0) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    const auto table_size = (count + 1) * word;
+
+    if (table_size > bytes.size) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    const auto payload_size = bytes.size - table_size;
+    std::uint64_t start = 0;
+
+    for (std::uint64_t index = 0; index < count; ++index) {
+        const auto end = read_word(bytes.data + (index + 1) * word);
+
+        if (end < start || end > payload_size || polyglue::validate_value_payload(element, {bytes.data + table_size + start, end - start}) != PG_OK) {
+            return PG_INVALID_ARGUMENT;
+        }
+
+        start = end;
+    }
+
+    if (start != payload_size) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    const pg_list_access access{bytes, count};
+    return reader(cookie, &access);
 }
 
 extern "C" std::uint64_t PG_CALL pg_list_count(const pg_list_access* access) {

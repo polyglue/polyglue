@@ -59,6 +59,23 @@ export async function verifyInterop(createModule, api) {
         returnedRates.rates.fill(2);
         check(Object.is(returnedRates.rates[0], -0) && returnedRates.rates[1] === Infinity && Number.isNaN(returnedRates.rates[2]) && returnedRates.rates[3] === Math.fround(0.1), "List fields snapshot input and access with float32 semantics");
         check(defaults.rates === null && native.select(new api.Selection("", { rates: [] })).rates.length === 0, "Optional lists distinguish absence and empty");
+        const text = "\ufeffe\u0301\0💡";
+        const texts = native.texts([text, "", text]);
+        check(texts.length === 3 && texts[0] === text && texts[1] === "" && texts[2] === text && native.texts([]).length === 0, "Text lists preserve exact Unicode, duplicates and empties");
+        check(defaults.names.join("|") === "New user\0💡||New user\0💡" && defaults.blobs === null, "Text list defaults preserve order and optional bytes lists are absent");
+        const leaf = new Uint8Array([0, 255]);
+        const blobs = [leaf, new Uint8Array(), leaf];
+        const supplied = new api.Selection("", { blobs });
+        leaf.fill(7);
+        blobs.pop();
+        const copied = native.select(supplied);
+        const field = copied.blobs;
+        field[0].fill(9);
+        field.pop();
+        check(copied.blobs.length === 3 && copied.blobs[0][1] === 255 && copied.blobs[1].length === 0 && copied.blobs[2][1] === 255, "Records snapshot the list and every mutable byte element");
+        const binary = native.binary(copied.blobs);
+        binary[0].fill(8);
+        check(binary[2][1] === 255 && copied.blobs[0][1] === 255 && native.binary([]).length === 0, "Byte list results have independent elements");
         const overrides = native.select(new api.Selection("", { enabled: null, biography: "", accountId: 0n }));
         check(overrides.enabled === null && overrides.biography === "" && overrides.accountId === 0n, "Explicit absence, empty text and zero override defaults");
         const inherited = Object.create({ biography: "ignored" });
@@ -85,6 +102,11 @@ export async function verifyInterop(createModule, api) {
         rejects(() => native.sequence(new Array(8_388_609)), (error) => error.status === 10);
         rejects(() => new api.Selection("", { decisions: [1] }), (error) => error.status === 1);
         rejects(() => new api.Selection("", { rates: [Number.MAX_VALUE] }), (error) => error.status === 1);
+        rejects(() => native.texts(["\ud800"]), (error) => error.status === 1);
+        rejects(() => native.texts(new Array(4_194_305)), (error) => error.status === 10);
+        const largeText = "x".repeat(32 * 1024 * 1024);
+        rejects(() => native.texts([largeText, largeText]), (error) => error.status === 10);
+        rejects(() => native.binary([[0]]), (error) => error.status === 1);
         const detached = new BigUint64Array(1);
         structuredClone(detached, { transfer: [detached.buffer] });
         rejects(() => native.wide(detached), (error) => error.status === 1);
@@ -96,6 +118,8 @@ export async function verifyInterop(createModule, api) {
             const scratch = wasm._malloc(32) >>> 0;
             const bytesIn = wasm._pg_wasm_values_create(2);
             const bytesOut = wasm._pg_wasm_values_create(2);
+            const packedIn = wasm._pg_wasm_values_create(1);
+            const packedOut = wasm._pg_wasm_values_create(1);
 
             try {
                 const words = new DataView(wasm.HEAPU8.buffer);
@@ -111,7 +135,23 @@ export async function verifyInterop(createModule, api) {
                 check(malformed === 1, "The native adapter rejects a uint64 array with a partial element");
                 const malformedList = wasm._pg_wasm_invoke_pg_web_preferences_call_preferences_sequence(owner, scratch, scratch + 16, bytesIn, bytesOut);
                 check(malformedList === 1, "The native adapter rejects a uint64 list with a partial element");
+                check(wasm._pg_wasm_values_allocate(packedIn, 0, 17, scratch + 24) === 0, "Allocate a single-element packed list");
+                const heap = new DataView(wasm.HEAPU8.buffer);
+                const packed = heap.getUint32(scratch + 24, true);
+                const invokeText = () => wasm._pg_wasm_invoke_pg_web_preferences_call_preferences_texts(owner, scratch, scratch + 16, packedIn, packedOut);
+                heap.setBigUint64(packed, 0xffffffffffffffffn, true);
+                check(invokeText() === 1, "The native adapter bounds the packed list count");
+                heap.setBigUint64(packed, 1n, true);
+                heap.setBigUint64(packed + 8, 2n, true);
+                check(invokeText() === 1, "The native adapter rejects an offset beyond the packed payload");
+                heap.setBigUint64(packed + 8, 0n, true);
+                check(invokeText() === 1, "The native adapter rejects an unused payload byte");
+                heap.setBigUint64(packed + 8, 1n, true);
+                heap.setUint8(packed + 16, 255);
+                check(invokeText() === 1, "The native adapter rejects malformed packed UTF-8");
             } finally {
+                wasm._pg_wasm_values_release(packedIn);
+                wasm._pg_wasm_values_release(packedOut);
                 wasm._pg_wasm_values_release(bytesIn);
                 wasm._pg_wasm_values_release(bytesOut);
                 wasm._free(scratch);
@@ -124,6 +164,8 @@ export async function verifyInterop(createModule, api) {
             limit: (value) => value,
             wide: (input) => input,
             sequence: (input) => input[0] === 42n ? new BigUint64Array([42n]) : input,
+            texts: (input) => input,
+            binary: (input) => input,
         });
         check(managedOwner.withNativeOwner((owner) => wasm._pg_fixture_check_host(owner)) === 0, "C++ invokes the JavaScript provider with nullable values and scalar arrays");
     } finally {

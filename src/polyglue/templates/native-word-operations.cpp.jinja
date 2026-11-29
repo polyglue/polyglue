@@ -1,14 +1,17 @@
 {% from "tagged-word-codecs.cpp.jinja" import read_value, write_value %}
-{% macro decode_arguments(operation, profile, words="arguments") %}
+{% macro decode_arguments(operation, profile, words="arguments", packed_lists=false) %}
+{% if packed_lists %}
+    [[maybe_unused]] pg_wasm::ListViews lists(input_values);
+{% endif %}
 {% if not operation.arguments %}
     (void){{ words }};
 {% endif %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
     {{ arg.type.c_name }} argument{{ loop.index }}{};
-{{ read_value(arg.type, "argument" ~ loop.index, words, offset, "input_values", "", "PG_INVALID_ARGUMENT", jni=false) | trim | indent(4, first=true) }}
+{{ read_value(arg.type, "argument" ~ loop.index, words, offset, "input_values", "", "PG_INVALID_ARGUMENT", jni=false, packed_lists=packed_lists) | trim | indent(4, first=true) }}
 {% endfor %}
 {% endmacro %}
-{% macro provide(operation, index, profile, backend) %}
+{% macro provide(operation, index, profile, backend, packed_lists=false) %}
 {% set input = profile.layout.field_width(operation.arguments) %}
 {% set output = profile.layout.width(operation.result) %}
 {% set input_bytes = profile.layout.field_byte_slots(operation.arguments) %}
@@ -49,7 +52,10 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
 {% if operation.result.owned_name %}
     {{ operation.result.c_name }} value{};
 {% endif %}
-{{ read_value(operation.result, "value" if operation.result.owned_name else "*result", "output.data()", 0, "output_values.get()" if output_bytes else "nullptr", "", "PG_INVALID_DESCRIPTOR", jni=false) | trim | indent(4, first=true) }}
+{% if packed_lists %}
+    [[maybe_unused]] pg_wasm::ListViews lists({{ "output_values.get()" if output_bytes else "nullptr" }});
+{% endif %}
+{{ read_value(operation.result, "value" if operation.result.owned_name else "*result", "output.data()", 0, "output_values.get()" if output_bytes else "nullptr", "", "PG_INVALID_DESCRIPTOR", jni=false, packed_lists=packed_lists) | trim | indent(4, first=true) }}
 {% endif %}
     return {{ "submit(result_cookie, value)" if operation.result.owned_name else "status" }};
 }

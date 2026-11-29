@@ -1,4 +1,4 @@
-#include <polyglue/list.h>
+#include <polyglue/list-capture.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,6 +52,32 @@ static pg_status PG_CALL check_empty(void* cookie, const pg_list_access* access)
     return PG_OK;
 }
 
+static pg_status PG_CALL allocate_one_byte_list(void* cookie, uint64_t size, uint8_t** output) {
+    CHECK(size == 17);
+    *output = cookie;
+    return PG_OK;
+}
+
+static void check_packed_list(void) {
+    uint8_t payload[] = {0xff};
+    const pg_bytes_view item = {payload, sizeof(payload)};
+    const pg_list_view list = {&item, 1};
+    uint8_t packed[17] = {0};
+    const uint8_t expected[17] = {[0] = 1, [8] = 1, [16] = 0xff};
+    const pg_bytes_view wire = {packed, sizeof(packed)};
+    CHECK(pg_list_pack(PG_LIST_BYTES, list, allocate_one_byte_list, packed) == PG_OK);
+    CHECK(memcmp(packed, expected, sizeof(packed)) == 0);
+    payload[0] = 0;
+    CHECK(pg_list_unpack(PG_LIST_BYTES, wire, check_bytes, NULL) == PG_OK);
+    CHECK(pg_list_unpack(PG_LIST_UTF8, wire, check_bytes, NULL) == PG_INVALID_ARGUMENT);
+    packed[8] = 2;
+    CHECK(pg_list_unpack(PG_LIST_BYTES, wire, check_bytes, NULL) == PG_INVALID_ARGUMENT);
+    packed[8] = 0;
+    CHECK(pg_list_unpack(PG_LIST_BYTES, wire, check_bytes, NULL) == PG_INVALID_ARGUMENT);
+    packed[0] = 2;
+    CHECK(pg_list_unpack(PG_LIST_BYTES, wire, check_bytes, NULL) == PG_INVALID_ARGUMENT);
+}
+
 static void check_invalid_inputs(pg_token context) {
     uint64_t limit = 0;
     CHECK(pg_list_payload_limit(1, &limit) == PG_OK && limit == pg_value_default_limit() - 2 * sizeof(uint64_t));
@@ -99,6 +125,7 @@ int main(void) {
     list_state state = {0};
     CHECK(pg_context_open(&state.context) == PG_OK);
     check_invalid_inputs(state.context);
+    check_packed_list();
 
     uint8_t tail[] = {'z'};
     uint8_t middle[] = {'a', 0, 'b'};
