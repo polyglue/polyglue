@@ -10,7 +10,7 @@ Use this page to see what each IDL feature expresses and how a caller uses it in
 
 An IDL module is a named group of declarations. For example, `records.idl` and `service.idl` can both start with `module calculator;`. The service can use types declared in `records.idl` directly. A different IDL module can use `import calculator.Operands;` when its manifest declares that dependency.
 
-`module.yaml` lists the source files and dependencies. Its `module.name` must match the IDL headers. The generated package is a separate setting. This manifest keeps the IDL name `calculator` and generates Kotlin into `com.example.calculator`.
+`module.yaml` lists the source files and dependencies. Its `module.name` must match the IDL headers. Names in generated code have their own target settings. This manifest keeps the IDL name `calculator`, puts the C++ types under `app::calculator` and generates Kotlin into `com.example.calculator`.
 
 ```yaml
 module:
@@ -19,11 +19,13 @@ sources:
   - records.idl
   - service.idl
 targets:
+  cpp:
+    namespace: app::calculator
   kotlin:
     package: com.example.calculator
 ```
 
-Omit `targets.kotlin.package` to use `polyglue.generated.calculator`. Changing it updates the Kotlin imports and generated JNI names. The IDL import `calculator.Operands` and the native contract stay the same. [Kotlin generation](kotlin-generation.md)
+Omit these options to use `calculator` in C++ and `polyglue.generated.calculator` in Kotlin. Changing the Kotlin package updates the Kotlin imports and generated JNI names. The IDL import `calculator.Operands` and the native contract stay the same. [C++ generation](native-generation.md) · [Kotlin generation](kotlin-generation.md)
 
 ## 🚀 One working contract
 
@@ -139,7 +141,7 @@ The examples in this table show independent IDL fragments. Module dependencies a
 
 | Feature | IDL example | C++ | Kotlin | Swift |
 | --- | --- | --- | --- | --- |
-| Module | `module calculator;` | ✅ Namespace `calculator` in the example | ✅ A configured package, with `polyglue.generated.calculator` as the default | ✅ Import the compiled `CalculatorBindings` module in the example |
+| Module | `module calculator;` | ✅ A configured namespace, with `calculator` as the default | ✅ A configured package, with `polyglue.generated.calculator` as the default | ✅ Import the compiled `CalculatorBindings` module in the example |
 | Qualified import | `import domain.User;` | 🧭 Use the generated `User` from its defining module | 🧭 Use the generated `User` from its defining package | 🧭 Use the generated `User` from its defining module |
 | Grouped import | `import domain.{User, UserStatus};` | 🧭 Both declared types are available to the IDL file | 🧭 Same IDL scope | 🧭 Same IDL scope |
 | Module alias | `import domain as model;` with a field of type `model.User` | 🧭 Use the defining `User` | 🧭 Use the defining `User` | 🧭 Use the defining `User` |

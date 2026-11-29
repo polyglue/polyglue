@@ -56,12 +56,12 @@ class {{ interface.cpp_name }} {
 {% endfor %}
     };
 
-    static pg_status bind(pg_token context, std::unique_ptr<{{ provider_role(interface) }}>& provider, pg_token* owner) noexcept;
-    static std::unique_ptr<{{ interface.cpp_name }}> connect(pg_token context, pg_token owner);
+    static pg_status bind(pg_token context, ::std::unique_ptr<{{ provider_role(interface) }}>& provider, pg_token* owner) noexcept;
+    static ::std::unique_ptr<{{ interface.cpp_name }}> connect(pg_token context, pg_token owner);
 {% else %}
 
-    static pg_status bind(pg_token context, std::unique_ptr<{{ interface.cpp_name }}>& provider, pg_token* owner) noexcept;
-    static std::unique_ptr<{{ interface.cpp_name }}> connect(pg_token owner);
+    static pg_status bind(pg_token context, ::std::unique_ptr<{{ interface.cpp_name }}>& provider, pg_token* owner) noexcept;
+    static ::std::unique_ptr<{{ interface.cpp_name }}> connect(pg_token owner);
 {% endif %}
 };
 
@@ -96,7 +96,7 @@ extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* coo
         return PG_OK;
     } catch (const ::polyglue::RuntimeError& error) {
         return error.status();
-    } catch (const std::bad_alloc&) {
+    } catch (const ::std::bad_alloc&) {
         return PG_RESOURCE_EXHAUSTED;
     } catch (...) {
         return PG_PROVIDER_FAILED;
@@ -106,7 +106,7 @@ extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* coo
 {% endif %}
 {% endfor %}
 extern "C" inline void PG_CALL {{ interface.c_name }}_destroy(void* cookie) noexcept {
-    const std::unique_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}> owner(static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie));
+    const ::std::unique_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}> owner(static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie));
 }
 
 class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ interface.cpp_name }} {
@@ -161,7 +161,7 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
 }  // namespace detail
 
 {% for interface in plan.interfaces %}
-inline pg_status {{ interface.cpp_name }}::bind(pg_token context, std::unique_ptr<{{ implementation(interface) }}>& provider, pg_token* owner) noexcept {
+inline pg_status {{ interface.cpp_name }}::bind(pg_token context, ::std::unique_ptr<{{ implementation(interface) }}>& provider, pg_token* owner) noexcept {
     static const {{ interface.c_name }}_table table = {
         {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
 {% for operation in interface.operations %}
@@ -187,8 +187,8 @@ inline pg_status {{ interface.cpp_name }}::bind(pg_token context, std::unique_pt
     return status;
 }
 
-inline std::unique_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::connect({% if interface.has_async %}pg_token context, {% endif %}pg_token owner) {
-    return std::make_unique<detail::{{ interface.cpp_name }}Proxy>({% if interface.has_async %}context, {% endif %}owner);
+inline ::std::unique_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::connect({% if interface.has_async %}pg_token context, {% endif %}pg_token owner) {
+    return ::std::make_unique<detail::{{ interface.cpp_name }}Proxy>({% if interface.has_async %}context, {% endif %}owner);
 }
 
 {% endfor %}

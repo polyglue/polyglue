@@ -41,6 +41,23 @@ def test_objc_emits_importable_record_headers_and_uses_the_c_abi(tmp_path):
     assert not (c / "support/objc").exists()
 
 
+@pytest.mark.parametrize(("option", "expected_module", "expected_prefix"), [("module: AppDemo", "AppDemo", "PGDemo"), ("prefix: Example", "Demo", "Example"), ('module: AppDemo, prefix: ""', "AppDemo", "")])
+def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_module, expected_prefix):
+    config = tmp_path / "module.yaml"
+    manifest = "module: {name: demo}\nsources: [service.idl]\n"
+    config.write_text(manifest + f"targets: {{objc: {{{option}}}}}\n", encoding="utf-8")
+    (tmp_path / "service.idl").write_text("module demo; record Item { id: uint64; } interface Reader { load(input: Item): Item; }", encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    output = tmp_path / "output"
+    compiler.generate("objc", output)
+    compiler.generate("c", tmp_path / "native")
+
+    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "native/polyglue-native.h").read_bytes()
+    assert (output / "objc/module.modulemap").read_text(encoding="utf-8").startswith(f"module {expected_module} {{")
+    assert f"@interface {expected_prefix}Item : NSObject" in (output / "objc/pg-demo-value-item.h").read_text(encoding="utf-8")
+    assert f"{expected_prefix}ReaderConnect" in (output / "objc/pg-demo-interface-reader.h").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize(
     ("module", "source", "message"),
     [

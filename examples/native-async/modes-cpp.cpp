@@ -3,9 +3,9 @@
 
 #include "polyglue-native.hpp"
 
-class Selector final : public async_example::ModeSelector::Provider {
+class Selector final : public app::async_example::ModeSelector::Provider {
    public:
-    async_example::Selection choose(int16_t count, async_example::Selection selection) override {
+    app::async_example::Selection choose(int16_t count, app::async_example::Selection selection) override {
         if (count <= 0) {
             std::abort();
         }
@@ -13,17 +13,17 @@ class Selector final : public async_example::ModeSelector::Provider {
         return selection;
     }
 
-    void update(async_example::Mode mode, async_example::Access access, polyglue::Completion<async_example::Access> completion) override {
-        if (mode != async_example::Mode::Current || completion.complete(access) != PG_OK) {
+    void update(app::async_example::Mode mode, app::async_example::Access access, polyglue::Completion<app::async_example::Access> completion) override {
+        if (mode != app::async_example::Mode::Current || completion.complete(access) != PG_OK) {
             std::abort();
         }
     }
 };
 
 int main() {
-    using async_example::Access;
-    using async_example::Mode;
-    using async_example::ModeSelector;
+    using app::async_example::Access;
+    using app::async_example::Mode;
+    using app::async_example::ModeSelector;
     constexpr auto combined = Access::Remote | Access::Read;
     static_assert(combined == Access::Combined && combined.bits() == UINT32_C(2147483649));
     static_assert((combined & Access::Remote) == Access::Remote);

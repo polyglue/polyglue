@@ -10,3 +10,6 @@ class SourceManifest:
     excludes: tuple[str, ...]
     dependencies: tuple[tuple[Path, str | None], ...]
     kotlin_package: str | None
+    cpp_namespace: str | None
+    objc_module: str | None
+    objc_prefix: str | None

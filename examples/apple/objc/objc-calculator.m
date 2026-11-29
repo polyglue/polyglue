@@ -16,7 +16,7 @@
     return self;
 }
 
-- (PGCalculatorAnswer *)sum:(PGCalculatorOperands *)input error:(NSError **)error {
+- (CalcAnswer *)sum:(CalcOperands *)input error:(NSError **)error {
     (void)error;
 
     if (pthread_equal(_registrationThread, pthread_self()) || input.leftValue < 0) {
@@ -24,7 +24,7 @@
     }
 
     const BOOL nonnegative = input.rightValue >= 0;
-    return [[PGCalculatorAnswer alloc] initWithValue:(int64_t)input.leftValue + input.rightValue nonnegativeRight:nonnegative ratio:nonnegative ? -0.0f : INFINITY precision:nonnegative ? DBL_TRUE_MIN : NAN];
+    return [[CalcAnswer alloc] initWithValue:(int64_t)input.leftValue + input.rightValue nonnegativeRight:nonnegative ratio:nonnegative ? -0.0f : INFINITY precision:nonnegative ? DBL_TRUE_MIN : NAN];
 }
 
 - (BOOL)resetWithError:(NSError **)error {

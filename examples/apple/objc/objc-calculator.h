@@ -5,7 +5,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface ObjcCalculator : NSObject <PGCalculatorCalculator>
+@interface ObjcCalculator : NSObject <CalcCalculator>
 - (instancetype)initWithRegistrationThread:(pthread_t)thread;
 @end
 

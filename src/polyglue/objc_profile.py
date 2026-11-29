@@ -14,9 +14,10 @@ _SYSTEM_MODULES = {"Combine", "Darwin", "Dispatch", "Foundation", "ObjectiveC", 
 
 
 class ObjcProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan) -> None:
-        self.module = "".join(word.capitalize() for word in plan.namespace.replace("::", "_").split("_"))
-        self.prefix = f"PG{self.module}"
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, module: str | None, prefix: str | None) -> None:
+        default_scope = "".join(word.capitalize() for word in plan.namespace.replace("::", "_").split("_"))
+        self.module = module if module is not None else default_scope
+        self.prefix = prefix if prefix is not None else f"PG{default_scope}"
 
         if self.module in _SYSTEM_MODULES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)

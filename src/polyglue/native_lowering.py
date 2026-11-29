@@ -34,10 +34,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, *, allow_asy
         raise SemanticError("NATIVE_EMPTY", "Select at least one IDL source to generate native bindings", source_span)
 
     module = analysis.units[0].header.name
-    module_c_parts = tuple(lower_names(part, source_span)[0] for part in module)
-
-    if module_c_parts[0] in {"std", "polyglue"}:
-        raise SemanticError("NATIVE_NAME", "Module collides with a reserved native namespace", source_span)
+    module_c_parts = tuple(lower_names(part, source_span, type_name=True, c_prefixed=True)[0] for part in module)
 
     prefix = "pg_" + "_".join(module_c_parts)
     namespace = "::".join(module_c_parts)

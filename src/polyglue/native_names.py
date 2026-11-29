@@ -21,6 +21,7 @@ _KEYWORDS = frozenset(
         "char8_t",
         "char16_t",
         "char32_t",
+        "char32_t",
         "class",
         "compl",
         "concept",
@@ -100,6 +101,18 @@ _KEYWORDS = frozenset(
         "xor_eq",
     ]
 )
+
+_NAMESPACE_SEGMENT = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+_CLANG_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def valid_cpp_namespace(name: str) -> bool:
+    parts = name.split("::")
+    return parts[0] not in {"std", "polyglue"} and all(_NAMESPACE_SEGMENT.fullmatch(part) and "__" not in part and part not in _KEYWORDS for part in parts)
+
+
+def valid_clang_module(name: str) -> bool:
+    return _CLANG_MODULE.fullmatch(name) is not None and name not in _KEYWORDS
 
 
 def lower_names(name: str, span: SourceSpan, *, type_name: bool = False, c_prefixed: bool = False) -> tuple[str, str]:

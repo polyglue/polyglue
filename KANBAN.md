@@ -4516,9 +4516,13 @@ The C11 and C++20 backends lower IDL booleans to canonical 0/1 bytes at the C AB
 
 `targets.kotlin.package` overrides the Kotlin package derived from the IDL module. The same setting controls generated directories, Kotlin names and JNI symbols. Tests cover declarations shared across two IDL files, unchanged C headers, project manifests and invalid package settings. Android API 37 arm64 CheckJNI passed with the derived calculator package and the explicitly configured enum and flags package in the same application.
 
+`targets.cpp.namespace`, `targets.objc.module` and `targets.objc.prefix` also override their target defaults. The generated C header and logical module identity remain stable. Eight native C and C++ fixtures passed in Release with a configured namespace for the async examples. Objective-C and Swift consumers imported the configured `AppCalculator` module and called the C++ provider on macOS arm64.
+
 #### Attachments
 
 - [Kotlin generation](docs/kotlin-generation.md)
+- [C and C++ generation](docs/native-generation.md)
+- [Objective-C generation](docs/objc-generation.md)
 
 ### KB-166
 

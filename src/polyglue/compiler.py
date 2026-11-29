@@ -1,3 +1,4 @@
+from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
@@ -7,6 +8,7 @@ from polyglue.dart_profile import DartProfile
 from polyglue.generated_output import publish_native
 from polyglue.kotlin_profile import KotlinProfile
 from polyglue.native_lowering import lower_native
+from polyglue.native_names import valid_cpp_namespace
 from polyglue.native_plan import NativePlan
 from polyglue.objc_profile import ObjcProfile
 from polyglue.semantic_error import SemanticError
@@ -37,6 +39,15 @@ class Compiler:
 
         analysis, manifests = load_source_config(self.config)
         plan = lower_native(analysis, span, allow_async=target in {"c", "cpp"})
+        manifest = manifests[plan.module]
+
+        if target == "cpp":
+            namespace = manifest.cpp_namespace or plan.namespace
+
+            if not valid_cpp_namespace(namespace):
+                raise SemanticError("NATIVE_NAME", f"Invalid derived C++ namespace: {namespace}. Set targets.cpp.namespace to choose a public namespace.", span)
+
+            plan = replace(plan, namespace=namespace)
 
         if plan.enums and target not in {"c", "cpp", "swift", "kotlin"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Enum and flags bindings are not implemented for target: {target}", span)
@@ -50,10 +61,10 @@ class Compiler:
             profile = DartProfile(plan, span)
 
         if target == "kotlin":
-            profile = KotlinProfile(plan, span, package=manifests[plan.module].kotlin_package)
+            profile = KotlinProfile(plan, span, package=manifest.kotlin_package)
 
         if target == "objc":
-            profile = ObjcProfile(plan, span)
+            profile = ObjcProfile(plan, span, module=manifest.objc_module, prefix=manifest.objc_prefix)
 
         if target == "wasm":
             profile = WasmProfile(plan, span)

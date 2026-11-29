@@ -1,2 +1,6 @@
 module:
   name: calculator
+targets:
+  objc:
+    module: AppCalculator
+    prefix: Calc

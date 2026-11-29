@@ -5,11 +5,11 @@
 
 #include "polyglue-native.hpp"
 
-class ToggleProvider final : public async_example::Toggle::Provider {
+class ToggleProvider final : public app::async_example::Toggle::Provider {
    public:
     bool accepts(int32_t count, bool enabled) override { return count == 55 && enabled; }
 
-    async_example::SwitchReading inspect(async_example::SwitchReading reading) override { return reading; }
+    app::async_example::SwitchReading inspect(app::async_example::SwitchReading reading) override { return reading; }
 
     void apply(bool enabled, polyglue::Completion<bool> completion) override {
         if (completion.complete(!enabled) != PG_OK) {
@@ -27,13 +27,13 @@ class ToggleProvider final : public async_example::Toggle::Provider {
 int main() {
     pg_token context{};
     pg_token owner{};
-    std::unique_ptr<async_example::Toggle::Provider> provider = std::make_unique<ToggleProvider>();
+    std::unique_ptr<app::async_example::Toggle::Provider> provider = std::make_unique<ToggleProvider>();
 
-    if (pg_context_open(&context) != PG_OK || async_example::Toggle::bind(context, provider, &owner) != PG_OK) {
+    if (pg_context_open(&context) != PG_OK || app::async_example::Toggle::bind(context, provider, &owner) != PG_OK) {
         return 1;
     }
 
-    auto client = async_example::Toggle::connect(context, owner);
+    auto client = app::async_example::Toggle::connect(context, owner);
 
     const auto reading = client->inspect({{true, 255}});
 

@@ -4,6 +4,7 @@ from pathlib import Path
 from lark import UnexpectedInput
 
 from polyglue.config_yaml import ConfigValue, config_error, read_config_yaml
+from polyglue.native_names import valid_clang_module, valid_cpp_namespace
 from polyglue.parser import parse_idl
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_frontend import analyze_sources
@@ -11,6 +12,7 @@ from polyglue.source_manifest import SourceManifest
 from polyglue.source_module import SourceModule
 
 _MODULE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
+_OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
 _VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 _MAX_MANIFESTS = 256
 
@@ -114,9 +116,14 @@ def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
         dependency_version = _version(path, dependency)
         edges.append((_manifest_path(path.parent / relative_path), dependency_version))
 
-    targets = _mapping(path, config.get("targets", {}), "targets", {"kotlin"})
+    targets = _mapping(path, config.get("targets", {}), "targets", {"cpp", "kotlin", "objc"})
+    cpp = _mapping(path, targets.get("cpp", {}), "targets.cpp", {"namespace"})
     kotlin = _mapping(path, targets.get("kotlin", {}), "targets.kotlin", {"package"})
+    objc = _mapping(path, targets.get("objc", {}), "targets.objc", {"module", "prefix"})
     package = None
+    cpp_namespace = None
+    objc_module = None
+    objc_prefix = None
 
     if "package" in kotlin:
         package = _text(path, kotlin["package"], "targets.kotlin.package")
@@ -124,7 +131,27 @@ def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
         if not _MODULE_NAME.fullmatch(package) or package.split(".", 1)[0] in {"java", "kotlin"}:
             raise config_error(path, f"Invalid Kotlin package: {package}")
 
-    return SourceManifest(tuple(name.split(".")), version, sources, excludes, tuple(edges), package)
+    if "namespace" in cpp:
+        cpp_namespace = _text(path, cpp["namespace"], "targets.cpp.namespace")
+
+        if not valid_cpp_namespace(cpp_namespace):
+            raise config_error(path, f"Invalid C++ namespace: {cpp_namespace}")
+
+    if "module" in objc:
+        objc_module = _text(path, objc["module"], "targets.objc.module")
+
+        if not valid_clang_module(objc_module):
+            raise config_error(path, f"Invalid Objective-C module: {objc_module}")
+
+    if "prefix" in objc:
+        prefix = objc["prefix"]
+
+        if not isinstance(prefix, str) or not _OBJC_PREFIX.fullmatch(prefix) or "__" in prefix:
+            raise config_error(path, "targets.objc.prefix must be an Objective-C identifier prefix or an empty string")
+
+        objc_prefix = prefix
+
+    return SourceManifest(tuple(name.split(".")), version, sources, excludes, tuple(edges), package, cpp_namespace, objc_module, objc_prefix)
 
 
 def _manifest_path(path: Path) -> Path:

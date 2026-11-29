@@ -1,7 +1,7 @@
 #include <float.h>
 #include <math.h>
 
-@import Calculator;
+@import AppCalculator;
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,12 +22,12 @@ static void verifyCppProvider(pg_token context) {
     require(owner != nil && error == nil);
     require(pg_provider_release(native) == PG_OK);
 
-    id<PGCalculatorCalculator> calculator = PGCalculatorCalculatorConnect(owner, &error);
+    id<CalcCalculator> calculator = CalcCalculatorConnect(owner, &error);
     require(calculator != nil && error == nil);
     require([owner closeWithError:&error]);
-    require(PGCalculatorCalculatorConnect(owner, &error) == nil && error.code == PG_STALE_HANDLE);
+    require(CalcCalculatorConnect(owner, &error) == nil && error.code == PG_STALE_HANDLE);
 
-    PGCalculatorOperands *operands = [[PGCalculatorOperands alloc] initWithLeftValue:INT32_MAX rightValue:23];
+    CalcOperands *operands = [[CalcOperands alloc] initWithLeftValue:INT32_MAX rightValue:23];
 
     @try {
         [operands setValue:@0 forKey:@"leftValue"];
@@ -36,17 +36,17 @@ static void verifyCppProvider(pg_token context) {
         require([exception.name isEqualToString:NSUndefinedKeyException]);
     }
 
-    PGCalculatorAnswer *answer = [calculator sum:operands error:&error];
-    PGCalculatorAnswer *expected = [[PGCalculatorAnswer alloc] initWithValue:INT64_C(2147483670) nonnegativeRight:YES ratio:-0.0f precision:DBL_TRUE_MIN];
+    CalcAnswer *answer = [calculator sum:operands error:&error];
+    CalcAnswer *expected = [[CalcAnswer alloc] initWithValue:INT64_C(2147483670) nonnegativeRight:YES ratio:-0.0f precision:DBL_TRUE_MIN];
     require([answer isEqual:expected] && answer.hash == expected.hash && error == nil);
-    PGCalculatorAnswer *positiveZero = [[PGCalculatorAnswer alloc] initWithValue:INT64_C(2147483670) nonnegativeRight:YES ratio:0.0f precision:DBL_TRUE_MIN];
+    CalcAnswer *positiveZero = [[CalcAnswer alloc] initWithValue:INT64_C(2147483670) nonnegativeRight:YES ratio:0.0f precision:DBL_TRUE_MIN];
     require(![answer isEqual:positiveZero]);
-    PGCalculatorAnswer *firstNaN = [[PGCalculatorAnswer alloc] initWithValue:1 nonnegativeRight:NO ratio:INFINITY precision:nan("1")];
-    PGCalculatorAnswer *secondNaN = [[PGCalculatorAnswer alloc] initWithValue:1 nonnegativeRight:NO ratio:INFINITY precision:nan("2")];
+    CalcAnswer *firstNaN = [[CalcAnswer alloc] initWithValue:1 nonnegativeRight:NO ratio:INFINITY precision:nan("1")];
+    CalcAnswer *secondNaN = [[CalcAnswer alloc] initWithValue:1 nonnegativeRight:NO ratio:INFINITY precision:nan("2")];
     require([firstNaN isEqual:secondNaN] && firstNaN.hash == secondNaN.hash);
     require([calculator resetWithError:&error]);
 
-    PGCalculatorOperands *invalid = [[PGCalculatorOperands alloc] initWithLeftValue:-1 rightValue:0];
+    CalcOperands *invalid = [[CalcOperands alloc] initWithLeftValue:-1 rightValue:0];
     require([calculator sum:invalid error:&error] == nil);
     require([error.domain isEqualToString:PGObjcErrorDomain] && error.code == PG_PROVIDER_FAILED);
 }
@@ -58,7 +58,7 @@ static void verifyObjcProvider(pg_token context) {
         ObjcCalculator *provider = [[ObjcCalculator alloc] initWithRegistrationThread:pthread_self()];
         weakProvider = provider;
         NSError *error = nil;
-        PGObjcProvider *bound = PGCalculatorCalculatorBind(provider, context, &error);
+        PGObjcProvider *bound = CalcCalculatorBind(provider, context, &error);
         require(bound != nil && error == nil);
         require([bound retainNativeOwner:&native error:&error]);
         require([bound closeWithError:&error]);
@@ -73,7 +73,7 @@ static void verifyObjcProvider(pg_token context) {
         ObjcCalculator *provider = [[ObjcCalculator alloc] initWithRegistrationThread:pthread_self()];
         weakRejected = provider;
         NSError *error = nil;
-        require(PGCalculatorCalculatorBind(provider, context, &error) == nil);
+        require(CalcCalculatorBind(provider, context, &error) == nil);
         require(error.code == PG_CLOSED_CONTEXT);
     }
 

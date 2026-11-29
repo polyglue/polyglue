@@ -1,3 +1,6 @@
 module:
   name: async_example
 sources: [operations.idl]
+targets:
+  cpp:
+    namespace: app::async_example

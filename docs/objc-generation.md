@@ -1,6 +1,8 @@
 # Generate Objective-C bindings
 
-The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous boolean, integer, floating-point and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md). The Clang module uses the normalized IDL module name. Swift imports the public types and operations without the Objective-C symbol prefix.
+The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous boolean, integer, floating-point and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md).
+
+Set `targets.objc.module` for the Clang module name and `targets.objc.prefix` for the Objective-C public symbol prefix. The defaults derive independently from the IDL name. For `calculator` they are `Calculator` and `PGCalculator`. An explicit empty prefix emits unprefixed names. The [calculator manifest](../examples/native/module.yaml) specifies `AppCalculator` and `Calc`. Objective-C imports `AppCalculator` and uses `CalcOperands`. Swift imports the same `AppCalculator` module and uses `Operands`.
 
 ```bash
 uv sync --locked

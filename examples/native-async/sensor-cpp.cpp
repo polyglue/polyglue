@@ -18,8 +18,8 @@ extern "C" pg_status bind_inline_sensor(pg_token context, pg_token* owner);
 
 namespace {
 
-using async_example::Reading;
-using async_example::Sensor;
+using app::async_example::Reading;
+using app::async_example::Sensor;
 using polyglue::Completion;
 using polyglue::RuntimeError;
 

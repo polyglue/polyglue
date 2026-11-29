@@ -62,6 +62,26 @@ def test_native_bindings_emit_same_c_abi_for_both_targets_and_are_reproducible(t
     assert snapshot(right) == snapshot(other)
 
 
+def test_cpp_namespace_override_keeps_the_c_contract_and_other_target_defaults(tmp_path):
+    config = project(tmp_path / "input")
+    original = config.read_text(encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    compiler.generate("cpp", tmp_path / "original")
+    config.write_text(original + "targets: {cpp: {namespace: app::std}}\n", encoding="utf-8")
+    custom = tmp_path / "custom"
+    plan = compiler.validate("cpp")
+    compiler.generate("cpp", custom)
+
+    assert plan.module == ("demo",) and plan.namespace == "app::std"
+    assert (custom / "polyglue-native.h").read_bytes() == (tmp_path / "original/polyglue-native.h").read_bytes()
+    header = (custom / "polyglue-native.hpp").read_text(encoding="utf-8")
+    assert "namespace app::std {" in header
+    assert "::app::std::Outer" in header
+    assert "::std::unique_ptr" in header
+
+    assert "kotlin/polyglue/generated/demo/Store.kt" in compiler.generate("kotlin", tmp_path / "kotlin")
+
+
 def test_c_async_operation_identity_and_target_selection(tmp_path):
     source = "module demo; record Value { count: int32; } interface Store { async load(input: Value): Value; async reset(): void; loadComplete(): int32; }"
     compiler = Compiler.from_file(project(tmp_path, source))
@@ -219,11 +239,19 @@ def test_rejects_wrong_targets_empty_selection_and_multi_module_plan(tmp_path):
     assert raised.value.code == "NATIVE_MODULES"
 
 
-def test_rejects_standard_library_namespace(tmp_path):
-    config = project(tmp_path, "module std; record Item { id: int32; }", "std")
-    with pytest.raises(SemanticError) as raised:
-        Compiler.from_file(config).validate("cpp")
+@pytest.mark.parametrize("module", ["std", "class"])
+def test_reserved_cpp_namespace_requires_an_override_without_changing_the_idl(tmp_path, module):
+    config = project(tmp_path, f"module {module}; record Item {{ id: int32; }}", module)
+    compiler = Compiler.from_file(config)
+    original = config.read_text(encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="Set targets.cpp.namespace") as raised:
+        compiler.validate("cpp")
+
     assert raised.value.code == "NATIVE_NAME"
+    assert compiler.validate("c").module == (module,)
+    config.write_text(original + "targets: {cpp: {namespace: app::example}}\n", encoding="utf-8")
+    assert compiler.validate("cpp").namespace == "app::example"
 
 
 def test_owned_generation_reuses_bytes_regenerates_missing_and_protects_edits(tmp_path):

@@ -42,7 +42,9 @@ A successful command returns `{"source_files": 1, "declarations": 1}` on standar
 - `excludes` removes explicitly named or matching files from that selection.
 - `dependencies` maps local aliases to entries with `mode: source` and a `path` to a module manifest. An optional `version` must match the dependency's declared version. Dependency aliases leave IDL logical names intact.
 
-A source project can declare `modules`, a list of module manifest paths resolved relative to `polyglue.yaml`. Optional `project` metadata contains a name and version. The analyzer visits every listed module and its transitive source dependencies. With no `--config` argument, it reads `polyglue.yaml` in the current directory. A module manifest may include [`targets.kotlin.package`](kotlin-generation.md) for Kotlin generation. Source analysis validates that setting and resolves declarations by their logical names. Unsupported manifest settings fail validation.
+A source project can declare `modules`, a list of module manifest paths resolved relative to `polyglue.yaml`. Optional `project` metadata contains a name and version. The analyzer visits every listed module and its transitive source dependencies. With no `--config` argument, it reads `polyglue.yaml` in the current directory.
+
+Module manifests can configure [`targets.cpp.namespace`](native-generation.md), [`targets.kotlin.package`](kotlin-generation.md), and [`targets.objc.module` and `targets.objc.prefix`](objc-generation.md). Source analysis validates the syntax of these settings and resolves declarations by their logical names. Unsupported manifest settings fail validation.
 
 ## Local verification
 
