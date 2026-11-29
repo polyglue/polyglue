@@ -69,3 +69,40 @@ def test_nested_collection_validation_is_iterative(tmp_path):
     with pytest.raises(SemanticError) as raised:
         analyze(tmp_path, source)
     assert raised.value.code == "INTEGER_RANGE"
+
+
+def test_float_literals_and_direct_key_equality(tmp_path):
+    analyze(tmp_path, r'''const Value: float32 = 1.00000005960464477539062500000001;
+const Values: array<float64> = [1, -0.0, 5e-324];
+const TextKeys: set<string> = ["é", "e\u0301", "😀"];
+const BoolKeys: map<bool, int32> = {true: 1, false: 2};
+const Integers: set<int64> = [+01, -1, 0];
+const Count: int32 = 1;
+const Pending: set<int32> = [Count, 1];
+enum State { Ready = 1 }
+const Nominal: set<State> = [State.Ready];
+const Deferred: set<uuid> = ["00000000-0000-0000-0000-000000000000"];
+''')
+
+
+@pytest.mark.parametrize(("source", "code", "token"), [
+    ("const C: float32 = 3.5e38;", "FLOAT_RANGE", "3.5e38"),
+    ("record R { x: float64 = 1e309; }", "FLOAT_RANGE", "1e309"),
+    ("const C: float64 = true;", "INVALID_LITERAL_TYPE", "true"),
+    ("const C: set<int32> = [+01, 1];", "DUPLICATE_COLLECTION_KEY", "1"),
+    ("const C: map<int32, bool> = {-0: true, 0: false};", "DUPLICATE_COLLECTION_KEY", "0"),
+    ("const C: set<bool> = [true, false, true];", "DUPLICATE_COLLECTION_KEY", "true"),
+    (r'const C: map<string, int32> = {"é": 1, "\u00e9": 2};', "DUPLICATE_COLLECTION_KEY", r'"\u00e9"'),
+    (r'const C: set<string> = ["😀", "\uD83D\uDE00"];', "DUPLICATE_COLLECTION_KEY", r'"\uD83D\uDE00"'),
+    ("const C: list<set<uint8>> = [[2, 2]];", "DUPLICATE_COLLECTION_KEY", "2"),
+])
+def test_float_and_duplicate_key_diagnostics(tmp_path, source, code, token):
+    with pytest.raises(SemanticError) as raised:
+        analyze(tmp_path, source)
+    error = raised.value
+    assert error.code == code
+    full_source = "module app;\n" + source
+    assert full_source[error.span.start_offset:error.span.end_offset] == token
+    if code == "DUPLICATE_COLLECTION_KEY":
+        assert len(error.related) == 1
+        assert error.related[0].start_offset < error.span.start_offset
