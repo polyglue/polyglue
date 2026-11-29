@@ -9,6 +9,7 @@ import 'pg_bytes_view.dart';
 import 'pg_token.dart';
 import 'polyglue_error.dart';
 
+part 'async_calls.dart';
 part 'callback_root.dart';
 part 'dart_byte_values.dart';
 part 'native_context.dart';
@@ -24,7 +25,7 @@ typedef NativeBind = int Function(Pointer<PgToken>, Pointer<PgToken>);
 final class DartBridge {
   DartBridge(DynamicLibrary library, List<int> contract) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('pg_dart_abi');
-    if (abi() != 2) {
+    if (abi() != 3) {
       throw const PolyGlueError(7);
     }
 
@@ -69,6 +70,9 @@ final class DartBridge {
 
   final DynamicLibrary _library;
   final _roots = <int, _CallbackRoot>{};
+  final _operations = <int, void Function()>{};
+  late final _watch = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PgToken>, int)>('pg_dart_async_watch');
+  late final _releaseOperation = _library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('pg_dart_async_release');
   late final int _tokenSize;
   late final Pointer<DartAttachment> _attachment;
   late final NativeCallable<_InvokeNative> _invoke;
@@ -96,12 +100,8 @@ final class DartBridge {
   }
 
   ProviderOwner bind(NativeContext context, String symbol, DartDispatch dispatch) {
-    if (_nextKey > 0xffffffff) {
-      throw const PolyGlueError(10);
-    }
-
     final attach = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>, Uint32, Pointer<PgToken>), int Function(Pointer<DartAttachment>, Pointer<PgToken>, int, Pointer<PgToken>)>(symbol);
-    final key = _nextKey++;
+    final key = _allocateKey();
     _roots[key] = _CallbackRoot(dispatch);
     try {
       return bindNative(context, (control, output) => attach(_attachment, control, key, output));
@@ -124,7 +124,7 @@ final class DartBridge {
     context._busy = true;
     try {
       final token = _newToken((output) => bind(control, output));
-      return _own(token);
+      return _own(context, token);
     } finally {
       context._busy = false;
     }
@@ -134,7 +134,7 @@ final class DartBridge {
     _checkOwner(owner);
     final retain = _library.lookupFunction<Uint32 Function(Pointer<PgToken>, Pointer<PgToken>), NativeBind>(symbol);
     final token = owner.withNativeOwner((_, input) => _newToken((output) => retain(input, output)));
-    return _own(token);
+    return _own(owner._context, token);
   }
 
   R invoke<R>(ProviderOwner owner, String symbol, int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
@@ -191,7 +191,7 @@ final class DartBridge {
       return;
     }
 
-    if (_contexts != 0 || _owners != 0 || _roots.isNotEmpty) {
+    if (_contexts != 0 || _owners != 0 || _roots.isNotEmpty || _operations.isNotEmpty) {
       throw const PolyGlueError(11);
     }
 
@@ -201,9 +201,9 @@ final class DartBridge {
     _notify.close();
   }
 
-  ProviderOwner _own(Pointer<PgToken> token) {
+  ProviderOwner _own(NativeContext context, Pointer<PgToken> token) {
     _owners++;
-    return ProviderOwner._(this, token);
+    return ProviderOwner._(this, context, token);
   }
 
   void _ensureOpen() {
@@ -259,7 +259,20 @@ final class DartBridge {
     }
   }
 
+  int _allocateKey() {
+    if (_nextKey > 0xffffffff) {
+      throw const PolyGlueError(10);
+    }
+
+    return _nextKey++;
+  }
+
   void _onReleased(int key) {
-    _roots.remove(key)?.released.complete();
+    final complete = _operations.remove(key);
+    if (complete != null) {
+      complete();
+    } else {
+      _roots.remove(key)?.released.complete();
+    }
   }
 }

@@ -75,4 +75,4 @@ Flutter Web uses JS interop and can share the typed contracts with browser-compa
 
 ## 🧪 Current coverage
 
-These snippets describe the intended Flutter APIs. Dart Native ↔ C++, Kotlin ↔ C++ and Swift ↔ C++ have separate executable synchronous fixtures. Native C and C++ already generate async operations with text and bytes. The full Flutter login and playback paths, including the shared Dart attachment with Kotlin or Swift and async result delivery, remain open. [Dart](dart-generation.md) · [Kotlin](kotlin-generation.md) · [Swift](swift-generation.md) · [Native async operations](native-generation.md#c-async-operations)
+These snippets describe the intended Flutter APIs. Dart Native ↔ C++, Kotlin ↔ C++ and Swift ↔ C++ have separate executable synchronous fixtures. Dart Native can await generated C and C++ providers, including for text, bytes and record results. The full Flutter login and playback paths, including the shared Dart attachment with Kotlin or Swift and async result delivery, remain open. [Dart](dart-generation.md) · [Kotlin](kotlin-generation.md) · [Swift](swift-generation.md) · [Native async operations](native-generation.md#c-async-operations)

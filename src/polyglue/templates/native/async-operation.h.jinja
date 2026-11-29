@@ -129,59 +129,6 @@ static inline pg_status {{ operation.async_prefix }}_complete(pg_token completio
 {% endif %}
     return status;
 }
-
-static inline pg_status {{ operation.async_prefix }}_take(pg_token operation{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) {
-{% if operation.result.c_name != "void" %}
-    if (!result || (uintptr_t)result % {{ plan.guard }}_ALIGNOF({{ operation.result.c_name }}) != 0) {
-        return PG_INVALID_ARGUMENT;
-    }
-
-    {{ operation.result.c_name }} value = {{ plan.guard }}_ZERO;
-{% endif %}
-    pg_async_delivery delivery = {{ plan.guard }}_ZERO;
-    const pg_status claimed = pg_async_delivery_claim(operation, {{ operation.async_prefix }}_contract(), &delivery);
-
-    if (claimed != PG_OK) {
-        return claimed;
-    }
-
-    pg_status materialized = PG_OK;
-
-    if (delivery.status == PG_OK) {
-{% if operation.result.c_name == "void" %}
-        if (delivery.data) {
-            materialized = PG_INVALID_DESCRIPTOR;
-        }
-{% else %}
-        if (!delivery.data || (uintptr_t)delivery.data % {{ plan.guard }}_ALIGNOF({{ operation.result.c_name }}) != 0) {
-            materialized = PG_INVALID_DESCRIPTOR;
-        } else {
-            value = *(const {{ operation.result.c_name }} *)delivery.data;
-{% if operation.result.boolean or operation.result.c_name in checked_types %}
-
-            if (!{{ valid_value(operation.result, "value") }}) {
-                materialized = PG_INVALID_DESCRIPTOR;
-            }
-{% endif %}
-        }
-{% endif %}
-    }
-
-    const pg_status committed = pg_async_delivery_commit(delivery.owner, materialized);
-    pg_async_delivery_release(delivery.owner);
-
-    if (committed != PG_OK) {
-        return committed;
-    }
-
-    const pg_status terminal = materialized == PG_OK ? delivery.status : materialized;
-{% if operation.result.c_name != "void" %}
-
-    if (terminal == PG_OK) {
-        *result = value;
-    }
 {% endif %}
 
-    return terminal;
-}
-{% endif %}
+{% include "native/async-delivery.h.jinja" %}

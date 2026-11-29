@@ -1,4 +1,6 @@
+{% if not interface.has_async or profile.needs_scalar_codec(profile.operation_types(interface)) or profile.operation_types(interface) | selectattr("nominal") | list %}
 import 'dart:ffi';
+{% endif %}
 {% if profile.uses_binary(profile.operation_types(interface)) %}
 import 'dart:typed_data';
 {% endif %}
@@ -11,6 +13,7 @@ import 'support/dart_bridge.dart';
 {% if profile.needs_scalar_codec(profile.operation_types(interface)) %}
 import 'support/scalar_values.dart';
 {% endif %}
+{% if not interface.has_async %}
 import 'support/polyglue_error.dart';
 
 DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
@@ -32,6 +35,7 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
     };
 }
 
+{% endif %}
 {{ interface.cpp_name }} make{{ interface.cpp_name }}Proxy(DartBridge bridge, ProviderOwner owner) => _Proxy(bridge, owner);
 
 final class _Proxy implements {{ interface.cpp_name }} {
@@ -42,8 +46,12 @@ final class _Proxy implements {{ interface.cpp_name }} {
 
 {% for operation in interface.operations %}
     @override
-    {{ profile.type(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+    {% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+{% if operation.async_contract %}
+        return _bridge.invokeAsync(_owner, 'pg_dart_start_{{ operation.function }}', 'pg_dart_take_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, (input, inputValues) {
+{% else %}
         return _bridge.invoke(_owner, 'pg_dart_invoke_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ profile.layout.width(operation.result) }}, {{ "true" if operation.result.owned_name else "false" }}, (input, inputValues) {
+{% endif %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
             {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "1") }};
 {% endfor %}

@@ -16,7 +16,7 @@ class Provider {
         auto* attachment = provider->attachment_;
         const auto key = provider->key_;
         delete provider;
-        attachment->remove_provider(key);
+        attachment->notify_and_remove_pending(key);
     }
 
     pg_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const ByteValues* input_values = nullptr, ByteValues* output_values = nullptr) const noexcept {
@@ -48,12 +48,12 @@ pg_status bind(Attachment* attachment, const pg_token* control, std::uint32_t ke
         return PG_RESOURCE_EXHAUSTED;
     }
 
-    attachment->add_provider();
+    attachment->add_pending();
     const auto status = bind_native(*control, &table, provider, Provider::destroy, output);
 
     if (status != PG_OK) {
         delete provider;
-        attachment->discard_provider();
+        attachment->discard_pending();
         return status;
     }
 

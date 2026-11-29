@@ -29,7 +29,7 @@ Each isolate explicitly opens its library, calls `NativeBindings.attach` to chec
 
 A synchronous Dart provider runs only inside an admitted FFI call on the isolate's originating thread. Foreign native threads receive a status before reaching Dart. The separately rooted release listener delivers native release notifications to the owning isolate. After stopping native work and releasing the last tickets, await `drainCallbacks()`, close the contexts and then close the attachment. Attachment close reports pending resources if native release or delivery is still outstanding.
 
-This profile covers Dart Native. Dart Web, Flutter plugins, async IDL operations, streams, and forced isolate teardown remain open.
+This profile covers Dart Native. Dart Web, Flutter plugins, Dart async providers, streams and forced isolate teardown remain open.
 
 The [cross-layer calls guide](cross-layer-calls.md) uses a login service and an audio player to show how a native app connects typed Dart interfaces to their providers.
 
@@ -38,3 +38,17 @@ The [cross-layer calls guide](cross-layer-calls.md) uses a login service and an 
 Use `String` for `string` and `Uint8List` for `bytes`. Text preserves the exact Unicode scalar sequence, including leading U+FEFF, decomposed characters and embedded NUL. An unpaired surrogate in an argument reports `PG_INVALID_ARGUMENT`. A malformed text result reports `PG_INVALID_DESCRIPTOR`.
 
 Records copy byte arrays on construction and on field access. Binary call results own independent data. Keep the generated Dart package and its native library from the same bundle so the attachment can verify the FFI contract before calling providers. [Shared IDL](../examples/native-values/messages.idl) · [Dart and C++ example](../examples/dart/values/values_check.dart) · [Build commands](../.github/workflows/dart.yml)
+
+## Async calls to native providers
+
+Dart consumers can call generated C and C++ providers asynchronously with scalars, enums, flags, text, bytes, records and void. An interface with async methods uses a connection scope that can await its calls. The scope retains the provider until its callback completes.
+
+```dart
+final greeting = await bindings.connectMessages(owner, (messages) async {
+  return await messages.text('Olá');
+});
+```
+
+The call captures its arguments before returning a `Future`. A provider can complete inline or on an application-owned worker. The bridge wakes the originating Dart isolate and decodes the result before committing delivery. Wait for accepted calls before closing the connection and attachment. To stop the context with work pending, begin context close, handle cancellation on the awaiting futures and finish provider cleanup before retrying the close.
+
+The provider owns where its work runs. Schedule blocking work on an application-owned executor so it does not hold the Dart isolate during the initial FFI call. [Async Dart fixture](../examples/dart/async/async_check.dart) · [C++ provider](../examples/dart/async/async-fixture.cpp) · [Build commands](../.github/workflows/dart.yml)

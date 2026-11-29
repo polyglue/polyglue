@@ -121,3 +121,29 @@ def test_dart_values_share_the_c_abi_and_keep_binary_fields_independent(tmp_path
     assert "Uint8List raw(Uint8List value)" in interface
     assert "output_values->copy(0, PG_VALUE_BYTES, value.body.value)" in shim
     assert "output_values->copy(1, PG_VALUE_UTF8, value.label)" in shim
+
+
+def test_dart_async_consumers_use_the_shared_native_contract(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; record Payload { text: string; data: bytes; } interface Probe { async send(payload: Payload): Payload; async reset(): void; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    dart = tmp_path / "dart"
+    native = tmp_path / "c"
+    compiler.generate("dart", dart)
+    compiler.generate("c", native)
+
+    assert (dart / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    bindings = dart / "dart/lib/src"
+    interface = (bindings / "pg_demo_interface_probe.dart").read_text(encoding="utf-8")
+    library = (bindings / "native_bindings.dart").read_text(encoding="utf-8")
+    adapter = (bindings / "pg_demo_interface_probe_adapter.dart").read_text(encoding="utf-8")
+    bridge = (dart / "polyglue-dart.cpp").read_text(encoding="utf-8")
+    assert "Future<Payload> send(Payload payload);" in interface
+    assert "Future<void> reset();" in interface
+    assert "Future<R> connectProbe<R>" in library
+    assert "return _bridge.invokeAsync" in adapter
+    assert "pg_dart_start_pg_demo_call_probe_send" in bridge
+    assert "pg_dart_take_pg_demo_call_probe_send" in bridge
+    assert "polyglue_private_pg_demo_async_probe_send_deliver" in bridge

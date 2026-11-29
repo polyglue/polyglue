@@ -20,6 +20,7 @@ class ByteValues;
 namespace polyglue::dart {
 
 using Invoke = pg_status(PG_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const ByteValues*, std::uint64_t*, ByteValues*);
+using Materialize = pg_status(PG_CALL*)(const std::uint64_t*, const ByteValues*);
 using Notify = void(PG_CALL*)(std::uint32_t);
 
 class Attachment {
@@ -30,16 +31,16 @@ class Attachment {
         return std::this_thread::get_id() == owner_;
     }
 
-    void add_provider() noexcept {
+    void add_pending() noexcept {
         pending_.fetch_add(1, std::memory_order_relaxed);
     }
 
-    void remove_provider(std::uint32_t key) noexcept {
+    void notify_and_remove_pending(std::uint32_t key) noexcept {
         notify_(key);
-        discard_provider();
+        discard_pending();
     }
 
-    void discard_provider() noexcept {
+    void discard_pending() noexcept {
         pending_.fetch_sub(1, std::memory_order_release);
     }
 

@@ -1,9 +1,10 @@
 part of 'dart_bridge.dart';
 
 final class ProviderOwner {
-  ProviderOwner._(this._bridge, this._token);
+  ProviderOwner._(this._bridge, this._context, this._token);
 
   final DartBridge _bridge;
+  final NativeContext _context;
   Pointer<PgToken> _token;
   int _borrows = 0;
   bool _closing = false;
