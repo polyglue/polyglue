@@ -1,3 +1,5 @@
+#include "options-fixture.h"
+
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -6,7 +8,6 @@
 #include <string>
 #include <vector>
 
-#include "options-fixture.h"
 #include "polyglue-native.hpp"
 
 namespace {
@@ -17,6 +18,9 @@ class NativeOptions final : public objc_options::OptionsStore {
     std::optional<std::uint64_t> wide(std::optional<std::uint64_t> value) override { return value; }
     std::optional<float> ratio(std::optional<float> value) override { return value; }
     std::optional<objc_options::Options> missing() override { return std::nullopt; }
+    std::vector<std::uint64_t> exact(std::vector<std::uint64_t> input) override { return input; }
+    std::optional<std::vector<float>> samples(std::optional<std::vector<float>> input) override { return input; }
+    objc_options::Settings settings(objc_options::Settings input) override { return input; }
 
     std::optional<std::string> text(std::optional<std::string> value) override {
         if (value == "fail") {
@@ -27,9 +31,9 @@ class NativeOptions final : public objc_options::OptionsStore {
     }
 };
 
-}
+}  // namespace
 
-extern "C" pg_status pg_fixture_bind_options(pg_token context, pg_token *owner) {
+extern "C" pg_status pg_fixture_bind_options(pg_token context, pg_token* owner) {
     std::unique_ptr<objc_options::OptionsStore> provider = std::make_unique<NativeOptions>();
     return objc_options::OptionsStore::bind(context, provider, owner);
 }
@@ -46,6 +50,34 @@ extern "C" pg_status pg_fixture_verify_options(pg_token owner) {
 
         const auto wide = std::numeric_limits<std::uint64_t>::max();
         if (client->select(std::nullopt) || client->missing() || client->wide(std::nullopt) || client->wide(wide) != wide || client->text(std::nullopt) || client->text("") != "") {
+            return PG_INVALID_DESCRIPTOR;
+        }
+
+        const std::vector<std::uint64_t> exact{wide, UINT64_C(9007199254740993)};
+        auto settings = objc_options::Settings{7};
+        settings.samples = std::vector<float>{-0.0f, std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()};
+        const auto received = client->settings(settings);
+
+        if (client->exact(exact) != exact || client->samples(std::nullopt) || client->samples(std::vector<float>{}) != std::vector<float>{} ||
+            received.accountId != 7 || received.switches != polyglue::BoolArray{true, false} ||
+            received.maxima != std::vector<std::uint64_t>{wide} || !received.samples || received.samples->size() != 3 ||
+            !std::signbit((*received.samples)[0]) || !std::isinf((*received.samples)[1]) || !std::isnan((*received.samples)[2])) {
+            return PG_INVALID_DESCRIPTOR;
+        }
+
+        bool rejected = false;
+
+        try {
+            (void)client->exact({42});
+        } catch (const polyglue::RuntimeError& error) {
+            if (error.status() != PG_INVALID_DESCRIPTOR) {
+                return error.status();
+            }
+
+            rejected = true;
+        }
+
+        if (!rejected) {
             return PG_INVALID_DESCRIPTOR;
         }
 

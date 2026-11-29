@@ -1,6 +1,6 @@
 # Generate Objective-C bindings
 
-The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous boolean, integer, floating-point, enum, flags, text, bytes and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md).
+The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous boolean, integer, floating-point, enum, flags, text, bytes, scalar array and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md).
 
 Set `targets.objc.module` for the Clang module name and `targets.objc.prefix` for the Objective-C public symbol prefix. The defaults derive independently from the IDL name. For `calculator` they are `Calculator` and `PGCalculator`. An explicit empty prefix emits unprefixed names. The [calculator manifest](../examples/native/module.yaml) specifies `AppCalculator` and `Calc`. Objective-C imports `AppCalculator` and uses `CalcOperands`. Swift imports the same `AppCalculator` module and uses `Operands`.
 
@@ -59,3 +59,22 @@ PGOptionsOptions *options = [PGOptionsOptions makeWithConfiguration:^(PGOptionsO
 ```
 
 The block runs synchronously during construction. Swift imports the factory as `make` with the same field labels. The designated initializer accepts every field explicitly. [Settings and options IDL](../examples/apple/objc/optional/options.idl) · [Swift importer fixture](../examples/apple/objc/optional/ImportedOptionalCheck.swift)
+
+## Scalar arrays
+
+The generator provides an immutable class for each scalar array in the contract. For example, `array<uint64>` becomes `PGOptionsUInt64Array` with the fixture's configured prefix. Initialization copies the typed buffer. The wrapper exposes an element count and indexed values.
+
+```objective-c
+const uint64_t values[] = {UINT64_MAX, UINT64_C(9007199254740993)};
+NSError *error = nil;
+PGOptionsUInt64Array *input = [[PGOptionsUInt64Array alloc] initWithValues:values count:2 error:&error];
+PGOptionsUInt64Array *output = input != nil ? [store exact:input error:&error] : nil;
+if (output.count != 0) {
+    uint64_t first = [output valueAtIndex:0];
+    NSLog(@"%llu", (unsigned long long)first);
+}
+```
+
+Boolean arrays accept a buffer of `uint8_t` values restricted to `0` and `1` and return `BOOL` values. Initialization errors are reported through `NSError`. Check the count before indexing. An index outside the count raises `NSRangeException`.
+
+Use `nil` for an absent optional array and pass `NULL` with count zero to construct an empty one. Omitted fields use their declared defaults. Swift imports the same classes without the Objective-C prefix, such as `UInt64Array`. [Objective-C fixture](../examples/apple/objc/optional/optional-check.m) · [Swift importer](../examples/apple/objc/optional/ImportedOptionalCheck.swift)

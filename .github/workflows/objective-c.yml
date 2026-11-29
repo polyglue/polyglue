@@ -67,3 +67,19 @@ jobs:
           ctest --test-dir "$work/native" --output-on-failure
           swiftc -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/objc/objc" -I examples/apple/objc/optional -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/optional/ImportedOptionalCheck.swift "$work/native/libobjc-bindings.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
           "$work/imported"
+      - name: iOS
+        run: |
+          work="$PWD/build/objc-optional"
+          arch=$(uname -m)
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          export SDKROOT="$sdk"
+          target="$arch-apple-ios18.0-simulator"
+          cmake -S examples/apple/objc -B "$work/ios-native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_OPTIONAL_SAMPLE=ON -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/ios-native" --parallel
+          swiftc -sdk "$sdk" -target "$target" -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$work/objc/objc" -I examples/apple/objc/optional -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/optional/ImportedOptionalCheck.swift "$work/ios-native/libobjc-bindings.a" "$work/ios-native/libcpp-fixture.a" "$work/ios-native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported-ios"
+          device=$(xcrun simctl list devices available -j | jq -er 'first(.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.isAvailable and (.name | startswith("iPhone"))) | .udid)')
+          xcrun simctl boot "$device"
+          trap 'xcrun simctl shutdown "$device"' EXIT
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl spawn "$device" "$work/ios-native/objc-check.app/objc-check"
+          xcrun simctl spawn "$device" "$work/imported-ios"

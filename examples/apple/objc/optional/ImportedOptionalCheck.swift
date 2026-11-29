@@ -40,6 +40,14 @@ struct ImportedOptionalCheck {
 
             let settings = Settings.make(accountId: 7, configure: nil)
             precondition(settings.accountId == 7 && settings.maximum == UInt64.max && settings.mode == .Active)
+            precondition(settings.switches.count == 2 && settings.switches.value(at: 0) && !settings.switches.value(at: 1))
+            precondition(settings.maxima.value(at: 0) == UInt64.max && settings.samples == nil)
+            let values: [UInt64] = [UInt64.max, 9_007_199_254_740_993]
+            let array = try values.withUnsafeBufferPointer { values in
+                try UInt64Array(values: values.baseAddress, count: UInt(values.count))
+            }
+            let echoed = try api.exact(array)
+            precondition(echoed.count == 2 && echoed.value(at: 0) == UInt64.max && echoed.value(at: 1) == values[1])
 
             do {
                 try api.text("fail", result: &text)

@@ -4,6 +4,12 @@
 #import <polyglue/objc-provider.h>
 
 {% for operation in interface.operations %}
+{% for arg in operation.arguments if (arg.type.optional_payload or arg.type).array_element %}
+#import "{{ profile.stem((arg.type.optional_payload or arg.type).c_name) }}.h"
+{% endfor %}
+{% if (operation.result.optional_payload or operation.result).array_element %}
+#import "{{ profile.stem((operation.result.optional_payload or operation.result).c_name) }}.h"
+{% endif %}
 {% for arg in operation.arguments if arg.type.nominal %}
 #import "{{ profile.stem(arg.type.c_name) }}.h"
 {% endfor %}

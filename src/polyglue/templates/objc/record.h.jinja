@@ -11,6 +11,9 @@
 {% for field in record.fields if (field.type.optional_payload or field.type).record %}
 @class {{ profile.prefix }}{{ (field.type.optional_payload or field.type).cpp_name }};
 {% endfor %}
+{% for field in record.fields if (field.type.optional_payload or field.type).array_element %}
+#import "{{ profile.stem((field.type.optional_payload or field.type).c_name) }}.h"
+{% endfor %}
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -18,7 +21,7 @@ NS_SWIFT_NAME({{ record.type.cpp_name }})
 __attribute__((objc_subclassing_restricted))
 @interface {{ profile.prefix }}{{ record.type.cpp_name }} : NSObject
 {% for field in record.fields %}
-@property (nonatomic, readonly{% if field.type.optional_payload %}, nullable{% endif %}{% if (field.type.optional_payload or field.type).value_kind %}, copy{% elif profile.is_object(field.type) %}, strong{% endif %}) {{ profile.type(field.type) }}{% if not profile.is_object(field.type) %} {% endif %}{{ field.cpp_name }};
+@property (nonatomic, readonly{% if field.type.optional_payload %}, nullable{% endif %}{% if profile.copies_field(field.type) %}, copy{% elif profile.is_object(field.type) %}, strong{% endif %}) {{ profile.type(field.type) }}{% if not profile.is_object(field.type) %} {% endif %}{{ field.cpp_name }};
 {% endfor %}
 + (instancetype)new NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;

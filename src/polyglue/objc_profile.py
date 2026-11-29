@@ -26,6 +26,14 @@ class ObjcProfile:
         symbols = {f"{self.prefix}{record.type.cpp_name}" for record in plan.records}
         symbols.update(f"{self.prefix}{interface.cpp_name}{suffix}" for interface in plan.interfaces for suffix in ("", "Bind", "Connect"))
 
+        for array in plan.arrays:
+            symbol = f"{self.prefix}{self.array_name(array)}"
+
+            if symbol in symbols:
+                raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C array symbol is already used: {symbol}", span)
+
+            symbols.add(symbol)
+
         for definition in plan.enums:
             name = definition.type.cpp_name
             self.validate_type(name, span)
@@ -72,6 +80,9 @@ class ObjcProfile:
         if native_type.boolean:
             return "BOOL"
 
+        if native_type.array_element is not None:
+            return f"{self.prefix}{self.array_name(native_type)} *"
+
         if native_type.value_kind:
             return "NSString *" if native_type.value_kind == "PG_VALUE_UTF8" else "NSData *"
 
@@ -86,6 +97,16 @@ class ObjcProfile:
     @staticmethod
     def is_object(native_type: NativeType) -> bool:
         return native_type.record or bool(native_type.value_kind) or native_type.optional_payload is not None
+
+    @staticmethod
+    def array_name(native_type: NativeType) -> str:
+        element = native_type.identity[1].capitalize().replace("Uint", "UInt")
+        return f"{element}Array"
+
+    @staticmethod
+    def copies_field(native_type: NativeType) -> bool:
+        payload = native_type.optional_payload or native_type
+        return payload.value_kind in {"PG_VALUE_BYTES", "PG_VALUE_UTF8"}
 
     def returns_object(self, native_type: NativeType) -> bool:
         return self.is_object(native_type) and native_type.optional_payload is None
@@ -108,6 +129,11 @@ class ObjcProfile:
         for definition in plan.enums:
             contents = environment.get_template("objc/enum.h.jinja").render(definition=definition, profile=self)
             files[f"objc/{self.stem(definition.type.c_name)}.h"] = contents.encode("utf-8")
+
+        for array in plan.arrays:
+            for extension in ("h", "mm"):
+                contents = environment.get_template(f"objc/array.{extension}.jinja").render(array=array, profile=self)
+                files[f"objc/{self.stem(array.c_name)}.{extension}"] = contents.encode("utf-8")
 
         for record in plan.records:
             groups = ("", "-options") if record.omittable_fields else ("",)

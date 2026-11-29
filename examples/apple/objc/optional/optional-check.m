@@ -62,6 +62,38 @@ int main(void) {
 
         PGOptionsSettings *settings = [PGOptionsSettings makeWithAccountId:7 configure:nil];
         CHECK(settings.accountId == 7 && settings.maximum == UINT64_MAX && settings.mode == PGOptionsModeActive && settings.payload == nil);
+        CHECK(settings.switches.count == 2 && [settings.switches valueAtIndex:0] && ![settings.switches valueAtIndex:1]);
+        CHECK(settings.maxima.count == 1 && [settings.maxima valueAtIndex:0] == UINT64_MAX && settings.samples == nil);
+        CHECK([[client settings:settings error:&error] isEqual:settings]);
+        uint64_t source[] = {UINT64_MAX, UINT64_C(9007199254740993)};
+        PGOptionsUInt64Array *array = [[PGOptionsUInt64Array alloc] initWithValues:source count:2 error:&error];
+        source[0] = 0;
+        PGOptionsUInt64Array *received = [client exact:array error:&error];
+        CHECK(error == nil && received.count == 2 && [received valueAtIndex:0] == UINT64_MAX);
+        CHECK([received valueAtIndex:1] == UINT64_C(9007199254740993) && [received isEqual:array] && received.hash == array.hash);
+        CHECK([[PGOptionsUInt64Array alloc] initWithValues:NULL count:1 error:&error] == nil && error.code == PG_INVALID_ARGUMENT);
+        const uint8_t invalidBytes[] = {2};
+        CHECK([[PGOptionsBoolArray alloc] initWithValues:invalidBytes count:1 error:&error] == nil && error.code == PG_INVALID_ARGUMENT);
+        CHECK([client exact:(PGOptionsUInt64Array *)(id)settings.switches error:&error] == nil && error.code == PG_INVALID_ARGUMENT);
+
+        const float samples[] = {-0.0f, INFINITY, NAN};
+        PGOptionsFloat32Array *sampleArray = [[PGOptionsFloat32Array alloc] initWithValues:samples count:3 error:&error];
+        settings = [PGOptionsSettings makeWithAccountId:8 configure:^(PGOptionsSettingsOptions *fields) {
+            fields.samples = sampleArray;
+        }];
+        PGOptionsSettings *roundTrip = [client settings:settings error:&error];
+        CHECK([roundTrip isEqual:settings] && roundTrip.hash == settings.hash && signbit([roundTrip.samples valueAtIndex:0]));
+        CHECK(isinf([roundTrip.samples valueAtIndex:1]) && isnan([roundTrip.samples valueAtIndex:2]));
+        PGOptionsFloat32Array *empty = [[PGOptionsFloat32Array alloc] initWithValues:NULL count:0 error:&error];
+        PGOptionsFloat32Array *optionalSamples = nil;
+        CHECK([client samples:empty result:&optionalSamples error:&error] && optionalSamples != nil && optionalSamples.count == 0);
+        CHECK([client samples:nil result:&optionalSamples error:&error] && optionalSamples == nil);
+        settings = [PGOptionsSettings makeWithAccountId:8 configure:^(PGOptionsSettingsOptions *fields) {
+            fields.samples = empty;
+        }];
+        roundTrip = [client settings:settings error:&error];
+        CHECK(roundTrip.samples != nil && roundTrip.samples.count == 0 && [roundTrip isEqual:settings]);
+
         settings = [PGOptionsSettings makeWithAccountId:8 configure:^(PGOptionsSettingsOptions *fields) {
             fields.maximum = 0;
         }];

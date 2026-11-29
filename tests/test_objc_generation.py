@@ -93,6 +93,7 @@ def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_modul
         ("demo", "enum Mode { SelectState = 0 } flags ModeSelect { State = 1 }", "nominal symbol is already used"),
         ("demo", "enum Store { Connect = 0 } interface StoreConnect { reset(): void; }", "nominal symbol is already used"),
         ("demo", "record Value { id: uint64 = 1; } record ValueOptions { value: bool; }", "options symbol is already used"),
+        ("demo", "record BoolArray { value: array<bool>; }", "array symbol is already used"),
     ],
 )
 def test_objc_rejects_generated_name_conflicts_before_publishing(tmp_path, module, source, message):
@@ -164,3 +165,32 @@ def test_objc_optionals_use_nullable_objects_and_distinct_status_outputs(tmp_pat
     assert "pg_demo_optional_string_none()" in codecs
     bridge = (objc / "pg-demo-interface-store.mm").read_text(encoding="utf-8")
     assert "*result = pg_to_objc_pg_demo_optional_string(nativeResult);" in bridge
+
+
+def test_objc_arrays_use_immutable_typed_owners_and_the_same_c_abi(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; record Values { switches: array<bool> = []; samples: optional<array<float32>> = [-0.0]; } interface Store { echo(input: Values): Values; wide(input: array<uint64>): array<uint64>; read(): optional<array<float32>>; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    output = tmp_path / "objc"
+    native = tmp_path / "c"
+    compiler.generate("objc", output)
+    compiler.generate("c", native)
+
+    assert (output / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    objc = output / "objc"
+    header = (objc / "pg-demo-array-uint64.h").read_text(encoding="utf-8")
+    assert "NS_SWIFT_NAME(UInt64Array)" in header
+    assert "initWithValues:(const uint64_t * _Nullable)" in header
+    assert "- (uint64_t)valueAtIndex:" in header
+    assert "- (BOOL)valueAtIndex:" in (objc / "pg-demo-array-bool.h").read_text(encoding="utf-8")
+    float_impl = (objc / "pg-demo-array-float32.mm").read_text(encoding="utf-8")
+    assert "polyglue::comparable_float(_storage[index])" in float_impl
+    assert "readArray<PGDemoFloat32Array, materialize>(owner, PG_SCALAR_F32)" in float_impl
+    record = (objc / "pg-demo-value-values.mm").read_text(encoding="utf-8")
+    assert "std::array<uint8_t, 0>{}.data(), 0" in record
+    assert "std::array<float, 1>{-0x0.0p+0f}.data(), 1" in record
+    interface = (objc / "pg-demo-interface-store.h").read_text(encoding="utf-8")
+    assert "- (nullable PGDemoUInt64Array *)wide:(PGDemoUInt64Array *)arg1" in interface
+    assert "- (BOOL)readWithResult:(PGDemoFloat32Array * _Nullable * _Nonnull)result" in interface

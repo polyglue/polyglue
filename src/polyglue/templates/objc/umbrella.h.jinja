@@ -1,6 +1,9 @@
 #pragma once
 
 #import <polyglue/objc-provider.h>
+{% for array in plan.arrays %}
+#import "{{ profile.stem(array.c_name) }}.h"
+{% endfor %}
 {% for definition in plan.enums %}
 #import "{{ profile.stem(definition.type.c_name) }}.h"
 {% endfor %}

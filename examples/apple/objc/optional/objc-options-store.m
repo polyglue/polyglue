@@ -32,4 +32,25 @@
     return YES;
 }
 
+- (PGOptionsUInt64Array *)exact:(PGOptionsUInt64Array *)input error:(NSError **)error {
+    (void)error;
+
+    if (input.count == 1 && [input valueAtIndex:0] == 42) {
+        return (PGOptionsUInt64Array *)(id)[NSNull null];
+    }
+
+    return input;
+}
+
+- (BOOL)samples:(PGOptionsFloat32Array *)input result:(PGOptionsFloat32Array **)result error:(NSError **)error {
+    (void)error;
+    *result = input;
+    return YES;
+}
+
+- (PGOptionsSettings *)settings:(PGOptionsSettings *)input error:(NSError **)error {
+    (void)error;
+    return input;
+}
+
 @end

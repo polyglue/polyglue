@@ -1,0 +1,17 @@
+#pragma once
+
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+NS_SWIFT_NAME({{ profile.array_name(array) }})
+__attribute__((objc_subclassing_restricted))
+@interface {{ profile.prefix }}{{ profile.array_name(array) }} : NSObject <NSCopying>
+@property (nonatomic, readonly) NSUInteger count;
++ (instancetype)new NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
+- (nullable instancetype)initWithValues:(const {{ array.array_element.c_name }} * _Nullable)values count:(NSUInteger)count error:(NSError * _Nullable * _Nullable)error;
+- ({{ "BOOL" if array.array_element.boolean else array.array_element.c_name }})valueAtIndex:(NSUInteger)index NS_SWIFT_NAME(value(at:));
+@end
+
+NS_ASSUME_NONNULL_END

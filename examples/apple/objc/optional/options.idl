@@ -21,6 +21,9 @@ record Settings {
     account_id: uint64;
     mode: Mode = Mode.Active;
     payload: optional<bytes> = null;
+    switches: array<bool> = [true, false];
+    maxima: array<uint64> = [18446744073709551615];
+    samples: optional<array<float32>> = null;
 }
 
 interface OptionsStore {
@@ -29,4 +32,7 @@ interface OptionsStore {
     ratio(value: optional<float32>): optional<float32>;
     text(value: optional<string>): optional<string>;
     missing(): optional<Options>;
+    exact(input: array<uint64>): array<uint64>;
+    samples(input: optional<array<float32>>): optional<array<float32>>;
+    settings(input: Settings): Settings;
 }

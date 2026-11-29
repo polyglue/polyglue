@@ -9,6 +9,12 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+{% for array in plan.arrays %}
+{{ profile.type(array) }}pg_to_objc_{{ array.c_name }}({{ array.c_name }} value);
+{{ profile.type(array) }}pg_to_objc_{{ array.c_name }}(pg_token owner);
+{{ array.c_name }} pg_from_objc_{{ array.c_name }}({{ profile.type(array) }}value, polyglue::ObjcValues& capture);
+{% endfor %}
+
 {% for record in plan.records %}
 {{ profile.type(record.type) }} pg_to_objc_{{ record.type.c_name }}({{ record.type.c_name }} value);
 {% if record.type.owned_name %}

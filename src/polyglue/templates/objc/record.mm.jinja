@@ -2,6 +2,7 @@
 {% from "objc/record-method.jinja" import factory, initializer %}
 #import "records-private.h"
 #include <polyglue/float-word.hpp>
+#include <array>
 
 {% macro materialize(record, c_type) %}
 {{ profile.type(record.type) }}pg_to_objc_{{ record.type.c_name }}({{ c_type }} value) {
@@ -11,7 +12,13 @@
 @implementation {{ profile.prefix }}{{ record.type.cpp_name }}
 {{ initializer(record, profile) }} {
 {% for field in record.fields %}
-{% if profile.is_object(field.type) and not field.type.optional_payload %}
+{% set payload = field.type.optional_payload or field.type %}
+{% if payload.array_element %}
+    if ({% if field.type.optional_payload %}field{{ loop.index }} != nil && {% endif %}object_getClass(field{{ loop.index }}) != [{{ profile.prefix }}{{ profile.array_name(payload) }} class]) {
+        [NSException raise:NSInvalidArgumentException format:@"The {{ field.cpp_name }} field requires a {{ profile.array_name(payload) }}"];
+    }
+
+{% elif profile.is_object(field.type) and not field.type.optional_payload %}
     if (field{{ loop.index }} == nil) {
         [NSException raise:NSInvalidArgumentException format:@"The {{ field.cpp_name }} field is required"];
     }
@@ -21,7 +28,7 @@
     self = [super init];
     if (self != nil) {
 {% for field in record.fields %}
-        _{{ field.cpp_name }} = {% if (field.type.optional_payload or field.type).value_kind == "PG_VALUE_BYTES" %}{% if field.type.optional_payload %}field{{ loop.index }} == nil ? nil : {% endif %}[[NSData alloc] initWithBytes:field{{ loop.index }}.bytes length:field{{ loop.index }}.length]{% elif (field.type.optional_payload or field.type).value_kind %}[field{{ loop.index }} copy]{% elif field.type.boolean %}field{{ loop.index }} != 0{% else %}field{{ loop.index }}{% endif %};
+        _{{ field.cpp_name }} = {% if (field.type.optional_payload or field.type).value_kind == "PG_VALUE_BYTES" %}{% if field.type.optional_payload %}field{{ loop.index }} == nil ? nil : {% endif %}[[NSData alloc] initWithBytes:field{{ loop.index }}.bytes length:field{{ loop.index }}.length]{% elif profile.copies_field(field.type) %}[field{{ loop.index }} copy]{% elif field.type.boolean %}field{{ loop.index }} != 0{% else %}field{{ loop.index }}{% endif %};
 {% endfor %}
     }
 

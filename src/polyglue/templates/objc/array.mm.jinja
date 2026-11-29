@@ -1,0 +1,125 @@
+#import "records-private.h"
+#import <polyglue/objc-provider-private.h>
+
+#include <polyglue/float-word.hpp>
+#include <polyglue/scalar-array.hpp>
+
+{% set name = profile.prefix ~ profile.array_name(array) %}
+{% set element = array.array_element %}
+using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
+
+@interface {{ name }} ()
+- (instancetype)initWithNativeView:(pg_array_view)view;
+- (pg_array_view)nativeView;
+@end
+
+@implementation {{ name }} {
+    Storage _storage;
+}
+
+- (instancetype)initWithValues:(const {{ element.c_name }} *)values count:(NSUInteger)count error:(NSError **)error {
+    try {
+        return [self initWithNativeView:{values, count}];
+    } catch (const polyglue::RuntimeError& failure) {
+        PGObjcCheck(failure.status(), error);
+    } catch (const std::bad_alloc&) {
+        PGObjcCheck(PG_RESOURCE_EXHAUSTED, error);
+    }
+
+    return nil;
+}
+
+- (instancetype)initWithNativeView:(pg_array_view)view {
+    self = [super init];
+
+    if (self == nil) {
+        throw polyglue::RuntimeError(PG_RESOURCE_EXHAUSTED);
+    }
+
+    _storage = polyglue::ScalarArray::copy<{{ element.cpp_name }}>(view);
+    return self;
+}
+
+- (pg_array_view)nativeView {
+    return polyglue::ScalarArray::view(_storage);
+}
+
+- (NSUInteger)count {
+    return _storage.size();
+}
+
+- ({{ "BOOL" if element.boolean else element.c_name }})valueAtIndex:(NSUInteger)index {
+    if (index >= _storage.size()) {
+        [NSException raise:NSRangeException format:@"Array index %lu is out of bounds", (unsigned long)index];
+    }
+
+    return _storage[index];
+}
+
++ (BOOL)accessInstanceVariablesDirectly {
+    return NO;
+}
+
+- (id)copyWithZone:(NSZone *)zone {
+    (void)zone;
+    return self;
+}
+
+- (BOOL)isEqual:(id)object {
+    if (object_getClass(object) != [{{ name }} class]) {
+        return NO;
+    }
+
+    {{ name }} *other = object;
+{% if element.float_width %}
+    if (_storage.size() != other->_storage.size()) {
+        return NO;
+    }
+
+    for (NSUInteger index = 0; index < _storage.size(); ++index) {
+        if (polyglue::comparable_float(_storage[index]) != polyglue::comparable_float(other->_storage[index])) {
+            return NO;
+        }
+    }
+
+    return YES;
+{% else %}
+    return _storage == other->_storage;
+{% endif %}
+}
+
+- (NSUInteger)hash {
+    NSUInteger value = 0;
+
+    for (NSUInteger index = 0; index < _storage.size(); ++index) {
+        value = value * 31 + static_cast<NSUInteger>({% if element.float_width %}polyglue::comparable_float(_storage[index]){% else %}_storage[index]{% endif %});
+    }
+
+    return value;
+}
+@end
+
+namespace {
+
+{{ name }} *materialize(pg_array_view view) {
+    try {
+        return [[{{ name }} alloc] initWithNativeView:view];
+    } catch (const polyglue::RuntimeError& failure) {
+        throw polyglue::RuntimeError(failure.status() == PG_INVALID_ARGUMENT ? PG_INVALID_DESCRIPTOR : failure.status());
+    }
+}
+
+}
+
+{{ name }} *pg_to_objc_{{ array.c_name }}({{ array.c_name }} value) {
+    return materialize(polyglue_private_view_{{ array.c_name }}(value));
+}
+
+{{ name }} *pg_to_objc_{{ array.c_name }}(pg_token owner) {
+    return polyglue::ObjcValues::readArray<{{ name }}, materialize>(owner, {{ array.value_kind }});
+}
+
+{{ array.c_name }} pg_from_objc_{{ array.c_name }}({{ name }} *value, polyglue::ObjcValues& capture) {
+    capture.requireExactObject(value, [{{ name }} class]);
+    return polyglue_private_array_{{ array.c_name }}(capture.keepArray(value, [value nativeView], sizeof({{ element.c_name }})));
+}

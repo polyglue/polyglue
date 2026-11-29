@@ -2,9 +2,11 @@
 
 #import <CoreFoundation/CoreFoundation.h>
 #import <Foundation/Foundation.h>
+#import <objc/runtime.h>
 
-#include <polyglue/runtime-error.hpp>
+#include <polyglue/array.h>
 #include <polyglue/value-capture.h>
+#include <polyglue/runtime-error.hpp>
 
 #include <cmath>
 #include <limits>
@@ -21,6 +23,12 @@ class ObjcValues {
 
     void requireObject(id value, Class type) const {
         if (![value isKindOfClass:type]) {
+            throw RuntimeError(invalid_);
+        }
+    }
+
+    void requireExactObject(id value, Class type) const {
+        if (object_getClass(value) != type) {
             throw RuntimeError(invalid_);
         }
     }
@@ -121,6 +129,12 @@ class ObjcValues {
         return keep([data copy]);
     }
 
+    pg_array_view keepArray(id value, pg_array_view view, size_t width) {
+        reserve(view.count * width);
+        keepObject(value);
+        return view;
+    }
+
     static NSString *text(pg_bytes_view view) {
         check(view, PG_VALUE_UTF8);
 
@@ -152,11 +166,16 @@ class ObjcValues {
     }
 
     static NSString *text(pg_token owner) {
-        return read<NSString, text>(owner, PG_VALUE_UTF8);
+        return read<NSString, pg_bytes_view, text, pg_value_read>(owner, PG_VALUE_UTF8);
     }
 
     static NSData *bytes(pg_token owner) {
-        return read<NSData, bytes>(owner, PG_VALUE_BYTES);
+        return read<NSData, pg_bytes_view, bytes, pg_value_read>(owner, PG_VALUE_BYTES);
+    }
+
+    template <typename Object, Object *(*Decode)(pg_array_view)>
+    static Object *readArray(pg_token owner, pg_scalar_kind kind) {
+        return read<Object, pg_array_view, Decode, pg_array_read>(owner, kind);
     }
 
    private:
@@ -187,14 +206,14 @@ class ObjcValues {
         }
     }
 
-    template <typename Object, Object *(*Decode)(pg_bytes_view)>
-    static Object *read(pg_token owner, pg_value_kind kind) {
+    template <typename Object, typename View, Object *(*Decode)(View), auto Read>
+    static Object *read(pg_token owner, uint32_t kind) {
         struct Result {
             Object *value = nil;
         };
 
         Result result;
-        const auto reader = [](void *cookie, pg_bytes_view view) noexcept -> pg_status {
+        const auto reader = [](void *cookie, View view) noexcept -> pg_status {
             try {
                 @try {
                     static_cast<Result *>(cookie)->value = Decode(view);
@@ -202,15 +221,15 @@ class ObjcValues {
                 } @catch (id) {
                     return PG_RESOURCE_EXHAUSTED;
                 }
-            } catch (const RuntimeError& error) {
+            } catch (const RuntimeError &error) {
                 return error.status();
-            } catch (const std::bad_alloc&) {
+            } catch (const std::bad_alloc &) {
                 return PG_RESOURCE_EXHAUSTED;
             } catch (...) {
                 return PG_INTERNAL_ERROR;
             }
         };
-        const auto status = pg_value_read(owner, kind, reader, &result);
+        const auto status = Read(owner, kind, reader, &result);
 
         if (status != PG_OK) {
             throw RuntimeError(status);
@@ -228,21 +247,29 @@ class ObjcValues {
     }
 
     pg_bytes_view keep(NSData *data) {
+        keepObject(data);
+        return {static_cast<const uint8_t *>(data.bytes), data.length};
+    }
+
+    void keepObject(id data) {
         if (data == nil) {
             throw RuntimeError(PG_RESOURCE_EXHAUSTED);
         }
 
         if (storage_ == nil) {
             storage_ = [[NSMutableArray alloc] init];
+
+            if (storage_ == nil) {
+                throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+            }
         }
 
         [storage_ addObject:data];
-        return {static_cast<const uint8_t *>(data.bytes), data.length};
     }
 
     const pg_status invalid_;
     uint64_t captured_ = 0;
-    NSMutableArray<NSData *> *storage_ = nil;
+    NSMutableArray *storage_ = nil;
 };
 
 }  // namespace polyglue
