@@ -1,29 +1,24 @@
 from collections.abc import Mapping
 
 from polyglue.constant_body import ConstantBody
-from polyglue.declaration_kind import DeclarationKind
 from polyglue.literal_expression import LiteralExpression
 from polyglue.literal_kind import LiteralKind
 from polyglue.record_body import RecordBody
 from polyglue.semantic_error import SemanticError
 from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
+from polyglue.source_type_key import SourceTypeKey, source_type_key
 from polyglue.source_unit import SourceUnit
 from polyglue.type_expression import TypeExpression
 from polyglue.value_reference import ValueReference
 
 
-# A preorder sequence with arities preserves tree structure without recursive
-# hashing or comparison. Builtins have one segment, nominal IDs have at least two.
-_TypeKey = tuple[tuple[tuple[str, ...], int], ...]
-
-
 def validate_reference_types(units: tuple[SourceUnit, ...], scopes: tuple[SourceScope, ...], references: Mapping[SourceSpan, ValueReference]) -> None:
-    constant_types: dict[tuple[str, ...], _TypeKey | None] = {}
+    constant_types: dict[tuple[str, ...], SourceTypeKey | None] = {}
     for unit, scope in zip(units, scopes, strict=True):
         for declaration in unit.declarations:
             if isinstance(declaration.body, ConstantBody):
-                constant_types[(*unit.header.name, declaration.name)] = _type_key(declaration.body.type, scope, frozenset())
+                constant_types[(*unit.header.name, declaration.name)] = source_type_key(declaration.body.type, scope, frozenset())
 
     for unit, scope in zip(units, scopes, strict=True):
         for declaration in unit.declarations:
@@ -37,34 +32,14 @@ def validate_reference_types(units: tuple[SourceUnit, ...], scopes: tuple[Source
                         _validate_expression(field.type, field.default, scope, parameters, references, constant_types)
 
 
-def _type_key(expression: TypeExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]]) -> _TypeKey | None:
-    pending = [expression]
-    result = []
-    while pending:
-        node = pending.pop()
-        if node.builtin:
-            identity = node.name
-        elif node.name in parameters:
-            # Open types are checked when concrete arguments are substituted.
-            return None
-        else:
-            identity = scope.resolve(node.name, node.span)
-            if scope.symbols[identity].kind == DeclarationKind.SPECIALIZATION:
-                # Explicit aliases need the canonical specialization expansion.
-                return None
-        result.append((identity, len(node.arguments)))
-        pending.extend(reversed(node.arguments))
-    return tuple(result)
-
-
-def _validate_expression(expected: TypeExpression, literal: LiteralExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]], references: Mapping[SourceSpan, ValueReference], constant_types: Mapping[tuple[str, ...], _TypeKey | None]) -> None:
+def _validate_expression(expected: TypeExpression, literal: LiteralExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]], references: Mapping[SourceSpan, ValueReference], constant_types: Mapping[tuple[str, ...], SourceTypeKey | None]) -> None:
     pending = [(expected, literal)]
     while pending:
         expected, literal = pending.pop()
         if literal.kind == LiteralKind.REFERENCE:
             reference = references[literal.span]
             actual = constant_types[reference.declaration] if reference.member is None else ((reference.declaration, 0),)
-            required = _type_key(expected, scope, parameters)
+            required = source_type_key(expected, scope, parameters)
             if actual is None or required is None:
                 continue
             if actual == required:

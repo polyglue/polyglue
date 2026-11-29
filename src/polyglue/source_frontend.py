@@ -5,6 +5,7 @@ from polyglue.dependency_graph import dependency_closure
 from polyglue.inheritance_validation import validate_interface_inheritance
 from polyglue.literal_validation import validate_declaration_literals
 from polyglue.member_validation import validate_declaration_members
+from polyglue.overload_validation import validate_source_overloads
 from polyglue.reference_type_validation import validate_reference_types
 from polyglue.scalar_evaluation import evaluate_scalar_values
 from polyglue.semantic_error import SemanticError
@@ -52,6 +53,7 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
         for declaration in unit.declarations:
             validate_declaration_types(declaration, scope)
             validate_declaration_members(declaration)
+            validate_source_overloads(declaration, scope)
             validate_declaration_literals(declaration)
 
     validate_interface_inheritance(units, scopes)
