@@ -1,17 +1,48 @@
 package {{ profile.package_declaration }}
 
-public data class {{ record.type.cpp_name }}(
+{% set binary_fields = record.fields | selectattr("type.value_kind", "equalto", "PG_VALUE_BYTES") | list %}
+public {% if not binary_fields %}data {% endif %}class {{ record.type.cpp_name }}(
 {% for field in record.fields %}
-    val `{{ field.cpp_name }}`: {{ profile.type(field.type) }},
+{{ "    " }}{% if field.type.value_kind != "PG_VALUE_BYTES" %}val {% endif %}`{{ field.cpp_name }}`: {{ profile.type(field.type) }},
 {% endfor %}
-)
+){% if binary_fields %} {
+{% for field in binary_fields %}
+    private val _pgBytes{{ loop.index }} = `{{ field.cpp_name }}`.copyOf()
+    public val `{{ field.cpp_name }}`: kotlin.ByteArray
+        get() = _pgBytes{{ loop.index }}.copyOf()
 
-internal fun _pgRead{{ record.type.cpp_name }}(words: kotlin.LongArray, offset: kotlin.Int): {{ record.type.cpp_name }} {
-    return {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
+{% endfor %}
+    override fun equals(other: kotlin.Any?): kotlin.Boolean {
+        if (other !is {{ record.type.cpp_name }}) return false
+{% for field in binary_fields %}
+        if (!_pgBytes{{ loop.index }}.contentEquals(other._pgBytes{{ loop.index }})) return false
+{% endfor %}
+{% for field in record.fields if field.type.value_kind != "PG_VALUE_BYTES" %}
+{% set compare = ".toBits()" if field.type.float_width else "" %}
+        if (`{{ field.cpp_name }}`{{ compare }} != other.`{{ field.cpp_name }}`{{ compare }}) return false
+{% endfor %}
+        return true
+    }
+
+    override fun hashCode(): kotlin.Int {
+        var result = 1
+{% for field in binary_fields %}
+        result = 31 * result + _pgBytes{{ loop.index }}.contentHashCode()
+{% endfor %}
+{% for field in record.fields if field.type.value_kind != "PG_VALUE_BYTES" %}
+        result = 31 * result + `{{ field.cpp_name }}`.hashCode()
+{% endfor %}
+        return result
+    }
+}
+{% endif %}
+
+internal fun _pgRead{{ record.type.cpp_name }}(words: kotlin.LongArray, offset: kotlin.Int{% if record.type.owned_name %}, references: kotlin.Array<kotlin.ByteArray?>?{% endif %}): {{ record.type.cpp_name }} {
+    return {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "references") }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 
-internal fun _pgWrite{{ record.type.cpp_name }}(value: {{ record.type.cpp_name }}, words: kotlin.LongArray, offset: kotlin.Int) {
+internal fun _pgWrite{{ record.type.cpp_name }}(value: {{ record.type.cpp_name }}, words: kotlin.LongArray, offset: kotlin.Int{% if record.type.owned_name %}, references: kotlin.Array<kotlin.ByteArray?>{% endif %}{% if profile.has_text(record.type) %}, failure: kotlin.Int{% endif %}) {
 {% for field, offset in profile.layout.fields(record.fields) %}
-    {{ profile.encode(field.type, "value.`" ~ field.cpp_name ~ "`", "words", "offset + " ~ offset) }}
+    {{ profile.encode(field.type, "value.`" ~ field.cpp_name ~ "`", "words", "offset + " ~ offset, "references", "failure") }}
 {% endfor %}
 }

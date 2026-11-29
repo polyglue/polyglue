@@ -1,5 +1,5 @@
 package polyglue.support
 
 internal fun interface PolyGlueCallback {
-    fun invoke(operation: Int, input: LongArray, output: LongArray): Int
+    fun invoke(operation: Int, input: LongArray, inputBytes: Array<ByteArray?>?, output: LongArray, outputBytes: Array<ByteArray?>?): Int
 }

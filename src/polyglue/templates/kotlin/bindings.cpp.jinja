@@ -1,44 +1,100 @@
 {% from "word-codecs.cpp.jinja" import check_words %}
 #include "polyglue-native.h"
 
+#include <memory>
+
 #include <polyglue/float-word.hpp>
 
 #include <polyglue/jni-provider.hpp>
 
 namespace pg_jni = polyglue::jni;
 
-{% macro read_value(type, words, offset) -%}
-{% if type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}){% elif type.float_width %}polyglue::decode_float<{{ type.c_name }}>(pg_jni::decode<std::uint64_t>({{ words }}[{{ offset }}])){% else %}pg_jni::decode<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
+{% macro read_value(type, words, offset, buffers="buffers") -%}
+{% if type.value_kind %}pg_jni::ByteArrays::view({{ buffers }}[{{ offset }}]){% elif type.record %}read_{{ type.c_name }}({{ words }}, {{ offset }}{% if type.owned_name %}, {{ buffers }}{% endif %}){% elif type.float_width %}polyglue::decode_float<{{ type.c_name }}>(pg_jni::decode<std::uint64_t>({{ words }}[{{ offset }}])){% else %}pg_jni::decode<{{ type.c_name }}>({{ words }}[{{ offset }}]){% endif %}
 {%- endmacro %}
-{% macro write_value(type, value, words, offset) -%}
+{% macro write_word(type, value, words, offset) -%}
 {% if type.record %}write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}){% elif type.float_width %}{{ words }}[{{ offset }}] = pg_jni::encode(polyglue::encode_float({{ value }})){% elif type.nominal %}{{ words }}[{{ offset }}] = pg_jni::encode(static_cast<std::uint32_t>({{ value }})){% else %}{{ words }}[{{ offset }}] = pg_jni::encode({{ value }}){% endif %}
 {%- endmacro %}
+{% macro write_record(record, layout) %}
+[[maybe_unused]] void write_{{ record.type.c_name }}([[maybe_unused]] const {{ layout }}& value, [[maybe_unused]] jlong* words, [[maybe_unused]] std::size_t offset) noexcept {
+{% for field, offset in profile.layout.fields(record.fields) if not field.type.value_kind %}
+    {{ write_word(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset) }};
+{% endfor %}
+}
+
+{% endmacro %}
+{% macro submit_type(operation) -%}
+polyglue_submit_{{ operation.function }}
+{%- endmacro %}
+{% macro preserved(status, code) %}
+const auto {{ status }} = {{ code }};
+
+if ({{ status }} != PG_OK) {
+    return {{ status }};
+}
+
+{% endmacro %}
+{% macro read_bytes(arrays, slots, invalid) %}
+{% for index, path, kind in slots %}
+{{ preserved("snapshot" ~ index, arrays ~ ".read(" ~ index ~ ", buffers[" ~ index ~ "], " ~ invalid ~ ")") }}
+{% endfor %}
+{% endmacro %}
 namespace {
 
 {% for record in plan.records %}
-[[maybe_unused]] {{ record.type.c_name }} read_{{ record.type.c_name }}(const jlong* words, std::size_t offset) noexcept {
+[[maybe_unused]] {{ record.type.c_name }} read_{{ record.type.c_name }}([[maybe_unused]] const jlong* words, std::size_t offset{% if record.type.owned_name %}, const std::vector<std::uint8_t>* buffers{% endif %}) noexcept {
     return {{ "{" }}{% for field, offset in profile.layout.fields(record.fields) %}{{ read_value(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %}};
 }
 
-[[maybe_unused]] void write_{{ record.type.c_name }}(const {{ record.type.c_name }}& value, jlong* words, std::size_t offset) noexcept {
-{% for field, offset in profile.layout.fields(record.fields) %}
-    {{ write_value(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset) }};
-{% endfor %}
-}
-
+{{ write_record(record, record.type.c_name) -}}
+{% if record.type.owned_name %}
+{{ write_record(record, record.type.owned_name) -}}
+{% endif %}
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
-pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
-    std::array<jlong, {{ profile.layout.field_width(operation.arguments) }}> input{};
-    std::array<jlong, {{ profile.layout.width(operation.result) }}> output{};
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set output_slots = profile.byte_slots(operation.result) %}
+{% set input_slots = profile.field_byte_slots(operation.arguments) %}
+{% set input_refs = input_width if input_slots else 0 %}
+{% set output_refs = output_width if output_slots else 0 %}
+pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if output_slots %}, {{ submit_type(operation) }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+    std::array<jlong, {{ input_width }}> input{};
+    std::array<jlong, {{ output_width }}> output{};
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-    {{ write_value(arg.type, "arg" ~ loop.index, "input.data()" if arg.type.record else "input", offset) }};
+{% if not arg.type.value_kind %}
+    {{ write_word(arg.type, "arg" ~ loop.index, "input.data()" if arg.type.record else "input", offset) }};
+{% endif %}
 {% endfor %}
 
     const auto provider = static_cast<pg_jni::Provider*>(cookie);
+{% if input_refs or output_refs %}
+    const auto send = [&]([[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{% set argument = "arg" ~ loop.index %}
+{% for index, path, kind in profile.byte_slots(arg.type) %}
+{{ preserved("sent" ~ (offset + index), "references.write(" ~ (offset + index) ~ ", " ~ argument ~ path ~ ")") | indent(8, first=true) -}}
+{% endfor %}
+{% endfor %}
+        return PG_OK;
+    };
+    const auto receive = [&]([[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
+{% if output_slots %}
+        std::array<std::vector<std::uint8_t>, {{ output_width }}> buffers{};
+{{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}
+{{ read_bytes("references", output_slots, "PG_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
+
+        return submit(result_cookie, {{ read_value(operation.result, "output.data()", 0, "buffers.data()") }});
+{% else %}
+        return PG_OK;
+{% endif %}
+    };
+    const auto status = provider->call({{ loop.index0 }}, input, output, {{ input_refs }}, {{ output_refs }}, send, receive);
+{% else %}
     const auto status = provider->call({{ loop.index0 }}, input, output);
-{% if operation.result.c_name != "void" %}
+{% endif %}
+{% if output_width and not output_slots %}
 
     if (status == PG_OK) {
 {{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}        *result = {{ read_value(operation.result, "output.data()" if operation.result.record else "output", 0) }};
@@ -48,26 +104,41 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
     return status;
 }
 
-pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArray arguments, jlongArray result) noexcept {
-    std::array<jlong, {{ profile.layout.field_width(operation.arguments) }}> input{};
-    std::array<jlong, {{ profile.layout.width(operation.result) }}> output{};
+pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArray arguments, jobjectArray argument_bytes, jlongArray result, jobjectArray result_bytes) noexcept {
+    std::array<jlong, {{ input_width }}> input{};
+    std::array<jlong, {{ output_width }}> output{};
 
-    if (!pg_jni::matches<{{ profile.layout.width(operation.result) }}>(env, result) || !pg_jni::read(env, arguments, input)) {
+    if (!pg_jni::matches<{{ output_width }}>(env, result) || !pg_jni::read(env, arguments, input) || !pg_jni::ByteArrays::matches(env, argument_bytes, {{ input_refs }}) || !pg_jni::ByteArrays::matches(env, result_bytes, {{ output_refs }})) {
         return PG_INVALID_ARGUMENT;
     }
-{% if operation.result.c_name != "void" %}
+{% if output_width %}
 
-    {{ operation.result.c_name }} native_result{};
+    {{ operation.result.owned_name or operation.result.c_name }} native_result{};
+{% endif %}
+{% if input_slots %}
+
+    std::array<std::vector<std::uint8_t>, {{ input_width }}> buffers{};
+    pg_jni::ByteArrays input_values(env, argument_bytes);
+{{ read_bytes("input_values", input_slots, "PG_INVALID_ARGUMENT") | trim | indent(4, first=true) }}
 {% endif %}
 
-{{ check_words("input", profile.layout.field_checks(operation.arguments), "PG_INVALID_ARGUMENT") }}    const auto status = {{ operation.function }}(owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input.data()" if arg.type.record else "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &native_result{% endif %});
+{{ check_words("input", profile.layout.field_checks(operation.arguments), "PG_INVALID_ARGUMENT") }}    const auto status = {{ operation.function }}(owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input.data()" if arg.type.record else "input", offset, "buffers.data()") }}{% endfor %}{% if output_width %}, &native_result{% endif %});
 
     if (status != PG_OK) {
         return status;
     }
-{% if operation.result.c_name != "void" %}
+{% if output_slots %}
 
-    {{ write_value(operation.result, "native_result", "output.data()" if operation.result.record else "output", 0) }};
+{% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+    const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&native_result, {{ release }});
+    pg_jni::ByteArrays output_values(env, result_bytes);
+{% for index, path, kind in output_slots %}
+{{ preserved("materialized" ~ index, "output_values.write(" ~ index ~ ", " ~ kind ~ ", native_result" ~ path ~ ")") | indent(4, first=true) -}}
+{% endfor %}
+{% endif %}
+{% if output_width and not operation.result.value_kind %}
+
+    {{ write_word(operation.result, "native_result", "output.data()" if operation.result.record else "output", 0) }};
 {% endif %}
 
     return pg_jni::write(env, result, output) ? PG_OK : PG_INVALID_ARGUMENT;
@@ -140,7 +211,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
     return pg_jni::status_word(pg_jni::publish_owner(env, output, retained));
 }
 
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeInvoke(JNIEnv* env, jobject, jlongArray owner, jint operation, jlongArray arguments, jlongArray result) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeInvoke(JNIEnv* env, jobject, jlongArray owner, jint operation, jlongArray arguments, jobjectArray argument_bytes, jlongArray result, jobjectArray result_bytes) {
     pg_token token{};
 
     if (!pg_jni::read_token(env, owner, token)) {
@@ -150,7 +221,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
     switch (operation) {
 {% for operation in interface.operations %}
         case {{ loop.index0 }}:
-            return pg_jni::status_word(consume_{{ operation.function }}(env, token, arguments, result));
+            return pg_jni::status_word(consume_{{ operation.function }}(env, token, arguments, argument_bytes, result, result_bytes));
 {% endfor %}
         default:
             return PG_INVALID_ARGUMENT;

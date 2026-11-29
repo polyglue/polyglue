@@ -8,16 +8,23 @@ target_include_directories(nominal-fixture PRIVATE "${POLYGLUE_NOMINAL_CPP_BUNDL
 target_link_libraries(nominal-fixture PRIVATE PolyGlue::cpp)
 target_compile_options(nominal-fixture PRIVATE -Wall -Wextra -Werror)
 
+add_library(values-fixture OBJECT ../native-values/values-interop.cpp)
+target_include_directories(values-fixture PRIVATE "${POLYGLUE_VALUES_CPP_BUNDLE}")
+target_link_libraries(values-fixture PRIVATE PolyGlue::cpp)
+target_compile_options(values-fixture PRIVATE -Wall -Wextra -Werror)
+
 add_library(android-fixture SHARED
     "${POLYGLUE_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     "${POLYGLUE_NOMINAL_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
+    "${POLYGLUE_VALUES_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     ../native/calculator-interop.cpp
     calculator-fixture.cpp
     nominal-fixture.cpp
+    values-fixture.cpp
 )
 target_include_directories(android-fixture PRIVATE
     "${POLYGLUE_CPP_BUNDLE}"
     ../native
 )
-target_link_libraries(android-fixture PRIVATE PolyGlue::cpp PolyGlue::jni nominal-fixture)
+target_link_libraries(android-fixture PRIVATE PolyGlue::cpp PolyGlue::jni nominal-fixture values-fixture)
 target_compile_options(android-fixture PRIVATE -Wall -Wextra -Werror)

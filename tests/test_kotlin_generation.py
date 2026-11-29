@@ -128,3 +128,27 @@ def test_kotlin_regeneration_updates_the_owned_file_set_without_losing_edits(tmp
     compiler.generate("kotlin", root, overwrite_owned=True)
     assert not old.exists()
     assert (kotlin / "Second.kt").is_file()
+
+
+def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: data_store}\nsources: [messages.idl]\n", encoding="utf-8")
+    source = "module data_store; record Binary { payload: bytes; } record Message { body: Binary; label: string; } interface Store { echo(input: Message, label: string): Message; cloneBytes(input: bytes): bytes; }"
+    (tmp_path / "messages.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    kotlin = tmp_path / "kotlin"
+    native = tmp_path / "native"
+    compiler.generate("kotlin", kotlin)
+    compiler.generate("c", native)
+
+    assert (kotlin / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    package = kotlin / "kotlin/polyglue/generated/data_store"
+    model = (package / "Binary.kt").read_text(encoding="utf-8")
+    binding = (package / "StoreBinding.kt").read_text(encoding="utf-8")
+    shim = (kotlin / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    assert "val `payload`: kotlin.ByteArray" in model
+    assert "private val _pgBytes1 = `payload`.copyOf()" in model
+    assert "get() = _pgBytes1.copyOf()" in model
+    assert "polyglue.support.encodeText(`label`, 1)" in binding
+    assert "output_values.write(0, PG_VALUE_BYTES, native_result.body.payload)" in shim
+    assert "output_values.write(1, PG_VALUE_UTF8, native_result.label)" in shim

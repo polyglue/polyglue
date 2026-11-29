@@ -1,0 +1,50 @@
+package polyglue.support
+
+import java.nio.charset.CharacterCodingException
+
+private const val MaxValueBytes = 64 * 1024 * 1024
+
+internal fun encodeText(value: String, invalid: Int): ByteArray {
+    checkTextSize(value, invalid)
+
+    try {
+        return value.encodeToByteArray(throwOnInvalidSequence = true)
+    } catch (_: CharacterCodingException) {
+        throw PolyGlueRuntimeError(invalid)
+    }
+}
+
+private fun checkTextSize(value: String, invalid: Int) {
+    var offset = 0
+    var byteCount = 0
+
+    while (offset < value.length) {
+        val unit = value[offset++]
+        byteCount += when {
+            unit.code < 0x80 -> 1
+            unit.code < 0x800 -> 2
+            unit.isHighSurrogate() && offset < value.length && value[offset].isLowSurrogate() -> {
+                offset++
+                4
+            }
+            unit.isSurrogate() -> throw PolyGlueRuntimeError(invalid)
+            else -> 3
+        }
+
+        if (byteCount > MaxValueBytes) {
+            throw PolyGlueRuntimeError(10)
+        }
+    }
+}
+
+internal fun decodeText(value: ByteArray?): String {
+    try {
+        return decodeBytes(value).decodeToString(throwOnInvalidSequence = true)
+    } catch (_: CharacterCodingException) {
+        throw PolyGlueRuntimeError(2)
+    }
+}
+
+internal fun decodeBytes(value: ByteArray?): ByteArray {
+    return value ?: throw PolyGlueRuntimeError(2)
+}

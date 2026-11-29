@@ -106,10 +106,10 @@ The JavaScript and TypeScript bindings for WebAssembly use `Mode.Current` and `A
 
 | Feature | IDL method | C++ call | Kotlin call | Swift call |
 | --- | --- | --- | --- | --- |
-| UTF-8 text | `text(input: string): string;` | ✅ `api->text("Ada")` | 🧭 `api.text("Ada")` | ✅ `try api.text(input: "Ada")` |
-| Copied bytes | `binary(input: bytes): bytes;` | ✅ `api->binary({1, 2})` | 🧭 `api.binary(byteArrayOf(1, 2))` | ✅ `try api.binary(input: Data([1, 2]))` |
+| UTF-8 text | `text(input: string): string;` | ✅ `api->text("Ada")` | ✅ `api.text("Ada")` | ✅ `try api.text(input: "Ada")` |
+| Copied bytes | `binary(input: bytes): bytes;` | ✅ `api->binary({1, 2})` | ✅ `api.binary(byteArrayOf(1, 2))` | ✅ `try api.binary(input: Data([1, 2]))` |
 
-The C, C++ and Swift bindings accept these values in synchronous arguments, results and nested records. [C and C++ bindings](native-generation.md#text-and-bytes) · [Swift bindings](swift-generation.md#text-and-bytes)
+The C, C++, Kotlin and Swift bindings accept these values in synchronous arguments, results and nested records. [C and C++ bindings](native-generation.md#text-and-bytes) · [Kotlin bindings](kotlin-generation.md#text-and-bytes) · [Swift bindings](swift-generation.md#text-and-bytes)
 
 ## 📦 Values with planned bindings
 

@@ -38,6 +38,19 @@ class KotlinProfile:
                 self.validate_parameters(operation.arguments, span)
 
         self.layout = WordLayout(plan, span, "KOTLIN")
+        self.record_byte_slots = {}
+
+        for record in plan.records:
+            self.record_byte_slots[record.type.c_name] = self.field_byte_slots(record.fields)
+
+    def byte_slots(self, native_type: NativeType) -> tuple[tuple[int, str, str], ...]:
+        if native_type.value_kind:
+            return ((0, "", native_type.value_kind),)
+
+        return self.record_byte_slots.get(native_type.c_name, ())
+
+    def field_byte_slots(self, fields: tuple[NativeField, ...]) -> tuple[tuple[int, str, str], ...]:
+        return tuple((offset + index, f".{field.c_name}{path}", kind) for field, offset in self.layout.fields(fields) for index, path, kind in self.byte_slots(field.type))
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         directory = "kotlin/" + self.package.replace(".", "/")
@@ -79,12 +92,15 @@ class KotlinProfile:
         if native_type.boolean:
             return "kotlin.Boolean"
 
+        if native_type.value_kind:
+            return "kotlin.String" if native_type.value_kind == "PG_VALUE_UTF8" else "kotlin.ByteArray"
+
         if native_type.record or native_type.nominal:
             return native_type.cpp_name
 
         return _SCALAR_TYPES[native_type.c_name]
 
-    def decode(self, native_type: NativeType, words: str, offset: str | int) -> str:
+    def decode(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
         if native_type.boolean:
             return f"polyglue.support.decodeBoolean({words}[{offset}])"
 
@@ -92,8 +108,13 @@ class KotlinProfile:
             word = f"{words}[{offset}]"
             return f"kotlin.Float.fromBits({word}.toInt())" if native_type.float_width == 32 else f"kotlin.Double.fromBits({word})"
 
+        if native_type.value_kind:
+            decoder = "decodeText" if native_type.value_kind == "PG_VALUE_UTF8" else "decodeBytes"
+            return f"polyglue.support.{decoder}({references}?.get({offset}))"
+
         if native_type.record:
-            return f"_pgRead{native_type.cpp_name}({words}, {offset})"
+            payload = f", {references}" if native_type.owned_name else ""
+            return f"_pgRead{native_type.cpp_name}({words}, {offset}{payload})"
 
         if native_type.nominal:
             conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
@@ -102,8 +123,10 @@ class KotlinProfile:
 
         return f"{words}[{offset}].to{self.type(native_type).removeprefix('kotlin.')}()"
 
-    @staticmethod
-    def encode(native_type: NativeType, value: str, words: str, offset: str | int) -> str:
+    def has_text(self, native_type: NativeType) -> bool:
+        return any(kind == "PG_VALUE_UTF8" for _, _, kind in self.byte_slots(native_type))
+
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str) -> str:
         if native_type.boolean:
             return f"{words}[{offset}] = if ({value}) 1L else 0L"
 
@@ -111,8 +134,17 @@ class KotlinProfile:
             bits = f"{value}.toRawBits()"
             return f"{words}[{offset}] = {bits}.toUInt().toLong()" if native_type.float_width == 32 else f"{words}[{offset}] = {bits}"
 
+        if native_type.value_kind:
+            encoded = f"polyglue.support.encodeText({value}, {failure})" if native_type.value_kind == "PG_VALUE_UTF8" else value
+            return f"{references}[{offset}] = {encoded}"
+
         if native_type.record:
-            return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset})"
+            payload = f", {references}" if native_type.owned_name else ""
+
+            if self.has_text(native_type):
+                payload += f", {failure}"
+
+            return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
 
         if native_type.nominal:
             return f"{words}[{offset}] = {value}.rawValue.toUInt().toLong()"

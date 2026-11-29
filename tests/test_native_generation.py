@@ -215,7 +215,7 @@ def test_value_generation_requires_a_supported_target(tmp_path, declarations):
     compiler = Compiler.from_file(project(tmp_path, f"module demo; {declarations}"))
     compiler.generate("cpp", tmp_path / "generated")
 
-    for target in ("dart", "kotlin", "objc", "wasm"):
+    for target in ("dart", "objc", "wasm"):
         with pytest.raises(SemanticError, match="String and bytes generation"):
             compiler.validate(target)
 

@@ -4,6 +4,7 @@
 #include <atomic>
 #include <bit>
 #include <new>
+#include <polyglue/jni-byte-arrays.hpp>
 #include <polyglue/jni-thread.hpp>
 #include <polyglue/jni-values.hpp>
 
@@ -24,7 +25,7 @@ class Provider {
             return PG_INVALID_ARGUMENT;
         }
 
-        const auto invoke = env->GetMethodID(type, "invoke", "(I[J[J)I");
+        const auto invoke = env->GetMethodID(type, "invoke", "(I[J[[B[J[[B)I");
         env->DeleteLocalRef(type);
 
         if (invoke == nullptr) {
@@ -85,6 +86,12 @@ class Provider {
 
     template <std::size_t Input, std::size_t Output>
     pg_status call(jint operation, const std::array<jlong, Input>& input, std::array<jlong, Output>& output) const noexcept {
+        const auto no_bytes = [](ByteArrays&) noexcept -> pg_status { return PG_OK; };
+        return call(operation, input, output, 0, 0, no_bytes, no_bytes);
+    }
+
+    template <std::size_t Input, std::size_t Output, typename SendBytes, typename ReceiveBytes>
+    pg_status call(jint operation, const std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive) const noexcept {
         const Thread thread(vm_);
         auto* env = thread.environment();
 
@@ -92,12 +99,12 @@ class Provider {
             return PG_PROVIDER_FAILED;
         }
 
-        if (env->PushLocalFrame(2) != JNI_OK) {
+        if (env->PushLocalFrame(6) != JNI_OK) {
             env->ExceptionClear();
             return PG_RESOURCE_EXHAUSTED;
         }
 
-        const auto status = invoke(env, operation, input, output);
+        const auto status = invoke(env, operation, input, output, input_width, output_width, send, receive);
         env->PopLocalFrame(nullptr);
         return status;
     }
@@ -118,8 +125,8 @@ class Provider {
         delete provider;
     }
 
-    template <std::size_t Input, std::size_t Output>
-    pg_status invoke(JNIEnv* env, jint operation, const std::array<jlong, Input>& input, std::array<jlong, Output>& output) const noexcept {
+    template <std::size_t Input, std::size_t Output, typename SendBytes, typename ReceiveBytes>
+    pg_status invoke(JNIEnv* env, jint operation, const std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive) const noexcept {
         const auto arguments = env->NewLongArray(static_cast<jsize>(Input));
 
         if (arguments == nullptr || !write(env, arguments, input)) {
@@ -134,7 +141,28 @@ class Provider {
             return PG_RESOURCE_EXHAUSTED;
         }
 
-        const auto status = std::bit_cast<pg_status>(env->CallIntMethod(callback_, invoke_, operation, arguments, result));
+        const auto input_bytes = ByteArrays::create(env, input_width);
+
+        if (input_width != 0 && input_bytes == nullptr) {
+            env->ExceptionClear();
+            return PG_RESOURCE_EXHAUSTED;
+        }
+
+        const auto output_bytes = ByteArrays::create(env, output_width);
+
+        if (output_width != 0 && output_bytes == nullptr) {
+            env->ExceptionClear();
+            return PG_RESOURCE_EXHAUSTED;
+        }
+
+        ByteArrays input_arrays(env, input_bytes);
+        const auto sent = send(input_arrays);
+
+        if (sent != PG_OK) {
+            return sent;
+        }
+
+        const auto status = std::bit_cast<pg_status>(env->CallIntMethod(callback_, invoke_, operation, arguments, input_bytes, result, output_bytes));
 
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
@@ -150,7 +178,8 @@ class Provider {
             return PG_PROVIDER_FAILED;
         }
 
-        return PG_OK;
+        ByteArrays output_arrays(env, output_bytes);
+        return receive(output_arrays);
     }
 
     JavaVM* vm_;

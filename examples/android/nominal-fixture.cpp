@@ -5,7 +5,7 @@
 
 namespace pg_jni = polyglue::jni;
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_modes_1bindings_ConfigurationBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jlongArray);
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_modes_1bindings_ConfigurationBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_CalculatorInstrumentation_bindCppConfiguration(JNIEnv* env, jobject, jlongArray input, jlongArray output) {
     pg_token context{};
@@ -47,7 +47,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_CalculatorInstrumentatio
         return PG_INTERNAL_ERROR;
     }
 
-    if (Java_polyglue_example_modes_1bindings_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, output) != PG_INVALID_ARGUMENT) {
+    if (Java_polyglue_example_modes_1bindings_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, nullptr, output, nullptr) != PG_INVALID_ARGUMENT) {
         return PG_INTERNAL_ERROR;
     }
 
@@ -56,5 +56,5 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_CalculatorInstrumentatio
         return PG_INTERNAL_ERROR;
     }
 
-    return Java_polyglue_example_modes_1bindings_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, output) == PG_INVALID_ARGUMENT ? PG_OK : PG_INTERNAL_ERROR;
+    return Java_polyglue_example_modes_1bindings_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, nullptr, output, nullptr) == PG_INVALID_ARGUMENT ? PG_OK : PG_INTERNAL_ERROR;
 }

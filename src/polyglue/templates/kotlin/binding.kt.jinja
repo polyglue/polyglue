@@ -7,16 +7,21 @@ import polyglue.support.PolyGlueRuntimeError
 
 public object {{ interface.cpp_name }}Binding {
     public fun bind(provider: {{ interface.cpp_name }}, context: PolyGlueContext): PolyGlueProvider {
-        val callback = PolyGlueCallback { operation, input, output ->
+        {% set input_bytes = interface.operations | map(attribute="arguments") | map("selectattr", "type.owned_name") | map("list") | select | list %}
+{% set output_bytes = interface.operations | selectattr("result.owned_name") | list %}
+        val callback = PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes else "_" }}, output, {{ "outputBytes" if output_bytes else "_" }} ->
             try {
                 when (operation) {
 {% for operation in interface.operations %}
                     {{ loop.index0 }} -> {
 {% if operation.result.c_name != "void" %}
-                        val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
-                        {{ profile.encode(operation.result, "value", "output", 0) }}
+                        val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
+{% if operation.result.owned_name %}
+                        val resultBytes = outputBytes ?: return@PolyGlueCallback 2
+{% endif %}
+                        {{ profile.encode(operation.result, "value", "output", 0, "resultBytes", "2") }}
 {% else %}
-                        provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
+                        provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes") }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
                         0
                     }
@@ -38,12 +43,14 @@ public object {{ interface.cpp_name }}Binding {
                 override fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
                     val _pgInput = kotlin.LongArray({{ profile.layout.field_width(operation.arguments) }})
                     val _pgResult = kotlin.LongArray({{ profile.layout.width(operation.result) }})
+                    val _pgInputBytes = {% if operation.arguments | selectattr("type.owned_name") | list %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
+                    val _pgResultBytes = {% if operation.result.owned_name %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-                    {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "_pgInput", offset) }}
+                    {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "_pgInput", offset, "_pgInputBytes", "1") }}
 {% endfor %}
-                    PolyGlueRuntimeError.check(nativeInvoke(retained.borrow(), {{ loop.index0 }}, _pgInput, _pgResult))
+                    PolyGlueRuntimeError.check(nativeInvoke(retained.borrow(), {{ loop.index0 }}, _pgInput, _pgInputBytes, _pgResult, _pgResultBytes))
 {% if operation.result.c_name != "void" %}
-                    return {{ profile.decode(operation.result, "_pgResult", 0) }}
+                    return {{ profile.decode(operation.result, "_pgResult", 0, "_pgResultBytes") }}
 {% endif %}
                 }
 {% endfor %}
@@ -54,5 +61,5 @@ public object {{ interface.cpp_name }}Binding {
 
     private external fun nativeBind(context: kotlin.LongArray, provider: PolyGlueCallback, owner: kotlin.LongArray): kotlin.Int
     private external fun nativeConnect(owner: kotlin.LongArray, retained: kotlin.LongArray): kotlin.Int
-    private external fun nativeInvoke(owner: kotlin.LongArray, operation: kotlin.Int, input: kotlin.LongArray, output: kotlin.LongArray): kotlin.Int
+    private external fun nativeInvoke(owner: kotlin.LongArray, operation: kotlin.Int, input: kotlin.LongArray, inputBytes: kotlin.Array<kotlin.ByteArray?>?, output: kotlin.LongArray, outputBytes: kotlin.Array<kotlin.ByteArray?>?): kotlin.Int
 }
