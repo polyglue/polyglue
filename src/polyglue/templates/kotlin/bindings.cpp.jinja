@@ -4,7 +4,6 @@
 
 #include <array>
 #include <memory>
-#include <vector>
 
 #include <polyglue/float-word.hpp>
 #include <polyglue/jni-provider.hpp>
@@ -47,7 +46,7 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
     };
     const auto receive = [&]([[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
 {% if output_width %}
-        [[maybe_unused]] std::array<std::vector<std::uint8_t>, {{ output_width if output_slots else 0 }}> buffers{};
+        [[maybe_unused]] std::array<pg_jni::ByteArrays::Snapshot, {{ output_width if output_slots else 0 }}> buffers{};
 {% if operation.result.owned_name %}
         {{ operation.result.c_name }} value{};
 {{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "PG_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}

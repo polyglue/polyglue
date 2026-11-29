@@ -1,6 +1,6 @@
 from jinja2 import Environment
 
-from polyglue.native_defaults import kotlin_default
+from polyglue.native_defaults import KOTLIN_ARRAY_ELEMENTS, kotlin_default
 from polyglue.native_field import NativeField
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
@@ -19,6 +19,7 @@ class KotlinProfile:
         self.package = package if package is not None else f"polyglue.generated.{plan.namespace.replace('::', '.')}"
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
+        self.unsigned_arrays = any(array.identity[1].startswith("uint") for array in plan.arrays)
         names = _RESERVED_TYPES.copy()
 
         for definition in plan.enums:
@@ -61,6 +62,10 @@ class KotlinProfile:
             template = environment.get_template("kotlin/optionals.kt.jinja")
             files[f"{directory}/_pg-optionals.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
 
+        if plan.arrays:
+            template = environment.get_template("kotlin/arrays.kt.jinja")
+            files[f"{directory}/_pg-arrays.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+
         if plan.results:
             template = environment.get_template("kotlin/results.kt.jinja")
             files[f"{directory}/_pg-results.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
@@ -100,6 +105,9 @@ class KotlinProfile:
         if native_type.boolean:
             return "kotlin.Boolean"
 
+        if native_type.array_element is not None:
+            return f"kotlin.{KOTLIN_ARRAY_ELEMENTS[native_type.identity[1]]}Array"
+
         if native_type.value_kind:
             return "kotlin.String" if native_type.value_kind == "PG_VALUE_UTF8" else "kotlin.ByteArray"
 
@@ -122,6 +130,9 @@ class KotlinProfile:
         if native_type.float_width:
             word = f"{words}[{offset}]"
             return f"kotlin.Float.fromBits({word}.toInt())" if native_type.float_width == 32 else f"kotlin.Double.fromBits({word})"
+
+        if native_type.array_element is not None:
+            return f"_pgRead_{native_type.c_name}({references}?.get({offset}))"
 
         if native_type.value_kind:
             decoder = "decodeText" if native_type.value_kind == "PG_VALUE_UTF8" else "decodeBytes"
@@ -160,6 +171,9 @@ class KotlinProfile:
             bits = f"{value}.toRawBits()"
             return f"{words}[{offset}] = {bits}.toUInt().toLong()" if native_type.float_width == 32 else f"{words}[{offset}] = {bits}"
 
+        if native_type.array_element is not None:
+            return f"{references}[{offset}] = _pgWrite_{native_type.c_name}({value})"
+
         if native_type.value_kind:
             encoded = f"polyglue.support.encodeText({value}, {failure})" if native_type.value_kind == "PG_VALUE_UTF8" else value
             return f"{references}[{offset}] = {encoded}"
@@ -176,3 +190,7 @@ class KotlinProfile:
             return f"{words}[{offset}] = {value}.rawValue.toUInt().toLong()"
 
         return f"{words}[{offset}] = {value}.toLong()"
+
+    @staticmethod
+    def array_element(array: NativeType) -> str:
+        return KOTLIN_ARRAY_ELEMENTS[array.identity[1]]

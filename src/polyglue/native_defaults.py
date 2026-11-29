@@ -7,6 +7,7 @@ from polyglue.native_field import NativeField
 from polyglue.swift_profile import swift_identifier, swift_type
 
 WASM_ARRAY_TYPES = {"bool": "Uint8Array", "float32": "Float32Array", "float64": "Float64Array", "int64": "BigInt64Array", "uint64": "BigUint64Array"} | {f"{name}{width}": f"{prefix}{width}Array" for name, prefix in (("int", "Int"), ("uint", "Uint")) for width in (8, 16, 32)}
+KOTLIN_ARRAY_ELEMENTS = {"bool": "Boolean", "float32": "Float", "float64": "Double"} | {f"{prefix}int{width}": unsigned + name for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))}
 
 
 def cpp_default(field: NativeField) -> str:
@@ -86,6 +87,13 @@ def kotlin_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
 
     if payload is None:
         return "null"
+
+    if isinstance(field.default, CollectionValue):
+        element = native_type.array_element
+        assert element is not None
+        name = KOTLIN_ARRAY_ELEMENTS[element.identity[0]]
+        values = ", ".join(kotlin_default(replace(field, type=element, default=value), members) for value in payload)
+        return f"kotlin.{name[0].lower() + name[1:]}ArrayOf({values})"
 
     if isinstance(payload, bytes):
         utf16 = payload.decode("utf-8").encode("utf-16-be")

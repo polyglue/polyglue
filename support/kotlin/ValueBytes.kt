@@ -1,5 +1,7 @@
 package polyglue.support
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.charset.CharacterCodingException
 
 private const val MaxValueBytes = 64 * 1024 * 1024
@@ -47,4 +49,26 @@ internal fun decodeText(value: ByteArray?): String {
 
 internal fun decodeBytes(value: ByteArray?): ByteArray {
     return value ?: throw PolyGlueRuntimeError(2)
+}
+
+internal fun allocateScalarArray(count: Int, width: Int): ByteBuffer {
+    if (count > MaxValueBytes / width) {
+        throw PolyGlueRuntimeError(10)
+    }
+
+    return ByteBuffer.allocate(count * width).order(ByteOrder.nativeOrder())
+}
+
+internal fun decodeScalarArray(bytes: ByteArray?, width: Int): ByteBuffer {
+    val value = decodeBytes(bytes)
+
+    if (value.size % width != 0) {
+        throw PolyGlueRuntimeError(2)
+    }
+
+    if (value.size > MaxValueBytes) {
+        throw PolyGlueRuntimeError(10)
+    }
+
+    return ByteBuffer.wrap(value).order(ByteOrder.nativeOrder())
 }

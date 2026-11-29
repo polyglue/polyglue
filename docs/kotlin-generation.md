@@ -1,6 +1,6 @@
 # Generate Kotlin bindings for Android
 
-The Kotlin backend emits immutable record models, typed interfaces and a JNI adapter for synchronous boolean, integer, floating-point, enum, flags, text, bytes and record contracts. It shares the C ABI and native ownership runtime used by [C and C++](native-generation.md).
+The Kotlin backend emits immutable record models, typed interfaces and a JNI adapter for boolean, integer, floating-point, enum, flags, text, bytes, scalar array and record contracts. It shares the C ABI and native ownership runtime used by [C and C++](native-generation.md).
 
 Set `targets.kotlin.package` in `module.yaml` to choose the public package. When omitted, the generator uses `polyglue.generated` followed by the normalized IDL module name. The public package controls Kotlin imports, the generated directory and the JNI names. The IDL module and native contract keep their identities. The shared [enum and flags manifest](../examples/nominal/module.yaml) uses the explicit package `polyglue.example.modes_bindings`.
 
@@ -24,7 +24,9 @@ uv run --locked polyglue generate --target kotlin --config examples/native-resul
 uv run --locked polyglue generate --target cpp --config examples/native-result/module.yaml --output "$work/result-cpp"
 uv run --locked polyglue generate --target kotlin --config examples/native-optional/record-defaults.yaml --output "$work/optional-kotlin"
 uv run --locked polyglue generate --target cpp --config examples/native-optional/record-defaults.yaml --output "$work/optional-cpp"
-examples/android/gradlew --project-dir examples/android -PpolyglueKotlinBundle="$work/kotlin" -PpolyglueCppBundle="$work/cpp" -PpolyglueNominalKotlinBundle="$work/nominal-kotlin" -PpolyglueNominalCppBundle="$work/nominal-cpp" -PpolyglueValuesKotlinBundle="$work/values-kotlin" -PpolyglueValuesCppBundle="$work/values-cpp" -PpolyglueAudioKotlinBundle="$work/audio-kotlin" -PpolyglueAudioCppBundle="$work/audio-cpp" -PpolyglueAsyncKotlinBundle="$work/async-kotlin" -PpolyglueAsyncCppBundle="$work/async-cpp" -PpolyglueResultKotlinBundle="$work/result-kotlin" -PpolyglueResultCppBundle="$work/result-cpp" -PpolyglueOptionalKotlinBundle="$work/optional-kotlin" -PpolyglueOptionalCppBundle="$work/optional-cpp" -PpolyglueAbi=arm64-v8a assembleDebug assembleDebugAndroidTest
+uv run --locked polyglue generate --target kotlin --config examples/native-arrays/module.yaml --output "$work/array-kotlin"
+uv run --locked polyglue generate --target cpp --config examples/native-arrays/module.yaml --output "$work/array-cpp"
+examples/android/gradlew --project-dir examples/android -PpolyglueKotlinBundle="$work/kotlin" -PpolyglueCppBundle="$work/cpp" -PpolyglueNominalKotlinBundle="$work/nominal-kotlin" -PpolyglueNominalCppBundle="$work/nominal-cpp" -PpolyglueValuesKotlinBundle="$work/values-kotlin" -PpolyglueValuesCppBundle="$work/values-cpp" -PpolyglueAudioKotlinBundle="$work/audio-kotlin" -PpolyglueAudioCppBundle="$work/audio-cpp" -PpolyglueAsyncKotlinBundle="$work/async-kotlin" -PpolyglueAsyncCppBundle="$work/async-cpp" -PpolyglueResultKotlinBundle="$work/result-kotlin" -PpolyglueResultCppBundle="$work/result-cpp" -PpolyglueOptionalKotlinBundle="$work/optional-kotlin" -PpolyglueOptionalCppBundle="$work/optional-cpp" -PpolyglueArrayKotlinBundle="$work/array-kotlin" -PpolyglueArrayCppBundle="$work/array-cpp" -PpolyglueAbi=arm64-v8a assembleDebug assembleDebugAndroidTest
 adb -s "$ANDROID_SERIAL" shell setprop debug.checkjni 1
 adb -s "$ANDROID_SERIAL" install -r examples/android/build/outputs/apk/debug/polyglue-calculator-debug.apk
 adb -s "$ANDROID_SERIAL" install -r examples/android/build/outputs/apk/androidTest/debug/polyglue-calculator-debug-androidTest.apk
@@ -100,3 +102,16 @@ val empty = preferences.lookup("")
 ```
 
 The test calls the same interface from Kotlin and C++ and checks optional arguments, record fields and business result branches. [Preferences IDL](../examples/native-optional/preferences.idl) · [Android fixture](../examples/android/src/androidTest/kotlin/polyglue/example/OptionalChecks.kt)
+
+## Scalar arrays
+
+Use the Kotlin primitive array that matches the IDL element type. For example, `array<bool>` uses `BooleanArray`, `array<float32>` uses `FloatArray`, and `array<uint64>` uses `ULongArray`. Opt in when using the unsigned array types. [Kotlin unsigned arrays](https://kotlinlang.org/docs/unsigned-integer-types.html#unsigned-arrays-and-ranges)
+
+```kotlin
+@OptIn(ExperimentalUnsignedTypes::class)
+fun roundTrip(store: Store): ULongArray {
+    return store.wide(ulongArrayOf(ULong.MAX_VALUE, 9_007_199_254_740_993uL))
+}
+```
+
+Calls copy the array values in both directions. A record copies its inputs and returns a fresh array on field access. An omitted field uses its declared default. An empty array and `null` remain distinct. Arrays work in synchronous calls, suspend calls and business result branches. [Shared IDL](../examples/native-arrays/arrays.idl) · [Android fixture](../examples/android/src/androidTest/kotlin/polyglue/example/ArrayChecks.kt)

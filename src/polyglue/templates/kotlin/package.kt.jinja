@@ -1,0 +1,5 @@
+{% if profile.unsigned_arrays %}
+@file:kotlin.OptIn(kotlin.ExperimentalUnsignedTypes::class)
+
+{% endif %}
+package {{ profile.package_declaration }}

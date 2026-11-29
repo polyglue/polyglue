@@ -18,7 +18,7 @@ void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, pg_token comp
 
     std::array<jlong, {{ output_width }}> output{};
 {% if output_width %}
-    [[maybe_unused]] std::array<std::vector<std::uint8_t>, {{ output_width if output_slots else 0 }}> buffers{};
+    [[maybe_unused]] std::array<pg_jni::ByteArrays::Snapshot, {{ output_width if output_slots else 0 }}> buffers{};
     {{ operation.result.c_name }} value{};
 {% endif %}
     const auto validate = [&]() noexcept -> pg_status {

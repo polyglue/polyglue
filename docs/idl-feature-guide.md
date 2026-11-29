@@ -139,9 +139,9 @@ An omitted field uses its declared default. Pass `std::nullopt`, `null` or `nil`
 
 | IDL method | C++ | Kotlin | Swift |
 | --- | --- | --- | --- |
-| `wide(input: array<uint64>): array<uint64>;` | ✅ `auto values = api->wide({1, 2});` | 🧭 `api.wide(ulongArrayOf(1uL, 2uL))` | ✅ `let values = try api.wide(input: [1, 2])` |
+| `wide(input: array<uint64>): array<uint64>;` | ✅ `auto values = api->wide({1, 2});` | ✅ `val values = api.wide(ulongArrayOf(1uL, 2uL))` | ✅ `let values = try api.wide(input: [1, 2])` |
 
-C, C++ and Swift support contiguous arrays of boolean and fixed-width numeric elements. Objective-C uses immutable typed wrappers. JavaScript and TypeScript use typed arrays for synchronous WebAssembly calls. [Native example](native-generation.md#scalar-arrays) · [Swift example](swift-generation.md#scalar-arrays) · [Objective-C example](objc-generation.md#scalar-arrays) · [WebAssembly example](wasm-generation.md#scalar-arrays)
+C, C++, Kotlin and Swift support arrays of boolean and fixed-width numeric elements. Kotlin callers opt in when using unsigned arrays. Objective-C uses immutable typed wrappers. JavaScript and TypeScript use typed arrays for synchronous WebAssembly calls. [Native example](native-generation.md#scalar-arrays) · [Kotlin example](kotlin-generation.md#scalar-arrays) · [Swift example](swift-generation.md#scalar-arrays) · [Objective-C example](objc-generation.md#scalar-arrays) · [WebAssembly example](wasm-generation.md#scalar-arrays)
 
 ## 📦 Values with planned bindings
 

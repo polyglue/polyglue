@@ -1,0 +1,42 @@
+{% include "kotlin/package.kt.jinja" %}
+
+import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.allocateScalarArray
+import polyglue.support.decodeScalarArray
+
+{% set widths = {"Boolean": 1, "Byte": 1, "Short": 2, "Int": 4, "Long": 8, "Float": 4, "Double": 8} %}
+{% for array in plan.arrays %}
+{% set element = profile.array_element(array) %}
+{% set signed = element.removeprefix("U") %}
+{% set width = widths[signed] %}
+{% set view = "" if width == 1 else ".as" ~ signed ~ "Buffer()" %}
+internal fun _pgWrite_{{ array.c_name }}(value: {{ profile.type(array) }}): kotlin.ByteArray {
+    val buffer = allocateScalarArray(value.size, {{ width }})
+{% if element == "Boolean" %}
+    for (item in value) {
+        buffer.put(if (item) 1 else 0)
+    }
+{% else %}
+    buffer{{ view }}.put(value{% if element != signed %}.as{{ signed }}Array(){% endif %})
+{% endif %}
+    return buffer.array()
+}
+
+internal fun _pgRead_{{ array.c_name }}(value: kotlin.ByteArray?): {{ profile.type(array) }} {
+    val buffer = decodeScalarArray(value, {{ width }})
+{% if element == "Boolean" %}
+    return kotlin.BooleanArray(buffer.remaining()) {
+        when (buffer.get().toInt()) {
+            0 -> false
+            1 -> true
+            else -> throw PolyGlueRuntimeError(2)
+        }
+    }
+{% else %}
+    val result = kotlin.{{ signed }}Array(buffer.remaining() / {{ width }})
+    buffer{{ view }}.get(result)
+    return result{% if element != signed %}.as{{ element }}Array(){% endif +%}
+{% endif %}
+}
+
+{% endfor %}

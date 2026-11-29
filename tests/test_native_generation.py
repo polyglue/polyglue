@@ -331,12 +331,15 @@ interface Store {
     compiler.generate("c", tmp_path / "c")
     compiler.generate("cpp", tmp_path / "cpp")
     compiler.generate("swift", tmp_path / "swift")
+    compiler.generate("kotlin", tmp_path / "kotlin")
     header = (tmp_path / "cpp/polyglue-native.h").read_text(encoding="utf-8")
     cpp = (tmp_path / "cpp/polyglue-native.hpp").read_text(encoding="utf-8")
     swift = (tmp_path / "swift/polyglue-native.swift").read_text(encoding="utf-8")
+    kotlin = tmp_path / "kotlin/kotlin/polyglue/generated/demo"
 
     assert header == (tmp_path / "c/polyglue-native.h").read_text(encoding="utf-8")
     assert header == (tmp_path / "swift/polyglue-native.h").read_text(encoding="utf-8")
+    assert header == (tmp_path / "kotlin/polyglue-native.h").read_text(encoding="utf-8")
     assert "typedef struct pg_demo_array_float64 {\n    const double *data;" in header
     assert "typedef struct pg_demo_array_uint16 {\n    const uint16_t *data;" in header
     assert "pg_array_capture(PG_SCALAR_F64" in header
@@ -350,10 +353,26 @@ interface Store {
     assert "Swift.ContiguousArray<Swift.Bool>([true, false])" in swift
     assert "Swift.ContiguousArray<Swift.Int32>([])" in swift
     assert "PolyGlueArray.read(owner, kind: PG_SCALAR_F64)" in swift
+    model = (kotlin / "Value.kt").read_text(encoding="utf-8")
+    assert "@file:kotlin.OptIn(kotlin.ExperimentalUnsignedTypes::class)" in model
+    assert "samples`: kotlin.FloatArray = kotlin.floatArrayOf(kotlin.Float.fromBits(0x80000000u.toInt())" in model
+    assert "kotlin.booleanArrayOf(true, false)" in model
+    assert "kotlin.intArrayOf()" in model
+    assert "kotlin.ULongArray? = null" in model
+    assert "get() = _pgBytes3?.copyOf()" in model
+    codecs = (kotlin / "_pg-arrays.kt").read_text(encoding="utf-8")
+    assert "buffer.asShortBuffer().put(value.asShortArray())" in codecs
+    assert "return result.asULongArray()" in codecs
+    assert "return kotlin.BooleanArray(buffer.remaining())" in codecs
+    api = (kotlin / "Store.kt").read_text(encoding="utf-8")
+    assert "suspend fun `convert`(`input`: kotlin.DoubleArray): kotlin.UShortArray" in api
+    bridge = (tmp_path / "kotlin/polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    assert "readScalarArray<double>" in bridge
+    assert "writeScalarArray<uint16_t>" in bridge
 
     unsupported = Compiler.from_file(project(tmp_path / "managed", "module demo; interface Store { fetch(): array<int8>; }"))
     with pytest.raises(SemanticError, match="Native type is not implemented: array"):
-        unsupported.validate("kotlin")
+        unsupported.validate("dart")
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])

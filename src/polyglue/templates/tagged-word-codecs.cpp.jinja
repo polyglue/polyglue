@@ -7,13 +7,17 @@
         return decoded;
     }
 }
-{% elif type.array_element and not jni %}
+{% elif type.array_element %}
 {
     pg_array_view view{};
+{% if jni %}
+    const auto decoded = {{ references }}.readScalarArray<{{ type.array_element.c_name }}>({{ offset }}, {{ type.value_kind }}, {{ buffers }}[{{ offset }}], {{ invalid }}, view);
+{% else %}
     const auto decoded = {{ references }}->array<{{ type.array_element.c_name }}>({{ offset }}, {{ type.value_kind }}, view);
+{% endif %}
 
     if (decoded != PG_OK) {
-        return decoded == PG_INVALID_ARGUMENT ? {{ invalid }} : decoded;
+        return {% if not jni %}decoded == PG_INVALID_ARGUMENT ? {{ invalid }} : {% endif %}decoded;
     }
 
     {{ value }} = polyglue_private_array_{{ type.c_name }}(view);
@@ -27,7 +31,7 @@
         return decoded;
     }
 
-    {{ value }} = pg_jni::ByteArrays::view({{ buffers }}[{{ offset }}]);
+    {{ value }} = {{ buffers }}[{{ offset }}].view();
 }
 {% else %}
 if (!{{ references }}->has({{ offset }})) {
@@ -59,9 +63,9 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
         return encoded;
     }
 }
-{% elif type.array_element and not jni %}
+{% elif type.array_element %}
 {
-    const auto encoded = {{ references }}->{{ "copy_array" if owned else "borrow_array" }}<{{ type.array_element.c_name }}>({{ offset }}, {{ type.value_kind }}, {% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %});
+    const auto encoded = {{ references }}{% if jni %}.writeScalarArray{% else %}->{{ "copy_array" if owned else "borrow_array" }}{% endif %}<{{ type.array_element.c_name }}>({{ offset }}, {{ type.value_kind }}, {% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %});
 
     if (encoded != PG_OK) {
         return encoded;
@@ -92,7 +96,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {% elif optional %}
 {% set branches = (("", none), ("value", optional)) %}
 {% endif %}
-[[maybe_unused]] pg_status read_{{ type.c_name }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}pg_jni::ByteArrays& references, [[maybe_unused]] std::vector<std::uint8_t>* buffers,{% else %}const polyglue::ByteValues* references,{% endif %} [[maybe_unused]] pg_status invalid, {{ type.c_name }}& value) noexcept {
+[[maybe_unused]] pg_status read_{{ type.c_name }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}pg_jni::ByteArrays& references, [[maybe_unused]] pg_jni::ByteArrays::Snapshot* buffers,{% else %}const polyglue::ByteValues* references,{% endif %} [[maybe_unused]] pg_status invalid, {{ type.c_name }}& value) noexcept {
 {% if optional or result %}
     switch (words[offset]) {
 {% for field, payload in branches %}
