@@ -2,26 +2,26 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (17 tasks, 30 days) |
+| TODO (327 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (18 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-008 · Complete CI matrix and ten final reviews](#kb-008)**<br>🔴 critical · `test` · 10/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-012 · P0 · 3.1 Project usage](#kb-012)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-013 · P0 · 3.2 Official and local generator](#kb-013)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-014 · P0 · 3.3 Tooling](#kb-014)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-015 · P0 · 3.4 Build, test and packaging commands](#kb-015)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-016 · P0 · 3.5 Development version and release authorization](#kb-016)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-017 · P0 · 3.6 PyPI Trusted Publishing (future, disabled)](#kb-017)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-018 · P0 · 3.7 Current stable tools and dependencies](#kb-018)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-019 · P0 · 4.1 Domain and repository example](#kb-019)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-020 · P0 · 4.2 Language constructs](#kb-020)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-021 · P0 · 4.3 Imports and aliases](#kb-021)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-022 · P0 · 4.4 User-defined generics](#kb-022)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-023 · P0 · 4.5 Constants, inheritance and factory flow](#kb-023)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
+| **[KB-001 · Bootstrap locked Python tooling and CI](#kb-001)**<br>🔴 critical · `build` · 5/10 | — | **[KB-010 · Authorize and prepare optional paid cloud batches](#kb-010)**<br>🟠 high · `build` · 4/10 | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-002 · Complete compiler and IDL semantics](#kb-002)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-003 · Complete configuration and source generation](#kb-003)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-004 · Implement shared native runtime and ABI](#kb-004)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-005 · Implement all language and platform backends](#kb-005)**<br>🔴 critical · `feature` · 10/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-008 · Complete CI matrix and ten final reviews](#kb-008)**<br>🔴 critical · `test` · 10/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-012 · P0 · 3.1 Project usage](#kb-012)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-013 · P0 · 3.2 Official and local generator](#kb-013)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-014 · P0 · 3.3 Tooling](#kb-014)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-015 · P0 · 3.4 Build, test and packaging commands](#kb-015)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-016 · P0 · 3.5 Development version and release authorization](#kb-016)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-017 · P0 · 3.6 PyPI Trusted Publishing (future, disabled)](#kb-017)**<br>🔴 critical · `build` · 3/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-018 · P0 · 3.7 Current stable tools and dependencies](#kb-018)**<br>🔴 critical · `build` · 2/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-019 · P0 · 4.1 Domain and repository example](#kb-019)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-020 · P0 · 4.2 Language constructs](#kb-020)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-021 · P0 · 4.3 Imports and aliases](#kb-021)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-022 · P0 · 4.4 User-defined generics](#kb-022)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-023 · P0 · 4.5 Constants, inheritance and factory flow](#kb-023)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-024 · P0 · 4.6 Static operations and factories](#kb-024)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-025 · P0 · 4.7 Inheritance, properties, overloads and generic specialization](#kb-025)**<br>🔴 critical · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-026 · P0 · 4.7.1 Concrete generic ownership and resolver limits](#kb-026)**<br>🔴 critical · `feature` · 2/10 | — | — | — | — | — |
@@ -9280,6 +9280,35 @@ Follow-up verification on the published revision `f24d226e42a8e16f6d5a82aba01771
 
 - None
 
+### KB-346
+
+- **Title:** P0 · Reject direct recursive source value layouts
+- **Status:** done
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 5
+- **Finished:** 2026-11-29
+- **Parent gate:** [KB-002](#kb-002)
+
+#### Description
+
+Implement the direct non-generic record/variant by-value cycle detection slice of PROJECT.md sections 4.7, 4.8, 5.4.1 and 11.1. Preserve collection and capability indirection. Generic substitution, alias expansion and external types remain independent compiler work.
+
+#### Acceptance criteria
+
+- [x] Resolve direct non-generic record and variant layout edges across files and module dependencies, including tagged optional/Result payloads.
+- [x] Reject self and indirect inline cycles with deterministic chains, primary and related edge spans, without treating an unrelated prefix as part of the cycle.
+- [x] Accept collection and capability indirection, shared acyclic values and deep valid chains without recursive Python traversal.
+- [x] Integrate after source type validation and verify the entire repository suite with exact full statement and branch coverage.
+
+#### Verification
+
+Linux Python 3.13.5. Baseline on `f24d226e42a8e16f6d5a82aba01771fc5c623e4d`: 241 tests, 1379/1379 statements and 502/502 branches. Candidate: 250 tests passed, including nine new cases; 1446/1446 statements and 532/532 branches, zero missing/excluded lines or partial branches, exact 55-file production Python inventory. Compileall passed. Native/hosted CI not executed. This does not complete the post-expansion layout gate.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -9302,7 +9331,7 @@ Follow-up verification on the published revision `f24d226e42a8e16f6d5a82aba01771
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-346. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-347. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

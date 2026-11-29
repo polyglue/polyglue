@@ -16,6 +16,7 @@ from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
 from polyglue.symbol_table import index_symbols
 from polyglue.type_validation import validate_declaration_types
+from polyglue.value_layout_validation import validate_value_layouts
 from polyglue.value_references import bind_value_references
 
 
@@ -54,6 +55,7 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
             validate_declaration_literals(declaration)
 
     validate_interface_inheritance(units, scopes)
+    validate_value_layouts(units, scopes)
     references = bind_value_references(units, scopes)
     validate_reference_types(units, scopes, references)
     scalar_values = evaluate_scalar_values(units, scopes, references)
