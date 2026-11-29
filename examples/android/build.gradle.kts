@@ -50,4 +50,8 @@ android {
     sourceSets.named("main") {
         kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("support/kotlin-async").absolutePath))
     }
+
+    sourceSets.named("androidTest") {
+        kotlin.directories.add("../audio/android")
+    }
 }

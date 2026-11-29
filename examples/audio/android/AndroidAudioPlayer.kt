@@ -1,6 +1,7 @@
 package polyglue.example
 
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Looper
 import java.io.FileInputStream
 import kotlin.coroutines.resume
@@ -10,19 +11,26 @@ import polyglue.generated.playback.AudioPlayer
 import polyglue.support.PolyGlueRuntimeError
 
 internal class AndroidAudioPlayer : AudioPlayer, AutoCloseable {
-    private val player = MediaPlayer()
+    private var player: MediaPlayer? = null
     private var preparing = false
     private var started = false
 
     override suspend fun play(url: String) {
         check(Looper.getMainLooper().isCurrentThread)
         check(!preparing)
+        val source = Uri.parse(url)
+        val path = source.path ?: throw PolyGlueRuntimeError(1)
+        if (source.scheme != "file") {
+            throw PolyGlueRuntimeError(1)
+        }
+
+        val player = player ?: MediaPlayer().also { player = it }
         preparing = true
         started = false
 
         try {
             player.reset()
-            FileInputStream(url).use { file -> player.setDataSource(file.fd) }
+            FileInputStream(path).use { file -> player.setDataSource(file.fd) }
             suspendCancellableCoroutine<Unit> { callback ->
                 player.setOnPreparedListener {
                     if (callback.isActive) {
@@ -51,6 +59,7 @@ internal class AndroidAudioPlayer : AudioPlayer, AutoCloseable {
     override suspend fun pause() {
         check(Looper.getMainLooper().isCurrentThread)
         check(started)
+        val player = checkNotNull(player)
         player.pause()
         check(!player.isPlaying)
         started = false
@@ -58,6 +67,8 @@ internal class AndroidAudioPlayer : AudioPlayer, AutoCloseable {
 
     override fun close() {
         check(Looper.getMainLooper().isCurrentThread)
-        player.release()
+        player?.release()
+        player = null
+        started = false
     }
 }

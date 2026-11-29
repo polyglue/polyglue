@@ -18,7 +18,7 @@ Future<void> _expectStatus(WidgetTester tester, String message) async {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Flutter plays and pauses through the Swift provider', (tester) async {
+  testWidgets('Flutter plays and pauses through the platform provider', (tester) async {
     final tone = await writeTone();
     addTearDown(() => tone.parent.delete(recursive: true));
     final audio = AudioSession.open();
@@ -34,5 +34,11 @@ void main() {
     await tester.tap(find.text('Pause'));
     await _expectStatus(tester, 'Paused');
     await expectLater(audio.play(Uri.parse('https://example.invalid/tone.wav')), throwsA(isA<PolyGlueError>().having((error) => error.status, 'status', 1)));
+
+    await audio.close();
+    final reopened = AudioSession.open();
+    addTearDown(reopened.close);
+    await reopened.play(tone.uri);
+    await reopened.pause();
   });
 }

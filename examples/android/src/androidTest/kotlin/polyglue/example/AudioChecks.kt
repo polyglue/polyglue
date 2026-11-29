@@ -39,9 +39,10 @@ internal object AudioChecks {
                 AudioPlayerBinding.bind(player, context, scope).use { owner ->
                     val token = owner.retainNativeOwner()
                     try {
-                        check(verifyPlayback(control, token, tone.absolutePath.encodeToByteArray()) == 0)
+                        val source = tone.toURI().toString().encodeToByteArray()
+                        check(verifyPlayback(control, token, source) == 0)
                         job.cancelAndJoin()
-                        check(verifyPlayback(control, token, tone.absolutePath.encodeToByteArray()) == 14)
+                        check(verifyPlayback(control, token, source) == 14)
                     } finally {
                         check(releaseNative(token) == 0)
                     }

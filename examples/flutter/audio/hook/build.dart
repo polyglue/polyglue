@@ -9,12 +9,13 @@ Future<void> main(List<String> args) async {
       return;
     }
 
-    final os = input.config.code.targetOS;
-    if (os != OS.macOS && os != OS.iOS) {
-      throw UnsupportedError('The audio example currently builds for macOS and the iOS simulator');
-    }
+    final path = switch (input.config.code.targetOS) {
+      OS.android => 'native/${input.config.code.targetArchitecture}/libplayback.so',
+      OS.iOS || OS.macOS => 'native/libplayback.dylib',
+      final os => throw UnsupportedError('The audio example cannot build for $os'),
+    };
 
-    final library = input.packageRoot.resolve('native/libplayback.dylib');
+    final library = input.packageRoot.resolve(path);
     if (!File.fromUri(library).existsSync()) {
       throw StateError('Build the native playback library before running Flutter');
     }

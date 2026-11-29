@@ -1,10 +1,10 @@
 # Play audio from Flutter
 
-Flutter uses the generated Dart `AudioPlayer` interface. The Swift provider plays and pauses a local tone on the main actor. Both adapters link to one native runtime. A Flutter build hook packages the library as an Apple framework.
+Flutter uses the generated Dart `AudioPlayer` interface. Kotlin uses `MediaPlayer` on Android. Swift uses `AVAudioPlayer` on Apple hosts. The Dart adapter and the selected provider share one native runtime.
 
 ## Run the integration test
 
-Use Flutter 3.50.1, Xcode, CMake and Ninja. From the repository root, run the macOS test.
+Use Flutter 3.50.1, CMake and Ninja. With Xcode installed, run the macOS test from the repository root.
 
 ```sh
 uv sync --locked
@@ -17,4 +17,10 @@ For iOS, start a simulator and pass its ID. Use a separate build directory for t
 sh examples/flutter/audio/check.sh "$PWD/build/flutter-audio-ios" YOUR_SIMULATOR_ID
 ```
 
-The script generates the Dart and Swift bindings, builds the native library, and stages the app under the build directory. The test uses the Play and Pause buttons and checks that an invalid source reports an error. The sample runs on macOS 15 or later and on the iOS 18 or later simulator. [Playback IDL](../../audio/playback.idl) · [Cross-layer calls](../../../docs/cross-layer-calls.md)
+For Android, install the API 36 SDK and NDK `28.2.13676358`. Start an ARM64 or x86-64 emulator and use its serial from `adb devices`.
+
+```sh
+sh examples/flutter/audio/check.sh "$PWD/build/flutter-audio-android" android:emulator-5554
+```
+
+The script generates the bindings, builds the native library and stages the app. A Flutter build hook bundles the library. On Android, JNI connects the Kotlin provider at startup. Dart calls Play and Pause through FFI, and a platform channel handles shutdown. The test checks playback, invalid input and reopening the session. The Apple deployment floors are macOS 15 and iOS 18. [Playback IDL](../../audio/playback.idl) · [Cross-layer calls](../../../docs/cross-layer-calls.md)
