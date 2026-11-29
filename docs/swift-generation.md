@@ -43,3 +43,17 @@ let reading = try await sensor.calibrate(reading: Reading(sensor: 42, value: 10)
 ```
 
 The connected interface retains its own provider ticket. Release it and await outstanding calls before closing the context. The test covers inline completion, worker-thread completion, native errors and cancellation before provider entry and while native work is pending. Run `sh examples/apple/async/check.sh` on macOS. For iOS, supply a separate build directory and a booted simulator ID. [Async IDL](../examples/native-async/operations.idl) · [Swift consumer fixture](../examples/apple/async/AsyncCheck.swift) · [Swift task cancellation](https://developer.apple.com/documentation/swift/withtaskcancellationhandler%28operation%3Aoncancel%3A%29)
+
+## Business results
+
+An IDL enum used as a business error conforms to `Swift.Error`, so `Result<Session, LoginError>` maps to `Swift.Result<Session, LoginError>`. Use `switch` to handle the two outcome cases. `try` handles invocation failures such as a closed context.
+
+```swift
+let outcome = try await login.login(email: "user@example.org", password: "example")
+switch outcome {
+case .success(let session): print(session.userId)
+case .failure(let error): print(error)
+}
+```
+
+Other error values use `PolyGlueResult<Success, Failure>`. A payload-free success uses `Swift.Result<Void, Failure>` for enum errors and `PolyGlueVoidResult<Failure>` for other errors. The same test command runs the synchronous and asynchronous result fixtures in both Swift and C++. [Login IDL](../examples/native-result/login.idl) · [Swift result fixture](../examples/apple/result/ResultCheck.swift)

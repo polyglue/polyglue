@@ -4282,7 +4282,7 @@ JavaScript and TypeScript on WASM32 use `string` and `Uint8Array`. The [WASM val
 
 The [C11 and C++20 login fixtures](examples/native-result/login.idl) passed in strict Release and with ASan and UBSan on macOS arm64. Generated synchronous and async operation results preserve the active success or business failure branch and reject malformed output. The fixtures check owning text in either branch, an empty C out slot, payload-free success, identical success and error types, and separate error status delivery. Result lowering for additional positions remains open.
 
-The [Dart Native login fixture](examples/dart/result/result_check.dart) passed in JIT and AOT on macOS arm64. It verifies both sync provider directions and async Dart consumption of the C++ login service, including Unicode, payload-free success, identical success and error types, independent binary payloads and separate invocation status. Other managed Result adapters remain open.
+The [Dart Native login fixture](examples/dart/result/result_check.dart) passed in JIT and AOT on macOS arm64. It verifies both sync provider directions and async Dart consumption of the C++ login service, including Unicode, payload-free success, identical success and error types, independent binary payloads and separate invocation status. The [Swift result fixture](examples/apple/result/ResultCheck.swift) passed in Swift 6 on macOS and the arm64 iOS simulator. Swift consumes the C++ provider and C++ calls the Swift provider. It verifies enum errors, identical scalar branch types, owned UTF-8, payload-free status and separate runtime errors. Additional managed Result adapters remain open.
 
 #### Attachments
 

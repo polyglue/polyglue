@@ -22,7 +22,7 @@ private func _pgFromNative(_ value: {{ native }}) throws -> {{ name }} {
     return {{ name }}(rawValue: value)
 }
 {% else %}
-public enum {{ name }}: Swift.Int32, Swift.Sendable {
+public enum {{ name }}: Swift.Int32, Swift.Sendable{% if native in error_enums %}, Swift.Error{% endif %} {
 {% for member in definition.members %}
     case {{ member.cpp_name | swift_id }} = {{ member.value }}
 {% endfor %}

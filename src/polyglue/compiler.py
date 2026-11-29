@@ -38,7 +38,7 @@ class Compiler:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
         analysis, manifests = load_source_config(self.config)
-        plan = lower_native(analysis, span, allow_async=target in {"c", "cpp", "dart", "kotlin", "swift"}, allow_result=target in {"c", "cpp", "dart"})
+        plan = lower_native(analysis, span, allow_async=target in {"c", "cpp", "dart", "kotlin", "swift"}, allow_result=target in {"c", "cpp", "dart", "swift"})
 
         manifest = manifests[plan.module]
 
@@ -80,7 +80,8 @@ class Compiler:
         if target == "swift":
             environment.filters.update(swift_id=swift_identifier, swift_type=swift_type)
             throwing_types = swift_throwing_types(plan)
-            files["polyglue-native.swift"] = environment.get_template("swift/bindings.swift.jinja").render(plan=plan, throwing_types=throwing_types).encode("utf-8")
+            error_enums = {result.result_arguments[1].c_name for result in plan.results}
+            files["polyglue-native.swift"] = environment.get_template("swift/bindings.swift.jinja").render(plan=plan, throwing_types=throwing_types, error_enums=error_enums).encode("utf-8")
             files["native-abi/module.modulemap"] = environment.get_template("swift/module.modulemap.jinja").render().encode("utf-8")
 
         if profile is not None:

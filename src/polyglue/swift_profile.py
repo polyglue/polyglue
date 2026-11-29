@@ -78,8 +78,10 @@ _RESERVED_TYPES = {
     "PolyGlueNativeABI",
     "PolyGlueProvider",
     "PolyGlueProviderStorage",
+    "PolyGlueResult",
     "PolyGlueRuntimeError",
     "PolyGlueValue",
+    "PolyGlueVoidResult",
     "Self",
     "Swift",
     "Unmanaged",
@@ -102,7 +104,7 @@ def swift_identifier(name: str) -> str:
 
 
 def swift_throwing_types(plan: NativePlan) -> set[str]:
-    throwing = {definition.type.c_name for definition in plan.enums}
+    throwing = {definition.type.c_name for definition in plan.enums} | {result.c_name for result in plan.results}
 
     for record in plan.records:
         if any(field.type.owned_name or field.type.c_name in throwing for field in record.fields):
@@ -112,6 +114,19 @@ def swift_throwing_types(plan: NativePlan) -> set[str]:
 
 
 def swift_type(native_type: NativeType) -> str:
+    if native_type.result_arguments:
+        success, failure = native_type.result_arguments
+        error = swift_type(failure)
+
+        if failure.nominal == "enum":
+            value = "Swift.Void" if success.c_name == "void" else swift_type(success)
+            return f"Swift.Result<{value}, {error}>"
+
+        if success.c_name == "void":
+            return f"PolyGlueVoidResult<{error}>"
+
+        return f"PolyGlueResult<{swift_type(success)}, {error}>"
+
     if native_type.boolean:
         return "Swift.Bool"
 

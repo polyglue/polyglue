@@ -114,3 +114,25 @@ def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp
     assert "polyglue_private_pg_demo_async_player_echo_deliver(operation, { cookie, _, value in" in output
     assert (swift / "support/swift/PolyGlueAsyncNotification.swift").is_file()
     assert (swift / "support/swift/PolyGlueAsyncCancellation.swift").is_file()
+
+
+def test_swift_results_share_the_c_abi_and_preserve_business_tags(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: auth}\nsources: [main.idl]\n", encoding="utf-8")
+    source = "module auth; enum Fault { Denied = 1 } record Session { id: string; } interface Login { async signIn(): Result<Session, Fault>; clear(): Result<void, Fault>; logout(): Result<void, string>; validate(): Result<int32, int32>; }"
+    (tmp_path / "main.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    swift = tmp_path / "swift"
+    native = tmp_path / "native"
+    compiler.generate("swift", swift)
+    compiler.generate("c", native)
+
+    assert (swift / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    output = (swift / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert "public enum Fault: Swift.Int32, Swift.Sendable, Swift.Error" in output
+    assert "func signIn() async throws -> Swift.Result<Session, Fault>" in output
+    assert "func clear() throws -> Swift.Result<Swift.Void, Fault>" in output
+    assert "func logout() throws -> PolyGlueVoidResult<Swift.String>" in output
+    assert "func validate() throws -> PolyGlueResult<Swift.Int32, Swift.Int32>" in output
+    assert "return .success(())" in output
+    assert "return .failure(try PolyGlueValue.text(value.payload.failure))" in output

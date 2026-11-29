@@ -212,7 +212,7 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
         return _lower_type(node, scope, types, result=True)
 
     if not allow_result:
-        raise _unsupported("Result operations currently require the C, C++ or Dart target", node.span)
+        raise _unsupported("Result operations currently require the C, C++, Dart or Swift target", node.span)
 
     success, error = node.arguments
     success_type = _lower_type(success, scope, types, result=True)

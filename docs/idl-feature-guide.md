@@ -138,10 +138,10 @@ A `Ready` variant case has a payload, and `Pending` represents a state by itself
 
 | Feature | IDL method | C++ | Kotlin | Swift |
 | --- | --- | --- | --- | --- |
-| Business result | `save(): Result<int32, Fault>;` | ✅ `auto outcome = api->save()` | 🧭 `val outcome = api.save()` | 🧭 `let outcome = try api.save()` |
-| Payload-free success | `remove(): Result<void, Fault>;` | ✅ `auto outcome = api->remove()` | 🧭 `val outcome = api.remove()` | 🧭 `let outcome = try api.remove()` |
+| Business result | `async login(email: string, password: string): Result<Session, LoginError>;` | ✅ `auto outcome = api->login(email, password).get()` | 🧭 `val outcome = api.login(email, password)` in a suspending function | ✅ `let outcome = try await api.login(email: email, password: password)` |
+| Payload-free success | `async logout(): Result<void, string>;` | ✅ `auto outcome = api->logout().get()` | 🧭 `val outcome = api.logout()` in a suspending function | ✅ `let outcome = try await api.logout()` |
 
-`Fault` is an IDL error type, such as an enum. The C and C++ bindings preserve the provider's success or failure tag. Invocation failure uses a separate runtime status. [Business results](native-generation.md#business-results)
+`LoginError` is an IDL enum. Swift exposes it with `Swift.Result`. The string error in `logout` uses `PolyGlueVoidResult<String>`. Invocation failure uses a separate runtime status. [Login IDL](../examples/native-result/login.idl) · [Swift business results](swift-generation.md#business-results)
 
 ## 🔗 References, events and memory
 
