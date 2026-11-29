@@ -53,10 +53,10 @@ export async function verifyInterop(createModule, { Access, Envelope, Mode, Poly
                 words.setBigUint64(0, 0x100000007n, true);
                 words.setBigUint64(8, 1n, true);
                 words.setBigUint64(16, 99n, true);
-                check(wasm._pg_wasm_invoke_pg_modes_call_configuration_select(address, scratch, scratch + 16) === 1, "A wide enum word is rejected before narrowing");
+                check(wasm._pg_wasm_invoke_pg_modes_call_configuration_select(address, scratch, scratch + 16, 0, 0) === 1, "A wide enum word is rejected before narrowing");
                 words.setBigUint64(0, 7n, true);
                 words.setBigUint64(8, 0x100000001n, true);
-                check(wasm._pg_wasm_invoke_pg_modes_call_configuration_select(address, scratch, scratch + 16) === 1, "A wide flags word is rejected before narrowing");
+                check(wasm._pg_wasm_invoke_pg_modes_call_configuration_select(address, scratch, scratch + 16, 0, 0) === 1, "A wide flags word is rejected before narrowing");
                 check(words.getBigUint64(16, true) === 99n, "Rejected calls leave the result untouched");
             } finally {
                 wasm._free(scratch);

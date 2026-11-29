@@ -1,9 +1,12 @@
 {% from "word-codecs.cpp.jinja" import read_value, write_value, record_codecs, check_words %}
+{% from "word-bridge.cpp.jinja" import provide, verify_slots, materialize_result %}
 #include "polyglue-native.h"
 
 #include <polyglue/float-word.hpp>
 
+#include <array>
 #include <emscripten.h>
+#include <memory>
 #include <polyglue/wasm-provider.hpp>
 
 namespace pg_wasm = polyglue::wasm;
@@ -16,28 +19,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_check_contract(std::uint64_t f
 
 namespace {
 
-{{ record_codecs(plan, profile) }}
+{{ record_codecs(plan, profile, "polyglue::ByteValues") }}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
-pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
-    std::array<std::uint64_t, {{ profile.layout.field_width(operation.arguments) }}> input{};
-    std::array<std::uint64_t, {{ profile.layout.width(operation.result) }}> output{};
-{% for arg, offset in profile.layout.fields(operation.arguments) %}
-    {{ write_value(arg.type, "arg" ~ loop.index, "input", offset) }};
-{% endfor %}
-
-    const auto provider = static_cast<const pg_wasm::Provider*>(cookie);
-    const auto status = provider->call({{ loop.index0 }}, input, output);
-{% if operation.result.c_name != "void" %}
-
-    if (status == PG_OK) {
-{{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}        *result = {{ read_value(operation.result, "output", 0) }};
-    }
-{% endif %}
-
-    return status;
-}
-
+{{ provide(operation, loop.index0, profile, "pg_wasm") -}}
 {% endfor %}
 const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_table = {
     {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
@@ -59,24 +44,39 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_retain_{{ interface.c_name }}(
 }
 
 {% for operation in interface.operations %}
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_invoke_{{ operation.function }}(std::uint32_t owner, std::uint32_t arguments, std::uint32_t result) {
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_invoke_{{ operation.function }}(std::uint32_t owner, std::uint32_t arguments, std::uint32_t result, std::uint32_t input_handle, std::uint32_t output_handle) {
     pg_token token{};
-    std::array<std::uint64_t, {{ profile.layout.field_width(operation.arguments) }}> input{};
-    std::array<std::uint64_t, {{ profile.layout.width(operation.result) }}> output{};
+    std::array<std::uint64_t, {{ input_width }}> input{};
+    std::array<std::uint64_t, {{ output_width }}> output{};
+    const auto input_lease = pg_wasm::ByteValueScope::owning(input_handle);
+    const auto output_lease = pg_wasm::ByteValueScope::owning(output_handle);
+    const auto* input_values = input_lease.get();
+    auto* output_values = output_lease.get();
+
+    if ((input_handle != 0 && (input_values == nullptr || input_handle == output_handle)) || (output_handle != 0 && output_values == nullptr) || !polyglue::ByteValues::matches(input_values, {{ input_width if input_slots else 0 }}) || !polyglue::ByteValues::matches(output_values, {{ output_width if output_slots else 0 }})) {
+        return PG_INVALID_ARGUMENT;
+    }
 
     if (!pg_wasm::valid(result, output.size() * sizeof(std::uint64_t)) || !pg_wasm::read_token(owner, token) || !pg_wasm::read(arguments, input)) {
         return PG_INVALID_ARGUMENT;
     }
-{% if operation.result.c_name != "void" %}
+{% if output_width %}
 
-    {{ operation.result.c_name }} value{};
+    {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% endif %}
-{{ check_words("input", profile.layout.field_checks(operation.arguments), "PG_INVALID_ARGUMENT") }}    const auto status = {{ operation.function }}(token{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &value{% endif %});
+
+{{ verify_slots("input_values", input_slots, "PG_INVALID_ARGUMENT") }}
+{{ check_words("input", profile.layout.field_checks(operation.arguments), "PG_INVALID_ARGUMENT") }}    const auto status = {{ operation.function }}(token{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input", offset, "input_values") }}{% endfor %}{% if output_width %}, &value{% endif %});
 
     if (status != PG_OK) {
         return status;
     }
-{% if operation.result.c_name != "void" %}
+{{ materialize_result(operation, output_slots) -}}
+{% if output_width and not operation.result.value_kind %}
 
     {{ write_value(operation.result, "value", "output", 0) }};
 {% endif %}

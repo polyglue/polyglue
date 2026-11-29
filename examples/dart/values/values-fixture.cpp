@@ -1,12 +1,12 @@
 #include <array>
-#include <polyglue/dart-byte-values.hpp>
+#include <polyglue/byte-values.hpp>
 #include <polyglue/dart-entry.hpp>
 
 #include "values-interop.h"
 
 namespace dart = polyglue::dart;
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_pg_messages_call_store_text(dart::Attachment*, const pg_token*, const std::uint64_t*, const dart::ByteValues*, std::uint64_t*, dart::ByteValues*);
+extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_pg_messages_call_store_text(dart::Attachment*, const pg_token*, const std::uint64_t*, const polyglue::ByteValues*, std::uint64_t*, polyglue::ByteValues*);
 
 extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_bind(const pg_token* context, pg_token* owner) {
     return bind_cpp_value_store(*context, owner);
@@ -18,8 +18,8 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify(dart::Attachment* 
 }
 
 extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_reject_values(dart::Attachment* attachment, const pg_token* owner) {
-    const auto input = dart::ByteValues::create(1);
-    const auto output = dart::ByteValues::create(1);
+    const auto input = polyglue::ByteValues::create(1);
+    const auto output = polyglue::ByteValues::create(1);
 
     if (!input || !output) {
         return PG_RESOURCE_EXHAUSTED;

@@ -13,9 +13,11 @@
 #define PG_DART_EXPORT __attribute__((visibility("default")))
 #endif
 
-namespace polyglue::dart {
-
+namespace polyglue {
 class ByteValues;
+}
+
+namespace polyglue::dart {
 
 using Invoke = pg_status(PG_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const ByteValues*, std::uint64_t*, ByteValues*);
 using Notify = void(PG_CALL*)(std::uint32_t);

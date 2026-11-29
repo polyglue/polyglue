@@ -1,5 +1,5 @@
-#ifndef POLYGLUE_DART_BYTE_VALUES_HPP
-#define POLYGLUE_DART_BYTE_VALUES_HPP
+#ifndef POLYGLUE_BYTE_VALUES_HPP
+#define POLYGLUE_BYTE_VALUES_HPP
 
 #include <polyglue/value-capture.h>
 
@@ -10,7 +10,7 @@
 #include <new>
 #include <vector>
 
-namespace polyglue::dart {
+namespace polyglue {
 
 class ByteValues {
    public:
@@ -122,6 +122,6 @@ class ByteValues {
     std::uint64_t size_ = 0;
 };
 
-}  // namespace polyglue::dart
+}  // namespace polyglue
 
 #endif

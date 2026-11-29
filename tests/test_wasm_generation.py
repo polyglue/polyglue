@@ -79,3 +79,26 @@ def test_wasm_rejects_names_that_conflict_with_the_runtime(tmp_path, source):
 
     assert raised.value.code == "WASM_NAME_COLLISION"
     assert not output.exists()
+
+
+def test_wasm_values_use_typed_accessors_and_shared_c_descriptors(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; record Packet { content: bytes; label: string; } interface Store { echo(input: Packet): Packet; upload(input: bytes): void; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    wasm = tmp_path / "wasm"
+    compiler.generate("wasm", wasm)
+    compiler.generate("c", tmp_path / "c")
+
+    assert (wasm / "polyglue-native.h").read_bytes() == (tmp_path / "c/polyglue-native.h").read_bytes()
+    types = (wasm / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
+    assert "readonly content: Uint8Array;" in types
+    assert "readonly label: string;" in types
+    js = (wasm / "polyglue-wasm.mjs").read_text(encoding="utf-8")
+    assert "this.#content = snapshotBytes(_field1)" in js
+    assert "return new Uint8Array(this.#content)" in js
+
+    bridge = (wasm / "polyglue-wasm.cpp").read_text(encoding="utf-8")
+    assert "output_values->copy(0, PG_VALUE_BYTES, value.content)" in bridge
+    assert "output_values->copy(1, PG_VALUE_UTF8, value.label)" in bridge

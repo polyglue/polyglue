@@ -1,3 +1,6 @@
+{% if plan.has_owned_values %}
+import { requireText, snapshotBytes } from "./support/wasm/byte-values.mjs";
+{% endif %}
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { WasmBridge } from "./support/wasm/wasm-bridge.mjs";
 import { decodeBoolean, decodeFloat, decodeInteger, encodeFloat, requireBoolean, requireFloat, requireInteger, requireRecord } from "./support/wasm/word-values.mjs";
@@ -9,23 +12,31 @@ export { PolyGlueError };
 const _pg{{ record.type.cpp_name }}Instances = new WeakSet();
 
 export class {{ record.type.cpp_name }} {
+{% for field in record.fields if field.type.value_kind == "PG_VALUE_BYTES" %}
+    #{{ field.cpp_name }};
+
+    get {{ field.cpp_name }}() {
+        return new Uint8Array(this.#{{ field.cpp_name }});
+    }
+
+{% endfor %}
     constructor({% for field in record.fields %}_field{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {% for field in record.fields %}
-        this.{{ field.cpp_name }} = {{ profile.validate(field.type, "_field" ~ loop.index) }};
+        this.{% if field.type.value_kind == "PG_VALUE_BYTES" %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "_field" ~ loop.index) }};
 {% endfor %}
         _pg{{ record.type.cpp_name }}Instances.add(this);
         Object.freeze(this);
     }
 }
 
-function _pgRead{{ record.type.cpp_name }}(words, offset) {
-    return new {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %});
+function _pgRead{{ record.type.cpp_name }}(words, offset{% if record.type.owned_name %}, values{% endif %}) {
+    return new {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %});
 }
 
-function _pgWrite{{ record.type.cpp_name }}(input, words, offset) {
+function _pgWrite{{ record.type.cpp_name }}(input, words, offset{% if record.type.owned_name %}, values, invalid{% endif %}) {
     const value = {{ profile.validate(record.type, "input") }};
 {% for field, offset in profile.layout.fields(record.fields) %}
-    {{ profile.encode(field.type, "value." ~ field.cpp_name, "words", "offset + " ~ offset) }};
+    {{ profile.encode(field.type, "value." ~ field.cpp_name, "words", "offset + " ~ offset, "values", "invalid") }};
 {% endfor %}
 }
 
@@ -38,14 +49,14 @@ function _pgDispatch{{ interface.cpp_name }}(provider) {
     }
 
 {% endfor %}
-    return (operation, input) => {
+    return (operation, input, inputValues, outputValues) => {
         switch (operation) {
 {% for operation in interface.operations %}
         case {{ loop.index0 }}: {
-            const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %});
+            const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.c_name != "void" %}
             const output = new BigUint64Array({{ profile.layout.width(operation.result) }});
-            {{ profile.encode(operation.result, "value", "output", 0) }};
+            {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "2") }};
             return output;
 {% else %}
             if (value !== undefined) {
@@ -67,16 +78,11 @@ function _pgConnect{{ interface.cpp_name }}(bridge, owner) {
     return Object.freeze({
 {% for operation in interface.operations %}
         {{ operation.cpp_name }}({% for arg in operation.arguments %}_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
-            const input = new BigUint64Array({{ profile.layout.field_width(operation.arguments) }});
+            return bridge.invoke(retained, "_pg_wasm_invoke_{{ operation.function }}", {{ profile.layout.field_width(operation.arguments) }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ "true" if operation.result.owned_name else "false" }}, (input, inputValues) => {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-            {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset) }};
+                {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "1") }};
 {% endfor %}
-{% if operation.result.c_name != "void" %}
-            const output = bridge.invoke(retained, "_pg_wasm_invoke_{{ operation.function }}", input, {{ profile.layout.width(operation.result) }});
-            return {{ profile.decode(operation.result, "output", 0) }};
-{% else %}
-            bridge.invoke(retained, "_pg_wasm_invoke_{{ operation.function }}", input, 0);
-{% endif %}
+            }, (output, outputValues) => {% if operation.result.c_name == "void" %}undefined{% else %}{{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %});
         },
 {% endfor %}
         close: () => retained.close(),

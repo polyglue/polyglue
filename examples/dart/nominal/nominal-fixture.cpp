@@ -6,7 +6,7 @@
 
 namespace dart = polyglue::dart;
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_pg_modes_call_configuration_select(dart::Attachment*, const pg_token*, const std::uint64_t*, const dart::ByteValues*, std::uint64_t*, dart::ByteValues*);
+extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_pg_modes_call_configuration_select(dart::Attachment*, const pg_token*, const std::uint64_t*, const polyglue::ByteValues*, std::uint64_t*, polyglue::ByteValues*);
 
 extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_bind(const pg_token* context, pg_token* owner) {
     return bind_cpp_configuration(*context, owner);

@@ -8,7 +8,7 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 _TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-_RESERVED_TYPES = {"BigInt", "BigUint64Array", "Bindings", "Context", "Error", "Object", "PolyGlueError", "ProviderOwner", "TypeError", "WasmBridge", "WeakSet"}
+_RESERVED_TYPES = {"BigInt", "BigUint64Array", "Bindings", "Context", "Error", "Object", "PolyGlueError", "ProviderOwner", "TypeError", "Uint8Array", "WasmBridge", "WeakSet"}
 
 
 class WasmProfile:
@@ -38,6 +38,9 @@ class WasmProfile:
         if native_type.float_width:
             return "number"
 
+        if native_type.value_kind:
+            return "string" if native_type.value_kind == "PG_VALUE_UTF8" else "Uint8Array"
+
         if native_type.record or native_type.nominal:
             return native_type.cpp_name
 
@@ -54,6 +57,10 @@ class WasmProfile:
         if native_type.float_width:
             return f"requireFloat({value}, {native_type.float_width})"
 
+        if native_type.value_kind:
+            helper = "requireText" if native_type.value_kind == "PG_VALUE_UTF8" else "snapshotBytes"
+            return f"{helper}({value})"
+
         if native_type.record:
             return f'requireRecord({value}, _pg{native_type.cpp_name}Instances, "{native_type.cpp_name}")'
 
@@ -63,9 +70,14 @@ class WasmProfile:
         width, signed = _TYPES[native_type.c_name]
         return f"requireInteger({value}, {width}, {signed})"
 
-    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int) -> str:
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
         if native_type.record:
-            return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset})"
+            payload = f", {references}, {invalid}" if native_type.owned_name else ""
+            return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
+
+        if native_type.value_kind:
+            writer = "writeText" if native_type.value_kind == "PG_VALUE_UTF8" else "writeBytes"
+            return f"{references}.{writer}({offset}, {value}, {invalid})"
 
         if native_type.float_width:
             return f"{words}[{offset}] = encodeFloat({value}, {native_type.float_width})"
@@ -76,7 +88,7 @@ class WasmProfile:
         return f"{words}[{offset}] = BigInt.asUintN(64, BigInt({self.validate(native_type, value)}))"
 
     @staticmethod
-    def decode(native_type: NativeType, words: str, offset: str | int) -> str:
+    def decode(native_type: NativeType, words: str, offset: str | int, references: str) -> str:
         if native_type.boolean:
             return f"decodeBoolean({words}[{offset}])"
 
@@ -84,7 +96,12 @@ class WasmProfile:
             return f"decodeFloat({words}[{offset}], {native_type.float_width})"
 
         if native_type.record:
-            return f"_pgRead{native_type.cpp_name}({words}, {offset})"
+            payload = f", {references}" if native_type.owned_name else ""
+            return f"_pgRead{native_type.cpp_name}({words}, {offset}{payload})"
+
+        if native_type.value_kind:
+            reader = "readText" if native_type.value_kind == "PG_VALUE_UTF8" else "readBytes"
+            return f"{references}.{reader}({offset})"
 
         if native_type.nominal:
             signed = "true" if native_type.nominal == "enum" else "false"

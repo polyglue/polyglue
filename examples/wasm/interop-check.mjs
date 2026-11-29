@@ -67,11 +67,11 @@ export async function verifyInterop(createModule, { Integers, Sample, PolyGlueEr
             input.setBigUint64(8, 0n, true);
             input.setBigUint64(16, 17n, true);
             input.setBigUint64(24, 256n, true);
-            check(wasm._pg_wasm_invoke_pg_arithmetic_call_probe_echo(address, scratch, scratch + 48) === 1, "A noncanonical boolean must fail before narrowing");
+            check(wasm._pg_wasm_invoke_pg_arithmetic_call_probe_echo(address, scratch, scratch + 48, 0, 0) === 1, "A noncanonical boolean must fail before narrowing");
             input.setBigUint64(24, 1n, true);
             input.setBigUint64(32, 1n << 32n, true);
             input.setBigUint64(40, 0n, true);
-            check(wasm._pg_wasm_invoke_pg_arithmetic_call_probe_echo(address, scratch, scratch + 48) === 1, "A float32 carrier with high bits must fail");
+            check(wasm._pg_wasm_invoke_pg_arithmetic_call_probe_echo(address, scratch, scratch + 48, 0, 0) === 1, "A float32 carrier with high bits must fail");
         } finally {
             wasm._free(scratch);
         }

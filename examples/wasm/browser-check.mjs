@@ -10,6 +10,7 @@ const wasmFile = compiledFile.replace(/\.mjs$/, ".wasm");
 const compiledRoute = `/compiled/${compiledFile}`;
 const routes = new Map([
     ["/generated/polyglue-wasm.mjs", generatedPath],
+    ["/generated/support/wasm/byte-values.mjs", resolve(support, "byte-values.mjs")],
     ["/generated/support/wasm/polyglue-error.mjs", resolve(support, "polyglue-error.mjs")],
     ["/generated/support/wasm/wasm-bridge.mjs", resolve(support, "wasm-bridge.mjs")],
     ["/generated/support/wasm/word-values.mjs", resolve(support, "word-values.mjs")],

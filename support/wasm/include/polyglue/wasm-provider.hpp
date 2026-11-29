@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <new>
+#include <polyglue/wasm-byte-values.hpp>
 #include <polyglue/wasm-values.hpp>
 #include <span>
 
@@ -14,7 +15,7 @@ class Provider {
 
     static void PG_CALL destroy(void* cookie) noexcept;
 
-    pg_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output) const noexcept;
+    pg_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const ByteValues* input_values = nullptr, ByteValues* output_values = nullptr) const noexcept;
 
    private:
     std::uint32_t key_;

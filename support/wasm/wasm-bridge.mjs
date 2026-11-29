@@ -1,6 +1,7 @@
+import { ByteValues } from "./byte-values.mjs";
 import { PolyGlueError } from "./polyglue-error.mjs";
 
-const abiVersion = 1;
+const abiVersion = 2;
 const tokenWidth = 4;
 const wordBytes = 8;
 const invalidArgument = 1;
@@ -31,7 +32,7 @@ export class WasmBridge {
         const bridge = new WasmBridge();
         const module = await factory({
             ...options,
-            polyglueDispatch: (key, operation, input, width, output, resultWidth) => bridge.#dispatch(key, operation, input, width, output, resultWidth),
+            polyglueDispatch: (key, operation, input, width, inputHandle, output, resultWidth, outputHandle) => bridge.#dispatch(key, operation, input, width, inputHandle, output, resultWidth, outputHandle),
             polyglueDrop: (key) => bridge.#providers.delete(key),
         });
 
@@ -85,16 +86,40 @@ export class WasmBridge {
         return this.#acquire(owner, "provider", (input, output) => this.#module[entryPoint](input, output));
     }
 
-    invoke(owner, entryPoint, input, outputWidth) {
+    invoke(owner, entryPoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode) {
         const token = this.#find(owner, "provider");
-        return this.#withWords(tokenWidth + input.length + outputWidth, (address) => {
+        const usesValues = inputValues || outputValues;
+        const width = tokenWidth + inputWidth + outputWidth + (usesValues ? 1 : 0);
+
+        return this.#withWords(width, (address) => this.#withValues(inputValues ? inputWidth : 0, (inputHandle) => this.#withValues(outputValues ? outputWidth : 0, (outputHandle) => {
             const argumentsAt = address + tokenWidth * wordBytes;
-            const resultAt = argumentsAt + input.length * wordBytes;
+            const resultAt = argumentsAt + inputWidth * wordBytes;
+            const descriptor = usesValues ? resultAt + outputWidth * wordBytes : 0;
+            const words = new BigUint64Array(inputWidth);
+            encode(words, new ByteValues(this.#module, inputHandle, descriptor));
             this.#write(address, token.words);
-            this.#write(argumentsAt, input);
-            check(this.#module[entryPoint](address, argumentsAt, resultAt));
-            return this.#read(resultAt, outputWidth);
-        });
+            this.#write(argumentsAt, words);
+            check(this.#module[entryPoint](address, argumentsAt, resultAt, inputHandle, outputHandle));
+            return decode(this.#read(resultAt, outputWidth), new ByteValues(this.#module, outputHandle, descriptor));
+        })));
+    }
+
+    #withValues(width, use) {
+        if (width === 0) {
+            return use(0);
+        }
+
+        const handle = this.#module._pg_wasm_values_create(width) >>> 0;
+
+        if (handle === 0) {
+            throw new PolyGlueError(resourceExhausted);
+        }
+
+        try {
+            return use(handle);
+        } finally {
+            this.#module._pg_wasm_values_release(handle);
+        }
     }
 
     #acquire(token, kind, acquire) {
@@ -178,15 +203,15 @@ export class WasmBridge {
         }
     }
 
-    #dispatch(key, operation, input, width, output, resultWidth) {
+    #dispatch(key, operation, input, width, inputHandle, output, resultWidth, outputHandle) {
         const dispatch = this.#providers.get(key);
 
         if (dispatch === undefined) {
             return staleHandle;
         }
 
-        try {
-            const result = dispatch(operation, this.#read(input, width));
+        const call = (descriptor) => {
+            const result = dispatch(operation, this.#read(input, width), new ByteValues(this.#module, inputHandle, descriptor), new ByteValues(this.#module, outputHandle, descriptor));
 
             if (result.length !== resultWidth) {
                 return invalidArgument;
@@ -194,6 +219,10 @@ export class WasmBridge {
 
             this.#write(output, result);
             return 0;
+        };
+
+        try {
+            return inputHandle !== 0 || outputHandle !== 0 ? this.#withWords(1, call) : call(0);
         } catch (error) {
             const status = error instanceof PolyGlueError ? error.status : providerFailed;
             return Number.isInteger(status) && status > 0 && status <= providerFailed ? status : providerFailed;

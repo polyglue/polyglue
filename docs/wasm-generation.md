@@ -1,6 +1,6 @@
 # Generate WebAssembly bindings
 
-PolyGlue generates a WASM32 adapter, a JavaScript ES module and TypeScript declarations for synchronous boolean, integer, floating-point, enum, flags and record contracts. The adapter compiles the same [C/C++ support runtime](native-support.md) with Emscripten. JavaScript and C++ can both supply implementations.
+PolyGlue generates a WASM32 adapter, a JavaScript ES module and TypeScript declarations for synchronous boolean, integer, floating-point, enum, flags, text, bytes and record contracts. The adapter compiles the same [C/C++ support runtime](native-support.md) with Emscripten. JavaScript and C++ can both supply implementations.
 
 Activate Emscripten 7.0.1 before configuring the sample. Use Node.js 26 for the test commands.
 
@@ -19,7 +19,7 @@ examples/wasm/node_modules/.bin/playwright install --only-shell chromium
 node examples/wasm/browser-check.mjs "$work/bundle/polyglue-wasm.mjs" "$work/native/arithmetic-wasm.mjs"
 ```
 
-In a consumer build, add the bundled support CMake project, include `support/wasm/wasm-target.cmake`, compile `polyglue-wasm.cpp` and link `PolyGlue::wasm`. Build an Emscripten ES module with the modularized factory, `HEAPU8`, `_malloc` and `_free` available as shown in the example. Pass that factory to `loadBindings`. Loading verifies the ABI and generated contract. Call `openContext()` explicitly before binding providers.
+In a consumer build, add the bundled support CMake project, include `support/wasm/wasm-target.cmake`, compile `polyglue-wasm.cpp` and link `PolyGlue::wasm`. Build an Emscripten ES module with the modularized factory, `HEAPU8`, `_malloc` and `_free` available as shown in the example. Pass that factory to `loadBindings`. Loading verifies the ABI and generated contract. The support target enables native WebAssembly exceptions so C++ failures can unwind and be translated into statuses. Call `openContext()` explicitly before binding providers.
 
 Use `bigint` for signed and unsigned 64-bit values. Smaller integer fields use checked JavaScript numbers. Boolean fields require JavaScript boolean values. Floating-point fields use JavaScript numbers. Conversion to float32 rounds to nearest with ties to even and rejects finite overflow. Generated records are immutable, including nested records. The bridge copies values across the boundary and reacquires its memory view after a call can grow linear memory.
 
@@ -28,3 +28,9 @@ Use `Mode.Current` for an enum case or `Mode.fromRawValue(7)` to validate a raw 
 Close both provider owners and connected proxies when they are no longer needed. Each proxy has an independent ticket. A context close can report that providers still own tickets. Release them and close the context again. The last provider ticket and call pin release the JavaScript callback root. Trusted native integrations can use `bindNative` and `withNativeOwner` to call consumer-supplied WASM exports. Their temporary offsets are valid only for the duration of that synchronous call.
 
 This profile covers single-threaded WASM32. Async operations, streams, threaded modules, buffer and borrow contracts, and other browser engines remain open.
+
+## Text and bytes
+
+Use `string` for IDL `string` and `Uint8Array` for `bytes` in JavaScript and TypeScript. The bridge preserves leading U+FEFF, decomposed text, embedded NUL and supplementary characters. It rejects malformed UTF-8 and unpaired UTF-16 surrogates.
+
+Binary fields copy the array at construction and on field access. Calls copy binary arguments and return independent arrays. The bridge rejects detached, out-of-bounds and shared-memory views for this value type. [Shared IDL](../examples/native-values/messages.idl) · [JavaScript and C++ example](../examples/wasm/values/interop-check.mjs) · [TypeScript example](../examples/wasm/values/types-check.mts)

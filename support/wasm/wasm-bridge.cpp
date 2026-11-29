@@ -11,7 +11,7 @@ EM_JS(int, pg_wasm_has_host, (), {
 namespace wasm = polyglue::wasm;
 
 extern "C" EMSCRIPTEN_KEEPALIVE std::uint32_t pg_wasm_abi() {
-    return pg_wasm_has_host() ? PG_ABI_VERSION : 0;
+    return pg_wasm_has_host() ? 2 : 0;
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_context_open(std::uint32_t output) {

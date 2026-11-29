@@ -4083,7 +4083,9 @@ Kotlin uses `String` and `ByteArray`. The [Android fixture](examples/android/src
 
 Objective-C uses `NSString` and `NSData`, with Swift importing them as `String` and `Data`. The [Objective-C and Swift fixtures](examples/apple/objc/values) passed on macOS arm64 and the iOS 27.2 arm64 simulator with Xcode 27.2. The Objective-C and C++ fixture also passed under ASan and UBSan on macOS. The tests verify both Objective-C and C++ call directions, strict Unicode, leading U+FEFF, malformed UTF-8 and UTF-16, nested values, and snapshots of mutable Foundation inputs and external data buffers.
 
-Dart Native uses `String` and `Uint8List`. The [Dart and C++ fixture](examples/dart/values/values_check.dart) passed in JIT and AOT on macOS arm64 with Dart 3.14.1. It checks both call directions, two leading BOM code points, supplementary and decomposed text, embedded NUL, invalid UTF-8 and unpaired surrogates, empty values, and content equality and independent copies in nested records. Async and other backends remain open.
+Dart Native uses `String` and `Uint8List`. The [Dart and C++ fixture](examples/dart/values/values_check.dart) passed in JIT and AOT on macOS arm64 with Dart 3.14.1. It checks both call directions, two leading BOM code points, supplementary and decomposed text, embedded NUL, invalid UTF-8 and unpaired surrogates, empty values, and content equality and independent copies in nested records.
+
+JavaScript and TypeScript on WASM32 use `string` and `Uint8Array`. The [WASM values fixture](examples/wasm/values/interop-check.mjs) passed with Emscripten 7.0.1 in Node 26.10.0 and Chromium 159 on macOS arm64. It checks both provider directions, independent and empty bytes, exact Unicode, invalid encodings and typed array views, stale byte handles, and reentrant calls during memory growth. The [TypeScript consumer](examples/wasm/values/types-check.mts) passed strict type checking. Async and the remaining target profiles remain open.
 
 #### Attachments
 

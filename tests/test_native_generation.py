@@ -211,12 +211,14 @@ def test_rejects_unlowerable_semantics_before_creating_artifacts(tmp_path, decla
 
 
 @pytest.mark.parametrize("declarations", ["record Item { text: string; }", "interface Service { read(): bytes; }", "interface Service { write(data: bytes): void; }"])
-def test_value_generation_requires_a_supported_target(tmp_path, declarations):
+def test_synchronous_values_share_the_c_header_across_targets(tmp_path, declarations):
     compiler = Compiler.from_file(project(tmp_path, f"module demo; {declarations}"))
-    compiler.generate("cpp", tmp_path / "generated")
+    compiler.generate("c", tmp_path / "c")
+    header = (tmp_path / "c" / "polyglue-native.h").read_bytes()
 
-    with pytest.raises(SemanticError, match="String and bytes generation"):
-        compiler.validate("wasm")
+    for target in ("cpp", "dart", "kotlin", "objc", "swift", "wasm"):
+        compiler.generate(target, tmp_path / target)
+        assert (tmp_path / target / "polyglue-native.h").read_bytes() == header
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])
