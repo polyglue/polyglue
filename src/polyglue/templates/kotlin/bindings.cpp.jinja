@@ -6,6 +6,9 @@
 #include <polyglue/float-word.hpp>
 
 #include <polyglue/jni-provider.hpp>
+{% if plan.has_async %}
+#include <polyglue/jni-async-consumer.hpp>
+{% endif %}
 
 namespace pg_jni = polyglue::jni;
 
@@ -62,6 +65,7 @@ namespace {
 {% set operation_index = loop.index0 %}
 {% if operation.async_contract %}
 {% include "kotlin/async-provider.cpp.jinja" %}
+{% include "kotlin/async-consumer.cpp.jinja" %}
 
 {% else %}
 pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if output_slots %}, {{ submit_type(operation) }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
@@ -109,7 +113,6 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
     return status;
 }
 
-{% if not interface.has_async %}
 pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArray arguments, jobjectArray argument_bytes, jlongArray result, jobjectArray result_bytes) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, {{ output_width }}> output{};
@@ -150,7 +153,6 @@ pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArr
     return pg_jni::write(env, result, output) ? PG_OK : PG_INVALID_ARGUMENT;
 }
 
-{% endif %}
 {% endif %}
 {% endfor %}
 const {{ interface.c_name }}_table {{ interface.c_name }}_jvm_table = {
@@ -215,37 +217,77 @@ extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
     (void)pg_async_completion_release(completion);
 }
 
-{% else %}
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeConnect(JNIEnv* env, jobject, jlongArray owner, jlongArray output) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeStart(JNIEnv* env, jobject, jlongArray context, jlongArray owner, jlongArray cancellation, jint operation, jlongArray arguments, jobjectArray argument_bytes, jobject consumer) {
+    pg_token control{};
+    pg_token provider{};
+    pg_token token{};
+
+    if (!pg_jni::read_token(env, context, control) || !pg_jni::read_token(env, owner, provider) || !pg_jni::read_token(env, cancellation, token)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    switch (operation) {
+{% for operation in interface.operations %}
+{% if operation.async_contract %}
+        case {{ loop.index0 }}:
+            return pg_jni::status_word(start_{{ operation.function }}(env, control, provider, token, arguments, argument_bytes, consumer));
+{% endif %}
+{% endfor %}
+        default:
+            return PG_INVALID_ARGUMENT;
+    }
+}
+
+{% endif %}
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeConnect(JNIEnv* env, jobject, jlongArray owner, {% if interface.has_async %}jlongArray context, {% endif %}jlongArray output) {
     pg_token token{};
 
     if (!pg_jni::matches<4>(env, output) || !pg_jni::read_token(env, owner, token)) {
         return PG_INVALID_ARGUMENT;
     }
 
+{% if interface.has_async %}
+    pg_token control{};
+
+    if (!pg_jni::read_token(env, context, control)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    const auto validated = pg_async_binding_validate(control, token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+
+    if (validated != PG_OK) {
+        return pg_jni::status_word(validated);
+    }
+{% else %}
     pg_provider_call call{};
     const auto entered = pg_provider_enter(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
 
     if (entered != PG_OK) {
         return pg_jni::status_word(entered);
     }
+{% endif %}
 
     pg_token retained{};
     const auto status = pg_provider_retain(token, &retained);
+{% if not interface.has_async %}
     const auto left = pg_provider_leave(call.pin);
+{% endif %}
 
     if (status != PG_OK) {
         return pg_jni::status_word(status);
     }
 
+{% if not interface.has_async %}
     if (left != PG_OK) {
         pg_provider_release(retained);
         return pg_jni::status_word(left);
     }
+{% endif %}
 
     return pg_jni::status_word(pg_jni::publish_owner(env, output, retained));
 }
 
+{% if interface.operations | rejectattr("async_contract") | list %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeInvoke(JNIEnv* env, jobject, jlongArray owner, jint operation, jlongArray arguments, jobjectArray argument_bytes, jlongArray result, jobjectArray result_bytes) {
     pg_token token{};
 
@@ -255,8 +297,10 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
 
     switch (operation) {
 {% for operation in interface.operations %}
+{% if not operation.async_contract %}
         case {{ loop.index0 }}:
             return pg_jni::status_word(consume_{{ operation.function }}(env, token, arguments, argument_bytes, result, result_bytes));
+{% endif %}
 {% endfor %}
         default:
             return PG_INVALID_ARGUMENT;

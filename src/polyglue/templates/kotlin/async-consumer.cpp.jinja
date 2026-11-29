@@ -1,0 +1,55 @@
+
+pg_status deliver_{{ operation.function }}(pg_jni::AsyncConsumer& consumer, JNIEnv* env, pg_token operation) noexcept {
+    struct Materializer {
+        pg_jni::AsyncConsumer& consumer;
+        JNIEnv* env;
+    };
+
+    Materializer materializer{consumer, env};
+    const auto decode = [](void* cookie, pg_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> pg_status {
+        const auto& target = *static_cast<Materializer*>(cookie);
+        std::array<jlong, {{ output_width }}> words{};
+{% if output_width and not operation.result.value_kind %}
+        {{ write_word(operation.result, "value", "words.data()", 0) }};
+{% endif %}
+        const auto copy = [&]([[maybe_unused]] pg_jni::ByteArrays& bytes) noexcept -> pg_status {
+{% for index, path, kind in output_slots %}
+{{ preserved("copied" ~ index, "bytes.write(" ~ index ~ ", value" ~ path ~ ")") | indent(12, first=true) -}}
+{% endfor %}
+            return PG_OK;
+        };
+        return target.consumer.materialize(target.env, words, {{ output_refs }}, copy);
+    };
+    return polyglue_private_{{ operation.async_prefix }}_deliver(operation, decode, &materializer);
+}
+
+pg_status start_{{ operation.function }}(JNIEnv* env, pg_token context, pg_token owner, pg_token cancellation, jlongArray arguments, jobjectArray argument_bytes, jobject callback) noexcept {
+    std::array<jlong, {{ input_width }}> input{};
+
+    if (!pg_jni::read(env, arguments, input) || !pg_jni::ByteArrays::matches(env, argument_bytes, {{ input_refs }})) {
+        return PG_INVALID_ARGUMENT;
+    }
+{% if input_slots %}
+
+    std::array<std::vector<std::uint8_t>, {{ input_width }}> buffers{};
+    pg_jni::ByteArrays input_values(env, argument_bytes);
+{{ read_bytes("input_values", input_slots, "PG_INVALID_ARGUMENT") | trim | indent(4, first=true) }}
+{% endif %}
+
+{{ check_words("input", profile.layout.field_checks(operation.arguments), "PG_INVALID_ARGUMENT") }}    pg_jni::AsyncConsumer* consumer = nullptr;
+    const auto created = pg_jni::AsyncConsumer::create(env, callback, deliver_{{ operation.function }}, consumer);
+
+    if (created != PG_OK) {
+        return created;
+    }
+
+    pg_token operation{};
+    const auto started = {{ operation.async_prefix }}_observing(context, owner, cancellation{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input.data()", offset, "buffers.data()") }}{% endfor %}, &operation);
+
+    if (started != PG_OK) {
+        pg_jni::AsyncConsumer::discard(env, consumer);
+        return started;
+    }
+
+    return pg_jni::AsyncConsumer::watch(env, consumer, operation);
+}

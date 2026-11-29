@@ -90,9 +90,9 @@ The `owner` comes from a provider binding in an explicit context. See the runnab
 | Closed enum | `enum Mode { Default = -2147483648, Current = 7 }` | ✅ `Mode::Current` | ✅ `Mode.Current` | ✅ `Mode.Current` |
 | Flags | `flags Access { Read = 1, Remote = 2147483648 }` | ✅ `Access::fromBits(2147483649u)` | ✅ `val access = Access.Read or Access.Remote` | ✅ `let access: Access = [.Read, .Remote]` |
 | Interface and instance call | `interface Calculator { sum(input: Operands): Answer; }` | ✅ `api->sum({20, 22})` | ✅ `api.sum(Operands(20, 22))` | ✅ `try api.sum(input: operands)` |
-| Async instance call | `async calibrate(reading: Reading, offset: int16): Reading;` | ✅ `api->calibrate(Reading{42, 10}, 2).get()` | 🧭 `api.calibrate(Reading(42UL, 10), 2.toShort())` in a suspending function | ✅ `try await api.calibrate(reading: Reading(sensor: 42, value: 10), offset: 2)` |
+| Async instance call | `async calibrate(reading: Reading, offset: int16): Reading;` | ✅ `api->calibrate(Reading{42, 10}, 2).get()` | ✅ `api.calibrate(Reading(42UL, 10), 2.toShort())` | ✅ `try await api.calibrate(reading: Reading(sensor: 42, value: 10), offset: 2)` |
 
-C, C++ and Swift accept async text and bytes, including inside nested records. Kotlin and Swift can also provide async implementations for native callers. [Async IDL](../examples/native-async/operations.idl) · [Swift consumer](swift-generation.md#call-a-native-async-provider) · [Kotlin provider](kotlin-generation.md#asynchronous-kotlin-providers)
+C, C++, Kotlin and Swift accept async text and bytes, including inside nested records. Kotlin and Swift can also provide async implementations for native callers. [Async IDL](../examples/native-async/operations.idl) · [Swift consumer](swift-generation.md#call-a-native-async-provider) · [Kotlin consumer](kotlin-generation.md#call-a-native-async-provider) · [Kotlin provider](kotlin-generation.md#asynchronous-kotlin-providers)
 
 Enums use their assigned values. Flags can combine declared bits and accept the empty mask. The C++ `get()` call waits for the result on the calling thread. The fixture also exercises an explicit future cancellation. [Native async IDL and fixtures](../examples/native-async/operations.idl)
 

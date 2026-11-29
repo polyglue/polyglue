@@ -154,7 +154,7 @@ def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path)
     assert "output_values.write(1, PG_VALUE_UTF8, native_result.label)" in shim
 
 
-def test_kotlin_async_providers_export_suspend_methods_and_share_native_abi(tmp_path):
+def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
     source = "module demo; record Item { title: string; data: bytes; } interface Player { async play(url: string): void; async echo(input: Item): Item; pause(): void; }"
@@ -174,8 +174,14 @@ def test_kotlin_async_providers_export_suspend_methods_and_share_native_abi(tmp_
     assert "fun `pause`(): kotlin.Unit" in interface
     assert "scope: CoroutineScope" in binding
     assert "AsyncProvider.dispatch" in binding
+    assert "AsyncConsumer.await" in binding
+    assert "use: suspend (Player) -> _PgResult" in binding
     assert (kotlin / "support/kotlin-async/AsyncProvider.kt").is_file()
     assert not (native / "support/kotlin-async").exists()
     assert not (kotlin / "kotlin/polyglue/support/AsyncProvider.kt").exists()
     assert "pg_demo_async_player_echo_complete" in bridge
     assert "pg_async_execution_end(execution)" in bridge
+    assert "_echo_observing(" in bridge
+    assert "_echo_deliver(" in bridge
+    assert "PlayerBinding_nativeInvoke" in bridge
+    assert (kotlin / "support/kotlin-async/AsyncConsumer.kt").is_file()

@@ -12,6 +12,9 @@ val valuesCppBundle = file(providers.gradleProperty("polyglueValuesCppBundle").g
 val audioKotlinBundle = file(providers.gradleProperty("polyglueAudioKotlinBundle").get())
 val audioCppBundle = file(providers.gradleProperty("polyglueAudioCppBundle").get())
 
+val asyncKotlinBundle = file(providers.gradleProperty("polyglueAsyncKotlinBundle").get())
+val asyncCppBundle = file(providers.gradleProperty("polyglueAsyncCppBundle").get())
+
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 }
@@ -35,7 +38,7 @@ android {
         }
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DPOLYGLUE_KOTLIN_BUNDLE=${kotlinBundle.absolutePath}", "-DPOLYGLUE_CPP_BUNDLE=${cppBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_KOTLIN_BUNDLE=${nominalKotlinBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_CPP_BUNDLE=${nominalCppBundle.absolutePath}", "-DPOLYGLUE_VALUES_KOTLIN_BUNDLE=${valuesKotlinBundle.absolutePath}", "-DPOLYGLUE_VALUES_CPP_BUNDLE=${valuesCppBundle.absolutePath}", "-DPOLYGLUE_AUDIO_KOTLIN_BUNDLE=${audioKotlinBundle.absolutePath}", "-DPOLYGLUE_AUDIO_CPP_BUNDLE=${audioCppBundle.absolutePath}")
+                arguments += listOf("-DPOLYGLUE_KOTLIN_BUNDLE=${kotlinBundle.absolutePath}", "-DPOLYGLUE_CPP_BUNDLE=${cppBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_KOTLIN_BUNDLE=${nominalKotlinBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_CPP_BUNDLE=${nominalCppBundle.absolutePath}", "-DPOLYGLUE_VALUES_KOTLIN_BUNDLE=${valuesKotlinBundle.absolutePath}", "-DPOLYGLUE_VALUES_CPP_BUNDLE=${valuesCppBundle.absolutePath}", "-DPOLYGLUE_AUDIO_KOTLIN_BUNDLE=${audioKotlinBundle.absolutePath}", "-DPOLYGLUE_AUDIO_CPP_BUNDLE=${audioCppBundle.absolutePath}", "-DPOLYGLUE_ASYNC_KOTLIN_BUNDLE=${asyncKotlinBundle.absolutePath}", "-DPOLYGLUE_ASYNC_CPP_BUNDLE=${asyncCppBundle.absolutePath}")
             }
         }
     }
@@ -48,7 +51,7 @@ android {
     }
 
     sourceSets.named("main") {
-        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("support/kotlin-async").absolutePath))
+        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("support/kotlin-async").absolutePath, asyncKotlinBundle.resolve("kotlin").absolutePath))
     }
 
     sourceSets.named("androidTest") {

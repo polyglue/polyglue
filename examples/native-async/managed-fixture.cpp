@@ -1,4 +1,4 @@
-#include "async-fixture.h"
+#include "managed-fixture.h"
 
 #include <cstdlib>
 #include <limits>
@@ -70,22 +70,22 @@ class Sensor final : public pg::Sensor::Provider {
 
 }  // namespace
 
-extern "C" pg_status pg_swift_bind_sensor(pg_token context, pg_token* owner) {
+extern "C" pg_status pg_async_fixture_bind_sensor(pg_token context, pg_token* owner) {
     std::unique_ptr<pg::Sensor::Provider> sensor = std::make_unique<Sensor>();
     return pg::Sensor::bind(context, sensor, owner);
 }
 
-extern "C" pg_status pg_swift_bind_messages(pg_token context, pg_token* owner) {
+extern "C" pg_status pg_async_fixture_bind_messages(pg_token context, pg_token* owner) {
     std::unique_ptr<pg::Messages::Provider> messages = std::make_unique<Messages>();
     return pg::Messages::bind(context, messages, owner);
 }
 
-extern "C" std::uint8_t pg_swift_echo_pending() {
+extern "C" std::uint8_t pg_async_fixture_echo_pending() {
     const std::lock_guard lock(mutex);
     return pending.has_value();
 }
 
-extern "C" pg_status pg_swift_finish_echo() {
+extern "C" pg_status pg_async_fixture_finish_echo() {
     std::optional<Echo> finished;
 
     {

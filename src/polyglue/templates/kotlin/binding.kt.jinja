@@ -2,6 +2,7 @@ package {{ profile.package_declaration }}
 
 {% if interface.has_async %}
 import kotlinx.coroutines.CoroutineScope
+import polyglue.support.AsyncConsumer
 import polyglue.support.AsyncProvider
 {% endif %}
 import polyglue.support.PolyGlueCallback
@@ -58,23 +59,32 @@ public object {{ interface.cpp_name }}Binding {
         return PolyGlueProvider.acquire { owner -> nativeBind(context.token, callback, owner) }
     }
 
-{% if not interface.has_async %}
-    public fun <_PgResult> connect(owner: PolyGlueProvider, use: ({{ interface.cpp_name }}) -> _PgResult): _PgResult {
-        val retained = PolyGlueProvider.acquire { token -> nativeConnect(owner.borrow(), token) }
+    public {% if interface.has_async %}suspend {% endif %}fun <_PgResult> connect(owner: PolyGlueProvider, {% if interface.has_async %}context: PolyGlueContext, {% endif %}use: {% if interface.has_async %}suspend {% endif %}({{ interface.cpp_name }}) -> _PgResult): _PgResult {
+        val retained = PolyGlueProvider.acquire { token -> nativeConnect(owner.borrow(), {% if interface.has_async %}context.token, {% endif %}token) }
         return retained.use {
             val proxy = object : {{ interface.cpp_name }} {
 {% for operation in interface.operations %}
-                override fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
+                override {% if operation.async_contract %}suspend {% endif %}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
                     val _pgInput = kotlin.LongArray({{ profile.layout.field_width(operation.arguments) }})
+{% if not operation.async_contract %}
                     val _pgResult = kotlin.LongArray({{ profile.layout.width(operation.result) }})
+{% endif %}
                     val _pgInputBytes = {% if operation.arguments | selectattr("type.owned_name") | list %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
+{% if not operation.async_contract %}
                     val _pgResultBytes = {% if operation.result.owned_name %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
+{% endif %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
                     {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "_pgInput", offset, "_pgInputBytes", "1") }}
 {% endfor %}
+{% if operation.async_contract %}
+                    return AsyncConsumer.await(context, { {{ "_pgResult" if operation.result.c_name != "void" else "_" }}, {{ "_pgResultBytes" if operation.result.owned_name else "_" }} -> {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.decode(operation.result, "_pgResult", 0, "_pgResultBytes") }} }) { token, consumer ->
+                        nativeStart(context.token, retained.borrow(), token, {{ loop.index0 }}, _pgInput, _pgInputBytes, consumer)
+                    }
+{% else %}
                     PolyGlueRuntimeError.check(nativeInvoke(retained.borrow(), {{ loop.index0 }}, _pgInput, _pgInputBytes, _pgResult, _pgResultBytes))
 {% if operation.result.c_name != "void" %}
                     return {{ profile.decode(operation.result, "_pgResult", 0, "_pgResultBytes") }}
+{% endif %}
 {% endif %}
                 }
 {% endfor %}
@@ -83,12 +93,13 @@ public object {{ interface.cpp_name }}Binding {
         }
     }
 
-{% endif %}
     private external fun nativeBind(context: kotlin.LongArray, provider: PolyGlueCallback, owner: kotlin.LongArray): kotlin.Int
+    private external fun nativeConnect(owner: kotlin.LongArray, {% if interface.has_async %}context: kotlin.LongArray, {% endif %}retained: kotlin.LongArray): kotlin.Int
 {% if interface.has_async %}
     private external fun nativeFinish(operation: kotlin.Int, completion: kotlin.LongArray, execution: kotlin.LongArray, status: kotlin.Int, output: kotlin.LongArray, outputBytes: kotlin.Array<kotlin.ByteArray?>?)
-{% else %}
-    private external fun nativeConnect(owner: kotlin.LongArray, retained: kotlin.LongArray): kotlin.Int
+    private external fun nativeStart(context: kotlin.LongArray, owner: kotlin.LongArray, cancellation: kotlin.LongArray, operation: kotlin.Int, input: kotlin.LongArray, inputBytes: kotlin.Array<kotlin.ByteArray?>?, consumer: AsyncConsumer<*>): kotlin.Int
+{% endif %}
+{% if interface.operations | rejectattr("async_contract") | list %}
     private external fun nativeInvoke(owner: kotlin.LongArray, operation: kotlin.Int, input: kotlin.LongArray, inputBytes: kotlin.Array<kotlin.ByteArray?>?, output: kotlin.LongArray, outputBytes: kotlin.Array<kotlin.ByteArray?>?): kotlin.Int
 {% endif %}
 }

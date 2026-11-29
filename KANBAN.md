@@ -6253,7 +6253,9 @@ The [Dart Native login fixture](examples/dart/result/result_check.dart) passed i
 
 #### Async playback
 
-The [Android audio fixture](examples/android/src/androidTest/kotlin/polyglue/example/AudioChecks.kt) passed on an arm64 emulator with CheckJNI enabled. An application-owned C++ thread calls the generated Kotlin provider. The provider prepares a WAV file, starts playback and pauses it on the Android main dispatcher. The fixture also verifies cancellation before entry using a closed coroutine scope. Flutter calls the same Kotlin provider through FFI and JNI in the [audio fixture](#kb-239). Kotlin async consumption remains open.
+The [Android audio fixture](examples/android/src/androidTest/kotlin/polyglue/example/AudioChecks.kt) passed on an arm64 emulator with CheckJNI enabled. An application-owned C++ thread calls the generated Kotlin provider. The provider prepares a WAV file, starts playback and pauses it on the Android main dispatcher. The fixture also verifies cancellation before entry using a closed coroutine scope. Flutter calls the same Kotlin provider through FFI and JNI in the [audio fixture](#kb-239).
+
+The [Android async consumer fixture](examples/android/src/androidTest/kotlin/polyglue/example/AsyncChecks.kt) passed on an Android 17 arm64 emulator with CheckJNI. The scoped Kotlin consumer calls synchronous and suspending methods on a C++ provider. The fixture verifies inline completion, a deferred result from a C++ thread, resumption on the Kotlin caller's dispatcher, nested text and bytes, runtime errors and late completion after cancellation. Streams, Java interop and desktop JVM conformance remain open.
 
 #### Attachments
 

@@ -20,7 +20,7 @@ enum AsyncCheck {
 
     private static func verifySensor(in context: pg_token) async throws {
         var token = pg_token()
-        try check(pg_swift_bind_sensor(context, &token))
+        try check(pg_async_fixture_bind_sensor(context, &token))
         let owner = try PolyGlueProvider(retaining: token)
         try check(pg_provider_release(token))
 
@@ -47,7 +47,7 @@ enum AsyncCheck {
 
     private static func verifyMessages(in context: pg_token) async throws {
         var token = pg_token()
-        try check(pg_swift_bind_messages(context, &token))
+        try check(pg_async_fixture_bind_messages(context, &token))
         let owner = try PolyGlueProvider(retaining: token)
         try check(pg_provider_release(token))
         let service = try connect(Messages.self, using: owner, in: context)
@@ -94,7 +94,7 @@ enum AsyncCheck {
             _ = try await beforeEntry.value
             preconditionFailure("Expected cancellation before entry")
         } catch is CancellationError {
-            precondition(pg_swift_echo_pending() == 0)
+            precondition(pg_async_fixture_echo_pending() == 0)
         }
     }
 
@@ -102,7 +102,7 @@ enum AsyncCheck {
         let clock = ContinuousClock()
         let deadline = clock.now + .seconds(5)
 
-        while pg_swift_echo_pending() == 0 {
+        while pg_async_fixture_echo_pending() == 0 {
             guard clock.now < deadline else {
                 throw PolyGlueRuntimeError(status: PG_NOT_READY)
             }
@@ -113,7 +113,7 @@ enum AsyncCheck {
     private static func finishFromWorker() async -> pg_status {
         await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
-                continuation.resume(returning: pg_swift_finish_echo())
+                continuation.resume(returning: pg_async_fixture_finish_echo())
             }
         }
     }
