@@ -3,11 +3,22 @@ import PolyGlueNativeABI
 enum PolyGlueArray {
     static func withView<Element, Output>(_ value: Swift.ContiguousArray<Element>, _ body: (pg_array_view) -> Output) -> Output {
         value.withUnsafeBufferPointer { buffer in
-            body(pg_array_view(data: buffer.baseAddress.map { Swift.UnsafeRawPointer($0) }, count: Swift.UInt64(buffer.count)))
+            body(view(buffer))
         }
     }
 
     static func withView<Output>(_ value: Swift.ContiguousArray<Swift.Bool>, _ body: (pg_array_view) -> Output) -> Output {
+        let bytes = Swift.ContiguousArray<Swift.UInt8>(value.lazy.map { $0 ? 1 : 0 })
+        return withView(bytes, body)
+    }
+
+    static func withView<Element, Output>(_ value: [Element], _ body: (pg_array_view) -> Output) -> Output {
+        value.withUnsafeBufferPointer { buffer in
+            body(view(buffer))
+        }
+    }
+
+    static func withView<Output>(_ value: [Swift.Bool], _ body: (pg_array_view) -> Output) -> Output {
         let bytes = Swift.ContiguousArray<Swift.UInt8>(value.lazy.map { $0 ? 1 : 0 })
         return withView(bytes, body)
     }
@@ -19,6 +30,15 @@ enum PolyGlueArray {
     static func booleans(_ view: pg_array_view) throws -> Swift.ContiguousArray<Swift.Bool> {
         let bytes = try checkedBuffer(view, kind: PG_SCALAR_BOOL, as: Swift.UInt8.self)
         return Swift.ContiguousArray(bytes.lazy.map { $0 == 1 })
+    }
+
+    static func copyList<Element>(_ view: pg_array_view, kind: pg_scalar_kind, as element: Element.Type) throws -> [Element] {
+        Swift.Array(try checkedBuffer(view, kind: kind, as: element))
+    }
+
+    static func booleanList(_ view: pg_array_view) throws -> [Swift.Bool] {
+        let bytes = try checkedBuffer(view, kind: PG_LIST_BOOL, as: Swift.UInt8.self)
+        return bytes.map { $0 == 1 }
     }
 
     static func read<Output>(_ owner: pg_token, kind: pg_scalar_kind, reader: pg_array_reader) throws -> Output {
@@ -55,5 +75,9 @@ enum PolyGlueArray {
         try PolyGlueProvider.check(pg_array_validate(kind, view))
         let address = view.data.map { $0.assumingMemoryBound(to: element) }
         return Swift.UnsafeBufferPointer(start: address, count: Swift.Int(view.count))
+    }
+
+    private static func view<Element>(_ buffer: Swift.UnsafeBufferPointer<Element>) -> pg_array_view {
+        pg_array_view(data: buffer.baseAddress.map { Swift.UnsafeRawPointer($0) }, count: Swift.UInt64(buffer.count))
     }
 }

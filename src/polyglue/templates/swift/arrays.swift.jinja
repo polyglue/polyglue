@@ -1,8 +1,14 @@
 {% for array in plan.arrays %}
 {% set swift = array | swift_type %}
 {% set element = array.array_element | swift_type %}
-{% set decode = "PolyGlueArray.booleans" if array.array_element.boolean else "PolyGlueArray.copy" %}
-{% set arguments = "" if array.array_element.boolean else ", kind: " ~ array.value_kind ~ ", as: " ~ element ~ ".self" %}
+{% set scalar_list = array.identity[0] == "list" %}
+{% if array.array_element.boolean %}
+{% set decode = "PolyGlueArray.booleanList" if scalar_list else "PolyGlueArray.booleans" %}
+{% set arguments = "" %}
+{% else %}
+{% set decode = "PolyGlueArray.copyList" if scalar_list else "PolyGlueArray.copy" %}
+{% set arguments = ", kind: " ~ array.value_kind ~ ", as: " ~ element ~ ".self" %}
+{% endif %}
 private func _pgWithNative<Output>(_ value: {{ swift }}, _ body: ({{ array.c_name }}) -> Output) -> Output {
     PolyGlueArray.withView(value) { view in
         body(polyglue_private_array_{{ array.c_name }}(view))

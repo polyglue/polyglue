@@ -1,0 +1,16 @@
+module scalar_lists;
+
+private const Maxima: list<uint64> = [18446744073709551615, 9007199254740993];
+
+record Sample {
+    maxima: list<uint64> = Maxima;
+    switches: list<bool> = [true, false, true];
+    readings: optional<list<float32>> = null;
+    reference: optional<array<float32>> = null;
+}
+
+interface Store {
+    echo(input: Sample): Sample;
+    inspect(input: optional<list<float32>>): Result<list<float32>, list<bool>>;
+    async measure(input: list<float64>): list<float64>;
+}

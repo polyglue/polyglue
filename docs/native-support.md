@@ -32,7 +32,7 @@ The candidate C11 API in `polyglue/value.h` provides independent copies of binar
 
 Generated C, C++, Dart Native, Kotlin, Objective-C, Swift and WebAssembly bindings use these functions for IDL arrays. [C and C++ bindings](native-generation.md#scalar-arrays) · [Dart bindings](dart-generation.md#scalar-arrays) · [Kotlin bindings](kotlin-generation.md#scalar-arrays) · [Objective-C bindings](objc-generation.md#scalar-arrays) · [Swift bindings](swift-generation.md#scalar-arrays) · [WebAssembly bindings](wasm-generation.md#scalar-arrays)
 
-The same functions support scalar lists with the `PG_LIST_*` scalar kinds defined in `polyglue/array.h`. These kinds share the element layouts and validation rules of the corresponding `PG_SCALAR_*` array kinds. Each owning ticket accepts only the kind that created it. [Generated scalar lists](native-generation.md#scalar-lists)
+The same functions support scalar lists with the `PG_LIST_*` scalar kinds defined in `polyglue/array.h`. These kinds share the element layouts and validation rules of the corresponding `PG_SCALAR_*` array kinds. Each owning ticket accepts only the kind that created it. [C and C++ scalar lists](native-generation.md#scalar-lists) · [Swift scalar lists](swift-generation.md#scalar-lists)
 
 ## Owned lists of text and bytes
 

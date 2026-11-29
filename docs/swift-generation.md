@@ -79,3 +79,15 @@ let readings = try await store.measure(label: "x", readings: [0.5, -8])
 ```
 
 Arrays can appear in record defaults, optionals and either branch of a business result. [Array IDL](../examples/native-arrays/arrays.idl) · [Swift fixture](../examples/apple/arrays/ArrayCheck.swift)
+
+## Scalar lists
+
+Swift maps `list<T>` to `[T]` for boolean and fixed-width numeric elements. Lists preserve order and duplicates. Optional list fields distinguish `nil` from an empty list. The bindings copy scoped native buffers into owning Swift values.
+
+```swift
+let sample = try store.echo(input: Sample(switches: [true, false, true]))
+let measured = try await store.measure(input: [2, -3.5, 2])
+let inspected = try store.inspect(input: nil)
+```
+
+Lists work in synchronous and asynchronous calls, records, defaults and both branches of a business result. A record can contain a list and a `ContiguousArray` of the same scalar type. [Scalar-list IDL](../examples/native-lists/scalar-lists.idl) · [Swift fixture](../examples/apple/lists/ListCheck.swift)

@@ -1,0 +1,3 @@
+module:
+  name: scalar_lists
+sources: [scalar-lists.idl]

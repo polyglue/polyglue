@@ -414,7 +414,7 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     assert "to_native_pg_lists_optional_list_float32" in cpp
     assert "to_native((*value), listValues)" in cpp
 
-    with pytest.raises(SemanticError, match=r"Lists currently require the C or C\+\+ target"):
+    with pytest.raises(SemanticError, match=r"Lists of text and bytes currently require the C or C\+\+ target"):
         compiler.generate("swift", tmp_path / "swift")
 
     assert not (tmp_path / "swift").exists()
@@ -428,8 +428,26 @@ def test_scalar_only_lists_use_the_same_target_guard_and_boolean_capture(tmp_pat
 
     assert "#include <polyglue/list-value.hpp>" in (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match=r"Lists currently require the C or C\+\+ target"):
+    with pytest.raises(SemanticError, match=r"Scalar lists currently require the C, C\+\+ or Swift target"):
         compiler.validate("wasm")
+
+
+def test_swift_scalar_lists_use_native_arrays_and_preserve_distinct_scalar_kinds(tmp_path):
+    fixture = Path(__file__).resolve().parents[1] / "examples/native-lists/scalar-lists.yaml"
+    compiler = Compiler.from_file(fixture)
+    compiler.generate("c", tmp_path / "c")
+    output = tmp_path / "swift"
+    compiler.generate("swift", output)
+
+    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "c/polyglue-native.h").read_bytes()
+    swift = (output / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert "Swift.Array<Swift.UInt64>([18446744073709551615, 9007199254740993])" in swift
+    assert "Swift.Array<Swift.Bool>([true, false, true])" in swift
+    assert "public let readings: Swift.Array<Swift.Float>?" in swift
+    assert "public let reference: Swift.ContiguousArray<Swift.Float>?" in swift
+    assert "PolyGlueArray.copyList(polyglue_private_view_pg_scalar_lists_list_float32(value), kind: PG_LIST_F32" in swift
+    assert "PolyGlueArray.booleanList(polyglue_private_view_pg_scalar_lists_list_bool(value))" in swift
+    assert "PolyGlueArray.read(owner, kind: PG_LIST_BOOL)" in swift
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])

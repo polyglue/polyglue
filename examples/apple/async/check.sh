@@ -55,3 +55,4 @@ run_fixture async examples/native-async/module.yaml AsyncBindings
 run_fixture result examples/native-result/module.yaml ResultBindings
 run_fixture optional examples/native-optional/module.yaml OptionalBindings
 run_fixture arrays examples/native-arrays/module.yaml ArrayBindings
+run_fixture lists examples/native-lists/scalar-lists.yaml ListBindings

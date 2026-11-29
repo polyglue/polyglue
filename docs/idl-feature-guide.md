@@ -155,9 +155,9 @@ C and C++ support ordered lists of strings and byte values. Duplicates and empty
 
 | IDL method | C++ | Kotlin | Swift |
 | --- | --- | --- | --- |
-| `async bits(input: list<bool>): list<bool>;` | ✅ `auto bits = api->bits({true, false}).get();` | 🧭 `val bits = api.bits(listOf(true, false))` | 🧭 `let bits = try await api.bits(input: [true, false])` |
+| `async measure(input: list<float64>): list<float64>;` | ✅ `auto values = api->measure({2, 3, 2}).get();` | 🧭 `val values = api.measure(listOf(2.0, 3.0, 2.0))` | ✅ `let values = try await api.measure(input: [2, 3, 2])` |
 
-C and C++ also support ordered lists of fixed-width numbers. C++ uses `std::vector<bool>` for boolean lists. [Native scalar list example](native-generation.md#scalar-lists)
+C, C++ and Swift support ordered lists of booleans and fixed-width numbers. C++ uses `std::vector<bool>` for boolean lists and Swift uses `[Bool]`. [Native scalar list example](native-generation.md#scalar-lists) · [Swift scalar list example](swift-generation.md#scalar-lists)
 
 ## 📦 Values with planned bindings
 
