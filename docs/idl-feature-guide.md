@@ -153,6 +153,8 @@ An omitted field uses its declared default. Pass `std::nullopt`, `null` or `nil`
 
 A `Ready` variant case has a payload, and `Pending` represents a state by itself. A collection copy, scoped borrow and retained buffer have distinct lifetime contracts. [Type and value semantics](../PROJECT.md#53-value-and-error-rules)
 
+Source analysis resolves collection constants and field defaults with supported elements. It preserves empty collections, absent optionals and the values of referenced constants. Generated collection bindings are planned. [Literal rules](../PROJECT.md#48-declaration-syntax-and-semantic-validation-baseline)
+
 ## 🎯 Business results
 
 | Feature | IDL method | C++ | Kotlin | Swift |

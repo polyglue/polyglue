@@ -2,6 +2,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
+from polyglue.collection_value import CollectionValue
 from polyglue.scalar_value import ScalarValue
 from polyglue.semantic_error import SemanticError
 from polyglue.source_frontend import analyze_sources
@@ -100,7 +101,7 @@ def test_nominal_scalar_values_require_member_reference(tmp_path, source):
     assert raised.value.code == "INVALID_LITERAL_TYPE"
 
 
-def test_compound_values_and_unimplemented_scalar_types_remain_unmaterialized(tmp_path):
+def test_unsupported_values_and_collections_containing_them_remain_unmaterialized(tmp_path):
     app = make_module(
         tmp_path,
         "app",
@@ -109,11 +110,81 @@ specialize Box<int32> as Alias;
 const Unknown: Alias = {};
 const Deferred: Box<int32> = Unknown;
 const Keys: set<uuid> = ["7d6e889e-8052-42dc-bbd3-647befe57e3e"];
+const KeysAgain: set<uuid> = Keys;
+const Pairs: map<int32, uuid> = {1: "7d6e889e-8052-42dc-bbd3-647befe57e3e"};
 const Absent: optional<Alias> = null;
 const Nested: optional<list<int32>> = [1];
 """,
     )
     result = analyze_sources({("app",): app}, [("app",)])
-    for name in ("Unknown", "Deferred", "Keys", "Absent", "Nested"):
+    for name in ("Unknown", "Deferred", "Keys", "KeysAgain", "Pairs", "Absent", "Nested"):
         assert result.symbols[("app", name)].body.value.span not in result.scalar_values
-    assert len(result.scalar_values) == 1
+    assert len(result.scalar_values) == 2
+    assert list(result.collection_values.values()) == [CollectionValue("list", True, (ScalarValue(("int32",), False, 1),))]
+
+
+def test_collections_preserve_kind_optional_presence_and_resolved_elements(tmp_path):
+    domain = make_module(tmp_path, "domain", "enum State { Ready = 3 } const Counts: list<optional<uint64>> = [null, 18446744073709551615];")
+    app = make_module(
+        tmp_path,
+        "app",
+        r"""import domain as shared;
+const Forward: list<optional<uint64>> = Later;
+const Later: list<optional<uint64>> = shared.Counts;
+const Items: optional<list<optional<uint64>>> = Forward;
+const Empty: optional<list<optional<uint64>>> = [];
+const Missing: optional<list<optional<uint64>>> = null;
+const MissingAgain: optional<list<optional<uint64>>> = Missing;
+const Keys: set<shared.State> = [shared.State.Ready];
+const Samples: array<float32> = [-0.0];
+const Values: map<string, optional<list<optional<uint64>>>> = {"absent": Missing, "empty": Empty, "present": Items};
+record Settings<T> { lookup: map<string, optional<list<optional<uint64>>>> = Values; open_values: list<T> = []; }
+""",
+        [("domain",)],
+    )
+    result = analyze_sources({("app",): app, ("domain",): domain}, [("app",)])
+
+    def value(name):
+        return result.collection_values[result.symbols[("app", name)].body.value.span]
+
+    counts = CollectionValue("list", False, (ScalarValue(("uint64",), True, None), ScalarValue(("uint64",), True, (1 << 64) - 1)))
+    assert value("Forward") == value("Later") == counts
+    assert value("Items") == CollectionValue("list", True, counts.payload)
+    assert value("Items").payload is value("Later").payload
+    assert value("Empty") == CollectionValue("list", True, ())
+    assert value("Missing") == value("MissingAgain") == CollectionValue("list", True, None)
+    assert value("Keys") == CollectionValue("set", False, (ScalarValue(("domain", "State"), False, 3),))
+    assert value("Samples") == CollectionValue("array", False, (ScalarValue(("float32",), False, 1 << 31),))
+
+    values = value("Values")
+    expected = tuple((ScalarValue(("string",), False, key), value(name)) for key, name in [(b"absent", "Missing"), (b"empty", "Empty"), (b"present", "Items")])
+    assert values == CollectionValue("map", False, expected)
+    lookup, open_values = result.symbols[("app", "Settings")].body.fields
+    assert result.collection_values[lookup.default.span].payload is values.payload
+    assert open_values.default.span not in result.collection_values
+
+    with pytest.raises(FrozenInstanceError):
+        values.payload = ()
+    with pytest.raises(TypeError):
+        result.collection_values[lookup.default.span] = counts
+
+
+def test_nested_collection_aliases_share_payloads_without_expanding_references(tmp_path):
+    type_name = "list<int32>"
+    declarations = [f"const Level0: {type_name} = [9];"]
+    for level in range(1, 25):
+        type_name = f"list<{type_name}>"
+        declarations.append(f"const Level{level}: {type_name} = [Level{level - 1}, Level{level - 1}];")
+
+    app = make_module(tmp_path, "app", "\n".join(declarations))
+    result = analyze_sources({("app",): app}, [("app",)])
+    span = result.symbols[("app", "Level24")].body.value.span
+    current = result.collection_values[span]
+
+    for _ in range(24):
+        left, right = current.payload
+        assert left.payload is right.payload
+        current = left
+
+    assert current == CollectionValue("list", False, (ScalarValue(("int32",), False, 9),))
+    assert len(result.collection_values) == 49 + 24

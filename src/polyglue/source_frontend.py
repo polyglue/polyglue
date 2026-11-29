@@ -7,7 +7,6 @@ from polyglue.literal_validation import validate_declaration_literals
 from polyglue.member_validation import validate_declaration_members
 from polyglue.overload_validation import validate_source_overloads
 from polyglue.reference_type_validation import validate_reference_types
-from polyglue.scalar_evaluation import evaluate_scalar_values
 from polyglue.semantic_error import SemanticError
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_discovery import discover_sources
@@ -16,6 +15,7 @@ from polyglue.source_module import SourceModule
 from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
 from polyglue.source_type_key import resolve_specialization_keys
+from polyglue.source_value_evaluation import evaluate_source_values
 from polyglue.symbol_table import index_symbols
 from polyglue.type_validation import validate_declaration_types
 from polyglue.value_layout_validation import validate_value_layouts
@@ -66,5 +66,5 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
     validate_value_layouts(units, scopes)
     references = bind_value_references(units, scopes)
     validate_reference_types(units, scopes, references, aliases)
-    scalar_values = evaluate_scalar_values(units, scopes, references)
-    return SourceAnalysis(units, symbols, scopes, references, scalar_values)
+    scalar_values, collection_values = evaluate_source_values(units, scopes, references, aliases)
+    return SourceAnalysis(units, symbols, scopes, references, scalar_values, collection_values)
