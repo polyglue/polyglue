@@ -4081,7 +4081,9 @@ Swift uses `String` and `Data` in the same contract. The [Swift and C++ fixture]
 
 Kotlin uses `String` and `ByteArray`. The [Android fixture](examples/android/src/androidTest/kotlin/polyglue/example/ValueChecks.kt) passed on the API 37 arm64 emulator with CheckJNI, using Gradle 9.9.3, AGP 9.5.2 and NDK r30. It verifies both call directions, including a C++ application thread calling Kotlin, malformed UTF-8 and unpaired surrogates, missing binary references, empty values, and defensive copies and content equality in binary records.
 
-Objective-C uses `NSString` and `NSData`, with Swift importing them as `String` and `Data`. The [Objective-C and Swift fixtures](examples/apple/objc/values) passed on macOS arm64 and the iOS 27.2 arm64 simulator with Xcode 27.2. The Objective-C and C++ fixture also passed under ASan and UBSan on macOS. The tests verify both Objective-C and C++ call directions, strict Unicode, leading U+FEFF, malformed UTF-8 and UTF-16, nested values, and snapshots of mutable Foundation inputs and external data buffers. Async and other backends remain open.
+Objective-C uses `NSString` and `NSData`, with Swift importing them as `String` and `Data`. The [Objective-C and Swift fixtures](examples/apple/objc/values) passed on macOS arm64 and the iOS 27.2 arm64 simulator with Xcode 27.2. The Objective-C and C++ fixture also passed under ASan and UBSan on macOS. The tests verify both Objective-C and C++ call directions, strict Unicode, leading U+FEFF, malformed UTF-8 and UTF-16, nested values, and snapshots of mutable Foundation inputs and external data buffers.
+
+Dart Native uses `String` and `Uint8List`. The [Dart and C++ fixture](examples/dart/values/values_check.dart) passed in JIT and AOT on macOS arm64 with Dart 3.14.1. It checks both call directions, two leading BOM code points, supplementary and decomposed text, embedded NUL, invalid UTF-8 and unpaired surrogates, empty values, and content equality and independent copies in nested records. Async and other backends remain open.
 
 #### Attachments
 

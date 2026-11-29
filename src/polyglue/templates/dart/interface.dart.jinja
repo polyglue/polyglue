@@ -1,3 +1,7 @@
+{% if profile.uses_binary(profile.operation_types(interface)) %}
+import 'dart:typed_data';
+
+{% endif %}
 {% for name in profile.model_imports(profile.operation_types(interface)) %}
 import '{{ name }}.dart';
 {% endfor %}

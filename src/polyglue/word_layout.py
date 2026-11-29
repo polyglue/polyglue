@@ -11,10 +11,12 @@ class WordLayout:
     def __init__(self, plan: NativePlan, span: SourceSpan, target: str) -> None:
         self.records = {}
         self.record_checks: dict[str, tuple[tuple[int, int], ...]] = {}
+        self.record_byte_slots: dict[str, tuple[tuple[int, str, str], ...]] = {}
 
         for record in plan.records:
             self.records[record.type.c_name] = self.checked_width(record.fields, span, target)
             self.record_checks[record.type.c_name] = self.field_checks(record.fields)
+            self.record_byte_slots[record.type.c_name] = self.field_byte_slots(record.fields)
 
         for interface in plan.interfaces:
             for operation in interface.operations:
@@ -50,6 +52,15 @@ class WordLayout:
 
     def field_checks(self, fields: tuple[NativeField, ...]) -> tuple[tuple[int, int], ...]:
         return tuple((offset + leaf, maximum) for field, offset in self.fields(fields) for leaf, maximum in self.checks(field.type))
+
+    def byte_slots(self, native_type: NativeType) -> tuple[tuple[int, str, str], ...]:
+        if native_type.value_kind:
+            return ((0, "", native_type.value_kind),)
+
+        return self.record_byte_slots.get(native_type.c_name, ())
+
+    def field_byte_slots(self, fields: tuple[NativeField, ...]) -> tuple[tuple[int, str, str], ...]:
+        return tuple((offset + index, f".{field.c_name}{path}", kind) for field, offset in self.fields(fields) for index, path, kind in self.byte_slots(field.type))
 
     def checked_width(self, fields: tuple[NativeField, ...], span: SourceSpan, target: str) -> int:
         width = self.field_width(fields)

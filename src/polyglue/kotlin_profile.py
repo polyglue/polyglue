@@ -38,19 +38,6 @@ class KotlinProfile:
                 self.validate_parameters(operation.arguments, span)
 
         self.layout = WordLayout(plan, span, "KOTLIN")
-        self.record_byte_slots = {}
-
-        for record in plan.records:
-            self.record_byte_slots[record.type.c_name] = self.field_byte_slots(record.fields)
-
-    def byte_slots(self, native_type: NativeType) -> tuple[tuple[int, str, str], ...]:
-        if native_type.value_kind:
-            return ((0, "", native_type.value_kind),)
-
-        return self.record_byte_slots.get(native_type.c_name, ())
-
-    def field_byte_slots(self, fields: tuple[NativeField, ...]) -> tuple[tuple[int, str, str], ...]:
-        return tuple((offset + index, f".{field.c_name}{path}", kind) for field, offset in self.layout.fields(fields) for index, path, kind in self.byte_slots(field.type))
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         directory = "kotlin/" + self.package.replace(".", "/")
@@ -124,7 +111,7 @@ class KotlinProfile:
         return f"{words}[{offset}].to{self.type(native_type).removeprefix('kotlin.')}()"
 
     def has_text(self, native_type: NativeType) -> bool:
-        return any(kind == "PG_VALUE_UTF8" for _, _, kind in self.byte_slots(native_type))
+        return any(kind == "PG_VALUE_UTF8" for _, _, kind in self.layout.byte_slots(native_type))
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str) -> str:
         if native_type.boolean:

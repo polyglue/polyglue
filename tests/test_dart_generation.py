@@ -96,3 +96,28 @@ def test_dart_rejects_generated_name_collisions_before_publication(tmp_path, sou
 
     assert raised.value.code == "DART_NAME_COLLISION"
     assert not output.exists()
+
+
+def test_dart_values_share_the_c_abi_and_keep_binary_fields_independent(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; record Blob { value: bytes; } record Packet { body: Blob; label: string; } interface Store { echo(value: Packet): Packet; text(value: string): string; raw(value: bytes): bytes; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    result = tmp_path / "dart"
+    native = tmp_path / "c"
+    compiler.generate("dart", result)
+    compiler.generate("c", native)
+
+    assert (result / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    src = result / "dart/lib/src"
+    record = (src / "pg_demo_value_blob.dart").read_text(encoding="utf-8")
+    interface = (src / "pg_demo_interface_store.dart").read_text(encoding="utf-8")
+    shim = (result / "polyglue-dart.cpp").read_text(encoding="utf-8")
+
+    assert "_value = Uint8List.fromList(value)" in record
+    assert "Uint8List get value => Uint8List.fromList(_value)" in record
+    assert "String text(String value)" in interface
+    assert "Uint8List raw(Uint8List value)" in interface
+    assert "output_values->copy(0, PG_VALUE_BYTES, value.body.value)" in shim
+    assert "output_values->copy(1, PG_VALUE_UTF8, value.label)" in shim

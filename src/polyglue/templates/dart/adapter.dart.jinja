@@ -1,4 +1,7 @@
 import 'dart:ffi';
+{% if profile.uses_binary(profile.operation_types(interface)) %}
+import 'dart:typed_data';
+{% endif %}
 
 {% for name in profile.model_imports(profile.operation_types(interface)) %}
 import '{{ name }}.dart';
@@ -11,15 +14,15 @@ import 'support/scalar_values.dart';
 import 'support/polyglue_error.dart';
 
 DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
-    return (operation, input, output) {
+    return (operation, input, inputValues, output, outputValues) {
         switch (operation) {
 {% for operation in interface.operations %}
             case {{ loop.index0 }}:
 {% if operation.result.c_name != "void" %}
-                final value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %});
-                {{ profile.encode(operation.result, "value", "output", 0) }};
+                final value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "2") }};
 {% else %}
-                provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %});
+                provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% endif %}
                 return;
 {% endfor %}
@@ -40,11 +43,11 @@ final class _Proxy implements {{ interface.cpp_name }} {
 {% for operation in interface.operations %}
     @override
     {{ profile.type(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
-        return _bridge.invoke(_owner, 'pg_dart_invoke_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ profile.layout.width(operation.result) }}, (input) {
+        return _bridge.invoke(_owner, 'pg_dart_invoke_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ profile.layout.width(operation.result) }}, {{ "true" if operation.result.owned_name else "false" }}, (input, inputValues) {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-            {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset) }};
+            {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "1") }};
 {% endfor %}
-        }, (output) {% if operation.result.c_name == "void" %}{}{% else %}=> {{ profile.decode(operation.result, "output", 0) }}{% endif %});
+        }, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %});
     }
 
 {% endfor %}

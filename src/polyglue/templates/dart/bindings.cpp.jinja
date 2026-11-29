@@ -4,10 +4,20 @@
 #include <polyglue/float-word.hpp>
 
 #include <array>
+#include <memory>
+#include <polyglue/dart-byte-values.hpp>
 #include <polyglue/dart-provider.hpp>
 
 namespace pg_dart = polyglue::dart;
 
+{% macro verify_slots(values, slots, failure) %}
+{% if slots %}
+    if ({% for index, path, kind in slots %}!{{ values }}->has({{ index }}){% if not loop.last %} || {% endif %}{% endfor %}) {
+        return {{ failure }};
+    }
+
+{% endif %}
+{% endmacro %}
 extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_check_contract(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
     const auto supplied = std::array{first, second, third, fourth};
     const std::array<std::uint64_t, 4> expected = { {% for word in profile.contract %}{{ word }}ull{% if not loop.last %}, {% endif %}{% endfor %} };
@@ -16,26 +26,70 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_check_contract(std::uint64_t
 
 namespace {
 
-{{ record_codecs(plan, profile) }}
+{{ record_codecs(plan, profile, "pg_dart::ByteValues") }}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
-pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
-    std::array<std::uint64_t, {{ profile.layout.field_width(operation.arguments) }}> input{};
-    std::array<std::uint64_t, {{ profile.layout.width(operation.result) }}> output{};
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if output_slots %}, polyglue_submit_{{ operation.function }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+    std::array<std::uint64_t, {{ input_width }}> input{};
+    std::array<std::uint64_t, {{ output_width }}> output{};
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
+{% if not arg.type.value_kind %}
     {{ write_value(arg.type, "arg" ~ loop.index, "input", offset) }};
+{% endif %}
 {% endfor %}
+{% if input_slots %}
 
-    const auto* provider = static_cast<const pg_dart::Provider*>(cookie);
-    const auto status = provider->call({{ loop.index0 }}, input, output);
-{% if operation.result.c_name != "void" %}
+    auto input_values = pg_dart::ByteValues::create({{ input_width }});
 
-    if (status == PG_OK) {
-{{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}        *result = {{ read_value(operation.result, "output", 0) }};
+    if (!input_values) {
+        return PG_RESOURCE_EXHAUSTED;
     }
+
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{% set argument = "arg" ~ loop.index %}
+{% for index, path, kind in profile.layout.byte_slots(arg.type) %}
+    const auto captured{{ offset + index }} = input_values->borrow({{ offset + index }}, {{ argument }}{{ path }});
+
+    if (captured{{ offset + index }} != PG_OK) {
+        return captured{{ offset + index }};
+    }
+
+{% endfor %}
+{% endfor %}
+{% endif %}
+{% if output_slots %}
+    auto output_values = pg_dart::ByteValues::create({{ output_width }});
+
+    if (!output_values) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
 {% endif %}
 
+    const auto* provider = static_cast<const pg_dart::Provider*>(cookie);
+    const auto status = provider->call({{ loop.index0 }}, input, output{% if input_slots or output_slots %}, {{ "input_values.get()" if input_slots else "nullptr" }}, {{ "output_values.get()" if output_slots else "nullptr" }}{% endif %});
+{% if output_width %}
+
+    if (status != PG_OK) {
+        return status;
+    }
+{{ check_words("output", profile.layout.checks(operation.result), "PG_INVALID_DESCRIPTOR") }}
+{% if output_slots %}
+{{ verify_slots("output_values", output_slots, "PG_INVALID_DESCRIPTOR") }}
+    return submit(result_cookie, {{ read_value(operation.result, "output", 0, "output_values.get()") }});
+{% else %}
+
+    *result = {{ read_value(operation.result, "output", 0) }};
+{% endif %}
+{% endif %}
+{% if not output_slots %}
+
     return status;
+{% endif %}
 }
 
 {% endfor %}
@@ -59,30 +113,52 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_retain_{{ interface.c_name }
 }
 
 {% for operation in interface.operations %}
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_{{ operation.function }}(pg_dart::Attachment* attachment, const pg_token* owner, const std::uint64_t* arguments, std::uint64_t* result) {
-    if (owner == nullptr{% if operation.arguments %} || arguments == nullptr{% endif %}{% if operation.result.c_name != "void" %} || result == nullptr{% endif %}) {
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_{{ operation.function }}(pg_dart::Attachment* attachment, const pg_token* owner, const std::uint64_t* arguments, const pg_dart::ByteValues* input_values, std::uint64_t* result, pg_dart::ByteValues* output_values) {
+    if (owner == nullptr{% if input_width %} || arguments == nullptr{% endif %}{% if output_width %} || result == nullptr{% endif %} || !pg_dart::ByteValues::matches(input_values, {{ input_width if input_slots else 0 }}) || !pg_dart::ByteValues::matches(output_values, {{ output_width if output_slots else 0 }})) {
         return PG_INVALID_ARGUMENT;
     }
-{% if operation.arguments %}
+{% if input_width %}
 
-    const std::span<const std::uint64_t> input{arguments, {{ profile.layout.field_width(operation.arguments) }}};
+{{ "    " }}{% if input_slots %}[[maybe_unused]] {% endif %}const std::span<const std::uint64_t> input{arguments, {{ input_width }}};
 {% else %}
     (void)arguments;
 {% endif %}
-{% if operation.result.c_name != "void" %}
-    {{ operation.result.c_name }} value{};
+{% if output_width %}
+
+    {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% else %}
     (void)result;
 {% endif %}
 
+{{ verify_slots("input_values", input_slots, "PG_INVALID_ARGUMENT") }}
 {{ check_words("input", profile.layout.field_checks(operation.arguments), "PG_INVALID_ARGUMENT") }}    const pg_dart::Entry entry(attachment);
-    const auto status = {{ operation.function }}(*owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &value{% endif %});
-{% if operation.result.c_name != "void" %}
+    const auto status = {{ operation.function }}(*owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input", offset, "input_values") }}{% endfor %}{% if output_width %}, &value{% endif %});
+{% if output_width %}
 
-    if (status == PG_OK) {
-        const std::span<std::uint64_t> output{result, {{ profile.layout.width(operation.result) }}};
-        {{ write_value(operation.result, "value", "output", 0) }};
+    if (status != PG_OK) {
+        return status;
     }
+{% endif %}
+{% if output_slots %}
+{% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+
+    const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
+{% for index, path, kind in output_slots %}
+    const auto materialized{{ index }} = output_values->copy({{ index }}, {{ kind }}, value{{ path }});
+
+    if (materialized{{ index }} != PG_OK) {
+        return materialized{{ index }};
+    }
+{% endfor %}
+{% endif %}
+{% if output_width and not operation.result.value_kind %}
+
+    const std::span<std::uint64_t> output{result, {{ output_width }}};
+    {{ write_value(operation.result, "value", "output", 0) }};
 {% endif %}
 
     return status;

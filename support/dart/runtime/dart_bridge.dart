@@ -1,23 +1,30 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ffi';
+import 'dart:typed_data';
 
 import 'dart_attachment.dart';
+import 'pg_byte_values.dart';
+import 'pg_bytes_view.dart';
 import 'pg_token.dart';
 import 'polyglue_error.dart';
 
 part 'callback_root.dart';
+part 'dart_byte_values.dart';
 part 'native_context.dart';
 part 'provider_owner.dart';
 
-typedef _InvokeNative = Uint32 Function(Uint32, Uint32, Pointer<Uint64>, Pointer<Uint64>);
+typedef _InvokeNative = Uint32 Function(Uint32, Uint32, Pointer<Uint64>, Pointer<PgByteValues>, Pointer<Uint64>, Pointer<PgByteValues>);
+typedef _CallNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>, Pointer<Uint64>, Pointer<PgByteValues>, Pointer<Uint64>, Pointer<PgByteValues>);
+typedef _CallDart = int Function(Pointer<DartAttachment>, Pointer<PgToken>, Pointer<Uint64>, Pointer<PgByteValues>, Pointer<Uint64>, Pointer<PgByteValues>);
 typedef _NotifyNative = Void Function(Uint32);
-typedef DartDispatch = void Function(int, Pointer<Uint64>, Pointer<Uint64>);
+typedef DartDispatch = void Function(int, Pointer<Uint64>, DartByteValues, Pointer<Uint64>, DartByteValues);
 typedef NativeBind = int Function(Pointer<PgToken>, Pointer<PgToken>);
 
 final class DartBridge {
   DartBridge(DynamicLibrary library, List<int> contract) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('pg_dart_abi');
-    if (abi() != 1) {
+    if (abi() != 2) {
       throw const PolyGlueError(7);
     }
 
@@ -28,6 +35,10 @@ final class DartBridge {
     _tokenSize = tokenSize();
     _allocate = library.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('pg_dart_allocate');
     _free = library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('pg_dart_free');
+    _createValues = library.lookupFunction<Pointer<PgByteValues> Function(Uint32), Pointer<PgByteValues> Function(int)>('pg_dart_values_create');
+    _releaseValues = library.lookupFunction<Void Function(Pointer<PgByteValues>), void Function(Pointer<PgByteValues>)>('pg_dart_values_release');
+    _allocateValue = library.lookupFunction<Uint32 Function(Pointer<PgByteValues>, Uint32, Uint64, Pointer<PgBytesView>), int Function(Pointer<PgByteValues>, int, int, Pointer<PgBytesView>)>('pg_dart_values_allocate');
+    _readValue = library.lookupFunction<Uint32 Function(Pointer<PgByteValues>, Uint32, Pointer<PgBytesView>), int Function(Pointer<PgByteValues>, int, Pointer<PgBytesView>)>('pg_dart_values_read');
     _openContext = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('pg_dart_context_open');
     _closeContext = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('pg_dart_context_close');
     _release = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('pg_dart_provider_release');
@@ -64,6 +75,10 @@ final class DartBridge {
   late final NativeCallable<_NotifyNative> _notify;
   late final Pointer<Void> Function(int) _allocate;
   late final void Function(Pointer<Void>) _free;
+  late final Pointer<PgByteValues> Function(int) _createValues;
+  late final void Function(Pointer<PgByteValues>) _releaseValues;
+  late final int Function(Pointer<PgByteValues>, int, int, Pointer<PgBytesView>) _allocateValue;
+  late final int Function(Pointer<PgByteValues>, int, Pointer<PgBytesView>) _readValue;
   late final int Function(Pointer<PgToken>) _openContext;
   late final int Function(Pointer<PgToken>) _closeContext;
   late final int Function(Pointer<PgToken>) _release;
@@ -122,20 +137,49 @@ final class DartBridge {
     return _own(token);
   }
 
-  R invoke<R>(ProviderOwner owner, String symbol, int inputWidth, int resultWidth, void Function(Pointer<Uint64>) encode, R Function(Pointer<Uint64>) decode) {
+  R invoke<R>(ProviderOwner owner, String symbol, int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
     _checkOwner(owner);
-    final call = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>, Pointer<Uint64>, Pointer<Uint64>), int Function(Pointer<DartAttachment>, Pointer<PgToken>, Pointer<Uint64>, Pointer<Uint64>)>(symbol);
+    final call = _library.lookupFunction<_CallNative, _CallDart>(symbol);
+
     return owner.withNativeOwner((attachment, token) {
       final words = _allocateBytes(8 * (inputWidth + resultWidth + 1)).cast<Uint64>();
+
       try {
-        final output = words + inputWidth;
-        encode(words);
-        PolyGlueError.check(call(attachment, token, words, output));
-        return decode(output);
+        return _withValues(
+          hasInputValues ? inputWidth : 0,
+          (input) => _withValues(hasResultValues ? resultWidth : 0, (output) {
+            final result = words + inputWidth;
+            encode(words, input);
+            PolyGlueError.check(call(attachment, token, words, input._values, result, output._values));
+            return decode(result, output);
+          }),
+        );
       } finally {
         _free(words.cast());
       }
     });
+  }
+
+  R _withValues<R>(int width, R Function(DartByteValues) use) {
+    final pointer = width == 0 ? nullptr.cast<PgByteValues>() : _createValues(width);
+
+    if (width != 0 && pointer == nullptr) {
+      throw const PolyGlueError(10);
+    }
+
+    try {
+      final values = DartByteValues._(this, pointer);
+
+      try {
+        return use(values);
+      } finally {
+        values._close();
+      }
+    } finally {
+      if (pointer != nullptr) {
+        _releaseValues(pointer);
+      }
+    }
   }
 
   Future<void> drainCallbacks() async {
@@ -193,19 +237,25 @@ final class DartBridge {
     }
   }
 
-  int _dispatch(int key, int operation, Pointer<Uint64> input, Pointer<Uint64> output) {
+  int _dispatch(int key, int operation, Pointer<Uint64> input, Pointer<PgByteValues> inputValues, Pointer<Uint64> output, Pointer<PgByteValues> outputValues) {
     final root = _roots[key];
     if (root == null) {
       return 4;
     }
 
+    final inputBytes = DartByteValues._(this, inputValues);
+    final outputBytes = DartByteValues._(this, outputValues);
+
     try {
-      root.invoke(operation, input, output);
+      root.invoke(operation, input, inputBytes, output, outputBytes);
       return 0;
     } on PolyGlueError catch (error) {
       return error.status > 0 && error.status <= 13 ? error.status : 13;
     } catch (_) {
       return 13;
+    } finally {
+      inputBytes._close();
+      outputBytes._close();
     }
   }
 

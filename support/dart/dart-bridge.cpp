@@ -2,11 +2,12 @@
 #include <cstdlib>
 #include <new>
 #include <polyglue/dart-attachment.hpp>
+#include <polyglue/dart-byte-values.hpp>
 
 namespace dart = polyglue::dart;
 
 extern "C" PG_DART_EXPORT std::uint32_t PG_CALL pg_dart_abi() {
-    return PG_ABI_VERSION;
+    return 2;
 }
 
 extern "C" PG_DART_EXPORT dart::Attachment* PG_CALL pg_dart_attach(dart::Invoke invoke, dart::Notify notify) {
@@ -53,4 +54,25 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_context_close(const pg_token
 
 extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_provider_release(const pg_token* owner) {
     return owner == nullptr ? PG_INVALID_ARGUMENT : pg_provider_release(*owner);
+}
+
+extern "C" PG_DART_EXPORT dart::ByteValues* PG_CALL pg_dart_values_create(std::uint32_t count) {
+    return dart::ByteValues::create(count).release();
+}
+
+extern "C" PG_DART_EXPORT void PG_CALL pg_dart_values_release(dart::ByteValues* values) {
+    delete values;
+}
+
+extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_values_allocate(dart::ByteValues* values, std::uint32_t index, std::uint64_t size, pg_bytes_view* output) {
+    return values == nullptr || output == nullptr ? PG_INVALID_ARGUMENT : values->allocate(index, size, *output);
+}
+
+extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_values_read(const dart::ByteValues* values, std::uint32_t index, pg_bytes_view* output) {
+    if (values == nullptr || output == nullptr || !values->has(index)) {
+        return PG_INVALID_DESCRIPTOR;
+    }
+
+    *output = values->view(index);
+    return PG_OK;
 }

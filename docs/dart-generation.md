@@ -1,6 +1,6 @@
 # Generate Dart Native bindings
 
-The Dart target emits a source package and a C++ FFI adapter for synchronous boolean, integer, floating-point, enum, flags and record contracts. It uses the same [native runtime](native-support.md) as C and C++. Dart models use `BigInt` for both signed and unsigned 64-bit integers and retain exact values in nested records. Floating-point fields use `double`. Conversion to float32 rounds to nearest with ties to even and rejects finite overflow.
+The Dart target emits a source package and a C++ FFI adapter for synchronous boolean, integer, floating-point, enum, flags, text, bytes and record contracts. It uses the same [native runtime](native-support.md) as C and C++. Dart models use `BigInt` for both signed and unsigned 64-bit integers and retain exact values in nested records. Floating-point fields use `double`. Conversion to float32 rounds to nearest with ties to even and rejects finite overflow.
 
 The example uses Dart 3.14.1 and CMake. The command below uses the macOS library name. On Linux use `libarithmetic-dart.so`. With the Visual Studio generator use `Release/arithmetic-dart.dll` inside the native build directory.
 
@@ -30,3 +30,9 @@ Each isolate explicitly opens its library, calls `NativeBindings.attach` to chec
 A synchronous Dart provider runs only inside an admitted FFI call on the isolate's originating thread. Foreign native threads receive a status before reaching Dart. The separately rooted release listener delivers native release notifications to the owning isolate. After stopping native work and releasing the last tickets, await `drainCallbacks()`, close the contexts and then close the attachment. Attachment close reports pending resources if native release or delivery is still outstanding.
 
 This profile covers Dart Native. Dart Web, Flutter plugins, async IDL operations, streams, and forced isolate teardown remain open.
+
+## Text and bytes
+
+Use `String` for `string` and `Uint8List` for `bytes`. Text preserves the exact Unicode scalar sequence, including leading U+FEFF, decomposed characters and embedded NUL. An unpaired surrogate in an argument reports `PG_INVALID_ARGUMENT`. A malformed text result reports `PG_INVALID_DESCRIPTOR`.
+
+Records copy byte arrays on construction and on field access. Binary call results own independent data. Keep the generated Dart package and its native library from the same bundle so the attachment can verify the FFI contract before calling providers. [Shared IDL](../examples/native-values/messages.idl) · [Dart and C++ example](../examples/dart/values/values_check.dart) · [Build commands](../.github/workflows/dart.yml)

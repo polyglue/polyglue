@@ -111,7 +111,7 @@ The JavaScript and TypeScript bindings for WebAssembly use `Mode.Current` and `A
 
 The C, C++, Kotlin and Swift bindings accept these values in synchronous arguments, results and nested records. [C and C++ bindings](native-generation.md#text-and-bytes) · [Kotlin bindings](kotlin-generation.md#text-and-bytes) · [Swift bindings](swift-generation.md#text-and-bytes)
 
-Objective-C uses `NSString *` and `NSData *` for the same calls. [Objective-C bindings](objc-generation.md#text-and-bytes)
+Objective-C uses `NSString *` and `NSData *` for the same calls. Dart Native uses `String` and `Uint8List`. [Objective-C bindings](objc-generation.md#text-and-bytes) · [Dart Native bindings](dart-generation.md#text-and-bytes)
 
 ## 📦 Values with planned bindings
 

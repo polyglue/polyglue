@@ -11,7 +11,7 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 _TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-_RESERVED_TYPES = {"BigInt", "DartBridge", "DynamicLibrary", "Function", "Future", "Native", "NativeBindings", "NativeContext", "Never", "Null", "Object", "Pointer", "PolyGlueError", "ProviderOwner", "Uint64"}
+_RESERVED_TYPES = {"BigInt", "DartBridge", "DartByteValues", "DynamicLibrary", "Function", "Future", "Native", "NativeBindings", "NativeContext", "Never", "Null", "Object", "Pointer", "PolyGlueError", "ProviderOwner", "String", "Uint8List", "Uint64"}
 _RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "external", "factory", "get", "hashCode", "in", "is", "late", "noSuchMethod", "null", "operator", "required", "rethrow", "runtimeType", "set", "toString", "with", "yield"}
 
 
@@ -59,7 +59,11 @@ class DartProfile:
 
     @staticmethod
     def needs_scalar_codec(types: Iterable[NativeType]) -> bool:
-        return any(not (native_type.record or native_type.nominal) and native_type.c_name != "void" for native_type in types)
+        return any(not (native_type.record or native_type.nominal or native_type.value_kind) and native_type.c_name != "void" for native_type in types)
+
+    @staticmethod
+    def uses_binary(types: Iterable[NativeType]) -> bool:
+        return any(native_type.value_kind == "PG_VALUE_BYTES" for native_type in types)
 
     @staticmethod
     def type(native_type: NativeType) -> str:
@@ -68,6 +72,9 @@ class DartProfile:
 
         if native_type.float_width:
             return "double"
+
+        if native_type.value_kind:
+            return "String" if native_type.value_kind == "PG_VALUE_UTF8" else "Uint8List"
 
         if native_type.record or native_type.nominal:
             return native_type.cpp_name
@@ -79,7 +86,7 @@ class DartProfile:
 
     @staticmethod
     def validate(native_type: NativeType, value: str) -> str:
-        if native_type.boolean or native_type.float_width == 64:
+        if native_type.boolean or native_type.float_width == 64 or native_type.value_kind:
             return value
 
         if native_type.float_width == 32:
@@ -88,15 +95,22 @@ class DartProfile:
         width, signed = _TYPES[native_type.c_name]
         return f"checkedBigInt({value}, {signed})" if width == 64 else f"checkedInt({value}, {width}, {signed})"
 
-    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int) -> str:
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
         if native_type.boolean:
             return f"{words}[{offset}] = {value} ? 1 : 0"
 
         if native_type.float_width:
             return f"{words}[{offset}] = encodeFloat({value}, {native_type.float_width})"
 
+        if native_type.value_kind:
+            if native_type.value_kind == "PG_VALUE_UTF8":
+                return f"{references}.writeText({offset}, {value}, {invalid})"
+
+            return f"{references}.writeBytes({offset}, {value})"
+
         if native_type.record:
-            return f"write{native_type.cpp_name}({value}, {words}, {offset})"
+            payload = f", {references}, {invalid}" if native_type.owned_name else ""
+            return f"write{native_type.cpp_name}({value}, {words}, {offset}{payload})"
 
         if native_type.nominal:
             raw = f"{value}.bits" if native_type.nominal == "flags" else f"{value}.rawValue.toUnsigned(32)"
@@ -107,15 +121,20 @@ class DartProfile:
         return f"{words}[{offset}] = {carrier}"
 
     @staticmethod
-    def decode(native_type: NativeType, words: str, offset: str | int) -> str:
+    def decode(native_type: NativeType, words: str, offset: str | int, references: str) -> str:
         if native_type.boolean:
             return f"decodeBool({words}[{offset}])"
 
         if native_type.float_width:
             return f"decodeFloat({words}[{offset}], {native_type.float_width})"
 
+        if native_type.value_kind:
+            reader = "readText" if native_type.value_kind == "PG_VALUE_UTF8" else "readBytes"
+            return f"{references}.{reader}({offset})"
+
         if native_type.record:
-            return f"read{native_type.cpp_name}({words}, {offset})"
+            payload = f", {references}" if native_type.owned_name else ""
+            return f"read{native_type.cpp_name}({words}, {offset}{payload})"
 
         if native_type.nominal:
             word = f"{words}[{offset}]"

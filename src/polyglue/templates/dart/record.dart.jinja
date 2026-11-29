@@ -1,32 +1,46 @@
 import 'dart:ffi';
+{% if profile.uses_binary(record.fields | map(attribute="type")) %}
+import 'dart:typed_data';
+{% endif %}
 
 {% for name in profile.model_imports(record.fields | map(attribute="type")) %}
 import '{{ name }}.dart';
 {% endfor %}
+{% if profile.uses_binary(record.fields | map(attribute="type")) %}
+import 'support/byte_equality.dart';
+{% endif %}
+{% if record.type.owned_name %}
+import 'support/dart_bridge.dart';
+{% endif %}
 {% if profile.needs_scalar_codec(record.fields | map(attribute="type")) %}
 import 'support/scalar_values.dart';
 {% endif %}
 
 final class {{ record.type.cpp_name }} {
-    {{ record.type.cpp_name }}({% for field in record.fields %}{{ "this." if field.type.record or field.type.nominal else profile.type(field.type) ~ " " }}{{ field.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}){% for field in record.fields if not (field.type.record or field.type.nominal) %}{{ " : " if loop.first else ", " }}{{ field.cpp_name }} = {{ profile.validate(field.type, field.cpp_name) }}{% endfor %};
+    {{ record.type.cpp_name }}({% for field in record.fields %}{{ "this." if field.type.record or field.type.nominal else profile.type(field.type) ~ " " }}{{ field.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}){% for field in record.fields if not (field.type.record or field.type.nominal) %}{{ " : " if loop.first else ", " }}{% if field.type.value_kind == "PG_VALUE_BYTES" %}_{{ field.cpp_name }} = Uint8List.fromList({{ field.cpp_name }}){% else %}{{ field.cpp_name }} = {{ profile.validate(field.type, field.cpp_name) }}{% endif %}{% endfor %};
 
 {% for field in record.fields %}
+{% if field.type.value_kind == "PG_VALUE_BYTES" %}
+    final Uint8List _{{ field.cpp_name }};
+    Uint8List get {{ field.cpp_name }} => Uint8List.fromList(_{{ field.cpp_name }});
+{% else %}
     final {{ profile.type(field.type) }} {{ field.cpp_name }};
+{% endif %}
 {% endfor %}
 
     @override
-    bool operator ==(Object other) => other is {{ record.type.cpp_name }}{% for field in record.fields %} && {% if field.type.float_width %}sameFloat({{ field.cpp_name }}, other.{{ field.cpp_name }}){% else %}{{ field.cpp_name }} == other.{{ field.cpp_name }}{% endif %}{% endfor %};
+    bool operator ==(Object other) => other is {{ record.type.cpp_name }}{% for field in record.fields %} && {% if field.type.value_kind == "PG_VALUE_BYTES" %}sameBytes(_{{ field.cpp_name }}, other._{{ field.cpp_name }}){% elif field.type.float_width %}sameFloat({{ field.cpp_name }}, other.{{ field.cpp_name }}){% else %}{{ field.cpp_name }} == other.{{ field.cpp_name }}{% endif %}{% endfor %};
 
     @override
-    int get hashCode => Object.hashAll([{% for field in record.fields %}{% if field.type.float_width %}floatHash({{ field.cpp_name }}){% else %}{{ field.cpp_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}]);
+    int get hashCode => Object.hashAll([{% for field in record.fields %}{% if field.type.value_kind == "PG_VALUE_BYTES" %}Object.hashAll(_{{ field.cpp_name }}){% elif field.type.float_width %}floatHash({{ field.cpp_name }}){% else %}{{ field.cpp_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}]);
 }
 
-{{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset) {
-    return {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %});
+{{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values{% endif %}) {
+    return {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %});
 }
 
-void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset) {
+void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values, int invalid{% endif %}) {
 {% for field, offset in profile.layout.fields(record.fields) %}
-    {{ profile.encode(field.type, "value." ~ field.cpp_name, "words", "offset + " ~ offset) }};
+    {{ profile.encode(field.type, "value." ~ (("_" ~ field.cpp_name) if field.type.value_kind == "PG_VALUE_BYTES" else field.cpp_name), "words", "offset + " ~ offset, "values", "invalid") }};
 {% endfor %}
 }

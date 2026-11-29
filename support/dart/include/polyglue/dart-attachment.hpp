@@ -15,7 +15,9 @@
 
 namespace polyglue::dart {
 
-using Invoke = pg_status(PG_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, std::uint64_t*);
+class ByteValues;
+
+using Invoke = pg_status(PG_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const ByteValues*, std::uint64_t*, ByteValues*);
 using Notify = void(PG_CALL*)(std::uint32_t);
 
 class Attachment {
@@ -43,8 +45,8 @@ class Attachment {
         return pending_.load(std::memory_order_acquire) == 0;
     }
 
-    pg_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, std::uint64_t* output) const noexcept {
-        return invoke_(key, operation, input, output);
+    pg_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const ByteValues* input_values, std::uint64_t* output, ByteValues* output_values) const noexcept {
+        return invoke_(key, operation, input, input_values, output, output_values);
     }
 
    private:

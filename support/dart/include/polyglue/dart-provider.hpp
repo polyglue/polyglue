@@ -19,12 +19,12 @@ class Provider {
         attachment->remove_provider(key);
     }
 
-    pg_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output) const noexcept {
+    pg_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const ByteValues* input_values = nullptr, ByteValues* output_values = nullptr) const noexcept {
         if (!Entry::admits(attachment_)) {
             return PG_INVALID_STATE;
         }
 
-        return attachment_->invoke(key_, operation, input.data(), output.data());
+        return attachment_->invoke(key_, operation, input.data(), input_values, output.data(), output_values);
     }
 
    private:

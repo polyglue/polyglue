@@ -55,8 +55,8 @@ namespace {
 {% for operation in interface.operations %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
 {% set output_width = profile.layout.width(operation.result) %}
-{% set output_slots = profile.byte_slots(operation.result) %}
-{% set input_slots = profile.field_byte_slots(operation.arguments) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set input_refs = input_width if input_slots else 0 %}
 {% set output_refs = output_width if output_slots else 0 %}
 pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if output_slots %}, {{ submit_type(operation) }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
@@ -73,7 +73,7 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
     const auto send = [&]([[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {% set argument = "arg" ~ loop.index %}
-{% for index, path, kind in profile.byte_slots(arg.type) %}
+{% for index, path, kind in profile.layout.byte_slots(arg.type) %}
 {{ preserved("sent" ~ (offset + index), "references.write(" ~ (offset + index) ~ ", " ~ argument ~ path ~ ")") | indent(8, first=true) -}}
 {% endfor %}
 {% endfor %}
