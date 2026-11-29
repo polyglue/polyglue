@@ -34,3 +34,15 @@ This initial profile supports standalone Objective-C generation and its Swift im
 Use `NSString *` for `string` and `NSData *` for `bytes`. Swift imports them as `String` and `Data`. Text preserves the exact Unicode scalar sequence, including leading U+FEFF, decomposed characters and embedded NUL. Malformed UTF-16 in an argument reports `PG_INVALID_ARGUMENT`. Invalid text returned by a provider reports `PG_INVALID_DESCRIPTOR`.
 
 Generated records snapshot mutable Foundation inputs. A payload copied from `NSData` also stays independent of the caller's original buffer. [Shared IDL](../examples/native-values/messages.idl) · [Objective-C and Swift examples](../examples/apple/objc/values) · [CI build commands](../.github/workflows/objective-c.yml)
+
+## Optional values
+
+IDL `optional<T>` becomes a nullable Objective-C object. Scalars, enums and flags use checked `NSNumber` boxes. Text, bytes and records use their usual object types with `nil` for absence.
+
+```objective-c
+NSString *value = nil;
+NSError *error = nil;
+BOOL ok = [store text:nil result:&value error:&error];
+```
+
+A `YES` status permits a `nil` result. A `NO` status reports a runtime error through the `NSError` pointer and leaves the result slot unchanged. Swift imports the method as throwing and keeps the nullable output parameter. [Options IDL](../examples/apple/objc/optional/options.idl) · [Objective-C fixture](../examples/apple/objc/optional/optional-check.m) · [Swift importer](../examples/apple/objc/optional/ImportedOptionalCheck.swift)

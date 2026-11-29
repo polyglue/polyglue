@@ -6,7 +6,11 @@
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/value-capture.h>
 
+#include <cmath>
+#include <limits>
 #include <new>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace polyglue {
@@ -14,6 +18,65 @@ namespace polyglue {
 class ObjcValues {
    public:
     explicit ObjcValues(pg_status invalid) : invalid_(invalid) {}
+
+    void requireObject(id value, Class type) const {
+        if (![value isKindOfClass:type]) {
+            throw RuntimeError(invalid_);
+        }
+    }
+
+    uint8_t captureBoolean(NSNumber *number) const {
+        requireObject(number, [NSNumber class]);
+
+        if (CFGetTypeID((__bridge CFTypeRef)number) != CFBooleanGetTypeID()) {
+            throw RuntimeError(invalid_);
+        }
+
+        return number.boolValue ? 1 : 0;
+    }
+
+    template <typename Value>
+    Value captureNumber(NSNumber *number) const {
+        requireObject(number, [NSNumber class]);
+
+        if (CFGetTypeID((__bridge CFTypeRef)number) == CFBooleanGetTypeID() || [number isKindOfClass:[NSDecimalNumber class]]) {
+            throw RuntimeError(invalid_);
+        }
+
+        const char kind = number.objCType[0];
+
+        if constexpr (std::is_floating_point_v<Value>) {
+            if (kind != 'f' && kind != 'd') {
+                throw RuntimeError(invalid_);
+            }
+
+            const auto value = number.doubleValue;
+            const auto maximum = std::numeric_limits<Value>::max();
+
+            if (std::isfinite(value) && (value > maximum || value < -maximum)) {
+                throw RuntimeError(invalid_);
+            }
+
+            return static_cast<Value>(value);
+        } else {
+            switch (kind) {
+                case 'c':
+                case 's':
+                case 'i':
+                case 'l':
+                case 'q':
+                    return narrowInteger<Value>(number.longLongValue);
+                case 'C':
+                case 'S':
+                case 'I':
+                case 'L':
+                case 'Q':
+                    return narrowInteger<Value>(number.unsignedLongLongValue);
+                default:
+                    throw RuntimeError(invalid_);
+            }
+        }
+    }
 
     pg_bytes_view capture(NSString *text) {
         if (![text isKindOfClass:[NSString class]]) {
@@ -97,6 +160,15 @@ class ObjcValues {
     }
 
    private:
+    template <typename Value, typename Source>
+    Value narrowInteger(Source value) const {
+        if (!std::in_range<Value>(value)) {
+            throw RuntimeError(invalid_);
+        }
+
+        return static_cast<Value>(value);
+    }
+
     static NSString *decodeText(pg_bytes_view view) {
         const auto text = CFStringCreateWithBytes(kCFAllocatorDefault, view.data, static_cast<CFIndex>(view.size), kCFStringEncodingUTF8, false);
 

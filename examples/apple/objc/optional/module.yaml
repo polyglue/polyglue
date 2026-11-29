@@ -1,0 +1,7 @@
+module:
+  name: objc_options
+sources: [options.idl]
+targets:
+  objc:
+    module: OptionsBindings
+    prefix: PGOptions

@@ -125,6 +125,8 @@ An optional can be absent or carry a value, including `0`, `false` or an empty s
 
 WebAssembly supports optionals in synchronous calls and records. JavaScript and TypeScript use explicit `null` for absence. [WebAssembly example](wasm-generation.md#optional-values)
 
+Objective-C uses `nil` with nullable objects and boxes scalars in `NSNumber`. A nullable result has a separate success status. [Objective-C example](objc-generation.md#optional-values)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.

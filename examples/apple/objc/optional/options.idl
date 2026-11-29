@@ -1,0 +1,23 @@
+module objc_options;
+
+enum Mode {
+    Unknown = -2147483648,
+    Active = 3,
+}
+
+record Options {
+    label: optional<string>;
+    payload: optional<bytes>;
+    enabled: optional<bool>;
+    limit: optional<int32>;
+    ratio: optional<float32>;
+    mode: optional<Mode>;
+}
+
+interface OptionsStore {
+    select(input: optional<Options>): optional<Options>;
+    wide(value: optional<uint64>): optional<uint64>;
+    ratio(value: optional<float32>): optional<float32>;
+    text(value: optional<string>): optional<string>;
+    missing(): optional<Options>;
+}

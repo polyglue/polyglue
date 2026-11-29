@@ -490,7 +490,7 @@ def test_optional_layout_orders_dependencies_and_shares_native_abi(tmp_path):
     assert "public init(value _pgField1: Reading? = nil)" in (swift / "polyglue-native.swift").read_text(encoding="utf-8")
     assert "::std::optional<Reading> value;" in (cpp / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="Optional values currently require"):
+    with pytest.raises(SemanticError, match="Async operations currently require"):
         compiler.validate("objc")
 
 

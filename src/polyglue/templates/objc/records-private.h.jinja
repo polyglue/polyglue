@@ -1,3 +1,4 @@
+{% from "objc/value-conversions.jinja" import to_objc, from_objc %}
 #pragma once
 
 #import "polyglue-objc.h"
@@ -6,6 +7,8 @@
 #include <polyglue/objc-values-private.h>
 {% endif %}
 
+NS_ASSUME_NONNULL_BEGIN
+
 {% for record in plan.records %}
 {{ profile.type(record.type) }} pg_to_objc_{{ record.type.c_name }}({{ record.type.c_name }} value);
 {% if record.type.owned_name %}
@@ -13,3 +16,45 @@
 {% endif %}
 {{ record.type.c_name }} pg_from_objc_{{ record.type.c_name }}({{ profile.type(record.type) }}value{% if record.type.owned_name %}, polyglue::ObjcValues& capture{% endif %});
 {% endfor %}
+
+{% for optional in plan.optionals %}
+{% set payload = optional.optional_payload %}
+{% for native in (optional.c_name, optional.owned_name) %}
+[[maybe_unused]] static inline {{ profile.parameter_type(optional) }} pg_to_objc_{{ optional.c_name }}({{ native }} value) {
+{% if native == optional.owned_name %}
+    if (value.initialized != 1) {
+        throw polyglue::RuntimeError(PG_INVALID_DESCRIPTOR);
+    }
+
+{% endif %}
+    if (value.present == 0) {
+        return nil;
+    }
+
+    if (value.present != 1) {
+        throw polyglue::RuntimeError(PG_INVALID_DESCRIPTOR);
+    }
+
+{% if profile.is_object(payload) %}
+    return {{ to_objc(payload, "value.value", profile) }};
+{% elif payload.boolean %}
+    return @(value.value != 0);
+{% else %}
+    return @(value.value);
+{% endif %}
+}
+
+{% endfor %}
+[[maybe_unused]] static inline {{ optional.c_name }} pg_from_objc_{{ optional.c_name }}({{ profile.parameter_type(optional) }} value, polyglue::ObjcValues& capture) {
+    if (value == nil) {
+        return {{ optional.c_name }}_none();
+    }
+
+{% if payload.record %}
+    capture.requireObject(value, [{{ profile.prefix }}{{ payload.cpp_name }} class]);
+{% endif %}
+    return {{ optional.c_name }}_some({% if profile.is_object(payload) %}{{ from_objc(payload, "value") }}{% elif payload.boolean %}capture.captureBoolean(value){% else %}capture.captureNumber<{{ payload.c_name }}>(value){% endif %});
+}
+
+{% endfor %}
+NS_ASSUME_NONNULL_END

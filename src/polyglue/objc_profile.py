@@ -51,10 +51,15 @@ class ObjcProfile:
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C operation conflicts with an ARC method family: {operation.cpp_name}", span)
 
     def validate_type(self, name: str, span: SourceSpan) -> None:
-        if name in _IMPORT_TYPES or f"{self.prefix}{name}" in {"NSData", "NSObject", "NSString", "PGObjcProvider"}:
+        if name in _IMPORT_TYPES or f"{self.prefix}{name}" in {"NSData", "NSNumber", "NSObject", "NSString", "PGObjcProvider"}:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C type conflicts with a Swift importer name or Foundation declaration: {name}", span)
 
     def type(self, native_type: NativeType) -> str:
+        payload = native_type.optional_payload
+
+        if payload is not None:
+            return self.type(payload) if self.is_object(payload) else "NSNumber *"
+
         if native_type.boolean:
             return "BOOL"
 
@@ -71,7 +76,13 @@ class ObjcProfile:
 
     @staticmethod
     def is_object(native_type: NativeType) -> bool:
-        return native_type.record or bool(native_type.value_kind)
+        return native_type.record or bool(native_type.value_kind) or native_type.optional_payload is not None
+
+    def returns_object(self, native_type: NativeType) -> bool:
+        return self.is_object(native_type) and native_type.optional_payload is None
+
+    def parameter_type(self, native_type: NativeType) -> str:
+        return self.type(native_type) + (" _Nullable" if native_type.optional_payload is not None else "")
 
     @staticmethod
     def stem(c_name: str) -> str:

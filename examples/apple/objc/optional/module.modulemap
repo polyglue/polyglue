@@ -1,0 +1,4 @@
+module OptionalFixture {
+    header "options-fixture.h"
+    export *
+}

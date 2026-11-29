@@ -15,7 +15,16 @@ static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg
             @try {
                 id<{{ name }}> provider = (__bridge id<{{ name }}>)cookie;
                 NSError *error = nil;
-{% if profile.is_object(operation.result) %}
+{% if operation.result.optional_payload %}
+                {{ profile.type(operation.result) }}value = nil;
+
+                if (!{{ send(operation, profile) }}) {
+                    return PGObjcProviderFailure(error);
+                }
+
+                polyglue::ObjcValues capture(PG_INVALID_DESCRIPTOR);
+                return submit(result_cookie, {{ from_objc(operation.result, "value") }});
+{% elif profile.returns_object(operation.result) %}
                 {{ profile.type(operation.result) }}value = {{ send(operation, profile) }};
 
                 if (value == nil) {
@@ -86,11 +95,11 @@ static const {{ interface.c_name }}_table {{ interface.c_name }}_objc_table = {
 }
 
 {% macro invoke(operation, profile, captured_args) %}
-{% set object_result = profile.is_object(operation.result) %}
+{% set object_result = profile.returns_object(operation.result) %}
 {% set failure = "nil" if object_result else "NO" %}
 {% set object_arguments = operation.arguments | map(attribute="type") | selectattr("record") | list %}
 {% if object_arguments or captured_args or (not object_result and operation.result.c_name != "void") %}
-if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}{{ "result == nullptr" if not object_result and operation.result.c_name != "void" else "false" }}) {
+if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) and not arg.type.optional_payload %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}{{ "result == nullptr" if not object_result and operation.result.c_name != "void" else "false" }}) {
     PGObjcCheck(PG_INVALID_ARGUMENT, error);
     return {{ failure }};
 }
@@ -102,7 +111,10 @@ const auto status = [_owner readOwner:&owner];
 if (!PGObjcCheck(status, error)) {
     return {{ failure }};
 }
-{% if object_result %}
+{% if operation.result.optional_payload %}
+
+{{ operation.result.owned_name }} nativeResult{};
+{% elif object_result %}
 
 {{ operation.result.owned_name or operation.result.c_name }} result{};
 {% elif operation.result.boolean or operation.result.nominal %}
@@ -112,16 +124,22 @@ if (!PGObjcCheck(status, error)) {
 {% if captured_args %}
 polyglue::ObjcValues capture(PG_INVALID_ARGUMENT);
 {% endif %}
-const auto invoked = {{ operation.function }}(owner{% for arg in operation.arguments %}, {{ from_objc(arg.type, "arg" ~ loop.index) }}{% endfor %}{% if object_result %}, &result{% elif operation.result.boolean or operation.result.nominal %}, &nativeResult{% elif operation.result.c_name != "void" %}, result{% endif %});
+const auto invoked = {{ operation.function }}(owner{% for arg in operation.arguments %}, {{ from_objc(arg.type, "arg" ~ loop.index) }}{% endfor %}{% if object_result %}, &result{% elif operation.result.optional_payload or operation.result.boolean or operation.result.nominal %}, &nativeResult{% elif operation.result.c_name != "void" %}, result{% endif %});
 {% if operation.result.owned_name %}
 {% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
 
 if (!PGObjcCheck(invoked, error)) {
-    return nil;
+    return {{ failure }};
 }
 
-const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&result, {{ release }});
-return {{ to_objc(operation.result, "result", profile) }};
+{% set native = "nativeResult" if operation.result.optional_payload else "result" %}
+const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&{{ native }}, {{ release }});
+{% if operation.result.optional_payload %}
+*result = {{ to_objc(operation.result, native, profile) }};
+return YES;
+{% else %}
+return {{ to_objc(operation.result, native, profile) }};
+{% endif %}
 {% elif object_result %}
 return PGObjcCheck(invoked, error) ? {{ to_objc(operation.result, "result", profile) }} : nil;
 {% elif operation.result.boolean or operation.result.nominal %}
@@ -152,7 +170,7 @@ return PGObjcCheck(invoked, error);
         PGObjcCheck(PG_RESOURCE_EXHAUSTED, error);
     }
 
-    return {{ "nil" if profile.is_object(operation.result) else "NO" }};
+    return {{ "nil" if profile.returns_object(operation.result) else "NO" }};
 {% else %}
 {{ invoke(operation, profile, captured_args) | trim | indent(4, first=true) }}
 {% endif %}

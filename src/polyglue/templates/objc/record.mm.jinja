@@ -11,7 +11,7 @@
 @implementation {{ profile.prefix }}{{ record.type.cpp_name }}
 {{ initializer(record, profile) }} {
 {% for field in record.fields %}
-{% if profile.is_object(field.type) %}
+{% if profile.is_object(field.type) and not field.type.optional_payload %}
     if (field{{ loop.index }} == nil) {
         [NSException raise:NSInvalidArgumentException format:@"The {{ field.cpp_name }} field is required"];
     }
@@ -21,7 +21,7 @@
     self = [super init];
     if (self != nil) {
 {% for field in record.fields %}
-        _{{ field.cpp_name }} = {% if field.type.value_kind == "PG_VALUE_BYTES" %}[[NSData alloc] initWithBytes:field{{ loop.index }}.bytes length:field{{ loop.index }}.length]{% elif field.type.value_kind %}[field{{ loop.index }} copy]{% elif field.type.boolean %}field{{ loop.index }} != 0{% else %}field{{ loop.index }}{% endif %};
+        _{{ field.cpp_name }} = {% if (field.type.optional_payload or field.type).value_kind == "PG_VALUE_BYTES" %}{% if field.type.optional_payload %}field{{ loop.index }} == nil ? nil : {% endif %}[[NSData alloc] initWithBytes:field{{ loop.index }}.bytes length:field{{ loop.index }}.length]{% elif (field.type.optional_payload or field.type).value_kind %}[field{{ loop.index }} copy]{% elif field.type.boolean %}field{{ loop.index }} != 0{% else %}field{{ loop.index }}{% endif %};
 {% endfor %}
     }
 
@@ -42,13 +42,13 @@
     }
 
     {{ profile.type(record.type) }}other = object;
-    return {% for field in record.fields %}{% if profile.is_object(field.type) %}[_{{ field.cpp_name }} isEqual:other.{{ field.cpp_name }}]{% elif field.type.float_width %}polyglue::comparable_float(_{{ field.cpp_name }}) == polyglue::comparable_float(other.{{ field.cpp_name }}){% else %}_{{ field.cpp_name }} == other.{{ field.cpp_name }}{% endif %}{% if not loop.last %} && {% endif %}{% endfor %};
+    return {% for field in record.fields %}{% if field.type.optional_payload %}(_{{ field.cpp_name }} == other.{{ field.cpp_name }} || {% if field.type.optional_payload.float_width %}(_{{ field.cpp_name }} != nil && other.{{ field.cpp_name }} != nil && polyglue::comparable_float(_{{ field.cpp_name }}.{{ "floatValue" if field.type.optional_payload.float_width == 32 else "doubleValue" }}) == polyglue::comparable_float(other.{{ field.cpp_name }}.{{ "floatValue" if field.type.optional_payload.float_width == 32 else "doubleValue" }})){% else %}[_{{ field.cpp_name }} isEqual:other.{{ field.cpp_name }}]{% endif %}){% elif profile.is_object(field.type) %}[_{{ field.cpp_name }} isEqual:other.{{ field.cpp_name }}]{% elif field.type.float_width %}polyglue::comparable_float(_{{ field.cpp_name }}) == polyglue::comparable_float(other.{{ field.cpp_name }}){% else %}_{{ field.cpp_name }} == other.{{ field.cpp_name }}{% endif %}{% if not loop.last %} && {% endif %}{% endfor %};
 }
 
 - (NSUInteger)hash {
     NSUInteger value = 0;
 {% for field in record.fields %}
-    value = value * 31 + {% if profile.is_object(field.type) %}_{{ field.cpp_name }}.hash{% elif field.type.float_width %}static_cast<NSUInteger>(polyglue::comparable_float(_{{ field.cpp_name }})){% else %}static_cast<NSUInteger>(_{{ field.cpp_name }}){% endif %};
+    value = value * 31 + {% if field.type.optional_payload and field.type.optional_payload.float_width %}(_{{ field.cpp_name }} == nil ? 0 : static_cast<NSUInteger>(polyglue::comparable_float(_{{ field.cpp_name }}.{{ "floatValue" if field.type.optional_payload.float_width == 32 else "doubleValue" }}))){% elif profile.is_object(field.type) %}_{{ field.cpp_name }}.hash{% elif field.type.float_width %}static_cast<NSUInteger>(polyglue::comparable_float(_{{ field.cpp_name }})){% else %}static_cast<NSUInteger>(_{{ field.cpp_name }}){% endif %};
 {% endfor %}
     return value;
 }

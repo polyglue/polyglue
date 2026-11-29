@@ -28,7 +28,6 @@ from polyglue.type_expression import TypeExpression
 
 _ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
-_OPTIONAL_TARGETS = {"c", "cpp", "dart", "kotlin", "swift", "wasm"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
@@ -43,7 +42,6 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
 
     prefix = "pg_" + "_".join(module_c_parts)
     namespace = "::".join(module_c_parts)
-    optional_prefix = prefix if target in _OPTIONAL_TARGETS else None
     entries = {}
 
     for unit, scope in zip(analysis.units, analysis.scopes, strict=True):
@@ -98,7 +96,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
         if any(field.default is not None for field in body.fields):
             raise _unsupported("Native record defaults are not implemented", declaration.span)
 
-        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, optional_prefix)
+        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix)
         records[identity] = NativeRecord(types[identity], fields)
 
     graph = {}
@@ -182,7 +180,6 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
 
     c_name, cpp_name = lower_names(declaration.name, declaration.span, type_name=True)
     c_interface = f"{prefix}_interface_{c_name}"
-    optional_prefix = prefix if target in _OPTIONAL_TARGETS else None
     c_members = {"header"}
     cpp_members = {"bind", "connect", cpp_name}
     operations = []
@@ -200,8 +197,8 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         c_method, cpp_method = lower_names(method.name, method.metadata.span)
         _reserve(c_method, c_members, method.metadata.span)
         _reserve(cpp_method, cpp_members, method.metadata.span)
-        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, optional_prefix)
-        result = _lower_return_type(method.return_type, scope, types, prefix, fingerprints, results, optional_prefix, allow_result=target in _RESULT_TARGETS)
+        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix)
+        result = _lower_return_type(method.return_type, scope, types, prefix, fingerprints, results, allow_result=target in _RESULT_TARGETS)
         function = f"{prefix}_call_{c_name}_{c_method}"
         signature = (method.name, [_type_contract(arg.type, fingerprints) for arg in arguments], _type_contract(result, fingerprints))
         async_prefix = ""
@@ -220,7 +217,7 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     return NativeInterface(c_interface, cpp_name, tuple(operations), contract, has_async)
 
 
-def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], optional_prefix: str | None) -> tuple[NativeField, ...]:
+def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> tuple[NativeField, ...]:
     lowered = []
     c_names: set[str] = set()
     cpp_names: set[str] = set()
@@ -230,21 +227,21 @@ def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope:
         c_name, cpp_name = lower_names(name, node.span)
         _reserve(c_name, c_names, node.span)
         _reserve(cpp_name, cpp_names, node.span)
-        lowered.append(NativeField(name, c_name, cpp_name, _lower_type(node, scope, types, optional_prefix)))
+        lowered.append(NativeField(name, c_name, cpp_name, _lower_type(node, scope, types, prefix)))
 
     return tuple(lowered)
 
 
-def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], optional_prefix: str | None, *, allow_result: bool) -> NativeType:
+def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], *, allow_result: bool) -> NativeType:
     if node.name != ("Result",):
-        return _lower_type(node, scope, types, optional_prefix, result=True)
+        return _lower_type(node, scope, types, prefix, result=True)
 
     if not allow_result:
         raise _unsupported("Result operations currently require the C, C++, Dart, Kotlin or Swift target", node.span)
 
     success, error = node.arguments
-    success_type = _lower_type(success, scope, types, optional_prefix, result=True)
-    error_type = _lower_type(error, scope, types, optional_prefix)
+    success_type = _lower_type(success, scope, types, prefix, result=True)
+    error_type = _lower_type(error, scope, types, prefix)
     arguments = (success_type, error_type)
     specialization = _fingerprint(("polyglue.native.result.1", tuple(_type_contract(item, fingerprints) for item in arguments))).hex()
     success_name = success_type.identity[0] if len(success_type.identity) == 1 else success_type.c_name.removeprefix(f"{prefix}_")
@@ -256,15 +253,12 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
     return results.setdefault(c_name, lowered)
 
 
-def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], optional_prefix: str | None, *, result: bool = False) -> NativeType:
+def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, result: bool = False) -> NativeType:
     if node.builtin:
         if node.name == ("optional",):
-            if optional_prefix is None:
-                raise _unsupported("Optional values currently require the C, C++, Dart, Kotlin, Swift or WASM target", node.span)
-
-            payload = _lower_type(node.arguments[0], scope, types, optional_prefix)
-            payload_name = payload.identity[0] if len(payload.identity) == 1 else payload.c_name.removeprefix(f"{optional_prefix}_")
-            c_name = f"{optional_prefix}_optional_{payload_name}"
+            payload = _lower_type(node.arguments[0], scope, types, prefix)
+            payload_name = payload.identity[0] if len(payload.identity) == 1 else payload.c_name.removeprefix(f"{prefix}_")
+            c_name = f"{prefix}_optional_{payload_name}"
             return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload)
 
         if node.name == ("bool",):

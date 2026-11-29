@@ -14,7 +14,11 @@ set_target_properties(objc-bindings PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDAR
 
 option(POLYGLUE_NOMINAL_SAMPLE "Test the shared enum and flags contract" OFF)
 option(POLYGLUE_VALUES_SAMPLE "Test the shared text and bytes contract" OFF)
-if(POLYGLUE_VALUES_SAMPLE)
+option(POLYGLUE_OPTIONAL_SAMPLE "Test nullable values in both call directions" OFF)
+if(POLYGLUE_OPTIONAL_SAMPLE)
+    set(cpp_fixture optional/options-fixture.cpp)
+    set(objc_fixture optional/optional-check.m optional/objc-options-store.m)
+elseif(POLYGLUE_VALUES_SAMPLE)
     set(cpp_fixture ../../native-values/values-interop.cpp)
     set(objc_fixture values/values-check.m values/objc-store.m)
 elseif(POLYGLUE_NOMINAL_SAMPLE)

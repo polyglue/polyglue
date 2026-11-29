@@ -1,0 +1,45 @@
+import Foundation
+import OptionalFixture
+import OptionsBindings
+
+@main
+struct ImportedOptionalCheck {
+    static func main() throws {
+        var context = pg_token()
+        precondition(pg_context_open(&context) == PG_OK)
+
+        try autoreleasepool {
+            var token = pg_token()
+            precondition(pg_fixture_bind_options(context, &token) == PG_OK)
+            let owner = try ObjcProvider(retainingNativeOwner: token)
+            precondition(pg_provider_release(token) == PG_OK)
+
+            var error: NSError?
+            guard let api = connectOptionsStore(owner, error: &error) else {
+                preconditionFailure("Missing imported store")
+            }
+
+            var text: NSString?
+            try api.text("", result: &text)
+            precondition(text == "")
+            try api.text(nil, result: &text)
+            precondition(text == nil)
+
+            var selected: Options?
+            try api.missing(result: &selected)
+            precondition(selected == nil)
+
+            do {
+                try api.text("fail", result: &text)
+                preconditionFailure("Runtime failure must throw")
+            } catch let error as NSError {
+                precondition(error.domain == PGObjcErrorDomain && error.code == Int(PG_PROVIDER_FAILED))
+            }
+
+            try owner.close()
+        }
+
+        precondition(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK)
+        print("Swift imported Objective-C optional values passed")
+    }
+}

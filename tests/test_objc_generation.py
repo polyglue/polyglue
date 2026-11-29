@@ -137,3 +137,29 @@ def test_objc_rejects_a_prefix_that_shadows_a_foundation_value_type(tmp_path):
 
     with pytest.raises(SemanticError, match="Objective-C type conflicts"):
         Compiler.from_file(config).validate("objc")
+
+
+def test_objc_optionals_use_nullable_objects_and_distinct_status_outputs(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    source = "module demo; enum Mode { Off = 0 } record Options { choice: optional<Mode>; payload: optional<bytes>; measure: optional<float32>; } interface Store { read(): optional<Options>; echo(text: optional<string>): optional<string>; flag(input: optional<bool>): optional<uint64>; }"
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    output = tmp_path / "objc"
+    native = tmp_path / "c"
+    compiler.generate("objc", output)
+    compiler.generate("c", native)
+
+    assert (output / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    objc = output / "objc"
+    interface = (objc / "pg-demo-interface-store.h").read_text(encoding="utf-8")
+    assert "- (BOOL)echo:(NSString * _Nullable)arg1 result:(NSString * _Nullable * _Nonnull)result" in interface
+    assert "- (BOOL)readWithResult:(PGDemoOptions * _Nullable * _Nonnull)result" in interface
+    record = (objc / "pg-demo-value-options.h").read_text(encoding="utf-8")
+    assert "@property (nonatomic, readonly, nullable, copy) NSData *payload;" in record
+    codecs = (objc / "records-private.h").read_text(encoding="utf-8")
+    assert "capture.captureBoolean(value)" in codecs
+    assert "capture.captureNumber<uint64_t>(value)" in codecs
+    assert "pg_demo_optional_string_none()" in codecs
+    bridge = (objc / "pg-demo-interface-store.mm").read_text(encoding="utf-8")
+    assert "*result = pg_to_objc_pg_demo_optional_string(nativeResult);" in bridge
