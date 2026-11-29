@@ -14,11 +14,11 @@ namespace {
 
 {% for record in plan.records %}
 [[maybe_unused]] {{ record.type.c_name }} read_{{ record.type.c_name }}(const jlong* words, std::size_t offset) noexcept {
-    return {{ "{" }}{% for field, offset in profile.fields(record.fields) %}{{ read_value(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %}};
+    return {{ "{" }}{% for field, offset in profile.layout.fields(record.fields) %}{{ read_value(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %}};
 }
 
 [[maybe_unused]] void write_{{ record.type.c_name }}(const {{ record.type.c_name }}& value, jlong* words, std::size_t offset) noexcept {
-{% for field, offset in profile.fields(record.fields) %}
+{% for field, offset in profile.layout.fields(record.fields) %}
     {{ write_value(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset) }};
 {% endfor %}
 }
@@ -27,9 +27,9 @@ namespace {
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
 pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
-    std::array<jlong, {{ profile.argument_width(operation.arguments) }}> input{};
-    std::array<jlong, {{ profile.widths[operation.result.c_name] }}> output{};
-{% for arg, offset in profile.fields(operation.arguments) %}
+    std::array<jlong, {{ profile.layout.field_width(operation.arguments) }}> input{};
+    std::array<jlong, {{ profile.layout.width(operation.result) }}> output{};
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
     {{ write_value(arg.type, "arg" ~ loop.index, "input.data()" if arg.type.record else "input", offset) }};
 {% endfor %}
 
@@ -46,10 +46,10 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
 }
 
 pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArray arguments, jlongArray result) noexcept {
-    std::array<jlong, {{ profile.argument_width(operation.arguments) }}> input{};
-    std::array<jlong, {{ profile.widths[operation.result.c_name] }}> output{};
+    std::array<jlong, {{ profile.layout.field_width(operation.arguments) }}> input{};
+    std::array<jlong, {{ profile.layout.width(operation.result) }}> output{};
 
-    if (!pg_jni::matches<{{ profile.widths[operation.result.c_name] }}>(env, result) || !pg_jni::read(env, arguments, input)) {
+    if (!pg_jni::matches<{{ profile.layout.width(operation.result) }}>(env, result) || !pg_jni::read(env, arguments, input)) {
         return PG_INVALID_ARGUMENT;
     }
 {% if operation.result.c_name != "void" %}
@@ -57,7 +57,7 @@ pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArr
     {{ operation.result.c_name }} native_result{};
 {% endif %}
 
-    const auto status = {{ operation.function }}(owner{% for arg, offset in profile.fields(operation.arguments) %}, {{ read_value(arg.type, "input.data()" if arg.type.record else "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &native_result{% endif %});
+    const auto status = {{ operation.function }}(owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input.data()" if arg.type.record else "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &native_result{% endif %});
 
     if (status != PG_OK) {
         return status;

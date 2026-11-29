@@ -13,10 +13,10 @@ public object {{ interface.cpp_name }}Binding {
 {% for operation in interface.operations %}
                     {{ loop.index0 }} -> {
 {% if operation.result.c_name != "void" %}
-                        val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
+                        val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
                         {{ profile.encode(operation.result, "value", "output", 0) }}
 {% else %}
-                        provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
+                        provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
                         0
                     }
@@ -36,9 +36,9 @@ public object {{ interface.cpp_name }}Binding {
             val proxy = object : {{ interface.cpp_name }} {
 {% for operation in interface.operations %}
                 override fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
-                    val _pgInput = kotlin.LongArray({{ profile.argument_width(operation.arguments) }})
-                    val _pgResult = kotlin.LongArray({{ profile.widths[operation.result.c_name] }})
-{% for arg, offset in profile.fields(operation.arguments) %}
+                    val _pgInput = kotlin.LongArray({{ profile.layout.field_width(operation.arguments) }})
+                    val _pgResult = kotlin.LongArray({{ profile.layout.width(operation.result) }})
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
                     {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "_pgInput", offset) }}
 {% endfor %}
                     PolyGlueRuntimeError.check(nativeInvoke(retained.borrow(), {{ loop.index0 }}, _pgInput, _pgResult))

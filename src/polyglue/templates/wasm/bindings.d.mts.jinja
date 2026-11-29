@@ -1,0 +1,46 @@
+declare const contextBrand: unique symbol;
+declare const ownerBrand: unique symbol;
+
+export class PolyGlueError extends Error {
+    constructor(status: number);
+    status: number;
+}
+
+export interface Context {
+    readonly [contextBrand]: void;
+    close(): void;
+}
+
+export interface ProviderOwner {
+    readonly [ownerBrand]: void;
+    close(): void;
+    withNativeOwner<Result>(action: (address: number) => Result): Result;
+}
+
+{% for record in plan.records %}
+export class {{ record.type.cpp_name }} {
+    constructor({% for field in record.fields %}_field{{ loop.index }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% for field in record.fields %}
+    readonly {{ field.cpp_name }}: {{ profile.js_type(field.type) }};
+{% endfor %}
+}
+
+{% endfor %}
+{% for interface in plan.interfaces %}
+export interface {{ interface.cpp_name }} {
+{% for operation in interface.operations %}
+    {{ operation.cpp_name }}({% for arg in operation.arguments %}_arg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_type(operation.result) }};
+{% endfor %}
+}
+
+{% endfor %}
+export interface Bindings {
+    openContext(): Context;
+    bindNative(context: Context, binding: (contextAddress: number, ownerAddress: number) => number): ProviderOwner;
+{% for interface in plan.interfaces %}
+    bind{{ interface.cpp_name }}(context: Context, provider: {{ interface.cpp_name }}): ProviderOwner;
+    connect{{ interface.cpp_name }}(owner: ProviderOwner): {{ interface.cpp_name }} & { close(): void };
+{% endfor %}
+}
+
+export function loadBindings(createModule: (options: Record<string, unknown>) => Promise<object>, options?: Record<string, unknown>): Promise<Bindings>;

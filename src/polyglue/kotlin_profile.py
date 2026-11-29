@@ -5,11 +5,11 @@ from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
+from polyglue.word_layout import WordLayout
 
 _INTEGER_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))}
 _RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueContext", "PolyGlueProvider", "PolyGlueRuntimeError"}
 _OBJECT_MEMBERS = {"clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
-_MAX_WORDS = 256
 _MAX_JVM_PARAMETER_SLOTS = 240
 
 
@@ -19,12 +19,10 @@ class KotlinProfile:
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
         names = _RESERVED_TYPES.copy()
-        self.widths = {name: 1 for name in _INTEGER_TYPES} | {"void": 0}
 
         for record in plan.records:
             self.reserve(record.type.cpp_name, names, span)
             self.validate_parameters(record.fields, span)
-            self.widths[record.type.c_name] = self.field_width(record.fields, span)
 
         for interface in plan.interfaces:
             self.reserve(interface.cpp_name, names, span)
@@ -35,7 +33,8 @@ class KotlinProfile:
                     raise SemanticError("KOTLIN_NAME_COLLISION", f"Kotlin operation conflicts with a JVM object member: {operation.cpp_name}", span)
 
                 self.validate_parameters(operation.arguments, span)
-                self.field_width(operation.arguments, span)
+
+        self.layout = WordLayout(plan, span, "KOTLIN")
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         directory = "kotlin/" + self.package.replace(".", "/")
@@ -53,27 +52,6 @@ class KotlinProfile:
             files[f"{directory}/{interface.cpp_name}Binding.kt"] = binding_template.render(interface=interface, profile=self).encode("utf-8")
 
         return files
-
-    def fields(self, fields: tuple[NativeField, ...]) -> list[tuple[NativeField, int]]:
-        offset = 0
-        result = []
-
-        for field in fields:
-            result.append((field, offset))
-            offset += self.widths[field.type.c_name]
-
-        return result
-
-    def field_width(self, fields: tuple[NativeField, ...], span: SourceSpan) -> int:
-        width = self.argument_width(fields)
-
-        if width > _MAX_WORDS:
-            raise SemanticError("KOTLIN_BRIDGE_LIMIT", f"Kotlin bridge values may contain at most {_MAX_WORDS} integer fields", span)
-
-        return width
-
-    def argument_width(self, fields: tuple[NativeField, ...]) -> int:
-        return sum(self.widths[field.type.c_name] for field in fields)
 
     @staticmethod
     def validate_parameters(fields: tuple[NativeField, ...], span: SourceSpan) -> None:

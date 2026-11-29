@@ -1,0 +1,98 @@
+import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
+import { WasmBridge } from "./support/wasm/wasm-bridge.mjs";
+import { decodeInteger, requireInteger, requireRecord } from "./support/wasm/word-values.mjs";
+
+export { PolyGlueError };
+
+{% for record in plan.records %}
+const _pg{{ record.type.cpp_name }}Instances = new WeakSet();
+
+export class {{ record.type.cpp_name }} {
+    constructor({% for field in record.fields %}_field{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+{% for field in record.fields %}
+        this.{{ field.cpp_name }} = {{ profile.validate(field.type, "_field" ~ loop.index) }};
+{% endfor %}
+        _pg{{ record.type.cpp_name }}Instances.add(this);
+        Object.freeze(this);
+    }
+}
+
+function _pgRead{{ record.type.cpp_name }}(words, offset) {
+    return new {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %});
+}
+
+function _pgWrite{{ record.type.cpp_name }}(input, words, offset) {
+    const value = {{ profile.validate(record.type, "input") }};
+{% for field, offset in profile.layout.fields(record.fields) %}
+    {{ profile.encode(field.type, "value." ~ field.cpp_name, "words", "offset + " ~ offset) }};
+{% endfor %}
+}
+
+{% endfor %}
+{% for interface in plan.interfaces %}
+function _pgDispatch{{ interface.cpp_name }}(provider) {
+{% for operation in interface.operations %}
+    if (typeof provider?.{{ operation.cpp_name }} !== "function") {
+        throw new TypeError("Provider must implement {{ operation.cpp_name }}");
+    }
+
+{% endfor %}
+    return (operation, input) => {
+        switch (operation) {
+{% for operation in interface.operations %}
+        case {{ loop.index0 }}: {
+            const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset) }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% if operation.result.c_name != "void" %}
+            const output = new BigUint64Array({{ profile.layout.width(operation.result) }});
+            {{ profile.encode(operation.result, "value", "output", 0) }};
+            return output;
+{% else %}
+            if (value !== undefined) {
+                throw new TypeError("A synchronous void operation must return undefined");
+            }
+
+            return new BigUint64Array();
+{% endif %}
+        }
+{% endfor %}
+        default:
+            throw new PolyGlueError(1);
+        }
+    };
+}
+
+function _pgConnect{{ interface.cpp_name }}(bridge, owner) {
+    const retained = bridge.retain(owner, "_pg_wasm_retain_{{ interface.c_name }}");
+    return Object.freeze({
+{% for operation in interface.operations %}
+        {{ operation.cpp_name }}({% for arg in operation.arguments %}_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+            const input = new BigUint64Array({{ profile.layout.field_width(operation.arguments) }});
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+            {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset) }};
+{% endfor %}
+{% if operation.result.c_name != "void" %}
+            const output = bridge.invoke(retained, "_pg_wasm_invoke_{{ operation.function }}", input, {{ profile.layout.width(operation.result) }});
+            return {{ profile.decode(operation.result, "output", 0) }};
+{% else %}
+            bridge.invoke(retained, "_pg_wasm_invoke_{{ operation.function }}", input, 0);
+{% endif %}
+        },
+{% endfor %}
+        close: () => retained.close(),
+    });
+}
+
+{% endfor %}
+export async function loadBindings(createModule, options) {
+    const contract = [{% for word in profile.contract %}{{ word }}n{% if not loop.last %}, {% endif %}{% endfor %}];
+    const bridge = await WasmBridge.load(createModule, options, contract);
+
+    return Object.freeze({
+        openContext: () => bridge.openContext(),
+        bindNative: (context, nativeBinding) => bridge.bindNative(context, nativeBinding),
+{% for interface in plan.interfaces %}
+        bind{{ interface.cpp_name }}: (context, provider) => bridge.bind(context, "_pg_wasm_bind_{{ interface.c_name }}", _pgDispatch{{ interface.cpp_name }}(provider)),
+        connect{{ interface.cpp_name }}: (owner) => _pgConnect{{ interface.cpp_name }}(bridge, owner),
+{% endfor %}
+    });
+}

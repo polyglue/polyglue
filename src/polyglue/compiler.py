@@ -13,6 +13,7 @@ from polyglue.source_config import analyze_source_config
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
 from polyglue.swift_profile import swift_identifier, swift_type, validate_swift
+from polyglue.wasm_profile import WasmProfile
 
 
 class Compiler:
@@ -27,10 +28,10 @@ class Compiler:
         plan, _, _ = self._prepare(target)
         return plan
 
-    def _prepare(self, target: str) -> tuple[NativePlan, SourceSpan, KotlinProfile | ObjcProfile | None]:
+    def _prepare(self, target: str) -> tuple[NativePlan, SourceSpan, KotlinProfile | ObjcProfile | WasmProfile | None]:
         span = SourceSpan(self.config.as_posix(), 1, 1, 1, 1, 0, 0)
 
-        if target not in {"c", "cpp", "swift", "kotlin", "objc"}:
+        if target not in {"c", "cpp", "swift", "kotlin", "objc", "wasm"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
         plan = lower_native(analyze_source_config(self.config), span)
@@ -45,6 +46,9 @@ class Compiler:
 
         if target == "objc":
             profile = ObjcProfile(plan, span)
+
+        if target == "wasm":
+            profile = WasmProfile(plan, span)
 
         return plan, span, profile
 

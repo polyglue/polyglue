@@ -21,6 +21,7 @@ __pycache__/
 /examples/android/.cxx/
 /examples/android/build/
 /examples/android/local.properties
+/examples/wasm/node_modules/
 /dist/
 /tmp/
 /.aws/

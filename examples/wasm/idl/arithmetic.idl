@@ -1,0 +1,17 @@
+module arithmetic;
+
+record Integers {
+    signedValue: int64;
+    unsignedValue: uint64;
+}
+
+record Sample {
+    values: Integers;
+    index: int16;
+}
+
+interface Probe {
+    echo(input: Sample): Sample;
+    select(value: uint64): uint64;
+    reset(): void;
+}

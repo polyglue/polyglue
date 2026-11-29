@@ -1,0 +1,56 @@
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { chromium } from "playwright";
+
+const [generatedPath, compiledPath] = process.argv.slice(2).map((path) => resolve(path));
+const support = resolve(dirname(generatedPath), "support/wasm");
+const routes = new Map([
+    ["/generated/polyglue-wasm.mjs", generatedPath],
+    ["/generated/support/wasm/polyglue-error.mjs", resolve(support, "polyglue-error.mjs")],
+    ["/generated/support/wasm/wasm-bridge.mjs", resolve(support, "wasm-bridge.mjs")],
+    ["/generated/support/wasm/word-values.mjs", resolve(support, "word-values.mjs")],
+    ["/compiled/arithmetic-wasm.mjs", compiledPath],
+    ["/compiled/arithmetic-wasm.wasm", resolve(dirname(compiledPath), "arithmetic-wasm.wasm")],
+    ["/interop-check.mjs", fileURLToPath(new URL("./interop-check.mjs", import.meta.url))],
+]);
+const origin = "http://polyglue.test";
+const browser = await chromium.launch();
+
+try {
+    const page = await browser.newPage();
+    await page.route("**/*", async (route) => {
+        const url = new URL(route.request().url());
+
+        if (url.origin !== origin) {
+            await route.abort();
+            return;
+        }
+
+        if (url.pathname === "/") {
+            await route.fulfill({ contentType: "text/html", body: "<title>PolyGlue WASM check</title>" });
+            return;
+        }
+
+        const path = routes.get(url.pathname);
+
+        if (path === undefined) {
+            await route.abort();
+            return;
+        }
+
+        const contentType = path.endsWith(".wasm") ? "application/wasm" : "text/javascript";
+        await route.fulfill({ path, contentType });
+    });
+
+    await page.goto(origin);
+    await page.evaluate(async () => {
+        const bindings = await import("/generated/polyglue-wasm.mjs");
+        const { default: createModule } = await import("/compiled/arithmetic-wasm.mjs");
+        const { verifyInterop } = await import("/interop-check.mjs");
+        await verifyInterop(createModule, bindings);
+    });
+    console.log(`WASM32 and JavaScript interop passed in Chromium ${browser.version()}`);
+} finally {
+    await browser.close();
+}

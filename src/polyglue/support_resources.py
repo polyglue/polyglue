@@ -6,7 +6,7 @@ from pathlib import Path
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-_COMPONENT_TARGETS = {"jni": {"kotlin"}, "kotlin": {"kotlin"}, "objc": {"objc"}, "swift": {"swift"}}
+_COMPONENT_TARGETS = {"jni": {"kotlin"}, "kotlin": {"kotlin"}, "objc": {"objc"}, "swift": {"swift"}, "wasm": {"wasm"}}
 
 
 def load_native_support(span: SourceSpan, *, target: str = "c") -> dict[str, bytes]:

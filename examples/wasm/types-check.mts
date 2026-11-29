@@ -1,0 +1,28 @@
+import { Integers, Sample } from "./bundle/polyglue-wasm.mjs";
+import type { Bindings, Probe } from "./bundle/polyglue-wasm.mjs";
+
+export function checkTypes(bindings: Bindings) {
+    const context = bindings.openContext();
+    const provider: Probe = {
+        echo(input) {
+            return new Sample(new Integers(input.values.signedValue, input.values.unsignedValue), input.index);
+        },
+        select(value) {
+            return value;
+        },
+        reset() {},
+    };
+    const owner = bindings.bindProbe(context, provider);
+    const proxy = bindings.connectProbe(owner);
+    const result: bigint = proxy.select(1n);
+    // @ts-expect-error A 64-bit value uses bigint.
+    proxy.select(1);
+    // @ts-expect-error A context does not own a provider.
+    bindings.connectProbe(context);
+    // @ts-expect-error A returned record is immutable.
+    proxy.echo(new Sample(new Integers(0n, 1n), 2)).index = 10;
+    proxy.close();
+    owner.close();
+    context.close();
+    return result;
+}

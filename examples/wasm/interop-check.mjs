@@ -1,0 +1,126 @@
+function check(condition, message) {
+    if (!condition) {
+        throw new Error(message);
+    }
+}
+
+function rejects(operation, matches) {
+    try {
+        operation();
+    } catch (error) {
+        if (matches(error)) {
+            return;
+        }
+
+        throw error;
+    }
+
+    throw new Error("The call was expected to fail");
+}
+
+export async function verifyInterop(createModule, { Integers, Sample, PolyGlueError, loadBindings }) {
+    const hasStatus = (status) => (error) => error instanceof PolyGlueError && error.status === status;
+    const unsignedMax = (1n << 64n) - 1n;
+    const signedMin = -(1n << 63n);
+    const signedMax = (1n << 63n) - 1n;
+    const highBit = 1n << 63n;
+    let wasm;
+    let destroyed = 0;
+
+    const bindings = await loadBindings(async (options) => {
+        wasm = await createModule({
+            ...options,
+            polyglueDrop(key) {
+                options.polyglueDrop(key);
+                destroyed += 1;
+            },
+        });
+        return wasm;
+    });
+    let other;
+    const independentBindings = await loadBindings(async (options) => {
+        other = await createModule(options);
+        return other;
+    });
+
+    check(wasm._pg_wasm_context_open(0) === 1, "A null offset must fail");
+    check(wasm._pg_wasm_check_contract(0n, 0n, 0n, 0n) === 6, "The compiled adapter must reject a foreign descriptor");
+    check(wasm._pg_wasm_context_open(3) === 1, "An unaligned offset must fail");
+    check(wasm._pg_wasm_context_open(wasm.HEAPU8.length - 8) === 1, "An incomplete output span must fail");
+
+    const context = bindings.openContext();
+    const nativeOwner = bindings.bindNative(context, wasm._pg_fixture_bind);
+    const native = bindings.connectProbe(nativeOwner);
+    rejects(() => independentBindings.connectProbe(nativeOwner), hasStatus(3));
+    rejects(() => bindings.connectProbe(context), hasStatus(5));
+    nativeOwner.withNativeOwner((address) => {
+        const view = new DataView(wasm.HEAPU8.buffer, address, 32);
+        const words = [0, 8, 16, 24].map((offset) => view.getBigUint64(offset, true));
+        check(other._pg_wasm_provider_release(...words) === 3, "The core must reject a ticket from another WASM instance");
+    });
+    nativeOwner.close();
+
+    const input = new Sample(new Integers(signedMin, unsignedMax), 17);
+    const echoed = native.echo(input);
+    check(echoed.values.signedValue === signedMin && echoed.values.unsignedValue === unsignedMax && echoed.index === 17, "The native record round trip lost precision");
+    check(Object.isFrozen(echoed) && Object.isFrozen(echoed.values), "Returned records must be immutable");
+    check(native.select(unsignedMax) === signedMax, "The scalar round trip lost the unsigned high bit");
+    rejects(() => native.select(1), (error) => error instanceof TypeError);
+    rejects(() => native.select(1n << 64n), (error) => error instanceof RangeError);
+    rejects(() => native.echo({ values: input.values, index: 17 }), (error) => error instanceof TypeError);
+    rejects(() => native.echo(new Sample(input.values, -1)), hasStatus(13));
+    native.reset();
+    native.close();
+    rejects(() => native.reset(), hasStatus(4));
+
+    let resets = 0;
+    const javascript = bindings.bindProbe(context, {
+        echo(value) {
+            check(value.values.signedValue === signedMin && value.values.unsignedValue === unsignedMax, "The host provider lost exact values");
+            const memory = wasm.HEAPU8.buffer;
+            check(wasm._pg_fixture_grow() === 1 && wasm.HEAPU8.buffer !== memory, "The provider must grow linear memory during the call");
+            return new Sample(new Integers(signedMax, value.values.unsignedValue), value.index);
+        },
+        select(value) {
+            check(value === highBit, "The host provider lost the high bit");
+            return unsignedMax;
+        },
+        reset() {
+            resets += 1;
+        },
+    });
+    check(javascript.withNativeOwner(wasm._pg_fixture_check_host) === 0 && resets === 1, "The native consumer must call all host operations");
+    const retained = bindings.connectProbe(javascript);
+    javascript.close();
+    check(destroyed === 0, "The proxy must own an independent ticket");
+    retained.close();
+    check(destroyed === 1, "The callback root must be released after the last ticket");
+
+    const throwing = bindings.bindProbe(context, {
+        echo() {
+            throw new Error("Provider error");
+        },
+        select() {
+            return Promise.resolve(0n);
+        },
+        reset() {},
+    });
+    const caller = bindings.connectProbe(throwing);
+    rejects(() => caller.echo(input), hasStatus(13));
+    rejects(() => caller.select(0n), hasStatus(13));
+    caller.close();
+
+    rejects(() => context.close(), hasStatus(11));
+    rejects(() => bindings.connectProbe(throwing), hasStatus(8));
+    rejects(() => bindings.bindProbe(context, { echo() {}, select() {}, reset() {} }), hasStatus(8));
+    const allocate = wasm._malloc;
+    wasm._malloc = () => 0;
+    try {
+        throwing.close();
+        check(destroyed === 2, "Only admitted callbacks may be destroyed by native release");
+        context.close();
+        context.close();
+    } finally {
+        wasm._malloc = allocate;
+    }
+}
