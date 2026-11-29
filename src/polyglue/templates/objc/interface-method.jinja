@@ -4,7 +4,7 @@
 {{ operation.cpp_name if loop.first else " " ~ arg.cpp_name }}:({{ profile.type(arg.type) }})arg{{ loop.index }}
 {%- endfor -%}
 {%- if not operation.result.record and operation.result.c_name != "void" -%}
-{{ " result" if operation.arguments else operation.cpp_name ~ "WithResult" }}:({{ operation.result.c_name }} *)result
+{{ " result" if operation.arguments else operation.cpp_name ~ "WithResult" }}:({{ profile.type(operation.result) }} *)result
 {%- endif -%}
 {{ " error" if operation.arguments or (not operation.result.record and operation.result.c_name != "void") else operation.cpp_name ~ "WithError" }}:(NSError * _Nullable * _Nullable)error
 {%- endmacro %}
@@ -16,7 +16,7 @@
 {% macro send(operation) -%}
 [provider
 {%- for arg in operation.arguments %}
- {{ operation.cpp_name if loop.first else arg.cpp_name }}:{% if arg.type.record %}pg_to_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% else %}arg{{ loop.index }}{% endif %}
+ {{ operation.cpp_name if loop.first else arg.cpp_name }}:{% if arg.type.record %}pg_to_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% elif arg.type.boolean %}(arg{{ loop.index }} != 0){% else %}arg{{ loop.index }}{% endif %}
 {%- endfor %}
 {%- if not operation.result.record and operation.result.c_name != "void" %}
  {{ "result" if operation.arguments else operation.cpp_name ~ "WithResult" }}:&value

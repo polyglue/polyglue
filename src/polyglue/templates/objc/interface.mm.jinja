@@ -21,7 +21,7 @@ static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg
                 *result = pg_from_objc_{{ operation.result.c_name }}(value);
 {% else %}
 {% if operation.result.c_name != "void" %}
-                {{ operation.result.c_name }} value{};
+                {{ profile.type(operation.result) }} value{};
 {% endif %}
 
                 if (!{{ send(operation) }}) {
@@ -29,7 +29,7 @@ static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg
                 }
 {% if operation.result.c_name != "void" %}
 
-                *result = value;
+                *result = {% if operation.result.boolean %}value ? 1 : 0{% else %}value{% endif %};
 {% endif %}
 {% endif %}
 
@@ -86,10 +86,21 @@ static const {{ interface.c_name }}_table {{ interface.c_name }}_objc_table = {
 {% if operation.result.record %}
 
     {{ operation.result.c_name }} result{};
+{% elif operation.result.boolean %}
+
+    uint8_t nativeResult{};
 {% endif %}
-    const auto invoked = {{ operation.function }}(owner{% for arg in operation.arguments %}, {% if arg.type.record %}pg_from_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% else %}arg{{ loop.index }}{% endif %}{% endfor %}{% if operation.result.record %}, &result{% elif operation.result.c_name != "void" %}, result{% endif %});
+    const auto invoked = {{ operation.function }}(owner{% for arg in operation.arguments %}, {% if arg.type.record %}pg_from_objc_{{ arg.type.c_name }}(arg{{ loop.index }}){% elif arg.type.boolean %}(arg{{ loop.index }} ? 1 : 0){% else %}arg{{ loop.index }}{% endif %}{% endfor %}{% if operation.result.record %}, &result{% elif operation.result.boolean %}, &nativeResult{% elif operation.result.c_name != "void" %}, result{% endif %});
 {% if operation.result.record %}
     return PGObjcCheck(invoked, error) ? pg_to_objc_{{ operation.result.c_name }}(result) : nil;
+{% elif operation.result.boolean %}
+
+    if (!PGObjcCheck(invoked, error)) {
+        return NO;
+    }
+
+    *result = nativeResult != 0;
+    return YES;
 {% else %}
     return PGObjcCheck(invoked, error);
 {% endif %}

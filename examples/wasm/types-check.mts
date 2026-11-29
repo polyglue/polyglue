@@ -5,7 +5,7 @@ export function checkTypes(bindings: Bindings) {
     const context = bindings.openContext();
     const provider: Probe = {
         echo(input) {
-            return new Sample(new Integers(input.values.signedValue, input.values.unsignedValue), input.index);
+            return new Sample(new Integers(input.values.signedValue, input.values.unsignedValue), input.index, input.enabled);
         },
         select(value) {
             return value;
@@ -19,8 +19,10 @@ export function checkTypes(bindings: Bindings) {
     proxy.select(1);
     // @ts-expect-error A context does not own a provider.
     bindings.connectProbe(context);
+    // @ts-expect-error A boolean field requires a JavaScript boolean.
+    new Sample(new Integers(0n, 1n), 2, 1);
     // @ts-expect-error A returned record is immutable.
-    proxy.echo(new Sample(new Integers(0n, 1n), 2)).index = 10;
+    proxy.echo(new Sample(new Integers(0n, 1n), 2, false)).index = 10;
     proxy.close();
     owner.close();
     context.close();

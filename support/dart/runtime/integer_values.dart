@@ -1,3 +1,11 @@
+import 'polyglue_error.dart';
+
+bool decodeBool(int word) => switch (word) {
+  0 => false,
+  1 => true,
+  _ => throw const PolyGlueError(2),
+};
+
 int checkedInt(int value, int width, bool signed) {
   final exact = signed ? value.toSigned(width) : value.toUnsigned(width);
   if (exact != value) {

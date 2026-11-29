@@ -1,3 +1,4 @@
+{% from "word-codecs.cpp.jinja" import check_booleans %}
 #include "polyglue-native.h"
 
 #include <polyglue/jni-provider.hpp>
@@ -38,7 +39,7 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
 {% if operation.result.c_name != "void" %}
 
     if (status == PG_OK) {
-        *result = {{ read_value(operation.result, "output.data()" if operation.result.record else "output", 0) }};
+{{ check_booleans("output", profile.layout.boolean_offsets(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}        *result = {{ read_value(operation.result, "output.data()" if operation.result.record else "output", 0) }};
     }
 {% endif %}
 
@@ -57,7 +58,7 @@ pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArr
     {{ operation.result.c_name }} native_result{};
 {% endif %}
 
-    const auto status = {{ operation.function }}(owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input.data()" if arg.type.record else "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &native_result{% endif %});
+{{ check_booleans("input", profile.layout.field_booleans(operation.arguments), "PG_INVALID_ARGUMENT") }}    const auto status = {{ operation.function }}(owner{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input.data()" if arg.type.record else "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &native_result{% endif %});
 
     if (status != PG_OK) {
         return status;

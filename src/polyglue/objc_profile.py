@@ -40,6 +40,9 @@ class ObjcProfile:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C type conflicts with a Swift importer name: {name}", span)
 
     def type(self, native_type: NativeType) -> str:
+        if native_type.boolean:
+            return "BOOL"
+
         if native_type.record:
             return f"{self.prefix}{native_type.cpp_name} *"
 

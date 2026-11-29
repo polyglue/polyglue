@@ -32,6 +32,9 @@ class WasmProfile:
 
     @staticmethod
     def js_type(native_type: NativeType) -> str:
+        if native_type.boolean:
+            return "boolean"
+
         if native_type.record:
             return native_type.cpp_name
 
@@ -42,6 +45,9 @@ class WasmProfile:
 
     @staticmethod
     def validate(native_type: NativeType, value: str) -> str:
+        if native_type.boolean:
+            return f"requireBoolean({value})"
+
         if native_type.record:
             return f'requireRecord({value}, _pg{native_type.cpp_name}Instances, "{native_type.cpp_name}")'
 
@@ -56,6 +62,9 @@ class WasmProfile:
 
     @staticmethod
     def decode(native_type: NativeType, words: str, offset: str | int) -> str:
+        if native_type.boolean:
+            return f"decodeBoolean({words}[{offset}])"
+
         if native_type.record:
             return f"_pgRead{native_type.cpp_name}({words}, {offset})"
 

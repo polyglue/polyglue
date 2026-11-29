@@ -31,7 +31,7 @@ pg_status bind_arithmetic_provider(pg_token context, pg_token* owner) {
 }
 
 pg_status verify_arithmetic_provider(pg_token owner) {
-    const pg_arithmetic_value_sample sample{{INT64_MIN, UINT64_MAX}, -17};
+    const pg_arithmetic_value_sample sample{{INT64_MIN, UINT64_MAX}, -17, 1};
     pg_arithmetic_value_sample result{};
     const auto echoed = pg_arithmetic_call_probe_echo(owner, sample, &result);
 
@@ -39,7 +39,7 @@ pg_status verify_arithmetic_provider(pg_token owner) {
         return echoed;
     }
 
-    if (result.values.signed_value != INT64_MAX || result.values.unsigned_value != UINT64_MAX || result.index != -17) {
+    if (result.values.signed_value != INT64_MAX || result.values.unsigned_value != UINT64_MAX || result.index != -17 || result.enabled != 0) {
         return PG_INTERNAL_ERROR;
     }
 

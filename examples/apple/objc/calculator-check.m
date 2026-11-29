@@ -34,7 +34,7 @@ static void verifyCppProvider(pg_token context) {
     }
 
     PGCalculatorAnswer *answer = [calculator sum:operands error:&error];
-    PGCalculatorAnswer *expected = [[PGCalculatorAnswer alloc] initWithValue:INT64_C(2147483670)];
+    PGCalculatorAnswer *expected = [[PGCalculatorAnswer alloc] initWithValue:INT64_C(2147483670) nonnegativeRight:YES];
     require([answer isEqual:expected] && answer.hash == expected.hash && error == nil);
     require([calculator resetWithError:&error]);
 

@@ -18,3 +18,11 @@
 
 {% endfor %}
 {% endmacro %}
+{% macro check_booleans(words, offsets, failure) %}
+{% if offsets %}
+
+    if ({% for offset in offsets %}({{ words }}[{{ offset }}] != 0 && {{ words }}[{{ offset }}] != 1){% if not loop.last %} || {% endif %}{% endfor %}) {
+        return {{ failure }};
+    }
+{% endif %}
+{% endmacro %}

@@ -8,6 +8,7 @@ record Integers {
 record Sample {
     values: Integers;
     index: int16;
+    enabled: bool;
 }
 
 interface Probe {

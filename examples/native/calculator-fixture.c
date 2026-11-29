@@ -11,6 +11,7 @@ static pg_status PG_CALL sum(void* cookie, pg_calculator_value_operands input, p
     }
 
     result->value = (int64_t)input.left_value + input.right_value;
+    result->nonnegative_right = input.right_value >= 0;
     return PG_OK;
 }
 
@@ -38,7 +39,7 @@ void check_c_consumer(pg_token owner) {
     const pg_calculator_value_operands invalid = {-1, 7};
     pg_calculator_value_answer answer = {0};
 
-    if (pg_calculator_call_calculator_sum(owner, input, &answer) != PG_OK || answer.value != INT64_C(2147483670)) {
+    if (pg_calculator_call_calculator_sum(owner, input, &answer) != PG_OK || answer.value != INT64_C(2147483670) || answer.nonnegative_right != 1) {
         abort();
     }
 

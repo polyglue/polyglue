@@ -20,7 +20,7 @@
         [NSException raise:NSInvalidArgumentException format:@"Invalid calculator call"];
     }
 
-    return [[PGCalculatorAnswer alloc] initWithValue:(int64_t)input.leftValue + input.rightValue];
+    return [[PGCalculatorAnswer alloc] initWithValue:(int64_t)input.leftValue + input.rightValue nonnegativeRight:input.rightValue >= 0];
 }
 
 - (BOOL)resetWithError:(NSError **)error {

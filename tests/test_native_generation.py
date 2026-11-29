@@ -91,16 +91,18 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
 
 
 @pytest.mark.parametrize("declarations", ["record Value { enabled: bool; } record Container { value: Value; }", "interface Store { test(): bool; }", "interface Store { test(enabled: bool): void; }"])
-def test_boolean_positions_are_detected_and_target_checked(tmp_path, declarations):
+def test_boolean_positions_use_native_target_types(tmp_path, declarations):
     compiler = Compiler.from_file(project(tmp_path, f"module demo; {declarations}"))
     output = tmp_path / "generated"
     compiler.generate("cpp", output)
     cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
     assert "bool " in cpp
 
-    for target in ("dart", "kotlin", "objc", "swift", "wasm"):
-        with pytest.raises(SemanticError, match="Boolean bindings"):
-            compiler.validate(target)
+    for target, extension, spelling in (("dart", ".dart", "bool "), ("kotlin", ".kt", "kotlin.Boolean"), ("objc", ".h", "BOOL"), ("swift", ".swift", "Swift.Bool"), ("wasm", ".mts", "boolean")):
+        bundle = tmp_path / target
+        generated = compiler.generate(target, bundle)
+        sources = [(bundle / name).read_text(encoding="utf-8") for name in generated if name.endswith(extension) and name != "polyglue-native.h"]
+        assert any(spelling in source for source in sources)
 
 
 def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, capsys):

@@ -1,3 +1,12 @@
+{% macro c_type(type) -%}
+{% if type.record %}{{ type.c_name }}{% elif type.boolean %}Swift.UInt8{% else %}{{ type | swift_type }}{% endif %}
+{%- endmacro %}
+{% macro to_c(type, value) -%}
+{% if type.record %}_pgToNative({{ value }}){% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
+{%- endmacro %}
+{% macro from_c(type, value) -%}
+{% if type.record %}_pgFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
+{%- endmacro %}
 import PolyGlueNativeABI
 
 {% for record in plan.records %}
@@ -14,11 +23,11 @@ public struct {{ record.type.cpp_name }} {
 }
 
 private func _pgToNative(_ value: {{ record.type.cpp_name }}) -> {{ record.type.c_name }} {
-    {{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name }}: {% if field.type.record %}_pgToNative(value.{{ field.cpp_name | swift_id }}){% else %}value.{{ field.cpp_name | swift_id }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
+    {{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name }}: {{ to_c(field.type, "value." ~ (field.cpp_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 
 private func _pgFromNative(_ value: {{ record.type.c_name }}) -> {{ record.type.cpp_name }} {
-    {{ record.type.cpp_name }}({% for field in record.fields %}{{ field.cpp_name }}: {% if field.type.record %}_pgFromNative(value.{{ field.c_name | swift_id }}){% else %}value.{{ field.c_name | swift_id }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
+    {{ record.type.cpp_name }}({% for field in record.fields %}{{ field.cpp_name }}: {{ from_c(field.type, "value." ~ (field.c_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 
 {% endfor %}
@@ -32,7 +41,7 @@ public protocol {{ interface.cpp_name }}: AnyObject {
 private typealias _pg_{{ interface.c_name }}_Storage = PolyGlueProviderStorage<any {{ interface.cpp_name }} & Swift.Sendable, {{ interface.c_name }}_table>
 
 {% for op in interface.operations %}
-private func _pg_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {% if arg.type.record %}{{ arg.type.c_name }}{% else %}{{ arg.type | swift_type }}{% endif %}{% endfor %}{% if op.result.c_name != "void" %}, _ result: UnsafeMutablePointer<{{ op.result.c_name if op.result.record else op.result | swift_type }}>?{% endif %}) -> pg_status {
+private func _pg_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if op.result.c_name != "void" %}, _ result: UnsafeMutablePointer<{{ c_type(op.result) }}>?{% endif %}) -> pg_status {
     guard let cookie{% if op.result.c_name != "void" %}, let result{% endif %} else {
         return PG_INVALID_ARGUMENT
     }
@@ -41,10 +50,10 @@ private func _pg_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg 
 
     do {
 {% if op.result.c_name != "void" %}
-        let value = try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name }}: {% if arg.type.record %}_pgFromNative(arg{{ loop.index }}){% else %}arg{{ loop.index }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
-        result.pointee = {% if op.result.record %}_pgToNative(value){% else %}value{% endif +%}
+        let value = try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name }}: {{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %})
+        result.pointee = {{ to_c(op.result, "value") }}
 {% else %}
-        try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name }}: {% if arg.type.record %}_pgFromNative(arg{{ loop.index }}){% else %}arg{{ loop.index }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
+        try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name }}: {{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
         return PG_OK
     } catch let error as PolyGlueRuntimeError {
@@ -66,12 +75,12 @@ private final class _pg_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
     func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }} _pgArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
         let owner = try provider.borrow()
 {% if op.result.c_name != "void" %}
-        var result = {% if op.result.record %}{{ op.result.c_name }}(){% else %}{{ op.result | swift_type }}(0){% endif +%}
+        var result = {% if op.result.record %}{{ op.result.c_name }}(){% else %}{{ c_type(op.result) }}(0){% endif +%}
 {% endif %}
-        try PolyGlueProvider.check({{ op.function }}(owner{% for arg in op.arguments %}, {% if arg.type.record %}_pgToNative(_pgArg{{ loop.index }}){% else %}_pgArg{{ loop.index }}{% endif %}{% endfor %}{% if op.result.c_name != "void" %}, &result{% endif %}))
+        try PolyGlueProvider.check({{ op.function }}(owner{% for arg in op.arguments %}, {{ to_c(arg.type, "_pgArg" ~ loop.index) }}{% endfor %}{% if op.result.c_name != "void" %}, &result{% endif %}))
 {% if op.result.c_name != "void" %}
 
-        return {% if op.result.record %}_pgFromNative(result){% else %}result{% endif +%}
+        return {{ from_c(op.result, "result") }}
 {% endif %}
     }
 

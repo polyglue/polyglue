@@ -20,7 +20,7 @@ class CalculatorImplementation final : public Calculator {
             throw std::domain_error("Negative operands are rejected");
         }
 
-        return {static_cast<std::int64_t>(input.leftValue) + input.rightValue};
+        return {static_cast<std::int64_t>(input.leftValue) + input.rightValue, input.rightValue >= 0};
     }
 
     void reset() override { ++resets; }

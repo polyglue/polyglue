@@ -57,18 +57,33 @@ export async function verifyInterop(createModule, { Integers, Sample, PolyGlueEr
         const view = new DataView(wasm.HEAPU8.buffer, address, 32);
         const words = [0, 8, 16, 24].map((offset) => view.getBigUint64(offset, true));
         check(other._pg_wasm_provider_release(...words) === 3, "The core must reject a ticket from another WASM instance");
+
+        const scratch = wasm._malloc(64);
+        check(scratch !== 0, "The boolean boundary check needs a word buffer");
+
+        try {
+            const input = new DataView(wasm.HEAPU8.buffer, scratch, 32);
+            input.setBigUint64(0, 0n, true);
+            input.setBigUint64(8, 0n, true);
+            input.setBigUint64(16, 17n, true);
+            input.setBigUint64(24, 256n, true);
+            check(wasm._pg_wasm_invoke_pg_arithmetic_call_probe_echo(address, scratch, scratch + 32) === 1, "A noncanonical boolean must fail before narrowing");
+        } finally {
+            wasm._free(scratch);
+        }
     });
     nativeOwner.close();
 
-    const input = new Sample(new Integers(signedMin, unsignedMax), 17);
+    const input = new Sample(new Integers(signedMin, unsignedMax), 17, true);
     const echoed = native.echo(input);
-    check(echoed.values.signedValue === signedMin && echoed.values.unsignedValue === unsignedMax && echoed.index === 17, "The native record round trip lost precision");
+    check(echoed.values.signedValue === signedMin && echoed.values.unsignedValue === unsignedMax && echoed.index === 17 && echoed.enabled === true, "The native record round trip lost precision");
     check(Object.isFrozen(echoed) && Object.isFrozen(echoed.values), "Returned records must be immutable");
     check(native.select(unsignedMax) === signedMax, "The scalar round trip lost the unsigned high bit");
     rejects(() => native.select(1), (error) => error instanceof TypeError);
     rejects(() => native.select(1n << 64n), (error) => error instanceof RangeError);
     rejects(() => native.echo({ values: input.values, index: 17 }), (error) => error instanceof TypeError);
-    rejects(() => native.echo(new Sample(input.values, -1)), hasStatus(13));
+    rejects(() => native.echo(new Sample(input.values, -1, false)), hasStatus(13));
+    rejects(() => new Sample(input.values, 17, 1), (error) => error instanceof TypeError);
     native.reset();
     native.close();
     rejects(() => native.reset(), hasStatus(4));
@@ -79,7 +94,7 @@ export async function verifyInterop(createModule, { Integers, Sample, PolyGlueEr
             check(value.values.signedValue === signedMin && value.values.unsignedValue === unsignedMax, "The host provider lost exact values");
             const memory = wasm.HEAPU8.buffer;
             check(wasm._pg_fixture_grow() === 1 && wasm.HEAPU8.buffer !== memory, "The provider must grow linear memory during the call");
-            return new Sample(new Integers(signedMax, value.values.unsignedValue), value.index);
+            return new Sample(new Integers(signedMax, value.values.unsignedValue), value.index, !value.enabled);
         },
         select(value) {
             check(value === highBit, "The host provider lost the high bit");

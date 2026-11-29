@@ -15,7 +15,7 @@ final class CheckingProvider implements Probe {
       throw StateError('The Dart provider received incorrect values');
     }
 
-    return Sample(Integers(signedMax, input.values.unsignedValue), input.index);
+    return Sample(Integers(signedMax, input.values.unsignedValue), input.index, !input.enabled);
   }
 
   @override

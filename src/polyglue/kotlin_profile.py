@@ -69,12 +69,18 @@ class KotlinProfile:
 
     @staticmethod
     def type(native_type: NativeType) -> str:
+        if native_type.boolean:
+            return "kotlin.Boolean"
+
         if native_type.record:
             return native_type.cpp_name
 
         return _INTEGER_TYPES[native_type.c_name]
 
     def decode(self, native_type: NativeType, words: str, offset: str | int) -> str:
+        if native_type.boolean:
+            return f"polyglue.support.decodeBoolean({words}[{offset}])"
+
         if native_type.record:
             return f"_pgRead{native_type.cpp_name}({words}, {offset})"
 
@@ -82,6 +88,9 @@ class KotlinProfile:
 
     @staticmethod
     def encode(native_type: NativeType, value: str, words: str, offset: str | int) -> str:
+        if native_type.boolean:
+            return f"{words}[{offset}] = if ({value}) 1L else 0L"
+
         if native_type.record:
             return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset})"
 

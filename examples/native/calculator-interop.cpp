@@ -17,7 +17,7 @@ class NativeCalculator final : public Calculator {
             throw std::domain_error("Negative operands are rejected");
         }
 
-        return {static_cast<std::int64_t>(input.leftValue) + input.rightValue};
+        return {static_cast<std::int64_t>(input.leftValue) + input.rightValue, input.rightValue >= 0};
     }
 
     void reset() override {}
@@ -41,7 +41,7 @@ pg_status verify_calculator(pg_token owner) {
         const auto calculator = calculator::Calculator::connect(owner);
         const auto response = calculator->sum({INT32_MAX, 23});
 
-        if (response.value != INT64_C(2147483670)) {
+        if (response.value != INT64_C(2147483670) || !response.nonnegativeRight || calculator->sum({10, -1}).nonnegativeRight) {
             return PG_INTERNAL_ERROR;
         }
 

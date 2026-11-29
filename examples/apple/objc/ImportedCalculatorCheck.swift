@@ -28,7 +28,9 @@ struct ImportedCalculatorCheck {
             }
 
             let answer = try calculator.sum(Operands(leftValue: .max, rightValue: 23))
-            precondition(answer.value == 2_147_483_670)
+            precondition(answer.value == 2_147_483_670 && answer.nonnegativeRight)
+            let negativeRight = try calculator.sum(Operands(leftValue: 10, rightValue: -1))
+            precondition(!negativeRight.nonnegativeRight)
             try calculator.reset()
 
             do {

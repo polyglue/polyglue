@@ -70,11 +70,11 @@ Future<void> main(List<String> args) async {
   final signedMin = -highBit;
   final signedMax = highBit - BigInt.one;
   final unsignedMax = (BigInt.one << 64) - BigInt.one;
-  final input = Sample(Integers(signedMin, unsignedMax), 17);
+  final input = Sample(Integers(signedMin, unsignedMax), 17, true);
   final escaped = bindings.connectProbe(owner, (proxy) {
     check(proxy.echo(input) == input, 'The native return must preserve the nested record');
     check(proxy.select(unsignedMax) == signedMax, 'The native return must preserve the high bit');
-    rejects(13, () => proxy.echo(Sample(input.values, -1)));
+    rejects(13, () => proxy.echo(Sample(input.values, -1, false)));
     proxy.reset();
     return proxy;
   });

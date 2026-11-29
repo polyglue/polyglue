@@ -40,7 +40,9 @@ public class CalculatorInstrumentation : Instrumentation() {
             try {
                 PolyGlueProvider.retainingNative(cpp).use { owner ->
                     val escaped = CalculatorBinding.connect(owner) { calculator ->
-                        check(calculator.sum(Operands(Int.MAX_VALUE, 23)).value == 2_147_483_670L)
+                        val answer = calculator.sum(Operands(Int.MAX_VALUE, 23))
+                        check(answer.value == 2_147_483_670L && answer.nonnegativeRight)
+                        check(!calculator.sum(Operands(10, -1)).nonnegativeRight)
                         checkStatus(13) { calculator.sum(Operands(-1, 0)) }
                         calculator.reset()
                         calculator

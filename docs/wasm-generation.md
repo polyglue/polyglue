@@ -1,6 +1,6 @@
 # Generate WebAssembly bindings
 
-PolyGlue generates a WASM32 adapter, a JavaScript ES module and TypeScript declarations for synchronous integer and record contracts. The adapter compiles the same [C/C++ support runtime](native-support.md) with Emscripten. JavaScript and C++ can both supply implementations.
+PolyGlue generates a WASM32 adapter, a JavaScript ES module and TypeScript declarations for synchronous boolean, integer and record contracts. The adapter compiles the same [C/C++ support runtime](native-support.md) with Emscripten. JavaScript and C++ can both supply implementations.
 
 Activate Emscripten 7.0.1 before configuring the sample. Use Node.js 26 for the test commands.
 
@@ -21,7 +21,7 @@ node examples/wasm/browser-check.mjs "$work/bundle/polyglue-wasm.mjs" "$work/nat
 
 In a consumer build, add the bundled support CMake project, include `support/wasm/wasm-target.cmake`, compile `polyglue-wasm.cpp` and link `PolyGlue::wasm`. Build an Emscripten ES module with the modularized factory, `HEAPU8`, `_malloc` and `_free` available as shown in the example. Pass that factory to `loadBindings`. Loading verifies the ABI and generated contract. Call `openContext()` explicitly before binding providers.
 
-Use `bigint` for signed and unsigned 64-bit values. Smaller integer fields use checked JavaScript numbers. Generated records are immutable, including nested records. The bridge copies values across the boundary and reacquires its memory view after a call can grow linear memory.
+Use `bigint` for signed and unsigned 64-bit values. Smaller integer fields use checked JavaScript numbers. Boolean fields require JavaScript boolean values. Generated records are immutable, including nested records. The bridge copies values across the boundary and reacquires its memory view after a call can grow linear memory.
 
 Close both provider owners and connected proxies when they are no longer needed. Each proxy has an independent ticket. A context close can report that providers still own tickets. Release them and close the context again. The last provider ticket and call pin release the JavaScript callback root. Trusted native integrations can use `bindNative` and `withNativeOwner` to call consumer-supplied WASM exports. Their temporary offsets are valid only for the duration of that synchronous call.
 

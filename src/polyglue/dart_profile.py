@@ -55,6 +55,9 @@ class DartProfile:
 
     @staticmethod
     def type(native_type: NativeType) -> str:
+        if native_type.boolean:
+            return "bool"
+
         if native_type.record:
             return native_type.cpp_name
 
@@ -65,10 +68,16 @@ class DartProfile:
 
     @staticmethod
     def validate(native_type: NativeType, value: str) -> str:
+        if native_type.boolean:
+            return value
+
         width, signed = _TYPES[native_type.c_name]
         return f"checkedBigInt({value}, {signed})" if width == 64 else f"checkedInt({value}, {width}, {signed})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int) -> str:
+        if native_type.boolean:
+            return f"{words}[{offset}] = {value} ? 1 : 0"
+
         if native_type.record:
             return f"write{native_type.cpp_name}({value}, {words}, {offset})"
 
@@ -78,6 +87,9 @@ class DartProfile:
 
     @staticmethod
     def decode(native_type: NativeType, words: str, offset: str | int) -> str:
+        if native_type.boolean:
+            return f"decodeBool({words}[{offset}])"
+
         if native_type.record:
             return f"read{native_type.cpp_name}({words}, {offset})"
 

@@ -84,6 +84,9 @@ def swift_identifier(name: str) -> str:
 
 
 def swift_type(native_type: NativeType) -> str:
+    if native_type.boolean:
+        return "Swift.Bool"
+
     if native_type.record:
         return native_type.cpp_name
 

@@ -1,4 +1,4 @@
-{% from "word-codecs.cpp.jinja" import read_value, write_value, record_codecs %}
+{% from "word-codecs.cpp.jinja" import read_value, write_value, record_codecs, check_booleans %}
 #include "polyglue-native.h"
 
 #include <emscripten.h>
@@ -29,7 +29,7 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in ope
 {% if operation.result.c_name != "void" %}
 
     if (status == PG_OK) {
-        *result = {{ read_value(operation.result, "output", 0) }};
+{{ check_booleans("output", profile.layout.boolean_offsets(operation.result), "PG_INVALID_DESCRIPTOR") | indent(4, first=true) }}        *result = {{ read_value(operation.result, "output", 0) }};
     }
 {% endif %}
 
@@ -69,7 +69,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_invoke_{{ operation.function }
 
     {{ operation.result.c_name }} value{};
 {% endif %}
-    const auto status = {{ operation.function }}(token{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &value{% endif %});
+{{ check_booleans("input", profile.layout.field_booleans(operation.arguments), "PG_INVALID_ARGUMENT") }}    const auto status = {{ operation.function }}(token{% for arg, offset in profile.layout.fields(operation.arguments) %}, {{ read_value(arg.type, "input", offset) }}{% endfor %}{% if operation.result.c_name != "void" %}, &value{% endif %});
 
     if (status != PG_OK) {
         return status;
