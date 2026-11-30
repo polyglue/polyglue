@@ -1,16 +1,16 @@
-import json
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 from graphlib import TopologicalSorter
-from hashlib import sha256
 
 from polyglue.constant_body import ConstantBody
+from polyglue.contract_graph import ContractGraph
 from polyglue.declaration import Declaration
 from polyglue.declaration_kind import DeclarationKind
 from polyglue.enum_body import EnumBody
 from polyglue.integer_literal import parse_integer_token
 from polyglue.interface_body import InterfaceBody
 from polyglue.literal_kind import LiteralKind
+from polyglue.native_contract import async_contract, enum_node, interface_node, record_node
 from polyglue.native_enum import NativeEnum
 from polyglue.native_enum_member import NativeEnumMember
 from polyglue.native_field import NativeField
@@ -52,13 +52,13 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     # A module's reachable set contains every reachable set of its dependencies, so its size orders the closure.
     dependencies = sorted((name for name in graph[module] if name in graph), key=lambda name: (len(graph[name]), name))
     types: dict[tuple[str, ...], NativeType] = {}
-    fingerprints: dict[tuple[str, ...], str] = {}
+    graph = ContractGraph()
     prefixes = {name: _module_prefix(name, c_prefixes[name], source_span) for name in (*dependencies, module)}
 
     for name in dependencies:
-        _lower_module(analysis, source_span, target, name, prefixes[name], types, fingerprints)
+        _lower_module(analysis, source_span, target, name, prefixes[name], types, graph)
 
-    plan = _lower_module(analysis, source_span, target, module, prefixes[module], types, fingerprints)
+    plan = _lower_module(analysis, source_span, target, module, prefixes[module], types, graph)
     imported: dict[tuple[str, ...], dict[str, NativeType]] = {}
 
     for native_type in _plan_types(plan):
@@ -101,7 +101,7 @@ def _plan_types(plan: NativePlan) -> Iterator[NativeType]:
         roots.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element) if item is not None)
 
 
-def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], fingerprints: dict[tuple[str, ...], str]) -> NativePlan:
+def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph) -> NativePlan:
     namespace = "::".join(_module_c_parts(module, source_span))
     entries = {}
 
@@ -187,18 +187,20 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
 
         records[identity] = NativeRecord(types[identity], tuple(fields_with_defaults))
 
-    graph = {}
+    record_graph = {}
 
     for identity, record in records.items():
         dependencies = (field.type.optional_payload or field.type for field in record.fields)
-        graph[identity] = tuple(dependency.identity for dependency in dependencies if dependency.record and dependency.identity in records)
+        record_graph[identity] = tuple(dependency.identity for dependency in dependencies if dependency.record and dependency.identity in records)
 
     layouts: dict[str, NativeRecord | NativeType] = {}
     arrays: dict[str, NativeType] = {}
     lists: dict[str, NativeType] = {}
-    fingerprints.update({enum.type.identity: _fingerprint((enum.type.nominal, sorted((member.logical_name, member.value) for member in enum.members))).hex() for enum in enums})
 
-    for identity in TopologicalSorter(graph).static_order():
+    for definition in enums:
+        graph.add(enum_node(definition))
+
+    for identity in TopologicalSorter(record_graph).static_order():
         record = records[identity]
         fields = tuple(replace(field, type=_resolve_record_type(field.type, types)) for field in record.fields)
         _collect_layouts(layouts, arrays, lists, (field.type for field in fields))
@@ -207,18 +209,20 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             captures_list = any(field.type.captures_list for field in fields)
             types[identity] = replace(record.type, owned_name=f"polyglue_owned_{record.type.c_name}", captures_list=captures_list)
 
-        layouts[record.type.c_name] = NativeRecord(types[identity], fields)
-        signature = [(field.logical_name, _type_contract(field.type, fingerprints)) for field in fields]
-        fingerprints[identity] = _fingerprint((identity, signature)).hex()
+        lowered = NativeRecord(types[identity], fields)
+        layouts[record.type.c_name] = lowered
+        graph.add(record_node(lowered))
 
     interfaces = []
+    interface_identities = set()
     results: dict[str, NativeType] = {}
     symbols = set()
 
     for identity, (declaration, scope) in sorted(entries.items()):
         if isinstance(declaration.body, InterfaceBody):
-            interface = _lower_interface(declaration, declaration.body, identity, scope, types, prefix, fingerprints, results, target)
+            interface = _lower_interface(declaration, declaration.body, identity, scope, types, prefix, graph, results, target)
             interfaces.append(interface)
+            interface_identities.add(identity)
 
             for operation in interface.operations:
                 _reserve(operation.function, symbols, declaration.span)
@@ -228,7 +232,8 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
     if target not in {"c", "cpp"} and any(item.array_element is not None and item.array_element.nominal for item in arrays.values()):
         raise _unsupported("Enum and flags lists currently require the C or C++ target", source_span)
 
-    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()), ())
+    fingerprints = tuple(graph.fingerprint(identity) for identity in sorted(entries) if identity in types or identity in interface_identities)
+    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()), (), fingerprints)
 
 
 def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], NativeType]) -> NativeType:
@@ -276,7 +281,7 @@ def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants:
     return NativeEnum(native_type, tuple(members), flags, known_mask)
 
 
-def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], target: str) -> NativeInterface:
+def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], target: str) -> NativeInterface:
 
     if body.base is not None:
         raise _unsupported("Native interface inheritance is not implemented", declaration.span)
@@ -286,7 +291,6 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     c_members = {"header"}
     cpp_members = {"bind", "connect", cpp_name}
     operations = []
-    methods = []
 
     for method in body.methods:
         _check_metadata(method.metadata)
@@ -301,21 +305,14 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         _reserve(c_method, c_members, method.metadata.span)
         _reserve(cpp_method, cpp_members, method.metadata.span)
         arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix)
-        result = _lower_return_type(method.return_type, scope, types, prefix, fingerprints, results, allow_result=target in _RESULT_TARGETS)
+        result = _lower_return_type(method.return_type, scope, types, prefix, results, allow_result=target in _RESULT_TARGETS)
         function = f"{prefix}_call_{c_name}_{c_method}"
-        signature = (method.name, [_type_contract(arg.type, fingerprints) for arg in arguments], _type_contract(result, fingerprints))
-        async_prefix = ""
-        async_contract = None
+        async_prefix = f"{prefix}_async_{c_name}_{c_method}" if method.asynchronous else ""
+        operations.append(NativeOperation(method.name, c_method, cpp_method, function, arguments, result, async_prefix, None))
 
-        if method.asynchronous:
-            async_prefix = f"{prefix}_async_{c_name}_{c_method}"
-            async_contract = _fingerprint(("polyglue.native.async.1", identity, signature))
-            signature = (*signature, async_contract.hex())
-
-        methods.append(signature)
-        operations.append(NativeOperation(method.name, c_method, cpp_method, function, arguments, result, async_prefix, async_contract))
-
-    contract = _fingerprint(("polyglue.native.sync.1", identity, methods))
+    graph.add(interface_node(identity, c_interface, cpp_name, operations))
+    contract = graph.fingerprint(identity).abi
+    operations = [replace(operation, async_contract=async_contract(contract, ordinal)) if operation.async_prefix else operation for ordinal, operation in enumerate(operations)]
     has_async = any(operation.async_contract is not None for operation in operations)
     return NativeInterface(c_interface, cpp_name, tuple(operations), contract, has_async)
 
@@ -335,7 +332,7 @@ def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope:
     return tuple(lowered)
 
 
-def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, fingerprints: dict[tuple[str, ...], str], results: dict[str, NativeType], *, allow_result: bool) -> NativeType:
+def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, results: dict[str, NativeType], *, allow_result: bool) -> NativeType:
     if node.name != ("Result",):
         return _lower_type(node, scope, types, prefix, result=True)
 
@@ -346,12 +343,10 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
     success_type = _lower_type(success, scope, types, prefix, result=True)
     error_type = _lower_type(error, scope, types, prefix)
     arguments = (success_type, error_type)
-    specialization = _fingerprint(("polyglue.native.result.1", tuple(_type_contract(item, fingerprints) for item in arguments))).hex()
     success_name = success_type.identity[0] if len(success_type.identity) == 1 else success_type.c_name.removeprefix(f"{prefix}_")
     error_name = error_type.identity[0] if len(error_type.identity) == 1 else error_type.c_name.removeprefix(f"{prefix}_")
     c_name = f"{prefix}_result_{len(success_name)}_{success_name}_{error_name}"
     identity = ("Result", c_name)
-    fingerprints[identity] = specialization
     lowered = NativeType(identity, c_name, "", owned_name=f"polyglue_owned_{c_name}", result_arguments=arguments, captures_list=any(argument.captures_list for argument in arguments))
     return results.setdefault(c_name, lowered)
 
@@ -427,22 +422,6 @@ def _reserve(name: str, used: set[str], span: SourceSpan) -> None:
 def _check_metadata(metadata: SyntaxMetadata) -> None:
     if metadata.annotations:
         raise _unsupported("Native annotations are not implemented", metadata.span)
-
-
-def _type_contract(native_type: NativeType, fingerprints: dict[tuple[str, ...], str]) -> tuple[tuple[str, ...], str]:
-    if native_type.optional_payload is not None:
-        payload = _type_contract(native_type.optional_payload, fingerprints)
-        return native_type.identity, _fingerprint(("polyglue.native.optional.1", payload)).hex()
-
-    if native_type.array_element is not None and native_type.array_element.nominal:
-        element = _type_contract(native_type.array_element, fingerprints)
-        return native_type.identity, _fingerprint(("polyglue.native.nominal-list.1", element)).hex()
-
-    return native_type.identity, fingerprints.get(native_type.identity, "")
-
-
-def _fingerprint(contract: tuple) -> bytes:
-    return sha256(json.dumps(contract, separators=(",", ":"), ensure_ascii=True).encode("ascii")).digest()
 
 
 def _unsupported(message: str, span: SourceSpan) -> SemanticError:

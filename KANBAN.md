@@ -2,39 +2,38 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (134 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (29 tasks, 30 days) |
+| TODO (133 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (30 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-364 · Generate callback handles in the core and C/C++](#kb-364)**<br>🔴 critical · `feature` · 7/10 | — | — | — | — | **[KB-357 · Generate a module together with its source dependencies in one plan](#kb-357)**<br>🔴 critical · `feature` · 6/10 |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | — | — | — | — | **[KB-356 · Consolidate the Kanban board](#kb-356)**<br>🟡 medium · `chore` · 3/10 |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-355 · Focus the specification on source generation](#kb-355)**<br>🟠 high · `docs` · 6/10 |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-354 · Configure every implemented target in the module YAML](#kb-354)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-385 · Pass interface references as values in C and C++](#kb-385)**<br>🔴 critical · `feature` · 7/10 | — | — | — | — | **[KB-353 · Take module identity from the YAML manifest](#kb-353)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-438 · Implement the complete runtime status set and owned error details](#kb-438)**<br>🔴 critical · `feature` · 5/10 | — | — | — | — | **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 |
-| **[KB-439 · Replace contract digests with the canonical fingerprint encoding](#kb-439)**<br>🔴 critical · `feature` · 6/10 | — | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-440 · Emit the ABI layout inventory and compiled layout assertions](#kb-440)**<br>🔴 critical · `feature` · 5/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-442 · Add attachments with their lifecycle, admission and awaitClosed](#kb-442)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-471 · Check in the conformance case inventory and evidence harness](#kb-471)**<br>🔴 critical · `test` · 6/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
-| **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-359 · Configure naming categories, cases and affixes](#kb-359)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-360 · Generate variants](#kb-360)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-361 · Generate date, timestamp and duration](#kb-361)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-363 · Generate lists of records](#kb-363)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-365 · Generate the stream engine in the core and C/C++](#kb-365)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-368 · Generate the C++20 awaitable and C typed completion callbacks](#kb-368)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-369 · Generate DataRef storage and C/C++ buffer views](#kb-369)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-375 · Run Linux sanitizers over the generated fixtures](#kb-375)**<br>🟠 high · `test` · 5/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-379 · Generate cross-module imports for C and C++](#kb-379)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-381 · Generate cross-module imports for Kotlin](#kb-381)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-382 · Generate cross-module imports for Dart](#kb-382)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-383 · Generate cross-module imports for WASM and JS/TS](#kb-383)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-384 · Generate public constants for every implemented target](#kb-384)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-386 · Pass interface references as values in Swift, Objective-C, Kotlin, Dart and WASM](#kb-386)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-387 · Validate inherited operation redeclarations](#kb-387)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-388 · Generate interface inheritance](#kb-388)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | — |
-| **[KB-389 · Generate overloaded operations](#kb-389)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-364 · Generate callback handles in the core and C/C++](#kb-364)**<br>🔴 critical · `feature` · 7/10 | — | — | — | — | **[KB-439 · Replace contract digests with the canonical fingerprint encoding](#kb-439)**<br>🔴 critical · `feature` · 6/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | — | — | — | — | **[KB-357 · Generate a module together with its source dependencies in one plan](#kb-357)**<br>🔴 critical · `feature` · 6/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-356 · Consolidate the Kanban board](#kb-356)**<br>🟡 medium · `chore` · 3/10 |
+| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-355 · Focus the specification on source generation](#kb-355)**<br>🟠 high · `docs` · 6/10 |
+| **[KB-385 · Pass interface references as values in C and C++](#kb-385)**<br>🔴 critical · `feature` · 7/10 | — | — | — | — | **[KB-354 · Configure every implemented target in the module YAML](#kb-354)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-438 · Implement the complete runtime status set and owned error details](#kb-438)**<br>🔴 critical · `feature` · 5/10 | — | — | — | — | **[KB-353 · Take module identity from the YAML manifest](#kb-353)**<br>🟠 high · `feature` · 4/10 |
+| **[KB-440 · Emit the ABI layout inventory and compiled layout assertions](#kb-440)**<br>🔴 critical · `feature` · 5/10 | — | — | — | — | **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 |
+| **[KB-442 · Add attachments with their lifecycle, admission and awaitClosed](#kb-442)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-471 · Check in the conformance case inventory and evidence harness](#kb-471)**<br>🔴 critical · `test` · 6/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-359 · Configure naming categories, cases and affixes](#kb-359)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
+| **[KB-360 · Generate variants](#kb-360)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-361 · Generate date, timestamp and duration](#kb-361)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-363 · Generate lists of records](#kb-363)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-365 · Generate the stream engine in the core and C/C++](#kb-365)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-368 · Generate the C++20 awaitable and C typed completion callbacks](#kb-368)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-369 · Generate DataRef storage and C/C++ buffer views](#kb-369)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-375 · Run Linux sanitizers over the generated fixtures](#kb-375)**<br>🟠 high · `test` · 5/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-379 · Generate cross-module imports for C and C++](#kb-379)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-381 · Generate cross-module imports for Kotlin](#kb-381)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-382 · Generate cross-module imports for Dart](#kb-382)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-383 · Generate cross-module imports for WASM and JS/TS](#kb-383)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-384 · Generate public constants for every implemented target](#kb-384)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-386 · Pass interface references as values in Swift, Objective-C, Kotlin, Dart and WASM](#kb-386)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-387 · Validate inherited operation redeclarations](#kb-387)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-388 · Generate interface inheritance](#kb-388)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-389 · Generate overloaded operations](#kb-389)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-390 · Validate concrete generic expansions and their owners](#kb-390)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-391 · Generate generic records and specialization aliases](#kb-391)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | — |
 | **[KB-394 · Generate Result for Objective-C and WASM/JS/TS](#kb-394)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
@@ -1557,6 +1556,7 @@ Interfaces cannot appear as parameters, results, fields, optional payloads or li
 - [ ] An interface passed A→B→A returns the original provider without a proxy of a proxy.
 - [ ] Each reference is released exactly once under ASan, and repeated crossings do not grow roots.
 - [ ] A reference to an interface of a dependency module records the defining module in the plan.
+- [ ] Golden contract digests stay traversal-order independent for mutually recursive interfaces.
 
 #### Attachments
 
@@ -1690,6 +1690,7 @@ Lowering rejects generic records and `specialize` today (sections 4 and 5). Depe
 - [ ] Reachable instantiations such as `Page<User>` generate concrete C types and native generics where the host has them.
 - [ ] `specialize … as UserPage` adds a public alias without a second record.
 - [ ] A nested instantiation round-trips in both directions on every target.
+- [ ] Golden contract digests stay traversal-order independent for nested generic instantiations.
 
 #### Attachments
 
@@ -2602,6 +2603,7 @@ The manifest holds only format, module, target, generator version and file hashe
 
 - [ ] The manifest adds the input fingerprint, declared targets, template IDs and hashes, support identity, public and ABI fingerprints and generic owners.
 - [ ] It records target capabilities from evidence only, with relative paths.
+- [ ] Each target records the public API digest of its own generated names.
 
 #### Attachments
 
@@ -2695,20 +2697,25 @@ The C ABI defines 17 status codes plus a `PG_NOT_READY` that section 11 does not
 ### KB-439
 
 - **Title:** Replace contract digests with the canonical fingerprint encoding
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 6
+- **Finished:** 2026-11-30
 
 #### Description
 
-Digests are SHA-256 over JSON today, which section 11 forbids, and there are no separate logical, semantic, ABI and public identities.
+Digests are SHA-256 over JSON today, which section 11 forbids, and there are no separate logical, semantic, ABI and public identities. Golden digests for recursive interfaces and generic instantiations belong to [KB-385](#kb-385) and [KB-391](#kb-391), which make those types lowerable. Public digests for managed target names belong to [KB-434](#kb-434).
 
 #### Acceptance criteria
 
-- [ ] A versioned canonical binary encoding produces the four digests with domain separation.
-- [ ] Golden digests are traversal-order independent, including recursive and generic cases.
-- [ ] Renaming leaves the ABI digest unchanged, and a mismatch is rejected before any adapter is entered.
+- [x] A versioned canonical binary encoding produces the four digests with domain separation.
+- [x] Golden digests are traversal-order independent.
+- [x] Renaming leaves the ABI digest unchanged, and a mismatch is rejected before any adapter is entered.
+
+#### Verification
+
+The `polyglue.canonical.1` encoding writes typed, length-delimited values with exact two's complement integers and UTF-8 strings, and every digest prefixes its domain. Each record, enum, flags and interface gets logical, semantic, ABI and C/C++ public digests over its sorted reachable closure, dependency modules included. Interface and async operation contracts derive from the ABI digest, and the Dart and WASM attachment words hash the module's ABI digests. Tests pin a golden encoding and a golden ABI digest. They show that reordering and splitting declarations across files changes nothing, that a C prefix and C++ namespace change alters only public digests, and that field order, defaults and enum values reach every root that includes them. The native support test `provider-lifetime.c` covers `PG_INCOMPATIBLE_CONTRACT` before entry. Locally, Ruff passed and Python passed 466 tests with exact 100% coverage of 3496 statements and 1406 branches in 87 production files.
 
 #### Attachments
 

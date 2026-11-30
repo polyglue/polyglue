@@ -2437,6 +2437,8 @@ All identities use one versioned canonical descriptor encoding and SHA-256 with 
 
 Presentation-only changes never alter logical, semantic or ABI digests, and a changed linker symbol is caught by the public artifact contract. Field order, ownership, signature and layout changes are always caught. A required mismatch fails before any adapter is invoked, without translation. Native and WASM profiles of one interface may differ and never exchange handles. Golden digests are traversal-order independent and tested with recursive interfaces, nested generics, renamed symbols and changed dependencies.
 
+Status: native lowering computes the logical, semantic, ABI and C/C++ public API digests for every record, enum, flags and interface with the `polyglue.canonical.1` encoding over the sorted reachable closure, including declarations of dependency modules. Each interface contract and async operation contract embedded in the generated sources is derived from the ABI digest, and the runtime rejects a mismatched contract before entering a provider. Public API digests for the managed target names, recording the digests in the generated manifest and golden recursive and generic cases are planned.
+
 ### 11.9 Physical ABI baseline
 
 There is one versioned C11-compatible profile per architecture and calling convention and a separate WASM32 profile. This is local in-process interop, not IPC or a wire format.
