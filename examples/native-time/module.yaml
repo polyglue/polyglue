@@ -1,0 +1,3 @@
+module:
+  name: agenda
+sources: [calendar.idl]

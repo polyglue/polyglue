@@ -1249,3 +1249,15 @@ def test_variants_lower_tagged_cases_with_owned_and_plain_layouts(tmp_path):
 def test_variants_reject_unsupported_targets_and_payloads(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate(target)
+
+
+def test_temporal_types_lower_to_checked_epoch_values(tmp_path):
+    source = "record Event { day: date; at: timestamp; length: duration; } interface Calendar { next(day: date): date; }"
+    plan = Compiler.from_file(project(tmp_path / "plain", source)).validate("cpp")
+
+    assert [(field.type.c_name, field.type.temporal) for field in plan.records[0].fields] == [("pg_date", "date"), ("pg_timestamp", "timestamp"), ("pg_duration", "duration")]
+    assert "pg_demo_value_event" in plan.checked_types()
+
+    for name, declarations in (("field", "record Event { day: date; }"), ("operation", "interface Calendar { shift(by: duration): optional<timestamp>; }")):
+        with pytest.raises(SemanticError, match="Dates, timestamps and durations currently require the C or C\\+\\+ target"):
+            Compiler.from_file(project(tmp_path / name, declarations)).validate("dart")

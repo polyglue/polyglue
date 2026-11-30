@@ -1,5 +1,5 @@
 {% set payload = optional.optional_payload %}
-inline {{ optional.c_name }} to_native_{{ optional.c_name }}(const {{ qualified(optional) }}& value{% if optional.captures_list %}, ::polyglue::ListValue& listValues{% endif %}){% if not optional.captures_list %} noexcept{% endif %} {
+inline {{ optional.c_name }} to_native_{{ optional.c_name }}(const {{ qualified(optional) }}& value{% if optional.captures_list %}, ::polyglue::ListValue& listValues{% endif %}) {
     if (!value) {
         return {{ optional.c_name }}_none();
     }

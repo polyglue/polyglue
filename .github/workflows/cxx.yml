@@ -68,6 +68,14 @@ jobs:
           cmake --build build/stream-consumer --parallel
           ctest --test-dir build/stream-consumer --output-on-failure
 
+      - name: Time
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-time/module.yaml --target cpp --output build/generated-time
+          cmake -S examples/native-time -B build/time-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-time" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/time-consumer --parallel
+          ctest --test-dir build/time-consumer --output-on-failure
+
       - name: Variants
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

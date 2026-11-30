@@ -1,0 +1,12 @@
+record Event {
+    day: date;
+    at: timestamp;
+    length: duration;
+    reminder: optional<timestamp>;
+}
+
+interface Calendar {
+    next(day: date): date;
+    shift(at: timestamp, by: duration): timestamp;
+    echo(event: Event): Event;
+}

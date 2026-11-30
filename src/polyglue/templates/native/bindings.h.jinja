@@ -27,6 +27,7 @@
 {% if plan.uses_buffers %}
 #include <polyglue/data.h>
 {% endif %}
+#include <polyglue/time.h>
 {% if plan.has_async or plan.has_owned_values %}
 #include <stdlib.h>
 {% endif %}

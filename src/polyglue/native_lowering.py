@@ -43,6 +43,11 @@ _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
 _VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
 _SCALAR_SEQUENCES = {(kind,) for kind in _ARRAY_KINDS}
+_TEMPORAL_TYPES = {
+    ("date",): NativeType(("date",), "pg_date", "::std::chrono::year_month_day", temporal="date"),
+    ("timestamp",): NativeType(("timestamp",), "pg_timestamp", "::polyglue::Timestamp", temporal="timestamp"),
+    ("duration",): NativeType(("duration",), "pg_duration", "::std::chrono::nanoseconds", temporal="duration"),
+}
 _BUFFER_TYPES = {
     ("DataView",): NativeType(("DataView",), "pg_bytes_view", "::std::span<const ::std::uint8_t>", buffer="view"),
     ("MutableDataView",): NativeType(("MutableDataView",), "pg_mutable_bytes_view", "::std::span<::std::uint8_t>", buffer="mutable"),
@@ -252,7 +257,10 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             if payload is not None and payload.captures_buffers:
                 raise _unsupported("Optional DataRef values are not implemented", entries[identity][0].span)
 
-            if _reaches_record_list(field.type) and target not in _REFERENCE_TARGETS:
+            if _reaches(field.type, "temporal") and target not in _REFERENCE_TARGETS:
+                raise _unsupported("Dates, timestamps and durations currently require the C or C++ target", entries[identity][0].span)
+
+            if _reaches(field.type, "record_element") and target not in _REFERENCE_TARGETS:
                 raise _unsupported("Lists of records currently require the C or C++ target", entries[identity][0].span)
 
             if field.type.captures_buffers and target not in _REFERENCE_TARGETS:
@@ -407,7 +415,10 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         if result.stream and (method.asynchronous or target not in _REFERENCE_TARGETS):
             raise _unsupported("Streams are currently returned by synchronous C and C++ operations", method.metadata.span)
 
-        if target not in _REFERENCE_TARGETS and any(_reaches_record_list(item) for item in (result, *(argument.type for argument in arguments))):
+        if target not in _REFERENCE_TARGETS and any(_reaches(item, "temporal") for item in (result, *(argument.type for argument in arguments))):
+            raise _unsupported("Dates, timestamps and durations currently require the C or C++ target", method.metadata.span)
+
+        if target not in _REFERENCE_TARGETS and any(_reaches(item, "record_element") for item in (result, *(argument.type for argument in arguments))):
             raise _unsupported("Lists of records currently require the C or C++ target", method.metadata.span)
 
         if (method.asynchronous or target not in _REFERENCE_TARGETS) and any(item.buffer or item.captures_buffers for item in (result, *(argument.type for argument in arguments))):
@@ -594,6 +605,9 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
         if node.name in _BUFFER_TYPES:
             return _BUFFER_TYPES[node.name]
 
+        if node.name in _TEMPORAL_TYPES:
+            return _TEMPORAL_TYPES[node.name]
+
         c_name = _INTEGER_TYPES.get(node.name)
 
         if c_name is not None:
@@ -633,9 +647,9 @@ def _public_name(policy: NamingPolicy, category: str, name: str, span: SourceSpa
     return public
 
 
-def _reaches_record_list(native_type: NativeType) -> bool:
-    payload = native_type.optional_payload or native_type
-    return payload.record_element is not None or any(argument.record_element is not None for argument in native_type.result_arguments)
+def _reaches(native_type: NativeType, attribute: str) -> bool:
+    candidates = [native_type.optional_payload or native_type, *native_type.result_arguments]
+    return any(getattr(candidate, attribute) for candidate in candidates)
 
 
 def _reserve(name: str, used: set[str], span: SourceSpan) -> None:
