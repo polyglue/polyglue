@@ -1625,5 +1625,5 @@ def test_registry_keys_use_the_logical_interface_identity(tmp_path):
     Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
     cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    assert 'struct ServiceTraits<::demo::Sensor>' in cpp and 'identity[] = "demo.Device";' in cpp
+    assert "struct ServiceTraits<::demo::Sensor>" in cpp and 'identity[] = "demo.Device";' in cpp
     assert "using Implementation = ::demo::Loader::Provider;" in cpp and 'identity[] = "demo.Loader";' in cpp
