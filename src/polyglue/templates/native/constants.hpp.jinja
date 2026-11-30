@@ -1,0 +1,10 @@
+{% for constant in plan.constants %}
+{% set element = constant.type.array_element or constant.type.list_element %}
+{% if element %}
+inline const {{ qualified(constant.type, local=true) }} {{ constant.cpp_name }}{% if constant.default.payload %}{ {% for item in constant.default.payload %}{{ cpp_scalar(element, item) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% else %}{}{% endif %};
+{% elif constant.type.value_kind %}
+inline constexpr ::std::string_view {{ constant.cpp_name }}{ {{ c_string(constant.default.payload) }}, {{ constant.default.payload | length }} };
+{% else %}
+inline constexpr {{ qualified(constant.type, local=true) }} {{ constant.cpp_name }} = {{ cpp_scalar(constant.type, constant.default) }};
+{% endif %}
+{% endfor %}

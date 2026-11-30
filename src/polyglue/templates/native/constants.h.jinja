@@ -1,0 +1,15 @@
+{% for constant in plan.constants %}
+{% set element = constant.type.array_element or constant.type.list_element %}
+{% if element %}
+{% if constant.default.payload %}
+static const {{ element.c_name }} polyglue_private_constant_{{ constant.c_name | lower }}[] = { {% for item in constant.default.payload %}{{ c_scalar(element, item, members) }}{% if not loop.last %}, {% endif %}{% endfor %} };
+static const {{ constant.type.c_name }} {{ constant.c_name }} = { polyglue_private_constant_{{ constant.c_name | lower }}, UINT64_C({{ constant.default.payload | length }}) };
+{% else %}
+static const {{ constant.type.c_name }} {{ constant.c_name }} = { NULL, UINT64_C(0) };
+{% endif %}
+{% elif constant.type.value_kind %}
+static const pg_bytes_view {{ constant.c_name }} = {{ c_scalar(constant.type, constant.default, members) }};
+{% else %}
+#define {{ constant.c_name }} {{ c_scalar(constant.type, constant.default, members) }}
+{% endif %}
+{% endfor %}

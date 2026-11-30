@@ -23,6 +23,9 @@
 #include <polyglue/async-future.hpp>
 {% endif %}
 #include <utility>
+{% if plan.constants | selectattr("type.value_kind") | list %}
+#include <string_view>
+{% endif %}
 {% if plan.records | selectattr("type.variant") | list %}
 #include <variant>
 {% endif %}
@@ -84,7 +87,10 @@ inline {{ element.c_name }} encode_{{ array.c_name }}({{ element.cpp_name }} val
 
 {% endfor %}
 
-{% for record in plan.records %}
+{% if plan.constants %}
+{% include "native/constants.hpp.jinja" %}
+
+{% endif %}{% for record in plan.records %}
 {% if record.type.variant %}
 struct {{ record.type.cpp_name }} {
 {% for case in record.fields %}

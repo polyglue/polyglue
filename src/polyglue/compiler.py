@@ -8,6 +8,7 @@ from polyglue.abi_inventory import AbiInventory
 from polyglue.dart_profile import DartProfile
 from polyglue.generated_output import publish_native
 from polyglue.kotlin_profile import KotlinProfile
+from polyglue.native_constants import c_scalar, c_string, cpp_scalar
 from polyglue.native_defaults import cpp_default, swift_default
 from polyglue.native_dependency import NativeDependency
 from polyglue.native_lowering import lower_native
@@ -156,6 +157,7 @@ class Compiler:
             c_header = f"<{include_prefix}/{stem}.h>"
 
         context = {"plan": plan, "abi": abi, "checked_types": checked_types, "dependencies": dependencies, "external": external}
+        environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.enums for member in definition.members})
         files = {f"{header}.h": environment.get_template("native/bindings.h.jinja").render(context).encode("utf-8"), "polyglue-abi.json": abi.document()}
 
         if target == "cpp":

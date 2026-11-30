@@ -98,6 +98,10 @@ static inline {{ list.c_name }} polyglue_private_list_{{ list.c_name }}(pg_list_
 }
 
 {% endfor %}
+{% if plan.constants %}
+{% include "native/constants.h.jinja" %}
+
+{% endif %}
 {% for layout in plan.value_layouts %}
 {% if layout.record_element is defined and layout.record_element %}
 {% set list = layout %}

@@ -5,9 +5,9 @@ from dataclasses import dataclass, field
 from polyglue.naming_rule import NamingRule
 
 CASES = ("PascalCase", "camelCase", "snake_case", "SCREAMING_SNAKE_CASE")
-CATEGORIES = ("types", "records", "interfaces", "enums", "flags", "callbacks", "methods", "async_methods", "fields", "parameters", "enum_values")
+CATEGORIES = ("types", "records", "interfaces", "enums", "flags", "callbacks", "methods", "async_methods", "fields", "parameters", "enum_values", "constants")
 _PARENTS = {"records": "types", "interfaces": "types", "enums": "types", "flags": "types", "callbacks": "types", "async_methods": "methods"}
-_CPP_DEFAULTS = {"types": NamingRule("PascalCase", "", ""), "methods": NamingRule("camelCase", "", ""), "fields": NamingRule("camelCase", "", ""), "parameters": NamingRule("camelCase", "", ""), "enum_values": NamingRule("PascalCase", "", "")}
+_CPP_DEFAULTS = {"types": NamingRule("PascalCase", "", ""), "methods": NamingRule("camelCase", "", ""), "fields": NamingRule("camelCase", "", ""), "parameters": NamingRule("camelCase", "", ""), "enum_values": NamingRule("PascalCase", "", ""), "constants": NamingRule("SCREAMING_SNAKE_CASE", "", "")}
 
 
 @dataclass(frozen=True, slots=True)

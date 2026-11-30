@@ -12,7 +12,7 @@ from polyglue.integer_literal import parse_integer_token
 from polyglue.interface_body import InterfaceBody
 from polyglue.literal_kind import LiteralKind
 from polyglue.naming_policy import DEFAULT_NAMING, NamingPolicy
-from polyglue.native_contract import async_contract, enum_node, interface_node, record_node
+from polyglue.native_contract import async_contract, constant_node, enum_node, interface_node, record_node
 from polyglue.native_enum import NativeEnum
 from polyglue.native_enum_member import NativeEnumMember
 from polyglue.native_field import NativeField
@@ -37,6 +37,7 @@ _ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _REFERENCE_TARGETS = {"c", "cpp"}
 _VOID = NativeType(("void",), "void", "void")
+_CONSTANT_SCALARS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "float", "double"}
 _LIFETIMES = {'"scoped"': "scoped", '"retained"': "retained", '"one-shot"': "one-shot"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
@@ -130,6 +131,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
     constants: set[str] = set()
     c_names: set[str] = set()
     cpp_names: set[str] = set()
+    public_constants = []
 
     for identity, (declaration, scope) in sorted(entries.items()):
         _check_metadata(declaration.metadata)
@@ -146,6 +148,18 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
 
                 if element.name in (_VALUE_TYPES.keys() | _SCALAR_SEQUENCES) or (not element.builtin and scope.symbols[scope.resolve(element.name, element.span)].kind in _NOMINAL_KINDS):
                     continue
+
+        if declaration.public and isinstance(declaration.body, ConstantBody):
+            if target not in _REFERENCE_TARGETS:
+                raise _unsupported("Public constants currently require the C or C++ target", declaration.span)
+
+            c_name, _ = lower_names(declaration.name, declaration.span)
+            macro = f"{prefix}_{c_name}".upper()
+            cpp_name = _public_name(policy, "constants", declaration.name, declaration.span)
+            _reserve(macro, constants, declaration.span)
+            _reserve(cpp_name, cpp_names, declaration.span)
+            public_constants.append((identity, declaration, scope, macro, cpp_name))
+            continue
 
         if not declaration.public or not isinstance(declaration.body, (RecordBody, VariantBody, InterfaceBody, EnumBody, CallableSignature)):
             raise _unsupported("Expected a public record, variant, interface, callback, enum or flags declaration", declaration.span)
@@ -319,11 +333,39 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             if operation.result.stream:
                 streams.setdefault(operation.result.stream, operation.result)
 
+    lowered_constants = []
+
+    for identity, declaration, scope, macro, cpp_name in public_constants:
+        constant = _lower_constant(analysis, declaration, scope, types, prefix, macro, cpp_name)
+        _collect_layouts(layouts, arrays, lists, (constant.type,))
+        graph.add(constant_node(identity, constant))
+        lowered_constants.append((identity, constant))
+
     if target not in {"c", "cpp"} and any(item.array_element is not None and item.array_element.nominal for item in arrays.values()):
         raise _unsupported("Enum and flags lists currently require the C or C++ target", source_span)
 
-    fingerprints = tuple(graph.fingerprint(identity) for identity in sorted(entries) if identity in types or identity in interface_identities)
-    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()), (), fingerprints, tuple(streams.values()))
+    constant_identities = {identity for identity, _ in lowered_constants}
+    fingerprints = tuple(graph.fingerprint(identity) for identity in sorted(entries) if identity in types or identity in interface_identities or identity in constant_identities)
+    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()), (), fingerprints, tuple(streams.values()), tuple(constant for _, constant in lowered_constants))
+
+
+# A public constant holds an evaluated value, so only scalars, text, enums, flags and their lists and arrays are materialized.
+def _lower_constant(analysis: SourceAnalysis, declaration: Declaration, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, macro: str, cpp_name: str) -> NativeField:
+    assert isinstance(declaration.body, ConstantBody)
+    native_type = _lower_type(declaration.body.type, scope, types, prefix)
+    element = native_type.array_element or native_type.list_element
+
+    if not _constant_element(native_type) and (element is None or not _constant_element(element)):
+        raise _unsupported("Public constants of this type are not implemented. Use a scalar, string, enum, flags or a list or array of them", declaration.span)
+
+    span = declaration.body.value.span
+    value = analysis.collection_values[span] if element is not None else analysis.scalar_values[span]
+    return NativeField(declaration.name, macro, cpp_name, native_type, value)
+
+
+def _constant_element(native_type: NativeType) -> bool:
+    plain = native_type.optional_payload is None and native_type.array_element is None and native_type.list_element is None
+    return plain and (native_type.value_kind == "PG_VALUE_UTF8" or native_type.nominal in {"enum", "flags"} or native_type.boolean or native_type.c_name in _CONSTANT_SCALARS)
 
 
 def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], NativeType]) -> NativeType:

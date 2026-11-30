@@ -1038,11 +1038,11 @@ def test_callbacks_lower_to_invoke_tables_with_parameter_lifetimes(tmp_path):
         Compiler.from_file(project(tmp_path / "declared", "callback Progress(done: int64): bool; record Item { id: int32; }")).validate("kotlin")
 
 
-_NAMING = "targets:\n  c: {}\n  cpp:\n    naming:\n      types: {suffix: Model}\n      interfaces: {prefix: I, suffix: ''}\n      methods: snake_case\n      async_methods: {case: PascalCase, suffix: Async}\n      fields: snake_case\n      parameters: snake_case\n      enum_values: SCREAMING_SNAKE_CASE\n"
+_NAMING = "targets:\n  c: {}\n  cpp:\n    naming:\n      types: {suffix: Model}\n      interfaces: {prefix: I, suffix: ''}\n      methods: snake_case\n      async_methods: {case: PascalCase, suffix: Async}\n      fields: snake_case\n      parameters: snake_case\n      enum_values: SCREAMING_SNAKE_CASE\n      constants: {case: PascalCase, prefix: k}\n"
 
 
 def test_cpp_naming_changes_public_names_and_keeps_the_c_abi(tmp_path):
-    source = "record UserProfile { displayName: string; } enum State { NotReady = 0 } interface Store { findUser(userId: int32): UserProfile; async loadAll(): int32; }"
+    source = "record UserProfile { displayName: string; } enum State { NotReady = 0 } const max_users: int32 = 3; interface Store { findUser(userId: int32): UserProfile; async loadAll(): int32; }"
     plain = Compiler.from_file(project(tmp_path / "plain", source))
     named_config = project(tmp_path / "named", source)
     named_config.write_text(named_config.read_text(encoding="utf-8") + _NAMING, encoding="utf-8")
@@ -1053,7 +1053,7 @@ def test_cpp_naming_changes_public_names_and_keeps_the_c_abi(tmp_path):
     assert (plan.records[0].type.cpp_name, plan.records[0].fields[0].cpp_name) == ("UserProfileModel", "display_name")
     assert (plan.enums[0].type.cpp_name, plan.enums[0].members[0].cpp_name) == ("StateModel", "NOT_READY")
     assert (plan.interfaces[0].cpp_name, find.cpp_name, find.arguments[0].cpp_name, load.cpp_name) == ("IStore", "find_user", "user_id", "LoadAllAsync")
-    assert named.validate("c").records[0].type.cpp_name == "UserProfile"
+    assert named.validate("c").records[0].type.cpp_name == "UserProfile" and (plan.constants[0].c_name, plan.constants[0].cpp_name) == ("PG_DEMO_MAX_USERS", "kMaxUsers")
     assert [item.abi for item in plan.fingerprints] == [item.abi for item in plain.validate("cpp").fingerprints]
     assert all(left.public != right.public for left, right in zip(plan.fingerprints, plain.validate("cpp").fingerprints, strict=True))
 
@@ -1069,7 +1069,7 @@ def test_cpp_naming_changes_public_names_and_keeps_the_c_abi(tmp_path):
         ("{methods: kebab-case}", "targets.cpp.naming.methods.case must be one of"),
         ("{types: {prefix: 'A-'}}", "targets.cpp.naming.types.prefix must contain only"),
         ("{types: {suffix: 3}}", "targets.cpp.naming.types.suffix must contain only"),
-        ("{constants: snake_case}", "Unknown or unsupported targets.cpp.naming keys: constants"),
+        ("{namespaces: snake_case}", "Unknown or unsupported targets.cpp.naming keys: namespaces"),
         ("{types: {style: snake_case}}", "Unknown or unsupported targets.cpp.naming.types keys: style"),
     ],
 )
@@ -1261,3 +1261,59 @@ def test_temporal_types_lower_to_checked_epoch_values(tmp_path):
     for name, declarations in (("field", "record Event { day: date; }"), ("operation", "interface Calendar { shift(by: duration): optional<timestamp>; }")):
         with pytest.raises(SemanticError, match="Dates, timestamps and durations currently require the C or C\\+\\+ target"):
             Compiler.from_file(project(tmp_path / name, declarations)).validate("dart")
+
+
+def test_public_constants_render_exact_c_and_cpp_values(tmp_path):
+    source = """
+    enum Mode { Ready = 7 }
+    flags Access { Read = 1, Write = 2 }
+    const Low: int64 = -9223372036854775808;
+    const High: uint64 = 18446744073709551615;
+    const Count: int16 = -3;
+    const Enabled: bool = false;
+    const Ratio: float32 = 0.5;
+    const Zero: float64 = -0.0;
+    const Name: string = "a\\"?\\u00e9";
+    const Initial: Mode = Mode.Ready;
+    const Granted: Access = Access.Write;
+    const Primes: array<int32> = [2, 3];
+    const Labels: list<string> = ["x"];
+    const Nothing: list<Mode> = [];
+    interface Service { run(): void; }
+    """
+    output = tmp_path / "out"
+    Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
+    header = (output / "polyglue-native.h").read_text(encoding="utf-8")
+    cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
+
+    assert "#define PG_DEMO_LOW INT64_MIN\n" in header
+    assert "#define PG_DEMO_HIGH UINT64_C(18446744073709551615)\n" in header and "#define PG_DEMO_COUNT INT16_C(-3)\n" in header and "#define PG_DEMO_ENABLED UINT8_C(0)\n" in header
+    assert "#define PG_DEMO_RATIO 0x1.0000000000000p-1f\n" in header and "#define PG_DEMO_ZERO (-0x0.0p+0)\n" in header
+    assert 'static const pg_bytes_view PG_DEMO_NAME = { (const uint8_t *)"a\\042\\077\\303\\251", UINT64_C(5) };' in header
+    assert "#define PG_DEMO_INITIAL PG_DEMO_ENUM_MODE_READY\n" in header and "#define PG_DEMO_GRANTED ((pg_demo_flags_access)UINT32_C(2))\n" in header
+    assert "static const pg_demo_array_int32 PG_DEMO_PRIMES = { polyglue_private_constant_pg_demo_primes, UINT64_C(2) };" in header
+    assert "static const pg_demo_list_enum_mode PG_DEMO_NOTHING = { NULL, UINT64_C(0) };" in header
+    assert "inline constexpr int64_t LOW = INT64_MIN;" in cpp and "inline constexpr bool ENABLED = false;" in cpp and "inline constexpr Mode INITIAL = static_cast<Mode>(7);" in cpp
+    assert "inline constexpr Access GRANTED = Access::fromBits(UINT32_C(2));" in cpp and 'inline constexpr ::std::string_view NAME{ "a\\042\\077\\303\\251", 5 };' in cpp
+    assert 'inline const ::std::vector<::std::string> LABELS{ ::std::string("x", 1) };' in cpp and "inline const ::std::vector<Mode> NOTHING{};" in cpp and "#include <string_view>" in cpp
+
+
+def test_public_constants_join_the_contract_and_reject_unsupported_forms(tmp_path):
+    base = "const Limit: int32 = 1; interface Service { run(): void; }"
+    previous = Compiler.from_file(project(tmp_path / "previous", base)).validate("cpp")
+    updated = Compiler.from_file(project(tmp_path / "updated", base.replace("= 1", "= 2"))).validate("cpp")
+    fingerprint = {node.identity: node for node in previous.fingerprints}[("demo", "Limit")]
+
+    assert [(constant.c_name, constant.cpp_name) for constant in previous.constants] == [("PG_DEMO_LIMIT", "LIMIT")]
+    assert fingerprint.semantic != {node.identity: node for node in updated.fingerprints}[("demo", "Limit")].semantic
+
+    cases = (
+        ("swift", base, "Public constants currently require the C or C\\+\\+ target"),
+        ("cpp", "const Maybe: optional<int32> = null; interface Service { run(): void; }", "Public constants of this type are not implemented"),
+        ("cpp", "record Entry { id: int32; } const Entries: list<Entry> = []; interface Service { run(): void; }", "Public constants of this type are not implemented"),
+        ("c", "enum Mode { Ready = 1 } const EnumModeReady: int32 = 1; interface Service { run(): void; }", "Native identifier collision: PG_DEMO_ENUM_MODE_READY"),
+    )
+
+    for index, (target, source, message) in enumerate(cases):
+        with pytest.raises(SemanticError, match=message):
+            Compiler.from_file(project(tmp_path / f"case-{index}", source)).validate(target)

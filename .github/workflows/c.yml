@@ -54,6 +54,13 @@ jobs:
           cmake --build build/module-consumer --parallel
           ctest --test-dir build/module-consumer --output-on-failure
 
+      - name: Constants
+        run: |
+          uv run --locked polyglue generate --config examples/native-constants/module.yaml --target c --output build/generated-constants
+          cmake -S examples/native-constants -B build/constant-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-constants" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/constant-consumer --parallel
+          ctest --test-dir build/constant-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async

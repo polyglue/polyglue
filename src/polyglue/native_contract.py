@@ -4,6 +4,7 @@ from polyglue.canonical_encoding import CanonicalValue, canonical_bytes, canonic
 from polyglue.collection_value import SourceValue
 from polyglue.contract_node import ContractNode
 from polyglue.native_enum import NativeEnum
+from polyglue.native_field import NativeField
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -27,6 +28,12 @@ def record_node(record: NativeRecord) -> ContractNode:
     abi = tuple(_abi_type(field.type) for field in fields)
     public = (record.type.c_name, record.type.cpp_name, tuple((field.c_name, field.cpp_name, _public_type(field.type)) for field in fields))
     return ContractNode(record.type.identity, "variant" if record.type.variant else "record", semantic, abi, public, _references(field.type for field in fields))
+
+
+def constant_node(identity: tuple[str, ...], constant: NativeField) -> ContractNode:
+    semantic = (_semantic_type(constant.type), _value(constant.default))
+    public = (constant.c_name, constant.cpp_name, _public_type(constant.type))
+    return ContractNode(identity, "constant", semantic, _abi_type(constant.type), public, _references((constant.type,)))
 
 
 def enum_node(definition: NativeEnum) -> ContractNode:

@@ -73,6 +73,14 @@ jobs:
           cmake --build build/stream-consumer --parallel
           ctest --test-dir build/stream-consumer --output-on-failure
 
+      - name: Constants
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-constants/module.yaml --target cpp --output build/generated-constants
+          cmake -S examples/native-constants -B build/constant-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-constants" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/constant-consumer --parallel
+          ctest --test-dir build/constant-consumer --output-on-failure
+
       - name: Time
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

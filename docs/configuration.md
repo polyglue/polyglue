@@ -86,6 +86,7 @@ The supported target names are `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart` and
 | `async_methods` | camelCase | `methods` |
 | `fields`, `parameters` | camelCase | Built-in default |
 | `enum_values` | PascalCase | Built-in default |
+| `constants` | SCREAMING_SNAKE_CASE | Built-in default |
 
 The case styles are `PascalCase`, `camelCase`, `snake_case` and `SCREAMING_SNAKE_CASE`. Affixes use ASCII letters, digits and underscores, and a name that is not a valid C++ identifier fails with `NATIVE_NAME`.
 

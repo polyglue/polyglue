@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from polyglue.contract_fingerprint import ContractFingerprint
 from polyglue.native_enum import NativeEnum
+from polyglue.native_field import NativeField
 from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
 from polyglue.native_record import NativeRecord
@@ -22,6 +23,7 @@ class NativePlan:
     imports: tuple[NativeImport, ...]
     fingerprints: tuple[ContractFingerprint, ...]
     streams: tuple[NativeType, ...]
+    constants: tuple[NativeField, ...]
 
     @property
     def records(self) -> tuple[NativeRecord, ...]:

@@ -1,0 +1,3 @@
+module:
+  name: limits
+sources: [limits.idl]
