@@ -255,7 +255,7 @@ def test_specialization_limits_report_the_expansion_chain(tmp_path):
     module = write_config(tmp_path / "module.yaml", "module: {name: app}\ncompiler: {limits: {max_specialization_depth: 2}}\n")
     write_config(tmp_path / "idl/app.idl", "record Box<T> { item: T; } specialize Box<int32> as One; specialize Box<One> as Two; specialize Box<Two> as Three;")
 
-    with pytest.raises(SemanticError, match="exceeds the depth limit of 2: app.Three -> app.Two -> app.One") as raised:
+    with pytest.raises(SemanticError, match=r"Generic expansion exceeds the depth limit of 2: app.Box<app.Box<app.Box<int32>>> -> app.Box<app.Box<int32>> -> app.Box<int32>") as raised:
         analyze_source_config(module)
 
     assert raised.value.code == "SPECIALIZATION_LIMIT"

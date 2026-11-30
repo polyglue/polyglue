@@ -604,6 +604,8 @@ Concrete instantiations are collected automatically from reachable signatures. C
 - A private non-escaping instantiation may use a private physical name with the same identity.
 - The owner, arguments, visibility and physical names are recorded in the generated manifest. Duplicates are never generated.
 
+Status: source analysis expands every concrete generic use with its arguments substituted, rejects illegal positions with the expansion chain, enforces `max_specializations` and `max_specialization_depth` on the instantiation graph and resolves each owner by explicit `specialize` or the unique nearest module. Generating generic records and recording owners in the manifest are planned.
+
 **Resolver rules.** Symbols are predeclared across all source files before references resolve. Module dependency cycles are rejected independently of legal recursive type graphs. By-value layout cycles are checked after expansion, while finite indirection through a collection or capability is legal. Parsing and expansion are bounded by the compiler limits (section 10).
 
 ## 5. Type system

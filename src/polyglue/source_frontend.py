@@ -3,6 +3,7 @@ from types import MappingProxyType
 
 from polyglue.compiler_limits import DEFAULT_LIMITS, CompilerLimits
 from polyglue.dependency_graph import dependency_closure
+from polyglue.generic_expansion import expand_generic_instances
 from polyglue.inheritance_validation import validate_interface_inheritance
 from polyglue.literal_validation import validate_declaration_literals
 from polyglue.member_validation import validate_declaration_members
@@ -60,7 +61,8 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
             validate_declaration_members(declaration)
             validate_declaration_literals(declaration)
 
-    aliases = resolve_specialization_keys(units, scopes, max_specializations=limits.max_specializations, max_depth=limits.max_specialization_depth)
+    aliases = resolve_specialization_keys(units, scopes)
+    instances = expand_generic_instances(units, scopes, max_specializations=limits.max_specializations, max_depth=limits.max_specialization_depth)
 
     for unit, scope in zip(units, scopes, strict=True):
         for declaration in unit.declarations:
@@ -71,7 +73,7 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
     references = bind_value_references(units, scopes)
     validate_reference_types(units, scopes, references, aliases)
     scalar_values, collection_values = evaluate_source_values(units, scopes, references, aliases)
-    return SourceAnalysis(units, symbols, scopes, references, scalar_values, collection_values, operations)
+    return SourceAnalysis(units, symbols, scopes, references, scalar_values, collection_values, operations, instances)
 
 
 # Limit diagnostics name the dependency path that brought a module into the invocation.

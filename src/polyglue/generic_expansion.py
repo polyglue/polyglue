@@ -1,0 +1,206 @@
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from types import MappingProxyType
+
+from polyglue.callable_signature import CallableSignature
+from polyglue.constant_body import ConstantBody
+from polyglue.generic_instance import GenericInstance
+from polyglue.interface_body import InterfaceBody
+from polyglue.record_body import RecordBody
+from polyglue.semantic_error import SemanticError
+from polyglue.source_scope import SourceScope
+from polyglue.source_span import SourceSpan
+from polyglue.source_unit import SourceUnit
+from polyglue.specialization_body import SpecializationBody
+from polyglue.type_expression import TypeExpression
+from polyglue.type_position import TypePosition
+from polyglue.type_validation import argument_position, callable_types, check_builtin_position, check_nominal_position
+from polyglue.variant_body import VariantBody
+
+
+@dataclass(frozen=True, slots=True)
+class _Binding:
+    expression: TypeExpression
+    scope: SourceScope
+    environment: Mapping[str, _Binding]
+
+
+@dataclass(slots=True)
+class _Usage:
+    definition: tuple[str, ...]
+    span: SourceSpan
+    modules: set[tuple[str, ...]] = field(default_factory=set)
+    uses: dict[tuple[str, ...], SourceSpan] = field(default_factory=dict)
+    explicit: dict[tuple[str, ...], SourceSpan] = field(default_factory=dict)
+
+
+# Every concrete generic use is expanded with its arguments substituted, so a type that is legal as an
+# argument but illegal where the record places it fails at the use site with the expansion chain.
+def expand_generic_instances(units: tuple[SourceUnit, ...], scopes: tuple[SourceScope, ...], *, max_specializations: int = 10_000, max_depth: int = 128) -> Mapping[str, GenericInstance]:
+    declaration_scopes = {(*unit.header.name, declaration.name): scope for unit, scope in zip(units, scopes, strict=True) for declaration in unit.declarations}
+    usages: dict[str, _Usage] = {}
+    expanded: set[str] = set()
+    pending: list[tuple[TypeExpression, SourceScope, Mapping[str, _Binding], TypePosition, tuple[str, ...], tuple[str, ...], tuple[str, ...] | None]] = []
+
+    for unit, scope in zip(units, scopes, strict=True):
+        for declaration in unit.declarations:
+            body = declaration.body
+            module = unit.header.name
+
+            if isinstance(body, SpecializationBody):
+                pending.append((body.target, scope, {}, TypePosition.VALUE, (), module, module))
+                continue
+
+            pending.extend((expression, scope, {}, position, (), module, None) for expression, position in _expressions(body))
+
+    while pending:
+        node, scope, environment, position, chain, module, explicit = pending.pop()
+
+        if not node.builtin and len(node.name) == 1 and node.name[0] in environment:
+            binding = environment[node.name[0]]
+            pending.append((binding.expression, binding.scope, binding.environment, position, chain, module, None))
+            continue
+
+        # Type validation already checked every position outside an expansion.
+        if node.builtin:
+            if chain:
+                _check(chain, check_builtin_position, node, position)
+
+            pending.extend((argument, scope, environment, argument_position(node, index), chain, module, None) for index, argument in enumerate(node.arguments))
+            continue
+
+        identity = scope.resolve(node.name, node.span)
+        target = scope.symbols[identity]
+
+        if isinstance(target.body, SpecializationBody):
+            pending.append((target.body.target, declaration_scopes[identity], {}, position, chain, module, explicit))
+            continue
+
+        if chain:
+            _check(chain, check_nominal_position, target, node, position)
+
+        if not isinstance(target.body, RecordBody) or not target.body.parameters:
+            continue
+
+        name, modules = _render(node, scope, environment, declaration_scopes)
+        chain = (*chain, name)
+
+        if len(chain) > max_depth:
+            raise SemanticError("SPECIALIZATION_LIMIT", f"Generic expansion exceeds the depth limit of {max_depth}: {' -> '.join(chain)}", node.span)
+
+        usage = usages.get(name)
+
+        if usage is None:
+            if len(usages) == max_specializations:
+                raise SemanticError("SPECIALIZATION_LIMIT", f"Specialization count exceeds the limit of {max_specializations}", node.span)
+
+            usage = usages[name] = _Usage(identity, node.span, modules)
+
+        usage.uses.setdefault(module, node.span)
+
+        if explicit is not None:
+            usage.explicit.setdefault(explicit, node.span)
+
+        if name in expanded:
+            continue
+
+        expanded.add(name)
+        definition_scope = declaration_scopes[identity]
+        bindings = {parameter.name: _Binding(argument, scope, environment) for parameter, argument in zip(target.body.parameters, node.arguments, strict=True)}
+        pending.extend((field_declaration.type, definition_scope, bindings, TypePosition.VALUE, chain, module, None) for field_declaration in target.body.fields)
+
+    reach = {scope.header.name: scope.reachable | {scope.header.name} for scope in scopes}
+    return MappingProxyType({name: _owner(name, usage, reach) for name, usage in sorted(usages.items())})
+
+
+def _expressions(body: object) -> list[tuple[TypeExpression, TypePosition]]:
+    if isinstance(body, RecordBody):
+        return [] if body.parameters else [(field_declaration.type, TypePosition.VALUE) for field_declaration in body.fields]
+
+    if isinstance(body, VariantBody):
+        return [(case.payload, TypePosition.VALUE) for case in body.cases if case.payload is not None]
+
+    if isinstance(body, InterfaceBody):
+        return [item for method in body.methods for item in callable_types(method)]
+
+    if isinstance(body, CallableSignature):
+        return callable_types(body)
+
+    return [(body.type, TypePosition.VALUE)] if isinstance(body, ConstantBody) else []
+
+
+def _check(chain: tuple[str, ...], check: Callable[..., None], *arguments: object) -> None:
+    try:
+        check(*arguments)
+    except SemanticError as error:
+        raise SemanticError(error.code, f"{error} (expansion chain: {' -> '.join(chain)})", error.span, error.related) from error
+
+
+def _render(node: TypeExpression, scope: SourceScope, environment: Mapping[str, _Binding], declaration_scopes: Mapping[tuple[str, ...], SourceScope]) -> tuple[str, set[tuple[str, ...]]]:
+    output: list[str] = []
+    modules: set[tuple[str, ...]] = set()
+    pending: list[tuple[TypeExpression, SourceScope, Mapping[str, _Binding]] | str] = [(node, scope, environment)]
+
+    while pending:
+        item = pending.pop()
+
+        if isinstance(item, str):
+            output.append(item)
+            continue
+
+        current, current_scope, current_environment = item
+
+        if not current.builtin and len(current.name) == 1 and current.name[0] in current_environment:
+            binding = current_environment[current.name[0]]
+            pending.append((binding.expression, binding.scope, binding.environment))
+            continue
+
+        if current.builtin:
+            label = current.name[0]
+        else:
+            identity = current_scope.resolve(current.name, current.span)
+            target = current_scope.symbols[identity]
+
+            if isinstance(target.body, SpecializationBody):
+                pending.append((target.body.target, declaration_scopes[identity], {}))
+                continue
+
+            label = ".".join(identity)
+            modules.add(identity[:-1])
+
+        if not current.arguments:
+            output.append(label)
+            continue
+
+        pending.append(">")
+
+        for index in range(len(current.arguments) - 1, -1, -1):
+            pending.append((current.arguments[index], current_scope, current_environment))
+
+            if index:
+                pending.append(", ")
+
+        output.append(f"{label}<")
+
+    return "".join(output), modules
+
+
+def _owner(name: str, usage: _Usage, reach: Mapping[tuple[str, ...], frozenset[tuple[str, ...]] | set[tuple[str, ...]]]) -> GenericInstance:
+    if len(usage.explicit) > 1:
+        first, second = sorted(usage.explicit)[:2]
+        raise SemanticError("GENERIC_OWNER", f"Several modules specialize {name}: {'.'.join(first)} and {'.'.join(second)}", usage.explicit[second], (usage.explicit[first],))
+
+    if usage.explicit:
+        module = next(iter(usage.explicit))
+        return GenericInstance(name, usage.definition, module, True, usage.explicit[module])
+
+    needed = usage.modules | {usage.definition[:-1]}
+    candidates = {module for module, reached in reach.items() if needed <= reached and all(module in reach[use] for use in usage.uses)}
+    nearest = [module for module in candidates if all(module in reach[other] for other in candidates)]
+
+    if len(nearest) != 1:
+        uses = sorted(usage.uses)
+        modules = ", ".join(".".join(module) for module in uses)
+        raise SemanticError("GENERIC_OWNER", f"No unique module owns {name}. Uses in {modules} compete, so add an explicit specialize", usage.uses[uses[0]], tuple(usage.uses[module] for module in uses[1:]))
+
+    return GenericInstance(name, usage.definition, nearest[0], False, usage.span)

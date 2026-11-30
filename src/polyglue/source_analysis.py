@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from polyglue.collection_value import CollectionValue
 from polyglue.declaration import Declaration
+from polyglue.generic_instance import GenericInstance
 from polyglue.resolved_operation import ResolvedOperation
 from polyglue.scalar_value import ScalarValue
 from polyglue.source_scope import SourceScope
@@ -20,3 +21,4 @@ class SourceAnalysis:
     scalar_values: Mapping[SourceSpan, ScalarValue]
     collection_values: Mapping[SourceSpan, CollectionValue]
     operations: Mapping[tuple[str, ...], tuple[ResolvedOperation, ...]]
+    instances: Mapping[str, GenericInstance]

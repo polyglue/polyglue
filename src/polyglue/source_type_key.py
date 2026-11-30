@@ -19,7 +19,7 @@ _MAX_TYPE_NODES = 8192
 _MAX_ALIAS_NODES = 1_000_000
 
 
-def resolve_specialization_keys(units: tuple[SourceUnit, ...], scopes: tuple[SourceScope, ...], *, max_specializations: int = 10_000, max_depth: int = 128) -> SpecializationKeys:
+def resolve_specialization_keys(units: tuple[SourceUnit, ...], scopes: tuple[SourceScope, ...]) -> SpecializationKeys:
     raw: dict[tuple[str, ...], SourceTypeKey] = {}
     spans = {}
 
@@ -29,26 +29,15 @@ def resolve_specialization_keys(units: tuple[SourceUnit, ...], scopes: tuple[Sou
 
             if isinstance(body, SpecializationBody):
                 identity = (*unit.header.name, declaration.name)
-                if len(raw) == max_specializations:
-                    raise SemanticError("SPECIALIZATION_LIMIT", f"Specialization count exceeds the limit of {max_specializations}", declaration.span)
-
                 raw[identity] = cast(SourceTypeKey, _raw_source_type_key(body.target, scope, frozenset()))
                 spans[identity] = declaration.span
 
     graph = {identity: tuple(node for node, _ in raw[identity] if node in raw) for identity in sorted(raw)}
     resolved: dict[tuple[str, ...], SourceTypeKey] = {}
-    paths: dict[tuple[str, ...], tuple[tuple[str, ...], ...]] = {}
     remaining = _MAX_ALIAS_NODES
 
     try:
         for identity in TopologicalSorter(graph).static_order():
-            deepest = max((paths[dependency] for dependency in graph[identity]), key=len, default=())
-            paths[identity] = (identity, *deepest)
-
-            if len(paths[identity]) > max_depth:
-                chain = " -> ".join(".".join(name) for name in paths[identity])
-                raise SemanticError("SPECIALIZATION_LIMIT", f"Specialization expansion exceeds the depth limit of {max_depth}: {chain}", spans[identity])
-
             key = _expand_specializations(raw[identity], resolved, spans[identity], min(remaining, _MAX_TYPE_NODES))
             resolved[identity] = key
             remaining -= len(key)

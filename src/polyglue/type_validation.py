@@ -80,9 +80,9 @@ def validate_declaration_types(declaration: Declaration, scope: SourceScope, sta
         expressions.extend((case.payload, TypePosition.VALUE) for case in body.cases if case.payload is not None)
     elif isinstance(body, InterfaceBody):
         for method in body.methods:
-            expressions.extend(_callable_types(method))
+            expressions.extend(callable_types(method))
     elif isinstance(body, CallableSignature):
-        expressions.extend(_callable_types(body))
+        expressions.extend(callable_types(body))
     elif isinstance(body, ConstantBody):
         expressions.append((body.type, TypePosition.VALUE))
     elif isinstance(body, SpecializationBody):
@@ -92,7 +92,7 @@ def validate_declaration_types(declaration: Declaration, scope: SourceScope, sta
         _check_types(expression, scope, parameters, public, static_interfaces, position)
 
 
-def _callable_types(signature: CallableSignature) -> list[tuple[TypeExpression, TypePosition]]:
+def callable_types(signature: CallableSignature) -> list[tuple[TypeExpression, TypePosition]]:
     position = TypePosition.VALUE if signature.asynchronous else TypePosition.SYNC_PARAMETER
     return [(parameter.type, position) for parameter in signature.parameters] + [(signature.return_type, TypePosition.RETURN)]
 
@@ -126,19 +126,19 @@ def _check_types(expression: TypeExpression, scope: SourceScope, parameters: Map
             raise SemanticError("TYPE_ARITY", f"Type {name} expects {arity} arguments, found {len(node.arguments)}", node.span)
 
         if node.builtin:
-            _check_builtin_position(node, position)
+            check_builtin_position(node, position)
         elif node.name not in parameters:
-            _check_nominal_position(target, node, position)
+            check_nominal_position(target, node, position)
 
         for index in range(len(node.arguments) - 1, -1, -1):
-            pending.append((node.arguments[index], _argument_position(node, index)))
+            pending.append((node.arguments[index], argument_position(node, index)))
 
 
 _ARRAY_ELEMENTS = frozenset({"bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"})
 _KEY_TYPES = (_ARRAY_ELEMENTS - {"float32", "float64"}) | {"string", "uuid"}
 
 
-def _argument_position(node: TypeExpression, index: int) -> TypePosition:
+def argument_position(node: TypeExpression, index: int) -> TypePosition:
     if not node.builtin:
         return TypePosition.GENERIC_ARGUMENT
 
@@ -157,7 +157,7 @@ def _argument_position(node: TypeExpression, index: int) -> TypePosition:
     return TypePosition.VALUE
 
 
-def _check_builtin_position(node: TypeExpression, position: TypePosition) -> None:
+def check_builtin_position(node: TypeExpression, position: TypePosition) -> None:
     name = node.name[0]
     if name == "void" and position not in (TypePosition.RETURN, TypePosition.RESULT_SUCCESS, TypePosition.GENERIC_ARGUMENT):
         raise SemanticError("INVALID_VALUE_POSITION", "void is only valid as a return type or Result success", node.span)
@@ -175,7 +175,7 @@ def _check_builtin_position(node: TypeExpression, position: TypePosition) -> Non
         raise SemanticError("INVALID_WEAK_TARGET", "WeakRef requires a concrete interface type", node.span)
 
 
-def _check_nominal_position(target: Declaration, node: TypeExpression, position: TypePosition) -> None:
+def check_nominal_position(target: Declaration, node: TypeExpression, position: TypePosition) -> None:
     # Specializations and generic parameters require concrete expansion before final validation.
     if target.kind == DeclarationKind.SPECIALIZATION:
         return
