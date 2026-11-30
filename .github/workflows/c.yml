@@ -31,6 +31,15 @@ jobs:
           cmake --build build/consumer --parallel
           ctest --test-dir build/consumer --output-on-failure
 
+      - name: Shared runtime exports
+        run: |
+          cmake -S examples/native -B build/shared-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-native" -DPOLYGLUE_SHARED=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/shared-consumer --parallel
+          ctest --test-dir build/shared-consumer --output-on-failure
+          nm -D --defined-only build/shared-consumer/support/libpolyglue-runtime.so | awk '{print $3}' > build/exports.txt
+          test "$(grep -c '^pg_' build/exports.txt)" = 64
+          ! grep -q '^_ZN8polyglue' build/exports.txt
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async
@@ -76,3 +85,27 @@ jobs:
           cmake -S examples/native-lists/nominal -B build/nominal-list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-nominal-lists" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/nominal-list-consumer --parallel
           ctest --test-dir build/nominal-list-consumer --output-on-failure
+
+  windows:
+    name: C (Windows DLL)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Generate and execute the calculator against the runtime DLL
+        run: |
+          uv run --locked polyglue generate --config examples/native/module.yaml --target c --output build/generated-native
+          cmake -S examples/native -B build/consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-native" -DPOLYGLUE_SHARED=ON -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$PWD/build/bin"
+          cmake --build build/consumer --config Release --parallel
+          test -f build/bin/Release/polyglue-runtime.dll
+          ctest --test-dir build/consumer --build-config Release --output-on-failure

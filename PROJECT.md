@@ -2468,6 +2468,8 @@ There is one versioned C11-compatible profile per architecture and calling conve
 - Typed arrays give count, representation, alignment and stride, with checked length times stride.
 - All function pointers use one declared call convention macro, cdecl on Windows unless another versioned profile is chosen. Exceptions never unwind across C.
 
+Status: every C entry point uses `PG_API` and `PG_CALL`. `POLYGLUE_SHARED` builds the runtime as a shared library that exports only the `pg_` entry points and hides private symbols. CI links the generated C calculator against the runtime DLL with MSVC.
+
 The freeze gate is a checked-in header, a layout inventory, compiled C and C++ and a real foreign FFI round trip. Other targets use the frozen or a separately proven profile.
 
 Status: every generated bundle writes `polyglue-abi.json` with the planned `p64` and `p32` layouts of each generated C type, and the C header asserts each size, alignment and field offset at compile time. A Python `ctypes` test checks the inventory against the host C ABI. Literal frozen values, the checked-in header and the version 1 freeze remain open.

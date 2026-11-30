@@ -40,9 +40,9 @@ typedef struct pg_array_view {
 
 typedef pg_status(PG_CALL* pg_array_reader)(void* cookie, pg_array_view view);
 
-pg_status PG_CALL pg_array_validate(pg_scalar_kind kind, pg_array_view view);
-pg_status PG_CALL pg_array_copy(pg_token scope, pg_scalar_kind kind, pg_array_view view, pg_token* owner);
-pg_status PG_CALL pg_array_read(pg_token owner, pg_scalar_kind kind, pg_array_reader reader, void* cookie);
+PG_API pg_status PG_CALL pg_array_validate(pg_scalar_kind kind, pg_array_view view);
+PG_API pg_status PG_CALL pg_array_copy(pg_token scope, pg_scalar_kind kind, pg_array_view view, pg_token* owner);
+PG_API pg_status PG_CALL pg_array_read(pg_token owner, pg_scalar_kind kind, pg_array_reader reader, void* cookie);
 
 #ifdef __cplusplus
 }

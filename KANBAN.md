@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (131 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (34 tasks, 30 days) |
+| TODO (130 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (34 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-364 · Generate callback handles in the core and C/C++](#kb-364)**<br>🔴 critical · `feature` · 7/10 | — | — | — | — | **[KB-471 · Check in the conformance case inventory and evidence harness](#kb-471)**<br>🔴 critical · `test` · 6/10 |
+| **[KB-364 · Generate callback handles in the core and C/C++](#kb-364)**<br>🔴 critical · `feature` · 7/10 | — | — | — | **[KB-441 · Add export and calling-convention macros for Windows DLL builds](#kb-441)**<br>🟠 high · `feature` · 4/10 | **[KB-471 · Check in the conformance case inventory and evidence harness](#kb-471)**<br>🔴 critical · `test` · 6/10 |
 | **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | — | — | — | — | **[KB-440 · Emit the ABI layout inventory and compiled layout assertions](#kb-440)**<br>🔴 critical · `feature` · 5/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-439 · Replace contract digests with the canonical fingerprint encoding](#kb-439)**<br>🔴 critical · `feature` · 6/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-438 · Implement the complete runtime status set and owned error details](#kb-438)**<br>🔴 critical · `feature` · 5/10 |
@@ -42,7 +42,6 @@
 | **[KB-410 · Configure the Swift module name and emit its package manifest](#kb-410)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | — |
 | **[KB-413 · Generate one Apple module when Swift and Objective-C are both declared](#kb-413)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-422 · Remove raw ABI handles from the Swift and JS/TS public APIs](#kb-422)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
-| **[KB-441 · Add export and calling-convention macros for Windows DLL builds](#kb-441)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | — |
 | **[KB-443 · Bind host executors and enforce thread affinity at admission](#kb-443)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-444 · Add typed context options and resource limit accounting](#kb-444)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-445 · Implement the core bootstrap and embedded, shared and borrowed core modes](#kb-445)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
@@ -2759,7 +2758,7 @@ Every bundle writes `polyglue-abi.json` with the planned `p64` and `p32` layouts
 ### KB-441
 
 - **Title:** Add export and calling-convention macros for Windows DLL builds
-- **Status:** todo
+- **Status:** testing
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 4
@@ -2770,8 +2769,12 @@ The C ABI has no export or visibility macro (sections 11 and 15).
 
 #### Acceptance criteria
 
-- [ ] Public C entry points use one export macro and calling convention, and private symbols are hidden.
+- [x] Public C entry points use one export macro and calling convention, and private symbols are hidden.
 - [ ] An MSVC DLL consumer links and runs the generated C fixture.
+
+#### Progress
+
+All 64 C entry points use `PG_API` and `PG_CALL`, and `POLYGLUE_SHARED` builds a shared runtime with hidden private symbols. Locally on macOS the shared runtime exported exactly the 64 `pg_` symbols and the calculator passed. The new Windows DLL job and the Linux export check await hosted CI.
 
 #### Attachments
 

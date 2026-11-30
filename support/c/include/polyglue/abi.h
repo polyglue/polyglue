@@ -9,6 +9,16 @@
 #define PG_CALL
 #endif
 
+#if defined(POLYGLUE_SHARED) && defined(_WIN32) && defined(POLYGLUE_BUILDING_RUNTIME)
+#define PG_API __declspec(dllexport)
+#elif defined(POLYGLUE_SHARED) && defined(_WIN32)
+#define PG_API __declspec(dllimport)
+#elif defined(POLYGLUE_SHARED) && defined(POLYGLUE_BUILDING_RUNTIME)
+#define PG_API __attribute__((visibility("default")))
+#else
+#define PG_API
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -83,20 +93,20 @@ typedef struct pg_provider_call {
     void* cookie;
 } pg_provider_call;
 
-const char* PG_CALL pg_status_name(pg_status status);
+PG_API const char* PG_CALL pg_status_name(pg_status status);
 
-pg_status PG_CALL pg_context_open(pg_token* control);
-pg_status PG_CALL pg_context_close(pg_token control);
-pg_status PG_CALL pg_context_release(pg_token control);
+PG_API pg_status PG_CALL pg_context_open(pg_token* control);
+PG_API pg_status PG_CALL pg_context_close(pg_token control);
+PG_API pg_status PG_CALL pg_context_release(pg_token control);
 
-pg_status PG_CALL pg_context_reference(pg_token ticket, pg_token* reference);
-pg_status PG_CALL pg_context_reference_release(pg_token reference);
+PG_API pg_status PG_CALL pg_context_reference(pg_token ticket, pg_token* reference);
+PG_API pg_status PG_CALL pg_context_reference_release(pg_token reference);
 
-pg_status PG_CALL pg_provider_create(pg_token scope, const pg_provider_descriptor* descriptor, pg_token* owner);
-pg_status PG_CALL pg_provider_retain(pg_token owner, pg_token* retained);
-pg_status PG_CALL pg_provider_release(pg_token owner);
-pg_status PG_CALL pg_provider_enter(pg_token owner, pg_contract_id contract, uint32_t table_size, pg_provider_call* call);
-pg_status PG_CALL pg_provider_leave(pg_token pin);
+PG_API pg_status PG_CALL pg_provider_create(pg_token scope, const pg_provider_descriptor* descriptor, pg_token* owner);
+PG_API pg_status PG_CALL pg_provider_retain(pg_token owner, pg_token* retained);
+PG_API pg_status PG_CALL pg_provider_release(pg_token owner);
+PG_API pg_status PG_CALL pg_provider_enter(pg_token owner, pg_contract_id contract, uint32_t table_size, pg_provider_call* call);
+PG_API pg_status PG_CALL pg_provider_leave(pg_token pin);
 
 static inline int pg_provider_is_empty(pg_token owner) {
     return !owner.origin[0] && !owner.origin[1] && !owner.context && !owner.ticket;

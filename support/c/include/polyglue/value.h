@@ -24,10 +24,10 @@ static inline uint64_t pg_value_default_limit(void) {
     return PG_DEFAULT_MAX_VALUE_BYTES;
 }
 
-pg_status PG_CALL pg_value_validate(pg_value_kind kind, pg_bytes_view view);
-pg_status PG_CALL pg_value_copy(pg_token scope, pg_value_kind kind, pg_bytes_view view, pg_token* owner);
-pg_status PG_CALL pg_value_read(pg_token owner, pg_value_kind kind, pg_value_reader reader, void* cookie);
-pg_status PG_CALL pg_value_release(pg_token owner);
+PG_API pg_status PG_CALL pg_value_validate(pg_value_kind kind, pg_bytes_view view);
+PG_API pg_status PG_CALL pg_value_copy(pg_token scope, pg_value_kind kind, pg_bytes_view view, pg_token* owner);
+PG_API pg_status PG_CALL pg_value_read(pg_token owner, pg_value_kind kind, pg_value_reader reader, void* cookie);
+PG_API pg_status PG_CALL pg_value_release(pg_token owner);
 
 static inline int pg_value_is_empty(pg_token owner) {
     return !owner.origin[0] && !owner.origin[1] && !owner.context && !owner.ticket;

@@ -2,6 +2,10 @@
 
 The C11 header `polyglue/abi.h` and C++20 library provide explicit context controls, native provider ownership tickets and synchronous invocation pins. The repository builds the prototype as the CMake target `PolyGlue::runtime`. C++ callers can link `PolyGlue::cpp` for typed RAII invocation pins. The ABI remains a candidate until the representative foreign-host tests in [the specification](../PROJECT.md#119-physical-abi-baseline) pass.
 
+## Linking
+
+Every C entry point is declared with `PG_API` and the `PG_CALL` calling convention, which is `__cdecl` on Windows. The runtime builds as a static library by default. Configure CMake with `-DPOLYGLUE_SHARED=ON` to build a shared library instead. It then exports only the `pg_` entry points, as a DLL on Windows, and keeps every private symbol hidden. Consumers that link `PolyGlue::runtime` receive the matching import definitions.
+
 ## Ownership and invocation
 
 1. Open a context to acquire its unique control ticket. Control tickets authorize closing admission and releasing the drained context.

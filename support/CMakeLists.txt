@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.25)
 
-add_library(polyglue-runtime STATIC
+option(POLYGLUE_SHARED "Build the PolyGlue runtime as a shared library" OFF)
+
+if(POLYGLUE_SHARED)
+    set(POLYGLUE_RUNTIME_TYPE SHARED)
+else()
+    set(POLYGLUE_RUNTIME_TYPE STATIC)
+endif()
+
+add_library(polyglue-runtime ${POLYGLUE_RUNTIME_TYPE}
     core/src/abi.cpp
     core/src/async-abi.cpp
     core/src/async-operation.cpp
@@ -25,7 +33,15 @@ set_target_properties(polyglue-runtime PROPERTIES
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF
     POSITION_INDEPENDENT_CODE ON
+    C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
 )
+target_compile_definitions(polyglue-runtime PRIVATE POLYGLUE_BUILDING_RUNTIME)
+
+if(POLYGLUE_SHARED)
+    target_compile_definitions(polyglue-runtime PUBLIC POLYGLUE_SHARED)
+endif()
 
 add_library(polyglue-cpp INTERFACE)
 add_library(PolyGlue::cpp ALIAS polyglue-cpp)
