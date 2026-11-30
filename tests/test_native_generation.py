@@ -1170,8 +1170,8 @@ def test_streams_lower_to_typed_helpers_for_supported_elements(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("interface Sensor { readings(): Stream<string>; }", "cpp", "Stream elements are currently fixed-width scalars"),
-        ("record Named { name: string; } interface Sensor { readings(): Stream<Named>; }", "cpp", "Stream elements are currently fixed-width scalars"),
+        ("interface Sensor { readings(): Stream<DataRef>; }", "cpp", "Stream elements with interface references, callbacks, buffers or streams are not implemented"),
+        ("interface Peer { id(): int32; } interface Sensor { readings(): Stream<Peer>; }", "cpp", "Stream elements with interface references, callbacks, buffers or streams are not implemented"),
         ("interface Sensor { async readings(): Stream<int32>; }", "cpp", "Streams are currently returned by synchronous C and C\\+\\+ operations"),
         ("interface Sensor { readings(): Stream<int32>; }", "swift", "Streams are currently returned by synchronous C and C\\+\\+ operations"),
     ],
@@ -1577,3 +1577,13 @@ def test_sets_and_maps_lower_distinct_key_arrays(tmp_path):
 def test_sets_and_maps_reject_unsupported_keys_values_and_targets(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate(target)
+
+
+def test_streams_carry_owned_elements_as_snapshots(tmp_path):
+    source = "record Post { title: string; tags: list<string>; } interface Feed { titles(): Stream<string>; posts(): Stream<Post>; batches(): Stream<list<int32>>; }"
+    plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
+    inventory = {item.name: item for item in AbiInventory(plan).types}
+
+    assert [stream.stream for stream in plan.streams] == ["pg_demo_stream_string", "pg_demo_stream_value_post", "pg_demo_stream_list_int32"]
+    assert [field.name for field in inventory["pg_demo_stream_value_post_event"].layouts[0].fields] == ["kind", "status", "value", "item"] and inventory["pg_demo_stream_value_post_event"].ownership == "owned"
+    assert "pg_demo_list_int32" in {item.c_name for item in plan.arrays}

@@ -510,6 +510,10 @@ def _collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict
         if payload.list_element is not None:
             lists.setdefault(payload.c_name, payload)
 
+        # A stream element is emitted before the stream events that carry it.
+        if payload.stream_element is not None:
+            _collect_layouts(layouts, arrays, lists, (payload.stream_element,))
+
         # A map value is emitted before the map that holds it.
         if payload.map_value is not None:
             _collect_layouts(layouts, arrays, lists, (payload.map_value,))
@@ -790,17 +794,14 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
     return results.setdefault(c_name, lowered)
 
 
-# Version 1 streams carry values that copy without owned storage: fixed-width scalars and this module's enums, flags and plain records.
+# A stream item is a snapshot of its element, so elements with text, bytes, lists and records cross, while references and buffers that a snapshot cannot own do not.
 def _lower_stream(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType:
     element = _lower_type(node.arguments[0], scope, types, prefix)
-    scalar = len(element.identity) == 1 and element.identity[0] in _ARRAY_KINDS
-    local = (element.record or element.nominal) and element.c_name.startswith(f"{prefix}_") and not element.owned_name
 
-    if not scalar and not local:
-        raise _unsupported("Stream elements are currently fixed-width scalars or this module's enums, flags and records without owned fields", node.arguments[0].span)
+    if element.captures_providers or element.captures_buffers or element.buffer or element.stream or element.cancellation:
+        raise _unsupported("Stream elements with interface references, callbacks, buffers or streams are not implemented", node.arguments[0].span)
 
-    name = element.identity[0] if scalar else element.c_name.removeprefix(f"{prefix}_")
-    stream = f"{prefix}_stream_{name}"
+    stream = f"{prefix}_stream_{_payload_name(element, prefix)}"
     return NativeType(("Stream", *element.identity), "pg_token", "", owned_name="pg_token", stream=stream, stream_element=element)
 
 

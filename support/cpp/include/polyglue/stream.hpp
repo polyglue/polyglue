@@ -104,6 +104,9 @@ class StreamSubscription {
                 throw RuntimeError(status);
             }
 
+            // An owned element stays in the event until it is copied, and the guard releases it on every path.
+            const EventGuard guard{event};
+
             if (event.kind == PG_STREAM_ITEM) {
                 return Traits::value(event);
             }
@@ -117,6 +120,12 @@ class StreamSubscription {
     }
 
    private:
+    struct EventGuard {
+        typename Traits::Event& event;
+
+        ~EventGuard() { Traits::clear(event); }
+    };
+
     void reset() noexcept {
         if (!pg_provider_is_empty(subscription_)) {
             (void)pg_stream_release(std::exchange(subscription_, {}));

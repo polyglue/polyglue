@@ -1,0 +1,3 @@
+module:
+  name: feed
+sources: [feed.idl]

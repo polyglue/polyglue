@@ -33,6 +33,7 @@ class AbiInventory:
             known["pg_token"] = (32, 8)
             known["pg_bytes_view"] = self._struct(profile.name, (("data", "const uint8_t *", _POINTER), ("size", "uint64_t", "uint64_t")))[:2]
             known["pg_mutable_bytes_view"] = known["pg_bytes_view"]
+            known["pg_async_payload"] = self._struct(profile.name, (("data", "void *", _POINTER), ("destroy", "function pointer", _POINTER)))[:2]
             known.update({name: (8, 8) for name in ("pg_date", "pg_timestamp", "pg_duration")})
 
         for definition in plan.enums:
@@ -62,7 +63,13 @@ class AbiInventory:
         for stream in plan.streams:
             element = stream.stream_element
             assert element is not None
-            types.append(self._record_type(f"{stream.stream}_event", "stream-event", "value", (), (("kind", "uint32_t", "uint32_t"), ("status", "uint32_t", "uint32_t"), ("value", element.c_name, element.c_name))))
+            members = [("kind", "uint32_t", "uint32_t"), ("status", "uint32_t", "uint32_t"), ("value", element.c_name, element.c_name)]
+
+            # An owned element keeps its item in the event until the consumer clears it.
+            if element.owned_name:
+                members.append(("item", "pg_async_payload", "pg_async_payload"))
+
+            types.append(self._record_type(f"{stream.stream}_event", "stream-event", "owned" if element.owned_name else "value", (), tuple(members)))
 
         for interface in plan.interfaces:
             members = [("header", "pg_abi_header", "pg_abi_header")]

@@ -1,15 +1,56 @@
 {% set element = stream.stream_element %}
+{% set owned = element.owned_name %}
 typedef struct {{ stream.stream }}_event {
     uint32_t kind;
     pg_status status;
     {{ element.c_name }} value;
+{% if owned %}
+    pg_async_payload item;
+{% endif %}
 } {{ stream.stream }}_event;
 
 static inline void PG_CALL {{ stream.stream }}_destroy(void *data) {
     free(data);
 }
 
+{% if owned %}
+/* An item owns one snapshot of the element, released with the event that delivered it or by the stream when it drops the item. */
+{% endif %}
+static inline void {{ stream.stream }}_event_clear({{ stream.stream }}_event *event) {
+{% if owned %}
+    if (event->item.destroy) {
+        event->item.destroy(event->item.data);
+    }
+
+    const {{ stream.stream }}_event empty = {{ plan.guard }}_ZERO;
+    *event = empty;
+{% else %}
+    (void)event;
+{% endif %}
+}
+
 static inline pg_status {{ stream.stream }}_offer(pg_token producer, {{ element.c_name }} value) {
+{% if owned %}
+    uint64_t size = 0;
+    const pg_status checked = {{ check(element, "value", "&size") }};
+
+    if (checked != PG_OK) {
+        return checked;
+    }
+
+    if (size > SIZE_MAX - sizeof({{ element.c_name }})) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    {{ element.c_name }} *data = ({{ element.c_name }} *)malloc(sizeof(*data) + (size_t)size);
+
+    if (!data) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    uint8_t *cursor = (uint8_t *)(data + 1);
+    *data = {{ capture(element, "value", "&cursor") }};
+{% else %}
 {% if element.boolean or element.c_name in checked_types %}
     if (!{{ valid_value(element, "value") }}) {
         return PG_INVALID_ARGUMENT;
@@ -23,6 +64,7 @@ static inline pg_status {{ stream.stream }}_offer(pg_token producer, {{ element.
     }
 
     *data = value;
+{% endif %}
     pg_async_payload item = {data, {{ stream.stream }}_destroy};
     const pg_status status = pg_stream_offer(producer, &item);
 
@@ -52,12 +94,16 @@ static inline pg_status {{ stream.stream }}_take(pg_token subscription, {{ strea
 
     if (raw.kind == PG_STREAM_ITEM) {
         event->value = *(const {{ element.c_name }} *)raw.item.data;
+{% if owned %}
+        event->item = raw.item;
+{% else %}
         raw.item.destroy(raw.item.data);
 {% if element.boolean or element.c_name in checked_types %}
 
         if (!{{ valid_value(element, "event->value") }}) {
             return PG_INVALID_DESCRIPTOR;
         }
+{% endif %}
 {% endif %}
     }
 

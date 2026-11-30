@@ -9,4 +9,5 @@ interface Users {
     find(id: uint64): User;
     save(account: Account): Role;
     clock(): Clock;
+    updates(): Stream<User>;
 }

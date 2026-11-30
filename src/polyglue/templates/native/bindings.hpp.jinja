@@ -326,9 +326,16 @@ inline {{ qualified(record.type) }} from_owned(const {{ record.type.owned_name }
 struct {{ stream.stream }} {
     using Event = {{ stream.stream }}_event;
 
-    static pg_status offer(pg_token producer, const {{ qualified(element) }}& value) { return {{ stream.stream }}_offer(producer, {{ to_c(element, "value") }}); }
+    static pg_status offer(pg_token producer, const {{ qualified(element) }}& value) {
+{% if element.captures_list %}
+        ::polyglue::ListValue listValues;
+{% endif %}
+        return {{ stream.stream }}_offer(producer, {{ to_c(element, "value") }});
+    }
+
     static pg_status take(pg_token subscription, Event* event) noexcept { return {{ stream.stream }}_take(subscription, event); }
     static {{ qualified(element) }} value(const Event& event) { return {{ from_c(element, "event.value") }}; }
+    static void clear(Event& event) noexcept { {{ stream.stream }}_event_clear(&event); }
 };
 
 {% endfor %}
