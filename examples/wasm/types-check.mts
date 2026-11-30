@@ -1,5 +1,6 @@
 import { Integers, Sample } from "./bundle/polyglue-wasm.mjs";
-import type { Bindings, Probe } from "./bundle/polyglue-wasm.mjs";
+import { Probe } from "./bundle/polyglue-wasm.mjs";
+import type { Bindings } from "./bundle/polyglue-wasm.mjs";
 
 export function checkTypes(bindings: Bindings) {
     const context = bindings.openContext();
@@ -26,5 +27,14 @@ export function checkTypes(bindings: Bindings) {
     proxy.close();
     owner.close();
     context.close();
-    return result;
+
+    bindings.services.set(Probe, provider);
+    const service: Probe & { close(): void } = bindings.services.get(Probe);
+    const present: boolean = bindings.services.contains(Probe);
+    const observation = bindings.services.observe(Probe, () => {});
+    // @ts-expect-error A service implementation must match its interface.
+    bindings.services.set(Probe, { reset() {} });
+    observation.close();
+    service.close();
+    return present ? result : 0n;
 }

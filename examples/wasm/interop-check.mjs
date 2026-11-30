@@ -18,7 +18,75 @@ function rejects(operation, matches) {
     throw new Error("The call was expected to fail");
 }
 
-export async function verifyInterop(createModule, { Integers, Sample, PolyGlueError, loadBindings }) {
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+// JavaScript and C++ take turns setting the probe service. Every caller reaches the latest one, and observers hear each change.
+async function verifyServices(createModule, { Probe, Integers, Sample, PolyGlueError, loadBindings }) {
+    const hasStatus = (status) => (error) => error instanceof PolyGlueError && error.status === status;
+    const unsignedMax = (1n << 64n) - 1n;
+    const signedMin = -(1n << 63n);
+    const signedMax = (1n << 63n) - 1n;
+    const highBit = 1n << 63n;
+    let wasm;
+    const { services } = await loadBindings(async (options) => {
+        wasm = await createModule(options);
+        return wasm;
+    });
+    let signals = 0;
+    let resets = 0;
+    const observation = services.observe(Probe, () => {
+        signals += 1;
+    });
+
+    check(!services.contains(Probe), "The probe slot starts empty");
+    const probe = services.get(Probe);
+    rejects(() => probe.reset(), hasStatus(19));
+
+    services.set(Probe, {
+        echo(value) {
+            check(value.values.signedValue === signedMin && value.values.unsignedValue === unsignedMax, "The service lost exact values");
+            return new Sample(new Integers(signedMax, value.values.unsignedValue), value.index, !value.enabled, 2 ** -149, NaN);
+        },
+        select(value) {
+            check(value === highBit, "The service lost the high bit");
+            return unsignedMax;
+        },
+        reset() {
+            resets += 1;
+        },
+    });
+    check(signals === 0, "Listeners never run inside the call that changed the service");
+    await settle();
+    check(signals === 1 && services.contains(Probe), "Setting the service must signal observers");
+
+    probe.reset();
+    check(resets === 1, "JavaScript reaches its own service through the slot");
+    check(wasm._polyglue_fixture_service_verify() === 0 && resets === 2, "C++ must reach the JavaScript service");
+
+    services.notify(Probe);
+    await settle();
+    check(signals === 2, "Notify must signal observers");
+
+    check(wasm._polyglue_fixture_service_set_native() === 0, "C++ replaces the service");
+    await settle();
+    check(signals === 3 && probe.select(unsignedMax) === signedMax, "Every caller reaches the latest implementation");
+
+    services.clear(Probe);
+    await settle();
+    check(signals === 4 && !services.contains(Probe), "Clearing empties the slot and signals observers");
+    rejects(() => probe.reset(), hasStatus(19));
+
+    observation.close();
+    services.notify(Probe);
+    await settle();
+    check(signals === 4, "A closed observation receives no signals");
+    probe.close();
+    rejects(() => services.get(Integers), (error) => error instanceof TypeError);
+}
+
+export async function verifyInterop(createModule, generated) {
+    await verifyServices(createModule, generated);
+    const { Integers, Sample, PolyGlueError, loadBindings } = generated;
     const hasStatus = (status) => (error) => error instanceof PolyGlueError && error.status === status;
     const unsignedMax = (1n << 64n) - 1n;
     const signedMin = -(1n << 63n);

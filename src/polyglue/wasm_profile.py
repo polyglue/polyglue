@@ -9,7 +9,7 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-RESERVED_TYPES = {"Array", "BigInt", "Bindings", "Context", "Error", "Object", "PolyGlueError", "ProviderOwner", "ReadonlyArray", "TypeError", "WasmBridge", "WeakSet"} | set(WASM_ARRAY_TYPES.values())
+RESERVED_TYPES = {"Array", "BigInt", "Bindings", "Context", "Error", "Map", "Object", "PolyGlueError", "ProviderOwner", "ReadonlyArray", "ServiceObservation", "ServiceType", "Services", "TypeError", "WasmBridge", "WeakSet"} | set(WASM_ARRAY_TYPES.values())
 
 
 class WasmProfile:

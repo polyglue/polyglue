@@ -1,7 +1,7 @@
 import { ByteValues } from "./byte-values.mjs";
 import { PolyGlueError } from "./polyglue-error.mjs";
 
-const abiVersion = 2;
+const abiVersion = 3;
 const tokenWidth = 4;
 const wordBytes = 8;
 const invalidArgument = 1;
@@ -26,6 +26,7 @@ export class WasmBridge {
     #module;
     #tokens = new WeakMap();
     #providers = new Map();
+    #observers = new Map();
     #nextKey = 1;
 
     static async load(factory, options, contract) {
@@ -34,6 +35,7 @@ export class WasmBridge {
             ...options,
             polyglueDispatch: (key, operation, input, width, inputHandle, output, resultWidth, outputHandle) => bridge.#dispatch(key, operation, input, width, inputHandle, output, resultWidth, outputHandle),
             polyglueDrop: (key) => bridge.#providers.delete(key),
+            polyglueSignal: (key) => bridge.#signal(key),
         });
 
         if (module?._polyglue_wasm_abi?.() !== abiVersion || !(module.HEAPU8 instanceof Uint8Array)) {
@@ -61,19 +63,77 @@ export class WasmBridge {
     }
 
     bind(context, binding, dispatch) {
-        const key = this.#nextKey;
-
-        if (key > 0xffffffff) {
-            throw new PolyGlueError(resourceExhausted);
-        }
-
-        this.#nextKey += 1;
+        const key = this.#allocateKey();
         this.#providers.set(key, dispatch);
 
         try {
             return this.bindNative(context, (control, owner) => this.#module[binding](control, key, owner));
         } catch (error) {
             this.#providers.delete(key);
+            throw error;
+        }
+    }
+
+    setService(entryPoint, dispatch) {
+        const key = this.#allocateKey();
+        this.#providers.set(key, dispatch);
+        const status = this.#module[entryPoint](key);
+
+        if (status !== 0) {
+            this.#providers.delete(key);
+            throw new PolyGlueError(status);
+        }
+    }
+
+    getService(entryPoint) {
+        return this.#withWords(tokenWidth, (output) => {
+            this.#write(output, new BigUint64Array(tokenWidth));
+            check(this.#module[entryPoint](output));
+            return this.#remember(output, "provider");
+        });
+    }
+
+    changeService(entryPoint) {
+        check(this.#module[entryPoint]());
+    }
+
+    containsService(entryPoint) {
+        return this.#withWords(1, (output) => {
+            this.#module.HEAPU8[output] = 0;
+            check(this.#module[entryPoint](output));
+            return this.#module.HEAPU8[output] !== 0;
+        });
+    }
+
+    // The listener runs in a microtask after each change, never inside the call that changed the service.
+    observeService(entryPoint, listener) {
+        if (typeof listener !== "function") {
+            throw new TypeError("The listener must be a function");
+        }
+
+        const key = this.#allocateKey();
+        this.#observers.set(key, listener);
+
+        try {
+            const words = this.#withWords(tokenWidth, (output) => {
+                this.#write(output, new BigUint64Array(tokenWidth));
+                check(this.#module[entryPoint](key, output));
+                return this.#read(output, tokenWidth);
+            });
+            let open = true;
+            return Object.freeze({
+                close: () => {
+                    if (!open) {
+                        return;
+                    }
+
+                    open = false;
+                    this.#observers.delete(key);
+                    check(this.#module._polyglue_wasm_service_observation_close(...words));
+                },
+            });
+        } catch (error) {
+            this.#observers.delete(key);
             throw error;
         }
     }
@@ -102,6 +162,31 @@ export class WasmBridge {
             check(this.#module[entryPoint](address, argumentsAt, resultAt, inputHandle, outputHandle));
             return decode(this.#read(resultAt, outputWidth), new ByteValues(this.#module, outputHandle, descriptor));
         })));
+    }
+
+    #allocateKey() {
+        const key = this.#nextKey;
+
+        if (key > 0xffffffff) {
+            throw new PolyGlueError(resourceExhausted);
+        }
+
+        this.#nextKey += 1;
+        return key;
+    }
+
+    #signal(key) {
+        const listener = this.#observers.get(key);
+
+        if (listener === undefined) {
+            return;
+        }
+
+        queueMicrotask(() => {
+            if (this.#observers.get(key) === listener) {
+                listener();
+            }
+        });
     }
 
     #withValues(width, use) {

@@ -1,6 +1,7 @@
 #include <emscripten.h>
 
 #include <polyglue/wasm-provider.hpp>
+#include <polyglue/wasm-services.hpp>
 
 // clang-format off
 EM_JS(std::uint32_t, polyglue_wasm_dispatch, (std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, std::uint32_t width, std::uint32_t inputValues, std::uint64_t* output, std::uint32_t resultWidth, std::uint32_t outputValues), {
@@ -10,9 +11,17 @@ EM_JS(std::uint32_t, polyglue_wasm_dispatch, (std::uint32_t key, std::uint32_t o
 EM_JS(void, polyglue_wasm_drop, (std::uint32_t key), {
     Module["polyglueDrop"](key >>> 0);
 });
+
+EM_JS(void, polyglue_wasm_signal, (std::uint32_t key), {
+    Module["polyglueSignal"](key >>> 0);
+});
 // clang-format on
 
 namespace polyglue::wasm {
+
+void POLYGLUE_CALL ServiceSignal::dispatch(void* data) noexcept {
+    polyglue_wasm_signal(static_cast<const ServiceSignal*>(data)->storedKey);
+}
 
 void POLYGLUE_CALL Provider::destroy(void* cookie) noexcept {
     auto* provider = static_cast<Provider*>(cookie);

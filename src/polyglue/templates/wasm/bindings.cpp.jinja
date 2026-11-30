@@ -13,6 +13,7 @@
 #include <polyglue/list-views.hpp>
 {% endif %}
 #include <polyglue/wasm-provider.hpp>
+#include <polyglue/wasm-services.hpp>
 
 namespace polyglue_wasm = polyglue::wasm;
 {% if plan.lists %}
@@ -53,6 +54,30 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_bind_{{ interface.
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_retain_{{ interface.c_name }}(std::uint32_t owner, std::uint32_t retained) {
     return polyglue_wasm::retain(owner, retained, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_set_{{ interface.c_name }}(std::uint32_t key) {
+    return polyglue_wasm::Services::set(key, {{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_get_{{ interface.c_name }}(std::uint32_t owner) {
+    return polyglue_wasm::Services::get({{ interface.c_name }}_service_key(), owner);
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_clear_{{ interface.c_name }}() {
+    return polyglue_service_clear({{ interface.c_name }}_service_key());
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_contains_{{ interface.c_name }}(std::uint32_t present) {
+    return polyglue_wasm::Services::contains({{ interface.c_name }}_service_key(), present);
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_notify_{{ interface.c_name }}() {
+    return polyglue_service_notify({{ interface.c_name }}_service_key());
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_observe_{{ interface.c_name }}(std::uint32_t key, std::uint32_t observation) {
+    return polyglue_wasm::Services::observe(key, {{ interface.c_name }}_service_key(), observation);
 }
 
 {% for operation in interface.operations %}

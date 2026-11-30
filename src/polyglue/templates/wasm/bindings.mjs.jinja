@@ -88,8 +88,14 @@ function polyglueDispatch{{ interface.cpp_name }}(provider) {
     };
 }
 
+/** The service token of {{ interface.cpp_name }}. Pass it to `services.set`, `get` and `observe`. */
+export const {{ interface.cpp_name }} = Object.freeze({ name: "{{ interface.cpp_name }}" });
+
 function polyglueConnect{{ interface.cpp_name }}(bridge, owner) {
-    const retained = bridge.retain(owner, "_polyglue_wasm_retain_{{ interface.c_name }}");
+    return polyglueProxy{{ interface.cpp_name }}(bridge, bridge.retain(owner, "_polyglue_wasm_retain_{{ interface.c_name }}"));
+}
+
+function polyglueProxy{{ interface.cpp_name }}(bridge, retained) {
     return Object.freeze({
 {% for operation in interface.operations %}
         {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
@@ -108,8 +114,31 @@ function polyglueConnect{{ interface.cpp_name }}(bridge, owner) {
 export async function loadBindings(createModule, options) {
     const contract = [{% for word in profile.contract %}{{ word }}n{% if not loop.last %}, {% endif %}{% endfor %}];
     const bridge = await WasmBridge.load(createModule, options, contract);
+    const serviceEntries = new Map([
+{% for interface in plan.interfaces %}
+        [{{ interface.cpp_name }}, { suffix: "{{ interface.c_name }}", dispatch: polyglueDispatch{{ interface.cpp_name }}, proxy: polyglueProxy{{ interface.cpp_name }} }],
+{% endfor %}
+    ]);
+    const service = (type) => {
+        const entry = serviceEntries.get(type);
+
+        if (entry === undefined) {
+            throw new TypeError("Not a service of this module");
+        }
+
+        return entry;
+    };
+    const services = Object.freeze({
+        set: (type, implementation) => bridge.setService(`_polyglue_wasm_service_set_${service(type).suffix}`, service(type).dispatch(implementation)),
+        get: (type) => service(type).proxy(bridge, bridge.getService(`_polyglue_wasm_service_get_${service(type).suffix}`)),
+        clear: (type) => bridge.changeService(`_polyglue_wasm_service_clear_${service(type).suffix}`),
+        contains: (type) => bridge.containsService(`_polyglue_wasm_service_contains_${service(type).suffix}`),
+        notify: (type) => bridge.changeService(`_polyglue_wasm_service_notify_${service(type).suffix}`),
+        observe: (type, listener) => bridge.observeService(`_polyglue_wasm_service_observe_${service(type).suffix}`, listener),
+    });
 
     return Object.freeze({
+        services,
         openContext: () => bridge.openContext(),
         bindNative: (context, nativeBinding) => bridge.bindNative(context, nativeBinding),
 {% for interface in plan.interfaces %}

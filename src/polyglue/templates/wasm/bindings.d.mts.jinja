@@ -1,5 +1,6 @@
 declare const contextBrand: unique symbol;
 declare const ownerBrand: unique symbol;
+declare const serviceBrand: unique symbol;
 
 export class PolyGlueError extends Error {
     constructor(status: number);
@@ -15,6 +16,26 @@ export interface ProviderOwner {
     readonly [ownerBrand]: void;
     close(): void;
     withNativeOwner<Result>(action: (address: number) => Result): Result;
+}
+
+/** A runtime token that names an interface's service slot. */
+export interface ServiceType<Service> {
+    readonly [serviceBrand]?: Service;
+    readonly name: string;
+}
+
+export interface ServiceObservation {
+    close(): void;
+}
+
+/** Every interface has one service slot in the process runtime. Any layer can set it, the last implementation set wins and every caller reaches it. */
+export interface Services {
+    set<Service>(type: ServiceType<Service>, implementation: Service): void;
+    get<Service>(type: ServiceType<Service>): Service & { close(): void };
+    clear<Service>(type: ServiceType<Service>): void;
+    contains<Service>(type: ServiceType<Service>): boolean;
+    notify<Service>(type: ServiceType<Service>): void;
+    observe<Service>(type: ServiceType<Service>, listener: () => void): ServiceObservation;
 }
 
 {% include "wasm/enums.d.mts.jinja" %}
@@ -39,8 +60,11 @@ export interface {{ interface.cpp_name }} {
 {% endfor %}
 }
 
+export declare const {{ interface.cpp_name }}: ServiceType<{{ interface.cpp_name }}>;
+
 {% endfor %}
 export interface Bindings {
+    readonly services: Services;
     openContext(): Context;
     bindNative(context: Context, binding: (contextAddress: number, ownerAddress: number) => number): ProviderOwner;
 {% for interface in plan.interfaces %}
