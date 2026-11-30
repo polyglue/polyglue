@@ -25,6 +25,8 @@ class Notification {
         std::swap(value_, other.value_);
     }
 
+    bool armed() const noexcept { return value_.notify != nullptr; }
+
     void dispatch() const noexcept {
         if (value_.notify != nullptr) {
             value_.notify(value_.data);

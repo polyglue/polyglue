@@ -1,5 +1,6 @@
 #include <polyglue/abi.h>
 #include <polyglue/executor.h>
+#include <polyglue/stream.h>
 
 #include <new>
 #include <string>
@@ -234,4 +235,103 @@ extern "C" pg_status PG_CALL pg_provider_enter(pg_token owner, pg_contract_id co
 
 extern "C" pg_status PG_CALL pg_provider_leave(pg_token pin) {
     return call_runtime(&Runtime::retire, pin, TicketKind::invocation);
+}
+
+namespace {
+
+template <typename Operation>
+pg_status with_stream(pg_token token, TicketKind kind, Operation operation) noexcept {
+    std::shared_ptr<polyglue::Stream> stream;
+    const auto status = call_runtime(&Runtime::find_stream, token, kind, stream);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    try {
+        return operation(*stream);
+    } catch (const std::bad_alloc&) {
+        return PG_RESOURCE_EXHAUSTED;
+    } catch (...) {
+        return PG_INTERNAL_ERROR;
+    }
+}
+
+bool empty_output(const pg_token* output) noexcept {
+    return polyglue::abi::empty_token_output(output);
+}
+
+}  // namespace
+
+extern "C" pg_status PG_CALL pg_stream_create(pg_token scope, uint32_t capacity, pg_token* producer, pg_token* source) {
+    if (!empty_output(producer) || !empty_output(source) || producer == source || capacity == 0 || capacity > PG_STREAM_MAX_CAPACITY) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return call_runtime(&Runtime::create_stream, scope, capacity, *producer, *source);
+}
+
+extern "C" pg_status PG_CALL pg_stream_subscribe(pg_token source, pg_token* subscription) {
+    if (!empty_output(subscription)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return call_runtime(&Runtime::subscribe_stream, source, *subscription);
+}
+
+extern "C" pg_status PG_CALL pg_stream_request(pg_token subscription, uint64_t count) {
+    if (count == 0) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return with_stream(subscription, TicketKind::stream_subscription, [count](polyglue::Stream& stream) { return stream.request(count); });
+}
+
+extern "C" pg_status PG_CALL pg_stream_watch(pg_token subscription, pg_notification* notification) {
+    if (!polyglue::abi::valid_notification(notification)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return with_stream(subscription, TicketKind::stream_subscription, [notification](polyglue::Stream& stream) { return stream.watch_consumer(*notification); });
+}
+
+extern "C" pg_status PG_CALL pg_stream_take(pg_token subscription, pg_stream_event* event) {
+    if (!aligned(event)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    *event = {};
+    return with_stream(subscription, TicketKind::stream_subscription, [event](polyglue::Stream& stream) { return stream.take(*event); });
+}
+
+extern "C" pg_status PG_CALL pg_stream_cancel(pg_token subscription) {
+    return with_stream(subscription, TicketKind::stream_subscription, [](polyglue::Stream& stream) { return stream.cancel(); });
+}
+
+extern "C" pg_status PG_CALL pg_stream_offer(pg_token producer, pg_async_payload* item) {
+    if (!aligned(item) || (item->data != nullptr && item->destroy == nullptr)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return with_stream(producer, TicketKind::stream_producer, [item](polyglue::Stream& stream) { return stream.offer(*item); });
+}
+
+extern "C" pg_status PG_CALL pg_stream_producer_watch(pg_token producer, pg_notification* notification) {
+    if (!polyglue::abi::valid_notification(notification)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return with_stream(producer, TicketKind::stream_producer, [notification](polyglue::Stream& stream) { return stream.watch_producer(*notification); });
+}
+
+extern "C" pg_status PG_CALL pg_stream_end(pg_token producer, pg_status status) {
+    if (status > PG_STATUS_LAST || status == PG_NOT_READY || status == PG_DRAIN_PENDING) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return with_stream(producer, TicketKind::stream_producer, [status](polyglue::Stream& stream) { return stream.end(status); });
+}
+
+extern "C" pg_status PG_CALL pg_stream_release(pg_token ticket) {
+    return call_runtime(&Runtime::release_stream, ticket);
 }

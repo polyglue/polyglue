@@ -9,7 +9,7 @@
 namespace polyglue {
 namespace {
 
-constexpr auto ticket_kind_bits = 4;
+constexpr auto ticket_kind_bits = 5;
 constexpr auto ticket_kind_mask = (std::uint64_t{1} << ticket_kind_bits) - 1;
 
 std::array<std::uint64_t, 2> new_origin() {

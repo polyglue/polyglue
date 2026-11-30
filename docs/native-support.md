@@ -18,7 +18,7 @@ Every C entry point is declared with `PG_API` and the `PG_CALL` calling conventi
 
 A provider destruction callback runs on the caller of the last provider or invocation release. Its native owner selects a provider that can be destroyed on any participating thread. The runtime releases its internal lock before destruction, so callbacks can reenter it. The consumer supplies valid, aligned, nonoverlapping output storage and closes contexts before unloading code.
 
-The candidate token has a 128-bit runtime origin, a 64-bit context ID and a 64-bit ticket field. The field uses four low bits for kind and a monotonically increasing sequence in the remaining bits. Zero is invalid. Externally owning tickets and internal invocation pins are validated separately and IDs are never reissued within one runtime instance. The prototype uses an origin initialized from native C++ entropy. Cross-image bootstrap and the portable WASM representation still require proof.
+The candidate token has a 128-bit runtime origin, a 64-bit context ID and a 64-bit ticket field. The field uses five low bits for kind and a monotonically increasing sequence in the remaining bits. Zero is invalid. Externally owning tickets and internal invocation pins are validated separately and IDs are never reissued within one runtime instance. The prototype uses an origin initialized from native C++ entropy. Cross-image bootstrap and the portable WASM representation still require proof.
 
 ## Statuses and error details
 
@@ -81,6 +81,16 @@ An operation has one optional native wakeup. Call `pg_async_watch` with an ownin
 The runtime chooses the wakeup exactly once under the same lock that publishes results. If the outcome is already ready, the notify callback may run before registration returns. Otherwise the thread that publishes the provider outcome, cancels the operation or closes the context may call it. Notification and destruction run outside the lock. A wakeup signals that the application can try delivery. It does not commit the result and cancellation can still win before materialization commits.
 
 Both callbacks must be nonthrowing and safe on any participating native thread. The notify callback can signal an application-owned executor or reenter the native API. Work submitted to an executor needs independent ownership of its data and must validate its host context before delivery. Releasing the operation revokes an unadmitted wakeup. A wakeup already admitted may finish after release, and drain includes its callback and destructor. The runtime destroys the descriptor exactly once, whether it fires or is revoked.
+
+## Streams
+
+`polyglue/stream.h` provides the core stream engine. `pg_stream_create` takes a context control or reference and a queue capacity from 1 to `PG_STREAM_MAX_CAPACITY`, and returns a producer control and an owning source. The source admits exactly one `pg_stream_subscribe`.
+
+- The consumer grants demand with `pg_stream_request`, which rejects zero and overflow. The producer's `pg_stream_offer` transfers an item only when a demand credit and queue capacity are free. Otherwise it returns `PG_NOT_READY` and the producer keeps the item. Nothing is accepted before subscription.
+- `pg_stream_take` returns items in order and then one `PG_STREAM_END` event with the terminal status. `PG_NOT_READY` means nothing is available yet.
+- `pg_stream_watch` and `pg_stream_producer_watch` register one-shot wakeups that run outside every runtime lock, at once when progress is already possible. Register again after the next `PG_NOT_READY`.
+- `pg_stream_end` with `PG_OK` lets the consumer drain accepted items before the end, and a failure status releases the items not yet taken. `pg_stream_cancel` releases pending items, suppresses the consumer wakeup and makes further offers return `PG_CANCELLED`.
+- `pg_stream_release` releases a producer, source or subscription ticket. Releasing an unclaimed source abandons the stream, releasing a live subscription cancels it, and releasing a producer that never ended fails the stream with `PG_PROVIDER_FAILED`. A context does not drain while a stream ticket remains.
 
 ## Shared cancellation
 

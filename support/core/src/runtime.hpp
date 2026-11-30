@@ -14,6 +14,7 @@
 #include "attachment.hpp"
 #include "cancellation-ticket.hpp"
 #include "context.hpp"
+#include "stream.hpp"
 #include "ticket-kind.hpp"
 #include "ticket.hpp"
 #include "value-capture.hpp"
@@ -31,6 +32,10 @@ class Runtime {
     pg_status create(pg_token scope, const pg_provider_descriptor& descriptor, pg_token& owner);
     pg_status reference_context(pg_token ticket, pg_token& reference);
     pg_status release_reference(pg_token reference);
+    pg_status create_stream(pg_token scope, std::uint32_t capacity, pg_token& producer, pg_token& source);
+    pg_status subscribe_stream(pg_token source, pg_token& subscription);
+    pg_status find_stream(pg_token token, TicketKind kind, std::shared_ptr<Stream>& stream);
+    pg_status release_stream(pg_token ticket);
     pg_status attach(pg_token scope, const pg_executor& owner, pg_token& attachment);
     pg_status bind_executor(pg_token attachment, const std::string& name, const pg_executor& executor);
     pg_status resolve_executor(pg_token attachment, const std::string& name, std::shared_ptr<ExecutorBinding>& executor);
@@ -73,6 +78,7 @@ class Runtime {
     pg_status find_context(pg_token control, std::shared_ptr<Context>& context) const;
     pg_status find_admission(pg_token scope, std::shared_ptr<Context>& context) const;
     pg_status find_attachment(pg_token token, std::shared_ptr<Attachment>& attachment) const;
+    pg_status find_stream_locked(pg_token token, TicketKind kind, std::shared_ptr<Stream>& stream) const;
     pg_status find_provider(pg_token token, TicketKind kind, std::shared_ptr<Provider>& provider) const;
     pg_status find_async(pg_token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const;
     pg_status find_cancellation(pg_token token, TicketKind kind, const CancellationTicket*& ticket) const;
@@ -93,6 +99,7 @@ class Runtime {
     std::unordered_map<std::uint64_t, ValueTicket> value_tickets_;
     std::unordered_map<std::uint64_t, std::shared_ptr<Context>> references_;
     std::unordered_map<std::uint64_t, std::shared_ptr<Attachment>> attachments_;
+    std::unordered_map<std::uint64_t, std::pair<TicketKind, std::shared_ptr<Stream>>> streams_;
 };
 
 }  // namespace polyglue
