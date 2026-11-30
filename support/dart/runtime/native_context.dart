@@ -4,7 +4,7 @@ final class NativeContext {
   NativeContext._(this._bridge, this._token);
 
   final DartBridge _bridge;
-  Pointer<PgToken> _token;
+  Pointer<PolyGlueToken> _token;
   bool _busy = false;
 
   void close() {

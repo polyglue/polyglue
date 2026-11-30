@@ -1,3 +1,3 @@
 import 'dart:ffi';
 
-final class PgToken extends Opaque {}
+final class PolyGlueToken extends Opaque {}

@@ -16,7 +16,7 @@ final class ValueList<T> {
   final T Function(Uint8List bytes) _read;
 
   static const _wordBytes = 8;
-  static final _maxCount = maxValueBytes ~/ sizeOf<PgBytesView>();
+  static final _maxCount = maxValueBytes ~/ sizeOf<PolyGlueBytesView>();
 
   List<T> snapshot(List<T> values) => List<T>.unmodifiable(_prepare(values, 1).items);
 

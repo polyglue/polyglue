@@ -6,10 +6,10 @@ import 'package:polyglue_generated_auth/polyglue.dart';
 
 import 'proof_provider.dart';
 
-typedef _BindNative = Uint32 Function(Pointer<PgToken>, Pointer<PgToken>);
-typedef _BindDart = int Function(Pointer<PgToken>, Pointer<PgToken>);
-typedef _VerifyNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>);
-typedef _VerifyDart = int Function(Pointer<DartAttachment>, Pointer<PgToken>);
+typedef _BindNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
+typedef _BindDart = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
+typedef _VerifyNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
+typedef _VerifyDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
 
 void check(bool condition, String message) {
   if (!condition) {

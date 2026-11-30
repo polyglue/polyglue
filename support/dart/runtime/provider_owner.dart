@@ -5,11 +5,11 @@ final class ProviderOwner {
 
   final DartBridge _bridge;
   final NativeContext _context;
-  Pointer<PgToken> _token;
+  Pointer<PolyGlueToken> _token;
   int _borrows = 0;
   bool _closing = false;
 
-  R withNativeOwner<R>(R Function(Pointer<DartAttachment>, Pointer<PgToken>) use) {
+  R withNativeOwner<R>(R Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>) use) {
     final token = _token;
     if (token == nullptr || _closing) {
       throw const PolyGlueError(4);

@@ -13,9 +13,32 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-RESERVED_TYPES = {"BigInt", "DartBridge", "DartByteValues", "DynamicLibrary", "Function", "Future", "FutureOr", "List", "Native", "NativeBindings", "NativeContext", "Never", "Null", "Object", "Pointer", "PolyGlueError", "ProviderOwner", "Result", "String", "Uint64", "VoidResult"} | {
-    name for name in DART_ARRAY_TYPES.values() if name.endswith("List")
-}
+RESERVED_TYPES = {
+    "BigInt",
+    "DartBridge",
+    "DartByteValues",
+    "DynamicLibrary",
+    "Function",
+    "Future",
+    "FutureOr",
+    "List",
+    "Native",
+    "NativeBindings",
+    "NativeContext",
+    "Never",
+    "Null",
+    "Object",
+    "Pointer",
+    "PolyGlueByteValues",
+    "PolyGlueBytesView",
+    "PolyGlueError",
+    "PolyGlueToken",
+    "ProviderOwner",
+    "Result",
+    "String",
+    "Uint64",
+    "VoidResult",
+} | {name for name in DART_ARRAY_TYPES.values() if name.endswith("List")}
 RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "external", "factory", "get", "hashCode", "in", "is", "late", "noSuchMethod", "null", "operator", "required", "rethrow", "runtimeType", "set", "toString", "with", "yield"}
 
 

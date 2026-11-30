@@ -5,10 +5,10 @@ import 'package:polyglue_generated_modes/polyglue.dart';
 
 import 'checking_configuration.dart';
 
-typedef _BindNative = Uint32 Function(Pointer<PgToken>, Pointer<PgToken>);
-typedef _Bind = int Function(Pointer<PgToken>, Pointer<PgToken>);
-typedef _OwnerNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>);
-typedef _OwnerCall = int Function(Pointer<DartAttachment>, Pointer<PgToken>);
+typedef _BindNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
+typedef _Bind = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
+typedef _OwnerNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
+typedef _OwnerCall = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
 
 void check(bool condition, String message) {
   if (!condition) {

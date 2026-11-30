@@ -1,10 +1,10 @@
 part of 'dart_bridge.dart';
 
-typedef _StartNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>, Pointer<PgToken>, Pointer<Uint64>, Pointer<PgByteValues>, Pointer<PgToken>);
-typedef _StartDart = int Function(Pointer<DartAttachment>, Pointer<PgToken>, Pointer<PgToken>, Pointer<Uint64>, Pointer<PgByteValues>, Pointer<PgToken>);
-typedef _MaterializeNative = Uint32 Function(Pointer<Uint64>, Pointer<PgByteValues>);
-typedef _TakeNative = Uint32 Function(Pointer<PgToken>, Pointer<NativeFunction<_MaterializeNative>>);
-typedef _TakeDart = int Function(Pointer<PgToken>, Pointer<NativeFunction<_MaterializeNative>>);
+typedef _StartNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
+typedef _StartDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
+typedef _MaterializeNative = Uint32 Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _TakeNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>);
+typedef _TakeDart = int Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>);
 
 extension DartAsyncCalls on DartBridge {
   Future<R> invokeAsync<R>(ProviderOwner owner, String startSymbol, String takeSymbol, int inputWidth, bool hasInputValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
@@ -19,7 +19,7 @@ extension DartAsyncCalls on DartBridge {
     final take = _library.lookupFunction<_TakeNative, _TakeDart>(takeSymbol);
     final key = _allocateKey();
     final outcome = Completer<R>();
-    late final Pointer<PgToken> operation;
+    late final Pointer<PolyGlueToken> operation;
     _operations[key] = () => _finishAsync(operation, take, decode, outcome);
 
     try {
@@ -56,11 +56,11 @@ extension DartAsyncCalls on DartBridge {
     return outcome.future;
   }
 
-  void _finishAsync<R>(Pointer<PgToken> operation, _TakeDart take, R Function(Pointer<Uint64>, DartByteValues) decode, Completer<R> outcome) {
+  void _finishAsync<R>(Pointer<PolyGlueToken> operation, _TakeDart take, R Function(Pointer<Uint64>, DartByteValues) decode, Completer<R> outcome) {
     try {
       late R value;
       try {
-        final materialize = NativeCallable<_MaterializeNative>.isolateLocal((Pointer<Uint64> words, Pointer<PgByteValues> input) {
+        final materialize = NativeCallable<_MaterializeNative>.isolateLocal((Pointer<Uint64> words, Pointer<PolyGlueByteValues> input) {
           final values = DartByteValues._(this, input);
           try {
             value = decode(words, values);
@@ -91,7 +91,7 @@ extension DartAsyncCalls on DartBridge {
     }
   }
 
-  void _releaseAsync(Pointer<PgToken> operation) {
+  void _releaseAsync(Pointer<PolyGlueToken> operation) {
     try {
       PolyGlueError.check(_releaseOperation(operation));
     } finally {

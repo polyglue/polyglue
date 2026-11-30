@@ -4,8 +4,8 @@ final class DartByteValues {
   DartByteValues._(this._bridge, this._values);
 
   final DartBridge _bridge;
-  final Pointer<PgByteValues> _values;
-  Pointer<PgBytesView> _scratch = nullptr;
+  final Pointer<PolyGlueByteValues> _values;
+  Pointer<PolyGlueBytesView> _scratch = nullptr;
 
   void writeBytes(int index, Uint8List value) {
     _allocate(index, value.length).setAll(0, value);
@@ -56,15 +56,15 @@ final class DartByteValues {
     return _view(output);
   }
 
-  Pointer<PgBytesView> _descriptor() {
+  Pointer<PolyGlueBytesView> _descriptor() {
     if (_scratch == nullptr) {
-      _scratch = _bridge._allocateBytes(sizeOf<PgBytesView>()).cast<PgBytesView>();
+      _scratch = _bridge._allocateBytes(sizeOf<PolyGlueBytesView>()).cast<PolyGlueBytesView>();
     }
 
     return _scratch;
   }
 
-  Uint8List _view(Pointer<PgBytesView> output) {
+  Uint8List _view(Pointer<PolyGlueBytesView> output) {
     final size = output.ref.size;
     return size == 0 ? Uint8List(0) : output.ref.data.asTypedList(size);
   }

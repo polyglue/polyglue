@@ -6,8 +6,8 @@ final class _Worker extends Opaque {}
 
 typedef _StartNative = Uint32 Function(Uint16, Pointer<Pointer<_Worker>>);
 typedef _StartDart = int Function(int, Pointer<Pointer<_Worker>>);
-typedef _BindNative = Uint32 Function(Pointer<_Worker>, Pointer<PgToken>, Pointer<PgToken>);
-typedef _BindDart = int Function(Pointer<_Worker>, Pointer<PgToken>, Pointer<PgToken>);
+typedef _BindNative = Uint32 Function(Pointer<_Worker>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
+typedef _BindDart = int Function(Pointer<_Worker>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
 typedef _ControlNative = Void Function(Pointer<_Worker>);
 typedef _ControlDart = void Function(Pointer<_Worker>);
 

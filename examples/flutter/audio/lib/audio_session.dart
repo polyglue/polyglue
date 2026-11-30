@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:polyglue_generated_playback/polyglue.dart';
 
-typedef _BindNative = Uint32 Function(Pointer<PgToken>, Pointer<PgToken>);
-typedef _BindDart = int Function(Pointer<PgToken>, Pointer<PgToken>);
+typedef _BindNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
+typedef _BindDart = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
 
 final class AudioSession {
   static const _androidLifecycle = MethodChannel('polyglue.example/audio-lifecycle');

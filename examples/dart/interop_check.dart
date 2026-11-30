@@ -6,12 +6,12 @@ import 'package:polyglue_generated_arithmetic/polyglue.dart';
 
 import 'checking_provider.dart';
 
-typedef _BindNative = Uint32 Function(Pointer<PgToken>, Pointer<PgToken>);
-typedef _Bind = int Function(Pointer<PgToken>, Pointer<PgToken>);
-typedef _OwnerNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>);
-typedef _OwnerCall = int Function(Pointer<DartAttachment>, Pointer<PgToken>);
-typedef _RetainNative = Pointer<PgToken> Function(Pointer<DartAttachment>, Pointer<PgToken>);
-typedef _Retain = Pointer<PgToken> Function(Pointer<DartAttachment>, Pointer<PgToken>);
+typedef _BindNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
+typedef _Bind = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
+typedef _OwnerNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
+typedef _OwnerCall = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
+typedef _RetainNative = Pointer<PolyGlueToken> Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
+typedef _Retain = Pointer<PolyGlueToken> Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
 
 void check(bool condition, String message) {
   if (!condition) {
@@ -54,7 +54,7 @@ Future<void> main(List<String> args) async {
   final nativeVerify = library.lookupFunction<_OwnerNative, _OwnerCall>('polyglue_fixture_verify');
   final foreignCall = library.lookupFunction<_OwnerNative, _OwnerCall>('polyglue_fixture_foreign_call');
   final retain = library.lookupFunction<_RetainNative, _Retain>('polyglue_fixture_retain');
-  final release = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('polyglue_fixture_release_on_thread');
+  final release = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_fixture_release_on_thread');
   final mismatch = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>('polyglue_dart_check_contract');
 
   check(mismatch(0, 0, 0, 0) == 6, 'A mismatched artifact contract must fail');
