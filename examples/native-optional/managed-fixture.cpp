@@ -46,9 +46,9 @@ extern "C" polyglue_status polyglue_optional_fixture_bind(polyglue_token context
     return Preferences::bind(context, provider, owner);
 }
 
-extern "C" polyglue_status polyglue_optional_fixture_verify(polyglue_token context, polyglue_token owner) {
+extern "C" polyglue_status polyglue_optional_fixture_verify(polyglue_token owner) {
     try {
-        auto service = Preferences::connect(context, owner);
+        auto service = Preferences::connect(owner);
         const auto absent = service->select(Search{});
         const std::vector<std::uint8_t> bytes{0, 255};
         const auto present = service->select(Search{Selection{std::string{}, false, 0, bytes}});

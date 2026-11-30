@@ -70,7 +70,7 @@ enum ValueListCheck {
         defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
         let passed = await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
-                continuation.resume(returning: polyglue_fixture_check_value_list_store(context, token) == 1)
+                continuation.resume(returning: polyglue_fixture_check_value_list_store(token) == 1)
             }
         }
         precondition(passed)

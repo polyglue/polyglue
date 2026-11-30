@@ -37,9 +37,9 @@ extern "C" polyglue_status polyglue_fixture_array_bind_cpp(polyglue_token contex
     }
 }
 
-extern "C" int polyglue_fixture_array_check_cpp(polyglue_token context, polyglue_token owner) {
+extern "C" int polyglue_fixture_array_check_cpp(polyglue_token owner) {
     try {
-        const auto client = arrays::Store::connect(context, owner);
+        const auto client = arrays::Store::connect(owner);
         const auto response = client->echo(arrays::Packet{"x"});
         const std::vector<std::uint64_t> wide{UINT64_MAX, UINT64_C(9007199254740993)};
         const std::vector<double> readings{0.5, -8.0};

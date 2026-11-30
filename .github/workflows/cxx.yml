@@ -257,3 +257,11 @@ jobs:
           cmake -S examples/native-lists/nominal -B build/nominal-list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-nominal-lists" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/nominal-list-consumer --parallel
           ctest --test-dir build/nominal-list-consumer --output-on-failure
+
+      - name: Service registry
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-registry/module.yaml --target cpp --output build/generated-registry
+          cmake -S examples/native-registry -B build/registry-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-registry" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/registry-consumer --parallel
+          ctest --test-dir build/registry-consumer --output-on-failure

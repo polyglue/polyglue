@@ -1,5 +1,5 @@
 extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.function }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
-    auto& provider = *static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie);
+    auto& provider = *static_cast<{{ interface.c_name }}_holder*>(cookie)->provider;
     const auto submit = [](polyglue_token ticket, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
 {% if operation.result.captures_list or operation.result.captures_providers %}
         polyglue_status failure;

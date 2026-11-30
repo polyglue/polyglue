@@ -33,7 +33,7 @@ int main() {
         return 1;
     }
 
-    auto client = app::async_example::Toggle::connect(context, owner);
+    auto client = app::async_example::Toggle::connect(owner);
 
     const auto reading = client->inspect({{true, 255}});
 

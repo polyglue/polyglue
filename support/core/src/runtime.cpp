@@ -59,6 +59,7 @@ polyglue_status Runtime::release_context(polyglue_token control) {
     }
 
     contexts.erase(control.context);
+    registries.erase(control.context);
     return POLYGLUE_OK;
 }
 
@@ -122,6 +123,14 @@ polyglue_status Runtime::reference_context(polyglue_token ticket, polyglue_token
         std::shared_ptr<AsyncOperation> operation;
         status = find_async(ticket, TicketKind::completion, operation);
         context = status == POLYGLUE_OK ? operation->context : nullptr;
+    } else if (status == POLYGLUE_WRONG_HANDLE_KIND && check(ticket, TicketKind::service) == POLYGLUE_OK) {
+        ServiceTicket service;
+        status = find_service(ticket, service);
+        context = status == POLYGLUE_OK ? contexts.at(ticket.context) : nullptr;
+    } else if (status == POLYGLUE_WRONG_HANDLE_KIND && check(ticket, TicketKind::registry) == POLYGLUE_OK) {
+        RegistryTicket registry;
+        status = find_registry(ticket, registry);
+        context = status == POLYGLUE_OK ? contexts.at(ticket.context) : nullptr;
     } else if (status == POLYGLUE_WRONG_HANDLE_KIND) {
         status = find_provider(ticket, TicketKind::provider, provider);
         context = status == POLYGLUE_OK ? contexts.at(ticket.context) : nullptr;
@@ -247,15 +256,23 @@ polyglue_status Runtime::resolve_executor(polyglue_token token, const std::strin
 }
 
 polyglue_status Runtime::close_attachment(polyglue_token token) {
-    const std::lock_guard lock(stored_mutex);
     std::shared_ptr<Attachment> attachment;
-    const auto status = find_attachment(token, attachment);
+    std::vector<std::shared_ptr<Provider>> displaced;
 
-    if (status != POLYGLUE_OK) {
-        return status;
+    {
+        const std::lock_guard lock(stored_mutex);
+        const auto status = find_attachment(token, attachment);
+
+        if (status != POLYGLUE_OK) {
+            return status;
+        }
+
+        attachment->closing = true;
+        remove_registrations(token.context, *attachment, displaced);
     }
 
-    attachment->closing = true;
+    // Registrations owned or hosted by the attachment release their providers outside the runtime lock.
+    displaced.clear();
     return attachment->drained() ? POLYGLUE_OK : POLYGLUE_DRAIN_PENDING;
 }
 
@@ -330,7 +347,8 @@ polyglue_status Runtime::await_context(polyglue_token control, std::uint64_t tim
 polyglue_status Runtime::lease(polyglue_token owner, std::uint32_t flags, polyglue_token& lease) {
     const std::lock_guard lock(stored_mutex);
     std::shared_ptr<Provider> provider;
-    const auto status = find_provider(owner, TicketKind::provider, provider);
+    const auto dynamic = check(owner, TicketKind::service) == POLYGLUE_OK;
+    const auto status = dynamic ? find_callable(owner, provider) : find_provider(owner, TicketKind::provider, provider);
 
     if (status != POLYGLUE_OK) {
         return status;
@@ -353,6 +371,26 @@ polyglue_status Runtime::lease(polyglue_token owner, std::uint32_t flags, polygl
 
 polyglue_status Runtime::retain(polyglue_token owner, polyglue_token& retained) {
     const std::lock_guard lock(stored_mutex);
+
+    if (check(owner, TicketKind::service) == POLYGLUE_OK) {
+        ServiceTicket service;
+        const auto status = find_service(owner, service);
+
+        if (status != POLYGLUE_OK) {
+            return status;
+        }
+
+        const auto token = issue(owner.context, TicketKind::service);
+
+        if (token.ticket == 0) {
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+        service_tickets.emplace(token.ticket, std::move(service));
+        retained = token;
+        return POLYGLUE_OK;
+    }
+
     std::shared_ptr<Provider> provider;
     const auto status = find_provider(owner, TicketKind::provider, provider);
 
@@ -376,40 +414,51 @@ polyglue_status Runtime::retain(polyglue_token owner, polyglue_token& retained) 
 }
 
 polyglue_status Runtime::enter(polyglue_token owner, polyglue_contract_id contract, std::uint32_t table_size, polyglue_provider_call& call) {
-    std::shared_ptr<Provider> provider;
+    for (;;) {
+        std::shared_ptr<Provider> candidate;
 
-    {
+        {
+            const std::lock_guard lock(stored_mutex);
+            const auto status = find_callable(owner, candidate);
+
+            if (status != POLYGLUE_OK) {
+                return status;
+            }
+        }
+
+        // The affinity test is foreign code, so it runs before the runtime lock is taken again.
+        const auto* member = candidate->attachment();
+
+        if (member != nullptr && !member->owner->is_current()) {
+            return POLYGLUE_WRONG_EXECUTOR;
+        }
+
         const std::lock_guard lock(stored_mutex);
-        const auto kind = check(owner, TicketKind::lease) == POLYGLUE_OK ? TicketKind::lease : TicketKind::provider;
-        const auto status = find_provider(owner, kind, provider);
+        std::shared_ptr<Provider> provider;
+        const auto status = find_callable(owner, provider);
 
         if (status != POLYGLUE_OK) {
             return status;
         }
+
+        // A dynamic reference can select another provider while the lock is free, and that provider needs its own affinity test.
+        if (provider == candidate) {
+            return admit(owner, provider, contract, table_size, call);
+        }
     }
+}
 
-    // The affinity test is foreign code, so it runs before the runtime lock is taken again.
-    const auto* member = provider->attachment();
-
-    if (member != nullptr && !member->owner->is_current()) {
-        return POLYGLUE_WRONG_EXECUTOR;
-    }
-
-    const std::lock_guard lock(stored_mutex);
-    const auto kind = check(owner, TicketKind::lease) == POLYGLUE_OK ? TicketKind::lease : TicketKind::provider;
-    const auto status = find_provider(owner, kind, provider);
-
-    if (status != POLYGLUE_OK) {
-        return status;
-    }
-
+polyglue_status Runtime::admit(polyglue_token owner, const std::shared_ptr<Provider>& provider, polyglue_contract_id contract, std::uint32_t table_size, polyglue_provider_call& call) {
     if (contexts.at(owner.context)->closing) {
         return POLYGLUE_CLOSED_CONTEXT;
     }
 
-    auto& entry = stored_tickets.at(owner.ticket);
+    // A dynamic reference has no stored ticket. The entry is held by reference because a rehash keeps references valid.
+    const auto found = stored_tickets.find(owner.ticket);
+    auto* entry = found == stored_tickets.end() ? nullptr : &found->second;
+    const auto one_shot = entry != nullptr && entry->one_shot;
 
-    if (entry.one_shot && entry.consumed) {
+    if (one_shot && entry->consumed) {
         return POLYGLUE_INVALID_STATE;
     }
 
@@ -434,7 +483,10 @@ polyglue_status Runtime::enter(polyglue_token owner, polyglue_contract_id contra
     }
 
     stored_tickets.emplace(pin.ticket, Ticket{pin.context, provider});
-    entry.consumed = true;
+
+    if (one_shot) {
+        entry->consumed = true;
+    }
 
     if (attachment != nullptr) {
         attachment->executions.fetch_add(1, std::memory_order_relaxed);
@@ -448,8 +500,7 @@ polyglue_status Runtime::enter(polyglue_token owner, polyglue_contract_id contra
 polyglue_status Runtime::supports(polyglue_token owner, polyglue_contract_id contract, std::uint32_t table_size) {
     const std::lock_guard lock(stored_mutex);
     std::shared_ptr<Provider> provider;
-    const auto kind = check(owner, TicketKind::lease) == POLYGLUE_OK ? TicketKind::lease : TicketKind::provider;
-    const auto status = find_provider(owner, kind, provider);
+    const auto status = find_callable(owner, provider);
 
     if (status != POLYGLUE_OK) {
         return status;
@@ -496,6 +547,18 @@ polyglue_status Runtime::retire(polyglue_token token, TicketKind kind) {
 
     {
         const std::lock_guard lock(stored_mutex);
+
+        if (kind == TicketKind::provider && check(token, TicketKind::service) == POLYGLUE_OK) {
+            ServiceTicket service;
+            const auto status = find_service(token, service);
+
+            if (status == POLYGLUE_OK) {
+                service_tickets.erase(token.ticket);
+            }
+
+            return status;
+        }
+
         const auto status = find_provider(token, kind, provider);
 
         if (status != POLYGLUE_OK) {

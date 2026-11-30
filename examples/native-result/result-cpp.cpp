@@ -27,7 +27,7 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    auto client = LoginService::connect(context, owner);
+    auto client = LoginService::connect(owner);
     const auto accepted = client->login("user@example.org", "test").get();
     const auto rejected = client->login("user@example.org", "").get();
     const auto logged_out = client->logout().get();

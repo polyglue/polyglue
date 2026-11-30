@@ -1,0 +1,8 @@
+interface DeviceService {
+    deviceName(): string;
+    batteryLevel(): int32;
+}
+
+interface Downloader {
+    async fetch(url: string): string;
+}

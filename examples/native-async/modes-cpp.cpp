@@ -47,7 +47,7 @@ int main() {
         return 1;
     }
 
-    auto client = ModeSelector::connect(context, owner);
+    auto client = ModeSelector::connect(owner);
     const auto returned = client->choose(1, {{Mode::Default, combined}});
 
     if (returned.choice.mode != Mode::Default || returned.choice.access != combined || client->update(Mode::Current, Access::Remote).get() != Access::Remote) {

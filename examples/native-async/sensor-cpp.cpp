@@ -75,7 +75,7 @@ std::thread complete_on_worker(std::optional<Completion<Reading>>& pending, Read
 void verify_c_provider(polyglue_token context) {
     polyglue_token owner{};
     CHECK(bind_inline_sensor(context, &owner) == POLYGLUE_OK);
-    const auto consumer = Sensor::connect(context, owner);
+    const auto consumer = Sensor::connect(owner);
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     auto future = consumer->calibrate(Reading{UINT64_MAX - 1, 800}, 47);
     auto moved = std::move(future);
@@ -123,20 +123,7 @@ void verify_cpp_provider(polyglue_token context) {
     polyglue_token owner{};
     CHECK(Sensor::bind(context, provider, &owner) == POLYGLUE_OK && !provider);
 
-    polyglue_token other{};
-    CHECK(polyglue_context_open(&other) == POLYGLUE_OK);
-
-    try {
-        Sensor::connect(other, owner);
-        CHECK(false);
-    } catch (const RuntimeError& error) {
-        CHECK(error.status() == POLYGLUE_INVALID_ORIGIN);
-    }
-
-    CHECK(polyglue_context_close(other) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(other) == POLYGLUE_OK);
-
-    auto consumer = Sensor::connect(context, owner);
+    auto consumer = Sensor::connect(owner);
     consumer->reset().get();
     auto failed = consumer->calibrate({1024, 800}, -1);
 

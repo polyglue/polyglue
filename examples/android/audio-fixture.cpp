@@ -4,11 +4,10 @@
 
 #include "polyglue-native.hpp"
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayback(JNIEnv* env, jobject, jlongArray context_words, jlongArray owner_words, jbyteArray path_bytes) {
-    polyglue_token context{};
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayback(JNIEnv* env, jobject, jlongArray owner_words, jbyteArray path_bytes) {
     polyglue_token owner{};
 
-    if (!polyglue::jni::read_token(env, context_words, context) || !polyglue::jni::read_token(env, owner_words, owner) || path_bytes == nullptr) {
+    if (!polyglue::jni::read_token(env, owner_words, owner) || path_bytes == nullptr) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -25,7 +24,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayba
         {
             const std::jthread consumer([&] {
                 try {
-                    const auto player = playback::AudioPlayer::connect(context, owner);
+                    const auto player = playback::AudioPlayer::connect(owner);
                     player->play(std::move(path)).get();
                     player->pause().get();
                     status = POLYGLUE_OK;

@@ -86,7 +86,7 @@ int main() {
     auto* echo = implementation.get();
     std::unique_ptr<Messages::Provider> provider = std::move(implementation);
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK && Messages::bind(context, provider, &owner) == POLYGLUE_OK);
-    auto client = Messages::connect(context, owner);
+    auto client = Messages::connect(owner);
 
     auto ready = relay(*client, "inline");
     CHECK(ready.handle.done() && ready.handle.promise().value == "inline!" && ready.handle.promise().finished == std::this_thread::get_id());

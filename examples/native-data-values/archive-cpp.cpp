@@ -136,7 +136,7 @@ int main() {
     CHECK(archive::Loader::bind(context, boundLoader, &loaderOwner) == POLYGLUE_OK);
 
     {
-        const auto client = archive::Loader::connect(context, loaderOwner);
+        const auto client = archive::Loader::connect(loaderOwner);
         const auto fetched = client->fetch(6).get();
         CHECK(fetched && fetched.size() == 6);
 

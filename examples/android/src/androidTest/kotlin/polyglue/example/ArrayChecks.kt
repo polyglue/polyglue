@@ -65,7 +65,7 @@ internal object ArrayChecks {
                 val ticket = owner.retainNativeOwner()
 
                 try {
-                    check(withContext(Dispatchers.IO) { nativeVerify(control, ticket) })
+                    check(withContext(Dispatchers.IO) { nativeVerify(ticket) })
                 } finally {
                     check(nativeRelease(ticket) == 0)
                 }
@@ -129,7 +129,7 @@ internal object ArrayChecks {
             val ticket = owner.retainNativeOwner()
 
             try {
-                check(withContext(Dispatchers.IO) { nativeVerifyLists(control, ticket) })
+                check(withContext(Dispatchers.IO) { nativeVerifyLists(ticket) })
             } finally {
                 check(nativeRelease(ticket) == 0)
             }
@@ -169,9 +169,9 @@ internal object ArrayChecks {
 
     private external fun nativeBind(context: LongArray, output: LongArray): Int
     private external fun nativeRelease(owner: LongArray): Int
-    private external fun nativeVerify(context: LongArray, owner: LongArray): Boolean
+    private external fun nativeVerify(owner: LongArray): Boolean
     private external fun nativePacked(owner: LongArray, operation: Int, input: LongArray, inputBytes: Array<ByteArray?>, output: LongArray, outputBytes: Array<ByteArray?>): Int
     private external fun nativeBindLists(context: LongArray, output: LongArray): Int
-    private external fun nativeVerifyLists(context: LongArray, owner: LongArray): Boolean
+    private external fun nativeVerifyLists(owner: LongArray): Boolean
     private external fun nativePackedList(owner: LongArray, operation: Int, input: LongArray, inputBytes: Array<ByteArray?>, output: LongArray, outputBytes: Array<ByteArray?>): Int
 }

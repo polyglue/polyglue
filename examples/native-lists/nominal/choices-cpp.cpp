@@ -32,7 +32,7 @@ class CppChoices final : public Choices::Provider {
 };
 
 void check_cpp_choices(polyglue_token context, polyglue_token owner) {
-    const auto client = Choices::connect(context, owner);
+    const auto client = Choices::connect(owner);
     const std::vector<Access> bits{Access::Remote | Access::Write, Access{}};
     const auto defaults = client->echo(Selection{});
     const auto echo = client->echo(Selection{expected, bits});

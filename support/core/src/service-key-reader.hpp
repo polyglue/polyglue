@@ -1,0 +1,51 @@
+#ifndef POLYGLUE_SERVICE_KEY_READER_HPP
+#define POLYGLUE_SERVICE_KEY_READER_HPP
+
+#include <polyglue/registry.h>
+
+#include <cstddef>
+#include <new>
+#include <string>
+
+#include "service-key.hpp"
+
+namespace polyglue {
+
+// A service identity is a dotted name such as network.HttpClient, made of ASCII letters, digits and underscores.
+class ServiceKeyReader {
+   public:
+    static polyglue_status read(const polyglue_service_key& input, ServiceKey& key) noexcept {
+        const auto& identity = input.identity;
+
+        if (identity.data == nullptr || identity.size == 0 || identity.size > POLYGLUE_MAX_SERVICE_IDENTITY_BYTES || input.table_size < sizeof(polyglue_abi_header)) {
+            return POLYGLUE_INVALID_ARGUMENT;
+        }
+
+        for (std::uint64_t index = 0; index < identity.size; ++index) {
+            if (!accepted(identity.data[index], index == 0)) {
+                return POLYGLUE_INVALID_ARGUMENT;
+            }
+        }
+
+        try {
+            key.identity.assign(reinterpret_cast<const char*>(identity.data), static_cast<std::size_t>(identity.size));
+        } catch (const std::bad_alloc&) {
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+        key.contract = input.contract;
+        key.table_size = input.table_size;
+        return POLYGLUE_OK;
+    }
+
+   private:
+    static bool accepted(std::uint8_t byte, bool first) noexcept {
+        const auto letter = (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z');
+        const auto tail = byte == '_' || byte == '.' || (byte >= '0' && byte <= '9');
+        return letter || (!first && tail);
+    }
+};
+
+}  // namespace polyglue
+
+#endif

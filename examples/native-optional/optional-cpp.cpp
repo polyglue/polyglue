@@ -10,7 +10,7 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    const auto verified = polyglue_optional_fixture_verify(context, owner);
+    const auto verified = polyglue_optional_fixture_verify(owner);
     const auto released = polyglue_provider_release(owner);
     const auto closed = polyglue_context_close(context);
     const auto disposed = polyglue_context_release(context);

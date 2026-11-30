@@ -60,7 +60,7 @@ enum OptionalCheck {
         defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
         let status = await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
-                continuation.resume(returning: polyglue_optional_fixture_verify(context, token))
+                continuation.resume(returning: polyglue_optional_fixture_verify(token))
             }
         }
 

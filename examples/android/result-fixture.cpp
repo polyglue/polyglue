@@ -26,13 +26,12 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ResultChecks_nativeRelea
     return polyglue_jni::status_word(polyglue_provider_release(owner));
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ResultChecks_nativeVerify(JNIEnv* env, jobject, jlongArray control, jlongArray input) {
-    polyglue_token context{};
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ResultChecks_nativeVerify(JNIEnv* env, jobject, jlongArray input) {
     polyglue_token owner{};
 
-    if (!polyglue_jni::read_token(env, control, context) || !polyglue_jni::read_token(env, input, owner)) {
+    if (!polyglue_jni::read_token(env, input, owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return polyglue_jni::status_word(polyglue_result_fixture_verify(context, owner));
+    return polyglue_jni::status_word(polyglue_result_fixture_verify(owner));
 }

@@ -96,3 +96,13 @@ add_executable(provider-views provider-views.c)
 set_target_properties(provider-views PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_link_libraries(provider-views PRIVATE PolyGlue::runtime)
 add_test(NAME provider-views COMMAND provider-views)
+
+add_executable(service-registry service-registry.c)
+set_target_properties(service-registry PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_link_libraries(service-registry PRIVATE PolyGlue::runtime)
+add_test(NAME service-registry COMMAND service-registry)
+
+add_executable(registry-races registry-races.cpp)
+set_target_properties(registry-races PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(registry-races PRIVATE PolyGlue::runtime Threads::Threads)
+add_test(NAME registry-races COMMAND registry-races)

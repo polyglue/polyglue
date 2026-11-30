@@ -1177,7 +1177,7 @@ Generate static contracts, binding tokens and default-context selection (section
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 8
-- **Progress:** Studying the provider, attachment and context model in the core to place the registry stacks, tokens and admission next to provider ownership.
+- **Progress:** The core registry and the C++ API are implemented and pass locally: 20 native support tests, including the new `service-registry` and `registry-races` tests, under ASan, UBSan and TSan, all 29 native fixtures with the new `native-registry` example under ASan and UBSan, Python with exact 100% coverage and the Swift and Objective-C workflow steps. Async C++ proxies now take their context from the owner, so `connect` takes only the owner. Waiting for GitHub CI.
 
 #### Description
 

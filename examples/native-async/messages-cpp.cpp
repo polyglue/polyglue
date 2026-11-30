@@ -42,7 +42,7 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    auto client = Messages::connect(context, owner);
+    auto client = Messages::connect(owner);
     const std::string unicode("\xc3\xa9\0\xf0\x9f\x92\xa1", 7);
     const Message input{{unicode}, {0xff, 0, 0x80}};
     const auto result = client->echo(input).get();

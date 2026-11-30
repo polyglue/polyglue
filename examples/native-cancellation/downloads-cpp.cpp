@@ -67,7 +67,7 @@ int main() {
     CHECK(Downloader::bind(context, bound, &owner) == POLYGLUE_OK);
 
     {
-        const auto client = Downloader::connect(context, owner);
+        const auto client = Downloader::connect(owner);
         polyglue::CancellationSource source(context);
         const auto token = source.token();
         CHECK(client->probe(5, token) == 5 && client->download(7, token).get() == 7 && provider->entries == 2);

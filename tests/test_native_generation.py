@@ -106,7 +106,7 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     cpp_header = (cpp_output / "polyglue-native.hpp").read_text(encoding="utf-8")
     assert "::polyglue::Future<::demo::Value> load(::demo::Value input)" in cpp_header
     assert "virtual void load(::demo::Value input, ::polyglue::Completion<::demo::Value>)" in cpp_header
-    assert "connect(polyglue_token context, polyglue_token owner)" in cpp_header
+    assert "connect(polyglue_token owner)" in cpp_header
 
     for target in ("objc", "wasm"):
         with pytest.raises(SemanticError, match="Async operations"):
@@ -1598,7 +1598,7 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
 
     assert "polyglue_provider_retain(arg1, &retained1)" in header and "polyglue_provider_clear(&arguments->arg1);" in header
     assert "polyglue_demo_async_broker_hire_result_destroy" in header and "status = polyglue_provider_retain(result, &retained);" in header
-    assert "const ::polyglue::ContextReference scope(ticket);" in cpp and "::polyglue::ProviderScope providers(storedContext);" in cpp
+    assert "const ::polyglue::ContextReference scope(ticket);" in cpp and "::polyglue::ProviderScope providers(storedContext.token());" in cpp
 
     for source in ("interface Agent { name(): int32; } interface Broker { async hire(): optional<Agent>; }", "callback Done(): void; interface Broker { async run(done: Done): void; }"):
         with pytest.raises(SemanticError, match="Async operations pass interface references only as a direct parameter or result, without callbacks"):
@@ -1617,3 +1617,13 @@ def test_async_streams_move_sources_and_retain_reference_items(tmp_path):
     assert plan.uses_buffers and "polyglue_demo_async_ticker_quotes_result_destroy" in header and "*(polyglue_token *)(uintptr_t)delivery.data = moved;" in header
     assert "polyglue_data_retain(value, &*data)" in header and "polyglue_provider_retain(value, &*data)" in header
     assert "const ::polyglue::ContextReference scope(producer);" in cpp
+
+
+def test_registry_keys_use_the_logical_interface_identity(tmp_path):
+    source = '@cpp.name("Sensor") interface Device { name(): int32; } interface Loader { async load(): int32; }'
+    output = tmp_path / "out"
+    Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
+    cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
+
+    assert 'struct ServiceTraits<::demo::Sensor>' in cpp and 'identity[] = "demo.Device";' in cpp
+    assert "using Implementation = ::demo::Loader::Provider;" in cpp and 'identity[] = "demo.Loader";' in cpp

@@ -669,7 +669,7 @@ def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph:
     for operation in inherited:
         reserve(f"{interface.c_name}_{operation.function}", symbols, span)
 
-    return replace(interface, operations=operations, contract=contract, ancestors=ancestors)
+    return replace(interface, operations=operations, contract=contract, ancestors=ancestors, identity=".".join(identity))
 
 
 # Every interface reference crosses as polyglue_token, so a wrapper of one is named after the interface.

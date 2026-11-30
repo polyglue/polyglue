@@ -26,13 +26,13 @@ enum AudioCheck {
 
             let url = source.absoluteString
             let status = await onWorker {
-                url.withCString { polyglue_audio_play(control, token, $0) }
+                url.withCString { polyglue_audio_play(token, $0) }
             }
             try check(status)
-            try check(await onWorker { polyglue_audio_pause(control, token) })
+            try check(await onWorker { polyglue_audio_pause(token) })
 
             let invalid = await onWorker {
-                "".withCString { polyglue_audio_play(control, token, $0) }
+                "".withCString { polyglue_audio_play(token, $0) }
             }
             precondition(invalid == POLYGLUE_INVALID_ARGUMENT)
         }

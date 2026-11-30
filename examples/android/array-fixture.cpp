@@ -57,27 +57,25 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativeReleas
     return polyglue_jni::status_word(polyglue_provider_release(owner));
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_example_ArrayChecks_nativeVerify(JNIEnv* env, jobject, jlongArray context_words, jlongArray owner_words) {
-    polyglue_token context{};
+extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_example_ArrayChecks_nativeVerify(JNIEnv* env, jobject, jlongArray owner_words) {
     polyglue_token owner{};
 
-    if (!polyglue_jni::read_token(env, context_words, context) || !polyglue_jni::read_token(env, owner_words, owner)) {
+    if (!polyglue_jni::read_token(env, owner_words, owner)) {
         return JNI_FALSE;
     }
 
-    return polyglue_fixture_array_check_cpp(context, owner) ? JNI_TRUE : JNI_FALSE;
+    return polyglue_fixture_array_check_cpp(owner) ? JNI_TRUE : JNI_FALSE;
 }
 
-extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_example_ArrayChecks_nativeVerifyLists(JNIEnv* env, jobject, jlongArray context_words, jlongArray owner_words) {
-    polyglue_token context{};
+extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_example_ArrayChecks_nativeVerifyLists(JNIEnv* env, jobject, jlongArray owner_words) {
     polyglue_token owner{};
 
-    if (!polyglue_jni::read_token(env, context_words, context) || !polyglue_jni::read_token(env, owner_words, owner)) {
+    if (!polyglue_jni::read_token(env, owner_words, owner)) {
         return JNI_FALSE;
     }
 
     try {
-        const auto store = arrays::ListStore::connect(context, owner);
+        const auto store = arrays::ListStore::connect(owner);
         const auto echoed = store->echo(arrays::Series{});
         const auto good = store->inspect(std::vector<float>{1.5f, -2.0f, 1.5f});
         const auto bad = store->inspect(std::nullopt);

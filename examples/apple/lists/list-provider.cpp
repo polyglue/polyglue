@@ -34,9 +34,9 @@ extern "C" polyglue_status polyglue_fixture_bind_list_store(polyglue_token conte
     }
 }
 
-extern "C" int polyglue_fixture_check_list_store(polyglue_token context, polyglue_token owner) {
+extern "C" int polyglue_fixture_check_list_store(polyglue_token owner) {
     try {
-        const auto client = scalar_lists::Store::connect(context, owner);
+        const auto client = scalar_lists::Store::connect(owner);
         const auto sample = client->echo(scalar_lists::Sample{});
         const std::vector<std::uint64_t> exact{UINT64_MAX, UINT64_C(9007199254740993)};
         const std::vector<bool> switches{true, false, true};

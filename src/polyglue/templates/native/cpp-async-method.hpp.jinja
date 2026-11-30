@@ -6,9 +6,9 @@
             ::polyglue::ListValue listValues;
 {% endif %}
 {% if captures_providers %}
-            ::polyglue::ProviderScope providers(storedContext);
+            ::polyglue::ProviderScope providers(storedContext.token());
 {% endif %}
-            return {{ operation.function }}(storedContext, storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglue_arg" ~ loop.index) }}{% endfor %}, operation);
+            return {{ operation.function }}(storedContext.token(), storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglue_arg" ~ loop.index) }}{% endfor %}, operation);
         };
         const auto take = [](polyglue_token operation, {% if operation.result.c_name == "void" %}void*{% else %}::std::optional<{{ qualified(operation.result) }}>* output{% endif %}) noexcept {
 {% if operation.result.c_name == "void" %}

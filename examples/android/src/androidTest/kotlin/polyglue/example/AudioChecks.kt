@@ -20,7 +20,7 @@ import polyglue.generated.playback.AudioPlayerBinding
 import polyglue.support.PolyGlueContext
 
 internal object AudioChecks {
-    fun verify(instrumentation: Instrumentation, control: LongArray, context: PolyGlueContext) = runBlocking {
+    fun verify(instrumentation: Instrumentation, context: PolyGlueContext) = runBlocking {
         val handler = Handler(Looper.getMainLooper())
         val dispatcher = Executor { task ->
             if (!handler.post(task)) {
@@ -40,9 +40,9 @@ internal object AudioChecks {
                     val token = owner.retainNativeOwner()
                     try {
                         val source = tone.toURI().toString().encodeToByteArray()
-                        check(verifyPlayback(control, token, source) == 0)
+                        check(verifyPlayback(token, source) == 0)
                         job.cancelAndJoin()
-                        check(verifyPlayback(control, token, source) == 14)
+                        check(verifyPlayback(token, source) == 14)
                     } finally {
                         check(releaseNative(token) == 0)
                     }
@@ -79,6 +79,6 @@ internal object AudioChecks {
         return buffer.array()
     }
 
-    private external fun verifyPlayback(context: LongArray, owner: LongArray, path: ByteArray): Int
+    private external fun verifyPlayback(owner: LongArray, path: ByteArray): Int
     private external fun releaseNative(owner: LongArray): Int
 }

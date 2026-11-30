@@ -39,7 +39,7 @@ internal object ResultChecks {
                 val ticket = owner.retainNativeOwner()
 
                 try {
-                    check(withContext(Dispatchers.IO) { nativeVerify(control, ticket) } == 0)
+                    check(withContext(Dispatchers.IO) { nativeVerify(ticket) } == 0)
                 } finally {
                     check(nativeRelease(ticket) == 0)
                 }
@@ -56,5 +56,5 @@ internal object ResultChecks {
 
     private external fun nativeBind(context: LongArray, output: LongArray): Int
     private external fun nativeRelease(owner: LongArray): Int
-    private external fun nativeVerify(context: LongArray, owner: LongArray): Int
+    private external fun nativeVerify(owner: LongArray): Int
 }

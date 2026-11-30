@@ -13,3 +13,4 @@ class NativeInterface:
     callback: bool = False
     base: tuple[str, ...] | None = None
     ancestors: tuple[NativeInterface, ...] = ()
+    identity: str = ""

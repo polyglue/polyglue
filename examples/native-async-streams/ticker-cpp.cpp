@@ -119,7 +119,7 @@ int main() {
     CHECK(ticker::Ticker::bind(context, bound, &owner) == POLYGLUE_OK);
 
     {
-        const auto client = ticker::Ticker::connect(context, owner);
+        const auto client = ticker::Ticker::connect(owner);
         auto quotes = client->quotes(3).get().subscribe();
         quotes.request(3);
 

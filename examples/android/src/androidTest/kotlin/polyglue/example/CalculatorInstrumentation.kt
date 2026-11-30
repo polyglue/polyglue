@@ -62,7 +62,7 @@ public class CalculatorInstrumentation : Instrumentation() {
             val context = PolyGlueContext.borrowingNative(control)
             verifyNominalCalls(control, context)
             ValueChecks.verify(control, context)
-            AudioChecks.verify(this, control, context)
+            AudioChecks.verify(this, context)
             AsyncChecks.verify(control, context)
             ResultChecks.verify(control, context)
             OptionalChecks.verify(control, context)

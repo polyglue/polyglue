@@ -1,0 +1,3 @@
+module:
+  name: devices
+sources: [devices.idl]

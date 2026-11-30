@@ -15,13 +15,14 @@ polyglue_status Runtime::validate_async_binding(polyglue_token control, polyglue
 }
 
 polyglue_status Runtime::find_async_binding(polyglue_token control, polyglue_token owner, polyglue_contract_id contract, std::uint32_t table_size, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const {
-    const auto found_context = find_context(control, context);
+    const auto found_context = find_admission(control, context);
 
     if (found_context != POLYGLUE_OK) {
         return found_context;
     }
 
-    const auto found_provider = find_provider(owner, TicketKind::provider, provider);
+    const auto dynamic = check(owner, TicketKind::service) == POLYGLUE_OK;
+    const auto found_provider = dynamic ? find_callable(owner, provider) : find_provider(owner, TicketKind::provider, provider);
 
     if (found_provider != POLYGLUE_OK) {
         return found_provider;
@@ -179,6 +180,7 @@ polyglue_status Runtime::start(polyglue_token prepared, const polyglue_token* to
 
 polyglue_status Runtime::close(polyglue_token control) {
     std::shared_ptr<Context> context;
+    std::vector<std::shared_ptr<Provider>> displaced;
 
     {
         const std::lock_guard lock(stored_mutex);
@@ -195,7 +197,11 @@ polyglue_status Runtime::close(polyglue_token control) {
                 attachment->closing = true;
             }
         }
+
+        close_registries(control.context, displaced);
     }
+
+    displaced.clear();
 
     for (;;) {
         std::shared_ptr<AsyncOperation> state;

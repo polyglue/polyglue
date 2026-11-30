@@ -57,7 +57,7 @@ int main() {
     const ListStore::Names names{std::string("a\0b", 3), ""};
     const ListStore::Bytes blobs{{0xff, 0}, {}, {0xff, 0}};
     for (const auto owner : {cOwner, cppOwner}) {
-        const auto store = lists::Store::connect(context, owner);
+        const auto store = lists::Store::connect(owner);
         CHECK(!store->echo(lists::Envelope{}).payload);
         const auto defaults = store->echo(lists::Envelope{lists::Batch{"x"}});
         const ListStore::Names expectedDefaults{"first", "", "first"};
@@ -89,7 +89,7 @@ int main() {
     }
 
     {
-        const auto store = lists::Store::connect(context, cppOwner);
+        const auto store = lists::Store::connect(cppOwner);
         bool failed = false;
         try {
             (void)store->later("invalid", names).get();

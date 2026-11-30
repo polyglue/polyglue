@@ -59,7 +59,7 @@ enum ArrayCheck {
         defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
         let passed = await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
-                continuation.resume(returning: polyglue_fixture_array_check_cpp(context, token) == 1)
+                continuation.resume(returning: polyglue_fixture_array_check_cpp(token) == 1)
             }
         }
 

@@ -59,7 +59,7 @@ int main() {
     CHECK(agents::Broker::bind(context, bound, &owner) == POLYGLUE_OK);
 
     {
-        const auto client = agents::Broker::connect(context, owner);
+        const auto client = agents::Broker::connect(owner);
         const auto hired = client->hire("Ada").get();
         CHECK(hired.get() == broker->hired.get() && hired->name() == "Ada");
 

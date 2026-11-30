@@ -12,7 +12,7 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    const bool passed = polyglue_fixture_array_check(context, cppOwner) && polyglue_fixture_array_check_cpp(context, cOwner);
+    const bool passed = polyglue_fixture_array_check(context, cppOwner) && polyglue_fixture_array_check_cpp(cOwner);
     const bool released = polyglue_provider_release(cOwner) == POLYGLUE_OK && polyglue_provider_release(cppOwner) == POLYGLUE_OK;
     return passed && released && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -38,9 +38,9 @@ extern "C" polyglue_status polyglue_fixture_bind_value_list_store(polyglue_token
     }
 }
 
-extern "C" int polyglue_fixture_check_value_list_store(polyglue_token context, polyglue_token owner) {
+extern "C" int polyglue_fixture_check_value_list_store(polyglue_token owner) {
     try {
-        const auto store = lists::Store::connect(context, owner);
+        const auto store = lists::Store::connect(owner);
         const ValueListStore::Names names{"é", std::string("a\0b", 3), "", "é"};
         const ValueListStore::Blobs blobs{{0xff, 0}, {}, {0xff, 0}};
         const auto echoed = store->echo(lists::Envelope{lists::Batch{"x", names, blobs}});

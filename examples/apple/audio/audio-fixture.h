@@ -7,8 +7,8 @@
 extern "C" {
 #endif
 
-polyglue_status polyglue_audio_play(polyglue_token context, polyglue_token owner, const char* url);
-polyglue_status polyglue_audio_pause(polyglue_token context, polyglue_token owner);
+polyglue_status polyglue_audio_play(polyglue_token owner, const char* url);
+polyglue_status polyglue_audio_pause(polyglue_token owner);
 
 #ifdef __cplusplus
 }

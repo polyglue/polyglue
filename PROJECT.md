@@ -3380,6 +3380,8 @@ C and Objective-C pass the mode explicitly. Unknown modes are rejected by one im
 
 Concrete names and error types follow target conventions and are frozen by conformance tests.
 
+Status: the core implements section 14 behind the C ABI in `polyglue/registry.h`: default and scoped registries, the default selection behind the global registry, fixed and dynamic `get`, `contains`, the three policies with restoration, registration controls, attachment detach and context shutdown. C++ uses the move-only `ServiceRegistry`, `ServiceRegistration` and `DefaultContext` classes over generated `ServiceTraits`. The Swift, Kotlin, Objective-C, Dart and JS/TS adapters are planned.
+
 ### 14.3 Identity, contexts and lookup
 
 A registry key is the logical interface identity within one registry of one live context, independent of package, prefix, namespace or output path. Contract and ABI fingerprints are checked at registration, and a mismatch is a typed error, never a second service with the same name.
@@ -3478,7 +3480,7 @@ interface DeviceService {
 Methods are async so Dart providers can be invoked from native threads through their isolate.
 
 ```cpp
-auto& registry = ServiceRegistry::global();
+auto registry = ServiceRegistry::global();
 auto baseRegistration = registry.registerService<DeviceService>(std::make_shared<DefaultDeviceService>(), RegistrationPolicy::Reject);
 auto fixed = registry.get<DeviceService>();
 auto dynamic = registry.get<DeviceService>(LookupMode::Dynamic);

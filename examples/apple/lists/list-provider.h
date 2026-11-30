@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 polyglue_status polyglue_fixture_bind_list_store(polyglue_token context, polyglue_token* owner);
-int polyglue_fixture_check_list_store(polyglue_token context, polyglue_token owner);
+int polyglue_fixture_check_list_store(polyglue_token owner);
 
 #ifdef __cplusplus
 }
