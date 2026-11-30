@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (118 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (68 tasks, 30 days) |
+| TODO (118 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (68 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-458 · Generate registry adapters for Kotlin, Swift, Dart and JS](#kb-458)**<br>🟠 high · `feature` · 7/10 | — | — | — | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | — | **[KB-458 · Generate registry adapters for Swift and Kotlin](#kb-458)**<br>🟠 high · `feature` · 7/10 | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-509 · Pass interface references through async operations in C and C++](#kb-509)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-499 · Pass DataRef through async operations, optionals, lists and results in C and C++](#kb-499)**<br>🟠 high · `feature` · 5/10 |
@@ -59,20 +59,19 @@
 | **[KB-508 · Lower CancellationToken on the managed targets and add cancellable-start companions](#kb-508)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
 | **[KB-510 · Generate sets, maps and uuid keys on the managed targets](#kb-510)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
 | **[KB-512 · Pass references to interfaces with async operations in C and C++](#kb-512)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-515 · Give every C++ function an owning class and namespace](#kb-515)**<br>🟠 high · `refactor` · 5/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-366 · Generate static operations in C and C++](#kb-366)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-405 · Implement `targets.dart.integer_profile`](#kb-405)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
+| **[KB-515 · Give every C++ function an owning class and namespace](#kb-515)**<br>🟠 high · `refactor` · 5/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-366 · Generate static operations in C and C++](#kb-366)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-405 · Implement `targets.dart.integer_profile`](#kb-405)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-408 · Publish a machine-readable configuration schema with setting origins](#kb-408)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-411 · Configure the Swift argument label policy](#kb-411)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-412 · Implement the `targets.objc.swift_names` flags](#kb-412)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
@@ -110,6 +109,7 @@
 | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 | — | — | — | — | — |
 | **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-506 · Apply `@<target>.name` and the other target annotations on the managed targets](#kb-506)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-516 · Generate registry adapters for Objective-C, Dart and JS/TS](#kb-516)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-392 · Generate private declarations as module-local](#kb-392)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-416 · Emit the Kotlin/JNI Gradle integration snippet](#kb-416)**<br>🟢 low · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-421 · Run an opt-in external formatter on staged output](#kb-421)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | — |
@@ -3247,8 +3247,8 @@ Factories construct providers through typed static bindings (sections 4 and 14).
 
 ### KB-458
 
-- **Title:** Generate registry adapters for Kotlin, Swift, Dart and JS
-- **Status:** doing
+- **Title:** Generate registry adapters for Swift and Kotlin
+- **Status:** testing
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
@@ -3256,11 +3256,11 @@ Factories construct providers through typed static bindings (sections 4 and 14).
 
 #### Description
 
-Expose one typed registry with native type tokens on each managed target (section 14). Swift and Kotlin come first with two runnable examples that the documentation uses: a service implemented and registered in C++ and used from Swift and Kotlin, and a media player implemented and registered in Swift and Kotlin and used from C++ and from the same platform language. Depends on [KB-367](#kb-367).
+Expose one typed registry with native type tokens in Swift and Kotlin (section 14), with two runnable examples that the documentation uses: a service implemented and registered in C++ and used from Swift and Kotlin, and a media player implemented and registered in Swift and Kotlin and used from C++ and from the same platform language. Depends on [KB-367](#kb-367). Objective-C, Dart and JS/TS belong to [KB-516](#kb-516).
 
 #### Acceptance criteria
 
-- [ ] Each target registers and resolves a provider with a real toolchain.
+- [ ] Swift and Kotlin register and resolve providers with real toolchains.
 - [ ] Hidden removal and replacement behave as section 14 defines.
 - [ ] The C++ service and the platform player examples run in CI on macOS, the iOS simulator and the Android emulator.
 
@@ -4482,10 +4482,11 @@ The prefix rename is in `ef3be78` and the underscore cleanup in `3646b19`. Local
 ### KB-514
 
 - **Title:** Rewrite the user documentation in simple English
-- **Status:** todo
+- **Status:** doing
 - **Type:** docs
 - **Priority:** high
 - **Complexity:** 6
+- **Progress:** Built a feature by target availability matrix by generating every IDL construct for every target, to write the new pages from facts. Writing the new structure: getting started, the IDL guide, the registry guide, configuration and one page per language.
 
 #### Description
 
@@ -4522,6 +4523,27 @@ The owner wants no loose functions: every C++ function belongs to a class inside
 
 - None
 
+### KB-516
+
+- **Title:** Generate registry adapters for Objective-C, Dart and JS/TS
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+
+#### Description
+
+Expose the section 14 registry in Objective-C with typed descriptor accessors, in Dart with reified types and in JS/TS with the interface's runtime export as the token. Dart providers registered from an isolate follow the async and isolate rules of section 13. Depends on [KB-458](#kb-458).
+
+#### Acceptance criteria
+
+- [ ] Each target registers, gets with fixed and dynamic lookup and checks a service with a real toolchain.
+- [ ] A Dart or JS provider registered in the registry can be called from C++.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -4544,7 +4566,7 @@ The owner wants no loose functions: every C++ function belongs to a class inside
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-516. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-517. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
