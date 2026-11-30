@@ -3252,7 +3252,7 @@ Factories construct providers through typed static bindings (sections 4 and 14).
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** Swift is done and passes locally: the `ServiceRegistry` support classes and a typed `register`, `get` and `contains` per interface. The `examples/registry` sample registers a C++ `Translator` used from Swift and a Swift `MediaPlayer` used from C++ and Swift. Kotlin is next.
+- **Progress:** Swift and Kotlin are done. `examples/registry` registers a C++ `Translator` used from Swift and Kotlin and a platform `MediaPlayer` used from C++ and from the same platform language. It passed locally on macOS and on an Android API 36 arm64 emulator with CheckJNI, with every earlier Android check. Dart and JS/TS remain, and the iOS simulator run waits for CI.
 
 #### Description
 

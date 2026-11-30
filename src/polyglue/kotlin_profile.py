@@ -9,8 +9,8 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))} | {"float": "kotlin.Float", "double": "kotlin.Double"}
-RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueConnectResult", "PolyGlueContext", "PolyGlueProvider", "PolyGlueResult", "PolyGlueRuntimeError"}
-OBJECT_MEMBERS = {"clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
+RESERVED_TYPES = {"LookupMode", "PolyGlueCallback", "PolyGlueConnectResult", "PolyGlueContext", "PolyGlueContextReference", "PolyGlueProvider", "PolyGlueResult", "PolyGlueRuntimeError", "RegistrationPolicy", "ServiceRegistration", "ServiceRegistry"}
+OBJECT_MEMBERS = {"clone", "close", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
 MAX_JVM_PARAMETER_SLOTS = 240
 
 
@@ -32,6 +32,7 @@ class KotlinProfile:
         for interface in plan.interfaces:
             self.reserve(interface.cpp_name, names, span)
             self.reserve(f"{interface.cpp_name}Binding", names, span)
+            self.reserve_facade(f"{interface.cpp_name}Registry", names, span)
 
             for operation in interface.operations:
                 if operation.cpp_name in OBJECT_MEMBERS:
@@ -47,6 +48,7 @@ class KotlinProfile:
         record_template = environment.get_template("kotlin/record.kt.jinja")
         interface_template = environment.get_template("kotlin/interface.kt.jinja")
         binding_template = environment.get_template("kotlin/binding.kt.jinja")
+        registry_template = environment.get_template("kotlin/registry.kt.jinja")
         jni_template = environment.get_template("kotlin/bindings.cpp.jinja")
         files = {"polyglue-kotlin.cpp": jni_template.render(plan=plan, profile=self).encode("utf-8")}
         members = plan.enum_member_names
@@ -73,6 +75,7 @@ class KotlinProfile:
         for interface in plan.interfaces:
             files[f"{directory}/{interface.cpp_name}.kt"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
             files[f"{directory}/{interface.cpp_name}Binding.kt"] = binding_template.render(interface=interface, profile=self).encode("utf-8")
+            files[f"{directory}/{interface.cpp_name}Registry.kt"] = registry_template.render(interface=interface, profile=self).encode("utf-8")
 
         return files
 
@@ -86,6 +89,14 @@ class KotlinProfile:
     @staticmethod
     def reserve(name: str, names: set[str], span: SourceSpan) -> None:
         if name in names:
+            raise SemanticError("KOTLIN_NAME_COLLISION", f"Kotlin type name is already used: {name}", span)
+
+        names.add(name)
+
+    # A file facade is a JVM class of the generated package, not a Kotlin type, so it may share a support type's simple name.
+    @staticmethod
+    def reserve_facade(name: str, names: set[str], span: SourceSpan) -> None:
+        if name in names and name not in RESERVED_TYPES:
             raise SemanticError("KOTLIN_NAME_COLLISION", f"Kotlin type name is already used: {name}", span)
 
         names.add(name)

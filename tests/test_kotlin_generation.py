@@ -21,7 +21,7 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
 
     assert (result / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     kotlin = result / "kotlin/polyglue/generated/demo_tools"
-    assert set(paths) == {"polyglue-native.h", "polyglue-abi.json", "polyglue-kotlin.cpp", *(f"kotlin/polyglue/generated/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding"))}
+    assert set(paths) == {"polyglue-native.h", "polyglue-abi.json", "polyglue-kotlin.cpp", *(f"kotlin/polyglue/generated/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry"))}
     assert "val `id`: kotlin.ULong" in (kotlin / "Part.kt").read_text(encoding="utf-8")
     assert "val `object`: kotlin.Short" in (kotlin / "Box.kt").read_text(encoding="utf-8")
     assert "fun `roundTrip`(`item`: Box, `count`: kotlin.UInt): Box" in (kotlin / "Store.kt").read_text(encoding="utf-8")
@@ -43,6 +43,8 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
         ("record PolyGlueProvider { value: int64; }", "KOTLIN_NAME_COLLISION"),
         ("record StoreBinding { value: int64; } interface Store { reset(): void; }", "KOTLIN_NAME_COLLISION"),
         ("interface Store { getClass(): int32; }", "KOTLIN_NAME_COLLISION"),
+        ("interface Store { close(): void; }", "KOTLIN_NAME_COLLISION"),
+        ("record StoreRegistry { value: int64; } interface Store { reset(): void; }", "KOTLIN_NAME_COLLISION"),
         ("record Large { " + " ".join(f"f{index}: int64;" for index in range(121)) + " }", "KOTLIN_PARAMETER_LIMIT"),
         ("record Atom { " + " ".join(f"f{index}: int32;" for index in range(86)) + " } interface Store { consume(a: Atom, b: Atom, c: Atom): void; }", "KOTLIN_BRIDGE_LIMIT"),
     ],

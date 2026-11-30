@@ -56,7 +56,7 @@ internal object AudioChecks {
         }
     }
 
-    private fun wave(): ByteArray {
+    fun wave(): ByteArray {
         val sampleRate = 8000
         val samples = sampleRate / 2
         val dataSize = samples * 2

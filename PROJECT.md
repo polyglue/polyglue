@@ -3380,7 +3380,7 @@ C and Objective-C pass the mode explicitly. Unknown modes are rejected by one im
 
 Concrete names and error types follow target conventions and are frozen by conformance tests.
 
-Status: the core implements section 14 behind the C ABI in `polyglue/registry.h`: default and scoped registries, the default selection behind the global registry, fixed and dynamic `get`, `contains`, the three policies with restoration, registration controls, attachment detach and context shutdown. C++ uses the move-only `ServiceRegistry`, `ServiceRegistration` and `DefaultContext` classes over generated `ServiceTraits`. The Swift, Kotlin, Objective-C, Dart and JS/TS adapters are planned.
+Status: the core implements section 14 behind the C ABI in `polyglue/registry.h`: default and scoped registries, the default selection behind the global registry, fixed and dynamic `get`, `contains`, the three policies with restoration, registration controls, attachment detach and context shutdown. C++ uses the move-only `ServiceRegistry`, `ServiceRegistration` and `DefaultContext` classes over generated `ServiceTraits`. Swift and Kotlin generate a typed `register`, `get` and `contains` per interface on their `ServiceRegistry`, selected by the interface metatype or `KClass`. A Swift reference is released with its last use. Kotlin interfaces extend `AutoCloseable` with an empty default `close()`, and closing a reference obtained from a registry releases it. The Objective-C, Dart and JS/TS adapters are planned.
 
 ### 14.3 Identity, contexts and lookup
 

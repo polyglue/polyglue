@@ -24,6 +24,9 @@ val optionalCppBundle = file(providers.gradleProperty("polyglueOptionalCppBundle
 val arrayKotlinBundle = file(providers.gradleProperty("polyglueArrayKotlinBundle").get())
 val arrayCppBundle = file(providers.gradleProperty("polyglueArrayCppBundle").get())
 
+val registryKotlinBundle = file(providers.gradleProperty("polyglueRegistryKotlinBundle").get())
+val registryCppBundle = file(providers.gradleProperty("polyglueRegistryCppBundle").get())
+
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 }
@@ -47,7 +50,7 @@ android {
         }
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DPOLYGLUE_KOTLIN_BUNDLE=${kotlinBundle.absolutePath}", "-DPOLYGLUE_CPP_BUNDLE=${cppBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_KOTLIN_BUNDLE=${nominalKotlinBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_CPP_BUNDLE=${nominalCppBundle.absolutePath}", "-DPOLYGLUE_VALUES_KOTLIN_BUNDLE=${valuesKotlinBundle.absolutePath}", "-DPOLYGLUE_VALUES_CPP_BUNDLE=${valuesCppBundle.absolutePath}", "-DPOLYGLUE_AUDIO_KOTLIN_BUNDLE=${audioKotlinBundle.absolutePath}", "-DPOLYGLUE_AUDIO_CPP_BUNDLE=${audioCppBundle.absolutePath}", "-DPOLYGLUE_ASYNC_KOTLIN_BUNDLE=${asyncKotlinBundle.absolutePath}", "-DPOLYGLUE_ASYNC_CPP_BUNDLE=${asyncCppBundle.absolutePath}", "-DPOLYGLUE_RESULT_KOTLIN_BUNDLE=${resultKotlinBundle.absolutePath}", "-DPOLYGLUE_RESULT_CPP_BUNDLE=${resultCppBundle.absolutePath}", "-DPOLYGLUE_OPTIONAL_KOTLIN_BUNDLE=${optionalKotlinBundle.absolutePath}", "-DPOLYGLUE_OPTIONAL_CPP_BUNDLE=${optionalCppBundle.absolutePath}", "-DPOLYGLUE_ARRAY_KOTLIN_BUNDLE=${arrayKotlinBundle.absolutePath}", "-DPOLYGLUE_ARRAY_CPP_BUNDLE=${arrayCppBundle.absolutePath}")
+                arguments += listOf("-DPOLYGLUE_KOTLIN_BUNDLE=${kotlinBundle.absolutePath}", "-DPOLYGLUE_CPP_BUNDLE=${cppBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_KOTLIN_BUNDLE=${nominalKotlinBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_CPP_BUNDLE=${nominalCppBundle.absolutePath}", "-DPOLYGLUE_VALUES_KOTLIN_BUNDLE=${valuesKotlinBundle.absolutePath}", "-DPOLYGLUE_VALUES_CPP_BUNDLE=${valuesCppBundle.absolutePath}", "-DPOLYGLUE_AUDIO_KOTLIN_BUNDLE=${audioKotlinBundle.absolutePath}", "-DPOLYGLUE_AUDIO_CPP_BUNDLE=${audioCppBundle.absolutePath}", "-DPOLYGLUE_ASYNC_KOTLIN_BUNDLE=${asyncKotlinBundle.absolutePath}", "-DPOLYGLUE_ASYNC_CPP_BUNDLE=${asyncCppBundle.absolutePath}", "-DPOLYGLUE_RESULT_KOTLIN_BUNDLE=${resultKotlinBundle.absolutePath}", "-DPOLYGLUE_RESULT_CPP_BUNDLE=${resultCppBundle.absolutePath}", "-DPOLYGLUE_OPTIONAL_KOTLIN_BUNDLE=${optionalKotlinBundle.absolutePath}", "-DPOLYGLUE_OPTIONAL_CPP_BUNDLE=${optionalCppBundle.absolutePath}", "-DPOLYGLUE_ARRAY_KOTLIN_BUNDLE=${arrayKotlinBundle.absolutePath}", "-DPOLYGLUE_ARRAY_CPP_BUNDLE=${arrayCppBundle.absolutePath}", "-DPOLYGLUE_REGISTRY_KOTLIN_BUNDLE=${registryKotlinBundle.absolutePath}", "-DPOLYGLUE_REGISTRY_CPP_BUNDLE=${registryCppBundle.absolutePath}")
             }
         }
     }
@@ -60,10 +63,10 @@ android {
     }
 
     sourceSets.named("main") {
-        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("support/kotlin-async").absolutePath, asyncKotlinBundle.resolve("kotlin").absolutePath, resultKotlinBundle.resolve("kotlin").absolutePath, optionalKotlinBundle.resolve("kotlin").absolutePath, arrayKotlinBundle.resolve("kotlin").absolutePath))
+        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("support/kotlin-async").absolutePath, asyncKotlinBundle.resolve("kotlin").absolutePath, resultKotlinBundle.resolve("kotlin").absolutePath, optionalKotlinBundle.resolve("kotlin").absolutePath, arrayKotlinBundle.resolve("kotlin").absolutePath, registryKotlinBundle.resolve("kotlin").absolutePath))
     }
 
     sourceSets.named("androidTest") {
-        kotlin.directories.add("../audio/android")
+        kotlin.directories.addAll(listOf("../audio/android", "../registry/android"))
     }
 }

@@ -1,0 +1,23 @@
+@file:JvmName("{{ interface.cpp_name }}Registry")
+
+package {{ profile.package_declaration }}
+
+{% if interface.has_async %}
+import kotlinx.coroutines.CoroutineScope
+{% endif %}
+import kotlin.reflect.KClass
+import polyglue.support.LookupMode
+import polyglue.support.RegistrationPolicy
+import polyglue.support.ServiceRegistration
+import polyglue.support.ServiceRegistry
+
+/** Registers an implementation of {{ interface.cpp_name }}. Keep the returned registration open while the service must stay discoverable. */
+@Suppress("UNUSED_PARAMETER")
+public fun ServiceRegistry.register(type: KClass<{{ interface.cpp_name }}>, implementation: {{ interface.cpp_name }}, {% if interface.has_async %}scope: CoroutineScope, {% endif %}policy: RegistrationPolicy = RegistrationPolicy.REJECT): ServiceRegistration = {{ interface.cpp_name }}Binding.register(this, implementation, {% if interface.has_async %}scope, {% endif %}policy)
+
+/** Gets {{ interface.cpp_name }}. A fixed lookup keeps the provider registered now, and a dynamic lookup follows the active registration on every call. Close the result when it is no longer needed. */
+@Suppress("UNUSED_PARAMETER")
+public fun ServiceRegistry.get(type: KClass<{{ interface.cpp_name }}>, mode: LookupMode = LookupMode.FIXED): {{ interface.cpp_name }} = {{ interface.cpp_name }}Binding.get(this, mode)
+
+@Suppress("UNUSED_PARAMETER")
+public fun ServiceRegistry.contains(type: KClass<{{ interface.cpp_name }}>): Boolean = {{ interface.cpp_name }}Binding.contains(this)
