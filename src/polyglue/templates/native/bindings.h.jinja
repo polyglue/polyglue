@@ -106,6 +106,10 @@ static inline {{ list.c_name }} polyglue_private_list_{{ list.c_name }}(pg_list_
 {% set optional = layout %}
 {% include "native/optional.h.jinja" %}
 
+{% elif layout.type.variant %}
+{% set variant = layout %}
+{% include "native/variant.h.jinja" %}
+
 {% else %}
 {% set record = layout %}
 typedef struct {{ record.type.c_name }} {

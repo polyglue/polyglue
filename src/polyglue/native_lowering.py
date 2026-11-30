@@ -31,10 +31,12 @@ from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
 from polyglue.syntax_metadata import SyntaxMetadata
 from polyglue.type_expression import TypeExpression
+from polyglue.variant_body import VariantBody
 
 _ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _REFERENCE_TARGETS = {"c", "cpp"}
+_VOID = NativeType(("void",), "void", "void")
 _LIFETIMES = {'"scoped"': "scoped", '"retained"': "retained", '"one-shot"': "one-shot"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
@@ -140,8 +142,8 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
                 if element.name in (_VALUE_TYPES.keys() | _SCALAR_SEQUENCES) or (not element.builtin and scope.symbols[scope.resolve(element.name, element.span)].kind in _NOMINAL_KINDS):
                     continue
 
-        if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody, EnumBody, CallableSignature)):
-            raise _unsupported("Expected a public record, interface, callback, enum or flags declaration", declaration.span)
+        if not declaration.public or not isinstance(declaration.body, (RecordBody, VariantBody, InterfaceBody, EnumBody, CallableSignature)):
+            raise _unsupported("Expected a public record, variant, interface, callback, enum or flags declaration", declaration.span)
 
         c_name, _ = lower_names(declaration.name, declaration.span, type_name=True)
         cpp_name = _public_name(policy, _declaration_category(declaration), declaration.name, declaration.span)
@@ -150,6 +152,12 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
 
         if isinstance(declaration.body, RecordBody):
             types[identity] = NativeType(identity, f"{prefix}_value_{c_name}", cpp_name)
+
+        if isinstance(declaration.body, VariantBody):
+            if target not in _REFERENCE_TARGETS:
+                raise _unsupported("Variants currently require the C or C++ target", declaration.span)
+
+            types[identity] = NativeType(identity, f"{prefix}_variant_{c_name}", cpp_name, variant=True)
 
         if isinstance(declaration.body, CallableSignature):
             if declaration.body.asynchronous:
@@ -172,6 +180,11 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
 
     for identity, (declaration, scope) in sorted(entries.items()):
         body = declaration.body
+
+        # A variant lowers like a record whose fields are its cases, with void for a case without payload.
+        if isinstance(body, VariantBody):
+            records[identity] = NativeRecord(types[identity], _variant_cases(body, scope, types, prefix, policy))
+            continue
 
         if not isinstance(body, RecordBody):
             continue
@@ -440,6 +453,26 @@ def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope:
         lowered.append(NativeField(name, c_name, cpp_name, native_type))
 
     return tuple(lowered)
+
+
+def _variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, policy: NamingPolicy) -> tuple[NativeField, ...]:
+    cases = []
+    c_names: set[str] = set()
+    cpp_names: set[str] = set()
+
+    for case in body.cases:
+        _check_metadata(case.metadata)
+        c_name, cpp_name = lower_names(case.name, case.metadata.span, type_name=True)
+        _reserve(c_name, c_names, case.metadata.span)
+        _reserve(cpp_name, cpp_names, case.metadata.span)
+        payload = _VOID if case.payload is None else _lower_type(case.payload, scope, types, prefix)
+
+        if payload.captures_providers or payload.captures_buffers or payload.stream:
+            raise _unsupported("Variant payloads with interface references, callbacks or buffers are not implemented", case.metadata.span)
+
+        cases.append(NativeField(case.name, c_name, cpp_name, payload))
+
+    return tuple(cases)
 
 
 def _callback_lifetime(metadata: SyntaxMetadata) -> str:

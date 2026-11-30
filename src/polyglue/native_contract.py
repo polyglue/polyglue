@@ -26,7 +26,7 @@ def record_node(record: NativeRecord) -> ContractNode:
     semantic = tuple((field.logical_name, _semantic_type(field.type), _value(field.default)) for field in fields)
     abi = tuple(_abi_type(field.type) for field in fields)
     public = (record.type.c_name, record.type.cpp_name, tuple((field.c_name, field.cpp_name, _public_type(field.type)) for field in fields))
-    return ContractNode(record.type.identity, "record", semantic, abi, public, _references(field.type for field in fields))
+    return ContractNode(record.type.identity, "variant" if record.type.variant else "record", semantic, abi, public, _references(field.type for field in fields))
 
 
 def enum_node(definition: NativeEnum) -> ContractNode:

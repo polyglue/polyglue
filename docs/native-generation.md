@@ -68,6 +68,10 @@ A synchronous `callback` declaration such as `callback Progress(done: int64, tot
 
 A callback runs inline in the calling context. A callback bound in an attachment checks that attachment's owner executor, so an invocation from another domain fails with `PG_WRONG_EXECUTOR` before entry and never queues or blocks, whatever the affinity of the provider that invokes it. See `examples/native-callbacks`. Async callbacks, callbacks in records, results, optionals and lists, callback signatures that carry interface references or callbacks, and callbacks on other targets are not generated yet.
 
+## Variants
+
+A `variant` crosses as its zero-based case tag plus the active payload. C generates a struct with `tag` and a `payload` union, a `PG_<MODULE>_VARIANT_<NAME>_<CASE>` constant per case, and an owned form with `initialized` when a payload owns text, bytes or lists. The generated call checks the tag and only the active payload, so an unknown tag fails with `PG_INVALID_ARGUMENT` on input and `PG_INVALID_DESCRIPTOR` on output. C++ generates a struct whose `value` is a `std::variant` of named case wrappers, such as `Response::Success{user}` or `Response::NotFound{}`. Repeated payload types and several payload-free cases stay distinct, and a payload-free case is never confused with an absent optional. Variants can be fields, parameters, results, optional payloads and list elements. Variant payloads with interface references, callbacks or buffers and variants on the managed targets are not generated yet. See `examples/native-variants`.
+
 ## Lists of records
 
 `list<Record>` can be a parameter, a result or a record field. C passes a view of an element pointer and a count, and a result owns an array of owned elements that `_clear` releases. The generated call snapshots every element and its text and bytes before the provider runs. A result copy that fails on one element releases the elements already copied and returns the failure. C++ uses `std::vector<Record>`. Recursive lists, such as a record that lists itself, and lists of records on the managed targets are not generated yet. See `examples/native-record-lists`.

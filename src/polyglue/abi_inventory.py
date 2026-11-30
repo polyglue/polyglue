@@ -47,7 +47,7 @@ class AbiInventory:
 
         for layout in plan.value_layouts:
             if isinstance(layout, NativeRecord):
-                types.extend(self._record(layout))
+                types.extend(self._variant(layout) if layout.type.variant else self._record(layout))
             elif layout.record_element is not None:
                 types.extend(self._record_list(layout))
             else:
@@ -91,6 +91,34 @@ class AbiInventory:
 
         entry["layouts"] = layouts
         return entry
+
+    def _variant(self, variant: NativeRecord) -> list[AbiType]:
+        payloads = [field for field in variant.fields if field.type.c_name != "void"]
+        tags = tuple(range(len(variant.fields)))
+        types = []
+
+        for name, owned in ((variant.type.c_name, False), (variant.type.owned_name, True)):
+            if not name:
+                continue
+
+            members = []
+
+            for field in payloads:
+                payload = (field.type.owned_name if owned else "") or field.type.c_name
+                members.append((field.c_name, payload, payload))
+
+            header: list[tuple[str, str, str]] = [("initialized", "uint32_t", "uint32_t")] if owned else []
+            header.append(("tag", "uint32_t", "uint32_t"))
+
+            if members:
+                for profile in PROFILES:
+                    self._sizes[profile.name][f"{name}.payload"] = self._union(profile.name, tuple(members))
+
+                header.append(("payload", "union", f"{name}.payload"))
+
+            types.append(self._record_type(name, "variant", "owned" if owned else "borrowed" if variant.type.owned_name else "value", tags, tuple(header)))
+
+        return types
 
     def _record(self, record: NativeRecord) -> list[AbiType]:
         ownership = "borrowed" if record.type.owned_name else "value"

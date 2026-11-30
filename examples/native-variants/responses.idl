@@ -1,0 +1,36 @@
+record User {
+    id: uint64;
+    name: string;
+}
+
+variant Response {
+    Success: User;
+    Failure: string;
+    Retry: int32;
+    Timeout: int32;
+    NotFound;
+    Empty;
+}
+
+variant Flag {
+    On;
+    Off;
+    Level: uint8;
+}
+
+record Envelope {
+    response: Response;
+    flag: Flag;
+    previous: optional<Response>;
+    history: list<Envelope2>;
+}
+
+record Envelope2 {
+    flag: Flag;
+}
+
+interface Service {
+    find(id: uint64): Response;
+    echo(envelope: Envelope): Envelope;
+    toggle(flag: Flag): Flag;
+}

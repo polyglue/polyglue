@@ -61,7 +61,7 @@ class NativePlan:
         checked.update(value.c_name for value in self.optionals)
 
         for record in self.records:
-            if any(field.type.value_kind or field.type.interface or field.type.buffer or field.type.boolean or field.type.c_name in checked for field in record.fields):
+            if record.type.variant or any(field.type.value_kind or field.type.interface or field.type.buffer or field.type.boolean or field.type.c_name in checked for field in record.fields):
                 checked.add(record.type.c_name)
 
         return frozenset(checked)

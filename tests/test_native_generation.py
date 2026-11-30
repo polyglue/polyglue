@@ -513,11 +513,11 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
         Compiler.from_file(project(tmp_path / "record", record_source)).validate("swift")
 
     constant_source = "private const Pairs: list<list<int32>> = [[1]]; interface Service { run(): void; }"
-    with pytest.raises(SemanticError, match="Expected a public record, interface, callback, enum or flags declaration"):
+    with pytest.raises(SemanticError, match="Expected a public record, variant, interface, callback, enum or flags declaration"):
         Compiler.from_file(project(tmp_path / "nested", constant_source)).validate("c")
 
     set_source = "private const Numbers: set<int32> = [1]; interface Service { run(): void; }"
-    with pytest.raises(SemanticError, match="Expected a public record, interface, callback, enum or flags declaration"):
+    with pytest.raises(SemanticError, match="Expected a public record, variant, interface, callback, enum or flags declaration"):
         Compiler.from_file(project(tmp_path / "set", set_source)).validate("c")
 
 
@@ -1222,3 +1222,30 @@ def test_record_lists_order_layouts_and_reject_recursion_and_managed_targets(tmp
     for name, declarations in (("field", "record Point { x: int32; } record Shape { points: list<Point>; }"), ("result", "enum Failure { Missing = 1 } record Point { x: int32; } interface Canvas { load(): Result<list<Point>, Failure>; }")):
         with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
             Compiler.from_file(project(tmp_path / name, declarations)).validate("kotlin")
+
+
+def test_variants_lower_tagged_cases_with_owned_and_plain_layouts(tmp_path):
+    source = "variant Reply { Text: string; Count: int32; Other: int32; Nothing; } variant Toggle { On; Off; } interface Service { reply(toggle: Toggle): Reply; }"
+    plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
+    reply = next(record for record in plan.records if record.type.c_name == "pg_demo_variant_reply")
+    inventory = {item.name: item for item in AbiInventory(plan).types}
+
+    assert [(case.logical_name, case.type.c_name) for case in reply.fields] == [("Text", "pg_bytes_view"), ("Count", "int32_t"), ("Other", "int32_t"), ("Nothing", "void")]
+    assert reply.type.owned_name == "polyglue_owned_pg_demo_variant_reply" and {"pg_demo_variant_reply", "pg_demo_variant_toggle"} <= plan.checked_types()
+    assert inventory["polyglue_owned_pg_demo_variant_reply"].tags == (0, 1, 2, 3) and [field.name for field in inventory["polyglue_owned_pg_demo_variant_reply"].layouts[0].fields] == ["initialized", "tag", "payload"]
+    assert [field.name for field in inventory["pg_demo_variant_toggle"].layouts[0].fields] == ["tag"] and inventory["pg_demo_variant_toggle"].ownership == "value"
+    assert next(node for node in plan.fingerprints if node.identity == ("demo", "Reply")).semantic != next(node for node in plan.fingerprints if node.identity == ("demo", "Toggle")).semantic
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "message"),
+    [
+        ("variant Reply { Text: string; }", "swift", "Variants currently require the C or C\\+\\+ target"),
+        ("interface Service { id(): int32; } variant Reply { Service: Service; }", "cpp", "Variant payloads with interface references, callbacks or buffers are not implemented"),
+        ("variant Reply { Data: DataRef; }", "cpp", "Variant payloads with interface references, callbacks or buffers are not implemented"),
+        ("variant Reply { One; One; }", "cpp", "NATIVE_NAME_COLLISION|Duplicate"),
+    ],
+)
+def test_variants_reject_unsupported_targets_and_payloads(tmp_path, source, target, message):
+    with pytest.raises(SemanticError, match=message):
+        Compiler.from_file(project(tmp_path, source)).validate(target)

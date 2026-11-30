@@ -1,0 +1,3 @@
+module:
+  name: replies
+sources: [responses.idl]

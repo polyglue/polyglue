@@ -1,0 +1,120 @@
+{% set payloads = variant.fields | rejectattr("type.c_name", "eq", "void") | list %}
+{% set owned = variant.type.owned_name %}
+{% for case in variant.fields %}
+#define {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }} {{ loop.index0 }}u
+{% endfor %}
+
+typedef struct {{ variant.type.c_name }} {
+    uint32_t tag;
+{% if payloads %}
+    union {
+{% for case in payloads %}
+        {{ case.type.c_name }} {{ case.c_name }};
+{% endfor %}
+    } payload;
+{% endif %}
+} {{ variant.type.c_name }};
+{% if owned %}
+
+typedef struct {{ owned }} {
+    uint32_t initialized;
+    uint32_t tag;
+{% if payloads %}
+    union {
+{% for case in payloads %}
+        {{ case.type.owned_name or case.type.c_name }} {{ case.c_name }};
+{% endfor %}
+    } payload;
+{% endif %}
+} {{ owned }};
+
+static inline int polyglue_private_empty_{{ owned }}(const {{ owned }} *value) {
+    return value->initialized == 0;
+}
+
+static inline void {{ owned }}_clear({{ owned }} *value) {
+    if (value->initialized == 1) {
+        switch (value->tag) {
+{% for case in payloads if case.type.owned_name %}
+        case {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}:
+            {{ release(case.type) }}(&value->payload.{{ case.c_name }});
+            break;
+{% endfor %}
+        default:
+            break;
+        }
+    }
+
+    const {{ owned }} empty = {{ plan.guard }}_ZERO;
+    *value = empty;
+}
+
+static inline pg_status polyglue_private_check_{{ variant.type.c_name }}({{ variant.type.c_name }} value, uint64_t *total) {
+    (void)total;
+
+    switch (value.tag) {
+{% for case in variant.fields %}
+    case {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}:
+{% if case.type.c_name != "void" and (case.type.owned_name or case.type.boolean or case.type.c_name in checked_types) %}
+        return {{ check(case.type, "value.payload." ~ case.c_name, "total") }};
+{% else %}
+        return PG_OK;
+{% endif %}
+{% endfor %}
+    default:
+        return PG_INVALID_ARGUMENT;
+    }
+}
+
+static inline {{ variant.type.c_name }} polyglue_private_capture_{{ variant.type.c_name }}({{ variant.type.c_name }} value, uint8_t **cursor) {
+    (void)cursor;
+
+    switch (value.tag) {
+{% for case in payloads if case.type.owned_name %}
+    case {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}:
+        value.payload.{{ case.c_name }} = {{ capture(case.type, "value.payload." ~ case.c_name, "cursor") }};
+        break;
+{% endfor %}
+    default:
+        break;
+    }
+
+    return value;
+}
+
+/* The tag and the initialized flag are published first, so a failed payload copy is still released by _clear. */
+static inline pg_status polyglue_private_copy_{{ owned }}(pg_token scope, {{ variant.type.c_name }} value, {{ owned }} *result) {
+    (void)scope;
+    result->initialized = 1;
+    result->tag = value.tag;
+
+    switch (value.tag) {
+{% for case in variant.fields %}
+    case {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}:
+{% if case.type.owned_name %}
+        return {{ copy(case.type, "scope", "value.payload." ~ case.c_name, "result->payload." ~ case.c_name) }};
+{% elif case.type.c_name != "void" %}
+        result->payload.{{ case.c_name }} = value.payload.{{ case.c_name }};
+        return PG_OK;
+{% else %}
+        return PG_OK;
+{% endif %}
+{% endfor %}
+    default:
+        result->initialized = 0;
+        return PG_INVALID_DESCRIPTOR;
+    }
+}
+{% else %}
+
+static inline int polyglue_private_valid_{{ variant.type.c_name }}({{ variant.type.c_name }} value) {
+    switch (value.tag) {
+{% for case in variant.fields %}
+    case {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}:
+        return {% if case.type.c_name != "void" and (case.type.boolean or case.type.c_name in checked_types) %}{{ valid_value(case.type, "value.payload." ~ case.c_name) }}{% else %}1{% endif %};
+{% endfor %}
+    default:
+        return 0;
+    }
+}
+{% endif %}

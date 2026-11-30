@@ -68,6 +68,14 @@ jobs:
           cmake --build build/stream-consumer --parallel
           ctest --test-dir build/stream-consumer --output-on-failure
 
+      - name: Variants
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-variants/module.yaml --target cpp --output build/generated-variants
+          cmake -S examples/native-variants -B build/variant-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-variants" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/variant-consumer --parallel
+          ctest --test-dir build/variant-consumer --output-on-failure
+
       - name: Record lists
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

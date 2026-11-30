@@ -25,6 +25,7 @@ class NativeType:
     buffer: str = ""
     captures_buffers: bool = False
     record_element: NativeType | None = None
+    variant: bool = False
 
     @property
     def record(self) -> bool:

@@ -23,6 +23,9 @@
 #include <polyglue/async-future.hpp>
 {% endif %}
 #include <utility>
+{% if plan.records | selectattr("type.variant") | list %}
+#include <variant>
+{% endif %}
 {% if plan.interfaces | selectattr("callback") | list %}
 #include <functional>
 {% endif %}
@@ -81,6 +84,20 @@ inline {{ element.c_name }} encode_{{ array.c_name }}({{ element.cpp_name }} val
 {% endfor %}
 
 {% for record in plan.records %}
+{% if record.type.variant %}
+struct {{ record.type.cpp_name }} {
+{% for case in record.fields %}
+    struct {{ case.cpp_name }} {
+{% if case.type.c_name != "void" %}
+        {{ qualified(case.type, local=true) }} value;
+{% endif %}
+    };
+
+{% endfor %}
+    ::std::variant<{% for case in record.fields %}{{ case.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}> value;
+};
+
+{% else %}
 struct {{ record.type.cpp_name }} {
 {% for field in record.fields %}
     {{ qualified(field.type, local=true) }} {{ field.cpp_name }};
@@ -92,6 +109,7 @@ struct {{ record.type.cpp_name }} {
 {% endif %}
 };
 
+{% endif %}
 {% endfor %}
 {% if plan.streams %}
 namespace detail {
@@ -178,6 +196,9 @@ inline pg_token export_{{ callback.c_name }}(::polyglue::ProviderScope& provider
 {% include "native/optional.hpp.jinja" %}
 {% else %}
 {% set record = layout %}
+{% if record.type.variant %}
+{% include "native/variant.hpp.jinja" %}
+{% else %}
 inline {{ record.type.c_name }} to_native(const {{ qualified(record.type) }}& value{% if record.type.captures_list %}, ::polyglue::ListValue& listValues{% endif %}{% if record.type.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}){% if not record.type.captures_list and not record.type.captures_providers %} noexcept{% endif %} {
     return { {% for field in record.fields %}{{ to_c(field.type, "value." ~ field.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 }
@@ -191,6 +212,7 @@ inline {{ qualified(record.type) }} from_owned(const {{ record.type.owned_name }
     return {{ qualified(record.type) }}{ {% for field in record.cpp_constructor_fields %}{{ from_c(field.type, "value." ~ field.c_name, owned=true) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 }
 
+{% endif %}
 {% endif %}
 {% endif %}
 {% endfor %}
