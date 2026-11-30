@@ -5,8 +5,7 @@ from polyglue.parser import parse_idl
 
 
 def test_declarations_and_source_spans():
-    source = """module example;
-import domain.User;
+    source = """import domain.User;
 import domain.{User, UserStatus};
 import domain as model;
 import domain.User as DomainUser;
@@ -40,15 +39,14 @@ specialize common.Page<domain.User> as UserPage;
     assert len(list(tree.find_data("generic_parameters"))) == 1
     assert len(list(tree.find_data("specialization"))) == 1
     field = next(tree.find_data("field"))
-    assert field.meta.line == 11
+    assert field.meta.line == 10
     assert source[field.meta.start_pos : field.meta.end_pos] == "name: optional<string> = null;"
     docs = list(tree.scan_values(lambda node: getattr(node, "type", None) == "DOC"))
     assert [str(doc) for doc in docs] == ["/// A filter."]
 
 
 def test_literals_preserve_exact_tokens():
-    source = r"""module values;
-// ignored comment
+    source = r"""// ignored comment
 /* ignored block */
 const Max: uint64 = 18446744073709551615;
 const Real: float64 = -1.5e+3;
@@ -63,29 +61,19 @@ const Mapping: map<string, bool> = {"a": true, "b": false};
     assert len(list(tree.find_data("sequence_literal"))) == 1
 
 
-@pytest.mark.parametrize(
-    "source",
-    [
-        "record User {}",
-        "module a; import b.*;",
-        "module a; import b;",
-        "module a; record string {}",
-        "module a; record Café {}",
-        "module a; interface A { async static create(): A; }",
-        "module a; interface A : B, C {}",
-        "module a; interface A { m<T>(): T; }",
-        "module a; variant V { A = 1; }",
-        "module a; const N: int32 = 1 + 2;",
-        r'module a; const S: string = "\x41";',
-        "module a; record A { x: int32;",
-    ],
-)
+def test_module_is_an_ordinary_identifier():
+    tree = parse_idl("record module { module: string; }")
+    identifiers = [str(token) for token in tree.scan_values(lambda token: token.type == "IDENTIFIER")]
+    assert identifiers == ["module", "module"]
+
+
+@pytest.mark.parametrize("source", ["module a;", "import b.*;", "import b;", "record string {}", "record Café {}", "interface A { async static create(): A; }", "interface A : B, C {}", "interface A { m<T>(): T; }", "variant V { A = 1; }", "const N: int32 = 1 + 2;", r'const S: string = "\x41";', "record A { x: int32;"])
 def test_invalid_syntax(source):
     with pytest.raises(UnexpectedInput):
         parse_idl(source)
 
 
-@pytest.mark.parametrize("source", [r'module a; const S: string = "\uD800";', 'module a; const S: string = "\ud800";'])
+@pytest.mark.parametrize("source", [r'const S: string = "\uD800";', 'const S: string = "\ud800";'])
 def test_invalid_unicode(source):
     with pytest.raises(UnicodeEncodeError):
         parse_idl(source)
@@ -94,11 +82,11 @@ def test_invalid_unicode(source):
 @pytest.mark.parametrize("options", [{"max_bytes": 0}, {"max_depth": 0}])
 def test_invalid_limits(options):
     with pytest.raises(ValueError, match="positive"):
-        parse_idl("module a;", **options)
+        parse_idl("", **options)
 
 
 def test_utf8_byte_limit():
-    source = 'module a; const S: string = "é";'
+    source = 'const S: string = "é";'
     assert parse_idl(source, max_bytes=len(source.encode("utf-8")))
     with pytest.raises(ValueError, match="byte limit"):
         parse_idl(source, max_bytes=len(source))
@@ -107,9 +95,9 @@ def test_utf8_byte_limit():
 
 
 def test_nesting_limit_and_unmatched_delimiter():
-    source = "module a; record A { value: list<int32>; }"
+    source = "record A { value: list<int32>; }"
     assert parse_idl(source, max_depth=2)
     with pytest.raises(ValueError, match="nesting limit"):
         parse_idl(source, max_depth=1)
     with pytest.raises(ValueError, match="Unmatched closing delimiter"):
-        parse_idl("module a; }")
+        parse_idl("}")

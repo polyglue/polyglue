@@ -1,5 +1,3 @@
-module messages;
-
 record Header {
     text: string;
     active: bool;

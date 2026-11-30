@@ -9,7 +9,7 @@ from polyglue.semantic_error import SemanticError
 def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: widgets}\nsources: [widget.idl]\n", encoding="utf-8")
-    (tmp_path / "widget.idl").write_text("module widgets; record Part { id: uint64; } record Widget { part: Part; let: int16; } interface Store { load(input: Widget, count: int32): Widget; reset(): void; }", encoding="utf-8")
+    (tmp_path / "widget.idl").write_text("record Part { id: uint64; } record Widget { part: Part; let: int16; } interface Store { load(input: Widget, count: int32): Widget; reset(): void; }", encoding="utf-8")
     compiler = Compiler.from_file(config)
     swift = tmp_path / "swift"
     native = tmp_path / "native"
@@ -36,7 +36,7 @@ def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
 def test_rejects_a_swift_type_that_collides_with_support_namespace(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: widgets}\nsources: [widget.idl]\n", encoding="utf-8")
-    (tmp_path / "widget.idl").write_text("module widgets; record PolyGlueProvider { id: uint64; }", encoding="utf-8")
+    (tmp_path / "widget.idl").write_text("record PolyGlueProvider { id: uint64; }", encoding="utf-8")
     compiler = Compiler.from_file(config)
     output = tmp_path / "swift"
 
@@ -50,7 +50,7 @@ def test_rejects_a_swift_type_that_collides_with_support_namespace(tmp_path):
 def test_swift_lowers_nominal_values_in_nested_records(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: modes}\nsources: [modes.idl]\n", encoding="utf-8")
-    idl = "module modes; enum Mode { Default = -2147483648, Current = 7 } flags Access { None = 0, Read = 1, Remote = 2147483648 } record Request { mode: Mode; access: Access; } record Envelope { input: Request; } interface Service { configure(input: Envelope): Envelope; }"
+    idl = "enum Mode { Default = -2147483648, Current = 7 } flags Access { None = 0, Read = 1, Remote = 2147483648 } record Request { mode: Mode; access: Access; } record Envelope { input: Request; } interface Service { configure(input: Envelope): Envelope; }"
     (tmp_path / "modes.idl").write_text(idl, encoding="utf-8")
     compiler = Compiler.from_file(config)
     output = tmp_path / "swift"
@@ -71,7 +71,7 @@ def test_swift_lowers_nominal_values_in_nested_records(tmp_path):
 def test_swift_values_use_scoped_inputs_and_own_the_public_result(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: texts}\nsources: [texts.idl]\n", encoding="utf-8")
-    source = "module texts; record Model { text: string; } interface Store { combine(text: string, payload: bytes, model: Model): Model; }"
+    source = "record Model { text: string; } interface Store { combine(text: string, payload: bytes, model: Model): Model; }"
     (tmp_path / "texts.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     swift = tmp_path / "swift"
@@ -90,7 +90,7 @@ def test_swift_values_use_scoped_inputs_and_own_the_public_result(tmp_path):
 def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [main.idl]\n", encoding="utf-8")
-    source = "module demo; record Track { name: string; data: bytes; } interface Player { async play(url: string): void; async echo(input: Track): Track; count(): int32; }"
+    source = "record Track { name: string; data: bytes; } interface Player { async play(url: string): void; async echo(input: Track): Track; count(): int32; }"
     (tmp_path / "main.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     swift = tmp_path / "swift"
@@ -119,7 +119,7 @@ def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp
 def test_swift_results_share_the_c_abi_and_preserve_business_tags(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: auth}\nsources: [main.idl]\n", encoding="utf-8")
-    source = "module auth; enum Fault { Denied = 1 } record Session { id: string; } interface Login { async signIn(): Result<Session, Fault>; clear(): Result<void, Fault>; logout(): Result<void, string>; validate(): Result<int32, int32>; }"
+    source = "enum Fault { Denied = 1 } record Session { id: string; } interface Login { async signIn(): Result<Session, Fault>; clear(): Result<void, Fault>; logout(): Result<void, string>; validate(): Result<int32, int32>; }"
     (tmp_path / "main.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     swift = tmp_path / "swift"

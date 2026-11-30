@@ -7,8 +7,6 @@ Define the service in IDL, generate the bindings, and connect a typed interface 
 Implement the login flow in C++ and reuse it on Android and iOS. The service sends the credentials to your HTTP API, interprets the response and returns a typed outcome. HTTP and JSON handling stay inside the C++ implementation.
 
 ```text
-module auth;
-
 record Session {
     userId: string;
 }
@@ -42,8 +40,6 @@ The Flutter login example exercises this path on macOS, the Android emulator and
 Define one playback interface for Flutter. The Android example implements it in Kotlin with MediaPlayer. The Apple example implements it in Swift with AVAudioPlayer. Each implementation owns its player and runs playback commands on the executor required by its platform API. [Android playback](https://developer.android.com/reference/android/media/MediaPlayer) · [Apple playback](https://developer.apple.com/documentation/avfaudio/avaudioplayer)
 
 ```text
-module playback;
-
 interface AudioPlayer {
     async play(url: string): void;
     async pause(): void;

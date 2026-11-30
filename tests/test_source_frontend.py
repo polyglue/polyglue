@@ -17,9 +17,9 @@ def make_module(root: Path, name: str, source: str, dependencies=()) -> SourceMo
 
 
 def test_analyzes_selected_transitive_sources_and_binds_imports(tmp_path):
-    domain = make_module(tmp_path, "domain", "module domain; record User {}")
-    shared = make_module(tmp_path, "shared", "module shared; import domain.User; record Item {}", [("domain",)])
-    app = make_module(tmp_path, "app", "module app; import domain.User as Account; import shared.Item; record Store {}", [("shared",)])
+    domain = make_module(tmp_path, "domain", "record User {}")
+    shared = make_module(tmp_path, "shared", "import domain.User; record Item {}", [("domain",)])
+    app = make_module(tmp_path, "app", "import domain.User as Account; import shared.Item; record Store {}", [("shared",)])
     excluded = app.manifest.parent / "idl" / "excluded.idl"
     excluded.write_text("invalid IDL", encoding="utf-8")
     app = SourceModule(app.manifest, app.dependencies, excludes=("idl/excluded.idl",))
@@ -51,22 +51,22 @@ def test_dependency_failures_precede_source_loading(tmp_path):
 
 
 def test_import_and_duplicate_failures_propagate(tmp_path):
-    domain = make_module(tmp_path, "domain", "module domain; record User {}")
-    app = make_module(tmp_path, "app", "module app; import domain.User; record Store {}")
+    domain = make_module(tmp_path, "domain", "record User {}")
+    app = make_module(tmp_path, "app", "import domain.User; record Store {}")
     modules = {("app",): app, ("domain",): domain}
     with pytest.raises(SemanticError, match="not a declared dependency"):
         analyze_sources(modules, [("app",), ("domain",)])
     duplicate = app.manifest.parent / "idl" / "duplicate.idl"
-    duplicate.write_text("module app; record Store {}", encoding="utf-8")
+    duplicate.write_text("record Store {}", encoding="utf-8")
     with pytest.raises(SemanticError, match="Duplicate declaration: app.Store"):
         analyze_sources(modules, [("app",)])
 
 
 def test_limits_are_enforced_across_selected_modules(tmp_path):
-    domain = make_module(tmp_path, "domain", "module domain; record User {}")
-    app = make_module(tmp_path, "app", "module app; record Store {}", [("domain",)])
+    domain = make_module(tmp_path, "domain", "record User {}")
+    app = make_module(tmp_path, "app", "record Store {}", [("domain",)])
     modules = {("domain",): domain, ("app",): app}
     with pytest.raises(SemanticError, match="Cumulative source byte limit"):
-        analyze_sources(modules, [("app",)], max_total_bytes=35)
+        analyze_sources(modules, [("app",)], max_total_bytes=28)
     with pytest.raises(SemanticError, match="Resolved declaration limit"):
         analyze_sources(modules, [("app",)], max_declarations=1)

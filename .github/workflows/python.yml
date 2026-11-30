@@ -58,7 +58,7 @@ jobs:
           uv pip install --python "$consumer/venv" --no-deps dist/*.whl
           cd "$consumer"
           printf 'module: {name: sample}\nsources: [sample.idl]\n' > module.yaml
-          printf 'module sample; record Account { id: uint64; }\n' > sample.idl
+          printf 'record Account { id: uint64; }\n' > sample.idl
           "$consumer/venv/bin/polyglue" --version
           test "$("$consumer/venv/bin/polyglue" analyze-sources --config module.yaml --json)" = '{"source_files": 1, "declarations": 1}'
           "$consumer/venv/bin/polyglue" generate --config module.yaml --target cpp --output generated
@@ -77,7 +77,7 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel
           ./build/list-buffer
-          printf 'module sample; record Account { id: Missing; }\n' > sample.idl
+          printf 'record Account { id: Missing; }\n' > sample.idl
           if "$consumer/venv/bin/polyglue" analyze-sources --config module.yaml --json 2> diagnostic.json; then
             exit 1
           fi

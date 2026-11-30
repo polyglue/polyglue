@@ -8,9 +8,9 @@ Use this page to see what each IDL feature expresses and how a caller uses it in
 
 ## 🧭 What `module` means
 
-An IDL module is a named group of declarations. For example, `records.idl` and `service.idl` can both start with `module calculator;`. The service can use types declared in `records.idl` directly. A different IDL module can use `import calculator.Operands;` when its manifest declares that dependency.
+An IDL module is a named group of declarations. The `module.yaml` manifest names the module and selects its IDL files, which have no module line of their own. For example, `records.idl` and `service.idl` both belong to `calculator` when that manifest selects them. The service can use types declared in `records.idl` directly. A different IDL module can use `import calculator.Operands;` when its manifest declares that dependency.
 
-`module.yaml` lists the source files and dependencies. Its `module.name` must match the IDL headers. Names in generated code have their own target settings. This manifest keeps the IDL name `calculator`, puts the C++ types under `app::calculator` and generates Kotlin into `com.example.calculator`.
+`module.yaml` lists the source files and dependencies. When `module.name` is omitted, the name comes from the manifest directory, with `-` replaced by `_`. Names in generated code have their own target settings. This manifest keeps the IDL name `calculator`, puts the C++ types under `app::calculator` and generates Kotlin into `com.example.calculator`.
 
 ```yaml
 module:
@@ -32,8 +32,6 @@ Omit these options to use `calculator` in C++ and `polyglue.generated.calculator
 The calculator fixture generates synchronous calls for all three languages. Its `sum` method takes an `Operands` record and returns an `Answer` record. `reset` returns `void`.
 
 ```idl
-module calculator;
-
 record Operands {
     leftValue: int32;
     rightValue: int32;
@@ -228,7 +226,7 @@ The examples in this table show independent IDL fragments. Module dependencies a
 
 | Feature | IDL example | C++ | Kotlin | Swift |
 | --- | --- | --- | --- | --- |
-| Module | `module calculator;` | ✅ A configured namespace, with `calculator` as the default | ✅ A configured package, with `polyglue.generated.calculator` as the default | ✅ Import the compiled `CalculatorBindings` module in the example |
+| Module | `name: calculator` in `module.yaml` | ✅ A configured namespace, with `calculator` as the default | ✅ A configured package, with `polyglue.generated.calculator` as the default | ✅ Import the compiled `CalculatorBindings` module in the example |
 | Qualified import | `import domain.User;` | 🧭 Use the generated `User` from its defining module | 🧭 Use the generated `User` from its defining package | 🧭 Use the generated `User` from its defining module |
 | Grouped import | `import domain.{User, UserStatus};` | 🧭 Both declared types are available to the IDL file | 🧭 Same IDL scope | 🧭 Same IDL scope |
 | Module alias | `import domain as model;` with a field of type `model.User` | 🧭 Use the defining `User` | 🧭 Use the defining `User` | 🧭 Use the defining `User` |

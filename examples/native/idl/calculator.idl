@@ -1,5 +1,3 @@
-module calculator;
-
 record Operands {
     leftValue: int32;
     rightValue: int32;

@@ -9,7 +9,7 @@ make sync
 uv run --locked polyglue --version
 ~~~
 
-Create a `module.yaml` with a logical name and an explicit source path.
+Create a `module.yaml` with a logical name and an explicit source path. Every selected IDL file belongs to this module, so the IDL itself has no module line.
 
 ~~~yaml
 module:
@@ -21,8 +21,6 @@ sources:
 Save this source as `account.idl` next to the manifest.
 
 ~~~idl
-module example;
-
 record Account {
     id: uint64;
 }
@@ -36,7 +34,8 @@ A successful command returns `{"source_files": 1, "declarations": 1}` on standar
 
 ## Source manifests
 
-- `module.name` is a case-sensitive logical identifier with optional dot-separated segments. It must match the IDL module header in every selected source.
+- `module.name` is a case-sensitive logical identifier with optional dot-separated segments. Each segment must be an IDL identifier and cannot be a reserved IDL word. Every source selected by the manifest belongs to this module.
+- When `module.name` is omitted, the name is the directory that contains the manifest, with `-` replaced by `_`. A manifest in `user-profile/module.yaml` defines the module `user_profile`. If the directory name is not a valid module name, validation fails and asks for an explicit `module.name`. The `module` mapping can be omitted when it has no settings.
 - `module.version` is optional and uses `MAJOR.MINOR.PATCH`.
 - `sources` selects files or glob patterns, relative to the manifest. The default is `idl/**/*.idl`.
 - `excludes` removes explicitly named or matching files from that selection.

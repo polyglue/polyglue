@@ -63,7 +63,7 @@ def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_
             raise SemanticError("SOURCE_ENCODING", f"Source file is not valid UTF-8: {path}", span) from error
 
         try:
-            unit = parse_source(source, path.as_posix(), max_bytes=max_file_bytes, max_depth=max_depth)
+            unit = parse_source(source, path.as_posix(), module_name, max_bytes=max_file_bytes, max_depth=max_depth)
         except UnexpectedInput as error:
             line, column, offset = error.line, error.column, error.pos_in_stream
 
@@ -76,11 +76,6 @@ def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_
             raise SemanticError("IDL_SYNTAX", "Invalid IDL syntax", location) from error
         except ValueError as error:
             raise SemanticError("IDL_LITERAL_OR_LIMIT", str(error), span) from error
-
-        if unit.header.name != module_name:
-            expected = ".".join(module_name)
-            actual = ".".join(unit.header.name)
-            raise SemanticError("MODULE_NAME_MISMATCH", f"Expected module {expected}, found {actual}", unit.header.span)
 
         units.append(unit)
 

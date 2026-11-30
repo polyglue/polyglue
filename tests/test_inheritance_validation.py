@@ -17,7 +17,7 @@ def validate(units: tuple[SourceUnit, ...], graph: dict[tuple[str, ...], set[tup
 
 
 def test_self_inheritance():
-    source = parse_source("module app;\ninterface A : A {}", "self.idl")
+    source = parse_source("\ninterface A : A {}", "self.idl", ("app",))
     with pytest.raises(SemanticError, match="app.A -> app.A") as raised:
         validate((source,), {("app",): set()})
     assert raised.value.code == "INHERITANCE_CYCLE"
@@ -26,8 +26,8 @@ def test_self_inheritance():
 
 
 def test_cycle_across_files_uses_resolved_names_and_actual_cycle_spans():
-    left = parse_source("module app; import app.C as Other;\ninterface A : B {}\ninterface B : Other {}", "left.idl")
-    right = parse_source("module app;\ninterface C : app.B {}", "right.idl")
+    left = parse_source("import app.C as Other;\ninterface A : B {}\ninterface B : Other {}", "left.idl", ("app",))
+    right = parse_source("\ninterface C : app.B {}", "right.idl", ("app",))
     for sources in ((left, right), (right, left)):
         with pytest.raises(SemanticError, match="app.B -> app.C -> app.B") as raised:
             validate(sources, {("app",): set()})
@@ -36,10 +36,10 @@ def test_cycle_across_files_uses_resolved_names_and_actual_cycle_spans():
 
 
 def test_valid_deep_chain_and_shared_base_across_modules():
-    domain = parse_source("module domain; interface Root { ping(): void; }", "base.idl")
+    domain = parse_source("interface Root { ping(): void; }", "base.idl", ("domain",))
     declarations = [f"interface N{index:04d} : N{index + 1:04d} {{}}" for index in range(1499)]
     declarations.extend(["interface N1499 : Remote.Root {}", "interface ZChild : N0001 {}", "record Value {}"])
-    source = parse_source("module app; import domain as Remote;\n" + "\n".join(declarations), "app.idl")
+    source = parse_source("import domain as Remote;\n" + "\n".join(declarations), "app.idl", ("app",))
     validate((source, domain), {("app",): {("domain",)}, ("domain",): set()})
 
 
@@ -48,21 +48,21 @@ def test_frontend_rejects_cycle_in_source_files(tmp_path):
     manifest.write_text("module: {name: app}", encoding="utf-8")
     directory = tmp_path / "idl"
     directory.mkdir()
-    (directory / "a.idl").write_text("module app; interface A : B {}", encoding="utf-8")
-    (directory / "b.idl").write_text("module app; interface B : A {}", encoding="utf-8")
+    (directory / "a.idl").write_text("interface A : B {}", encoding="utf-8")
+    (directory / "b.idl").write_text("interface B : A {}", encoding="utf-8")
     modules = {("app",): SourceModule(manifest)}
     with pytest.raises(SemanticError, match="app.A -> app.B -> app.A") as raised:
         analyze_sources(modules, [("app",)])
     assert raised.value.code == "INHERITANCE_CYCLE"
     assert raised.value.span.source_name.endswith("b.idl")
     assert raised.value.related[0].source_name.endswith("a.idl")
-    (directory / "b.idl").write_text("module app; interface B { ping(): void; }", encoding="utf-8")
+    (directory / "b.idl").write_text("interface B { ping(): void; }", encoding="utf-8")
     assert len(analyze_sources(modules, [("app",)]).symbols) == 2
 
 
 @pytest.mark.parametrize(("source", "code"), [("interface Empty {}", "EMPTY_INTERFACE"), ("private interface Base { ping(): void; } interface Child : Base {}", "PRIVATE_SIGNATURE_TYPE"), ("interface Helpers { static ping(): void; } interface Child : Helpers { run(): void; }", "INVALID_STATIC_BASE")])
 def test_rejects_invalid_instance_contracts(source, code):
-    unit = parse_source(f"module app; {source}", "app.idl")
+    unit = parse_source(source, "app.idl", ("app",))
 
     with pytest.raises(SemanticError) as raised:
         validate((unit,), {("app",): set()})
@@ -75,7 +75,7 @@ def test_frontend_keeps_inherited_instance_capabilities_with_only_local_static_o
     manifest = tmp_path / "module.yaml"
     manifest.write_text("module: {name: app}", encoding="utf-8")
     source = tmp_path / "app.idl"
-    source.write_text("module app; interface A { ping(): void; } interface B : A { static make(): B; } interface C : B {} record Holder { value: WeakRef<C>; }", encoding="utf-8")
+    source.write_text("interface A { ping(): void; } interface B : A { static make(): B; } interface C : B {} record Holder { value: WeakRef<C>; }", encoding="utf-8")
     modules = {("app",): SourceModule(manifest, sources=("app.idl",))}
 
     assert len(analyze_sources(modules, [("app",)]).symbols) == 4

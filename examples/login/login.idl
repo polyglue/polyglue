@@ -1,5 +1,3 @@
-module auth;
-
 record Session {
     userId: string;
 }

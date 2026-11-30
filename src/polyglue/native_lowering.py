@@ -54,8 +54,6 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
         if unit.header.name != module:
             raise SemanticError("NATIVE_MODULES", "The native backend currently accepts one logical module", unit.header.span)
 
-        _check_metadata(unit.header.metadata)
-
         for declaration in unit.declarations:
             entries[(*module, declaration.name)] = (declaration, scope)
 

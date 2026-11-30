@@ -20,7 +20,7 @@ def test_cli_analyzes_sources_and_reports_json_without_writing_output(tmp_path, 
     config.write_text("modules: [module.yaml]", encoding="utf-8")
     (tmp_path / "module.yaml").write_text("module: {name: example}\nsources: [example.idl]", encoding="utf-8")
     source = tmp_path / "example.idl"
-    source.write_text("module example; record User { id: uint64; }", encoding="utf-8")
+    source.write_text("record User { id: uint64; }", encoding="utf-8")
     before = set(tmp_path.iterdir())
 
     assert main(["analyze-sources"]) == 0
@@ -34,16 +34,16 @@ def test_cli_reports_related_locations_on_stderr(tmp_path, capsys):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: example}\nsources: [example.idl]", encoding="utf-8")
     source = tmp_path / "example.idl"
-    source.write_text("module example;\nrecord User {}\nrecord User {}\n", encoding="utf-8")
+    source.write_text("record User {}\nrecord User {}\n", encoding="utf-8")
 
     assert main(["analyze-sources", "--config", str(config)]) == 1
     output = capsys.readouterr()
     assert not output.out
-    assert f"{source}:3:1: DUPLICATE_SYMBOL:" in output.err
-    assert f"{source}:2:1: related location" in output.err
+    assert f"{source}:2:1: DUPLICATE_SYMBOL:" in output.err
+    assert f"{source}:1:1: related location" in output.err
 
     assert main(["analyze-sources", "--config", str(config), "--json"]) == 1
     diagnostic = json.loads(capsys.readouterr().err)
     assert diagnostic["code"] == "DUPLICATE_SYMBOL"
-    assert diagnostic["span"]["line"] == 3
-    assert [span["line"] for span in diagnostic["related"]] == [2]
+    assert diagnostic["span"]["line"] == 2
+    assert [span["line"] for span in diagnostic["related"]] == [1]

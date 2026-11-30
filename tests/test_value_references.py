@@ -11,7 +11,7 @@ def make_module(root, name, source, dependencies=()):
     (directory / "idl").mkdir(parents=True)
     manifest = directory / "module.yaml"
     manifest.write_text("module: {name: " + name + "}", encoding="utf-8")
-    (directory / "idl" / "main.idl").write_text("module " + name + ";\n" + source, encoding="utf-8")
+    (directory / "idl" / "main.idl").write_text(source, encoding="utf-8")
     return SourceModule(manifest, frozenset(dependencies))
 
 
@@ -62,7 +62,7 @@ def test_invalid_references_and_cycles(tmp_path, source, code):
     with pytest.raises(SemanticError) as raised:
         analyze_sources({("app",): app}, [("app",)])
     assert raised.value.code == code
-    assert raised.value.span.line == 2
+    assert raised.value.span.line == 1
 
 
 def test_private_imported_member_is_inaccessible(tmp_path):

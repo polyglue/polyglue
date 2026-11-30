@@ -13,8 +13,8 @@ from polyglue.type_validation import validate_declaration_types
 
 
 def validate(source: str) -> None:
-    unit = parse_source("module app; " + source, "app.idl")
-    domain = parse_source("module domain; record Page<T> { value: T; } enum State { Ready = 0 }", "domain.idl")
+    unit = parse_source(source, "app.idl", ("app",))
+    domain = parse_source("record Page<T> { value: T; } enum State { Ready = 0 }", "domain.idl", ("domain",))
     symbols = index_symbols([unit, domain])
     graph = {("app",): {("domain",)}, ("domain",): set()}
     scope = SourceScope.from_graph(unit.header, symbols, graph)
@@ -72,7 +72,7 @@ def test_frontend_rejects_unknown_nested_type_in_real_file(tmp_path: Path):
     manifest.write_text("module: {name: app}", encoding="utf-8")
     (tmp_path / "idl").mkdir()
     source = tmp_path / "idl" / "app.idl"
-    source.write_text("module app; record A { x: list<Unknown>; }", encoding="utf-8")
+    source.write_text("record A { x: list<Unknown>; }", encoding="utf-8")
     with pytest.raises(SemanticError) as raised:
         analyze_sources({("app",): SourceModule(manifest)}, [("app",)])
     assert raised.value.code == "UNKNOWN_SYMBOL"

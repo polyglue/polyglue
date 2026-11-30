@@ -12,7 +12,7 @@ ROOT = ("app",)
 LEFT = ("left",)
 RIGHT = ("right",)
 LEAF = ("shared",)
-SPAN = parse_source("module app;", "app.idl").header.span
+SPAN = parse_source("", "app.idl", ("app",)).header.span
 
 
 def test_transitive_diamond_and_isolated_module():
@@ -48,10 +48,10 @@ def test_long_dependency_chain_does_not_recurse():
 
 
 def test_scope_resolves_transitive_dependencies_and_preserves_file_local_imports():
-    first = parse_source("module app; import shared.User as Account;", "first.idl")
-    second = parse_source("module app;", "second.idl")
-    shared = parse_source("module shared; record User {} private record Secret {}", "shared.idl")
-    isolated = parse_source("module isolated; record Other {}", "isolated.idl")
+    first = parse_source("import shared.User as Account;", "first.idl", ("app",))
+    second = parse_source("", "second.idl", ("app",))
+    shared = parse_source("record User {} private record Secret {}", "shared.idl", ("shared",))
+    isolated = parse_source("record Other {}", "isolated.idl", ("isolated",))
     symbols = index_symbols([first, second, shared, isolated])
     graph = {ROOT: {LEFT}, LEFT: {LEAF}, LEAF: set(), ("isolated",): set()}
     scope = SourceScope.from_graph(first.header, symbols, graph)

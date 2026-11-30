@@ -1,9 +1,15 @@
 import json
+import re
 from importlib.resources import files
 
 from lark import Lark, Tree
 
 _PARSER = Lark(files("polyglue").joinpath("idl.lark").read_text(encoding="utf-8"), parser="lalr", lexer="basic", propagate_positions=True)
+_IDENTIFIER = re.compile(_PARSER.get_terminal("IDENTIFIER").pattern.to_regexp())
+
+
+def valid_identifier(text: str) -> bool:
+    return _IDENTIFIER.fullmatch(text) is not None
 
 
 def parse_idl(source: str, *, max_bytes: int = 16 * 1024 * 1024, max_depth: int = 256) -> Tree:

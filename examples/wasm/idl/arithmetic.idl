@@ -1,5 +1,3 @@
-module arithmetic;
-
 record Integers {
     signedValue: int64;
     unsignedValue: uint64;

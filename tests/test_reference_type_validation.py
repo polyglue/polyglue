@@ -10,7 +10,7 @@ def make_module(root, name, source, dependencies=()):
     (directory / "idl").mkdir(parents=True)
     manifest = directory / "module.yaml"
     manifest.write_text("module: {name: " + name + "}", encoding="utf-8")
-    (directory / "idl" / "main.idl").write_text("module " + name + ";\n" + source, encoding="utf-8")
+    (directory / "idl" / "main.idl").write_text(source, encoding="utf-8")
     return SourceModule(manifest, frozenset(dependencies))
 
 
@@ -69,7 +69,7 @@ def test_incompatible_references_report_value_and_type_locations(tmp_path, sourc
     with pytest.raises(SemanticError) as raised:
         analyze_sources({("app",): app}, [("app",)])
     assert raised.value.code == "REFERENCE_TYPE_MISMATCH"
-    assert raised.value.span.line == 2
+    assert raised.value.span.line == 1
     assert len(raised.value.related) == 2
     assert all(span.source_name == raised.value.span.source_name for span in raised.value.related)
 

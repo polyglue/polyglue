@@ -1,5 +1,3 @@
-module async_example;
-
 record Reading {
     sensor: uint64;
     value: int32;

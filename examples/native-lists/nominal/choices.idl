@@ -1,5 +1,3 @@
-module nominal_lists;
-
 enum Mode {
     Pending = -7,
     Active = 5,

@@ -1,5 +1,3 @@
-module modes;
-
 enum Mode { Default = -2147483648, Current = 7 }
 
 flags Access { None = 0, Read = 1, Remote = 2147483648, All = 2147483649 }

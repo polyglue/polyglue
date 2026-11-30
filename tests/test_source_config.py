@@ -18,10 +18,10 @@ def test_loads_project_and_standalone_modules_with_pinned_relative_dependencies(
     consumer = write_config(
         tmp_path / "consumer/module.yaml", "module: {name: application.consumer}\nsources: &inputs ['source/*.idl']\nexcludes: [source/excluded.idl]\ndependencies:\n  arbitrary_alias: {mode: source, path: ../shared/module.yaml, version: 2.0.0}\n  second_alias: {mode: source, path: ../shared/module.yaml}\n"
     )
-    write_config(tmp_path / "consumer/source/service.idl", "module application.consumer; import shared.Message; record Service { message: Message; }")
+    write_config(tmp_path / "consumer/source/service.idl", "import shared.Message; record Service { message: Message; }")
     write_config(tmp_path / "consumer/source/excluded.idl", "This is deliberately invalid.")
     write_config(tmp_path / "shared/module.yaml", "module: {name: shared, version: 2.0.0}")
-    write_config(tmp_path / "shared/idl/shared.idl", "module shared; record Message {}")
+    write_config(tmp_path / "shared/idl/shared.idl", "record Message {}")
 
     project_result = analyze_source_config(project)
     standalone_result = analyze_source_config(consumer)
@@ -33,7 +33,7 @@ def test_loads_project_and_standalone_modules_with_pinned_relative_dependencies(
 def test_loads_project_module_paths_through_bounded_yaml_alias(tmp_path):
     project = write_config(tmp_path / "polyglue.yaml", "project: {name: &module_name module.yaml}\nmodules: [*module_name]\n")
     write_config(tmp_path / "module.yaml", "module: {name: alias_example}")
-    write_config(tmp_path / "idl/main.idl", "module alias_example; record Record {}")
+    write_config(tmp_path / "idl/main.idl", "record Record {}")
 
     assert list(analyze_source_config(project).symbols) == [("alias_example", "Record")]
 
@@ -60,7 +60,8 @@ def test_loads_project_module_paths_through_bounded_yaml_alias(tmp_path):
         ("module: []", "module must be a mapping"),
         ("module: {name: ''}", "module.name must be a nonempty string"),
         ("module: {name: 'bad-name'}", "Invalid module name"),
-        ("module: {name: int32}", "Reserved identifier in module name"),
+        ("module: {name: int32}", "Invalid module name"),
+        ("module: {name: app.record}", "Invalid module name"),
         ("module: {name: sample, version: next}", "Version must use MAJOR.MINOR.PATCH"),
         ("module: {name: sample}\nsources: idl/main.idl", "sources must be a list"),
         ("module: {name: sample}\nsources: [[]]", "sources must be a nonempty string"),
@@ -76,6 +77,23 @@ def test_rejects_invalid_or_unsupported_source_manifest(tmp_path, text, message)
     config = write_config(tmp_path / "module.yaml", text)
 
     with pytest.raises(SemanticError, match=message) as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == "SOURCE_CONFIG"
+
+
+def test_module_name_defaults_to_manifest_directory(tmp_path):
+    config = write_config(tmp_path / "user-profile/module.yaml", "sources: [main.idl]")
+    write_config(tmp_path / "user-profile/main.idl", "record Profile {}")
+
+    assert list(analyze_source_config(config).symbols) == [("user_profile", "Profile")]
+
+
+@pytest.mark.parametrize("directory", ["record", "2fa"])
+def test_rejects_invalid_module_name_derived_from_directory(tmp_path, directory):
+    config = write_config(tmp_path / directory / "module.yaml", "module: {version: 1.0.0}")
+
+    with pytest.raises(SemanticError, match="Set module.name") as raised:
         analyze_source_config(config)
 
     assert raised.value.code == "SOURCE_CONFIG"

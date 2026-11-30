@@ -10,7 +10,7 @@ from polyglue.semantic_error import SemanticError
 def test_dart_emits_native_package_with_exact_types_and_shared_abi(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: sample_tools}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module sample_tools; record Value { lower: int64; upper: uint64; index: int16; } record Nest { value: Value; } interface Probe { read(value: Nest): Nest; add(value: uint64, count: uint32): int64; reset(): void; }"
+    source = "record Value { lower: int64; upper: uint64; index: int16; } record Nest { value: Value; } interface Probe { read(value: Nest): Nest; add(value: uint64, count: uint32): int64; reset(): void; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     dart = tmp_path / "dart-bundle"
@@ -47,7 +47,7 @@ def test_dart_emits_native_package_with_exact_types_and_shared_abi(tmp_path):
 def test_dart_generates_nominal_values_and_canonical_ffi_words(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; enum Mode { Low = -2147483648, Normal = 7 } flags Access { Read = 1, Remote = 2147483648 } record Sample { mode: Mode; access: Access; } interface Probe { echo(value: Sample): Sample; select(mode: Mode, access: Access): Mode; }"
+    source = "enum Mode { Low = -2147483648, Normal = 7 } flags Access { Read = 1, Remote = 2147483648 } record Sample { mode: Mode; access: Access; } interface Probe { echo(value: Sample): Sample; select(mode: Mode, access: Access): Mode; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     dart = tmp_path / "dart"
@@ -74,13 +74,13 @@ def test_enum_only_artifact_digest_tracks_assignments_but_not_declaration_order(
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
     source = tmp_path / "demo.idl"
     compiler = Compiler.from_file(config)
-    source.write_text("module demo; enum Mode { Low = -1, Normal = 7 }", encoding="utf-8")
+    source.write_text("enum Mode { Low = -1, Normal = 7 }", encoding="utf-8")
     original = contract_words(compiler.validate("dart"))
 
-    source.write_text("module demo; enum Mode { Normal = 7, Low = -1 }", encoding="utf-8")
+    source.write_text("enum Mode { Normal = 7, Low = -1 }", encoding="utf-8")
     assert contract_words(compiler.validate("dart")) == original
 
-    source.write_text("module demo; enum Mode { Normal = 8, Low = -1 }", encoding="utf-8")
+    source.write_text("enum Mode { Normal = 8, Low = -1 }", encoding="utf-8")
     assert contract_words(compiler.validate("dart")) != original
 
 
@@ -88,7 +88,7 @@ def test_enum_only_artifact_digest_tracks_assignments_but_not_declaration_order(
 def test_dart_rejects_generated_name_collisions_before_publication(tmp_path, source):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    (tmp_path / "demo.idl").write_text(f"module demo; {source}", encoding="utf-8")
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     output = tmp_path / "bundle"
 
     with pytest.raises(SemanticError) as raised:
@@ -101,7 +101,7 @@ def test_dart_rejects_generated_name_collisions_before_publication(tmp_path, sou
 def test_dart_values_share_the_c_abi_and_keep_binary_fields_independent(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; record Blob { value: bytes; } record Packet { body: Blob; label: string; } interface Store { echo(value: Packet): Packet; text(value: string): string; raw(value: bytes): bytes; }"
+    source = "record Blob { value: bytes; } record Packet { body: Blob; label: string; } interface Store { echo(value: Packet): Packet; text(value: string): string; raw(value: bytes): bytes; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     result = tmp_path / "dart"
@@ -126,7 +126,7 @@ def test_dart_values_share_the_c_abi_and_keep_binary_fields_independent(tmp_path
 def test_dart_async_consumers_use_the_shared_native_contract(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; record Payload { text: string; data: bytes; } interface Probe { async send(payload: Payload): Payload; async reset(): void; }"
+    source = "record Payload { text: string; data: bytes; } interface Probe { async send(payload: Payload): Payload; async reset(): void; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     dart = tmp_path / "dart"
@@ -152,7 +152,7 @@ def test_dart_async_consumers_use_the_shared_native_contract(tmp_path):
 def test_dart_result_preserves_native_tags_for_both_binding_directions(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; record Session { id: string; } enum Fault { Invalid = 1 } interface Login { async start(): Result<Session, Fault>; async end(): Result<void, string>; } interface Proof { verify(input: bytes): Result<bytes, Fault>; }"
+    source = "record Session { id: string; } enum Fault { Invalid = 1 } interface Login { async start(): Result<Session, Fault>; async end(): Result<void, string>; } interface Proof { verify(input: bytes): Result<bytes, Fault>; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     dart = tmp_path / "dart"
@@ -178,7 +178,7 @@ def test_dart_result_tag_counts_against_the_bridge_limit(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
     fields = " ".join(f"f{index}: int32;" for index in range(256))
-    source = f"module demo; record Wide {{ {fields} }} interface Probe {{ fetch(): Result<Wide, int32>; }}"
+    source = f"record Wide {{ {fields} }} interface Probe {{ fetch(): Result<Wide, int32>; }}"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
 
     with pytest.raises(SemanticError) as raised:
@@ -190,7 +190,7 @@ def test_dart_result_tag_counts_against_the_bridge_limit(tmp_path):
 def test_dart_optional_values_use_nullable_types_and_validate_active_payloads(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; enum Mode { Ready = 1 } record Filter { payload: optional<bytes>; name: string; mode: optional<Mode>; score: optional<float32>; } interface Probe { async find(query: optional<string>): optional<Filter>; } interface Selector { select(input: optional<Filter>): Result<optional<int32>, optional<bytes>>; }"
+    source = "enum Mode { Ready = 1 } record Filter { payload: optional<bytes>; name: string; mode: optional<Mode>; score: optional<float32>; } interface Probe { async find(query: optional<string>): optional<Filter>; } interface Selector { select(input: optional<Filter>): Result<optional<int32>, optional<bytes>>; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     output = tmp_path / "dart"

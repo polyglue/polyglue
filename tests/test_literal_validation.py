@@ -10,7 +10,7 @@ def analyze(tmp_path, source: str):
     manifest.write_text("module: {name: app}", encoding="utf-8")
     (tmp_path / "idl").mkdir(exist_ok=True)
     path = tmp_path / "idl" / "app.idl"
-    path.write_text("module app;\n" + source, encoding="utf-8")
+    path.write_text(source, encoding="utf-8")
     return analyze_sources({("app",): SourceModule(manifest)}, [("app",)])
 
 
@@ -65,8 +65,7 @@ def test_direct_literal_errors_report_exact_source(tmp_path, source, code, token
         analyze(tmp_path, source)
     error = raised.value
     assert error.code == code
-    full_source = "module app;\n" + source
-    assert full_source[error.span.start_offset : error.span.end_offset] == token
+    assert source[error.span.start_offset : error.span.end_offset] == token
 
 
 def test_nested_collection_validation_is_iterative(tmp_path):
@@ -113,8 +112,7 @@ def test_float_and_duplicate_key_diagnostics(tmp_path, source, code, token):
         analyze(tmp_path, source)
     error = raised.value
     assert error.code == code
-    full_source = "module app;\n" + source
-    assert full_source[error.span.start_offset : error.span.end_offset] == token
+    assert source[error.span.start_offset : error.span.end_offset] == token
     if code == "DUPLICATE_COLLECTION_KEY":
         assert len(error.related) == 1
         assert error.related[0].start_offset < error.span.start_offset

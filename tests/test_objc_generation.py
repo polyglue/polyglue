@@ -9,7 +9,7 @@ from polyglue.semantic_error import SemanticError
 def test_objc_emits_importable_record_headers_and_uses_the_c_abi(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: device_tools}\nsources: [service.idl]\n", encoding="utf-8")
-    source = "module device_tools; record Item { id: uint64; } record Box { count: int16; item: Item; } interface Reader { load(input: Box): Box; offset(): int64; reset(): void; }"
+    source = "record Item { id: uint64; } record Box { count: int16; item: Item; } interface Reader { load(input: Box): Box; offset(): int64; reset(): void; }"
     (tmp_path / "service.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     objc = tmp_path / "objc"
@@ -44,7 +44,7 @@ def test_objc_emits_importable_record_headers_and_uses_the_c_abi(tmp_path):
 def test_objc_emits_typed_nominal_declarations_and_boundary_conversions(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [service.idl]\n", encoding="utf-8")
-    source = "module demo; enum Mode { Default = -2147483648 } flags Access { Read = 1, High = 2147483648 } record Settings { mode: Mode; access: Access; } interface Store { select(mode: Mode, access: Access): Mode; }"
+    source = "enum Mode { Default = -2147483648 } flags Access { Read = 1, High = 2147483648 } record Settings { mode: Mode; access: Access; } interface Store { select(mode: Mode, access: Access): Mode; }"
     (tmp_path / "service.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     output = tmp_path / "generated"
@@ -69,7 +69,7 @@ def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_modul
     config = tmp_path / "module.yaml"
     manifest = "module: {name: demo}\nsources: [service.idl]\n"
     config.write_text(manifest + f"targets: {{objc: {{{option}}}}}\n", encoding="utf-8")
-    (tmp_path / "service.idl").write_text("module demo; record Item { id: uint64; } interface Reader { load(input: Item): Item; }", encoding="utf-8")
+    (tmp_path / "service.idl").write_text("record Item { id: uint64; } interface Reader { load(input: Item): Item; }", encoding="utf-8")
     compiler = Compiler.from_file(config)
     output = tmp_path / "output"
     compiler.generate("objc", output)
@@ -99,7 +99,7 @@ def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_modul
 def test_objc_rejects_generated_name_conflicts_before_publishing(tmp_path, module, source, message):
     config = tmp_path / "module.yaml"
     config.write_text(f"module: {{name: {module}}}\nsources: [service.idl]\n", encoding="utf-8")
-    (tmp_path / "service.idl").write_text(f"module {module}; {source}", encoding="utf-8")
+    (tmp_path / "service.idl").write_text(source, encoding="utf-8")
     output = tmp_path / "generated"
 
     with pytest.raises(SemanticError, match=message) as raised:
@@ -112,7 +112,7 @@ def test_objc_rejects_generated_name_conflicts_before_publishing(tmp_path, modul
 def test_objc_values_use_foundation_types_and_own_their_results(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [service.idl]\n", encoding="utf-8")
-    source = "module demo; record Packet { payload: bytes; text: string; } interface Reader { read(input: Packet): Packet; label(input: string): string; }"
+    source = "record Packet { payload: bytes; text: string; } interface Reader { read(input: Packet): Packet; label(input: string): string; }"
     (tmp_path / "service.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     bundle = tmp_path / "objc"
@@ -135,7 +135,7 @@ def test_objc_values_use_foundation_types_and_own_their_results(tmp_path):
 def test_objc_rejects_a_prefix_that_shadows_a_foundation_value_type(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [values.idl]\ntargets: {objc: {prefix: NS}}\n", encoding="utf-8")
-    (tmp_path / "values.idl").write_text("module demo; record Data { payload: bytes; }", encoding="utf-8")
+    (tmp_path / "values.idl").write_text("record Data { payload: bytes; }", encoding="utf-8")
 
     with pytest.raises(SemanticError, match="Objective-C type conflicts"):
         Compiler.from_file(config).validate("objc")
@@ -144,7 +144,7 @@ def test_objc_rejects_a_prefix_that_shadows_a_foundation_value_type(tmp_path):
 def test_objc_optionals_use_nullable_objects_and_distinct_status_outputs(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; enum Mode { Off = 0 } record Options { choice: optional<Mode>; payload: optional<bytes>; measure: optional<float32>; } interface Store { read(): optional<Options>; echo(text: optional<string>): optional<string>; flag(input: optional<bool>): optional<uint64>; }"
+    source = "enum Mode { Off = 0 } record Options { choice: optional<Mode>; payload: optional<bytes>; measure: optional<float32>; } interface Store { read(): optional<Options>; echo(text: optional<string>): optional<string>; flag(input: optional<bool>): optional<uint64>; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     output = tmp_path / "objc"
@@ -170,7 +170,7 @@ def test_objc_optionals_use_nullable_objects_and_distinct_status_outputs(tmp_pat
 def test_objc_arrays_use_immutable_typed_owners_and_the_same_c_abi(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; record Values { switches: array<bool> = []; samples: optional<array<float32>> = [-0.0]; } interface Store { echo(input: Values): Values; wide(input: array<uint64>): array<uint64>; read(): optional<array<float32>>; }"
+    source = "record Values { switches: array<bool> = []; samples: optional<array<float32>> = [-0.0]; } interface Store { echo(input: Values): Values; wide(input: array<uint64>): array<uint64>; read(): optional<array<float32>>; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     output = tmp_path / "objc"

@@ -9,7 +9,7 @@ from polyglue.semantic_error import SemanticError
 def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; record Scalar { id: uint64; } record Sample { scalar: Scalar; delta: int16; } interface Probe { echo(input: Sample): Sample; select(value: int64): uint64; reset(): void; }"
+    source = "record Scalar { id: uint64; } record Sample { scalar: Scalar; delta: int16; } interface Probe { echo(input: Sample): Sample; select(value: int64): uint64; reset(): void; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     bundle = tmp_path / "bundle"
@@ -46,7 +46,7 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
 def test_wasm_generates_checked_nominal_values_and_type_brands(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; enum Mode { Low = -2147483648, Normal = 7 } flags Access { Read = 1, Remote = 2147483648 } record Sample { mode: Mode; access: Access; } interface Probe { echo(input: Sample): Sample; select(mode: Mode, access: Access): Mode; }"
+    source = "enum Mode { Low = -2147483648, Normal = 7 } flags Access { Read = 1, Remote = 2147483648 } record Sample { mode: Mode; access: Access; } interface Probe { echo(input: Sample): Sample; select(mode: Mode, access: Access): Mode; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     wasm = tmp_path / "wasm"
@@ -71,7 +71,7 @@ def test_wasm_generates_checked_nominal_values_and_type_brands(tmp_path):
 def test_wasm_rejects_names_that_conflict_with_the_runtime(tmp_path, source):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    (tmp_path / "demo.idl").write_text(f"module demo; {source}", encoding="utf-8")
+    (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     output = tmp_path / "output"
 
     with pytest.raises(SemanticError) as raised:
@@ -84,7 +84,7 @@ def test_wasm_rejects_names_that_conflict_with_the_runtime(tmp_path, source):
 def test_wasm_values_use_typed_accessors_and_shared_c_descriptors(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; record Packet { content: bytes; label: string; } interface Store { echo(input: Packet): Packet; upload(input: bytes): void; }"
+    source = "record Packet { content: bytes; label: string; } interface Store { echo(input: Packet): Packet; upload(input: bytes): void; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     wasm = tmp_path / "wasm"
@@ -107,7 +107,7 @@ def test_wasm_values_use_typed_accessors_and_shared_c_descriptors(tmp_path):
 def test_wasm_optional_values_distinguish_null_omission_and_undefined(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; record Filter { attachment: optional<bytes>; label: string; enabled: optional<bool>; } interface Store { select(input: optional<Filter>): optional<Filter>; limit(value: optional<int32>): optional<int32>; }"
+    source = "record Filter { attachment: optional<bytes>; label: string; enabled: optional<bool>; } interface Store { select(input: optional<Filter>): optional<Filter>; limit(value: optional<int32>): optional<int32>; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     output = tmp_path / "wasm"
@@ -129,7 +129,7 @@ def test_wasm_optional_values_distinguish_null_omission_and_undefined(tmp_path):
 def test_wasm_generates_scalar_arrays_with_typed_defaults_and_shared_c_descriptors(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; record Sample { switches: array<bool> = [true, false]; maxima: array<uint64> = [18446744073709551615]; samples: optional<array<float32>> = null; } interface Probe { echo(input: Sample): Sample; wide(input: array<uint64>): array<uint64>; }"
+    source = "record Sample { switches: array<bool> = [true, false]; maxima: array<uint64> = [18446744073709551615]; samples: optional<array<float32>> = null; } interface Probe { echo(input: Sample): Sample; wide(input: array<uint64>): array<uint64>; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     output = tmp_path / "wasm"

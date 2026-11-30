@@ -9,7 +9,7 @@ from polyglue.semantic_error import SemanticError
 def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo_tools}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo_tools; record Part { id: uint64; } record Box { item: Part; object: int16; } interface Store { roundTrip(item: Box, count: uint32): Box; reset(): void; }"
+    source = "record Part { id: uint64; } record Box { item: Part; object: int16; } interface Store { roundTrip(item: Box, count: uint32): Box; reset(): void; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     result = tmp_path / "bundle"
@@ -50,7 +50,7 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
 def test_kotlin_profile_rejects_jvm_conflicts_and_excessive_values_before_publishing(tmp_path, body, code):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    (tmp_path / "demo.idl").write_text(f"module demo; {body}", encoding="utf-8")
+    (tmp_path / "demo.idl").write_text(body, encoding="utf-8")
     output = tmp_path / "output"
 
     with pytest.raises(SemanticError) as raised:
@@ -63,7 +63,7 @@ def test_kotlin_profile_rejects_jvm_conflicts_and_excessive_values_before_publis
 def test_kotlin_generates_closed_nominal_values_and_checks_jni_word_widths(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    idl = "module demo; enum Mode { Default = -2147483648, Current = 7 } flags Rights { None = 0, High = 2147483648 } record Request { mode: Mode; rights: Rights; } interface Store { configure(item: Request): Request; }"
+    idl = "enum Mode { Default = -2147483648, Current = 7 } flags Rights { None = 0, High = 2147483648 } record Request { mode: Mode; rights: Rights; } interface Store { configure(item: Request): Request; }"
     (tmp_path / "demo.idl").write_text(idl, encoding="utf-8")
     compiler = Compiler.from_file(config)
     output = tmp_path / "bundle"
@@ -87,8 +87,8 @@ def test_kotlin_package_override_keeps_the_logical_module_and_c_contract(tmp_pat
     config = tmp_path / "module.yaml"
     manifest = "module: {name: demo_tools}\nsources: [records.idl, service.idl]\n"
     config.write_text(manifest, encoding="utf-8")
-    (tmp_path / "records.idl").write_text("module demo_tools; record Request { value: int32; }", encoding="utf-8")
-    (tmp_path / "service.idl").write_text("module demo_tools; interface Store { configure(input: Request): void; }", encoding="utf-8")
+    (tmp_path / "records.idl").write_text("record Request { value: int32; }", encoding="utf-8")
+    (tmp_path / "service.idl").write_text("interface Store { configure(input: Request): void; }", encoding="utf-8")
     compiler = Compiler.from_file(config)
     compiler.generate("kotlin", tmp_path / "default")
 
@@ -111,14 +111,14 @@ def test_kotlin_regeneration_updates_the_owned_file_set_without_losing_edits(tmp
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
     source = tmp_path / "demo.idl"
-    source.write_text("module demo; record First { id: uint64; }", encoding="utf-8")
+    source.write_text("record First { id: uint64; }", encoding="utf-8")
     compiler = Compiler.from_file(config)
     root = tmp_path / "output"
     compiler.generate("kotlin", root)
     kotlin = root / "kotlin/polyglue/generated/demo"
     old = kotlin / "First.kt"
     old.write_text("edited", encoding="utf-8")
-    source.write_text("module demo; record Second { id: uint64; }", encoding="utf-8")
+    source.write_text("record Second { id: uint64; }", encoding="utf-8")
 
     with pytest.raises(SemanticError) as raised:
         compiler.generate("kotlin", root)
@@ -133,7 +133,7 @@ def test_kotlin_regeneration_updates_the_owned_file_set_without_losing_edits(tmp
 def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: data_store}\nsources: [messages.idl]\n", encoding="utf-8")
-    source = "module data_store; record Binary { payload: bytes; } record Message { body: Binary; label: string; } interface Store { echo(input: Message, label: string): Message; cloneBytes(input: bytes): bytes; }"
+    source = "record Binary { payload: bytes; } record Message { body: Binary; label: string; } interface Store { echo(input: Message, label: string): Message; cloneBytes(input: bytes): bytes; }"
     (tmp_path / "messages.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     kotlin = tmp_path / "kotlin"
@@ -157,7 +157,7 @@ def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path)
 def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; record Item { title: string; data: bytes; } interface Player { async play(url: string): void; async echo(input: Item): Item; pause(): void; }"
+    source = "record Item { title: string; data: bytes; } interface Player { async play(url: string): void; async echo(input: Item): Item; pause(): void; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     kotlin = tmp_path / "kotlin"
@@ -190,7 +190,7 @@ def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_p
 def test_kotlin_business_results_export_typed_branches_in_both_directions(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; record Item { title: string; } enum Rejection { Failed = 1 } interface Service { async load(): Result<Item, Rejection>; async reset(): Result<void, string>; verify(): Result<int32, int32>; }"
+    source = "record Item { title: string; } enum Rejection { Failed = 1 } interface Service { async load(): Result<Item, Rejection>; async reset(): Result<void, string>; verify(): Result<int32, int32>; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     kotlin = tmp_path / "kotlin"
@@ -215,7 +215,7 @@ def test_kotlin_business_results_export_typed_branches_in_both_directions(tmp_pa
 def test_kotlin_optionals_preserve_presence_in_records_calls_and_results(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
-    source = "module demo; record Asset { file: optional<bytes>; score: optional<float32>; } interface Store { async load(id: optional<int32>): optional<Asset>; verify(input: optional<Asset>): Result<optional<int32>, optional<string>>; }"
+    source = "record Asset { file: optional<bytes>; score: optional<float32>; } interface Store { async load(id: optional<int32>): optional<Asset>; verify(input: optional<Asset>): Result<optional<int32>, optional<string>>; }"
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     compiler = Compiler.from_file(config)
     kotlin = tmp_path / "kotlin"

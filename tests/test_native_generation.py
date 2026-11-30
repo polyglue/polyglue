@@ -11,7 +11,6 @@ from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
 
 _SOURCE = """
-module demo;
 record Outer { item: Inner; }
 record Inner { account_id: uint64; }
 interface Store { load(input: Outer, count: int16): Outer; reset(): void; }
@@ -83,7 +82,7 @@ def test_cpp_namespace_override_keeps_the_c_contract_and_other_target_defaults(t
 
 
 def test_c_async_operation_identity_and_target_selection(tmp_path):
-    source = "module demo; record Value { count: int32; } interface Store { async load(input: Value): Value; async reset(): void; loadComplete(): int32; }"
+    source = "record Value { count: int32; } interface Store { async load(input: Value): Value; async reset(): void; loadComplete(): int32; }"
     compiler = Compiler.from_file(project(tmp_path, source))
     plan = compiler.validate("c")
     load, reset, load_complete = plan.interfaces[0].operations
@@ -112,7 +111,7 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
 
 @pytest.mark.parametrize("declarations", ["record Value { enabled: bool; } record Container { value: Value; }", "interface Store { test(): bool; }", "interface Store { test(enabled: bool): void; }"])
 def test_boolean_positions_use_native_target_types(tmp_path, declarations):
-    compiler = Compiler.from_file(project(tmp_path, f"module demo; {declarations}"))
+    compiler = Compiler.from_file(project(tmp_path, declarations))
     output = tmp_path / "generated"
     compiler.generate("cpp", output)
     cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
@@ -126,7 +125,7 @@ def test_boolean_positions_use_native_target_types(tmp_path, declarations):
 
 
 def test_floating_types_are_lowered_in_all_existing_profiles(tmp_path):
-    source = "module demo; record Measurement { ratio: float32; precision: float64; } interface Store { recordValue(input: Measurement): Measurement; scalar(narrow: float32): float64; }"
+    source = "record Measurement { ratio: float32; precision: float64; } interface Store { recordValue(input: Measurement): Measurement; scalar(narrow: float32): float64; }"
     compiler = Compiler.from_file(project(tmp_path, source))
 
     for target in ("c", "cpp", "dart", "kotlin", "objc", "swift", "wasm"):
@@ -138,7 +137,7 @@ def test_floating_types_are_lowered_in_all_existing_profiles(tmp_path):
 
 def test_nominal_members_are_emitted_and_part_of_the_contract(tmp_path):
     shapes = "flags Rights { None = 0, Read = 1, High = 2147483648, All = 2147483649 } record Input { state: State; rights: Rights; } interface Store { async save(input: Input): Rights; load(): State; }"
-    source = f"module demo; enum State {{ Default = -2147483648, Open = 32 }} {shapes}"
+    source = f"enum State {{ Default = -2147483648, Open = 32 }} {shapes}"
     compiler = Compiler.from_file(project(tmp_path, source))
     left = compiler.validate("c")
     assert [enum.known_mask for enum in left.enums] == [2147483649, 0]
@@ -201,7 +200,7 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
     ],
 )
 def test_rejects_unlowerable_semantics_before_creating_artifacts(tmp_path, declarations, code):
-    compiler = Compiler.from_file(project(tmp_path, f"module demo; {declarations}"))
+    compiler = Compiler.from_file(project(tmp_path, declarations))
     root = tmp_path / "generated"
 
     with pytest.raises(SemanticError) as raised:
@@ -213,7 +212,7 @@ def test_rejects_unlowerable_semantics_before_creating_artifacts(tmp_path, decla
 
 @pytest.mark.parametrize("declarations", ["record Item { text: string; }", "interface Service { read(): bytes; }", "interface Service { write(data: bytes): void; }"])
 def test_synchronous_values_share_the_c_header_across_targets(tmp_path, declarations):
-    compiler = Compiler.from_file(project(tmp_path, f"module demo; {declarations}"))
+    compiler = Compiler.from_file(project(tmp_path, declarations))
     compiler.generate("c", tmp_path / "c")
     header = (tmp_path / "c" / "polyglue-native.h").read_bytes()
 
@@ -224,7 +223,6 @@ def test_synchronous_values_share_the_c_header_across_targets(tmp_path, declarat
 
 def test_scalar_record_defaults_are_applied_only_by_supported_host_constructors(tmp_path):
     source = r"""
-module demo;
 private const Greeting: string = "\u0000💡\"$";
 private const Alias: string = Greeting;
 enum Mode { Ready = 4 }
@@ -314,7 +312,6 @@ interface Store { load(input: Settings): Settings; }
 
 def test_scalar_arrays_lower_to_the_same_c_abi_with_cpp_defaults(tmp_path):
     source = """
-module demo;
 private const Samples: array<float32> = [-0.0, 1.5];
 record Value {
     samples: array<float32> = Samples;
@@ -428,7 +425,7 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
 
 
 def test_scalar_only_lists_preserve_boolean_capture_and_foundation_boxing(tmp_path):
-    source = "module demo; interface Probe { bits(input: list<bool>): list<bool>; }"
+    source = "interface Probe { bits(input: list<bool>): list<bool>; }"
     compiler = Compiler.from_file(project(tmp_path / "input", source))
     output = tmp_path / "cpp"
     compiler.generate("cpp", output)
@@ -462,20 +459,20 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
     with pytest.raises(SemanticError, match=r"Enum and flags lists currently require the C or C\+\+ target"):
         compiler.validate("swift")
 
-    source = "module demo; enum Mode { Ready = 7 } interface Service { run(input: list<Mode>): list<Mode>; }"
+    source = "enum Mode { Ready = 7 } interface Service { run(input: list<Mode>): list<Mode>; }"
     previous = Compiler.from_file(project(tmp_path / "previous", source)).validate("c")
     updated = Compiler.from_file(project(tmp_path / "updated", source.replace("Ready = 7", "Ready = 8"))).validate("c")
     assert previous.interfaces[0].contract != updated.interfaces[0].contract
 
-    record_source = "module demo; record Entry { count: int32; } interface Service { run(input: list<Entry>): list<Entry>; }"
+    record_source = "record Entry { count: int32; } interface Service { run(input: list<Entry>): list<Entry>; }"
     with pytest.raises(SemanticError, match="Native type is not implemented: list"):
         Compiler.from_file(project(tmp_path / "record", record_source)).validate("c")
 
-    constant_source = "module demo; private const Pairs: list<list<int32>> = [[1]]; interface Service { run(): void; }"
+    constant_source = "private const Pairs: list<list<int32>> = [[1]]; interface Service { run(): void; }"
     with pytest.raises(SemanticError, match="Expected a public record, interface, enum or flags declaration"):
         Compiler.from_file(project(tmp_path / "nested", constant_source)).validate("c")
 
-    set_source = "module demo; private const Numbers: set<int32> = [1]; interface Service { run(): void; }"
+    set_source = "private const Numbers: set<int32> = [1]; interface Service { run(): void; }"
     with pytest.raises(SemanticError, match="Expected a public record, interface, enum or flags declaration"):
         Compiler.from_file(project(tmp_path / "set", set_source)).validate("c")
 
@@ -604,7 +601,7 @@ def test_swift_scalar_lists_use_native_arrays_and_preserve_distinct_scalar_kinds
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])
 def test_async_value_generation_captures_arguments_and_materializes_results(tmp_path, method):
-    source = f"module demo; record Outer {{ item: Inner; }} record Inner {{ text: string; }} interface Service {{ async {method}; }}"
+    source = f"record Outer {{ item: Inner; }} record Inner {{ text: string; }} interface Service {{ async {method}; }}"
 
     compiler = Compiler.from_file(project(tmp_path, source))
     compiler.generate("cpp", tmp_path / "generated")
@@ -630,7 +627,7 @@ def test_rejects_wrong_targets_empty_selection_and_multi_module_plan(tmp_path):
     assert raised.value.code == "NATIVE_EMPTY"
 
     project(first)
-    project(tmp_path / "second", "module other; record Item { id: int32; }", "other")
+    project(tmp_path / "second", "record Item { id: int32; }", "other")
     config = tmp_path / "polyglue.yaml"
     config.write_text("modules: [first/module.yaml, second/module.yaml]", encoding="utf-8")
     with pytest.raises(SemanticError) as raised:
@@ -640,7 +637,7 @@ def test_rejects_wrong_targets_empty_selection_and_multi_module_plan(tmp_path):
 
 @pytest.mark.parametrize("module", ["std", "class"])
 def test_reserved_cpp_namespace_requires_an_override_without_changing_the_idl(tmp_path, module):
-    config = project(tmp_path, f"module {module}; record Item {{ id: int32; }}", module)
+    config = project(tmp_path, "record Item { id: int32; }", module)
     compiler = Compiler.from_file(config)
     original = config.read_text(encoding="utf-8")
 
@@ -819,7 +816,7 @@ def test_recovery_discards_verified_backup_after_success(tmp_path):
 
 
 def test_result_specializations_share_one_c_type_and_track_payload_shape(tmp_path):
-    source = "module demo; record Session { id: string; } enum Fault { Invalid = 1 } interface Login { async start(): Result<Session, Fault>; resume(): Result<Session, Fault>; end(): Result<void, Fault>; }"
+    source = "record Session { id: string; } enum Fault { Invalid = 1 } interface Login { async start(): Result<Session, Fault>; resume(): Result<Session, Fault>; end(): Result<void, Fault>; }"
     compiler = Compiler.from_file(project(tmp_path, source))
     plan = compiler.validate("cpp")
     start, resume, end = plan.interfaces[0].operations
@@ -851,7 +848,7 @@ def test_result_specializations_share_one_c_type_and_track_payload_shape(tmp_pat
 
 
 def test_optional_layout_orders_dependencies_and_shares_native_abi(tmp_path):
-    source = "module demo; record Filter { value: optional<Reading>; } record Reading { text: optional<string>; } interface Service { read(input: Filter): optional<Reading>; async choose(input: optional<int32>): Result<optional<int32>, optional<string>>; }"
+    source = "record Filter { value: optional<Reading>; } record Reading { text: optional<string>; } interface Service { read(input: Filter): optional<Reading>; async choose(input: optional<int32>): Result<optional<int32>, optional<string>>; }"
     compiler = Compiler.from_file(project(tmp_path, source))
     plan = compiler.validate("cpp")
     c = tmp_path / "c"
@@ -876,7 +873,7 @@ def test_optional_layout_orders_dependencies_and_shares_native_abi(tmp_path):
 
 
 def test_optional_record_operation_fingerprint_tracks_payload_layout(tmp_path):
-    source = "module demo; record Reading { value: int32; } interface Service { async read(): optional<Reading>; }"
+    source = "record Reading { value: int32; } interface Service { async read(): optional<Reading>; }"
     original = Compiler.from_file(project(tmp_path / "original", source)).validate("c")
     changed = Compiler.from_file(project(tmp_path / "changed", source.replace("int32", "uint32"))).validate("c")
     assert original.optionals[0].c_name == changed.optionals[0].c_name

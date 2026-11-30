@@ -9,15 +9,35 @@ from polyglue.interface_body import InterfaceBody
 from polyglue.literal_kind import LiteralKind
 from polyglue.record_body import RecordBody
 from polyglue.source_parser import parse_source
+from polyglue.source_span import SourceSpan
 from polyglue.specialization_body import SpecializationBody
 from polyglue.variant_body import VariantBody
 
 
+def test_header_uses_owner_module_and_preserves_import_spans():
+    source = """import common.User;
+import common.Page as UserPage;
+import common as shared;
+import app.domain.{User, State};
+"""
+    header = parse_source(source, "models.idl", ("app", "models")).header
+    assert header.name == ("app", "models")
+    assert header.span == SourceSpan("models.idl", 1, 1, 1, 1, 0, 0)
+    assert [(item.path, item.alias, item.members) for item in header.imports] == [(("common", "User"), None, ()), (("common", "Page"), "UserPage", ()), (("common",), "shared", ()), (("app", "domain"), None, ("User", "State"))]
+    for item, expected in zip(header.imports, source.splitlines(), strict=True):
+        assert item.span.source_name == "models.idl"
+        assert source[item.span.start_offset : item.span.end_offset] == expected
+        assert item.span.column == 1
+
+
+def test_long_import_path_is_flat():
+    names = ("app",) + ("nested",) * 3000 + ("User",)
+    source = "import " + ".".join(names) + ";"
+    assert parse_source(source, "example.idl", ("example",)).header.imports[0].path == names
+
+
 def test_typed_declaration_bodies_and_exact_spans():
-    source = """/// Module documentation.
-@tag()
-module app;
-/// Page documentation.
+    source = """/// Page documentation.
 @deprecated("old")
 private record Page<T, U> {
     /// Stored values.
@@ -43,10 +63,7 @@ callback Notify(): void;
 const Default: State = State.Ready;
 specialize app.Page<domain.User, State> as UserPage;
 """
-    unit = parse_source(source, "app.idl")
-    assert unit.header.metadata.documentation == ("/// Module documentation.",)
-    assert unit.header.metadata.annotations[0].name == ("tag",)
-    assert unit.header.metadata.annotations[0].arguments == ()
+    unit = parse_source(source, "app.idl", ("app",))
     page, state, flags, variant, base, service, changed, notify, constant, specialization = unit.declarations
     assert isinstance(page.body, RecordBody)
     assert page.metadata.documentation == ("/// Page documentation.",)
@@ -107,13 +124,12 @@ specialize app.Page<domain.User, State> as UserPage;
 
 
 def test_literal_syntax_preserves_order_and_raw_tokens():
-    source = r"""module values;
-const Mapping: map<string, list<bool>> = {"z": [true, false], "a": []};
+    source = r"""const Mapping: map<string, list<bool>> = {"z": [true, false], "a": []};
 const Real: float64 = -1.25e+3;
 const Text: string = "a\n\uD83D\uDE00";
 const Empty: map<string, bool> = {};
 """
-    mapping, real, text, empty = parse_source(source, "values.idl").declarations
+    mapping, real, text, empty = parse_source(source, "values.idl", ("values",)).declarations
     value = mapping.body.value
     assert value.kind == LiteralKind.MAP
     first, second = value.children
@@ -131,8 +147,8 @@ def test_deep_types_and_map_literals_are_normalized_without_recursive_conversion
     depth = 250
     type_source = "list<" * depth + "int32" + ">" * depth
     literal_source = '{"key":' * depth + "0" + "}" * depth
-    source = f"module values; const Nested: {type_source} = {literal_source};"
-    declaration = parse_source(source, "deep.idl").declarations[0]
+    source = f"const Nested: {type_source} = {literal_source};"
+    declaration = parse_source(source, "deep.idl", ("values",)).declarations[0]
     type_node = declaration.body.type
     literal_node = declaration.body.value
     for _ in range(depth):

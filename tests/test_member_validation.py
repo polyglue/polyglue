@@ -10,7 +10,7 @@ def analyze(tmp_path, source: str):
     manifest.write_text("module: {name: app}", encoding="utf-8")
     (tmp_path / "idl").mkdir(exist_ok=True)
     path = tmp_path / "idl" / "app.idl"
-    path.write_text("module app;\n" + source, encoding="utf-8")
+    path.write_text(source, encoding="utf-8")
     return analyze_sources({("app",): SourceModule(manifest)}, [("app",)])
 
 
@@ -62,7 +62,7 @@ def test_integer_bounds_and_oversized_tokens(tmp_path, source):
     with pytest.raises(SemanticError) as raised:
         analyze(tmp_path, source)
     assert raised.value.code == "INTEGER_RANGE"
-    assert raised.value.span.line == 2
+    assert raised.value.span.line == 1
 
 
 def test_long_leading_zeroes_are_mathematically_valid(tmp_path):
@@ -75,4 +75,4 @@ def test_flags_cannot_invent_bits(tmp_path, source):
     with pytest.raises(SemanticError) as raised:
         analyze(tmp_path, source)
     assert raised.value.code == "UNKNOWN_FLAG_BITS"
-    assert raised.value.span.line == 2
+    assert raised.value.span.line == 1

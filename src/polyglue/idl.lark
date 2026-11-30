@@ -1,5 +1,4 @@
-start: module_decl import_decl* declaration*
-module_decl: DOC* annotation* "module" qualified_name ";"
+start: import_decl* declaration*
 import_decl: "import" IDENTIFIER (import_segment+ (import_alias | import_group)? | import_alias | import_group) ";"
 import_segment: "." IDENTIFIER
 import_alias: "as" IDENTIFIER
@@ -46,7 +45,7 @@ annotation_argument: IDENTIFIER ":" literal -> named_argument
 map_entry: literal ":" literal
 
 BUILTIN: /(?:bool|int8|int16|int32|int64|uint8|uint16|uint32|uint64|float32|float64|string|bytes|void|date|timestamp|duration|uuid|list|array|set|map|optional|Result|Stream|WeakRef|CancellationToken|DataView|MutableDataView|DataRef)(?![A-Za-z0-9_])/
-IDENTIFIER: /(?!(?:module|import|as|record|enum|flags|variant|interface|callback|const|static|async|public|private|specialize|true|false|null|bool|int8|int16|int32|int64|uint8|uint16|uint32|uint64|float32|float64|string|bytes|void|date|timestamp|duration|uuid|list|array|set|map|optional|Result|Stream|WeakRef|CancellationToken|DataView|MutableDataView|DataRef)(?![A-Za-z0-9_]))[A-Za-z_][A-Za-z0-9_]*/
+IDENTIFIER: /(?!(?:import|as|record|enum|flags|variant|interface|callback|const|static|async|public|private|specialize|true|false|null|bool|int8|int16|int32|int64|uint8|uint16|uint32|uint64|float32|float64|string|bytes|void|date|timestamp|duration|uuid|list|array|set|map|optional|Result|Stream|WeakRef|CancellationToken|DataView|MutableDataView|DataRef)(?![A-Za-z0-9_]))[A-Za-z_][A-Za-z0-9_]*/
 FLOAT.2: /[+-]?(?:[0-9]+\.[0-9]+(?:[eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)/
 INTEGER: /[+-]?[0-9]+/
 STRING: /"(?:[^"\\\x00-\x1f]|\\(?:["\\nrt]|u[0-9a-fA-F]{4}))*"/

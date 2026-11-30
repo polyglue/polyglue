@@ -1,17 +1,15 @@
 import re
 from pathlib import Path
 
-from lark import UnexpectedInput
-
 from polyglue.config_yaml import ConfigValue, config_error, read_config_yaml
 from polyglue.native_names import valid_clang_module, valid_cpp_namespace
-from polyglue.parser import parse_idl
+from polyglue.parser import valid_identifier
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_frontend import analyze_sources
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_module import SourceModule
 
-_MODULE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
+_PACKAGE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
 _OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
 _VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 _MAX_MANIFESTS = 256
@@ -89,17 +87,8 @@ def _load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceM
 
 def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
     config = _mapping(path, document, "module configuration", {"module", "sources", "excludes", "dependencies", "targets"})
-    metadata = _mapping(path, config.get("module"), "module", {"name", "version"})
-    name = _text(path, metadata.get("name"), "module.name")
-
-    if not _MODULE_NAME.fullmatch(name):
-        raise config_error(path, f"Invalid module name: {name}")
-
-    try:
-        parse_idl(f"module {name};")
-    except UnexpectedInput as error:
-        raise config_error(path, f"Reserved identifier in module name: {name}") from error
-
+    metadata = _mapping(path, config.get("module", {}), "module", {"name", "version"})
+    name = _module_name(path, metadata)
     version = _version(path, metadata)
     sources = _strings(path, config.get("sources", ["idl/**/*.idl"]), "sources")
     excludes = _strings(path, config.get("excludes", []), "excludes")
@@ -128,7 +117,7 @@ def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
     if "package" in kotlin:
         package = _text(path, kotlin["package"], "targets.kotlin.package")
 
-        if not _MODULE_NAME.fullmatch(package) or package.split(".", 1)[0] in {"java", "kotlin"}:
+        if not _PACKAGE_NAME.fullmatch(package) or package.split(".", 1)[0] in {"java", "kotlin"}:
             raise config_error(path, f"Invalid Kotlin package: {package}")
 
     if "namespace" in cpp:
@@ -152,6 +141,27 @@ def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
         objc_prefix = prefix
 
     return SourceManifest(tuple(name.split(".")), version, sources, excludes, tuple(edges), package, cpp_namespace, objc_module, objc_prefix)
+
+
+def _module_name(path: Path, metadata: dict[str, ConfigValue]) -> str:
+    if "name" in metadata:
+        name = _text(path, metadata["name"], "module.name")
+
+        if not _valid_module_name(name):
+            raise config_error(path, f"Invalid module name: {name}")
+
+        return name
+
+    name = path.parent.name.replace("-", "_")
+
+    if not _valid_module_name(name):
+        raise config_error(path, f"Cannot derive a module name from the directory {path.parent.name!r}. Set module.name.")
+
+    return name
+
+
+def _valid_module_name(name: str) -> bool:
+    return all(valid_identifier(part) for part in name.split("."))
 
 
 def _manifest_path(path: Path) -> Path:

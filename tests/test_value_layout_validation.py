@@ -30,12 +30,11 @@ def analyze(tmp_path, source):
     ],
 )
 def test_recursive_inline_layouts_are_rejected(tmp_path, declarations, chain, token):
-    source = "module app; " + declarations
     with pytest.raises(SemanticError, match=chain) as raised:
-        analyze(tmp_path, source)
+        analyze(tmp_path, declarations)
     error = raised.value
     assert error.code == "RECURSIVE_VALUE_LAYOUT"
-    assert source[error.span.start_offset : error.span.end_offset] == token
+    assert declarations[error.span.start_offset : error.span.end_offset] == token
     assert len(error.related) == chain.count(" -> ") - 1
 
 
@@ -44,8 +43,8 @@ def test_actual_cycle_edges_exclude_unrelated_prefix_and_resolve_file_imports(tm
     manifest.write_text("module: {name: app}", encoding="utf-8")
     directory = tmp_path / "idl"
     directory.mkdir()
-    left = "module app; import app.C as Other; record A { prefix: B; } record B { next: Other; }"
-    right = "module app; variant C { Empty; Next: app.B; }"
+    left = "import app.C as Other; record A { prefix: B; } record B { next: Other; }"
+    right = "variant C { Empty; Next: app.B; }"
     (directory / "left.idl").write_text(left, encoding="utf-8")
     (directory / "right.idl").write_text(right, encoding="utf-8")
     with pytest.raises(SemanticError, match="app.B -> app.C -> app.B") as raised:
@@ -61,8 +60,7 @@ def test_actual_cycle_edges_exclude_unrelated_prefix_and_resolve_file_imports(tm
 def test_collection_and_reference_indirection_and_diamond_are_legal(tmp_path):
     result = analyze(
         tmp_path,
-        """module app;
-interface Service { load(): Node; }
+        """interface Service { load(): Node; }
 callback Changed(value: Node): void;
 enum State { Ready = 0 }
 record Leaf { state: State; }
@@ -79,10 +77,10 @@ record Holder { direct: Box<Node>; alias: NodeBox; }
 
 
 def test_long_direct_chain_does_not_recurse_and_dependency_names_resolve():
-    domain = parse_source("module domain; record Root {}", "domain.idl")
+    domain = parse_source("record Root {}", "domain.idl", ("domain",))
     declarations = [f"record N{index:04d} {{ child: N{index + 1:04d}; }}" for index in range(1499)]
     declarations.extend(["record N1499 { child: Remote.Root; }", "record ZChild { child: N0001; }"])
-    app = parse_source("module app; import domain as Remote;\n" + "\n".join(declarations), "app.idl")
+    app = parse_source("import domain as Remote;\n" + "\n".join(declarations), "app.idl", ("app",))
     units = (app, domain)
     symbols = index_symbols(units)
     graph = {("app",): {("domain",)}, ("domain",): set()}

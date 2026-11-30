@@ -1,5 +1,3 @@
-module web_preferences;
-
 private const Greeting: string = "New user\u0000💡";
 
 enum Mode {

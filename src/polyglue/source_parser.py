@@ -9,9 +9,10 @@ from polyglue.enum_member import EnumMember
 from polyglue.expression_parser import parse_literal, parse_type
 from polyglue.field_declaration import FieldDeclaration
 from polyglue.generic_parameter import GenericParameter
+from polyglue.import_declaration import ImportDeclaration
 from polyglue.interface_body import InterfaceBody
 from polyglue.metadata_parser import parse_metadata
-from polyglue.module_parser import parse_module_header
+from polyglue.module_header import ModuleHeader
 from polyglue.parameter import Parameter
 from polyglue.parser import parse_idl
 from polyglue.record_body import RecordBody
@@ -23,12 +24,29 @@ from polyglue.variant_body import VariantBody
 from polyglue.variant_case import VariantCase
 
 
-def parse_source(source: str, source_name: str, *, max_bytes: int = 16 * 1024 * 1024, max_depth: int = 256) -> SourceUnit:
+def parse_source(source: str, source_name: str, module: tuple[str, ...], *, max_bytes: int = 16 * 1024 * 1024, max_depth: int = 256) -> SourceUnit:
     tree = parse_idl(source, max_bytes=max_bytes, max_depth=max_depth)
-    header = parse_module_header(tree, source_name)
+    imports = tuple(_parse_import(node, source_name) for node in tree.find_data("import_decl"))
+    header = ModuleHeader(module, imports, SourceSpan(source_name, 1, 1, 1, 1, 0, 0))
     declarations = tuple(_parse_declaration(node, source_name) for node in tree.find_data("declaration"))
 
     return SourceUnit(header, declarations)
+
+
+def _parse_import(node: Tree, source_name: str) -> ImportDeclaration:
+    path = [str(node.children[0])]
+    alias = None
+    members = ()
+
+    for suffix in node.children[1:]:
+        if suffix.data == "import_segment":
+            path.append(str(suffix.children[0]))
+        elif suffix.data == "import_alias":
+            alias = str(suffix.children[0])
+        else:
+            members = tuple(str(member) for member in suffix.children)
+
+    return ImportDeclaration(tuple(path), alias, members, SourceSpan.from_tree(source_name, node))
 
 
 def _name(node: Tree) -> str:

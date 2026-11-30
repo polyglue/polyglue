@@ -7,7 +7,7 @@ from polyglue.source_discovery import discover_sources
 from polyglue.source_loader import load_source_units
 
 
-def make_file(path: Path, content: str = "module domain;") -> Path:
+def make_file(path: Path, content: str = "") -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
     return path

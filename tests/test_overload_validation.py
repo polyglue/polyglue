@@ -10,7 +10,7 @@ def make_module(root, name, source, dependencies=()):
     (directory / "idl").mkdir(parents=True)
     manifest = directory / "module.yaml"
     manifest.write_text("module: {name: " + name + "}", encoding="utf-8")
-    (directory / "idl" / "main.idl").write_text("module " + name + ";\n" + source, encoding="utf-8")
+    (directory / "idl" / "main.idl").write_text(source, encoding="utf-8")
     return SourceModule(manifest, frozenset(dependencies))
 
 
