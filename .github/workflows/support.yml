@@ -49,3 +49,58 @@ jobs:
           cmake -S tests/native -B build/native -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/native --parallel
           ctest --test-dir build/native --output-on-failure
+
+  generated:
+    name: ${{ matrix.label }} (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: ASan + LSan + UBSan
+            sanitizers: "address,undefined"
+          - label: TSan
+            sanitizers: thread
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Allow ThreadSanitizer address mappings
+        if: matrix.sanitizers == 'thread'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Detect the seeded faults
+        env:
+          SANITIZERS: ${{ matrix.sanitizers }}
+          ASAN_OPTIONS: detect_leaks=1
+        run: |
+          mkdir -p build/faults
+          if [ "$SANITIZERS" = thread ]; then
+            sh tests/sanitizer-faults/run.sh tests/sanitizer-faults/thread.cpp thread "data race" build/faults
+          else
+            sh tests/sanitizer-faults/run.sh tests/sanitizer-faults/address.c address "heap-use-after-free" build/faults
+            sh tests/sanitizer-faults/run.sh tests/sanitizer-faults/leak.c address "detected memory leaks" build/faults
+            sh tests/sanitizer-faults/run.sh tests/sanitizer-faults/undefined.c undefined "signed integer overflow" build/faults
+          fi
+      - name: Build and execute the instrumented generated fixtures
+        env:
+          SANITIZERS: ${{ matrix.sanitizers }}
+          CC: clang
+          CXX: clang++
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+          TSAN_OPTIONS: halt_on_error=1
+        run: |
+          flags="-fsanitize=$SANITIZERS -fno-sanitize-recover=all -fno-omit-frame-pointer"
+          for fixture in native native-async native-values native-result native-optional native-arrays native-lists native-lists/nominal native-interfaces native-callbacks; do
+            name=$(echo "$fixture" | tr / -)
+            uv run --locked polyglue generate --config "examples/$fixture/module.yaml" --target cpp --output "build/generated-$name"
+            cmake -S "examples/$fixture" -B "build/consumer-$name" -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-$name" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+            cmake --build "build/consumer-$name" --parallel
+            ctest --test-dir "build/consumer-$name" --output-on-failure
+          done

@@ -101,3 +101,5 @@ ctest --test-dir build/native --output-on-failure
 ```
 
 The native tests exercise a handwritten typed function table, synchronous calls racing with close, inline and deferred async completion, cancelled delivery during materialization, start racing with close and allocation failures before and after admission. See [native generation](native-generation.md) for the independent generated C and C++ consumer fixtures.
+
+The Support workflow runs these tests under ASan, UBSan and TSan on macOS. On Linux it generates every C and C++ example and runs its fixtures with Clang under ASan, LeakSanitizer and UBSan, and separately under TSan. Before each Linux run, `tests/sanitizer-faults/run.sh` compiles a seeded fault for each sanitizer and requires its report, so a sanitizer that silently stops working fails the job. MemorySanitizer is not run, because it needs the whole program, including the C++ standard library, to be instrumented.
