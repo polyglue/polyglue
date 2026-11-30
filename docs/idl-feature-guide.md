@@ -77,7 +77,7 @@ The `owner` comes from a provider binding in an explicit context. See the runnab
 | `setPrecision(value: float64): void;` | `api->setPrecision(0.5)` | `api.setPrecision(0.5)` | `try api.setPrecision(value: Double(0.5))` |
 | `reset(): void;` | `api->reset()` | `api.reset()` | `try api.reset()` |
 
-`void` is a return type. A successful void call carries no value. See the [type contract](../PROJECT.md#54-complete-type-mapping-contract) for numeric ranges and conversion rules.
+`void` is a return type. A successful void call carries no value. See the [type contract](../PROJECT.md#53-type-mapping-contract) for numeric ranges and conversion rules.
 
 ## 🧩 Records, nominal values and operations
 
@@ -191,9 +191,9 @@ C and C++ validate every list element. Flag lists keep combinations of declared 
 | Map | `setCounts(values: map<int32, int64>): void;` | `api->setCounts(counts)` | `api.setCounts(mapOf(1 to 2L))` | `try api.setCounts(values: [1: 2])` |
 | Variant | `variant State { Pending; Ready: int32; }` with `setState(value: State): void;` | `api->setState(state)` with the named `Ready` case | `api.setState(State.Ready(7))` | `try api.setState(value: .ready(7))` |
 
-A `Ready` variant case has a payload, and `Pending` represents a state by itself. A collection copy, scoped borrow and retained buffer have distinct lifetime contracts. [Type and value semantics](../PROJECT.md#53-value-and-error-rules)
+A `Ready` variant case has a payload, and `Pending` represents a state by itself. A collection copy, scoped borrow and retained buffer have distinct lifetime contracts. [Type and value semantics](../PROJECT.md#52-value-and-error-rules)
 
-Source analysis resolves collection constants and field defaults with supported elements. It preserves empty collections, absent optionals and the values of referenced constants. [Literal rules](../PROJECT.md#48-declaration-syntax-and-semantic-validation-baseline)
+Source analysis resolves collection constants and field defaults with supported elements. It preserves empty collections, absent optionals and the values of referenced constants. [Literal rules](../PROJECT.md#43-lexical-rules-and-syntax-baseline)
 
 ## 🎯 Business results
 
@@ -218,7 +218,7 @@ Source analysis resolves collection constants and field defaults with supported 
 | Scoped write | `fill(data: MutableDataView): void;` | `api->fill(view)` | `api.fill(view)` | `try api.fill(data: view)` |
 | Owned buffer | `openBuffer(): DataRef;` | `auto buffer = api->openBuffer()` | `val buffer = api.openBuffer()` | `let buffer = try api.openBuffer()` |
 
-Generated proxies already hold internal owning provider references. The owning interface value row covers returning a declared interface from another IDL method. The native runtime already provides [shared cancellation](native-support.md#shared-cancellation). The table shows the planned feature of passing that capability as a typed IDL value. Stream acquisition and subscription each have an owner. See the [stream contract](../PROJECT.md#143-streams) and [memory contract](../PROJECT.md#13-memory-and-buffers).
+Generated proxies already hold internal owning provider references. The owning interface value row covers returning a declared interface from another IDL method. The native runtime already provides [shared cancellation](native-support.md#shared-cancellation). The table shows the planned feature of passing that capability as a typed IDL value. Stream acquisition and subscription each have an owner. See the [stream contract](../PROJECT.md#135-streams) and [memory contract](../PROJECT.md#12-memory-and-buffers).
 
 ## 📝 Declaration and organization
 
@@ -256,7 +256,7 @@ The examples in this table show independent IDL fragments. Module dependencies a
 | Typed registry | 🧭 Register an implementation of an ordinary `Device` interface in an explicit context. | Resolve `Device` through the typed registry for the target, then call its ordinary methods. |
 | Template overrides and naming | 🧭 A module selects an explicit target template or naming override for its generated API. | Call the resolved public method in the selected target. The logical IDL and ABI identity stay explicit. |
 
-See the [external type contract](../PROJECT.md#57-custom-and-external-type-extension-system), [registry contract](../PROJECT.md#152-optional-registry-api) and [template contract](../PROJECT.md#115-template-override-system-mandatory).
+See the [external type contract](../PROJECT.md#513-external-types), [registry contract](../PROJECT.md#142-registry-api) and [template contract](../PROJECT.md#105-template-overrides).
 
 ## 🔍 Similar features with different jobs
 

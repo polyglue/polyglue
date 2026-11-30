@@ -31,7 +31,7 @@ On Android and iOS the call follows the same path.
 Flutter/Dart → FFI → C ABI → C++ LoginService → HTTP API
 ```
 
-The platform plugin can load the native library and supply the provider reference at startup. The same C++ provider serves both apps. It uses asynchronous HTTP or runs blocking HTTP work on an application-owned executor. The result returns to the Dart isolate that started the call. [Execution and thread rules](../PROJECT.md#1477-blocking-native-http-from-a-host-owned-worker-concrete-usage)
+The platform plugin can load the native library and supply the provider reference at startup. The same C++ provider serves both apps. It uses asynchronous HTTP or runs blocking HTTP work on an application-owned executor. The result returns to the Dart isolate that started the call. [Execution and thread rules](../PROJECT.md#1313-blocking-native-call-from-an-application-worker)
 
 The Flutter login example exercises this path on macOS, the Android emulator and the iOS simulator. The C++ provider calls a loopback API on an application-owned worker with a bounded queue. The form stays responsive as it waits for the response. [Flutter login example](../examples/flutter/login/README.md)
 
@@ -69,9 +69,9 @@ The runtime routes commands to the chosen provider. Audio stays in the platform 
 2. Initialize an explicit native context and attach the participating runtimes to it. Bind the C++ login provider and the platform's audio provider. Give Dart a typed connection to each provider.
 3. Pass `LoginService` to the Flutter sign-in flow and `AudioPlayer` to the playback controls. At shutdown, stop new calls, drain pending work and release providers and attachments before disposing of the context.
 
-A direct provider reference works when the implementation is chosen at startup. The typed registry design also supports selecting providers dynamically. [Three-layer registry example](../PROJECT.md#158-three-layer-application-example)
+A direct provider reference works when the implementation is chosen at startup. The typed registry design also supports selecting providers dynamically. [Three-layer registry example](../PROJECT.md#146-three-layer-example)
 
-Flutter Web uses JS interop and can share the typed contracts with browser-compatible providers. [Flutter integration contract](../PROJECT.md#1613-flutter-integration-target)
+Flutter Web uses JS interop and can share the typed contracts with browser-compatible providers. [Flutter integration contract](../PROJECT.md#1510-flutter-integration)
 
 ## 🧪 Current coverage
 

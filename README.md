@@ -32,10 +32,11 @@ For example, two apps can call the same native logic. That logic can also call s
 
 ## ✨ Features
 
-- Reuse types and interfaces across modules.
-- Call and implement typed interfaces.
-- Configure generated names per target.
-- Cancel async calls in C and C++.
+- Describe types and interfaces once and reuse them across modules.
+- Call and implement typed interfaces in both directions.
+- Configure every target in one YAML file, with defaults for anything you leave out.
+- Generate source only. Your own toolchain compiles and ships it.
+- Await async calls, and cancel them in C and C++.
 
 ## 💻 Languages
 
@@ -78,6 +79,7 @@ See the [target matrix](PROJECT.md#2-supported-languages-and-platforms) for cove
 ## 📚 Documentation
 
 - [IDL features and examples](docs/idl-feature-guide.md)
+- [Configuration and command line](docs/configuration.md)
 - [Call services across layers](docs/cross-layer-calls.md)
 - [Build the calculator example](docs/native-generation.md)
 - [Project specification](PROJECT.md)

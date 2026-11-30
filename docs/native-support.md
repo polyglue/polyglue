@@ -1,6 +1,6 @@
 # Native support prototype
 
-The C11 header `polyglue/abi.h` and C++20 library provide explicit context controls, native provider ownership tickets and synchronous invocation pins. The repository builds the prototype as the CMake target `PolyGlue::runtime`. C++ callers can link `PolyGlue::cpp` for typed RAII invocation pins. The ABI remains a candidate until the representative foreign-host tests in [the specification](../PROJECT.md#127-physical-abi-baseline-and-compatibility-gates) pass.
+The C11 header `polyglue/abi.h` and C++20 library provide explicit context controls, native provider ownership tickets and synchronous invocation pins. The repository builds the prototype as the CMake target `PolyGlue::runtime`. C++ callers can link `PolyGlue::cpp` for typed RAII invocation pins. The ABI remains a candidate until the representative foreign-host tests in [the specification](../PROJECT.md#119-physical-abi-baseline) pass.
 
 ## Ownership and invocation
 
