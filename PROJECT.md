@@ -3344,14 +3344,14 @@ Lookup uses native type tokens: KClass on the JVM, Swift metatypes, C++ template
 | Target | Set | Get | Observe |
 | --- | --- | --- | --- |
 | C++ | `ServiceRegistry::set<MediaPlayer>(player)` | `ServiceRegistry::get<MediaPlayer>()` | `ServiceRegistry::observe<MediaPlayer>(handler)` returns an RAII observation |
-| Swift | `ServiceRegistry.set(MediaPlayer.self, player)` | `ServiceRegistry.get(MediaPlayer.self)` | `ServiceRegistry.observe(MediaPlayer.self)` returns an `AsyncStream<Void>` |
+| Swift | `try ServiceRegistry.set(MediaPlayer.self, player)` | `try ServiceRegistry.get(MediaPlayer.self)` | `try ServiceRegistry.observe(MediaPlayer.self)` returns an `AsyncStream<Void>` |
 | Kotlin | `ServiceRegistry.set(MediaPlayer::class, player)` | `ServiceRegistry.get(MediaPlayer::class)` | `ServiceRegistry.observe(MediaPlayer::class)` returns a `Flow<Unit>` |
-| Dart | `ServiceRegistry.set<MediaPlayer>(player)` | `ServiceRegistry.get<MediaPlayer>()` | `ServiceRegistry.observe<MediaPlayer>()` returns a `Stream<void>` |
-| JS and TS | `ServiceRegistry.set(MediaPlayer, player)` | `ServiceRegistry.get(MediaPlayer)` | `ServiceRegistry.observe(MediaPlayer, listener)` returns a closable observation |
-| Objective-C | Generated class methods per interface with `NSError**` failures and a dispatch queue for observers |
-| C | Generated typed functions per interface over the `polyglue/service.h` ABI, with a function pointer and data for observers |
+| Dart | `bindings.services.set<MediaPlayer>(player)` | `bindings.services.get<MediaPlayer>()` | `bindings.services.observe<MediaPlayer>()` returns a `Stream<void>` |
+| JS and TS | `bindings.services.set(MediaPlayer, player)` | `bindings.services.get(MediaPlayer)` | `bindings.services.observe(MediaPlayer, listener)` returns a closable observation |
+| Objective-C | `[PKMediaPlayerService set:player error:&error]` | `[PKMediaPlayerService getWithError:&error]` | `[PKMediaPlayerService observeOnQueue:queue handler:block error:&error]` |
+| C | `polyglue_service_set(<prefix>_interface_<name>_service_key(), owner)` | `polyglue_service_get(key, &owner)` | `polyglue_service_observe(scope, key, &notification, &observation)` |
 
-Status: the core implements the slots, the process runtime and observation behind `polyglue/service.h`, with generated typed APIs for C, C++, Swift and Kotlin. Objective-C, Dart and JS/TS have no service adapter yet.
+Status: the core implements the slots, the process runtime and observation behind `polyglue/service.h`, with generated typed APIs for C, C++, Swift, Objective-C, Kotlin, Dart and JS/TS. Dart reaches the slots through `bindings.services`, and JS/TS through `bindings.services` with each interface's same-name runtime export as the token. The `examples/player` media player implements and uses one service in every language.
 
 ### 14.3 Process runtime
 
@@ -3522,7 +3522,7 @@ val users = ServiceRegistry.get(UserRepository::class).findAll()
 ```objc
 @import AppDomain;
 
-id<REPUserRepository> repo = [REPUserRepositoryService get];
+id<REPUserRepository> repo = [REPUserRepositoryService getWithError:&error];
 [repo findAllWithCompletion:^(NSArray<DOMUser *> *users, NSError *error) {
     /* Handle completion. */
 }];
@@ -3537,7 +3537,7 @@ id<REPUserRepository> repo = [REPUserRepositoryService get];
 **Provider and consumer:** `async throws`, checked continuations with exactly-once resume and cancellation propagation, typed closures, AsyncSequence streams and an explicit executor or actor policy. MainActor is enforced for UI APIs. Instance-only interfaces register or pass protocol references. Mixed static and instance interfaces use a generated owning facade with a nested provider role (section 7). Never block an actor waiting for a callback scheduled on that actor.
 
 ```swift
-let repo = ServiceRegistry.get(UserRepository.self)
+let repo = try ServiceRegistry.get(UserRepository.self)
 let users = try await repo.findAll()
 ```
 
@@ -3563,7 +3563,7 @@ users = await repo.find_all()
 **Provider and consumer:** Future and Completer, typed functions, Stream and cancellation. `NativeCallable.listener` or supported message dispatch delivers async operations and async callback envelopes from arbitrary threads. A synchronous callback, including one returning void, needs a supported same-context invocation and a queued listener cannot satisfy it. No synchronous Dart return on a foreign thread. Registered providers are rooted in their owning isolate. On detach or hot restart, invalidate registrations, drain or cancel operations and never call into a closed NativeCallable. Completion arguments stay valid until the isolate consumes them.
 
 ```dart
-final repo = ServiceRegistry.get<UserRepository>();
+final repo = bindings.services.get<UserRepository>();
 final users = await repo.findAll();
 ```
 
@@ -3595,7 +3595,7 @@ ServiceRegistry.set(UserRepository::class, AndroidUserRepository(store))
 ```
 
 ```dart
-final repository = ServiceRegistry.get<UserRepository>();
+final repository = bindings.services.get<UserRepository>();
 final users = await repository.findAll();
 final user = await repository.findById(BigInt.from(10));
 ```
@@ -3625,7 +3625,7 @@ var users = await repo.FindAllAsync();
 **Provider and consumer:** Promise, runtime-checked callables, AsyncIterable, an AbortSignal adapter and provider registration. JS references stay rooted while native handles live. Calls after module teardown are rejected. Synchronous reentrancy and microtask completion are handled. Workers are used only with an explicit transfer contract and raw pointers never cross workers.
 
 ```javascript
-const repo = ServiceRegistry.get(UserRepository);
+const repo = bindings.services.get(UserRepository);
 const users = await repo.findAll();
 ```
 
@@ -3638,7 +3638,7 @@ const users = await repo.findAll();
 **Provider and consumer:** typed interfaces, `Promise<T>`, `AsyncIterable<T>`, callback signatures, AbortSignal and typed service access. Declarations match real runtime exports. A same-name value export (for example `UserRepository`) sits beside the interface in the value namespace and carries the typed descriptor and static members. No separate descriptor-named public symbol is needed.
 
 ```typescript
-const repo: UserRepository = ServiceRegistry.get(UserRepository);
+const repo: UserRepository = bindings.services.get(UserRepository);
 const users: ReadonlyArray<User> = await repo.findAll();
 ```
 
