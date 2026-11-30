@@ -10,11 +10,11 @@ namespace {
 
 class Login final : public auth::LoginService::Provider {
    public:
-    explicit Login(HttpLoginWorker& worker) noexcept : worker_(worker) {}
+    explicit Login(HttpLoginWorker& worker) noexcept : storedWorker(worker) {}
 
     void login(std::string email, std::string password, polyglue::Completion<polyglue::Result<auth::Session, auth::LoginError>> completion) override {
         LoginRequest request{std::move(email), std::move(password), std::move(completion)};
-        const auto status = worker_.submit(std::move(request));
+        const auto status = storedWorker.submit(std::move(request));
 
         if (status != POLYGLUE_OK) {
             (void)request.completion.fail(status);
@@ -22,7 +22,7 @@ class Login final : public auth::LoginService::Provider {
     }
 
    private:
-    HttpLoginWorker& worker_;
+    HttpLoginWorker& storedWorker;
 };
 
 }

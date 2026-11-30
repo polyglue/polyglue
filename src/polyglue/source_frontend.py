@@ -44,7 +44,7 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
         selected.add(name)
 
     selected_graph = MappingProxyType({name: graph[name] for name in sorted(selected)})
-    chains = _module_chains(selected_graph, selected_roots)
+    chains = module_chains(selected_graph, selected_roots)
     sources = {}
 
     for name in selected_graph:
@@ -79,7 +79,7 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
 
 
 # Limit diagnostics name the dependency path that brought a module into the invocation.
-def _module_chains(graph: Mapping[tuple[str, ...], frozenset[tuple[str, ...]]], roots: Iterable[tuple[str, ...]]) -> dict[tuple[str, ...], str]:
+def module_chains(graph: Mapping[tuple[str, ...], frozenset[tuple[str, ...]]], roots: Iterable[tuple[str, ...]]) -> dict[tuple[str, ...], str]:
     chains = {root: (root,) for root in roots}
     pending = list(chains)
 

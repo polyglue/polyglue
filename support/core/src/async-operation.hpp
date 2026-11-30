@@ -41,8 +41,8 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     bool watched = false;
 
    private:
-    AsyncOperation** link_ = nullptr;
-    AsyncOperation* next_ = nullptr;
+    AsyncOperation** link = nullptr;
+    AsyncOperation* stored_next = nullptr;
 };
 
 }  // namespace polyglue

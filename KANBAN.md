@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (118 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (66 tasks, 30 days) |
+| TODO (118 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (66 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 | — | — | — | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | — | — | — | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-509 · Pass interface references through async operations in C and C++](#kb-509)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-499 · Pass DataRef through async operations, optionals, lists and results in C and C++](#kb-499)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-498 · Generate owned and imported stream elements in C and C++](#kb-498)**<br>🟠 high · `feature` · 6/10 |
@@ -4444,7 +4444,7 @@ C and C++ pass references to interfaces without async operations, including thro
 ### KB-513
 
 - **Title:** Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names
-- **Status:** doing
+- **Status:** testing
 - **Type:** refactor
 - **Priority:** critical
 - **Complexity:** 7
@@ -4456,13 +4456,13 @@ The owner requires every C ABI symbol, macro, support name, generated name and d
 #### Acceptance criteria
 
 - [x] No tracked file uses a `pg_`, `PG_` or `PG` prefix, and default C prefixes that could reproduce a runtime name are rejected.
-- [ ] C and C++ members, Python helpers, Swift, Kotlin and JavaScript names carry no leading or trailing underscore and no `m_` prefix.
+- [x] C and C++ members, Python helpers, Swift, Kotlin and JavaScript names carry no leading or trailing underscore and no `m_` prefix.
 - [ ] Python passes with exact 100% coverage, every native fixture and the native support tests pass, and the Swift and Objective-C steps pass locally.
-- [ ] AGENTS.md records the naming rule.
+- [x] AGENTS.md records the naming rule.
 
 #### Progress
 
-The prefix rename is committed: no tracked file uses `pg_`, `PG_` or a `PG` class prefix, the Dart runtime files and the Objective-C prefix and helpers are renamed, and a default or explicit C prefix of `polyglue` plus one runtime segment is rejected. Python passed 629 tests with exact 100% coverage, all 28 native fixtures passed under ASan and UBSan, the module pair and 18 native support tests passed, and the Swift and Objective-C workflow steps passed locally. Kotlin, Dart and WASM await CI. Removing the leading and trailing underscore names is next.
+Both phases are applied. Python helpers lost their underscores, with clashing names renamed by role. C, C++, Objective-C, JNI, Dart bridge and WASM members lost their trailing underscores, with names chosen per group of files that share classes, and clashing members became `stored_<name>` or `stored<Name>`. Generated proxies, enums, Objective-C records and arrays, Swift helpers, Kotlin type parameters and JavaScript locals follow the same rule, and the C++ proxy and enum member names are reserved against user operations. A scan of every tracked source and of every example generated for every target found no decorated name outside the language exceptions. Python passed 629 tests with exact 100% coverage, all 28 native fixtures passed under ASan and UBSan, the module pair passed, the 18 native support tests passed under ASan, UBSan and TSan, and the Swift and Objective-C workflow steps passed locally. The card waits in testing for the Kotlin, Dart and WASM CI jobs on this revision.
 
 #### Attachments
 

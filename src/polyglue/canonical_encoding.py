@@ -2,22 +2,22 @@ from hashlib import sha256
 
 type CanonicalValue = None | bool | int | str | bytes | tuple[CanonicalValue, ...]
 
-_FORMAT = "polyglue.canonical.1"
+FORMAT = "polyglue.canonical.1"
 
 
 def canonical_digest(domain: str, value: CanonicalValue) -> bytes:
     encoded = bytearray()
-    _encode((_FORMAT, domain, value), encoded)
+    encode_value((FORMAT, domain, value), encoded)
     return sha256(encoded).digest()
 
 
 def canonical_bytes(value: CanonicalValue) -> bytes:
     encoded = bytearray()
-    _encode(value, encoded)
+    encode_value(value, encoded)
     return bytes(encoded)
 
 
-def _encode(value: CanonicalValue, encoded: bytearray) -> None:
+def encode_value(value: CanonicalValue, encoded: bytearray) -> None:
     if value is None:
         encoded += b"N"
         return
@@ -28,22 +28,22 @@ def _encode(value: CanonicalValue, encoded: bytearray) -> None:
 
     if isinstance(value, int):
         width = (value.bit_length() + 8) // 8
-        _payload(b"I", value.to_bytes(width, "big", signed=True), encoded)
+        append_payload(b"I", value.to_bytes(width, "big", signed=True), encoded)
         return
 
     if isinstance(value, str):
-        _payload(b"S", value.encode("utf-8"), encoded)
+        append_payload(b"S", value.encode("utf-8"), encoded)
         return
 
     if isinstance(value, bytes):
-        _payload(b"B", value, encoded)
+        append_payload(b"B", value, encoded)
         return
 
     encoded += b"L" + len(value).to_bytes(4, "big")
 
     for item in value:
-        _encode(item, encoded)
+        encode_value(item, encoded)
 
 
-def _payload(tag: bytes, payload: bytes, encoded: bytearray) -> None:
+def append_payload(tag: bytes, payload: bytes, encoded: bytearray) -> None:
     encoded += tag + len(payload).to_bytes(4, "big") + payload

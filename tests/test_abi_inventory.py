@@ -3,7 +3,7 @@ import json
 
 from polyglue.compiler import Compiler
 
-_SOURCE = """
+SOURCE = """
 enum State { Open = 1, Closed = -2 }
 flags Rights { Read = 1, Write = 4 }
 enum Failure { Missing = 1 }
@@ -11,28 +11,28 @@ record Inner { flag: bool; small: int8; wide: uint64; ratio: float32; }
 record Item { name: string; data: bytes; inner: Inner; state: State; rights: Rights; maybe: optional<Inner>; values: array<int16>; names: list<string>; states: list<State>; count: int32 = 3; }
 interface Store { save(item: Item): Result<Item, Failure>; peek(): optional<int64>; async load(id: uint64): Item; clear(): Result<void, Failure>; }
 """
-_SCALARS = {"uint8_t": ctypes.c_uint8, "int8_t": ctypes.c_int8, "uint16_t": ctypes.c_uint16, "int16_t": ctypes.c_int16, "uint32_t": ctypes.c_uint32, "int32_t": ctypes.c_int32, "uint64_t": ctypes.c_uint64, "int64_t": ctypes.c_int64, "float": ctypes.c_float, "double": ctypes.c_double}
+SCALARS = {"uint8_t": ctypes.c_uint8, "int8_t": ctypes.c_int8, "uint16_t": ctypes.c_uint16, "int16_t": ctypes.c_int16, "uint32_t": ctypes.c_uint32, "int32_t": ctypes.c_int32, "uint64_t": ctypes.c_uint64, "int64_t": ctypes.c_int64, "float": ctypes.c_float, "double": ctypes.c_double}
 
 
-class _AbiHeader(ctypes.Structure):
+class AbiHeader(ctypes.Structure):
     _fields_ = (("abi_version", ctypes.c_uint32), ("struct_size", ctypes.c_uint32))
 
 
-class _BytesView(ctypes.Structure):
+class BytesView(ctypes.Structure):
     _fields_ = (("data", ctypes.c_void_p), ("size", ctypes.c_uint64))
 
 
-def _inventory(tmp_path):
+def generated_inventory(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [main.idl]\n", encoding="utf-8")
-    (tmp_path / "main.idl").write_text(_SOURCE, encoding="utf-8")
+    (tmp_path / "main.idl").write_text(SOURCE, encoding="utf-8")
     output = tmp_path / "generated"
     Compiler.from_file(config).generate("cpp", output)
     return json.loads((output / "polyglue-abi.json").read_text(encoding="utf-8")), (output / "polyglue-native.h").read_text(encoding="utf-8")
 
 
 def test_inventory_records_width_alignment_offset_ownership_and_tags(tmp_path):
-    inventory, header = _inventory(tmp_path)
+    inventory, header = generated_inventory(tmp_path)
     types = {entry["name"]: entry for entry in inventory["types"]}
 
     assert inventory["status"] == "planned"
@@ -53,16 +53,16 @@ def test_inventory_records_width_alignment_offset_ownership_and_tags(tmp_path):
 
 
 def test_host_ffi_layouts_match_the_inventory(tmp_path):
-    inventory, _ = _inventory(tmp_path)
+    inventory, _ = generated_inventory(tmp_path)
     profile = "p64" if ctypes.sizeof(ctypes.c_void_p) == 8 else "p32"
-    host = {"polyglue_abi_header": _AbiHeader, "polyglue_bytes_view": _BytesView, "polyglue_token": ctypes.c_uint64 * 4} | _SCALARS
+    host = {"polyglue_abi_header": AbiHeader, "polyglue_bytes_view": BytesView, "polyglue_token": ctypes.c_uint64 * 4} | SCALARS
     alignments = {1: ctypes.c_uint8, 2: ctypes.c_uint16, 4: ctypes.c_uint32, 8: ctypes.c_uint64}
 
     for entry in inventory["types"]:
         layout = entry["layouts"][profile]
 
         if not layout["fields"]:
-            host[entry["name"]] = _SCALARS["uint32_t" if entry["kind"] == "flags" else "int32_t"]
+            host[entry["name"]] = SCALARS["uint32_t" if entry["kind"] == "flags" else "int32_t"]
             continue
 
         fields = []

@@ -19,11 +19,11 @@ namespace {
 
 class Agent final : public agents::Agent {
    public:
-    explicit Agent(std::string name) : name_(std::move(name)) {}
-    std::string name() override { return name_; }
+    explicit Agent(std::string name) : storedName(std::move(name)) {}
+    std::string name() override { return storedName; }
 
    private:
-    std::string name_;
+    std::string storedName;
 };
 
 // The broker returns its own agents and keeps an introduced agent until it completes later.

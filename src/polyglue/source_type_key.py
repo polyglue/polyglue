@@ -15,8 +15,8 @@ from polyglue.type_expression import TypeExpression
 type SourceTypeKey = tuple[tuple[tuple[str, ...], int], ...]
 type SpecializationKeys = Mapping[tuple[str, ...], SourceTypeKey]
 
-_MAX_TYPE_NODES = 8192
-_MAX_ALIAS_NODES = 1_000_000
+MAX_TYPE_NODES = 8192
+MAX_ALIAS_NODES = 1_000_000
 
 
 def resolve_specialization_keys(units: tuple[SourceUnit, ...], scopes: tuple[SourceScope, ...]) -> SpecializationKeys:
@@ -29,16 +29,16 @@ def resolve_specialization_keys(units: tuple[SourceUnit, ...], scopes: tuple[Sou
 
             if isinstance(body, SpecializationBody):
                 identity = (*unit.header.name, declaration.name)
-                raw[identity] = cast(SourceTypeKey, _raw_source_type_key(body.target, scope, frozenset()))
+                raw[identity] = cast(SourceTypeKey, raw_source_type_key(body.target, scope, frozenset()))
                 spans[identity] = declaration.span
 
     graph = {identity: tuple(node for node, _ in raw[identity] if node in raw) for identity in sorted(raw)}
     resolved: dict[tuple[str, ...], SourceTypeKey] = {}
-    remaining = _MAX_ALIAS_NODES
+    remaining = MAX_ALIAS_NODES
 
     try:
         for identity in TopologicalSorter(graph).static_order():
-            key = _expand_specializations(raw[identity], resolved, spans[identity], min(remaining, _MAX_TYPE_NODES))
+            key = expand_specializations(raw[identity], resolved, spans[identity], min(remaining, MAX_TYPE_NODES))
             resolved[identity] = key
             remaining -= len(key)
     except CycleError as error:
@@ -55,15 +55,15 @@ def closed_source_type_key(expression: TypeExpression, scope: SourceScope, alias
 
 
 def source_type_key(expression: TypeExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]], aliases: SpecializationKeys) -> SourceTypeKey | None:
-    key = _raw_source_type_key(expression, scope, parameters)
+    key = raw_source_type_key(expression, scope, parameters)
 
     if key is None:
         return None
 
-    return _expand_specializations(key, aliases, expression.span, _MAX_TYPE_NODES)
+    return expand_specializations(key, aliases, expression.span, MAX_TYPE_NODES)
 
 
-def _raw_source_type_key(expression: TypeExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]]) -> SourceTypeKey | None:
+def raw_source_type_key(expression: TypeExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]]) -> SourceTypeKey | None:
     pending = [expression]
     result = []
     while pending:
@@ -80,7 +80,7 @@ def _raw_source_type_key(expression: TypeExpression, scope: SourceScope, paramet
     return tuple(result)
 
 
-def _expand_specializations(key: SourceTypeKey, aliases: SpecializationKeys, span: SourceSpan, limit: int) -> SourceTypeKey:
+def expand_specializations(key: SourceTypeKey, aliases: SpecializationKeys, span: SourceSpan, limit: int) -> SourceTypeKey:
     expanded = []
 
     for node in key:

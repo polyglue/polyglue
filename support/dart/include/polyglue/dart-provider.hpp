@@ -9,27 +9,27 @@ namespace polyglue::dart {
 
 class Provider {
    public:
-    Provider(Attachment* attachment, std::uint32_t key) noexcept : attachment_(attachment), key_(key) {}
+    Provider(Attachment* attachment, std::uint32_t key) noexcept : stored_attachment(attachment), stored_key(key) {}
 
     static void POLYGLUE_CALL destroy(void* cookie) noexcept {
         auto* provider = static_cast<Provider*>(cookie);
-        auto* attachment = provider->attachment_;
-        const auto key = provider->key_;
+        auto* attachment = provider->stored_attachment;
+        const auto key = provider->stored_key;
         delete provider;
         attachment->notify_and_remove_pending(key);
     }
 
     polyglue_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const ByteValues* input_values = nullptr, ByteValues* output_values = nullptr) const noexcept {
-        if (!Entry::admits(attachment_)) {
+        if (!Entry::admits(stored_attachment)) {
             return POLYGLUE_INVALID_STATE;
         }
 
-        return attachment_->invoke(key_, operation, input.data(), input_values, output.data(), output_values);
+        return stored_attachment->invoke(stored_key, operation, input.data(), input_values, output.data(), output_values);
     }
 
    private:
-    Attachment* attachment_;
-    std::uint32_t key_;
+    Attachment* stored_attachment;
+    std::uint32_t stored_key;
 };
 
 template <typename Table, typename Bind>

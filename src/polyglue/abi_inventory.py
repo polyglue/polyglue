@@ -10,55 +10,55 @@ from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 
 PROFILES = (AbiProfile("p64", 8, "UINTPTR_MAX == UINT64_MAX"), AbiProfile("p32", 4, "UINTPTR_MAX == UINT32_MAX"))
-_SCALARS = {"uint8_t": 1, "int8_t": 1, "uint16_t": 2, "int16_t": 2, "uint32_t": 4, "int32_t": 4, "uint64_t": 8, "int64_t": 8, "float": 4, "double": 8}
-_POINTER = "*"
+SCALARS = {"uint8_t": 1, "int8_t": 1, "uint16_t": 2, "int16_t": 2, "uint32_t": 4, "int32_t": 4, "uint64_t": 8, "int64_t": 8, "float": 4, "double": 8}
+POINTER = "*"
 
 type Member = tuple[str, str, str]
 
 
 class AbiInventory:
     def __init__(self, plan: NativePlan, imported: Iterable[AbiInventory] = ()) -> None:
-        self._sizes: dict[str, dict[str, tuple[int, int]]] = {profile.name: {name: (size, size) for name, size in _SCALARS.items()} for profile in PROFILES}
+        self.size_table: dict[str, dict[str, tuple[int, int]]] = {profile.name: {name: (size, size) for name, size in SCALARS.items()} for profile in PROFILES}
         types = []
 
         # Imported layouts are known sizes here, and the defining module's header asserts them.
         for inventory in imported:
             for profile in PROFILES:
-                self._sizes[profile.name].update(inventory._sizes[profile.name])
+                self.size_table[profile.name].update(inventory.size_table[profile.name])
 
         for profile in PROFILES:
-            known = self._sizes[profile.name]
-            known[_POINTER] = (profile.pointer_size, profile.pointer_size)
+            known = self.size_table[profile.name]
+            known[POINTER] = (profile.pointer_size, profile.pointer_size)
             known["polyglue_abi_header"] = (8, 4)
             known["polyglue_token"] = (32, 8)
-            known["polyglue_bytes_view"] = self._struct(profile.name, (("data", "const uint8_t *", _POINTER), ("size", "uint64_t", "uint64_t")))[:2]
+            known["polyglue_bytes_view"] = self.struct(profile.name, (("data", "const uint8_t *", POINTER), ("size", "uint64_t", "uint64_t")))[:2]
             known["polyglue_mutable_bytes_view"] = known["polyglue_bytes_view"]
-            known["polyglue_async_payload"] = self._struct(profile.name, (("data", "void *", _POINTER), ("destroy", "function pointer", _POINTER)))[:2]
+            known["polyglue_async_payload"] = self.struct(profile.name, (("data", "void *", POINTER), ("destroy", "function pointer", POINTER)))[:2]
             known.update({name: (8, 8) for name in ("polyglue_date", "polyglue_timestamp", "polyglue_duration")})
 
         for definition in plan.enums:
             kind = "flags" if definition.flags else "enum"
             tags = (definition.known_mask,) if definition.flags else tuple(sorted(member.value for member in definition.members))
-            types.append(self._typedef(definition.type.c_name, kind, "uint32_t" if definition.flags else "int32_t", tags))
+            types.append(self.typedef(definition.type.c_name, kind, "uint32_t" if definition.flags else "int32_t", tags))
 
         for array in plan.arrays:
-            types.append(self._record_type(array.c_name, "array", "borrowed", (), (("data", f"const {array.array_element.c_name} *", _POINTER), ("count", "uint64_t", "uint64_t"))))
+            types.append(self.record_type(array.c_name, "array", "borrowed", (), (("data", f"const {array.array_element.c_name} *", POINTER), ("count", "uint64_t", "uint64_t"))))
 
         for item in plan.lists:
-            types.append(self._record_type(item.c_name, "list", "borrowed", (), (("elements", "const polyglue_bytes_view *", _POINTER), ("count", "uint64_t", "uint64_t"))))
+            types.append(self.record_type(item.c_name, "list", "borrowed", (), (("elements", "const polyglue_bytes_view *", POINTER), ("count", "uint64_t", "uint64_t"))))
 
         for layout in plan.value_layouts:
             if isinstance(layout, NativeRecord):
-                types.extend(self._variant(layout) if layout.type.variant else self._record(layout))
+                types.extend(self.variant_types(layout) if layout.type.variant else self.record_types(layout))
             elif layout.record_element is not None:
-                types.extend(self._record_list(layout))
+                types.extend(self.record_list(layout))
             elif layout.set_key is not None:
-                types.extend(self._keyed(layout))
+                types.extend(self.keyed_types(layout))
             else:
-                types.extend(self._optional(layout))
+                types.extend(self.optional_types(layout))
 
         for result in plan.results:
-            types.extend(self._result(result))
+            types.extend(self.result_types(result))
 
         for stream in plan.streams:
             element = stream.stream_element
@@ -69,7 +69,7 @@ class AbiInventory:
             if element.owned_name:
                 members.append(("item", "polyglue_async_payload", "polyglue_async_payload"))
 
-            types.append(self._record_type(f"{stream.stream}_event", "stream-event", "owned" if element.owned_name else "value", (), tuple(members)))
+            types.append(self.record_type(f"{stream.stream}_event", "stream-event", "owned" if element.owned_name else "value", (), tuple(members)))
 
         for interface in plan.interfaces:
             members = [("header", "polyglue_abi_header", "polyglue_abi_header")]
@@ -78,8 +78,8 @@ class AbiInventory:
                 base = f"{interface.ancestors[0].c_name}_table"
                 members.append(("base", base, base))
 
-            members.extend((operation.c_name, "function pointer", _POINTER) for operation in interface.operations)
-            types.append(self._record_type(f"{interface.c_name}_table", "table", "borrowed", (), members))
+            members.extend((operation.c_name, "function pointer", POINTER) for operation in interface.operations)
+            types.append(self.record_type(f"{interface.c_name}_table", "table", "borrowed", (), members))
 
         self.types = tuple(types)
 
@@ -89,10 +89,10 @@ class AbiInventory:
 
     def document(self) -> bytes:
         profiles = [{"name": profile.name, "pointer_size": profile.pointer_size} for profile in PROFILES]
-        types = [self._entry(abi_type) for abi_type in self.types]
+        types = [self.entry_document(abi_type) for abi_type in self.types]
         return (json.dumps({"format": 1, "status": "planned", "profiles": profiles, "types": types}, indent=2) + "\n").encode("utf-8")
 
-    def _entry(self, abi_type: AbiType) -> dict[str, object]:
+    def entry_document(self, abi_type: AbiType) -> dict[str, object]:
         entry: dict[str, object] = {"name": abi_type.name, "kind": abi_type.kind, "ownership": abi_type.ownership}
 
         if abi_type.tags:
@@ -107,7 +107,7 @@ class AbiInventory:
         entry["layouts"] = layouts
         return entry
 
-    def _variant(self, variant: NativeRecord) -> list[AbiType]:
+    def variant_types(self, variant: NativeRecord) -> list[AbiType]:
         payloads = [field for field in variant.fields if field.type.c_name != "void"]
         tags = tuple(range(len(variant.fields)))
         types = []
@@ -127,35 +127,35 @@ class AbiInventory:
 
             if members:
                 for profile in PROFILES:
-                    self._sizes[profile.name][f"{name}.payload"] = self._union(profile.name, tuple(members))
+                    self.size_table[profile.name][f"{name}.payload"] = self.union(profile.name, tuple(members))
 
                 header.append(("payload", "union", f"{name}.payload"))
 
-            types.append(self._record_type(name, "variant", "owned" if owned else "borrowed" if variant.type.owned_name else "value", tags, tuple(header)))
+            types.append(self.record_type(name, "variant", "owned" if owned else "borrowed" if variant.type.owned_name else "value", tags, tuple(header)))
 
         return types
 
-    def _record(self, record: NativeRecord) -> list[AbiType]:
+    def record_types(self, record: NativeRecord) -> list[AbiType]:
         ownership = "borrowed" if record.type.owned_name else "value"
         members = tuple((field.c_name, field.type.c_name, field.type.c_name) for field in record.fields)
-        types = [self._record_type(record.type.c_name, "record", ownership, (), members)]
+        types = [self.record_type(record.type.c_name, "record", ownership, (), members)]
 
         if record.type.owned_name:
             owned = tuple((field.c_name, field.type.owned_name or field.type.c_name, field.type.owned_name or field.type.c_name) for field in record.fields)
-            types.append(self._record_type(record.type.owned_name, "record", "owned", (), owned))
+            types.append(self.record_type(record.type.owned_name, "record", "owned", (), owned))
 
         return types
 
-    def _record_list(self, items: NativeType) -> list[AbiType]:
+    def record_list(self, items: NativeType) -> list[AbiType]:
         element = items.record_element
         assert element is not None
         owned = element.owned_name or element.c_name
-        view = self._record_type(items.c_name, "list", "borrowed", (), (("items", f"const {element.c_name} *", _POINTER), ("count", "uint64_t", "uint64_t")))
-        owner = self._record_type(items.owned_name, "list", "owned", (), (("items", f"{owned} *", _POINTER), ("count", "uint64_t", "uint64_t")))
+        view = self.record_type(items.c_name, "list", "borrowed", (), (("items", f"const {element.c_name} *", POINTER), ("count", "uint64_t", "uint64_t")))
+        owner = self.record_type(items.owned_name, "list", "owned", (), (("items", f"{owned} *", POINTER), ("count", "uint64_t", "uint64_t")))
         return [view, owner]
 
     # A map crosses as an array of key and value entries, and a set as an array of keys.
-    def _keyed(self, keyed: NativeType) -> list[AbiType]:
+    def keyed_types(self, keyed: NativeType) -> list[AbiType]:
         key = keyed.set_key
         assert key is not None
         value = keyed.map_value
@@ -166,26 +166,26 @@ class AbiInventory:
         if value is not None:
             item = f"{keyed.c_name}_entry"
             owned_item = f"{keyed.c_name}_owned_entry"
-            types.append(self._record_type(item, "entry", "borrowed", (), (("key", key.c_name, key.c_name), ("value", value.c_name, value.c_name))))
+            types.append(self.record_type(item, "entry", "borrowed", (), (("key", key.c_name, key.c_name), ("value", value.c_name, value.c_name))))
             owned_key = key.owned_name or key.c_name
             owned_value = value.owned_name or value.c_name
-            types.append(self._record_type(owned_item, "entry", "owned", (), (("key", owned_key, owned_key), ("value", owned_value, owned_value))))
+            types.append(self.record_type(owned_item, "entry", "owned", (), (("key", owned_key, owned_key), ("value", owned_value, owned_value))))
 
         kind = "map" if value is not None else "set"
-        types.append(self._record_type(keyed.c_name, kind, "borrowed", (), (("items", f"const {item} *", _POINTER), ("count", "uint64_t", "uint64_t"))))
-        types.append(self._record_type(keyed.owned_name, kind, "owned", (), (("items", f"{owned_item} *", _POINTER), ("count", "uint64_t", "uint64_t"))))
+        types.append(self.record_type(keyed.c_name, kind, "borrowed", (), (("items", f"const {item} *", POINTER), ("count", "uint64_t", "uint64_t"))))
+        types.append(self.record_type(keyed.owned_name, kind, "owned", (), (("items", f"{owned_item} *", POINTER), ("count", "uint64_t", "uint64_t"))))
         return types
 
-    def _optional(self, optional: NativeType) -> list[AbiType]:
+    def optional_types(self, optional: NativeType) -> list[AbiType]:
         payload = optional.optional_payload
         assert payload is not None
         ownership = "borrowed" if payload.owned_name else "value"
         owned = payload.owned_name or payload.c_name
-        view = self._record_type(optional.c_name, "optional", ownership, (0, 1), (("present", "uint32_t", "uint32_t"), ("value", payload.c_name, payload.c_name)))
-        owner = self._record_type(optional.owned_name, "optional", "owned", (0, 1), (("initialized", "uint32_t", "uint32_t"), ("present", "uint32_t", "uint32_t"), ("value", owned, owned)))
+        view = self.record_type(optional.c_name, "optional", ownership, (0, 1), (("present", "uint32_t", "uint32_t"), ("value", payload.c_name, payload.c_name)))
+        owner = self.record_type(optional.owned_name, "optional", "owned", (0, 1), (("initialized", "uint32_t", "uint32_t"), ("present", "uint32_t", "uint32_t"), ("value", owned, owned)))
         return [view, owner]
 
-    def _result(self, result: NativeType) -> list[AbiType]:
+    def result_types(self, result: NativeType) -> list[AbiType]:
         branches = tuple(zip(("success", "failure"), result.result_arguments, strict=True))
         types = []
 
@@ -198,56 +198,56 @@ class AbiInventory:
                     members.append((label, branch_name, branch_name))
 
             for profile in PROFILES:
-                self._sizes[profile.name][f"{name}.payload"] = self._union(profile.name, tuple(members))
+                self.size_table[profile.name][f"{name}.payload"] = self.union(profile.name, tuple(members))
 
             header = (("initialized", "uint32_t", "uint32_t"), ("tag", "uint32_t", "uint32_t"), ("payload", "union", f"{name}.payload"))
-            types.append(self._record_type(name, "result", "owned" if owned else "borrowed", (0, 1), header))
+            types.append(self.record_type(name, "result", "owned" if owned else "borrowed", (0, 1), header))
 
         return types
 
-    def _typedef(self, name: str, kind: str, representation: str, tags: tuple[int, ...]) -> AbiType:
+    def typedef(self, name: str, kind: str, representation: str, tags: tuple[int, ...]) -> AbiType:
         layouts = []
 
         for profile in PROFILES:
-            size, alignment = self._sizes[profile.name][representation]
-            self._sizes[profile.name][name] = (size, alignment)
+            size, alignment = self.size_table[profile.name][representation]
+            self.size_table[profile.name][name] = (size, alignment)
             layouts.append(AbiLayout(profile.name, size, alignment, ()))
 
         return AbiType(name, kind, "value", tags, tuple(layouts))
 
-    def _record_type(self, name: str, kind: str, ownership: str, tags: tuple[int, ...], members: Iterable[Member]) -> AbiType:
-        return AbiType(name, kind, ownership, tags, self._layouts(name, tuple(members)))
+    def record_type(self, name: str, kind: str, ownership: str, tags: tuple[int, ...], members: Iterable[Member]) -> AbiType:
+        return AbiType(name, kind, ownership, tags, self.layouts_of(name, tuple(members)))
 
-    def _layouts(self, name: str, members: tuple[Member, ...]) -> tuple[AbiLayout, ...]:
+    def layouts_of(self, name: str, members: tuple[Member, ...]) -> tuple[AbiLayout, ...]:
         layouts = []
 
         for profile in PROFILES:
-            size, alignment, fields = self._struct(profile.name, members)
-            self._sizes[profile.name][name] = (size, alignment)
+            size, alignment, fields = self.struct(profile.name, members)
+            self.size_table[profile.name][name] = (size, alignment)
             layouts.append(AbiLayout(profile.name, size, alignment, fields))
 
         return tuple(layouts)
 
-    def _struct(self, profile: str, members: tuple[Member, ...]) -> tuple[int, int, tuple[AbiField, ...]]:
+    def struct(self, profile: str, members: tuple[Member, ...]) -> tuple[int, int, tuple[AbiField, ...]]:
         offset = 0
         alignment = 1
         fields = []
 
         for name, spelling, key in members:
-            size, member_alignment = self._sizes[profile][key]
-            offset = _round_up(offset, member_alignment)
+            size, member_alignment = self.size_table[profile][key]
+            offset = round_up(offset, member_alignment)
             fields.append(AbiField(name, spelling, offset, size, member_alignment))
             offset += size
             alignment = max(alignment, member_alignment)
 
-        return _round_up(offset, alignment), alignment, tuple(fields)
+        return round_up(offset, alignment), alignment, tuple(fields)
 
-    def _union(self, profile: str, members: tuple[Member, ...]) -> tuple[int, int]:
-        sizes = [self._sizes[profile][key] for _, _, key in members]
+    def union(self, profile: str, members: tuple[Member, ...]) -> tuple[int, int]:
+        sizes = [self.size_table[profile][key] for _, _, key in members]
         alignment = max(member_alignment for _, member_alignment in sizes)
         size = max(member_size for member_size, _ in sizes)
-        return _round_up(size, alignment), alignment
+        return round_up(size, alignment), alignment
 
 
-def _round_up(value: int, alignment: int) -> int:
+def round_up(value: int, alignment: int) -> int:
     return (value + alignment - 1) // alignment * alignment

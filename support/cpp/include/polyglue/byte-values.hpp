@@ -30,19 +30,19 @@ class ByteValues {
     }
 
     bool has(std::size_t index) const noexcept {
-        return index < slots_.size() && slots_[index].present;
+        return index < slots.size() && slots[index].present;
     }
 
     static bool matches(const ByteValues* values, std::uint32_t count) noexcept {
-        return count == 0 ? values == nullptr : values != nullptr && values->slots_.size() == count;
+        return count == 0 ? values == nullptr : values != nullptr && values->slots.size() == count;
     }
 
     polyglue_bytes_view view(std::size_t index) const noexcept {
-        return slots_[index].view;
+        return slots[index].view;
     }
 
     std::uint64_t size() const noexcept {
-        return size_;
+        return stored_size;
     }
 
     polyglue_status borrow(std::uint32_t index, polyglue_bytes_view value) noexcept {
@@ -63,7 +63,7 @@ class ByteValues {
             return status;
         }
 
-        auto& storage = slots_[index].storage;
+        auto& storage = slots[index].storage;
 
         if (size != 0) {
             storage.reset(std::calloc(static_cast<std::size_t>(size), 1));
@@ -149,7 +149,7 @@ class ByteValues {
         bool present = false;
     };
 
-    explicit ByteValues(std::uint32_t count) : slots_(count) {}
+    explicit ByteValues(std::uint32_t count) : slots(count) {}
 
     template <typename Element>
     static polyglue_bytes_view array_bytes(polyglue_array_view value) noexcept {
@@ -176,18 +176,18 @@ class ByteValues {
         const auto status = allocate(index, value.size, output);
 
         if (status == POLYGLUE_OK && value.size != 0) {
-            std::memcpy(slots_[index].storage.get(), value.data, static_cast<std::size_t>(value.size));
+            std::memcpy(slots[index].storage.get(), value.data, static_cast<std::size_t>(value.size));
         }
 
         return status;
     }
 
     polyglue_status reserve(std::uint32_t index, std::uint64_t size) const noexcept {
-        if (index >= slots_.size() || slots_[index].present) {
+        if (index >= slots.size() || slots[index].present) {
             return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
-        if (size > POLYGLUE_DEFAULT_MAX_VALUE_BYTES || size > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - size_) {
+        if (size > POLYGLUE_DEFAULT_MAX_VALUE_BYTES || size > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - stored_size) {
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
@@ -195,13 +195,13 @@ class ByteValues {
     }
 
     void publish(std::uint32_t index, polyglue_bytes_view view) noexcept {
-        slots_[index].view = view;
-        slots_[index].present = true;
-        size_ += view.size;
+        slots[index].view = view;
+        slots[index].present = true;
+        stored_size += view.size;
     }
 
-    std::vector<Slot> slots_;
-    std::uint64_t size_ = 0;
+    std::vector<Slot> slots;
+    std::uint64_t stored_size = 0;
 };
 
 }  // namespace polyglue

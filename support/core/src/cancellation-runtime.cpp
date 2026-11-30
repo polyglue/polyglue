@@ -3,7 +3,7 @@
 namespace polyglue {
 
 polyglue_status Runtime::create_cancellation(polyglue_token control, polyglue_token& source) {
-    const std::lock_guard lock(mutex_);
+    const std::lock_guard lock(stored_mutex);
     std::shared_ptr<Context> context;
     const auto status = find_context(control, context);
 
@@ -22,13 +22,13 @@ polyglue_status Runtime::create_cancellation(polyglue_token control, polyglue_to
     }
 
     auto state = std::make_shared<CancellationState>(context);
-    cancellation_tickets_.emplace(ticket.ticket, CancellationTicket{ticket.context, std::move(state), nullptr});
+    cancellation_tickets.emplace(ticket.ticket, CancellationTicket{ticket.context, std::move(state), nullptr});
     source = ticket;
     return POLYGLUE_OK;
 }
 
 polyglue_status Runtime::retain_cancellation(polyglue_token owner, TicketKind kind, polyglue_token& token) {
-    const std::lock_guard lock(mutex_);
+    const std::lock_guard lock(stored_mutex);
     const CancellationTicket* entry = nullptr;
     const auto status = find_cancellation(owner, kind, entry);
 
@@ -46,13 +46,13 @@ polyglue_status Runtime::retain_cancellation(polyglue_token owner, TicketKind ki
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
-    cancellation_tickets_.emplace(ticket.ticket, CancellationTicket{ticket.context, entry->state, nullptr});
+    cancellation_tickets.emplace(ticket.ticket, CancellationTicket{ticket.context, entry->state, nullptr});
     token = ticket;
     return POLYGLUE_OK;
 }
 
 polyglue_status Runtime::cancellation_requested(polyglue_token token, std::uint8_t& requested) {
-    const std::lock_guard lock(mutex_);
+    const std::lock_guard lock(stored_mutex);
     const CancellationTicket* entry = nullptr;
     const auto status = find_cancellation(token, TicketKind::cancel_token, entry);
 
@@ -66,7 +66,7 @@ polyglue_status Runtime::cancellation_requested(polyglue_token token, std::uint8
 polyglue_status Runtime::subscribe_cancellation(polyglue_token token, polyglue_notification& notification, polyglue_token& observer) {
     std::shared_ptr<CancellationState> state;
     std::shared_ptr<CancellationObserver> registered;
-    std::unique_lock lock(mutex_);
+    std::unique_lock lock(stored_mutex);
     const CancellationTicket* entry = nullptr;
     const auto status = find_cancellation(token, TicketKind::cancel_token, entry);
 
@@ -95,7 +95,7 @@ polyglue_status Runtime::subscribe_cancellation(polyglue_token token, polyglue_n
     }
 
     try {
-        cancellation_tickets_.emplace(ticket.ticket, CancellationTicket{ticket.context, state, registered});
+        cancellation_tickets.emplace(ticket.ticket, CancellationTicket{ticket.context, state, registered});
     } catch (...) {
         if (registered->queued) {
             state->pending.erase(registered->position);
@@ -120,7 +120,7 @@ polyglue_status Runtime::request_cancellation(polyglue_token source) {
     std::shared_ptr<CancellationState> state;
 
     {
-        const std::lock_guard lock(mutex_);
+        const std::lock_guard lock(stored_mutex);
         const CancellationTicket* entry = nullptr;
         const auto status = find_cancellation(source, TicketKind::cancel_source, entry);
 
@@ -148,7 +148,7 @@ polyglue_status Runtime::request_cancellation(polyglue_token source) {
         Notification ready;
 
         {
-            const std::lock_guard lock(mutex_);
+            const std::lock_guard lock(stored_mutex);
 
             if (state->context->closing || state->pending.empty()) {
                 return POLYGLUE_OK;
@@ -180,14 +180,14 @@ void Runtime::dispatch_cancellation(CancellationObserver& observer) {
     observer.notification.dispatch();
     observer.notification.reset();
 
-    const std::lock_guard lock(mutex_);
+    const std::lock_guard lock(stored_mutex);
     observer.dispatching = false;
 }
 
 polyglue_status Runtime::release_cancellation(polyglue_token token, TicketKind kind) {
     std::shared_ptr<CancellationState> state;
     Notification discarded;
-    const std::lock_guard lock(mutex_);
+    const std::lock_guard lock(stored_mutex);
     const CancellationTicket* entry = nullptr;
     const auto status = find_cancellation(token, kind, entry);
 
@@ -211,7 +211,7 @@ polyglue_status Runtime::release_cancellation(polyglue_token token, TicketKind k
         observer.notification.swap(discarded);
     }
 
-    cancellation_tickets_.erase(token.ticket);
+    cancellation_tickets.erase(token.ticket);
     return POLYGLUE_OK;
 }
 
@@ -222,9 +222,9 @@ polyglue_status Runtime::find_cancellation(polyglue_token token, TicketKind kind
         return status;
     }
 
-    const auto entry = cancellation_tickets_.find(token.ticket);
+    const auto entry = cancellation_tickets.find(token.ticket);
 
-    if (entry == cancellation_tickets_.end() || entry->second.context != token.context) {
+    if (entry == cancellation_tickets.end() || entry->second.context != token.context) {
         return POLYGLUE_STALE_HANDLE;
     }
 

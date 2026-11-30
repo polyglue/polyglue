@@ -11,7 +11,7 @@ namespace polyglue {
 class ProviderReference {
    public:
     explicit ProviderReference(polyglue_token owner) {
-        const auto status = polyglue_provider_retain(owner, &owned_);
+        const auto status = polyglue_provider_retain(owner, &stored_owned);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
@@ -19,7 +19,7 @@ class ProviderReference {
     }
 
     ~ProviderReference() {
-        if (polyglue_provider_release(owned_) != POLYGLUE_OK) {
+        if (polyglue_provider_release(stored_owned) != POLYGLUE_OK) {
             std::terminate();
         }
     }
@@ -27,10 +27,10 @@ class ProviderReference {
     ProviderReference(const ProviderReference&) = delete;
     ProviderReference& operator=(const ProviderReference&) = delete;
 
-    polyglue_token token() const noexcept { return owned_; }
+    polyglue_token token() const noexcept { return stored_owned; }
 
    private:
-    polyglue_token owned_{};
+    polyglue_token stored_owned{};
 };
 
 }  // namespace polyglue

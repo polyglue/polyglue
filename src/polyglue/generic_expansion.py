@@ -19,14 +19,14 @@ from polyglue.variant_body import VariantBody
 
 
 @dataclass(frozen=True, slots=True)
-class _Binding:
+class Binding:
     expression: TypeExpression
     scope: SourceScope
-    environment: Mapping[str, _Binding]
+    environment: Mapping[str, Binding]
 
 
 @dataclass(slots=True)
-class _Usage:
+class Usage:
     definition: tuple[str, ...]
     span: SourceSpan
     arguments: tuple[TypeExpression, ...]
@@ -39,9 +39,9 @@ class _Usage:
 # argument but illegal where the record places it fails at the use site with the expansion chain.
 def expand_generic_instances(units: tuple[SourceUnit, ...], scopes: tuple[SourceScope, ...], *, max_specializations: int = 10_000, max_depth: int = 128) -> Mapping[str, GenericInstance]:
     declaration_scopes = {(*unit.header.name, declaration.name): scope for unit, scope in zip(units, scopes, strict=True) for declaration in unit.declarations}
-    usages: dict[str, _Usage] = {}
+    usages: dict[str, Usage] = {}
     expanded: set[str] = set()
-    pending: list[tuple[TypeExpression, SourceScope, Mapping[str, _Binding], TypePosition, tuple[str, ...], tuple[str, ...], tuple[str, ...] | None]] = []
+    pending: list[tuple[TypeExpression, SourceScope, Mapping[str, Binding], TypePosition, tuple[str, ...], tuple[str, ...], tuple[str, ...] | None]] = []
 
     for unit, scope in zip(units, scopes, strict=True):
         for declaration in unit.declarations:
@@ -52,7 +52,7 @@ def expand_generic_instances(units: tuple[SourceUnit, ...], scopes: tuple[Source
                 pending.append((body.target, scope, {}, TypePosition.VALUE, (), module, module))
                 continue
 
-            pending.extend((expression, scope, {}, position, (), module, None) for expression, position in _expressions(body))
+            pending.extend((expression, scope, {}, position, (), module, None) for expression, position in expressions(body))
 
     while pending:
         node, scope, environment, position, chain, module, explicit = pending.pop()
@@ -65,7 +65,7 @@ def expand_generic_instances(units: tuple[SourceUnit, ...], scopes: tuple[Source
         # Type validation already checked every position outside an expansion.
         if node.builtin:
             if chain:
-                _check(chain, check_builtin_position, node, position)
+                check_in_chain(chain, check_builtin_position, node, position)
 
             pending.extend((argument, scope, environment, argument_position(node, index), chain, module, None) for index, argument in enumerate(node.arguments))
             continue
@@ -78,12 +78,12 @@ def expand_generic_instances(units: tuple[SourceUnit, ...], scopes: tuple[Source
             continue
 
         if chain:
-            _check(chain, check_nominal_position, target, node, position)
+            check_in_chain(chain, check_nominal_position, target, node, position)
 
         if not isinstance(target.body, RecordBody) or not target.body.parameters:
             continue
 
-        name, modules = _render(node, scope, environment, declaration_scopes)
+        name, modules = render(node, scope, environment, declaration_scopes)
         chain = (*chain, name)
 
         if len(chain) > max_depth:
@@ -95,8 +95,8 @@ def expand_generic_instances(units: tuple[SourceUnit, ...], scopes: tuple[Source
             if len(usages) == max_specializations:
                 raise SemanticError("SPECIALIZATION_LIMIT", f"Specialization count exceeds the limit of {max_specializations}", node.span)
 
-            arguments = tuple(_absolute(argument, scope, environment, declaration_scopes) for argument in node.arguments)
-            usage = usages[name] = _Usage(identity, node.span, arguments, modules)
+            arguments = tuple(absolute(argument, scope, environment, declaration_scopes) for argument in node.arguments)
+            usage = usages[name] = Usage(identity, node.span, arguments, modules)
 
         usage.uses.setdefault(module, node.span)
 
@@ -108,14 +108,14 @@ def expand_generic_instances(units: tuple[SourceUnit, ...], scopes: tuple[Source
 
         expanded.add(name)
         definition_scope = declaration_scopes[identity]
-        bindings = {parameter.name: _Binding(argument, scope, environment) for parameter, argument in zip(target.body.parameters, node.arguments, strict=True)}
+        bindings = {parameter.name: Binding(argument, scope, environment) for parameter, argument in zip(target.body.parameters, node.arguments, strict=True)}
         pending.extend((field_declaration.type, definition_scope, bindings, TypePosition.VALUE, chain, module, None) for field_declaration in target.body.fields)
 
     reach = {scope.header.name: scope.reachable | {scope.header.name} for scope in scopes}
-    return MappingProxyType({name: _owner(name, usage, reach) for name, usage in sorted(usages.items())})
+    return MappingProxyType({name: owner(name, usage, reach) for name, usage in sorted(usages.items())})
 
 
-def _expressions(body: object) -> list[tuple[TypeExpression, TypePosition]]:
+def expressions(body: object) -> list[tuple[TypeExpression, TypePosition]]:
     if isinstance(body, RecordBody):
         return [] if body.parameters else [(field_declaration.type, TypePosition.VALUE) for field_declaration in body.fields]
 
@@ -131,17 +131,17 @@ def _expressions(body: object) -> list[tuple[TypeExpression, TypePosition]]:
     return [(body.type, TypePosition.VALUE)] if isinstance(body, ConstantBody) else []
 
 
-def _check(chain: tuple[str, ...], check: Callable[..., None], *arguments: object) -> None:
+def check_in_chain(chain: tuple[str, ...], check: Callable[..., None], *arguments: object) -> None:
     try:
         check(*arguments)
     except SemanticError as error:
         raise SemanticError(error.code, f"{error} (expansion chain: {' -> '.join(chain)})", error.span, error.related) from error
 
 
-def _render(node: TypeExpression, scope: SourceScope, environment: Mapping[str, _Binding], declaration_scopes: Mapping[tuple[str, ...], SourceScope]) -> tuple[str, set[tuple[str, ...]]]:
+def render(node: TypeExpression, scope: SourceScope, environment: Mapping[str, Binding], declaration_scopes: Mapping[tuple[str, ...], SourceScope]) -> tuple[str, set[tuple[str, ...]]]:
     output: list[str] = []
     modules: set[tuple[str, ...]] = set()
-    pending: list[tuple[TypeExpression, SourceScope, Mapping[str, _Binding]] | str] = [(node, scope, environment)]
+    pending: list[tuple[TypeExpression, SourceScope, Mapping[str, Binding]] | str] = [(node, scope, environment)]
 
     while pending:
         item = pending.pop()
@@ -188,12 +188,12 @@ def _render(node: TypeExpression, scope: SourceScope, environment: Mapping[str, 
 
 
 # Parameters are replaced by their bound arguments and aliases by their targets, and every declaration is named by its full identity.
-def _absolute(node: TypeExpression, scope: SourceScope, environment: Mapping[str, _Binding], declaration_scopes: Mapping[tuple[str, ...], SourceScope]) -> TypeExpression:
+def absolute(node: TypeExpression, scope: SourceScope, environment: Mapping[str, Binding], declaration_scopes: Mapping[tuple[str, ...], SourceScope]) -> TypeExpression:
     if not node.builtin and len(node.name) == 1 and node.name[0] in environment:
         binding = environment[node.name[0]]
-        return _absolute(binding.expression, binding.scope, binding.environment, declaration_scopes)
+        return absolute(binding.expression, binding.scope, binding.environment, declaration_scopes)
 
-    arguments = tuple(_absolute(argument, scope, environment, declaration_scopes) for argument in node.arguments)
+    arguments = tuple(absolute(argument, scope, environment, declaration_scopes) for argument in node.arguments)
 
     if node.builtin:
         return TypeExpression(node.name, True, arguments, node.span)
@@ -202,12 +202,12 @@ def _absolute(node: TypeExpression, scope: SourceScope, environment: Mapping[str
     target = scope.symbols[identity]
 
     if isinstance(target.body, SpecializationBody):
-        return _absolute(target.body.target, declaration_scopes[identity], {}, declaration_scopes)
+        return absolute(target.body.target, declaration_scopes[identity], {}, declaration_scopes)
 
     return TypeExpression(identity, False, arguments, node.span)
 
 
-def _owner(name: str, usage: _Usage, reach: Mapping[tuple[str, ...], frozenset[tuple[str, ...]] | set[tuple[str, ...]]]) -> GenericInstance:
+def owner(name: str, usage: Usage, reach: Mapping[tuple[str, ...], frozenset[tuple[str, ...]] | set[tuple[str, ...]]]) -> GenericInstance:
     if len(usage.explicit) > 1:
         first, second = sorted(usage.explicit)[:2]
         raise SemanticError("GENERIC_OWNER", f"Several modules specialize {name}: {'.'.join(first)} and {'.'.join(second)}", usage.explicit[second], (usage.explicit[first],))

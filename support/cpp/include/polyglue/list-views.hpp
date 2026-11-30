@@ -12,15 +12,15 @@ namespace polyglue {
 
 class ListViews {
    public:
-    explicit ListViews(const ByteValues* values) noexcept : values_(values), size_(values == nullptr ? 0 : values->size()) {}
+    explicit ListViews(const ByteValues* values) noexcept : stored_values(values), stored_size(values == nullptr ? 0 : values->size()) {}
 
     polyglue_status read(std::uint32_t index, polyglue_list_kind kind, polyglue_list_view& output) noexcept {
-        if (values_ == nullptr || !values_->has(index)) {
+        if (stored_values == nullptr || !stored_values->has(index)) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
         std::vector<polyglue_bytes_view> elements;
-        const auto status = unpack(values_->view(index), kind, size_, elements);
+        const auto status = unpack(stored_values->view(index), kind, stored_size, elements);
 
         if (status != POLYGLUE_OK || elements.empty()) {
             output = {};
@@ -28,8 +28,8 @@ class ListViews {
         }
 
         try {
-            snapshots_.push_back(std::move(elements));
-            const auto& snapshot = snapshots_.back();
+            snapshots.push_back(std::move(elements));
+            const auto& snapshot = snapshots.back();
             output = {snapshot.data(), snapshot.size()};
             return POLYGLUE_OK;
         } catch (const std::bad_alloc&) {
@@ -74,9 +74,9 @@ class ListViews {
     }
 
    private:
-    const ByteValues* values_;
-    std::uint64_t size_;
-    std::vector<std::vector<polyglue_bytes_view>> snapshots_;
+    const ByteValues* stored_values;
+    std::uint64_t stored_size;
+    std::vector<std::vector<polyglue_bytes_view>> snapshots;
 };
 
 }  // namespace polyglue

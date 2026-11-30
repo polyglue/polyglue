@@ -3,7 +3,7 @@ from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-_KEYWORDS = frozenset(
+KEYWORDS = frozenset(
     [
         "actor",
         "any",
@@ -67,7 +67,7 @@ _KEYWORDS = frozenset(
         "while",
     ]
 )
-_RESERVED_TYPES = {
+RESERVED_TYPES = {
     "Any",
     "AnyObject",
     "Error",
@@ -90,19 +90,19 @@ _RESERVED_TYPES = {
     "UnsafeMutablePointer",
     "UnsafeMutableRawPointer",
 }
-_SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)} | {"float": "Float", "double": "Double"}
+SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)} | {"float": "Float", "double": "Double"}
 
 
 def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
     names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
 
-    if names & _RESERVED_TYPES:
-        name = min(names & _RESERVED_TYPES)
+    if names & RESERVED_TYPES:
+        name = min(names & RESERVED_TYPES)
         raise SemanticError("SWIFT_NAME_COLLISION", f"Swift type conflicts with the native support module: {name}", span)
 
 
 def swift_identifier(name: str) -> str:
-    return f"`{name}`" if name in _KEYWORDS else name
+    return f"`{name}`" if name in KEYWORDS else name
 
 
 def swift_throwing_types(plan: NativePlan) -> set[str]:
@@ -149,4 +149,4 @@ def swift_type(native_type: NativeType) -> str:
     if native_type.record or native_type.nominal:
         return native_type.cpp_name
 
-    return f"Swift.{_SCALAR_NAMES[native_type.c_name]}"
+    return f"Swift.{SCALAR_NAMES[native_type.c_name]}"

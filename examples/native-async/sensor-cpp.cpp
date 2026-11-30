@@ -25,9 +25,9 @@ using polyglue::RuntimeError;
 
 class SensorProvider final : public Sensor::Provider {
    public:
-    SensorProvider(std::optional<Completion<Reading>>& pending, Reading& output, std::atomic<bool>& destroyed) : pending_(pending), output_(output), destroyed_(destroyed) {}
+    SensorProvider(std::optional<Completion<Reading>>& pending, Reading& output, std::atomic<bool>& destroyed) : storedPending(pending), storedOutput(output), storedDestroyed(destroyed) {}
 
-    ~SensorProvider() override { destroyed_ = true; }
+    ~SensorProvider() override { storedDestroyed = true; }
 
     void calibrate(Reading input, int16_t offset, Completion<Reading> completion) override {
         if (offset < 0) {
@@ -35,7 +35,7 @@ class SensorProvider final : public Sensor::Provider {
         }
 
         CHECK(input.sensor == 1024);
-        CHECK(!pending_);
+        CHECK(!storedPending);
         const auto adjusted = static_cast<int64_t>(input.value) + offset;
 
         if (adjusted < INT32_MIN || adjusted > INT32_MAX) {
@@ -43,22 +43,22 @@ class SensorProvider final : public Sensor::Provider {
             return;
         }
 
-        output_ = {input.sensor, static_cast<int32_t>(adjusted)};
-        pending_.emplace(std::move(completion));
-        ++starts_;
+        storedOutput = {input.sensor, static_cast<int32_t>(adjusted)};
+        storedPending.emplace(std::move(completion));
+        ++storedStarts;
     }
 
     void reset(Completion<void> completion) override {
         CHECK(completion.complete() == POLYGLUE_OK);
     }
 
-    uint32_t count() override { return starts_; }
+    uint32_t count() override { return storedStarts; }
 
    private:
-    std::optional<Completion<Reading>>& pending_;
-    Reading& output_;
-    std::atomic<bool>& destroyed_;
-    uint32_t starts_ = 0;
+    std::optional<Completion<Reading>>& storedPending;
+    Reading& storedOutput;
+    std::atomic<bool>& storedDestroyed;
+    uint32_t storedStarts = 0;
 };
 
 std::thread complete_on_worker(std::optional<Completion<Reading>>& pending, Reading value) {

@@ -36,13 +36,13 @@ class Processor final : public imaging::Processor {
         }
     }
 
-    void keep(polyglue::DataRef data) override { kept_ = std::move(data); }
-    polyglue::DataRef kept() override { return kept_; }
+    void keep(polyglue::DataRef data) override { storedKept = std::move(data); }
+    polyglue::DataRef kept() override { return storedKept; }
     imaging::Frame frame(int32_t width, polyglue::DataRef pixels) override { return {width, std::move(pixels)}; }
     uint64_t area(imaging::Frame frame) override { return frame.pixels.size() / static_cast<uint64_t>(frame.width); }
 
    private:
-    polyglue::DataRef kept_;
+    polyglue::DataRef storedKept;
 };
 
 uint64_t copies() {

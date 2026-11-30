@@ -16,7 +16,7 @@ namespace polyglue::wasm {
 
 void POLYGLUE_CALL Provider::destroy(void* cookie) noexcept {
     auto* provider = static_cast<Provider*>(cookie);
-    polyglue_wasm_drop(provider->key_);
+    polyglue_wasm_drop(provider->stored_key);
     delete provider;
 }
 
@@ -27,7 +27,7 @@ polyglue_status Provider::call(std::uint32_t operation, std::span<const std::uin
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
-    return polyglue_wasm_dispatch(key_, operation, input.data(), input.size(), values.input(), output.data(), output.size(), values.output());
+    return polyglue_wasm_dispatch(stored_key, operation, input.data(), input.size(), values.input(), output.data(), output.size(), values.output());
 }
 
 }  // namespace polyglue::wasm

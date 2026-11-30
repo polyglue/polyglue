@@ -31,7 +31,7 @@ def cpp_default(field: NativeField) -> str:
 
     if native_type.float_width:
         width = native_type.float_width
-        number = _float_from_bits(payload, width)
+        number = float_from_bits(payload, width)
         return number.hex() + ("f" if width == 32 else "")
 
     if native_type.nominal == "flags":
@@ -151,7 +151,7 @@ def wasm_default(field: NativeField) -> str:
         return json.dumps(payload.decode("utf-8"))
 
     if native_type.float_width:
-        return repr(_float_from_bits(payload, native_type.float_width))
+        return repr(float_from_bits(payload, native_type.float_width))
 
     if native_type.c_name in {"int64_t", "uint64_t"}:
         return f"{payload}n"
@@ -182,7 +182,7 @@ def dart_default(field: NativeField, members: dict[tuple[str, int], str]) -> str
         return json.dumps(payload.decode("utf-8")).replace("$", r"\$")
 
     if native_type.float_width:
-        return repr(_float_from_bits(payload, native_type.float_width))
+        return repr(float_from_bits(payload, native_type.float_width))
 
     if native_type.nominal:
         return f"{native_type.cpp_name}.{members[native_type.c_name, payload]}"
@@ -230,5 +230,5 @@ def objc_default(field: NativeField, prefix: str) -> str:
     return f"@({value})" if field.type.optional_payload else value
 
 
-def _float_from_bits(bits: int, width: int) -> float:
+def float_from_bits(bits: int, width: int) -> float:
     return unpack(">f" if width == 32 else ">d", bits.to_bytes(width // 8, "big"))[0]

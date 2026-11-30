@@ -186,7 +186,7 @@ def test_objc_arrays_use_immutable_typed_owners_and_the_same_c_abi(tmp_path):
     assert "- (uint64_t)valueAtIndex:" in header
     assert "- (BOOL)valueAtIndex:" in (objc / "polyglue-demo-array-bool.h").read_text(encoding="utf-8")
     float_impl = (objc / "polyglue-demo-array-float32.mm").read_text(encoding="utf-8")
-    assert "polyglue::comparable_float(_storage[index])" in float_impl
+    assert "polyglue::comparable_float(storedValues[index])" in float_impl
     assert "readArray<PolyGlueDemoFloat32Array, materialize>(owner, POLYGLUE_SCALAR_F32)" in float_impl
     record = (objc / "polyglue-demo-value-values.mm").read_text(encoding="utf-8")
     assert "std::array<uint8_t, 0>{}.data(), 0" in record

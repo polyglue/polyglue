@@ -12,11 +12,11 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
-_TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-_RESERVED_TYPES = {"BigInt", "DartBridge", "DartByteValues", "DynamicLibrary", "Function", "Future", "FutureOr", "List", "Native", "NativeBindings", "NativeContext", "Never", "Null", "Object", "Pointer", "PolyGlueError", "ProviderOwner", "Result", "String", "Uint64", "VoidResult"} | {
+TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
+RESERVED_TYPES = {"BigInt", "DartBridge", "DartByteValues", "DynamicLibrary", "Function", "Future", "FutureOr", "List", "Native", "NativeBindings", "NativeContext", "Never", "Null", "Object", "Pointer", "PolyGlueError", "ProviderOwner", "Result", "String", "Uint64", "VoidResult"} | {
     name for name in DART_ARRAY_TYPES.values() if name.endswith("List")
 }
-_RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "external", "factory", "get", "hashCode", "in", "is", "late", "noSuchMethod", "null", "operator", "required", "rethrow", "runtimeType", "set", "toString", "with", "yield"}
+RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "external", "factory", "get", "hashCode", "in", "is", "late", "noSuchMethod", "null", "operator", "required", "rethrow", "runtimeType", "set", "toString", "with", "yield"}
 
 
 class DartProfile:
@@ -27,13 +27,13 @@ class DartProfile:
         names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
         members = {field.cpp_name for record in plan.records for field in record.fields} | {operation.cpp_name for interface in plan.interfaces for operation in interface.operations}
         self.uses_field_value = any(self.wraps_default(field) for record in plan.records for field in record.fields)
-        reserved = _RESERVED_TYPES | {"FieldValue"} if self.uses_field_value else _RESERVED_TYPES
+        reserved = RESERVED_TYPES | {"FieldValue"} if self.uses_field_value else RESERVED_TYPES
 
         if names & reserved:
             raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the type name: {min(names & reserved)}", span)
 
-        if members & _RESERVED_MEMBERS:
-            raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the member name: {min(members & _RESERVED_MEMBERS)}", span)
+        if members & RESERVED_MEMBERS:
+            raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the member name: {min(members & RESERVED_MEMBERS)}", span)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["dart_default"] = dart_default
@@ -143,7 +143,7 @@ class DartProfile:
         if native_type.c_name == "void":
             return "void"
 
-        return "BigInt" if _TYPES[native_type.c_name][0] == 64 else "int"
+        return "BigInt" if TYPES[native_type.c_name][0] == 64 else "int"
 
     @staticmethod
     def validate(native_type: NativeType, value: str) -> str:
@@ -166,17 +166,17 @@ class DartProfile:
         if native_type.float_width == 32:
             return f"checkedFloat32({value})"
 
-        width, signed = _TYPES[native_type.c_name]
+        width, signed = TYPES[native_type.c_name]
         return f"checkedBigInt({value}, {signed})" if width == 64 else f"checkedInt({value}, {width}, {signed})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
         if native_type.optional_payload is not None:
-            payload = self._encode_value(native_type.optional_payload, "_polygluePayload", words, f"{offset} + 1", references, invalid)
+            payload = self.encode_value(native_type.optional_payload, "_polygluePayload", words, f"{offset} + 1", references, invalid)
             return f"if ({value} case final _polygluePayload?) {{ {words}[{offset}] = 1; {payload}; }} else {{ {words}[{offset}] = 0; }}"
 
-        return self._encode_value(native_type, value, words, offset, references, invalid) + ";"
+        return self.encode_value(native_type, value, words, offset, references, invalid) + ";"
 
-    def _encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
+    def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
         if native_type.boolean:
             return f"{words}[{offset}] = {value} ? 1 : 0"
 
@@ -204,7 +204,7 @@ class DartProfile:
             return f"{words}[{offset}] = {raw}"
 
         checked = self.validate(native_type, value)
-        carrier = f"{checked}.toSigned(64).toInt()" if _TYPES[native_type.c_name][0] == 64 else checked
+        carrier = f"{checked}.toSigned(64).toInt()" if TYPES[native_type.c_name][0] == 64 else checked
         return f"{words}[{offset}] = {carrier}"
 
     @staticmethod
@@ -238,5 +238,5 @@ class DartProfile:
             construction = f"fromBits({word})" if native_type.nominal == "flags" else f"fromRawValue({word}.toSigned(32))"
             return f"{native_type.cpp_name}.{construction}"
 
-        width, signed = _TYPES[native_type.c_name]
+        width, signed = TYPES[native_type.c_name]
         return f"decodeBigInt({words}[{offset}], {signed})" if width == 64 else f"decodeInt({words}[{offset}], {width}, {signed})"

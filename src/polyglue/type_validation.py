@@ -15,7 +15,7 @@ from polyglue.type_expression import TypeExpression
 from polyglue.type_position import TypePosition
 from polyglue.variant_body import VariantBody
 
-_BUILTIN_ARITIES = MappingProxyType(
+BUILTIN_ARITIES = MappingProxyType(
     {
         "bool": 0,
         "int8": 0,
@@ -89,7 +89,7 @@ def validate_declaration_types(declaration: Declaration, scope: SourceScope, sta
         expressions.append((body.target, TypePosition.VALUE))
 
     for expression, position in expressions:
-        _check_types(expression, scope, parameters, public, static_interfaces, position)
+        check_types(expression, scope, parameters, public, static_interfaces, position)
 
 
 def callable_types(signature: CallableSignature) -> list[tuple[TypeExpression, TypePosition]]:
@@ -97,13 +97,13 @@ def callable_types(signature: CallableSignature) -> list[tuple[TypeExpression, T
     return [(parameter.type, position) for parameter in signature.parameters] + [(signature.return_type, TypePosition.RETURN)]
 
 
-def _check_types(expression: TypeExpression, scope: SourceScope, parameters: Mapping[tuple[str, ...], SourceSpan], public: bool, static_interfaces: frozenset[tuple[str, ...]], position: TypePosition) -> None:
+def check_types(expression: TypeExpression, scope: SourceScope, parameters: Mapping[tuple[str, ...], SourceSpan], public: bool, static_interfaces: frozenset[tuple[str, ...]], position: TypePosition) -> None:
     pending = [(expression, position)]
 
     while pending:
         node, position = pending.pop()
         if node.builtin:
-            arity = _BUILTIN_ARITIES[node.name[0]]
+            arity = BUILTIN_ARITIES[node.name[0]]
         elif node.name in parameters:
             arity = 0
         else:
@@ -134,8 +134,8 @@ def _check_types(expression: TypeExpression, scope: SourceScope, parameters: Map
             pending.append((node.arguments[index], argument_position(node, index)))
 
 
-_ARRAY_ELEMENTS = frozenset({"bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"})
-_KEY_TYPES = (_ARRAY_ELEMENTS - {"float32", "float64"}) | {"string", "uuid"}
+ARRAY_ELEMENTS = frozenset({"bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"})
+KEY_TYPES = (ARRAY_ELEMENTS - {"float32", "float64"}) | {"string", "uuid"}
 
 
 def argument_position(node: TypeExpression, index: int) -> TypePosition:
@@ -167,9 +167,9 @@ def check_builtin_position(node: TypeExpression, position: TypePosition) -> None
         raise SemanticError("INVALID_VALUE_POSITION", "Stream requires a direct return position", node.span)
     if name == "optional" and position == TypePosition.OPTIONAL_PAYLOAD:
         raise SemanticError("INVALID_VALUE_POSITION", "Directly nested optional types are invalid", node.span)
-    if position == TypePosition.ARRAY_ELEMENT and name not in _ARRAY_ELEMENTS:
+    if position == TypePosition.ARRAY_ELEMENT and name not in ARRAY_ELEMENTS:
         raise SemanticError("INVALID_ARRAY_ELEMENT", "array requires a fixed-width numeric or bool element", node.span)
-    if position == TypePosition.KEY and name not in _KEY_TYPES:
+    if position == TypePosition.KEY and name not in KEY_TYPES:
         raise SemanticError("INVALID_KEY_TYPE", "Collection key is not a portable key type", node.span)
     if position == TypePosition.WEAK_TARGET:
         raise SemanticError("INVALID_WEAK_TARGET", "WeakRef requires a concrete interface type", node.span)

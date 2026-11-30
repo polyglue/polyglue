@@ -24,15 +24,15 @@ def validate_reference_types(units: tuple[SourceUnit, ...], scopes: tuple[Source
         for declaration in unit.declarations:
             body = declaration.body
             if isinstance(body, ConstantBody):
-                _validate_expression(body.type, body.value, scope, frozenset(), references, constant_types, aliases)
+                validate_expression(body.type, body.value, scope, frozenset(), references, constant_types, aliases)
             elif isinstance(body, RecordBody):
                 parameters = frozenset((parameter.name,) for parameter in body.parameters)
                 for field in body.fields:
                     if field.default is not None:
-                        _validate_expression(field.type, field.default, scope, parameters, references, constant_types, aliases)
+                        validate_expression(field.type, field.default, scope, parameters, references, constant_types, aliases)
 
 
-def _validate_expression(expected: TypeExpression, literal: LiteralExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]], references: Mapping[SourceSpan, ValueReference], constant_types: Mapping[tuple[str, ...], SourceTypeKey], aliases: SpecializationKeys) -> None:
+def validate_expression(expected: TypeExpression, literal: LiteralExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]], references: Mapping[SourceSpan, ValueReference], constant_types: Mapping[tuple[str, ...], SourceTypeKey], aliases: SpecializationKeys) -> None:
     pending = [(expected, literal)]
     while pending:
         expected, literal = pending.pop()

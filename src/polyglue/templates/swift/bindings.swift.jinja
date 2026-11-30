@@ -76,19 +76,19 @@ public protocol {{ interface.cpp_name }}: AnyObject{% if interface.has_async %},
 {% endfor %}
 }
 
-private typealias _polyglue_{{ interface.c_name }}_Storage = PolyGlueProviderStorage<any {{ interface.cpp_name }} & Swift.Sendable, {{ interface.c_name }}_table>
+private typealias polyglue_swift_{{ interface.c_name }}_Storage = PolyGlueProviderStorage<any {{ interface.cpp_name }} & Swift.Sendable, {{ interface.c_name }}_table>
 
 {% for op in interface.operations %}
 {% if op.async_contract %}
 {% include "swift/async-provider.swift.jinja" %}
 
 {% else %}
-private func _polyglue_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if op.result.owned_name %}, _ submit: polyglue_submit_{{ op.function }}?, _ resultCookie: UnsafeMutableRawPointer?{% elif op.result.c_name != "void" %}, _ result: UnsafeMutablePointer<{{ c_type(op.result) }}>?{% endif %}) -> polyglue_status {
+private func polyglue_swift_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if op.result.owned_name %}, _ submit: polyglue_submit_{{ op.function }}?, _ resultCookie: UnsafeMutableRawPointer?{% elif op.result.c_name != "void" %}, _ result: UnsafeMutablePointer<{{ c_type(op.result) }}>?{% endif %}) -> polyglue_status {
     guard let cookie{% if op.result.owned_name %}, let submit, let resultCookie{% elif op.result.c_name != "void" %}, let result{% endif %} else {
         return POLYGLUE_INVALID_ARGUMENT
     }
 
-    let provider = _polyglue_{{ interface.c_name }}_Storage.fromCookie(cookie)
+    let provider = polyglue_swift_{{ interface.c_name }}_Storage.fromCookie(cookie)
 
     do {
 {% if op.result.c_name != "void" %}
@@ -114,7 +114,7 @@ private func _polyglue_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% fo
 
 {% endif %}
 {% endfor %}
-private final class _polyglue_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
+private final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
 {% if interface.has_async %}
     private let owner: polyglue_token
     private let context: polyglue_token
@@ -167,8 +167,8 @@ private final class _polyglue_{{ interface.c_name }}_Proxy: {{ interface.cpp_nam
 
 public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in context: polyglue_token) throws -> PolyGlueProvider {
     let header = polyglue_abi_header(abi_version: POLYGLUE_ABI_VERSION, struct_size: Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride))
-    let table = {{ interface.c_name }}_table(header: header{% for op in interface.operations %}, {{ op.c_name }}: _polyglue_{{ op.function }}{% endfor %})
-    let storage = _polyglue_{{ interface.c_name }}_Storage(provider: provider, table: table)
+    let table = {{ interface.c_name }}_table(header: header{% for op in interface.operations %}, {{ op.c_name }}: polyglue_swift_{{ op.function }}{% endfor %})
+    let storage = polyglue_swift_{{ interface.c_name }}_Storage(provider: provider, table: table)
     let cookie = Unmanaged.passRetained(storage as AnyObject)
     var owner = polyglue_token()
     let status = {{ interface.c_name }}_bind(context, storage.table, cookie.toOpaque(), polyglueDestroySwiftProvider, &owner)
@@ -192,7 +192,7 @@ public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: Po
         throw PolyGlueRuntimeError(status: status)
     }
 
-    return _polyglue_{{ interface.c_name }}_Proxy(taking: token, context: context)
+    return polyglue_swift_{{ interface.c_name }}_Proxy(taking: token, context: context)
 {% else %}
     let provider = try PolyGlueProvider(retaining: owner.borrow())
     let token = try provider.borrow()
@@ -200,7 +200,7 @@ public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: Po
     var call = polyglue_provider_call()
     try PolyGlueProvider.check(polyglue_provider_enter(token, {{ interface.c_name }}_contract(), size, &call))
     try PolyGlueProvider.check(polyglue_provider_leave(call.pin))
-    return _polyglue_{{ interface.c_name }}_Proxy(provider: provider)
+    return polyglue_swift_{{ interface.c_name }}_Proxy(provider: provider)
 {% endif %}
 }
 {% endfor %}

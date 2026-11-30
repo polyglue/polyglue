@@ -11,14 +11,14 @@ namespace polyglue::wasm {
 
 class Provider {
    public:
-    explicit Provider(std::uint32_t key) noexcept : key_(key) {}
+    explicit Provider(std::uint32_t key) noexcept : stored_key(key) {}
 
     static void POLYGLUE_CALL destroy(void* cookie) noexcept;
 
     polyglue_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const ByteValues* input_values = nullptr, ByteValues* output_values = nullptr) const noexcept;
 
    private:
-    std::uint32_t key_;
+    std::uint32_t stored_key;
 };
 
 template <typename Table, typename Bind>

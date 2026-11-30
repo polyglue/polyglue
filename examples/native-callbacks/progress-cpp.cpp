@@ -39,9 +39,9 @@ class Downloader final : public transfers::Downloader {
         return done;
     }
 
-    void keep(transfers::Progress progress) override { kept_ = std::move(progress); }
-    bool fire(int64_t done) override { return kept_(done, done); }
-    void forget() override { kept_ = nullptr; }
+    void keep(transfers::Progress progress) override { kept = std::move(progress); }
+    bool fire(int64_t done) override { return kept(done, done); }
+    void forget() override { kept = nullptr; }
 
     std::string once(transfers::Label label, std::string text) override {
         auto first = label(text);
@@ -54,11 +54,11 @@ class Downloader final : public transfers::Downloader {
         }
     }
 
-    void escape(transfers::Progress progress) override { escaped_ = std::move(progress); }
+    void escape(transfers::Progress progress) override { escaped = std::move(progress); }
 
     int32_t late() override {
         try {
-            (void)escaped_(1, 1);
+            (void)escaped(1, 1);
             return POLYGLUE_OK;
         } catch (const polyglue::RuntimeError& error) {
             return static_cast<int32_t>(error.status());
@@ -80,8 +80,8 @@ class Downloader final : public transfers::Downloader {
     }
 
    private:
-    transfers::Progress kept_;
-    transfers::Progress escaped_;
+    transfers::Progress kept;
+    transfers::Progress escaped;
 };
 
 struct ThreadExecutor {

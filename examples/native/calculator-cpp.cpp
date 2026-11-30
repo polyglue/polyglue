@@ -13,8 +13,8 @@ namespace calculator {
 
 class CalculatorImplementation final : public Calculator {
    public:
-    explicit CalculatorImplementation(unsigned& destructions) : destructions_(destructions) {}
-    ~CalculatorImplementation() override { ++destructions_; }
+    explicit CalculatorImplementation(unsigned& destructions) : storedDestructions(destructions) {}
+    ~CalculatorImplementation() override { ++storedDestructions; }
 
     Answer sum(Operands input) override {
         if (input.leftValue < 0) {
@@ -29,7 +29,7 @@ class CalculatorImplementation final : public Calculator {
     unsigned resets = 0;
 
    private:
-    unsigned& destructions_;
+    unsigned& storedDestructions;
 };
 
 }  // namespace calculator

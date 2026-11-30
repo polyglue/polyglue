@@ -65,7 +65,7 @@ public object {{ interface.cpp_name }}Binding {
         return PolyGlueProvider.acquire { owner -> nativeBind(context.token, callback, owner) }
     }
 
-    public {% if interface.has_async %}suspend {% endif %}fun <_PgResult> connect(owner: PolyGlueProvider, {% if interface.has_async %}context: PolyGlueContext, {% endif %}use: {% if interface.has_async %}suspend {% endif %}({{ interface.cpp_name }}) -> _PgResult): _PgResult {
+    public {% if interface.has_async %}suspend {% endif %}fun <PolyGlueConnectResult> connect(owner: PolyGlueProvider, {% if interface.has_async %}context: PolyGlueContext, {% endif %}use: {% if interface.has_async %}suspend {% endif %}({{ interface.cpp_name }}) -> PolyGlueConnectResult): PolyGlueConnectResult {
         val retained = PolyGlueProvider.acquire { token -> nativeConnect(owner.borrow(), {% if interface.has_async %}context.token, {% endif %}token) }
         return retained.use {
             val proxy = object : {{ interface.cpp_name }} {

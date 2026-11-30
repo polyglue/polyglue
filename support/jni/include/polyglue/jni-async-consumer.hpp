@@ -37,7 +37,7 @@ class AsyncConsumer {
 
             if (status == POLYGLUE_OK) {
                 if (write(env, values, words)) {
-                    status = static_cast<polyglue_status>(env->CallIntMethod(root_, materialize_, values, bytes));
+                    status = static_cast<polyglue_status>(env->CallIntMethod(stored_root, stored_materialize, values, bytes));
                 } else {
                     status = POLYGLUE_RESOURCE_EXHAUSTED;
                 }
@@ -62,15 +62,15 @@ class AsyncConsumer {
     static void defer(AsyncConsumer* consumer) noexcept;
     void finish(JNIEnv* env) noexcept;
 
-    JavaVM* vm_;
-    jobject root_;
-    jmethodID materialize_;
-    jmethodID complete_;
-    Deliver deliver_;
-    polyglue_token operation_{};
-    bool notified_ = false;
-    AsyncConsumer* next_ = nullptr;
-    inline static std::atomic<AsyncConsumer*> deferred_{nullptr};
+    JavaVM* stored_vm;
+    jobject stored_root;
+    jmethodID stored_materialize;
+    jmethodID stored_complete;
+    Deliver stored_deliver;
+    polyglue_token stored_operation{};
+    bool notified = false;
+    AsyncConsumer* stored_next = nullptr;
+    inline static std::atomic<AsyncConsumer*> deferred{nullptr};
 };
 
 }  // namespace polyglue::jni

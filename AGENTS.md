@@ -68,6 +68,8 @@ Write code, identifiers, comments, documentation and commit messages in clear En
 
 Give each class, enum, component, screen and view its own file, except for required language constructs.
 
+Names never start or end with an underscore and never use an `m_` prefix. The only exceptions are underscores a language or toolchain gives meaning to: Dart library privacy, Python dunder names, the `_` placeholder, the ctypes `_fields_` attribute, platform macros such as `_WIN32` and C keywords such as `_Static_assert`, and the underscore Emscripten adds to exported symbols. A member that would clash with an accessor, parameter or generated local is named `stored_<name>` in snake_case code and `stored<Name>` in camelCase code. C symbols, macros and generated names use `polyglue_` and `POLYGLUE_`, and Objective-C classes use `PolyGlue`. Never use `pg_`, `PG_` or `PG`, which can clash with PostgreSQL.
+
 ### Filenames
 
 Use hyphens for repository-owned multiword filenames and directories wherever the language and toolchain allow them, for example user-repository.idl, file-header.j2 and kotlin-android.yml. Exceptions: importable Python modules and packages, required files such as __init__.py, tool-enforced conventions such as Dart lowercase_with_underscores and Java public-type filenames, and standard names such as CMakeLists.txt, Package.swift and pyproject.toml. Default generated output follows the same policy.

@@ -37,11 +37,11 @@ uint64_t copies() {
 
 class Archive final : public archive::Archive {
    public:
-    explicit Archive(polyglue::DataRef stored) : stored_(std::move(stored)) {}
+    explicit Archive(polyglue::DataRef data) : cover(std::move(data)) {}
 
     std::optional<polyglue::DataRef> find(std::string name) override {
         if (name == "cover") {
-            return stored_;
+            return cover;
         }
 
         return std::nullopt;
@@ -49,13 +49,13 @@ class Archive final : public archive::Archive {
 
     polyglue::Result<polyglue::DataRef, Failure> load(std::string name) override {
         if (name == "cover") {
-            return polyglue::Result<polyglue::DataRef, Failure>::success(stored_);
+            return polyglue::Result<polyglue::DataRef, Failure>::success(cover);
         }
 
         return polyglue::Result<polyglue::DataRef, Failure>::failure(Failure::Missing);
     }
 
-    std::vector<polyglue::DataRef> all() override { return {stored_, stored_}; }
+    std::vector<polyglue::DataRef> all() override { return {cover, cover}; }
 
     uint64_t total(std::vector<polyglue::DataRef> chunks) override {
         uint64_t size = 0;
@@ -70,15 +70,15 @@ class Archive final : public archive::Archive {
     std::optional<archive::Page> echo(std::optional<archive::Page> page) override { return page; }
 
    private:
-    polyglue::DataRef stored_;
+    polyglue::DataRef cover;
 };
 
 class Loader final : public archive::Loader::Provider {
    public:
-    explicit Loader(polyglue_token context) : context_(context) {}
+    explicit Loader(polyglue_token context) : storedContext(context) {}
 
     void fetch(int32_t size, polyglue::Completion<polyglue::DataRef> completion) override {
-        auto data = polyglue::DataRef::allocate(context_, static_cast<std::uint64_t>(size));
+        auto data = polyglue::DataRef::allocate(storedContext, static_cast<std::uint64_t>(size));
         CHECK(completion.complete(data) == POLYGLUE_OK);
     }
 
@@ -93,7 +93,7 @@ class Loader final : public archive::Loader::Provider {
     std::optional<polyglue::Completion<uint64_t>> pending;
 
    private:
-    polyglue_token context_;
+    polyglue_token storedContext;
 };
 
 }  // namespace

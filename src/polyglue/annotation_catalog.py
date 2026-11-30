@@ -4,7 +4,7 @@ DECLARATIONS = frozenset({"record", "variant", "interface", "enum", "flags", "ca
 TYPES = frozenset({"record", "variant", "interface", "enum", "flags", "callback"})
 MEMBERS = frozenset({"field", "method", "parameter", "enum_member", "variant_case"})
 APPLE_PLATFORMS = frozenset({"ios", "macos", "tvos", "watchos", "visionos", "catalyst"})
-_NAME_TARGETS = {
+NAME_TARGETS = {
     "c": frozenset(),
     "cpp": frozenset({"cpp"}),
     "java": frozenset({"java"}),
@@ -27,4 +27,4 @@ ANNOTATIONS: dict[tuple[str, ...], AnnotationRule] = {
     ("swift", "label"): AnnotationRule(frozenset({"parameter"}), "string", frozenset({"swift"})),
     ("swift", "main_actor"): AnnotationRule(frozenset({"interface", "method"}), "none", frozenset({"swift"})),
     ("objc", "selector"): AnnotationRule(frozenset({"method"}), "string", frozenset({"objc"})),
-} | {(namespace, "name"): AnnotationRule(DECLARATIONS | MEMBERS, "string", targets) for namespace, targets in _NAME_TARGETS.items()}
+} | {(namespace, "name"): AnnotationRule(DECLARATIONS | MEMBERS, "string", targets) for namespace, targets in NAME_TARGETS.items()}

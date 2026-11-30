@@ -37,16 +37,16 @@ class Compiler:
         return selected
 
     def validate(self, target: str, module: tuple[str, ...] | None = None) -> NativePlan:
-        plan, _, _, _, _ = self._prepare(target, module)
+        plan, _, _, _, _ = self.prepare(target, module)
         return plan
 
     def declared_targets(self, module: tuple[str, ...] | None = None) -> tuple[str, ...]:
         _, manifests, selected = load_source_config(self.config)
-        return manifests[self._select(selected, module)].targets
+        return manifests[self.select(selected, module)].targets
 
     def prepare_output(self, target: str, module: tuple[str, ...] | None = None) -> Path:
         _, manifests, selected = load_source_config(self.config)
-        manifest = manifests[self._select(selected, module)]
+        manifest = manifests[self.select(selected, module)]
         root = manifest.path.parent
         output = root.joinpath(*manifest.output(target).split("/"))
         current = root
@@ -55,35 +55,35 @@ class Compiler:
             current = current / part
 
             if current.is_symlink() or (current.exists() and not current.is_dir()):
-                raise SemanticError("OUTPUT_PATH", f"Configured output path component is not a plain directory: {current}", self._span())
+                raise SemanticError("OUTPUT_PATH", f"Configured output path component is not a plain directory: {current}", self.config_span())
 
             current.mkdir(exist_ok=True)
 
         return output
 
-    def _span(self) -> SourceSpan:
+    def config_span(self) -> SourceSpan:
         return SourceSpan(self.config.as_posix(), 1, 1, 1, 1, 0, 0)
 
-    def _select(self, selected: tuple[tuple[str, ...], ...], module: tuple[str, ...] | None) -> tuple[str, ...]:
+    def select(self, selected: tuple[tuple[str, ...], ...], module: tuple[str, ...] | None) -> tuple[str, ...]:
         if module is None:
             if len(selected) != 1:
-                raise SemanticError("MODULE_REQUIRED", "Choose a module when the configuration selects several modules", self._span())
+                raise SemanticError("MODULE_REQUIRED", "Choose a module when the configuration selects several modules", self.config_span())
 
             return selected[0]
 
         if module not in selected:
-            raise SemanticError("UNKNOWN_MODULE", f"The configuration does not select module {'.'.join(module)}", self._span())
+            raise SemanticError("UNKNOWN_MODULE", f"The configuration does not select module {'.'.join(module)}", self.config_span())
 
         return module
 
-    def _prepare(self, target: str, module: tuple[str, ...] | None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...]]:
-        span = self._span()
+    def prepare(self, target: str, module: tuple[str, ...] | None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...]]:
+        span = self.config_span()
 
         if target not in {"c", "cpp", "dart", "swift", "kotlin", "objc", "wasm"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
         analysis, manifests, selected = load_source_config(self.config)
-        manifest = manifests[self._select(selected, module)]
+        manifest = manifests[self.select(selected, module)]
         c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
         naming = {name: dependency.cpp_naming for name, dependency in manifests.items()} if target == "cpp" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming)
@@ -141,7 +141,7 @@ class Compiler:
         return plan, span, profile, manifest, dependencies
 
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False) -> tuple[str, ...]:
-        plan, span, profile, manifest, dependencies = self._prepare(target, module)
+        plan, span, profile, manifest, dependencies = self.prepare(target, module)
         environment = Environment(loader=PackageLoader("polyglue", "templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
         checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))

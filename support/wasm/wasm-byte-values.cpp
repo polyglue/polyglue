@@ -48,11 +48,11 @@ void write_view(std::uint32_t output, polyglue_bytes_view view) noexcept {
 }  // namespace
 
 ByteValueScope::ByteValueScope(const ByteValues* input, ByteValues* output) noexcept
-    : input_(lend(input, nullptr)), output_(lend(output, output)), ready_((input == nullptr || input_ != 0) && (output == nullptr || output_ != 0)) {}
+    : stored_input(lend(input, nullptr)), stored_output(lend(output, output)), stored_ready((input == nullptr || stored_input != 0) && (output == nullptr || stored_output != 0)) {}
 
 ByteValueScope::~ByteValueScope() {
-    slots.erase(input_);
-    slots.erase(output_);
+    slots.erase(stored_input);
+    slots.erase(stored_output);
 }
 
 std::uint32_t ByteValueScope::create(std::uint32_t count) noexcept {

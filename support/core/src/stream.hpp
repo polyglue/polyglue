@@ -19,28 +19,28 @@ namespace polyglue {
 // source and subscription tickets. Every foreign callback runs after the stream lock is released.
 class Stream {
    public:
-    Stream(std::shared_ptr<Context> context, std::uint32_t capacity) noexcept : context_(std::move(context)), capacity_(capacity) {
-        context_->live_streams.fetch_add(1, std::memory_order_relaxed);
+    Stream(std::shared_ptr<Context> context, std::uint32_t capacity) noexcept : stored_context(std::move(context)), stored_capacity(capacity) {
+        stored_context->live_streams.fetch_add(1, std::memory_order_relaxed);
     }
 
     ~Stream() {
-        release(queue_);
-        context_->retire(context_->live_streams);
+        release(stored_queue);
+        stored_context->retire(stored_context->live_streams);
     }
 
     Stream(const Stream&) = delete;
     Stream& operator=(const Stream&) = delete;
 
-    const std::shared_ptr<Context>& context() const noexcept { return context_; }
+    const std::shared_ptr<Context>& context() const noexcept { return stored_context; }
 
     polyglue_status subscribe() {
-        const std::lock_guard lock(mutex_);
+        const std::lock_guard lock(stored_mutex);
 
-        if (subscribed_ || cancelled_) {
+        if (subscribed || stored_cancelled) {
             return POLYGLUE_INVALID_STATE;
         }
 
-        subscribed_ = true;
+        subscribed = true;
         return POLYGLUE_OK;
     }
 
@@ -48,18 +48,18 @@ class Stream {
         Notification ready;
 
         {
-            const std::lock_guard lock(mutex_);
+            const std::lock_guard lock(stored_mutex);
 
-            if (cancelled_ || delivered_) {
+            if (stored_cancelled || stored_delivered) {
                 return POLYGLUE_INVALID_STATE;
             }
 
-            if (demand_ > UINT64_MAX - count) {
+            if (stored_demand > UINT64_MAX - count) {
                 return POLYGLUE_INVALID_ARGUMENT;
             }
 
-            demand_ += count;
-            ready.swap(producer_ready_);
+            stored_demand += count;
+            ready.swap(producer_ready);
         }
 
         ready.dispatch();
@@ -70,23 +70,23 @@ class Stream {
         Notification ready;
 
         {
-            const std::lock_guard lock(mutex_);
+            const std::lock_guard lock(stored_mutex);
 
-            if (cancelled_) {
+            if (stored_cancelled) {
                 return POLYGLUE_CANCELLED;
             }
 
-            if (ended_) {
+            if (ended) {
                 return POLYGLUE_INVALID_STATE;
             }
 
-            if (!subscribed_ || demand_ == 0 || queue_.size() >= capacity_) {
+            if (!subscribed || stored_demand == 0 || stored_queue.size() >= stored_capacity) {
                 return POLYGLUE_NOT_READY;
             }
 
-            queue_.push_back(std::exchange(item, {}));
-            --demand_;
-            ready.swap(consumer_ready_);
+            stored_queue.push_back(std::exchange(item, {}));
+            --stored_demand;
+            ready.swap(consumer_ready);
         }
 
         ready.dispatch();
@@ -98,26 +98,26 @@ class Stream {
         std::deque<polyglue_async_payload> released;
 
         {
-            const std::lock_guard lock(mutex_);
+            const std::lock_guard lock(stored_mutex);
 
-            if (cancelled_) {
+            if (stored_cancelled) {
                 return POLYGLUE_CANCELLED;
             }
 
-            if (ended_) {
+            if (ended) {
                 return POLYGLUE_INVALID_STATE;
             }
 
-            ended_ = true;
-            terminal_ = status;
-            demand_ = 0;
+            ended = true;
+            stored_terminal = status;
+            stored_demand = 0;
 
             // A failure releases the items the consumer has not taken, so its error is delivered next.
             if (status != POLYGLUE_OK) {
-                released.swap(queue_);
+                released.swap(stored_queue);
             }
 
-            ready.swap(consumer_ready_);
+            ready.swap(consumer_ready);
         }
 
         release(released);
@@ -130,21 +130,21 @@ class Stream {
         polyglue_status status = POLYGLUE_OK;
 
         {
-            const std::lock_guard lock(mutex_);
+            const std::lock_guard lock(stored_mutex);
 
-            if (cancelled_) {
+            if (stored_cancelled) {
                 return POLYGLUE_CANCELLED;
             }
 
-            if (!queue_.empty()) {
-                event = {POLYGLUE_STREAM_ITEM, POLYGLUE_OK, queue_.front()};
-                queue_.pop_front();
-                ready.swap(producer_ready_);
-            } else if (ended_ && !delivered_) {
-                delivered_ = true;
-                event = {POLYGLUE_STREAM_END, terminal_, {}};
+            if (!stored_queue.empty()) {
+                event = {POLYGLUE_STREAM_ITEM, POLYGLUE_OK, stored_queue.front()};
+                stored_queue.pop_front();
+                ready.swap(producer_ready);
+            } else if (ended && !stored_delivered) {
+                stored_delivered = true;
+                event = {POLYGLUE_STREAM_END, stored_terminal, {}};
             } else {
-                status = delivered_ ? POLYGLUE_INVALID_STATE : POLYGLUE_NOT_READY;
+                status = stored_delivered ? POLYGLUE_INVALID_STATE : POLYGLUE_NOT_READY;
             }
         }
 
@@ -158,17 +158,17 @@ class Stream {
         std::deque<polyglue_async_payload> released;
 
         {
-            const std::lock_guard lock(mutex_);
+            const std::lock_guard lock(stored_mutex);
 
-            if (cancelled_ || delivered_) {
+            if (stored_cancelled || stored_delivered) {
                 return POLYGLUE_INVALID_STATE;
             }
 
-            cancelled_ = true;
-            demand_ = 0;
-            released.swap(queue_);
-            dropped.swap(consumer_ready_);
-            ready.swap(producer_ready_);
+            stored_cancelled = true;
+            stored_demand = 0;
+            released.swap(stored_queue);
+            dropped.swap(consumer_ready);
+            ready.swap(producer_ready);
         }
 
         release(released);
@@ -177,22 +177,22 @@ class Stream {
     }
 
     // A watch fires once. It fires at once when progress is already possible, otherwise on the next change.
-    polyglue_status watch_consumer(polyglue_notification& notification) { return watch(notification, consumer_ready_, [this] { return cancelled_ || !queue_.empty() || (ended_ && !delivered_); }); }
+    polyglue_status watch_consumer(polyglue_notification& notification) { return watch(notification, consumer_ready, [this] { return stored_cancelled || !stored_queue.empty() || (ended && !stored_delivered); }); }
 
-    polyglue_status watch_producer(polyglue_notification& notification) { return watch(notification, producer_ready_, [this] { return cancelled_ || (subscribed_ && demand_ > 0 && queue_.size() < capacity_); }); }
+    polyglue_status watch_producer(polyglue_notification& notification) { return watch(notification, producer_ready, [this] { return stored_cancelled || (subscribed && stored_demand > 0 && stored_queue.size() < stored_capacity); }); }
 
     void abandon_unclaimed() {
         Notification ready;
 
         {
-            const std::lock_guard lock(mutex_);
+            const std::lock_guard lock(stored_mutex);
 
-            if (subscribed_ || cancelled_) {
+            if (subscribed || stored_cancelled) {
                 return;
             }
 
-            cancelled_ = true;
-            ready.swap(producer_ready_);
+            stored_cancelled = true;
+            ready.swap(producer_ready);
         }
 
         ready.dispatch();
@@ -204,7 +204,7 @@ class Stream {
         Notification fire;
 
         {
-            const std::lock_guard lock(mutex_);
+            const std::lock_guard lock(stored_mutex);
 
             if (slot.armed()) {
                 return POLYGLUE_INVALID_STATE;
@@ -231,18 +231,18 @@ class Stream {
         items.clear();
     }
 
-    std::shared_ptr<Context> context_;
-    std::mutex mutex_;
-    std::deque<polyglue_async_payload> queue_;
-    const std::uint32_t capacity_;
-    std::uint64_t demand_ = 0;
-    bool subscribed_ = false;
-    bool ended_ = false;
-    bool cancelled_ = false;
-    bool delivered_ = false;
-    polyglue_status terminal_ = POLYGLUE_OK;
-    Notification consumer_ready_;
-    Notification producer_ready_;
+    std::shared_ptr<Context> stored_context;
+    std::mutex stored_mutex;
+    std::deque<polyglue_async_payload> stored_queue;
+    const std::uint32_t stored_capacity;
+    std::uint64_t stored_demand = 0;
+    bool subscribed = false;
+    bool ended = false;
+    bool stored_cancelled = false;
+    bool stored_delivered = false;
+    polyglue_status stored_terminal = POLYGLUE_OK;
+    Notification consumer_ready;
+    Notification producer_ready;
 };
 
 }  // namespace polyglue

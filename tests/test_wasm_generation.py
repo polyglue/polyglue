@@ -21,14 +21,14 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
 
     assert (bundle / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     js = (bundle / "polyglue-wasm.mjs").read_text(encoding="utf-8")
-    assert "requireInteger(_field1, 64, false)" in js
+    assert "requireInteger(polyglueField1, 64, false)" in js
     assert "decodeInteger(words[offset + 1], 16, true)" in js
     assert "export async function loadBindings" in js
-    assert "BigInt.asUintN(64, BigInt(requireInteger(_arg1, 64, true)))" in js
+    assert "BigInt.asUintN(64, BigInt(requireInteger(polyglueArg1, 64, true)))" in js
     types = (bundle / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
     assert "readonly id: bigint;" in types
     assert "readonly delta: number;" in types
-    assert "echo(_arg1: Sample): Sample;" in types
+    assert "echo(polyglueArg1: Sample): Sample;" in types
     assert "reset(): void;" in types
     wasm = (bundle / "polyglue-wasm.cpp").read_text(encoding="utf-8")
     assert "polyglue_wasm_invoke_polyglue_demo_call_probe_echo" in wasm
@@ -59,7 +59,7 @@ def test_wasm_generates_checked_nominal_values_and_type_brands(tmp_path):
     assert "Low: -2147483648" in js
     assert "Remote: 2147483648" in js
     assert "polyglueRequireMode(decodeInteger(words[offset + 0], 32, true))" in js
-    assert "BigInt.asUintN(32, BigInt(polyglueRequireAccess(_arg2)))" in js
+    assert "BigInt.asUintN(32, BigInt(polyglueRequireAccess(polyglueArg2)))" in js
     types = (wasm / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
     assert "export type Mode = (-2147483648 | 7) & { readonly [polyglueModeBrand]: void };" in types
     assert "export type Access = number & { readonly [polyglueAccessBrand]: void };" in types
@@ -96,7 +96,7 @@ def test_wasm_values_use_typed_accessors_and_shared_c_descriptors(tmp_path):
     assert "readonly content: Uint8Array;" in types
     assert "readonly label: string;" in types
     js = (wasm / "polyglue-wasm.mjs").read_text(encoding="utf-8")
-    assert "this.#content = snapshotBytes(_field1)" in js
+    assert "this.#content = snapshotBytes(polyglueField1)" in js
     assert "return new Uint8Array(this.#content)" in js
 
     bridge = (wasm / "polyglue-wasm.cpp").read_text(encoding="utf-8")
@@ -116,10 +116,10 @@ def test_wasm_optional_values_distinguish_null_omission_and_undefined(tmp_path):
     compiler.generate("c", native)
     assert (output / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     types = (output / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
-    assert "constructor(_field1: string);" in types
+    assert "constructor(polyglueField1: string);" in types
     assert "options: { attachment?: Uint8Array | null; enabled?: boolean | null }" in types
     assert "readonly attachment: Uint8Array | null;" in types
-    assert "select(_arg1: Filter | null): Filter | null;" in types
+    assert "select(polyglueArg1: Filter | null): Filter | null;" in types
     js = (output / "polyglue-wasm.mjs").read_text(encoding="utf-8")
     assert 'Object.hasOwn(options, "attachment") ? options.attachment : null' in js
     assert "decodeOptional(words[offset + 0], () => values.readBytes(offset + 0 + 1))" in js
@@ -141,7 +141,7 @@ def test_wasm_generates_scalar_arrays_with_typed_defaults_and_shared_c_descripto
     types = (output / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
     assert "readonly switches: Uint8Array;" in types
     assert "readonly samples: Float32Array | null;" in types
-    assert "wide(_arg1: BigUint64Array): BigUint64Array;" in types
+    assert "wide(polyglueArg1: BigUint64Array): BigUint64Array;" in types
     js = (output / "polyglue-wasm.mjs").read_text(encoding="utf-8")
     assert "new globalThis.Uint8Array([1, 0])" in js
     assert "new globalThis.BigUint64Array([18446744073709551615n])" in js

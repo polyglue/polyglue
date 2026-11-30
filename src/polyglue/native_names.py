@@ -3,7 +3,7 @@ import re
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-_KEYWORDS = frozenset(
+KEYWORDS = frozenset(
     [
         "alignas",
         "alignof",
@@ -102,9 +102,9 @@ _KEYWORDS = frozenset(
     ]
 )
 
-_NAMESPACE_SEGMENT = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
-_CPP_IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
-_CLANG_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+NAMESPACE_SEGMENT = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+CPP_IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+CLANG_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 # Runtime and helper names use these segments after polyglue_. Generated names always add segments after the prefix, so only a prefix of exactly polyglue and one of these segments can reproduce a runtime name, such as POLYGLUE_INVALID_ARGUMENT from module invalid and constant argument.
@@ -188,15 +188,15 @@ def reserved_c_prefix(prefix: str) -> bool:
 
 def valid_cpp_namespace(name: str) -> bool:
     parts = name.split("::")
-    return parts[0] not in {"std", "polyglue"} and all(_NAMESPACE_SEGMENT.fullmatch(part) and "__" not in part and part not in _KEYWORDS for part in parts)
+    return parts[0] not in {"std", "polyglue"} and all(NAMESPACE_SEGMENT.fullmatch(part) and "__" not in part and part not in KEYWORDS for part in parts)
 
 
 def valid_cpp_identifier(name: str) -> bool:
-    return _CPP_IDENTIFIER.fullmatch(name) is not None and "__" not in name and name not in _KEYWORDS
+    return CPP_IDENTIFIER.fullmatch(name) is not None and "__" not in name and name not in KEYWORDS
 
 
 def valid_clang_module(name: str) -> bool:
-    return _CLANG_MODULE.fullmatch(name) is not None and name not in _KEYWORDS
+    return CLANG_MODULE.fullmatch(name) is not None and name not in KEYWORDS
 
 
 def lower_names(name: str, span: SourceSpan, *, type_name: bool = False, c_prefixed: bool = False) -> tuple[str, str]:
@@ -208,7 +208,7 @@ def lower_names(name: str, span: SourceSpan, *, type_name: bool = False, c_prefi
     camel = pascal[:1].lower() + pascal[1:]
     cpp_name = pascal if type_name else camel
 
-    if not identifier or not identifier[0].isalpha() or (not c_prefixed and identifier in _KEYWORDS) or cpp_name in _KEYWORDS:
+    if not identifier or not identifier[0].isalpha() or (not c_prefixed and identifier in KEYWORDS) or cpp_name in KEYWORDS:
         raise SemanticError("NATIVE_NAME", f"Name cannot be emitted as a native identifier: {name}", span)
 
     return identifier, cpp_name

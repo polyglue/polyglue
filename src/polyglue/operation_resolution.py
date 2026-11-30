@@ -33,13 +33,13 @@ def resolve_interface_operations(units: tuple[SourceUnit, ...], scopes: tuple[So
     resolved: dict[tuple[str, ...], tuple[ResolvedOperation, ...]] = {}
 
     for identity in TopologicalSorter({name: (bases[name],) if name in bases else () for name in sorted(own)}).static_order():
-        operations: dict[OperationKey, ResolvedOperation] = {_key(operation): operation for operation in resolved.get(bases.get(identity, ()), ())}
+        operations: dict[OperationKey, ResolvedOperation] = {key(operation): operation for operation in resolved.get(bases.get(identity, ()), ())}
 
         for operation in own[identity]:
-            inherited = operations.get(_key(operation))
+            inherited = operations.get(key(operation))
 
             if inherited is None:
-                operations[_key(operation)] = operation
+                operations[key(operation)] = operation
                 continue
 
             if (inherited.result, inherited.asynchronous) != (operation.result, operation.asynchronous):
@@ -51,5 +51,5 @@ def resolve_interface_operations(units: tuple[SourceUnit, ...], scopes: tuple[So
     return MappingProxyType(resolved)
 
 
-def _key(operation: ResolvedOperation) -> OperationKey:
+def key(operation: ResolvedOperation) -> OperationKey:
     return (operation.name, operation.static, operation.arguments)

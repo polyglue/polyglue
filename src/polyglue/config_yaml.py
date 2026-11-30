@@ -11,22 +11,22 @@ from polyglue.source_span import SourceSpan
 
 type ConfigValue = str | bool | int | None | list[ConfigValue] | dict[str, ConfigValue]
 
-_MAX_BYTES = 256 * 1024
-_MAX_DEPTH = 32
-_MAX_EXPANDED_NODES = 16_384
-_STRING_TAG = "tag:yaml.org,2002:str"
-_SCALARS = {"tag:yaml.org,2002:bool": {"true": True, "false": False}, "tag:yaml.org,2002:null": {"null": None, "~": None, "": None}}
-_INTEGER = re.compile(r"-?(?:0|[1-9][0-9]*)")
+MAX_BYTES = 256 * 1024
+MAX_DEPTH = 32
+MAX_EXPANDED_NODES = 16_384
+STRING_TAG = "tag:yaml.org,2002:str"
+SCALARS = {"tag:yaml.org,2002:bool": {"true": True, "false": False}, "tag:yaml.org,2002:null": {"null": None, "~": None, "": None}}
+INTEGER = re.compile(r"-?(?:0|[1-9][0-9]*)")
 
 
 def read_config_yaml(path: Path) -> ConfigValue:
     try:
         with path.open("rb") as stream:
-            raw = stream.read(_MAX_BYTES + 1)
+            raw = stream.read(MAX_BYTES + 1)
     except OSError as error:
         raise config_error(path, "Cannot read the configuration file") from error
 
-    if len(raw) > _MAX_BYTES:
+    if len(raw) > MAX_BYTES:
         raise config_error(path, "Configuration exceeds the byte limit")
 
     try:
@@ -36,7 +36,7 @@ def read_config_yaml(path: Path) -> ConfigValue:
         for event in yaml.parse(text, Loader=yaml.SafeLoader):
             if isinstance(event, CollectionStartEvent):
                 depth += 1
-                if depth > _MAX_DEPTH:
+                if depth > MAX_DEPTH:
                     raise config_error(path, "Configuration exceeds the nesting limit", event.start_mark)
             elif isinstance(event, CollectionEndEvent):
                 depth -= 1
@@ -53,30 +53,30 @@ def read_config_yaml(path: Path) -> ConfigValue:
         raise config_error(path, "Configuration is empty")
 
     active: set[Node] = set()
-    remaining = _MAX_EXPANDED_NODES
+    remaining = MAX_EXPANDED_NODES
 
     def decode(node: Node, depth: int) -> ConfigValue:
         nonlocal remaining
         remaining -= 1
 
-        if remaining < 0 or depth > _MAX_DEPTH:
+        if remaining < 0 or depth > MAX_DEPTH:
             raise config_error(path, "Configuration exceeds the expanded node or nesting limit", node.start_mark)
 
         if node in active:
             raise config_error(path, "Configuration aliases form a cycle", node.start_mark)
 
-        if isinstance(node, ScalarNode) and node.tag == _STRING_TAG:
+        if isinstance(node, ScalarNode) and node.tag == STRING_TAG:
             return node.value
 
         # Only YAML 1.2 core spellings are typed, so yes, on, 0x10 and 1_000 never become booleans or integers by accident.
-        if isinstance(node, ScalarNode) and node.tag in _SCALARS:
-            if node.value not in _SCALARS[node.tag]:
+        if isinstance(node, ScalarNode) and node.tag in SCALARS:
+            if node.value not in SCALARS[node.tag]:
                 raise config_error(path, f"Use true, false or null instead of {node.value!r}, or quote the string", node.start_mark)
 
-            return _SCALARS[node.tag][node.value]
+            return SCALARS[node.tag][node.value]
 
         if isinstance(node, ScalarNode) and node.tag == "tag:yaml.org,2002:int":
-            if not _INTEGER.fullmatch(node.value):
+            if not INTEGER.fullmatch(node.value):
                 raise config_error(path, f"Integers use plain decimal digits: {node.value}", node.start_mark)
 
             return int(node.value)

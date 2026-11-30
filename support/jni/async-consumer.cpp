@@ -7,7 +7,7 @@
 namespace polyglue::jni {
 
 AsyncConsumer::AsyncConsumer(JavaVM* vm, jobject root, jmethodID materialize, jmethodID complete, Deliver deliver) noexcept
-    : vm_(vm), root_(root), materialize_(materialize), complete_(complete), deliver_(deliver) {}
+    : stored_vm(vm), stored_root(root), stored_materialize(materialize), stored_complete(complete), stored_deliver(deliver) {}
 
 polyglue_status AsyncConsumer::create(JNIEnv* env, jobject consumer, Deliver deliver, AsyncConsumer*& result) noexcept {
     JavaVM* vm = nullptr;
@@ -50,7 +50,7 @@ polyglue_status AsyncConsumer::create(JNIEnv* env, jobject consumer, Deliver del
 }
 
 polyglue_status AsyncConsumer::watch(JNIEnv* env, AsyncConsumer* consumer, polyglue_token operation) noexcept {
-    consumer->operation_ = operation;
+    consumer->stored_operation = operation;
     polyglue_notification notification{consumer, notify, destroy};
     const auto status = polyglue_async_watch(operation, &notification);
 
@@ -63,17 +63,17 @@ polyglue_status AsyncConsumer::watch(JNIEnv* env, AsyncConsumer* consumer, polyg
 }
 
 void AsyncConsumer::discard(JNIEnv* env, AsyncConsumer* consumer) noexcept {
-    env->DeleteGlobalRef(consumer->root_);
+    env->DeleteGlobalRef(consumer->stored_root);
     delete consumer;
 }
 
 void POLYGLUE_CALL AsyncConsumer::notify(void* cookie) noexcept {
-    static_cast<AsyncConsumer*>(cookie)->notified_ = true;
+    static_cast<AsyncConsumer*>(cookie)->notified = true;
 }
 
 void POLYGLUE_CALL AsyncConsumer::destroy(void* cookie) noexcept {
     auto* consumer = static_cast<AsyncConsumer*>(cookie);
-    const Thread thread(consumer->vm_);
+    const Thread thread(consumer->stored_vm);
     auto* env = thread.environment();
 
     if (env == nullptr || env->ExceptionCheck()) {
@@ -85,10 +85,10 @@ void POLYGLUE_CALL AsyncConsumer::destroy(void* cookie) noexcept {
 }
 
 void AsyncConsumer::finish(JNIEnv* env) noexcept {
-    if (notified_) {
-        const auto status = deliver_(*this, env, operation_);
-        const auto released = polyglue_async_operation_release(operation_);
-        env->CallVoidMethod(root_, complete_, status_word(released == POLYGLUE_OK ? status : released));
+    if (notified) {
+        const auto status = stored_deliver(*this, env, stored_operation);
+        const auto released = polyglue_async_operation_release(stored_operation);
+        env->CallVoidMethod(stored_root, stored_complete, status_word(released == POLYGLUE_OK ? status : released));
 
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
@@ -99,11 +99,11 @@ void AsyncConsumer::finish(JNIEnv* env) noexcept {
 }
 
 void AsyncConsumer::defer(AsyncConsumer* consumer) noexcept {
-    auto* pending = deferred_.load(std::memory_order_relaxed);
+    auto* pending = deferred.load(std::memory_order_relaxed);
 
     do {
-        consumer->next_ = pending;
-    } while (!deferred_.compare_exchange_weak(pending, consumer, std::memory_order_release, std::memory_order_relaxed));
+        consumer->stored_next = pending;
+    } while (!deferred.compare_exchange_weak(pending, consumer, std::memory_order_release, std::memory_order_relaxed));
 }
 
 polyglue_status AsyncConsumer::drain(JNIEnv* env) noexcept {
@@ -113,13 +113,13 @@ polyglue_status AsyncConsumer::drain(JNIEnv* env) noexcept {
         return POLYGLUE_INVALID_STATE;
     }
 
-    auto* pending = deferred_.exchange(nullptr, std::memory_order_acquire);
+    auto* pending = deferred.exchange(nullptr, std::memory_order_acquire);
 
     while (pending != nullptr) {
         auto* consumer = pending;
-        pending = consumer->next_;
+        pending = consumer->stored_next;
 
-        if (consumer->vm_ == vm) {
+        if (consumer->stored_vm == vm) {
             consumer->finish(env);
         } else {
             defer(consumer);

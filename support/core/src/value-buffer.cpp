@@ -6,13 +6,13 @@
 
 namespace polyglue {
 
-ValueBuffer::ValueBuffer(std::shared_ptr<Context> context, polyglue_value_kind kind) : context_(std::move(context)), kind_(kind) {
-    context_->live_values.fetch_add(1, std::memory_order_relaxed);
+ValueBuffer::ValueBuffer(std::shared_ptr<Context> context, polyglue_value_kind kind) : stored_context(std::move(context)), stored_kind(kind) {
+    stored_context->live_values.fetch_add(1, std::memory_order_relaxed);
 }
 
 ValueBuffer::~ValueBuffer() {
-    storage_.reset();
-    context_->retire(context_->live_values);
+    stored_storage.reset();
+    stored_context->retire(stored_context->live_values);
 }
 
 std::span<std::uint8_t> ValueBuffer::allocate(std::uint64_t size) {
@@ -20,18 +20,18 @@ std::span<std::uint8_t> ValueBuffer::allocate(std::uint64_t size) {
         return {};
     }
 
-    storage_.reset(std::malloc(static_cast<std::size_t>(size)));
+    stored_storage.reset(std::malloc(static_cast<std::size_t>(size)));
 
-    if (!storage_) {
+    if (!stored_storage) {
         throw std::bad_alloc{};
     }
 
-    size_ = size;
-    return {static_cast<std::uint8_t*>(storage_.get()), static_cast<std::size_t>(size)};
+    stored_size = size;
+    return {static_cast<std::uint8_t*>(stored_storage.get()), static_cast<std::size_t>(size)};
 }
 
 polyglue_bytes_view ValueBuffer::view() const noexcept {
-    return {static_cast<const std::uint8_t*>(storage_.get()), size_};
+    return {static_cast<const std::uint8_t*>(stored_storage.get()), stored_size};
 }
 
 }  // namespace polyglue

@@ -75,7 +75,7 @@ static void POLYGLUE_CALL destroy(void *cookie) {
     (void)cookie;
 }
 
-/* Each returned wrapper retains its DataRef owners, and _clear releases them without copying the bytes. */
+/* Each returned wrapper retains its DataRef owners, and its clear function releases them without copying the bytes. */
 int main(void) {
     static const polyglue_archive_interface_archive_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_archive_interface_archive_table)}, find, load, all, total, echo};
     static const uint8_t bytes[4] = {1, 2, 3, 4};

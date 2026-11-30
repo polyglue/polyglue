@@ -25,18 +25,18 @@ using Quotes = decltype(std::declval<ticker::Ticker&>().quotes(0).get());
 // The provider moves the stream source into its completion and keeps producing from a worker.
 class Ticker final : public ticker::Ticker::Provider {
    public:
-    explicit Ticker(polyglue_token context) : context_(context) {}
+    explicit Ticker(polyglue_token context) : storedContext(context) {}
 
     ~Ticker() override {
-        for (auto& worker : workers_) {
+        for (auto& worker : storedWorkers) {
             worker.join();
         }
     }
 
     void quotes(int32_t count, polyglue::Completion<Quotes> completion) override {
-        auto [producer, source] = polyglue::make_stream<Quotes>(context_, 2);
+        auto [producer, source] = polyglue::make_stream<Quotes>(storedContext, 2);
 
-        workers_.emplace_back([count, producer = std::move(producer)]() mutable {
+        storedWorkers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
                 const auto status = producer.send(ticker::Quote{"Q" + std::to_string(index), index * 100});
 
@@ -53,8 +53,8 @@ class Ticker final : public ticker::Ticker::Provider {
     }
 
    private:
-    polyglue_token context_;
-    std::vector<std::thread> workers_;
+    polyglue_token storedContext;
+    std::vector<std::thread> storedWorkers;
 };
 
 using Snapshots = decltype(std::declval<ticker::Exchange&>().snapshots());
@@ -68,12 +68,12 @@ class Broker final : public ticker::Broker {
 // Each item retains its own owner, so the provider drops its references right after sending.
 class Exchange final : public ticker::Exchange {
    public:
-    explicit Exchange(polyglue_token context) : context_(context) {}
+    explicit Exchange(polyglue_token context) : storedContext(context) {}
 
     Snapshots snapshots() override {
-        auto [producer, source] = polyglue::make_stream<Snapshots>(context_, 2);
+        auto [producer, source] = polyglue::make_stream<Snapshots>(storedContext, 2);
         const std::vector<std::uint8_t> bytes{1, 2, 3};
-        auto data = polyglue::DataRef::copy(context_, bytes);
+        auto data = polyglue::DataRef::copy(storedContext, bytes);
         data.read([this](std::span<const std::uint8_t> view) { storage = view.data(); });
         sent = std::thread([producer = std::move(producer), data = std::move(data)]() mutable {
             CHECK(producer.send(data) == POLYGLUE_OK);
@@ -84,7 +84,7 @@ class Exchange final : public ticker::Exchange {
     }
 
     Brokers brokers() override {
-        auto [producer, source] = polyglue::make_stream<Brokers>(context_, 2);
+        auto [producer, source] = polyglue::make_stream<Brokers>(storedContext, 2);
         broker = std::make_shared<Broker>();
         sentBrokers = std::thread([producer = std::move(producer), item = broker]() mutable {
             CHECK(producer.send(item) == POLYGLUE_OK);
@@ -103,7 +103,7 @@ class Exchange final : public ticker::Exchange {
     std::shared_ptr<ticker::Broker> broker;
 
    private:
-    polyglue_token context_;
+    polyglue_token storedContext;
     std::thread sent;
     std::thread sentBrokers;
 };

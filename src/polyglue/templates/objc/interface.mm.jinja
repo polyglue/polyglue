@@ -82,13 +82,13 @@ static const {{ interface.c_name }}_table {{ interface.c_name }}_objc_table = {
 @end
 
 @implementation {{ proxy }} {
-    PolyGlueObjcProvider *_owner;
+    PolyGlueObjcProvider *storedOwner;
 }
 
 - (instancetype)initWithOwner:(PolyGlueObjcProvider *)owner {
     self = [super init];
     if (self != nil) {
-        _owner = owner;
+        storedOwner = owner;
     }
 
     return self;
@@ -106,7 +106,7 @@ if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) and no
 
 {% endif %}
 polyglue_token owner{};
-const auto status = [_owner readOwner:&owner];
+const auto status = [storedOwner readOwner:&owner];
 
 if (!PolyGlueObjcCheck(status, error)) {
     return {{ failure }};

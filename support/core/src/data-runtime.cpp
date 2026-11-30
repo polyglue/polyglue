@@ -3,7 +3,7 @@
 namespace polyglue {
 
 polyglue_status Runtime::admit_data(polyglue_token scope, std::shared_ptr<Context>& context) {
-    const std::lock_guard lock(mutex_);
+    const std::lock_guard lock(stored_mutex);
     const auto status = find_admission(scope, context);
 
     if (status != POLYGLUE_OK) {
@@ -14,7 +14,7 @@ polyglue_status Runtime::admit_data(polyglue_token scope, std::shared_ptr<Contex
 }
 
 polyglue_status Runtime::create_data(polyglue_token scope, std::shared_ptr<DataStorage> storage, polyglue_token& owner) {
-    const std::lock_guard lock(mutex_);
+    const std::lock_guard lock(stored_mutex);
     std::shared_ptr<Context> context;
     const auto status = find_admission(scope, context);
 
@@ -34,7 +34,7 @@ polyglue_status Runtime::create_data(polyglue_token scope, std::shared_ptr<DataS
 
     const auto size = storage->size();
     auto* published = storage.get();
-    data_.emplace(token.ticket, DataTicket{std::move(storage), 0, size, true});
+    stored_data.emplace(token.ticket, DataTicket{std::move(storage), 0, size, true});
     published->owners.fetch_add(1, std::memory_order_relaxed);
     published->accept();
     owner = token;
@@ -42,7 +42,7 @@ polyglue_status Runtime::create_data(polyglue_token scope, std::shared_ptr<DataS
 }
 
 polyglue_status Runtime::derive_data(polyglue_token owner, std::uint64_t offset, std::uint64_t length, bool whole, polyglue_token& derived) {
-    const std::lock_guard lock(mutex_);
+    const std::lock_guard lock(stored_mutex);
     DataTicket source;
     const auto status = find_data_locked(owner, source);
 
@@ -50,7 +50,7 @@ polyglue_status Runtime::derive_data(polyglue_token owner, std::uint64_t offset,
         return status;
     }
 
-    if (contexts_.at(owner.context)->closing) {
+    if (contexts.at(owner.context)->closing) {
         return POLYGLUE_CLOSED_CONTEXT;
     }
 
@@ -70,19 +70,19 @@ polyglue_status Runtime::derive_data(polyglue_token owner, std::uint64_t offset,
     }
 
     auto* storage = source.storage.get();
-    data_.emplace(token.ticket, DataTicket{std::move(source.storage), whole ? source.offset : source.offset + offset, whole ? source.length : length, false});
+    stored_data.emplace(token.ticket, DataTicket{std::move(source.storage), whole ? source.offset : source.offset + offset, whole ? source.length : length, false});
     storage->owners.fetch_add(1, std::memory_order_relaxed);
     derived = token;
     return POLYGLUE_OK;
 }
 
 polyglue_status Runtime::find_data(polyglue_token owner, DataTicket& ticket) {
-    const std::lock_guard lock(mutex_);
+    const std::lock_guard lock(stored_mutex);
     return find_data_locked(owner, ticket);
 }
 
 polyglue_status Runtime::begin_data_access(polyglue_token owner, bool write, DataTicket& ticket) {
-    const std::lock_guard lock(mutex_);
+    const std::lock_guard lock(stored_mutex);
     const auto status = find_data_locked(owner, ticket);
 
     if (status != POLYGLUE_OK) {
@@ -108,7 +108,7 @@ polyglue_status Runtime::begin_data_access(polyglue_token owner, bool write, Dat
 }
 
 void Runtime::end_data_access(const DataTicket& ticket, bool write) {
-    const std::lock_guard lock(mutex_);
+    const std::lock_guard lock(stored_mutex);
 
     if (write) {
         ticket.storage->writing = false;
@@ -121,7 +121,7 @@ polyglue_status Runtime::release_data(polyglue_token owner) {
     DataTicket released;
 
     {
-        const std::lock_guard lock(mutex_);
+        const std::lock_guard lock(stored_mutex);
         const auto status = find_data_locked(owner, released);
 
         if (status != POLYGLUE_OK) {
@@ -132,7 +132,7 @@ polyglue_status Runtime::release_data(polyglue_token owner) {
             return POLYGLUE_INVALID_STATE;
         }
 
-        data_.erase(owner.ticket);
+        stored_data.erase(owner.ticket);
         released.storage->owners.fetch_sub(1, std::memory_order_acq_rel);
     }
 
@@ -148,9 +148,9 @@ polyglue_status Runtime::find_data_locked(polyglue_token owner, DataTicket& tick
         return status;
     }
 
-    const auto entry = data_.find(owner.ticket);
+    const auto entry = stored_data.find(owner.ticket);
 
-    if (entry == data_.end() || contexts_.find(owner.context) == contexts_.end()) {
+    if (entry == stored_data.end() || contexts.find(owner.context) == contexts.end()) {
         return POLYGLUE_STALE_HANDLE;
     }
 

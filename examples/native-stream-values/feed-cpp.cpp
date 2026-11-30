@@ -27,18 +27,18 @@ using Batches = decltype(std::declval<feed::Feed&>().batches());
 // Workers send items as demand arrives, and each item is a snapshot that outlives the worker's own values.
 class Feed final : public feed::Feed {
    public:
-    explicit Feed(polyglue_token context) : context_(context) {}
+    explicit Feed(polyglue_token context) : storedContext(context) {}
 
     ~Feed() override {
-        for (auto& worker : workers_) {
+        for (auto& worker : workers) {
             worker.join();
         }
     }
 
     Titles titles() override {
-        auto [producer, source] = polyglue::make_stream<Titles>(context_, 4);
+        auto [producer, source] = polyglue::make_stream<Titles>(storedContext, 4);
 
-        workers_.emplace_back([producer = std::move(producer)]() mutable {
+        workers.emplace_back([producer = std::move(producer)]() mutable {
             for (const auto* title : {"first", "", "\xc3\xa9t\xc3\xa9"}) {
                 CHECK(producer.send(std::string(title)) == POLYGLUE_OK);
             }
@@ -51,9 +51,9 @@ class Feed final : public feed::Feed {
     }
 
     Posts posts(int32_t count) override {
-        auto [producer, source] = polyglue::make_stream<Posts>(context_, 2);
+        auto [producer, source] = polyglue::make_stream<Posts>(storedContext, 2);
 
-        workers_.emplace_back([count, producer = std::move(producer)]() mutable {
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
                 feed::Post post{"post " + std::to_string(index), {"a", std::string(static_cast<std::size_t>(index), 'x')}, index % 2 == 0 ? std::optional<int32_t>(index) : std::nullopt};
                 CHECK(producer.send(post) == POLYGLUE_OK);
@@ -66,9 +66,9 @@ class Feed final : public feed::Feed {
     }
 
     Batches batches() override {
-        auto [producer, source] = polyglue::make_stream<Batches>(context_, 2);
+        auto [producer, source] = polyglue::make_stream<Batches>(storedContext, 2);
 
-        workers_.emplace_back([producer = std::move(producer)]() mutable {
+        workers.emplace_back([producer = std::move(producer)]() mutable {
             CHECK(producer.send({1, 2, 3}) == POLYGLUE_OK && producer.send({}) == POLYGLUE_OK && producer.end() == POLYGLUE_OK);
         });
 
@@ -77,9 +77,9 @@ class Feed final : public feed::Feed {
 
     // Items still queued when the consumer releases the stream are dropped and released by the stream.
     Posts pending() override {
-        auto [producer, source] = polyglue::make_stream<Posts>(context_, 4);
+        auto [producer, source] = polyglue::make_stream<Posts>(storedContext, 4);
 
-        workers_.emplace_back([producer = std::move(producer)]() mutable {
+        workers.emplace_back([producer = std::move(producer)]() mutable {
             CHECK(producer.send(feed::Post{"kept", {"one", "two"}, 7}) == POLYGLUE_OK);
             (void)producer.send(feed::Post{"dropped", {"three"}, std::nullopt});
             (void)producer.end();
@@ -89,8 +89,8 @@ class Feed final : public feed::Feed {
     }
 
    private:
-    polyglue_token context_;
-    std::vector<std::thread> workers_;
+    polyglue_token storedContext;
+    std::vector<std::thread> workers;
 };
 
 }  // namespace

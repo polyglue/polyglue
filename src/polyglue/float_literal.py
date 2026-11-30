@@ -1,16 +1,16 @@
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-_FORMATS = {32: (23, 127), 64: (52, 1023)}
+FORMATS = {32: (23, 127), 64: (52, 1023)}
 # Every binary64 rounding midpoint has at most 769 significant decimal digits
 # (an integer of at most 54 bits times a power of two >= 2**-1075).
 # Beyond 800 digits, a sticky nonzero digit preserves the side of every midpoint.
-_SIGNIFICANT_DIGITS = 800
+SIGNIFICANT_DIGITS = 800
 
 
 def parse_float_token(token: str, width: int, span: SourceSpan) -> int:
     """Round a grammar-validated finite decimal token directly to IEEE bits."""
-    fraction_bits, bias = _FORMATS[width]
+    fraction_bits, bias = FORMATS[width]
     sign = int(token.startswith("-")) << (width - 1)
     coefficient, _, exponent_text = token.lower().lstrip("+-").partition("e")
     whole, _, fraction = coefficient.partition(".")
@@ -18,7 +18,7 @@ def parse_float_token(token: str, width: int, span: SourceSpan) -> int:
     if not digits:
         return sign
 
-    exponent = _bounded_exponent(exponent_text, len(token) + 400)
+    exponent = bounded_exponent(exponent_text, len(token) + 400)
     order = len(digits) - len(fraction) + exponent
     if order > 309:
         raise SemanticError("FLOAT_RANGE", f"Finite literal overflows float{width}", span)
@@ -26,8 +26,8 @@ def parse_float_token(token: str, width: int, span: SourceSpan) -> int:
         return sign
 
     digits = digits.rstrip("0")
-    if len(digits) > _SIGNIFICANT_DIGITS:
-        digits = digits[:_SIGNIFICANT_DIGITS] + "1"
+    if len(digits) > SIGNIFICANT_DIGITS:
+        digits = digits[:SIGNIFICANT_DIGITS] + "1"
 
     numerator = int(digits)
     denominator = 1
@@ -67,7 +67,7 @@ def parse_float_token(token: str, width: int, span: SourceSpan) -> int:
     return sign | (exponent_field << fraction_bits) | (rounded & (hidden_bit - 1))
 
 
-def _bounded_exponent(text: str, bound: int) -> int:
+def bounded_exponent(text: str, bound: int) -> int:
     digits = text.lstrip("+-").lstrip("0") or "0"
     # Saturation cannot change a representable result: the coefficient contains
     # fewer digits than the bound, even when the exponent token is very long.

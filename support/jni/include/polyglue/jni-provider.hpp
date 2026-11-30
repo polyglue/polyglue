@@ -50,7 +50,7 @@ class Provider {
 
     static void POLYGLUE_CALL destroy(void* cookie) noexcept {
         auto* provider = static_cast<Provider*>(cookie);
-        const Thread thread(provider->vm_);
+        const Thread thread(provider->stored_vm);
         auto* env = thread.environment();
 
         if (env == nullptr) {
@@ -68,13 +68,13 @@ class Provider {
             return POLYGLUE_INVALID_STATE;
         }
 
-        auto* pending = deferred_.exchange(nullptr, std::memory_order_acquire);
+        auto* pending = deferred.exchange(nullptr, std::memory_order_acquire);
 
         while (pending != nullptr) {
             auto* provider = pending;
-            pending = provider->next_;
+            pending = provider->stored_next;
 
-            if (provider->vm_ == vm) {
+            if (provider->stored_vm == vm) {
                 dispose(env, provider);
             } else {
                 defer(provider);
@@ -86,7 +86,7 @@ class Provider {
 
     template <std::size_t Input, std::size_t Output, typename SendBytes, typename ReceiveBytes>
     polyglue_status call(jint operation, std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive, const polyglue_token* completion = nullptr, const polyglue_token* execution = nullptr) const noexcept {
-        const Thread thread(vm_);
+        const Thread thread(stored_vm);
         auto* env = thread.environment();
 
         if (env == nullptr || env->ExceptionCheck()) {
@@ -104,18 +104,18 @@ class Provider {
     }
 
    private:
-    Provider(JavaVM* vm, jobject callback, jmethodID invoke) noexcept : vm_(vm), callback_(callback), invoke_(invoke) {}
+    Provider(JavaVM* vm, jobject callback, jmethodID invoke) noexcept : stored_vm(vm), stored_callback(callback), stored_invoke(invoke) {}
 
     static void defer(Provider* provider) noexcept {
-        auto* first = deferred_.load(std::memory_order_relaxed);
+        auto* first = deferred.load(std::memory_order_relaxed);
 
         do {
-            provider->next_ = first;
-        } while (!deferred_.compare_exchange_weak(first, provider, std::memory_order_release, std::memory_order_relaxed));
+            provider->stored_next = first;
+        } while (!deferred.compare_exchange_weak(first, provider, std::memory_order_release, std::memory_order_relaxed));
     }
 
     static void dispose(JNIEnv* env, Provider* provider) noexcept {
-        env->DeleteGlobalRef(provider->callback_);
+        env->DeleteGlobalRef(provider->stored_callback);
         delete provider;
     }
 
@@ -177,7 +177,7 @@ class Provider {
             }
         }
 
-        const auto status = std::bit_cast<polyglue_status>(env->CallIntMethod(callback_, invoke_, operation, arguments, input_bytes, result, output_bytes, completion_words, execution_words));
+        const auto status = std::bit_cast<polyglue_status>(env->CallIntMethod(stored_callback, stored_invoke, operation, arguments, input_bytes, result, output_bytes, completion_words, execution_words));
 
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
@@ -197,11 +197,11 @@ class Provider {
         return receive(output_arrays);
     }
 
-    JavaVM* vm_;
-    jobject callback_;
-    jmethodID invoke_;
-    Provider* next_ = nullptr;
-    inline static std::atomic<Provider*> deferred_{nullptr};
+    JavaVM* stored_vm;
+    jobject stored_callback;
+    jmethodID stored_invoke;
+    Provider* stored_next = nullptr;
+    inline static std::atomic<Provider*> deferred{nullptr};
 };
 
 }  // namespace polyglue::jni

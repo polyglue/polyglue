@@ -21,12 +21,12 @@ from polyglue.source_unit import SourceUnit
 from polyglue.type_expression import TypeExpression
 from polyglue.value_reference import ValueReference
 
-_ValueType = tuple[tuple[str, ...], bool]
-_COLLECTION_TYPES = {("list",), ("array",), ("set",), ("map",)}
+ValueType = tuple[tuple[str, ...], bool]
+COLLECTION_TYPES = {("list",), ("array",), ("set",), ("map",)}
 
 
 def evaluate_source_values(units: tuple[SourceUnit, ...], scopes: tuple[SourceScope, ...], references: Mapping[SourceSpan, ValueReference], aliases: SpecializationKeys) -> tuple[Mapping[SourceSpan, ScalarValue], Mapping[SourceSpan, CollectionValue]]:
-    roots: dict[SourceSpan, tuple[_ValueType, LiteralExpression]] = {}
+    roots: dict[SourceSpan, tuple[ValueType, LiteralExpression]] = {}
     constants: dict[tuple[str, ...], SourceSpan] = {}
     members: dict[ValueReference, int] = {}
     key_groups: list[tuple[SourceSpan, ...]] = []
@@ -37,19 +37,19 @@ def evaluate_source_values(units: tuple[SourceUnit, ...], scopes: tuple[SourceSc
             identity = (*unit.header.name, declaration.name)
             if isinstance(body, ConstantBody):
                 constants[identity] = body.value.span
-                _collect_values(body.type, body.value, scope, frozenset(), roots, key_groups, closed=True)
+                collect_values(body.type, body.value, scope, frozenset(), roots, key_groups, closed=True)
             elif isinstance(body, RecordBody):
                 parameters = frozenset((parameter.name,) for parameter in body.parameters)
                 for field in body.fields:
                     if field.default is not None:
                         closed = not parameters or source_type_key(field.type, scope, parameters, aliases) is not None
-                        _collect_values(field.type, field.default, scope, parameters, roots, key_groups, closed=closed)
+                        collect_values(field.type, field.default, scope, parameters, roots, key_groups, closed=closed)
             elif isinstance(body, EnumBody):
                 minimum, maximum = (0, (1 << 32) - 1) if declaration.kind == DeclarationKind.FLAGS else (-(1 << 31), (1 << 31) - 1)
                 for member in body.members:
                     members[ValueReference(identity, member.name)] = parse_integer_token(member.integer_token, minimum, maximum, member.metadata.span)
 
-    graph = {span: _dependencies(value_type[0], literal, references.get(span), constants) for span, (value_type, literal) in roots.items()}
+    graph = {span: dependencies(value_type[0], literal, references.get(span), constants) for span, (value_type, literal) in roots.items()}
     values: dict[SourceSpan, SourceValue] = {}
 
     for span in TopologicalSorter(graph).static_order():
@@ -57,7 +57,7 @@ def evaluate_source_values(units: tuple[SourceUnit, ...], scopes: tuple[SourceSc
             continue
 
         value_type, literal = roots[span]
-        value = _evaluate(value_type, literal, references.get(span), constants, members, values)
+        value = evaluate(value_type, literal, references.get(span), constants, members, values)
 
         if value is not None:
             values[span] = value
@@ -66,16 +66,16 @@ def evaluate_source_values(units: tuple[SourceUnit, ...], scopes: tuple[SourceSc
     collections = {span: value for span, value in values.items() if isinstance(value, CollectionValue)}
 
     for group in key_groups:
-        _check_unique_keys(group, scalars)
+        check_unique_keys(group, scalars)
 
     return MappingProxyType(scalars), MappingProxyType(collections)
 
 
-def _value_type(expected: TypeExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]], *, closed: bool) -> _ValueType | None:
+def resolve_value_type(expected: TypeExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]], *, closed: bool) -> ValueType | None:
     optional = expected.builtin and expected.name == ("optional",)
     node = expected.arguments[0] if optional else expected
     if node.builtin:
-        return (node.name, optional) if node.name[0] in SCALAR_TYPES or (closed and node.name in _COLLECTION_TYPES) else None
+        return (node.name, optional) if node.name[0] in SCALAR_TYPES or (closed and node.name in COLLECTION_TYPES) else None
     if node.name in parameters:
         return None
     identity = scope.resolve(node.name, node.span)
@@ -84,7 +84,7 @@ def _value_type(expected: TypeExpression, scope: SourceScope, parameters: frozen
     return None
 
 
-def _evaluate(value_type: _ValueType, literal: LiteralExpression, reference: ValueReference | None, constants: Mapping[tuple[str, ...], SourceSpan], members: Mapping[ValueReference, int], values: Mapping[SourceSpan, SourceValue]) -> SourceValue | None:
+def evaluate(value_type: ValueType, literal: LiteralExpression, reference: ValueReference | None, constants: Mapping[tuple[str, ...], SourceSpan], members: Mapping[ValueReference, int], values: Mapping[SourceSpan, SourceValue]) -> SourceValue | None:
     identity, optional = value_type
     if reference is not None:
         if reference.member is not None:
@@ -93,8 +93,8 @@ def _evaluate(value_type: _ValueType, literal: LiteralExpression, reference: Val
         target = values.get(constants[reference.declaration])
         return replace(target, optional=optional) if target is not None else None
 
-    if identity in _COLLECTION_TYPES:
-        return _materialize_collection(identity[0], optional, literal, values)
+    if identity in COLLECTION_TYPES:
+        return materialize_collection(identity[0], optional, literal, values)
 
     if optional and literal.kind == LiteralKind.NULL:
         return ScalarValue(identity, optional, None)
@@ -105,7 +105,7 @@ def _evaluate(value_type: _ValueType, literal: LiteralExpression, reference: Val
     raise SemanticError("INVALID_LITERAL_TYPE", "Enum and flags literals require a declared member reference", literal.span)
 
 
-def _dependencies(identity: tuple[str, ...], literal: LiteralExpression, reference: ValueReference | None, constants: Mapping[tuple[str, ...], SourceSpan]) -> tuple[SourceSpan, ...]:
+def dependencies(identity: tuple[str, ...], literal: LiteralExpression, reference: ValueReference | None, constants: Mapping[tuple[str, ...], SourceSpan]) -> tuple[SourceSpan, ...]:
     if reference is not None:
         return () if reference.member is not None else (constants[reference.declaration],)
 
@@ -115,7 +115,7 @@ def _dependencies(identity: tuple[str, ...], literal: LiteralExpression, referen
     return tuple(item.span for item in literal.children)
 
 
-def _materialize_collection(kind: str, optional: bool, literal: LiteralExpression, values: Mapping[SourceSpan, SourceValue]) -> CollectionValue | None:
+def materialize_collection(kind: str, optional: bool, literal: LiteralExpression, values: Mapping[SourceSpan, SourceValue]) -> CollectionValue | None:
     if literal.kind == LiteralKind.NULL:
         return CollectionValue(kind, optional, None)
 
@@ -132,15 +132,15 @@ def _materialize_collection(kind: str, optional: bool, literal: LiteralExpressio
     return CollectionValue(kind, optional, tuple(values[item.span] for item in literal.children))
 
 
-def _collect_values(expected: TypeExpression, literal: LiteralExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]], roots: dict[SourceSpan, tuple[_ValueType, LiteralExpression]], key_groups: list[tuple[SourceSpan, ...]], *, closed: bool) -> None:
+def collect_values(expected: TypeExpression, literal: LiteralExpression, scope: SourceScope, parameters: frozenset[tuple[str, ...]], roots: dict[SourceSpan, tuple[ValueType, LiteralExpression]], key_groups: list[tuple[SourceSpan, ...]], *, closed: bool) -> None:
     pending = [(expected, literal)]
     while pending:
         expected, literal = pending.pop()
-        value_type = _value_type(expected, scope, parameters, closed=closed)
+        value_type = resolve_value_type(expected, scope, parameters, closed=closed)
         if value_type is not None and literal.span not in roots:
             roots[literal.span] = (value_type, literal)
 
-        if value_type is not None and value_type[0] not in _COLLECTION_TYPES:
+        if value_type is not None and value_type[0] not in COLLECTION_TYPES:
             continue
         if not expected.builtin or literal.kind == LiteralKind.REFERENCE:
             continue
@@ -161,7 +161,7 @@ def _collect_values(expected: TypeExpression, literal: LiteralExpression, scope:
                 pending.append((key_type, key))
 
 
-def _check_unique_keys(spans: tuple[SourceSpan, ...], values: Mapping[SourceSpan, ScalarValue]) -> None:
+def check_unique_keys(spans: tuple[SourceSpan, ...], values: Mapping[SourceSpan, ScalarValue]) -> None:
     seen: dict[int | bool | bytes | None, SourceSpan] = {}
     for span in spans:
         value = values.get(span)

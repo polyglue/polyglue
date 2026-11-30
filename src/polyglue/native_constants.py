@@ -28,7 +28,7 @@ def c_scalar(native_type: NativeType, value: SourceValue, members: dict[tuple[st
     if native_type.boolean:
         return f"UINT8_C({int(payload)})"
 
-    return _integer(native_type.c_name, payload)
+    return integer(native_type.c_name, payload)
 
 
 def cpp_scalar(native_type: NativeType, value: SourceValue) -> str:
@@ -50,7 +50,7 @@ def cpp_scalar(native_type: NativeType, value: SourceValue) -> str:
     if native_type.boolean:
         return "true" if payload else "false"
 
-    return _integer(native_type.c_name, payload)
+    return integer(native_type.c_name, payload)
 
 
 # The IDL accepts only finite float literals, and a hexadecimal literal keeps their exact bits, including -0.
@@ -60,7 +60,7 @@ def c_float(width: int, bits: int) -> str:
     return f"({literal})" if bits >> (width - 1) else literal
 
 
-def _integer(c_name: str, payload: int) -> str:
+def integer(c_name: str, payload: int) -> str:
     unsigned = c_name.startswith("u")
     width = int(c_name.removeprefix("u").removeprefix("int").removesuffix("_t"))
     macro = "UINT" if unsigned else "INT"

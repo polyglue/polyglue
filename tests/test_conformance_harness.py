@@ -4,13 +4,13 @@ from pathlib import Path
 
 import pytest
 
-_ROOT = Path(__file__).resolve().parents[1]
-_SPEC = importlib.util.spec_from_file_location("conformance_harness", _ROOT / "tools" / "conformance.py")
-assert _SPEC is not None and _SPEC.loader is not None
-harness = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(harness)
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("conformance_harness", ROOT / "tools" / "conformance.py")
+assert SPEC is not None and SPEC.loader is not None
+harness = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(harness)
 
-_PROFILE = {"format": 1, "platforms": [{"name": "linux", "runtime": "native", "hosts": ["c", "kotlin"]}], "excluded_pairs": [], "categories": [{"name": "scalars", "usages": ["round-trip"], "types": {"int8": ["minimum"], "bool": ["true"]}}]}
+PROFILE = {"format": 1, "platforms": [{"name": "linux", "runtime": "native", "hosts": ["c", "kotlin"]}], "excluded_pairs": [], "categories": [{"name": "scalars", "usages": ["round-trip"], "types": {"int8": ["minimum"], "bool": ["true"]}}]}
 
 
 def results(inventory: dict, revision: str = "abc") -> list[dict]:
@@ -23,11 +23,11 @@ def results(inventory: dict, revision: str = "abc") -> list[dict]:
 
 
 def test_checked_in_inventory_is_derived_from_the_profile():
-    profile = json.loads((_ROOT / "conformance/profile.json").read_text(encoding="utf-8"))
+    profile = json.loads((ROOT / "conformance/profile.json").read_text(encoding="utf-8"))
     inventory = harness.derive_inventory(profile)
     pairs = {(pair["consumer"], pair["provider"], pair["platform"]) for pair in inventory["pairs"]}
 
-    assert (_ROOT / "conformance/inventory.json").read_text(encoding="utf-8") == json.dumps(inventory, indent=2) + "\n"
+    assert (ROOT / "conformance/inventory.json").read_text(encoding="utf-8") == json.dumps(inventory, indent=2) + "\n"
     assert {"scalars.int64.minimum", "callbacks.callback.one-shot", "streams.stream.backpressure"} <= {case["id"] for case in inventory["cases"]}
     assert {("kotlin", "swift", "macos"), ("swift", "kotlin", "macos"), ("javascript", "cpp", "node")} <= pairs
     assert not any(consumer == provider for consumer, provider, _ in pairs)
@@ -35,7 +35,7 @@ def test_checked_in_inventory_is_derived_from_the_profile():
 
 
 def test_complete_evidence_passes_and_records_stages_and_dispositions():
-    inventory = harness.derive_inventory(_PROFILE)
+    inventory = harness.derive_inventory(PROFILE)
     evidence = results(inventory)
     evidence[0] |= {"stage": "compiled", "disposition": "unsupported", "reason": "The host has no 8-bit integer type"}
 
@@ -64,7 +64,7 @@ def test_complete_evidence_passes_and_records_stages_and_dispositions():
     ],
 )
 def test_incomplete_or_invalid_evidence_fails(change, message):
-    inventory = harness.derive_inventory(_PROFILE)
+    inventory = harness.derive_inventory(PROFILE)
     evidence = results(inventory)
     change(evidence)
 
@@ -76,10 +76,10 @@ def test_incomplete_or_invalid_evidence_fails(change, message):
 @pytest.mark.parametrize(
     ("profile", "message"),
     [
-        (_PROFILE | {"format": 2}, "Unsupported conformance profile format"),
-        (_PROFILE | {"excluded_pairs": [{"consumer": "c", "provider": "kotlin", "platform": "linux", "reason": ""}]}, "needs a technical reason"),
-        (_PROFILE | {"excluded_pairs": [{"consumer": "c", "provider": "swift", "platform": "linux", "reason": "No Swift on Linux"}]}, "not in the profile"),
-        (_PROFILE | {"categories": _PROFILE["categories"] * 2}, "Duplicate conformance case identifiers"),
+        (PROFILE | {"format": 2}, "Unsupported conformance profile format"),
+        (PROFILE | {"excluded_pairs": [{"consumer": "c", "provider": "kotlin", "platform": "linux", "reason": ""}]}, "needs a technical reason"),
+        (PROFILE | {"excluded_pairs": [{"consumer": "c", "provider": "swift", "platform": "linux", "reason": "No Swift on Linux"}]}, "not in the profile"),
+        (PROFILE | {"categories": PROFILE["categories"] * 2}, "Duplicate conformance case identifiers"),
     ],
 )
 def test_invalid_profiles_are_rejected(profile, message):
@@ -88,7 +88,7 @@ def test_invalid_profiles_are_rejected(profile, message):
 
 
 def test_excluded_pairs_need_a_reason_and_leave_the_inventory():
-    profile = _PROFILE | {"excluded_pairs": [{"consumer": "c", "provider": "kotlin", "platform": "linux", "reason": "The fixture host cannot load a JVM"}]}
+    profile = PROFILE | {"excluded_pairs": [{"consumer": "c", "provider": "kotlin", "platform": "linux", "reason": "The fixture host cannot load a JVM"}]}
     inventory = harness.derive_inventory(profile)
 
     assert [(pair["consumer"], pair["provider"]) for pair in inventory["pairs"]] == [("kotlin", "c")]
@@ -99,13 +99,13 @@ def test_command_line_checks_the_inventory_and_verifies_result_files(tmp_path, c
     profile = tmp_path / "profile.json"
     inventory = tmp_path / "inventory.json"
     evidence = tmp_path / "results.json"
-    profile.write_text(json.dumps(_PROFILE), encoding="utf-8")
+    profile.write_text(json.dumps(PROFILE), encoding="utf-8")
 
     assert harness.main(["inventory", "--profile", str(profile), "--output", str(inventory), "--check"]) == 1
     assert harness.main(["inventory", "--profile", str(profile), "--output", str(inventory)]) == 0
     assert harness.main(["inventory", "--profile", str(profile), "--output", str(inventory), "--check"]) == 0
 
-    complete = results(harness.derive_inventory(_PROFILE))
+    complete = results(harness.derive_inventory(PROFILE))
     evidence.write_text(json.dumps(complete), encoding="utf-8")
     assert harness.main(["verify", "--inventory", str(inventory), "--revision", "abc", str(evidence)]) == 0
     assert "Conformance passed." in capsys.readouterr().out

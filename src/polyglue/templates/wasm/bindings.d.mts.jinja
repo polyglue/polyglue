@@ -22,9 +22,9 @@ export interface ProviderOwner {
 {% set required_fields = record.fields | rejectattr("omittable") | list %}
 {% set option_fields = record.fields | selectattr("omittable") | list %}
 export class {{ record.type.cpp_name }} {
-    constructor({% for field in required_fields %}_field{{ loop.index }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %});
+    constructor({% for field in required_fields %}polyglueField{{ loop.index }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if option_fields %}
-    constructor({% for field in required_fields %}_field{{ loop.index }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ ", " if required_fields }}options: { {% for field in option_fields %}{{ field.cpp_name }}?: {{ profile.js_type(field.type) }}{% if not loop.last %}; {% endif %}{% endfor %} });
+    constructor({% for field in required_fields %}polyglueField{{ loop.index }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ ", " if required_fields }}options: { {% for field in option_fields %}{{ field.cpp_name }}?: {{ profile.js_type(field.type) }}{% if not loop.last %}; {% endif %}{% endfor %} });
 {% endif %}
 {% for field in record.fields %}
     readonly {{ field.cpp_name }}: {{ profile.js_type(field.type) }};
@@ -35,7 +35,7 @@ export class {{ record.type.cpp_name }} {
 {% for interface in plan.interfaces %}
 export interface {{ interface.cpp_name }} {
 {% for operation in interface.operations %}
-    {{ operation.cpp_name }}({% for arg in operation.arguments %}_arg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_type(operation.result) }};
+    {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_type(operation.result) }};
 {% endfor %}
 }
 

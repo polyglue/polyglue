@@ -82,7 +82,7 @@ static inline {{ variant.type.c_name }} polyglue_private_capture_{{ variant.type
     return value;
 }
 
-/* The tag and the initialized flag are published first, so a failed payload copy is still released by _clear. */
+/* The tag and the initialized flag are published first, so a failed payload copy is still released by the clear function. */
 static inline polyglue_status polyglue_private_copy_{{ owned }}(polyglue_token scope, {{ variant.type.c_name }} value, {{ owned }} *result) {
     (void)scope;
     result->initialized = 1;

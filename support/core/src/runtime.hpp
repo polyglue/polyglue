@@ -100,18 +100,18 @@ class Runtime {
     void discard_unclaimed(AsyncOperation& operation, AsyncPayload& discarded);
     polyglue_token issue(std::uint64_t context, TicketKind kind);
 
-    const std::array<std::uint64_t, 2> origin_;
-    std::mutex mutex_;
-    std::uint64_t serial_ = 0;
-    std::unordered_map<std::uint64_t, std::shared_ptr<Context>> contexts_;
-    std::unordered_map<std::uint64_t, Ticket> tickets_;
-    std::unordered_map<std::uint64_t, AsyncTicket> async_tickets_;
-    std::unordered_map<std::uint64_t, CancellationTicket> cancellation_tickets_;
-    std::unordered_map<std::uint64_t, ValueTicket> value_tickets_;
-    std::unordered_map<std::uint64_t, std::shared_ptr<Context>> references_;
-    std::unordered_map<std::uint64_t, std::shared_ptr<Attachment>> attachments_;
-    std::unordered_map<std::uint64_t, std::pair<TicketKind, std::shared_ptr<Stream>>> streams_;
-    std::unordered_map<std::uint64_t, DataTicket> data_;
+    const std::array<std::uint64_t, 2> stored_origin;
+    std::mutex stored_mutex;
+    std::uint64_t serial = 0;
+    std::unordered_map<std::uint64_t, std::shared_ptr<Context>> contexts;
+    std::unordered_map<std::uint64_t, Ticket> stored_tickets;
+    std::unordered_map<std::uint64_t, AsyncTicket> async_tickets;
+    std::unordered_map<std::uint64_t, CancellationTicket> cancellation_tickets;
+    std::unordered_map<std::uint64_t, ValueTicket> value_tickets;
+    std::unordered_map<std::uint64_t, std::shared_ptr<Context>> stored_references;
+    std::unordered_map<std::uint64_t, std::shared_ptr<Attachment>> attachments;
+    std::unordered_map<std::uint64_t, std::pair<TicketKind, std::shared_ptr<Stream>>> streams;
+    std::unordered_map<std::uint64_t, DataTicket> stored_data;
 };
 
 }  // namespace polyglue

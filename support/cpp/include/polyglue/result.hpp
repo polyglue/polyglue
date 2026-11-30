@@ -29,24 +29,24 @@ class Result {
     }
 
     [[nodiscard]] bool isSuccess() const noexcept {
-        return payload_.index() == 0;
+        return payload.index() == 0;
     }
 
     [[nodiscard]] const Success& value() const &
         requires (!std::is_void_v<T>)
     {
-        return std::get<0>(payload_);
+        return std::get<0>(payload);
     }
 
     [[nodiscard]] const E& error() const & {
-        return std::get<1>(payload_);
+        return std::get<1>(payload);
     }
 
    private:
     template <std::size_t Index, typename... Args>
-    explicit Result(std::in_place_index_t<Index> index, Args&&... args) : payload_(index, std::forward<Args>(args)...) {}
+    explicit Result(std::in_place_index_t<Index> index, Args&&... args) : payload(index, std::forward<Args>(args)...) {}
 
-    std::variant<Success, E> payload_;
+    std::variant<Success, E> payload;
 };
 
 }  // namespace polyglue

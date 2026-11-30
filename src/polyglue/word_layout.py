@@ -4,7 +4,7 @@ from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-_MAX_WORDS = 256
+MAX_WORDS = 256
 
 
 class WordLayout:
@@ -83,5 +83,5 @@ class WordLayout:
 
     @staticmethod
     def check_width(width: int, span: SourceSpan, target: str) -> None:
-        if width > _MAX_WORDS:
-            raise SemanticError(f"{target}_BRIDGE_LIMIT", f"{target} bridge values may contain at most {_MAX_WORDS} scalar fields", span)
+        if width > MAX_WORDS:
+            raise SemanticError(f"{target}_BRIDGE_LIMIT", f"{target} bridge values may contain at most {MAX_WORDS} scalar fields", span)

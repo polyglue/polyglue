@@ -22,7 +22,7 @@ class ScalarArray {
         return {input.data(), input.size()};
     }
 
-    static polyglue_array_view view(const BoolArray& input) noexcept { return view(input.bytes_); }
+    static polyglue_array_view view(const BoolArray& input) noexcept { return view(input.stored_bytes); }
 
     template <typename Element, bool List = false>
     static Value<Element, List> copy(polyglue_array_view source) {
@@ -103,7 +103,7 @@ class ScalarArray {
                 return std::vector<bool>(data, data + source.count);
             } else {
                 BoolArray value;
-                value.bytes_.assign(data, data + source.count);
+                value.stored_bytes.assign(data, data + source.count);
                 return value;
             }
         } else {

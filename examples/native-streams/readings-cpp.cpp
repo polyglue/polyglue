@@ -26,18 +26,18 @@ using Units = decltype(std::declval<telemetry::Sensor&>().broken());
 
 class Sensor final : public telemetry::Sensor {
    public:
-    explicit Sensor(polyglue_token context) : context_(context) {}
+    explicit Sensor(polyglue_token context) : storedContext(context) {}
 
     ~Sensor() override {
-        for (auto& worker : workers_) {
+        for (auto& worker : workers) {
             worker.join();
         }
     }
 
     Readings readings(int32_t count) override {
-        auto [producer, source] = polyglue::make_stream<Readings>(context_, 2);
+        auto [producer, source] = polyglue::make_stream<Readings>(storedContext, 2);
 
-        workers_.emplace_back([count, producer = std::move(producer)]() mutable {
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
                 const auto status = producer.send({static_cast<uint32_t>(index), index * 0.5, telemetry::Unit::Celsius, index % 2 == 0});
 
@@ -54,20 +54,20 @@ class Sensor final : public telemetry::Sensor {
     }
 
     Ticks ticks() override {
-        auto [producer, source] = polyglue::make_stream<Ticks>(context_);
+        auto [producer, source] = polyglue::make_stream<Ticks>(storedContext);
         CHECK(producer.end() == POLYGLUE_OK);
         return std::move(source);
     }
 
     Units broken() override {
-        auto [producer, source] = polyglue::make_stream<Units>(context_);
+        auto [producer, source] = polyglue::make_stream<Units>(storedContext);
         CHECK(producer.end(POLYGLUE_PROVIDER_FAILED) == POLYGLUE_OK);
         return std::move(source);
     }
 
    private:
-    polyglue_token context_;
-    std::vector<std::thread> workers_;
+    polyglue_token storedContext;
+    std::vector<std::thread> workers;
 };
 
 }  // namespace

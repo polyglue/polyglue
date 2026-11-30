@@ -33,23 +33,23 @@ def bind_value_references(units: tuple[SourceUnit, ...], scopes: tuple[SourceSco
             while pending:
                 literal = pending.pop()
                 if literal.kind == LiteralKind.REFERENCE:
-                    reference, target = _bind_reference(scope, literal)
+                    reference, target = bind_reference(scope, literal)
                     bindings[literal.span] = reference
                     if isinstance(body, ConstantBody) and isinstance(target.body, ConstantBody):
                         graph[owner].append((reference.declaration, literal.span))
                 pending.extend(reversed(literal.children))
 
-    _check_cycles(graph)
+    check_cycles(graph)
     return MappingProxyType(bindings)
 
 
-def _bind_reference(scope: SourceScope, literal: LiteralExpression) -> tuple[ValueReference, Declaration]:
+def bind_reference(scope: SourceScope, literal: LiteralExpression) -> tuple[ValueReference, Declaration]:
     name = literal.reference
-    direct, direct_error = _try_resolve(scope, name, literal.span)
+    direct, direct_error = try_resolve(scope, name, literal.span)
     member = None
     member_error = None
     if len(name) > 1:
-        owner, member_error = _try_resolve(scope, name[:-1], literal.span)
+        owner, member_error = try_resolve(scope, name[:-1], literal.span)
         if owner is not None:
             target = scope.symbols[owner]
             if isinstance(target.body, EnumBody):
@@ -73,7 +73,7 @@ def _bind_reference(scope: SourceScope, literal: LiteralExpression) -> tuple[Val
     raise direct_error
 
 
-def _try_resolve(scope: SourceScope, name: tuple[str, ...], span: SourceSpan) -> tuple[tuple[str, ...] | None, SemanticError | None]:
+def try_resolve(scope: SourceScope, name: tuple[str, ...], span: SourceSpan) -> tuple[tuple[str, ...] | None, SemanticError | None]:
     try:
         return scope.resolve(name, span), None
     except SemanticError as error:
@@ -82,7 +82,7 @@ def _try_resolve(scope: SourceScope, name: tuple[str, ...], span: SourceSpan) ->
         return None, error
 
 
-def _check_cycles(graph: Mapping[tuple[str, ...], list[tuple[tuple[str, ...], SourceSpan]]]) -> None:
+def check_cycles(graph: Mapping[tuple[str, ...], list[tuple[tuple[str, ...], SourceSpan]]]) -> None:
     completed: set[tuple[str, ...]] = set()
     for root in graph:
         if root in completed:

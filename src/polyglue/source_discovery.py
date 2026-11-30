@@ -17,12 +17,12 @@ def discover_sources(manifest: Path, sources: Iterable[str] = ("idl/**/*.idl",),
         raise SemanticError("SOURCE_PATH", f"Module manifest is not a regular file: {manifest}", span)
 
     root = canonical_manifest.parent
-    selected = _expand_paths(root, sources, span, required=True)
-    excluded = _expand_paths(root, excludes, span, required=False)
+    selected = expand_paths(root, sources, span, required=True)
+    excluded = expand_paths(root, excludes, span, required=False)
     return tuple(sorted(selected - excluded, key=lambda path: path.as_posix()))
 
 
-def _expand_paths(root: Path, patterns: Iterable[str], span: SourceSpan, *, required: bool) -> set[Path]:
+def expand_paths(root: Path, patterns: Iterable[str], span: SourceSpan, *, required: bool) -> set[Path]:
     result: set[Path] = set()
 
     for pattern in patterns:

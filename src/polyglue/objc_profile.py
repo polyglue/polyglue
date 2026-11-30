@@ -8,10 +8,10 @@ from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-_METHOD_FAMILY = re.compile(r"(?:alloc|copy|init|mutableCopy|new)(?:[A-Z]|$)")
-_OBJECT_PROPERTIES = {"class", "debugDescription", "description", "hash", "isProxy", "superclass"}
-_IMPORT_TYPES = {"Any", "AnyObject", "Error", "Foundation", "NSObject", "ObjcProvider", "Self", "Swift"}
-_SYSTEM_MODULES = {"Combine", "Darwin", "Dispatch", "Foundation", "ObjectiveC", "Swift"}
+METHOD_FAMILY = re.compile(r"(?:alloc|copy|init|mutableCopy|new)(?:[A-Z]|$)")
+OBJECT_PROPERTIES = {"class", "debugDescription", "description", "hash", "isProxy", "superclass"}
+IMPORT_TYPES = {"Any", "AnyObject", "Error", "Foundation", "NSObject", "ObjcProvider", "Self", "Swift"}
+SYSTEM_MODULES = {"Combine", "Darwin", "Dispatch", "Foundation", "ObjectiveC", "Swift"}
 
 
 class ObjcProfile:
@@ -20,7 +20,7 @@ class ObjcProfile:
         self.module = module if module is not None else default_scope
         self.prefix = prefix if prefix is not None else f"PolyGlue{default_scope}"
 
-        if self.module in _SYSTEM_MODULES:
+        if self.module in SYSTEM_MODULES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
 
         symbols = {f"{self.prefix}{record.type.cpp_name}" for record in plan.records}
@@ -57,18 +57,18 @@ class ObjcProfile:
                 symbols.add(options_symbol)
 
             for field in record.fields:
-                if field.cpp_name in _OBJECT_PROPERTIES or _METHOD_FAMILY.match(field.cpp_name):
+                if field.cpp_name in OBJECT_PROPERTIES or METHOD_FAMILY.match(field.cpp_name):
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C property conflicts with an NSObject member or ARC convention: {field.cpp_name}", span)
 
         for interface in plan.interfaces:
             self.validate_type(interface.cpp_name, span)
 
             for operation in interface.operations:
-                if _METHOD_FAMILY.match(operation.cpp_name):
+                if METHOD_FAMILY.match(operation.cpp_name):
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C operation conflicts with an ARC method family: {operation.cpp_name}", span)
 
     def validate_type(self, name: str, span: SourceSpan) -> None:
-        if name in _IMPORT_TYPES or f"{self.prefix}{name}" in {"NSData", "NSNumber", "NSObject", "NSString", "PolyGlueObjcProvider"}:
+        if name in IMPORT_TYPES or f"{self.prefix}{name}" in {"NSData", "NSNumber", "NSObject", "NSString", "PolyGlueObjcProvider"}:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C type conflicts with a Swift importer name or Foundation declaration: {name}", span)
 
     def type(self, native_type: NativeType) -> str:

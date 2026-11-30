@@ -24,16 +24,16 @@ def async_contract(interface_abi: bytes, ordinal: int) -> bytes:
 
 def record_node(record: NativeRecord) -> ContractNode:
     fields = record.fields
-    semantic = tuple((field.logical_name, _semantic_type(field.type), _value(field.default)) for field in fields)
-    abi = tuple(_abi_type(field.type) for field in fields)
-    public = (record.type.c_name, record.type.cpp_name, tuple((field.c_name, field.cpp_name, _public_type(field.type)) for field in fields))
-    return ContractNode(record.type.identity, "variant" if record.type.variant else "record", semantic, abi, public, _references(field.type for field in fields))
+    semantic = tuple((field.logical_name, semantic_type(field.type), canonical_value(field.default)) for field in fields)
+    abi = tuple(abi_type(field.type) for field in fields)
+    public = (record.type.c_name, record.type.cpp_name, tuple((field.c_name, field.cpp_name, public_type(field.type)) for field in fields))
+    return ContractNode(record.type.identity, "variant" if record.type.variant else "record", semantic, abi, public, referenced_identities(field.type for field in fields))
 
 
 def constant_node(identity: tuple[str, ...], constant: NativeField) -> ContractNode:
-    semantic = (_semantic_type(constant.type), _value(constant.default))
-    public = (constant.c_name, constant.cpp_name, _public_type(constant.type))
-    return ContractNode(identity, "constant", semantic, _abi_type(constant.type), public, _references((constant.type,)))
+    semantic = (semantic_type(constant.type), canonical_value(constant.default))
+    public = (constant.c_name, constant.cpp_name, public_type(constant.type))
+    return ContractNode(identity, "constant", semantic, abi_type(constant.type), public, referenced_identities((constant.type,)))
 
 
 def enum_node(definition: NativeEnum) -> ContractNode:
@@ -47,29 +47,29 @@ def interface_node(identity: tuple[str, ...], c_name: str, cpp_name: str, operat
     operations = tuple(operation for operation in operations)
     # A base entry is added only for a derived interface, so the digests of interfaces without a base do not change.
     inherited: tuple[CanonicalValue, ...] = () if base is None else (("base", base),)
-    semantic = inherited + tuple((operation.logical_name, bool(operation.async_prefix), tuple((_semantic_type(argument.type), argument.type.lifetime) for argument in operation.arguments), _semantic_type(operation.result)) for operation in operations)
-    abi = inherited + tuple((bool(operation.async_prefix), tuple(_abi_type(argument.type) for argument in operation.arguments), _abi_type(operation.result)) for operation in operations)
-    public = (c_name, cpp_name, *inherited, tuple((operation.c_name, operation.cpp_name, operation.function, operation.async_prefix, tuple(_public_type(argument.type) for argument in operation.arguments), _public_type(operation.result)) for operation in operations))
+    semantic = inherited + tuple((operation.logical_name, bool(operation.async_prefix), tuple((semantic_type(argument.type), argument.type.lifetime) for argument in operation.arguments), semantic_type(operation.result)) for operation in operations)
+    abi = inherited + tuple((bool(operation.async_prefix), tuple(abi_type(argument.type) for argument in operation.arguments), abi_type(operation.result)) for operation in operations)
+    public = (c_name, cpp_name, *inherited, tuple((operation.c_name, operation.cpp_name, operation.function, operation.async_prefix, tuple(public_type(argument.type) for argument in operation.arguments), public_type(operation.result)) for operation in operations))
     types = [operation.result for operation in operations] + [argument.type for operation in operations for argument in operation.arguments]
-    references = _references(types) | ({base} if base is not None else set())
+    references = referenced_identities(types) | ({base} if base is not None else set())
     return ContractNode(identity, kind, semantic, abi, public, frozenset(references))
 
 
-def _semantic_type(native_type: NativeType) -> CanonicalValue:
+def semantic_type(native_type: NativeType) -> CanonicalValue:
     if native_type.result_arguments:
         success, error = native_type.result_arguments
-        return ("result", _semantic_type(success), _semantic_type(error))
+        return ("result", semantic_type(success), semantic_type(error))
 
     if native_type.optional_payload is not None:
-        return ("optional", _semantic_type(native_type.optional_payload))
+        return ("optional", semantic_type(native_type.optional_payload))
 
     if native_type.stream_element is not None:
-        return ("stream", _semantic_type(native_type.stream_element))
+        return ("stream", semantic_type(native_type.stream_element))
 
     element = native_type.array_element or native_type.list_element
 
     if element is not None:
-        return (native_type.identity[0], _semantic_type(element))
+        return (native_type.identity[0], semantic_type(element))
 
     if native_type.record or native_type.nominal or native_type.interface:
         return ("reference", native_type.identity)
@@ -77,21 +77,21 @@ def _semantic_type(native_type: NativeType) -> CanonicalValue:
     return ("builtin", native_type.identity[0])
 
 
-def _abi_type(native_type: NativeType) -> CanonicalValue:
+def abi_type(native_type: NativeType) -> CanonicalValue:
     if native_type.result_arguments:
         success, error = native_type.result_arguments
-        return ("result", _abi_type(success), _abi_type(error))
+        return ("result", abi_type(success), abi_type(error))
 
     if native_type.optional_payload is not None:
-        return ("optional", _abi_type(native_type.optional_payload))
+        return ("optional", abi_type(native_type.optional_payload))
 
     if native_type.stream_element is not None:
-        return ("stream", _abi_type(native_type.stream_element))
+        return ("stream", abi_type(native_type.stream_element))
 
     element = native_type.array_element or native_type.list_element
 
     if element is not None:
-        return (native_type.value_kind, _abi_type(element))
+        return (native_type.value_kind, abi_type(element))
 
     if native_type.record or native_type.nominal or native_type.interface:
         return ("reference", native_type.identity)
@@ -99,11 +99,11 @@ def _abi_type(native_type: NativeType) -> CanonicalValue:
     return (native_type.c_name, native_type.value_kind)
 
 
-def _public_type(native_type: NativeType) -> CanonicalValue:
+def public_type(native_type: NativeType) -> CanonicalValue:
     return (native_type.c_name, native_type.cpp_name)
 
 
-def _references(types: Iterable[NativeType]) -> frozenset[tuple[str, ...]]:
+def referenced_identities(types: Iterable[NativeType]) -> frozenset[tuple[str, ...]]:
     pending = list(types)
     references = set()
 
@@ -118,7 +118,7 @@ def _references(types: Iterable[NativeType]) -> frozenset[tuple[str, ...]]:
     return frozenset(references)
 
 
-def _value(value: SourceValue | None) -> CanonicalValue:
+def canonical_value(value: SourceValue | None) -> CanonicalValue:
     if value is None:
         return None
 
@@ -133,6 +133,6 @@ def _value(value: SourceValue | None) -> CanonicalValue:
     for item in value.payload:
         # Native lowering accepts only scalar sequence defaults, so a map entry pair cannot reach this point.
         assert not isinstance(item, tuple)
-        items.append(_value(item))
+        items.append(canonical_value(item))
 
     return ("collection", value.kind, value.optional, tuple(items))

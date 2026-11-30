@@ -19,24 +19,24 @@ def validate_declaration_members(declaration: Declaration) -> None:
         # Type validation has already checked the generic parameter scope.
         names = [(parameter.name, parameter.span) for parameter in body.parameters]
         names.extend((field.name, field.metadata.span) for field in body.fields)
-        _check_names(names)
+        check_names(names)
     elif isinstance(body, EnumBody):
-        _check_names((member.name, member.metadata.span) for member in body.members)
-        _check_enum_values(body, declaration.kind == DeclarationKind.FLAGS)
+        check_names((member.name, member.metadata.span) for member in body.members)
+        check_enum_values(body, declaration.kind == DeclarationKind.FLAGS)
     elif isinstance(body, VariantBody):
-        _check_names((case.name, case.metadata.span) for case in body.cases)
+        check_names((case.name, case.metadata.span) for case in body.cases)
     elif isinstance(body, InterfaceBody):
         for method in body.methods:
-            _check_parameters(method)
+            check_parameters(method)
     elif isinstance(body, CallableSignature):
-        _check_parameters(body)
+        check_parameters(body)
 
 
-def _check_parameters(signature: CallableSignature) -> None:
-    _check_names((parameter.name, parameter.metadata.span) for parameter in signature.parameters)
+def check_parameters(signature: CallableSignature) -> None:
+    check_names((parameter.name, parameter.metadata.span) for parameter in signature.parameters)
 
 
-def _check_names(names: Iterable[tuple[str, SourceSpan]]) -> None:
+def check_names(names: Iterable[tuple[str, SourceSpan]]) -> None:
     seen: dict[str, SourceSpan] = {}
 
     for name, span in names:
@@ -47,7 +47,7 @@ def _check_names(names: Iterable[tuple[str, SourceSpan]]) -> None:
         seen[name] = span
 
 
-def _check_enum_values(body: EnumBody, flags: bool) -> None:
+def check_enum_values(body: EnumBody, flags: bool) -> None:
     minimum, maximum = (0, (1 << 32) - 1) if flags else (-(1 << 31), (1 << 31) - 1)
     values: dict[int, SourceSpan] = {}
     known_bits = 0

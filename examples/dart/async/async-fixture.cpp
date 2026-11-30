@@ -14,8 +14,8 @@ namespace {
 class Messages final : public example::Messages::Provider {
    public:
     void echo(example::Message input, polyglue::Completion<example::Message> completion) override {
-        input_ = std::move(input);
-        completion_.emplace(std::move(completion));
+        storedInput = std::move(input);
+        storedCompletion.emplace(std::move(completion));
     }
 
     void text(std::string input, polyglue::Completion<std::string> completion) override {
@@ -35,25 +35,25 @@ class Messages final : public example::Messages::Provider {
     }
 
     polyglue_status finish() {
-        if (!completion_) {
+        if (!storedCompletion) {
             return POLYGLUE_INVALID_STATE;
         }
 
         polyglue_status result = POLYGLUE_INTERNAL_ERROR;
 
         {
-            const std::jthread worker([input = std::move(input_), completion = std::move(*completion_), &result]() mutable {
+            const std::jthread worker([input = std::move(storedInput), completion = std::move(*storedCompletion), &result]() mutable {
                 result = completion.complete(input);
             });
         }
 
-        completion_.reset();
+        storedCompletion.reset();
         return result;
     }
 
    private:
-    example::Message input_{};
-    std::optional<polyglue::Completion<example::Message>> completion_;
+    example::Message storedInput{};
+    std::optional<polyglue::Completion<example::Message>> storedCompletion;
 };
 
 class Sensor final : public example::Sensor::Provider {

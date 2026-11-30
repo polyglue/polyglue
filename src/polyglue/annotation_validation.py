@@ -15,37 +15,37 @@ from polyglue.source_unit import SourceUnit
 from polyglue.syntax_metadata import SyntaxMetadata
 from polyglue.variant_body import VariantBody
 
-_PLACEMENTS = {DeclarationKind.RECORD: "record", DeclarationKind.VARIANT: "variant", DeclarationKind.INTERFACE: "interface", DeclarationKind.ENUM: "enum", DeclarationKind.FLAGS: "flags", DeclarationKind.CALLBACK: "callback", DeclarationKind.CONSTANT: "constant", DeclarationKind.SPECIALIZATION: "specialization"}
-_VERSION = re.compile(r"[0-9]+(\.[0-9]+){0,2}")
+PLACEMENTS = {DeclarationKind.RECORD: "record", DeclarationKind.VARIANT: "variant", DeclarationKind.INTERFACE: "interface", DeclarationKind.ENUM: "enum", DeclarationKind.FLAGS: "flags", DeclarationKind.CALLBACK: "callback", DeclarationKind.CONSTANT: "constant", DeclarationKind.SPECIALIZATION: "specialization"}
+VERSION = re.compile(r"[0-9]+(\.[0-9]+){0,2}")
 
 
 # Every annotation is checked against the catalog for every target, so an annotation for a target that is not generated still fails when it is unknown or misplaced.
 def validate_annotations(units: Iterable[SourceUnit]) -> None:
     for unit in units:
         for declaration in unit.declarations:
-            _check(declaration.metadata, _PLACEMENTS[declaration.kind])
+            check(declaration.metadata, PLACEMENTS[declaration.kind])
             body = declaration.body
 
             if isinstance(body, RecordBody):
                 for field in body.fields:
-                    _check(field.metadata, "field")
+                    check(field.metadata, "field")
 
             if isinstance(body, VariantBody):
                 for case in body.cases:
-                    _check(case.metadata, "variant_case")
+                    check(case.metadata, "variant_case")
 
             if isinstance(body, EnumBody):
                 for member in body.members:
-                    _check(member.metadata, "enum_member")
+                    check(member.metadata, "enum_member")
 
             methods = body.methods if isinstance(body, InterfaceBody) else (body,) if isinstance(body, CallableSignature) else ()
 
             for method in methods:
                 if method is not body:
-                    _check(method.metadata, "method")
+                    check(method.metadata, "method")
 
                 for parameter in method.parameters:
-                    _check(parameter.metadata, "parameter")
+                    check(parameter.metadata, "parameter")
 
 
 def annotation_string(annotation: Annotation) -> str:
@@ -54,7 +54,7 @@ def annotation_string(annotation: Annotation) -> str:
     return json.loads(token)
 
 
-def _check(metadata: SyntaxMetadata, placement: str) -> None:
+def check(metadata: SyntaxMetadata, placement: str) -> None:
     seen: set[tuple[str, ...]] = set()
 
     for annotation in metadata.annotations:
@@ -71,10 +71,10 @@ def _check(metadata: SyntaxMetadata, placement: str) -> None:
             raise SemanticError("ANNOTATION_DUPLICATE", f"{name} is repeated", annotation.span)
 
         seen.add(annotation.name)
-        _check_arguments(annotation, name, rule.arguments, rule.values)
+        check_arguments(annotation, name, rule.arguments, rule.values)
 
 
-def _check_arguments(annotation: Annotation, name: str, kind: str, values: frozenset[str]) -> None:
+def check_arguments(annotation: Annotation, name: str, kind: str, values: frozenset[str]) -> None:
     arguments = annotation.arguments
 
     if kind == "none":
@@ -103,5 +103,5 @@ def _check_arguments(annotation: Annotation, name: str, kind: str, values: froze
     for argument in arguments:
         token = argument.value.token
 
-        if argument.value.kind != LiteralKind.STRING or token is None or not _VERSION.fullmatch(json.loads(token)):
+        if argument.value.kind != LiteralKind.STRING or token is None or not VERSION.fullmatch(json.loads(token)):
             raise SemanticError("ANNOTATION_ARGUMENTS", f'{name} expects a version string such as "17.0" for {argument.name}', argument.span)

@@ -6,7 +6,7 @@ from pathlib import Path
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-_COMPONENT_TARGETS = {"dart": {"dart"}, "jni": {"kotlin"}, "kotlin": {"kotlin"}, "kotlin-async": {"kotlin"}, "objc": {"objc"}, "swift": {"swift"}, "wasm": {"wasm"}}
+COMPONENT_TARGETS = {"dart": {"dart"}, "jni": {"kotlin"}, "kotlin": {"kotlin"}, "kotlin-async": {"kotlin"}, "objc": {"objc"}, "swift": {"swift"}, "wasm": {"wasm"}}
 
 
 def load_native_support(span: SourceSpan, *, target: str = "c") -> dict[str, bytes]:
@@ -29,7 +29,7 @@ def load_native_support(span: SourceSpan, *, target: str = "c") -> dict[str, byt
 
         component = relative.parts[0]
 
-        if component in _COMPONENT_TARGETS and target not in _COMPONENT_TARGETS[component]:
+        if component in COMPONENT_TARGETS and target not in COMPONENT_TARGETS[component]:
             continue
 
         source = Path(package.locate_file(entry))

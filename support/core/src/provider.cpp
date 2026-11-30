@@ -5,49 +5,49 @@
 namespace polyglue {
 
 Provider::Provider(std::shared_ptr<Context> context, std::shared_ptr<Attachment> attachment, polyglue_provider_descriptor descriptor)
-    : context_(std::move(context)), attachment_(std::move(attachment)), descriptor_(descriptor) {
+    : stored_context(std::move(context)), stored_attachment(std::move(attachment)), stored_descriptor(descriptor) {
     if (descriptor.view_count != 0) {
-        views_.assign(descriptor.views, descriptor.views + descriptor.view_count);
+        stored_views.assign(descriptor.views, descriptor.views + descriptor.view_count);
     }
 
-    descriptor_.view_count = 0;
-    descriptor_.views = nullptr;
+    stored_descriptor.view_count = 0;
+    stored_descriptor.views = nullptr;
 }
 
 Provider::~Provider() {
-    if (!accepted_) {
+    if (!stored_accepted) {
         return;
     }
 
-    descriptor_.destroy(descriptor_.cookie);
+    stored_descriptor.destroy(stored_descriptor.cookie);
 
-    if (attachment_) {
-        context_->retire(attachment_->live_providers);
+    if (stored_attachment) {
+        stored_context->retire(stored_attachment->live_providers);
     }
 
-    context_->retire(context_->live_providers);
+    stored_context->retire(stored_context->live_providers);
 }
 
 void Provider::accept() noexcept {
-    context_->live_providers.fetch_add(1, std::memory_order_relaxed);
+    stored_context->live_providers.fetch_add(1, std::memory_order_relaxed);
 
-    if (attachment_) {
-        attachment_->live_providers.fetch_add(1, std::memory_order_relaxed);
+    if (stored_attachment) {
+        stored_attachment->live_providers.fetch_add(1, std::memory_order_relaxed);
     }
 
-    accepted_ = true;
+    stored_accepted = true;
 }
 
 const polyglue_provider_descriptor& Provider::descriptor() const noexcept {
-    return descriptor_;
+    return stored_descriptor;
 }
 
 const std::vector<polyglue_provider_view>& Provider::views() const noexcept {
-    return views_;
+    return stored_views;
 }
 
 Attachment* Provider::attachment() const noexcept {
-    return attachment_.get();
+    return stored_attachment.get();
 }
 
 }  // namespace polyglue

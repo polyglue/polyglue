@@ -18,10 +18,10 @@ struct ProviderBox {
 // A provider scope owns the provider tickets exported for one call and releases them when the call ends.
 class ProviderScope {
    public:
-    explicit ProviderScope(polyglue_token reference) noexcept : reference_(reference) {}
+    explicit ProviderScope(polyglue_token reference) noexcept : stored_reference(reference) {}
 
     ~ProviderScope() {
-        for (const auto owner : owners_) {
+        for (const auto owner : owners) {
             if (polyglue_provider_release(owner) != POLYGLUE_OK) {
                 std::terminate();
             }
@@ -31,11 +31,11 @@ class ProviderScope {
     ProviderScope(const ProviderScope&) = delete;
     ProviderScope& operator=(const ProviderScope&) = delete;
 
-    polyglue_token reference() const noexcept { return reference_; }
+    polyglue_token reference() const noexcept { return stored_reference; }
 
     polyglue_token adopt(polyglue_token owner) {
         try {
-            owners_.push_back(owner);
+            owners.push_back(owner);
         } catch (...) {
             (void)polyglue_provider_release(owner);
             throw;
@@ -45,8 +45,8 @@ class ProviderScope {
     }
 
    private:
-    polyglue_token reference_;
-    std::vector<polyglue_token> owners_;
+    polyglue_token stored_reference;
+    std::vector<polyglue_token> owners;
 };
 
 }  // namespace polyglue

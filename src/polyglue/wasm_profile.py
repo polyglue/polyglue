@@ -8,8 +8,8 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
-_TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-_RESERVED_TYPES = {"Array", "BigInt", "Bindings", "Context", "Error", "Object", "PolyGlueError", "ProviderOwner", "ReadonlyArray", "TypeError", "WasmBridge", "WeakSet"} | set(WASM_ARRAY_TYPES.values())
+TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
+RESERVED_TYPES = {"Array", "BigInt", "Bindings", "Context", "Error", "Object", "PolyGlueError", "ProviderOwner", "ReadonlyArray", "TypeError", "WasmBridge", "WeakSet"} | set(WASM_ARRAY_TYPES.values())
 
 
 class WasmProfile:
@@ -18,7 +18,7 @@ class WasmProfile:
         self.contract = contract_words(plan)
 
         names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
-        conflicts = names & _RESERVED_TYPES
+        conflicts = names & RESERVED_TYPES
 
         if conflicts:
             raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript type name: {min(conflicts)}", span)
@@ -61,7 +61,7 @@ class WasmProfile:
         if native_type.c_name == "void":
             return "void"
 
-        return "bigint" if _TYPES[native_type.c_name][0] == 64 else "number"
+        return "bigint" if TYPES[native_type.c_name][0] == 64 else "number"
 
     @staticmethod
     def validate(native_type: NativeType, value: str) -> str:
@@ -95,17 +95,17 @@ class WasmProfile:
         if native_type.nominal:
             return f"polyglueRequire{native_type.cpp_name}({value})"
 
-        width, signed = _TYPES[native_type.c_name]
+        width, signed = TYPES[native_type.c_name]
         return f"requireInteger({value}, {width}, {signed})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
         if native_type.optional_payload is not None:
-            payload = self._encode_value(native_type.optional_payload, "polygluePayload", words, f"{offset} + 1", references, invalid)
+            payload = self.encode_value(native_type.optional_payload, "polygluePayload", words, f"{offset} + 1", references, invalid)
             return f"{{ const polygluePayload = {value}; if (polygluePayload === null) {{ {words}[{offset}] = 0n; }} else {{ {words}[{offset}] = 1n; {payload}; }} }}"
 
-        return self._encode_value(native_type, value, words, offset, references, invalid) + ";"
+        return self.encode_value(native_type, value, words, offset, references, invalid) + ";"
 
-    def _encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
+    def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
         if native_type.record:
             payload = f", {references}, {invalid}" if native_type.owned_name else ""
             return f"polyglueWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
@@ -163,7 +163,7 @@ class WasmProfile:
             signed = "true" if native_type.nominal == "enum" else "false"
             return f"polyglueRequire{native_type.cpp_name}(decodeInteger({words}[{offset}], 32, {signed}))"
 
-        width, signed = _TYPES[native_type.c_name]
+        width, signed = TYPES[native_type.c_name]
         return f"decodeInteger({words}[{offset}], {width}, {signed})"
 
     @staticmethod

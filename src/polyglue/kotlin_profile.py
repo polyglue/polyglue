@@ -8,10 +8,10 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
-_SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))} | {"float": "kotlin.Float", "double": "kotlin.Double"}
-_RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueContext", "PolyGlueProvider", "PolyGlueResult", "PolyGlueRuntimeError"}
-_OBJECT_MEMBERS = {"clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
-_MAX_JVM_PARAMETER_SLOTS = 240
+SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))} | {"float": "kotlin.Float", "double": "kotlin.Double"}
+RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueConnectResult", "PolyGlueContext", "PolyGlueProvider", "PolyGlueResult", "PolyGlueRuntimeError"}
+OBJECT_MEMBERS = {"clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
+MAX_JVM_PARAMETER_SLOTS = 240
 
 
 class KotlinProfile:
@@ -20,7 +20,7 @@ class KotlinProfile:
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
         self.unsigned_arrays = any(array.identity[0] == "array" and array.identity[1].startswith("uint") for array in plan.arrays)
-        names = _RESERVED_TYPES.copy()
+        names = RESERVED_TYPES.copy()
 
         for definition in plan.enums:
             self.reserve(definition.type.cpp_name, names, span)
@@ -34,7 +34,7 @@ class KotlinProfile:
             self.reserve(f"{interface.cpp_name}Binding", names, span)
 
             for operation in interface.operations:
-                if operation.cpp_name in _OBJECT_MEMBERS:
+                if operation.cpp_name in OBJECT_MEMBERS:
                     raise SemanticError("KOTLIN_NAME_COLLISION", f"Kotlin operation conflicts with a JVM object member: {operation.cpp_name}", span)
 
                 self.validate_parameters(operation.arguments, span)
@@ -80,8 +80,8 @@ class KotlinProfile:
     def validate_parameters(fields: tuple[NativeField, ...], span: SourceSpan) -> None:
         slots = len(fields) + sum(field.type.c_name in {"int64_t", "uint64_t", "double"} for field in fields)
 
-        if slots > _MAX_JVM_PARAMETER_SLOTS:
-            raise SemanticError("KOTLIN_PARAMETER_LIMIT", f"Kotlin declarations may use at most {_MAX_JVM_PARAMETER_SLOTS} JVM parameter slots", span)
+        if slots > MAX_JVM_PARAMETER_SLOTS:
+            raise SemanticError("KOTLIN_PARAMETER_LIMIT", f"Kotlin declarations may use at most {MAX_JVM_PARAMETER_SLOTS} JVM parameter slots", span)
 
     @staticmethod
     def reserve(name: str, names: set[str], span: SourceSpan) -> None:
@@ -119,7 +119,7 @@ class KotlinProfile:
         if native_type.record or native_type.nominal:
             return native_type.cpp_name
 
-        return _SCALAR_TYPES[native_type.c_name]
+        return SCALAR_TYPES[native_type.c_name]
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
         if native_type.optional_payload is not None:

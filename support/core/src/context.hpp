@@ -30,22 +30,22 @@ struct Context {
     // Every drain counter is decremented under the drain mutex, so a waiter never misses the last release.
     void retire(std::atomic<std::uint64_t>& counter) noexcept {
         {
-            const std::lock_guard lock(drain_mutex_);
+            const std::lock_guard lock(drain_mutex);
             counter.fetch_sub(1, std::memory_order_release);
         }
 
-        drain_changed_.notify_all();
+        drain_changed.notify_all();
     }
 
     template <typename Predicate>
     bool await(Predicate drained_now, std::chrono::milliseconds timeout) {
-        std::unique_lock lock(drain_mutex_);
-        return drain_changed_.wait_for(lock, timeout, drained_now);
+        std::unique_lock lock(drain_mutex);
+        return drain_changed.wait_for(lock, timeout, drained_now);
     }
 
    private:
-    std::mutex drain_mutex_;
-    std::condition_variable drain_changed_;
+    std::mutex drain_mutex;
+    std::condition_variable drain_changed;
 };
 
 }  // namespace polyglue

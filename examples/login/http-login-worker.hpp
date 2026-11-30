@@ -20,12 +20,12 @@ class HttpLoginWorker {
    private:
     void run() noexcept;
 
-    std::string endpoint_;
-    std::mutex mutex_;
-    std::condition_variable ready_;
-    bool closing_ = false;
-    std::optional<LoginRequest> pending_;
-    std::thread worker_;
+    std::string storedEndpoint;
+    std::mutex storedMutex;
+    std::condition_variable ready;
+    bool closing = false;
+    std::optional<LoginRequest> pending;
+    std::thread storedWorker;
 };
 
 #endif

@@ -25,22 +25,22 @@ using Updates = decltype(std::declval<repository::Users&>().updates());
 
 class Users final : public repository::Users {
    public:
-    explicit Users(polyglue_token context) : context_(context) {}
+    explicit Users(polyglue_token context) : storedContext(context) {}
 
     app::domain::User find(uint64_t id) override { return {id, "Bo", true}; }
     app::domain::Role save(repository::Account account) override { return account.owner.active ? app::domain::Role::Admin : app::domain::Role::Member; }
-    std::shared_ptr<app::domain::Clock> clock() override { return clock_; }
+    std::shared_ptr<app::domain::Clock> clock() override { return storedClock; }
 
     // A stream of another module's record type ends at once.
     Updates updates() override {
-        auto [producer, source] = polyglue::make_stream<Updates>(context_);
+        auto [producer, source] = polyglue::make_stream<Updates>(storedContext);
         CHECK(producer.end() == POLYGLUE_OK);
         return std::move(source);
     }
 
    private:
-    polyglue_token context_;
-    std::shared_ptr<app::domain::Clock> clock_ = std::make_shared<Clock>();
+    polyglue_token storedContext;
+    std::shared_ptr<app::domain::Clock> storedClock = std::make_shared<Clock>();
 };
 
 }  // namespace

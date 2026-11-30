@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
             message = f"Analyzed {len(result.units)} source files and {len(result.symbols)} declarations."
         else:
             compiler = Compiler.from_file(options.config)
-            jobs = _jobs(compiler, options)
+            jobs = generation_jobs(compiler, options)
 
             # Every selected plan is validated before any output is written.
             for module, targets in jobs:
@@ -79,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _jobs(compiler: Compiler, options: argparse.Namespace) -> tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]:
+def generation_jobs(compiler: Compiler, options: argparse.Namespace) -> tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]:
     span = SourceSpan(options.config.as_posix(), 1, 1, 1, 1, 0, 0)
     modules = compiler.modules()
     jobs = []

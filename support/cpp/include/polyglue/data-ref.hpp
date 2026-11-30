@@ -17,13 +17,13 @@ namespace polyglue {
 class DataRef {
    public:
     DataRef() = default;
-    DataRef(const DataRef& other) : token_(other ? retain(other.token_).release() : polyglue_token{}) {}
-    DataRef(DataRef&& other) noexcept : token_(std::exchange(other.token_, {})) {}
+    DataRef(const DataRef& other) : stored_token(other ? retain(other.stored_token).release() : polyglue_token{}) {}
+    DataRef(DataRef&& other) noexcept : stored_token(std::exchange(other.stored_token, {})) {}
     DataRef& operator=(DataRef other) noexcept {
-        std::swap(token_, other.token_);
+        std::swap(stored_token, other.stored_token);
         return *this;
     }
-    ~DataRef() { polyglue_data_clear(&token_); }
+    ~DataRef() { polyglue_data_clear(&stored_token); }
 
     static DataRef retain(polyglue_token owner) { return create(polyglue_data_retain, owner); }
 
@@ -39,32 +39,32 @@ class DataRef {
         return DataRef(owner);
     }
 
-    explicit operator bool() const noexcept { return !polyglue_provider_is_empty(token_); }
+    explicit operator bool() const noexcept { return !polyglue_provider_is_empty(stored_token); }
 
-    polyglue_token token() const noexcept { return token_; }
+    polyglue_token token() const noexcept { return stored_token; }
 
     std::uint64_t size() const {
         std::uint64_t size = 0;
-        check(polyglue_data_size(token_, &size));
+        check(polyglue_data_size(stored_token, &size));
         return size;
     }
 
     DataRef slice(std::uint64_t offset, std::uint64_t length) const {
         polyglue_token slice{};
-        check(polyglue_data_slice(token_, offset, length, &slice));
+        check(polyglue_data_slice(stored_token, offset, length, &slice));
         return DataRef(slice);
     }
 
     template <typename Reader>
     void read(Reader&& reader) const {
         Call<Reader, std::span<const std::uint8_t>> call{reader, nullptr};
-        finish(polyglue_data_read(token_, Call<Reader, std::span<const std::uint8_t>>::template run<polyglue_bytes_view>, &call), call.error);
+        finish(polyglue_data_read(stored_token, Call<Reader, std::span<const std::uint8_t>>::template run<polyglue_bytes_view>, &call), call.error);
     }
 
     template <typename Writer>
     void write(Writer&& writer) {
         Call<Writer, std::span<std::uint8_t>> call{writer, nullptr};
-        finish(polyglue_data_write(token_, Call<Writer, std::span<std::uint8_t>>::template run<polyglue_mutable_bytes_view>, &call), call.error);
+        finish(polyglue_data_write(stored_token, Call<Writer, std::span<std::uint8_t>>::template run<polyglue_mutable_bytes_view>, &call), call.error);
     }
 
     // An explicit copy of the bytes into an independent vector.
@@ -75,7 +75,7 @@ class DataRef {
     }
 
    private:
-    explicit DataRef(polyglue_token owner) noexcept : token_(owner) {}
+    explicit DataRef(polyglue_token owner) noexcept : stored_token(owner) {}
 
     template <typename Function, typename View>
     struct Call {
@@ -116,9 +116,9 @@ class DataRef {
         check(status);
     }
 
-    polyglue_token release() noexcept { return std::exchange(token_, {}); }
+    polyglue_token release() noexcept { return std::exchange(stored_token, {}); }
 
-    polyglue_token token_{};
+    polyglue_token stored_token{};
 };
 
 }  // namespace polyglue

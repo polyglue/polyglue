@@ -83,7 +83,7 @@ void authenticate(const std::string& endpoint, const LoginRequest& request) {
 
 }
 
-HttpLoginWorker::HttpLoginWorker(std::uint16_t port) : endpoint_("http://127.0.0.1:" + std::to_string(port) + "/login"), worker_(&HttpLoginWorker::run, this) {}
+HttpLoginWorker::HttpLoginWorker(std::uint16_t port) : storedEndpoint("http://127.0.0.1:" + std::to_string(port) + "/login"), storedWorker(&HttpLoginWorker::run, this) {}
 
 HttpLoginWorker::~HttpLoginWorker() {
     drain();
@@ -91,13 +91,13 @@ HttpLoginWorker::~HttpLoginWorker() {
 
 polyglue_status HttpLoginWorker::submit(LoginRequest&& request) {
     {
-        const std::lock_guard lock(mutex_);
+        const std::lock_guard lock(storedMutex);
 
-        if (closing_) {
+        if (closing) {
             return POLYGLUE_INVALID_STATE;
         }
 
-        if (pending_) {
+        if (pending) {
             return POLYGLUE_SCHEDULER_REJECTED;
         }
 
@@ -105,23 +105,23 @@ polyglue_status HttpLoginWorker::submit(LoginRequest&& request) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
-        pending_.emplace(std::move(request));
+        pending.emplace(std::move(request));
     }
 
-    ready_.notify_one();
+    ready.notify_one();
     return POLYGLUE_OK;
 }
 
 void HttpLoginWorker::drain() {
     {
-        const std::lock_guard lock(mutex_);
-        closing_ = true;
+        const std::lock_guard lock(storedMutex);
+        closing = true;
     }
 
-    ready_.notify_one();
+    ready.notify_one();
 
-    if (worker_.joinable()) {
-        worker_.join();
+    if (storedWorker.joinable()) {
+        storedWorker.join();
     }
 }
 
@@ -130,20 +130,20 @@ void HttpLoginWorker::run() noexcept {
         std::optional<LoginRequest> request;
 
         {
-            std::unique_lock lock(mutex_);
-            ready_.wait(lock, [this] { return pending_.has_value() || closing_; });
+            std::unique_lock lock(storedMutex);
+            ready.wait(lock, [this] { return pending.has_value() || closing; });
 
-            if (!pending_) {
+            if (!pending) {
                 return;
             }
 
-            request.emplace(std::move(*pending_));
-            pending_.reset();
+            request.emplace(std::move(*pending));
+            pending.reset();
         }
 
         try {
             if (!request->completion.cancelled()) {
-                authenticate(endpoint_, *request);
+                authenticate(storedEndpoint, *request);
             }
         } catch (const std::bad_alloc&) {
             (void)request->completion.fail(POLYGLUE_RESOURCE_EXHAUSTED);

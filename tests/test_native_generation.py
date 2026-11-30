@@ -14,14 +14,14 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_config import load_source_config
 from polyglue.source_span import SourceSpan
 
-_SOURCE = """
+SOURCE = """
 record Outer { item: Inner; }
 record Inner { account_id: uint64; }
 interface Store { load(input: Outer, count: int16): Outer; reset(): void; }
 """
 
 
-def project(root: Path, source: str = _SOURCE, name: str = "demo") -> Path:
+def project(root: Path, source: str = SOURCE, name: str = "demo") -> Path:
     root.mkdir(exist_ok=True)
     config = root / "module.yaml"
     config.write_text(f"module: {{name: {name}}}\nsources: [main.idl]\n", encoding="utf-8")
@@ -581,19 +581,19 @@ def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
 
     assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "cpp/polyglue-native.h").read_bytes()
     types = (output / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
-    assert "sequence(_arg1: ReadonlyArray<bigint>): ReadonlyArray<bigint>;" in types
-    assert "wide(_arg1: BigUint64Array): BigUint64Array;" in types
+    assert "sequence(polyglueArg1: ReadonlyArray<bigint>): ReadonlyArray<bigint>;" in types
+    assert "wide(polyglueArg1: BigUint64Array): BigUint64Array;" in types
     assert "readonly rates: ReadonlyArray<number> | null;" in types
-    assert "texts(_arg1: ReadonlyArray<string>): ReadonlyArray<string>;" in types
+    assert "texts(polyglueArg1: ReadonlyArray<string>): ReadonlyArray<string>;" in types
     assert "readonly blobs: ReadonlyArray<Uint8Array> | null;" in types
     js = (output / "polyglue-wasm.mjs").read_text(encoding="utf-8")
     assert "options.decisions : [true, false, true]" in js
     assert "options.digits : [18446744073709551615n, 9007199254740993n]" in js
     assert "return this.#rates === null ? null : this.#rates.slice();" in js
     assert "return this.#blobs === null ? null : this.#blobs.map((item) => new Uint8Array(item));" in js
-    assert "inputValues.writeValueList(0, _arg1, true, 1)" in js
+    assert "inputValues.writeValueList(0, polyglueArg1, true, 1)" in js
     assert "outputValues.readValueList(0, false)" in js
-    assert 'inputValues.writeScalarList(0, _arg1, "BigUint64Array", (item) => requireInteger(item, 64, false), 1)' in js
+    assert 'inputValues.writeScalarList(0, polyglueArg1, "BigUint64Array", (item) => requireInteger(item, 64, false), 1)' in js
     bridge = (output / "polyglue-wasm.cpp").read_text(encoding="utf-8")
     assert "input_values->array<uint64_t>(0, POLYGLUE_LIST_U64, view)" in bridge
     assert "output_values->copy_array<uint64_t>(0, POLYGLUE_LIST_U64, value)" in bridge
@@ -684,7 +684,7 @@ def test_rejects_wrong_targets_empty_selection_and_ambiguous_module_choice(tmp_p
     assert compiler.validate("cpp", ("other",)).module == ("other",)
 
 
-def _layered_project(root: Path, repository: str, domain_prefix: str = "dom") -> Path:
+def layered_project(root: Path, repository: str, domain_prefix: str = "dom") -> Path:
     root.mkdir()
     project(root / "domain", "record User { id: uint64; } enum Role { Admin = 1 } interface Clock { now(): int64; }", "domain")
     (root / "domain" / "module.yaml").write_text(f"module: {{name: domain}}\nsources: [main.idl]\ntargets: {{c: {{prefix: {domain_prefix}}}, cpp: {{}}}}\n", encoding="utf-8")
@@ -697,7 +697,7 @@ def _layered_project(root: Path, repository: str, domain_prefix: str = "dom") ->
 
 def test_dependency_references_keep_the_defining_module_identity(tmp_path):
     repository = "import domain.User; import domain.Role; import domain.Clock; record Account { owner: User; role: optional<Role>; } interface Users { find(id: uint64): User; roles(): list<Role>; clock(): Clock; }"
-    config = _layered_project(tmp_path / "first", repository)
+    config = layered_project(tmp_path / "first", repository)
     analysis, manifests, selected = load_source_config(config)
     c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
     span = SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0)
@@ -709,7 +709,7 @@ def test_dependency_references_keep_the_defining_module_identity(tmp_path):
     assert [record.type.c_name for record in plan.records] == ["polyglue_repository_value_account"]
     assert not lower_native(analysis, span, "cpp", ("domain",), c_prefixes).imports
 
-    renamed = _layered_project(tmp_path / "renamed", repository, "identity")
+    renamed = layered_project(tmp_path / "renamed", repository, "identity")
     analysis, manifests, _ = load_source_config(renamed)
     c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
     renamed_plan = lower_native(analysis, span, "cpp", ("repository",), c_prefixes)
@@ -717,7 +717,7 @@ def test_dependency_references_keep_the_defining_module_identity(tmp_path):
     assert renamed_plan.interfaces[0].contract == plan.interfaces[0].contract
 
     compiler = Compiler.from_file(config)
-    plain = Compiler.from_file(_layered_project(tmp_path / "plain", "import domain.User; interface Users { find(id: uint64): User; }"))
+    plain = Compiler.from_file(layered_project(tmp_path / "plain", "import domain.User; interface Users { find(id: uint64): User; }"))
     with pytest.raises(SemanticError, match="The module refers to: domain") as raised:
         plain.validate("kotlin", ("repository",))
     assert raised.value.code == "NATIVE_UNSUPPORTED"
@@ -729,8 +729,8 @@ def test_dependency_references_keep_the_defining_module_identity(tmp_path):
 
 def test_project_generates_every_module_like_separate_generation(tmp_path, capsys):
     repository = "record Account { id: uint64; } interface Accounts { count(): int32; }"
-    together = _layered_project(tmp_path / "together", repository)
-    separate = _layered_project(tmp_path / "separate", repository).parent
+    together = layered_project(tmp_path / "together", repository)
+    separate = layered_project(tmp_path / "separate", repository).parent
 
     assert main(["generate", "--config", str(together)]) == 0
     output = capsys.readouterr().out.splitlines()
@@ -827,7 +827,7 @@ def test_unowned_files_wrong_plan_and_invalid_manifests_are_never_replaced(tmp_p
 def test_rejects_an_oversized_generated_inventory_before_creating_a_bundle(tmp_path, monkeypatch):
     compiler = Compiler.from_file(project(tmp_path))
     root = tmp_path / "generated"
-    monkeypatch.setattr(generated_output, "_MAX_MANIFEST_BYTES", 20)
+    monkeypatch.setattr(generated_output, "MAX_MANIFEST_BYTES", 20)
 
     with pytest.raises(SemanticError) as raised:
         compiler.generate("c", root)
@@ -894,7 +894,7 @@ def test_recovers_complete_previous_bundle_after_failed_publication(tmp_path, mo
     compiler.generate("c", root)
     header_name = "polyglue-native.h"
     previous = (root / header_name).read_bytes()
-    project(tmp_path, _SOURCE.replace("uint64", "uint32"))
+    project(tmp_path, SOURCE.replace("uint64", "uint32"))
     rename = Path.rename
 
     def interrupt_publish(self, target):
@@ -1037,14 +1037,14 @@ def test_callbacks_lower_to_invoke_tables_with_parameter_lifetimes(tmp_path):
         Compiler.from_file(project(tmp_path / "declared", "callback Progress(done: int64): bool; record Item { id: int32; }")).validate("kotlin")
 
 
-_NAMING = "targets:\n  c: {}\n  cpp:\n    naming:\n      types: {suffix: Model}\n      interfaces: {prefix: I, suffix: ''}\n      methods: snake_case\n      async_methods: {case: PascalCase, suffix: Async}\n      fields: snake_case\n      parameters: snake_case\n      enum_values: SCREAMING_SNAKE_CASE\n      constants: {case: PascalCase, prefix: k}\n"
+NAMING = "targets:\n  c: {}\n  cpp:\n    naming:\n      types: {suffix: Model}\n      interfaces: {prefix: I, suffix: ''}\n      methods: snake_case\n      async_methods: {case: PascalCase, suffix: Async}\n      fields: snake_case\n      parameters: snake_case\n      enum_values: SCREAMING_SNAKE_CASE\n      constants: {case: PascalCase, prefix: k}\n"
 
 
 def test_cpp_naming_changes_public_names_and_keeps_the_c_abi(tmp_path):
     source = "record UserProfile { displayName: string; } enum State { NotReady = 0 } const max_users: int32 = 3; interface Store { findUser(userId: int32): UserProfile; async loadAll(): int32; }"
     plain = Compiler.from_file(project(tmp_path / "plain", source))
     named_config = project(tmp_path / "named", source)
-    named_config.write_text(named_config.read_text(encoding="utf-8") + _NAMING, encoding="utf-8")
+    named_config.write_text(named_config.read_text(encoding="utf-8") + NAMING, encoding="utf-8")
     named = Compiler.from_file(named_config)
     plan = named.validate("cpp")
     find, load = plan.interfaces[0].operations
@@ -1098,7 +1098,7 @@ def test_cpp_naming_rejects_invalid_identifiers_and_other_scopes(tmp_path):
 
 
 def test_include_prefix_publishes_umbrella_headers_under_include(tmp_path):
-    config = project(tmp_path, _SOURCE, "app.async_store")
+    config = project(tmp_path, SOURCE, "app.async_store")
     config.write_text(config.read_text(encoding="utf-8") + "targets:\n  c: {include_prefix: app/store}\n  cpp: {include_prefix: app/store}\n", encoding="utf-8")
     compiler = Compiler.from_file(config)
 
@@ -1121,7 +1121,7 @@ def test_importing_modules_include_dependency_headers_and_namespaces(tmp_path):
     domain = "record User { id: uint64; name: string; active: bool; } enum Role { Admin = 1 } interface Clock { now(): int64; }"
     repository = "import domain.User; import domain.Role; import domain.Clock; record Account { owner: User; role: Role; } interface Users { find(id: uint64): User; save(account: Account): Role; clock(): Clock; }"
     root = tmp_path / "layers"
-    config = _layered_project(root, repository)
+    config = layered_project(root, repository)
     (root / "domain/main.idl").write_text(domain, encoding="utf-8")
     (root / "domain/module.yaml").write_text("module: {name: domain}\nsources: [main.idl]\ntargets:\n  c: {prefix: dom, include_prefix: app/domain}\n  cpp: {namespace: app::domain, include_prefix: app/domain}\n", encoding="utf-8")
     (root / "repository/module.yaml").write_text("module: {name: repository}\nsources: [main.idl]\ndependencies: {domain: {path: ../domain/module.yaml}}\ntargets:\n  c: {include_prefix: app/repository}\n  cpp: {include_prefix: app/repository}\n", encoding="utf-8")
@@ -1351,7 +1351,7 @@ def test_interface_inheritance_rejects_unsupported_hierarchies(tmp_path, source,
 
 
 def test_interface_inheritance_rejects_a_base_from_another_module(tmp_path):
-    config = _layered_project(tmp_path / "layered", "import domain.Clock; interface Watch : Clock { tick(): void; }")
+    config = layered_project(tmp_path / "layered", "import domain.Clock; interface Watch : Clock { tick(): void; }")
     analysis, manifests, _ = load_source_config(config)
     c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
 
@@ -1387,7 +1387,7 @@ def test_generic_records_lower_concrete_instances_and_aliases(tmp_path):
     assert "template <typename A, typename B>\nstruct Pair;" in cpp and "template <>\nstruct Page<User> {" in cpp and "using UserPage = Page<User>;" in cpp and "    explicit Page(" in cpp
 
 
-def _generic_modules(root: Path, base: str, consumer: str) -> Path:
+def generic_modules(root: Path, base: str, consumer: str) -> Path:
     root.mkdir()
     project(root / "base", base, "base")
     project(root / "consumer", consumer, "consumer")
@@ -1404,7 +1404,7 @@ def _generic_modules(root: Path, base: str, consumer: str) -> Path:
     ],
 )
 def test_generic_records_reject_instances_across_modules(tmp_path, base, consumer, module, message):
-    root = _generic_modules(tmp_path / "modules", base, consumer)
+    root = generic_modules(tmp_path / "modules", base, consumer)
     analysis, manifests, _ = load_source_config(root / "consumer" / "module.yaml")
     c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
 
@@ -1598,7 +1598,7 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
 
     assert "polyglue_provider_retain(arg1, &retained1)" in header and "polyglue_provider_clear(&arguments->arg1);" in header
     assert "polyglue_demo_async_broker_hire_result_destroy" in header and "status = polyglue_provider_retain(result, &retained);" in header
-    assert "const ::polyglue::ContextReference scope(ticket);" in cpp and "::polyglue::ProviderScope providers(context_);" in cpp
+    assert "const ::polyglue::ContextReference scope(ticket);" in cpp and "::polyglue::ProviderScope providers(storedContext);" in cpp
 
     for source in ("interface Agent { name(): int32; } interface Broker { async hire(): optional<Agent>; }", "callback Done(): void; interface Broker { async run(done: Done): void; }"):
         with pytest.raises(SemanticError, match="Async operations pass interface references only as a direct parameter or result, without callbacks"):

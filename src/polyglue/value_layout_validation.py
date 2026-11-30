@@ -6,12 +6,12 @@ from polyglue.source_unit import SourceUnit
 from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
-_Identity = tuple[str, ...]
-_Edge = tuple[_Identity, SourceSpan]
+Identity = tuple[str, ...]
+Edge = tuple[Identity, SourceSpan]
 
 
 def validate_value_layouts(units: tuple[SourceUnit, ...], scopes: tuple[SourceScope, ...]) -> None:
-    graph: dict[_Identity, list[_Edge]] = {}
+    graph: dict[Identity, list[Edge]] = {}
 
     for unit, scope in zip(units, scopes, strict=True):
         for declaration in unit.declarations:
@@ -24,13 +24,13 @@ def validate_value_layouts(units: tuple[SourceUnit, ...], scopes: tuple[SourceSc
                 continue
 
             identity = (*unit.header.name, declaration.name)
-            graph[identity] = _layout_edges(expressions, scope)
+            graph[identity] = layout_edges(expressions, scope)
 
-    _check_cycles(graph)
+    check_cycles(graph)
 
 
-def _layout_edges(expressions: list[TypeExpression], scope: SourceScope) -> list[_Edge]:
-    edges: list[_Edge] = []
+def layout_edges(expressions: list[TypeExpression], scope: SourceScope) -> list[Edge]:
+    edges: list[Edge] = []
     pending = list(reversed(expressions))
 
     while pending:
@@ -50,8 +50,8 @@ def _layout_edges(expressions: list[TypeExpression], scope: SourceScope) -> list
     return edges
 
 
-def _check_cycles(graph: dict[_Identity, list[_Edge]]) -> None:
-    completed: set[_Identity] = set()
+def check_cycles(graph: dict[Identity, list[Edge]]) -> None:
+    completed: set[Identity] = set()
 
     for root in sorted(graph):
         if root in completed:

@@ -14,7 +14,7 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
 @end
 
 @implementation {{ name }} {
-    Storage _storage;
+    Storage storedValues;
 }
 
 - (instancetype)initWithValues:(const {{ element.c_name }} *)values count:(NSUInteger)count error:(NSError **)error {
@@ -36,24 +36,24 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
         throw polyglue::RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
     }
 
-    _storage = polyglue::ScalarArray::copy<{{ element.cpp_name }}>(view);
+    storedValues = polyglue::ScalarArray::copy<{{ element.cpp_name }}>(view);
     return self;
 }
 
 - (polyglue_array_view)nativeView {
-    return polyglue::ScalarArray::view(_storage);
+    return polyglue::ScalarArray::view(storedValues);
 }
 
 - (NSUInteger)count {
-    return _storage.size();
+    return storedValues.size();
 }
 
 - ({{ "BOOL" if element.boolean else element.c_name }})valueAtIndex:(NSUInteger)index {
-    if (index >= _storage.size()) {
+    if (index >= storedValues.size()) {
         [NSException raise:NSRangeException format:@"Array index %lu is out of bounds", (unsigned long)index];
     }
 
-    return _storage[index];
+    return storedValues[index];
 }
 
 + (BOOL)accessInstanceVariablesDirectly {
@@ -72,27 +72,27 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
 
     {{ name }} *other = object;
 {% if element.float_width %}
-    if (_storage.size() != other->_storage.size()) {
+    if (storedValues.size() != other->storedValues.size()) {
         return NO;
     }
 
-    for (NSUInteger index = 0; index < _storage.size(); ++index) {
-        if (polyglue::comparable_float(_storage[index]) != polyglue::comparable_float(other->_storage[index])) {
+    for (NSUInteger index = 0; index < storedValues.size(); ++index) {
+        if (polyglue::comparable_float(storedValues[index]) != polyglue::comparable_float(other->storedValues[index])) {
             return NO;
         }
     }
 
     return YES;
 {% else %}
-    return _storage == other->_storage;
+    return storedValues == other->storedValues;
 {% endif %}
 }
 
 - (NSUInteger)hash {
     NSUInteger value = 0;
 
-    for (NSUInteger index = 0; index < _storage.size(); ++index) {
-        value = value * 31 + static_cast<NSUInteger>({% if element.float_width %}polyglue::comparable_float(_storage[index]){% else %}_storage[index]{% endif %});
+    for (NSUInteger index = 0; index < storedValues.size(); ++index) {
+        value = value * 31 + static_cast<NSUInteger>({% if element.float_width %}polyglue::comparable_float(storedValues[index]){% else %}storedValues[index]{% endif %});
     }
 
     return value;

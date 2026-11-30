@@ -16,9 +16,9 @@ class ByteValueScope {
     ByteValueScope(const ByteValueScope&) = delete;
     ByteValueScope& operator=(const ByteValueScope&) = delete;
 
-    bool ready() const noexcept { return ready_; }
-    std::uint32_t input() const noexcept { return input_; }
-    std::uint32_t output() const noexcept { return output_; }
+    bool ready() const noexcept { return stored_ready; }
+    std::uint32_t input() const noexcept { return stored_input; }
+    std::uint32_t output() const noexcept { return stored_output; }
 
     static std::uint32_t create(std::uint32_t count) noexcept;
     static polyglue_status release(std::uint32_t handle) noexcept;
@@ -27,9 +27,9 @@ class ByteValueScope {
     static ByteValues* writable(std::uint32_t handle) noexcept;
 
    private:
-    std::uint32_t input_;
-    std::uint32_t output_;
-    bool ready_;
+    std::uint32_t stored_input;
+    std::uint32_t stored_output;
+    bool stored_ready;
 };
 
 }  // namespace polyglue::wasm

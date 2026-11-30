@@ -30,13 +30,13 @@ void POLYGLUE_CALL PolyGlueObjcDestroyProvider(void *cookie) {
 }
 
 @implementation PolyGlueObjcProvider {
-    polyglue_token _owner;
+    polyglue_token storedOwner;
 }
 
 - (instancetype)initTakingOwner:(polyglue_token)owner {
     self = [super init];
     if (self != nil) {
-        _owner = owner;
+        storedOwner = owner;
     }
 
     return self;
@@ -55,7 +55,7 @@ void POLYGLUE_CALL PolyGlueObjcDestroyProvider(void *cookie) {
 
 - (polyglue_status)readOwner:(polyglue_token *)owner {
     @synchronized(self) {
-        *owner = _owner;
+        *owner = storedOwner;
     }
 
     return owner->ticket == 0 ? POLYGLUE_STALE_HANDLE : POLYGLUE_OK;
@@ -74,8 +74,8 @@ void POLYGLUE_CALL PolyGlueObjcDestroyProvider(void *cookie) {
 - (polyglue_status)releaseOwner {
     polyglue_token owner{};
     @synchronized(self) {
-        owner = _owner;
-        _owner = {};
+        owner = storedOwner;
+        storedOwner = {};
     }
 
     return owner.ticket == 0 ? POLYGLUE_OK : polyglue_provider_release(owner);

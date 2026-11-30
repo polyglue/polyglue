@@ -23,13 +23,13 @@ int c_greeter_destroys = 0;
 
 class LocalGreeter final : public greetings::Greeter {
    public:
-    explicit LocalGreeter(std::string prefix) : prefix_(std::move(prefix)) { ++live_greeters; }
+    explicit LocalGreeter(std::string prefix) : storedPrefix(std::move(prefix)) { ++live_greeters; }
     ~LocalGreeter() override { --live_greeters; }
 
-    std::string greet(std::string name) override { return prefix_ + ", " + name; }
+    std::string greet(std::string name) override { return storedPrefix + ", " + name; }
 
    private:
-    std::string prefix_;
+    std::string storedPrefix;
 };
 
 class Registry final : public greetings::Registry {

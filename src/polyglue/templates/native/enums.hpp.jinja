@@ -17,19 +17,19 @@ class {{ name }} {
         return {{ name }}(bits);
     }
 
-    constexpr uint32_t bits() const noexcept { return bits_; }
+    constexpr uint32_t bits() const noexcept { return storedBits; }
 
     friend constexpr bool operator==({{ name }}, {{ name }}) noexcept = default;
 
-    friend constexpr {{ name }} operator|({{ name }} left, {{ name }} right) noexcept { return {{ name }}(left.bits_ | right.bits_); }
-    friend constexpr {{ name }} operator&({{ name }} left, {{ name }} right) noexcept { return {{ name }}(left.bits_ & right.bits_); }
-    friend constexpr {{ name }} operator^({{ name }} left, {{ name }} right) noexcept { return {{ name }}(left.bits_ ^ right.bits_); }
-    friend constexpr {{ name }} operator~({{ name }} value) noexcept { return {{ name }}(~value.bits_ & UINT32_C({{ definition.known_mask }})); }
+    friend constexpr {{ name }} operator|({{ name }} left, {{ name }} right) noexcept { return {{ name }}(left.storedBits | right.storedBits); }
+    friend constexpr {{ name }} operator&({{ name }} left, {{ name }} right) noexcept { return {{ name }}(left.storedBits & right.storedBits); }
+    friend constexpr {{ name }} operator^({{ name }} left, {{ name }} right) noexcept { return {{ name }}(left.storedBits ^ right.storedBits); }
+    friend constexpr {{ name }} operator~({{ name }} value) noexcept { return {{ name }}(~value.storedBits & UINT32_C({{ definition.known_mask }})); }
 
    private:
-    explicit constexpr {{ name }}(uint32_t bits) noexcept : bits_(bits) {}
+    explicit constexpr {{ name }}(uint32_t bits) noexcept : storedBits(bits) {}
 
-    uint32_t bits_ = 0;
+    uint32_t storedBits = 0;
 };
 
 {% for member in definition.members %}

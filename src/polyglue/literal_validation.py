@@ -14,14 +14,14 @@ from polyglue.type_expression import TypeExpression
 def validate_declaration_literals(declaration: Declaration) -> None:
     body = declaration.body
     if isinstance(body, ConstantBody):
-        _validate_literal(body.type, body.value)
+        validate_literal(body.type, body.value)
     elif isinstance(body, RecordBody):
         for field in body.fields:
             if field.default is not None:
-                _validate_literal(field.type, field.default)
+                validate_literal(field.type, field.default)
 
 
-def _validate_literal(expected: TypeExpression, literal: LiteralExpression) -> None:
+def validate_literal(expected: TypeExpression, literal: LiteralExpression) -> None:
     # Named types, generic parameters and references require canonical resolution.
     pending = [(expected, literal)]
     while pending:
@@ -44,19 +44,19 @@ def _validate_literal(expected: TypeExpression, literal: LiteralExpression) -> N
         elif name in ("list", "array", "set"):
             require_kind(literal, name, (LiteralKind.SEQUENCE,))
             if name == "set":
-                _check_unique_keys(expected.arguments[0], literal.children)
+                check_unique_keys(expected.arguments[0], literal.children)
             pending.extend((expected.arguments[0], child) for child in reversed(literal.children))
         elif name == "map":
             require_kind(literal, name, (LiteralKind.MAP,))
             key_type, value_type = expected.arguments
-            _check_unique_keys(key_type, (entry.children[0] for entry in literal.children))
+            check_unique_keys(key_type, (entry.children[0] for entry in literal.children))
             for entry in reversed(literal.children):
                 key, value = entry.children
                 pending.append((value_type, value))
                 pending.append((key_type, key))
 
 
-def _check_unique_keys(expected: TypeExpression, literals: Iterable[LiteralExpression]) -> None:
+def check_unique_keys(expected: TypeExpression, literals: Iterable[LiteralExpression]) -> None:
     # References, UUIDs and nominal types need canonical evaluation first.
     if not expected.builtin or expected.name[0] not in DIRECT_KEY_TYPES:
         return

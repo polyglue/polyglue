@@ -21,13 +21,13 @@ def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_
             try:
                 canonical_path = path.resolve(strict=True)
             except (OSError, RuntimeError) as error:
-                span = _file_span(path)
+                span = file_span(path)
                 raise SemanticError("SOURCE_PATH", f"Cannot resolve source path: {path}", span) from error
 
             previous = canonical_paths.get(canonical_path)
 
             if previous is not None and previous != module_name:
-                span = _file_span(canonical_path)
+                span = file_span(canonical_path)
                 raise SemanticError("SOURCE_OWNER_CONFLICT", f"Source file belongs to multiple modules: {canonical_path}", span)
 
             canonical_paths[canonical_path] = module_name
@@ -38,7 +38,7 @@ def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_
     for path in sorted(canonical_paths, key=lambda value: value.as_posix()):
         module_name = canonical_paths[path]
         chain = f" (module chain: {chains[module_name]})" if chains else ""
-        span = _file_span(path)
+        span = file_span(path)
         if not path.is_file():
             raise SemanticError("SOURCE_PATH", f"Source path is not a regular file: {path}", span)
 
@@ -83,5 +83,5 @@ def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_
     return tuple(units)
 
 
-def _file_span(path: Path) -> SourceSpan:
+def file_span(path: Path) -> SourceSpan:
     return SourceSpan(path.as_posix(), 1, 1, 1, 1, 0, 0)

@@ -55,9 +55,9 @@ extern "C" inline polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for ar
         ::polyglue::ListValue listValues;
 {% endif %}
 {% if operation.arguments | selectattr("type.captures_providers") | list %}
-        ::polyglue::ProviderScope providers(context_.token());
+        ::polyglue::ProviderScope providers(storedContext.token());
 {% endif %}
-        const auto polyglue_status_code = {{ operation.function }}(reference_.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglue_arg" ~ loop.index) }}{% endfor %}{% if operation.result.c_name != "void" %}, &polyglue_result{% endif %});
+        const auto polyglue_status_code = {{ operation.function }}(storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglue_arg" ~ loop.index) }}{% endfor %}{% if operation.result.c_name != "void" %}, &polyglue_result{% endif %});
 
         if (polyglue_status_code != POLYGLUE_OK) {
             throw ::polyglue::RuntimeError(polyglue_status_code);
@@ -367,16 +367,16 @@ extern "C" inline void POLYGLUE_CALL {{ interface.c_name }}_destroy(void* cookie
 class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ interface.cpp_name }}{% if not interface.has_async %}, public ::polyglue::ProviderProxy{% endif %} {
    public:
 {% if interface.has_async %}
-    {{ interface.cpp_name }}Proxy(polyglue_token context, polyglue_token owner) : context_(context), reference_(owner) {
-        const auto status = polyglue_async_binding_validate(context_, reference_.token(), {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+    {{ interface.cpp_name }}Proxy(polyglue_token context, polyglue_token owner) : storedContext(context), storedReference(owner) {
+        const auto status = polyglue_async_binding_validate(storedContext, storedReference.token(), {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
 
         if (status != POLYGLUE_OK) {
             throw ::polyglue::RuntimeError(status);
         }
     }
 {% else %}
-    explicit {{ interface.cpp_name }}Proxy(polyglue_token owner) : reference_(owner), context_(reference_.token()) {
-        const ::polyglue::ProviderPin<{{ interface.c_name }}_table> call(reference_.token(), {{ interface.c_name }}_contract());
+    explicit {{ interface.cpp_name }}Proxy(polyglue_token owner) : storedReference(owner), storedContext(storedReference.token()) {
+        const ::polyglue::ProviderPin<{{ interface.c_name }}_table> call(storedReference.token(), {{ interface.c_name }}_contract());
 
         if (call.status() != POLYGLUE_OK) {
             throw ::polyglue::RuntimeError(call.status());
@@ -397,16 +397,16 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
 {% endfor %}
 {% endfor %}
 {% if not interface.has_async %}
-    polyglue_token token() const noexcept override { return reference_.token(); }
+    polyglue_token token() const noexcept override { return storedReference.token(); }
 
 {% endif %}
    private:
 {% if interface.has_async %}
-    const polyglue_token context_;
+    const polyglue_token storedContext;
 {% endif %}
-    const ::polyglue::ProviderReference reference_;
+    const ::polyglue::ProviderReference storedReference;
 {% if not interface.has_async %}
-    const ::polyglue::ContextReference context_;
+    const ::polyglue::ContextReference storedContext;
 {% endif %}
 };
 

@@ -9,8 +9,8 @@ from polyglue import support_resources
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-_CONTENTS = b"Valid native support resource"
-_HASH = urlsafe_b64encode(sha256(_CONTENTS).digest()).decode("ascii").rstrip("=")
+CONTENTS = b"Valid native support resource"
+HASH = urlsafe_b64encode(sha256(CONTENTS).digest()).decode("ascii").rstrip("=")
 
 
 @pytest.mark.parametrize("fault", ["missing-inventory", "bad-hash", "missing-file", "symlink", "path-escape", "missing-hash", "bad-algorithm", "missing-size", "oversized", "length-changed"])
@@ -20,28 +20,28 @@ def test_rejects_incomplete_or_changed_installed_support(tmp_path, monkeypatch, 
     native_support = root / "CMakeLists.txt"
 
     entry = PackagePath("installed/CMakeLists.txt")
-    entry.hash = FileHash(f"sha256={_HASH}")
-    entry.size = len(_CONTENTS)
+    entry.hash = FileHash(f"sha256={HASH}")
+    entry.size = len(CONTENTS)
     entries = [entry]
 
     if fault != "missing-file":
-        native_support.write_bytes(_CONTENTS)
+        native_support.write_bytes(CONTENTS)
 
     if fault == "missing-inventory":
         entries = []
     elif fault == "symlink":
         native_support.unlink()
         target = tmp_path / "outside.txt"
-        target.write_bytes(_CONTENTS)
+        target.write_bytes(CONTENTS)
         native_support.symlink_to(target)
     elif fault == "path-escape":
         entries.append(PackagePath("installed/../outside.txt"))
     elif fault == "bad-hash":
-        native_support.write_bytes(b"X" * len(_CONTENTS))
+        native_support.write_bytes(b"X" * len(CONTENTS))
     elif fault == "missing-hash":
         entry.hash = None
     elif fault == "bad-algorithm":
-        entry.hash = FileHash(f"sha1={_HASH}")
+        entry.hash = FileHash(f"sha1={HASH}")
     elif fault == "missing-size":
         entry.size = None
     elif fault == "oversized":

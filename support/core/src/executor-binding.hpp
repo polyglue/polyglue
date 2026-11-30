@@ -8,24 +8,24 @@ namespace polyglue {
 // A binding owns its executor only after publication, so a failed attach or bind leaves the executor with its caller.
 class ExecutorBinding {
    public:
-    explicit ExecutorBinding(polyglue_executor descriptor) noexcept : descriptor_(descriptor) {}
+    explicit ExecutorBinding(polyglue_executor descriptor) noexcept : stored_descriptor(descriptor) {}
 
     ~ExecutorBinding() {
-        if (accepted_ && descriptor_.destroy != nullptr) {
-            descriptor_.destroy(descriptor_.cookie);
+        if (stored_accepted && stored_descriptor.destroy != nullptr) {
+            stored_descriptor.destroy(stored_descriptor.cookie);
         }
     }
 
     ExecutorBinding(const ExecutorBinding&) = delete;
     ExecutorBinding& operator=(const ExecutorBinding&) = delete;
 
-    void accept() noexcept { accepted_ = true; }
-    bool is_current() const noexcept { return descriptor_.is_current(descriptor_.cookie) != 0; }
-    polyglue_status submit(polyglue_task task) const noexcept { return descriptor_.submit(descriptor_.cookie, task); }
+    void accept() noexcept { stored_accepted = true; }
+    bool is_current() const noexcept { return stored_descriptor.is_current(stored_descriptor.cookie) != 0; }
+    polyglue_status submit(polyglue_task task) const noexcept { return stored_descriptor.submit(stored_descriptor.cookie, task); }
 
    private:
-    polyglue_executor descriptor_;
-    bool accepted_ = false;
+    polyglue_executor stored_descriptor;
+    bool stored_accepted = false;
 };
 
 }  // namespace polyglue

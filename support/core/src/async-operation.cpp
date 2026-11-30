@@ -16,29 +16,29 @@ AsyncOperation::~AsyncOperation() {
 }
 
 void AsyncOperation::track() noexcept {
-    link_ = &context->pending_operations;
-    next_ = *link_;
+    link = &context->pending_operations;
+    stored_next = *link;
 
-    if (next_ != nullptr) {
-        next_->link_ = &next_;
+    if (stored_next != nullptr) {
+        stored_next->link = &stored_next;
     }
 
-    *link_ = this;
+    *link = this;
 }
 
 void AsyncOperation::untrack() noexcept {
-    if (link_ == nullptr) {
+    if (link == nullptr) {
         return;
     }
 
-    *link_ = next_;
+    *link = stored_next;
 
-    if (next_ != nullptr) {
-        next_->link_ = link_;
+    if (stored_next != nullptr) {
+        stored_next->link = link;
     }
 
-    link_ = nullptr;
-    next_ = nullptr;
+    link = nullptr;
+    stored_next = nullptr;
 }
 
 void AsyncOperation::settle(polyglue_status status) noexcept {

@@ -7,8 +7,8 @@ from pathlib import Path
 
 STAGES = ("planned", "implemented", "compiled", "executed")
 DISPOSITIONS = ("passed", "failed", "blocked", "unsupported")
-_RESULT_KEYS = {"case", "usage", "consumer", "provider", "platform", "runtime", "stage", "disposition", "revision", "fixture", "abi_profile", "log", "reason"}
-_REQUIRED_RESULT_KEYS = _RESULT_KEYS - {"reason"}
+RESULT_KEYS = {"case", "usage", "consumer", "provider", "platform", "runtime", "stage", "disposition", "revision", "fixture", "abi_profile", "log", "reason"}
+REQUIRED_RESULT_KEYS = RESULT_KEYS - {"reason"}
 
 
 @dataclass(frozen=True, slots=True, order=True)
@@ -45,7 +45,7 @@ def derive_inventory(profile: dict) -> dict:
                 if consumer != provider and (consumer, provider, platform["name"]) not in excluded:
                     pairs.append({"consumer": consumer, "provider": provider, "platform": platform["name"], "runtime": platform["runtime"]})
 
-    unused = set(excluded) - {(pair["consumer"], pair["provider"], pair["platform"]) for pair in _all_pairs(profile)}
+    unused = set(excluded) - {(pair["consumer"], pair["provider"], pair["platform"]) for pair in all_pairs(profile)}
 
     if unused:
         raise ValueError(f"Excluded pairs are not in the profile: {sorted(unused)}")
@@ -78,8 +78,8 @@ def verify(inventory: dict, results: Iterable[dict], revision: str) -> tuple[lis
 
     for index, result in enumerate(results):
         label = f"result {index}"
-        missing_keys = sorted(_REQUIRED_RESULT_KEYS - result.keys())
-        unknown_keys = sorted(result.keys() - _RESULT_KEYS)
+        missing_keys = sorted(REQUIRED_RESULT_KEYS - result.keys())
+        unknown_keys = sorted(result.keys() - RESULT_KEYS)
 
         if missing_keys or unknown_keys:
             problems.append(f"{label}: missing keys {missing_keys}, unknown keys {unknown_keys}")
@@ -119,7 +119,7 @@ def verify(inventory: dict, results: Iterable[dict], revision: str) -> tuple[lis
     return problems, summary
 
 
-def _all_pairs(profile: dict) -> Iterable[dict]:
+def all_pairs(profile: dict) -> Iterable[dict]:
     for platform in profile["platforms"]:
         for consumer in platform["hosts"]:
             for provider in platform["hosts"]:
@@ -127,11 +127,11 @@ def _all_pairs(profile: dict) -> Iterable[dict]:
                     yield {"consumer": consumer, "provider": provider, "platform": platform["name"]}
 
 
-def _read_json(path: Path) -> dict | list:
+def read_json(path: Path) -> dict | list:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _render(inventory: dict) -> str:
+def render(inventory: dict) -> str:
     return json.dumps(inventory, indent=2) + "\n"
 
 
@@ -149,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     options = parser.parse_args(argv)
 
     if options.command == "inventory":
-        expected = _render(derive_inventory(_read_json(options.profile)))
+        expected = render(derive_inventory(read_json(options.profile)))
 
         if options.check:
             current = options.output.read_text(encoding="utf-8") if options.output.is_file() else ""
@@ -165,8 +165,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Wrote {options.output}.")
         return 0
 
-    results = [result for path in options.results for result in _read_json(path)]
-    problems, summary = verify(_read_json(options.inventory), results, options.revision)
+    results = [result for path in options.results for result in read_json(path)]
+    problems, summary = verify(read_json(options.inventory), results, options.revision)
 
     for (stage, disposition), count in sorted(summary.items()):
         print(f"{stage} {disposition}: {count}")

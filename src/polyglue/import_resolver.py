@@ -16,12 +16,12 @@ def bind_imports(header: ModuleHeader, symbols: Mapping[tuple[str, ...], Declara
         span = declaration.span
 
         if declaration.members:
-            _check_module(path, header.name, modules, reachable, span)
+            check_module(path, header.name, modules, reachable, span)
 
             for member in declaration.members:
                 identity = (*path, member)
-                _check_symbol(identity, header.name, symbols, modules, reachable, span)
-                _bind(member, ImportBinding(identity, False, span), header.name, symbols, bindings)
+                check_symbol(identity, header.name, symbols, modules, reachable, span)
+                bind(member, ImportBinding(identity, False, span), header.name, symbols, bindings)
 
             continue
 
@@ -32,13 +32,13 @@ def bind_imports(header: ModuleHeader, symbols: Mapping[tuple[str, ...], Declara
             if declaration.alias is None:
                 raise SemanticError("MODULE_ALIAS_REQUIRED", f"Module import requires an alias: {'.'.join(path)}", span)
 
-            _check_module(path, header.name, modules, reachable, span)
-            _bind(declaration.alias, ImportBinding(path, True, span), header.name, symbols, bindings)
+            check_module(path, header.name, modules, reachable, span)
+            bind(declaration.alias, ImportBinding(path, True, span), header.name, symbols, bindings)
             continue
 
-        _check_symbol(path, header.name, symbols, modules, reachable, span)
+        check_symbol(path, header.name, symbols, modules, reachable, span)
         name = declaration.alias or path[-1]
-        _bind(name, ImportBinding(path, False, span), header.name, symbols, bindings)
+        bind(name, ImportBinding(path, False, span), header.name, symbols, bindings)
 
     return bindings
 
@@ -62,11 +62,11 @@ def resolve_symbol(name: tuple[str, ...], header: ModuleHeader, bindings: Mappin
     else:
         identity = name
 
-    _check_symbol(identity, header.name, symbols, modules, reachable, span)
+    check_symbol(identity, header.name, symbols, modules, reachable, span)
     return identity
 
 
-def _check_module(module: tuple[str, ...], current: tuple[str, ...], modules: AbstractSet[tuple[str, ...]], reachable: AbstractSet[tuple[str, ...]], span: SourceSpan) -> None:
+def check_module(module: tuple[str, ...], current: tuple[str, ...], modules: AbstractSet[tuple[str, ...]], reachable: AbstractSet[tuple[str, ...]], span: SourceSpan) -> None:
     if module not in modules:
         raise SemanticError("UNKNOWN_MODULE", f"Unknown module: {'.'.join(module)}", span)
 
@@ -74,9 +74,9 @@ def _check_module(module: tuple[str, ...], current: tuple[str, ...], modules: Ab
         raise SemanticError("UNDECLARED_DEPENDENCY", f"Module is not a declared dependency: {'.'.join(module)}", span)
 
 
-def _check_symbol(identity: tuple[str, ...], current: tuple[str, ...], symbols: Mapping[tuple[str, ...], Declaration], modules: AbstractSet[tuple[str, ...]], reachable: AbstractSet[tuple[str, ...]], span: SourceSpan) -> None:
+def check_symbol(identity: tuple[str, ...], current: tuple[str, ...], symbols: Mapping[tuple[str, ...], Declaration], modules: AbstractSet[tuple[str, ...]], reachable: AbstractSet[tuple[str, ...]], span: SourceSpan) -> None:
     module = identity[:-1]
-    _check_module(module, current, modules, reachable, span)
+    check_module(module, current, modules, reachable, span)
     symbol = symbols.get(identity)
 
     if symbol is None:
@@ -86,7 +86,7 @@ def _check_symbol(identity: tuple[str, ...], current: tuple[str, ...], symbols: 
         raise SemanticError("PRIVATE_SYMBOL", f"Private declaration is inaccessible: {'.'.join(identity)}", span, (symbol.span,))
 
 
-def _bind(name: str, binding: ImportBinding, current: tuple[str, ...], symbols: Mapping[tuple[str, ...], Declaration], bindings: dict[str, ImportBinding]) -> None:
+def bind(name: str, binding: ImportBinding, current: tuple[str, ...], symbols: Mapping[tuple[str, ...], Declaration], bindings: dict[str, ImportBinding]) -> None:
     local = symbols.get((*current, name))
     previous = bindings.get(name)
 

@@ -28,15 +28,15 @@ class Future {
         auto signal = std::make_shared<Signal>();
         auto watched = std::make_unique<std::shared_ptr<Signal>>(signal);
         Future future(signal, take);
-        const auto started = start(&future.operation_);
+        const auto started = start(&future.operation);
 
         if (started != POLYGLUE_OK) {
             throw RuntimeError(started);
         }
 
-        future.owned_ = true;
+        future.stored_owned = true;
         polyglue_notification watch{watched.release(), wake, destroy};
-        const auto registered = polyglue_async_watch(future.operation_, &watch);
+        const auto registered = polyglue_async_watch(future.operation, &watch);
 
         if (registered != POLYGLUE_OK) {
             watched.reset(static_cast<std::shared_ptr<Signal>*>(watch.data));
@@ -51,16 +51,16 @@ class Future {
         return future;
     }
 
-    Future(Future&& other) noexcept : operation_(other.operation_), signal_(std::move(other.signal_)), ready_(std::move(other.ready_)), take_(other.take_), owned_(other.owned_.exchange(false)) {}
+    Future(Future&& other) noexcept : operation(other.operation), stored_signal(std::move(other.stored_signal)), stored_ready(std::move(other.stored_ready)), stored_take(other.stored_take), stored_owned(other.stored_owned.exchange(false)) {}
 
     Future& operator=(Future&& other) noexcept {
         if (this != &other) {
             reset();
-            operation_ = other.operation_;
-            signal_ = std::move(other.signal_);
-            ready_ = std::move(other.ready_);
-            take_ = other.take_;
-            owned_ = other.owned_.exchange(false);
+            operation = other.operation;
+            stored_signal = std::move(other.stored_signal);
+            stored_ready = std::move(other.stored_ready);
+            stored_take = other.stored_take;
+            stored_owned = other.stored_owned.exchange(false);
         }
 
         return *this;
@@ -68,14 +68,14 @@ class Future {
 
     ~Future() { reset(); }
 
-    [[nodiscard]] bool valid() const noexcept { return owned_.load(); }
+    [[nodiscard]] bool valid() const noexcept { return stored_owned.load(); }
 
     polyglue_status cancel() const noexcept {
         if (!valid()) {
             return POLYGLUE_INVALID_STATE;
         }
 
-        const auto status = polyglue_async_cancel(operation_);
+        const auto status = polyglue_async_cancel(operation);
         return status == POLYGLUE_STALE_HANDLE ? POLYGLUE_INVALID_STATE : status;
     }
 
@@ -84,7 +84,7 @@ class Future {
             throw RuntimeError(POLYGLUE_INVALID_STATE);
         }
 
-        ready_.wait();
+        stored_ready.wait();
     }
 
     bool await_ready() const {
@@ -92,10 +92,10 @@ class Future {
             throw RuntimeError(POLYGLUE_INVALID_STATE);
         }
 
-        return signal_->ready();
+        return stored_signal->ready();
     }
 
-    bool await_suspend(std::coroutine_handle<> waiter) { return signal_->suspend(waiter); }
+    bool await_suspend(std::coroutine_handle<> waiter) { return stored_signal->suspend(waiter); }
 
     T await_resume() { return get(); }
 
@@ -103,10 +103,10 @@ class Future {
         wait();
 
         if constexpr (std::is_void_v<T>) {
-            finish(take_(operation_, nullptr));
+            finish(stored_take(operation, nullptr));
         } else {
             Output result;
-            finish(take_(operation_, &result));
+            finish(stored_take(operation, &result));
 
             if (!result) {
                 throw RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
@@ -119,22 +119,22 @@ class Future {
    private:
     class Signal {
        public:
-        std::future<void> future() { return promise_.get_future(); }
+        std::future<void> future() { return stored_promise.get_future(); }
 
         bool ready() {
-            const std::lock_guard lock(mutex_);
-            return ready_;
+            const std::lock_guard lock(stored_mutex);
+            return stored_ready;
         }
 
         // Suspension is refused when completion already happened, so the coroutine continues without a race.
         bool suspend(std::coroutine_handle<> waiter) {
-            const std::lock_guard lock(mutex_);
+            const std::lock_guard lock(stored_mutex);
 
-            if (ready_) {
+            if (stored_ready) {
                 return false;
             }
 
-            waiter_ = waiter;
+            stored_waiter = waiter;
             return true;
         }
 
@@ -142,12 +142,12 @@ class Future {
             std::coroutine_handle<> waiter;
 
             {
-                const std::lock_guard lock(mutex_);
-                ready_ = true;
-                waiter = std::exchange(waiter_, {});
+                const std::lock_guard lock(stored_mutex);
+                stored_ready = true;
+                waiter = std::exchange(stored_waiter, {});
             }
 
-            promise_.set_value();
+            stored_promise.set_value();
 
             if (waiter) {
                 waiter.resume();
@@ -155,13 +155,13 @@ class Future {
         }
 
        private:
-        std::mutex mutex_;
-        bool ready_ = false;
-        std::coroutine_handle<> waiter_;
-        std::promise<void> promise_;
+        std::mutex stored_mutex;
+        bool stored_ready = false;
+        std::coroutine_handle<> stored_waiter;
+        std::promise<void> stored_promise;
     };
 
-    Future(std::shared_ptr<Signal> signal, Take take) : signal_(std::move(signal)), ready_(signal_->future()), take_(take) {}
+    Future(std::shared_ptr<Signal> signal, Take take) : stored_signal(std::move(signal)), stored_ready(stored_signal->future()), stored_take(take) {}
 
     static void POLYGLUE_CALL wake(void* signal) noexcept {
         (*static_cast<std::shared_ptr<Signal>*>(signal))->notify();
@@ -172,11 +172,11 @@ class Future {
     }
 
     void reset() noexcept {
-        if (owned_.exchange(false)) {
-            polyglue_async_operation_release(operation_);
+        if (stored_owned.exchange(false)) {
+            polyglue_async_operation_release(operation);
         }
 
-        ready_ = {};
+        stored_ready = {};
     }
 
     void finish(polyglue_status status) {
@@ -187,11 +187,11 @@ class Future {
         }
     }
 
-    polyglue_token operation_{};
-    std::shared_ptr<Signal> signal_;
-    std::future<void> ready_;
-    Take take_;
-    std::atomic<bool> owned_ = false;
+    polyglue_token operation{};
+    std::shared_ptr<Signal> stored_signal;
+    std::future<void> stored_ready;
+    Take stored_take;
+    std::atomic<bool> stored_owned = false;
 };
 
 }  // namespace polyglue

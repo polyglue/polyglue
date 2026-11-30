@@ -22,11 +22,11 @@ using registry::Failure;
 
 class Greeter final : public registry::Greeter {
    public:
-    explicit Greeter(std::string prefix) : prefix_(std::move(prefix)) {}
-    std::string greet(std::string name) override { return prefix_ + name; }
+    explicit Greeter(std::string prefix) : storedPrefix(std::move(prefix)) {}
+    std::string greet(std::string name) override { return storedPrefix + name; }
 
    private:
-    std::string prefix_;
+    std::string storedPrefix;
 };
 
 class Registry final : public registry::Registry {

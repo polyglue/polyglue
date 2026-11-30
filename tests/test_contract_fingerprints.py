@@ -5,10 +5,10 @@ from polyglue.compiler import Compiler
 from polyglue.native_contract import contract_words
 from polyglue.native_plan import NativePlan
 
-_DECLARATIONS = ("enum State { Open = 1, Closed = 2 }", "record Item { state: State; count: int32 = 3; label: optional<string>; }", "interface Store { save(item: Item): optional<Item>; async load(): list<State>; }")
+DECLARATIONS = ("enum State { Open = 1, Closed = 2 }", "record Item { state: State; count: int32 = 3; label: optional<string>; }", "interface Store { save(item: Item): optional<Item>; async load(): list<State>; }")
 
 
-def plan(root: Path, declarations: tuple[str, ...] = _DECLARATIONS, settings: str = "") -> NativePlan:
+def plan(root: Path, declarations: tuple[str, ...] = DECLARATIONS, settings: str = "") -> NativePlan:
     root.mkdir()
     sources = []
 
@@ -35,7 +35,7 @@ def test_canonical_encoding_is_typed_length_delimited_and_domain_separated():
 
 def test_golden_digests_ignore_declaration_order_files_and_generated_names(tmp_path):
     original = plan(tmp_path / "original")
-    reordered = plan(tmp_path / "reordered", (" ".join(reversed(_DECLARATIONS)),))
+    reordered = plan(tmp_path / "reordered", (" ".join(reversed(DECLARATIONS)),))
     renamed = plan(tmp_path / "renamed", settings="targets: {c: {prefix: app}, cpp: {namespace: app::store}}\n")
     expected = digests(original)
 
@@ -52,9 +52,9 @@ def test_golden_digests_ignore_declaration_order_files_and_generated_names(tmp_p
 
 def test_contract_changes_reach_every_root_that_includes_them(tmp_path):
     expected = digests(plan(tmp_path / "original"))
-    swapped = digests(plan(tmp_path / "swapped", (_DECLARATIONS[0], "record Item { count: int32 = 3; state: State; label: optional<string>; }", _DECLARATIONS[2])))
-    default = digests(plan(tmp_path / "default", (_DECLARATIONS[0], _DECLARATIONS[1].replace("= 3", "= 4"), _DECLARATIONS[2])))
-    member = digests(plan(tmp_path / "member", (_DECLARATIONS[0].replace("Closed = 2", "Closed = 3"), *_DECLARATIONS[1:])))
+    swapped = digests(plan(tmp_path / "swapped", (DECLARATIONS[0], "record Item { count: int32 = 3; state: State; label: optional<string>; }", DECLARATIONS[2])))
+    default = digests(plan(tmp_path / "default", (DECLARATIONS[0], DECLARATIONS[1].replace("= 3", "= 4"), DECLARATIONS[2])))
+    member = digests(plan(tmp_path / "member", (DECLARATIONS[0].replace("Closed = 2", "Closed = 3"), *DECLARATIONS[1:])))
 
     for changed in (swapped, default):
         assert changed["demo.State"] == expected["demo.State"]
