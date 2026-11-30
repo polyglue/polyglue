@@ -3,6 +3,7 @@
 {% from "objc/value-conversions.jinja" import from_objc, to_objc %}
 #import "records-private.h"
 #import <polyglue/objc-provider-private.h>
+#import <polyglue/objc-service-observation-private.h>
 
 #include <memory>
 
@@ -229,3 +230,57 @@ id<{{ name }}> {{ name }}Connect(PolyGlueObjcProvider *owner, NSError **error) {
 
     return [[{{ proxy }} alloc] initWithOwner:retained];
 }
+
+@implementation {{ name }}Service
+
++ (BOOL)set:(id<{{ name }}>)implementation error:(NSError **)error {
+    polyglue_token context{};
+
+    if (!PolyGlueObjcCheck(polyglue_runtime_context(&context), error)) {
+        return NO;
+    }
+
+    PolyGlueObjcProvider *owner = {{ name }}Bind(implementation, context, error);
+    polyglue_token token{};
+
+    if (owner == nil || !PolyGlueObjcCheck([owner readOwner:&token], error)) {
+        return NO;
+    }
+
+    return PolyGlueObjcCheck(polyglue_service_set({{ interface.c_name }}_service_key(), token), error);
+}
+
++ (id<{{ name }}>)getWithError:(NSError **)error {
+    polyglue_token token{};
+
+    if (!PolyGlueObjcCheck(polyglue_service_get({{ interface.c_name }}_service_key(), &token), error)) {
+        return nil;
+    }
+
+    PolyGlueObjcProvider *owner = [[PolyGlueObjcProvider alloc] initTakingOwner:token];
+    return [[{{ proxy }} alloc] initWithOwner:owner];
+}
+
++ (BOOL)clearWithError:(NSError **)error {
+    return PolyGlueObjcCheck(polyglue_service_clear({{ interface.c_name }}_service_key()), error);
+}
+
++ (BOOL)containsWithError:(NSError **)error {
+    uint8_t present = 0;
+    return PolyGlueObjcCheck(polyglue_service_contains({{ interface.c_name }}_service_key(), &present), error) && present != 0;
+}
+
++ (BOOL)notifyWithError:(NSError **)error {
+    return PolyGlueObjcCheck(polyglue_service_notify({{ interface.c_name }}_service_key()), error);
+}
+
++ (PolyGlueObjcServiceObservation *)observeOnQueue:(dispatch_queue_t)queue handler:(void (^)(void))handler error:(NSError **)error {
+    if (queue == nil || handler == nil) {
+        PolyGlueObjcCheck(POLYGLUE_INVALID_ARGUMENT, error);
+        return nil;
+    }
+
+    return [PolyGlueObjcServiceObservation observeService:{{ interface.c_name }}_service_key() queue:queue handler:handler error:error];
+}
+
+@end

@@ -12,6 +12,8 @@ struct ImportedCalculatorCheck {
             precondition(polyglue_context_release(context) == POLYGLUE_OK)
         }
 
+        try verifyServiceSlot()
+
         try autoreleasepool {
             var native = polyglue_token()
             precondition(bind_cpp_calculator(context, &native) == POLYGLUE_OK)
@@ -56,5 +58,20 @@ struct ImportedCalculatorCheck {
         }
 
         print("Swift imported Objective-C calculator interop passed")
+    }
+
+    // Swift sees the Objective-C service class with throwing methods and reaches the C++ calculator through it.
+    private static func verifyServiceSlot() throws {
+        let service = try CalculatorService.get()
+        precondition(set_cpp_calculator_service() == POLYGLUE_OK)
+        let present = try CalculatorService.contains()
+        precondition(present)
+
+        let answer = try service.sum(Operands(leftValue: 2, rightValue: 3))
+        precondition(answer.value == 5)
+
+        try CalculatorService.clear()
+        let cleared = try !CalculatorService.contains()
+        precondition(cleared)
     }
 }

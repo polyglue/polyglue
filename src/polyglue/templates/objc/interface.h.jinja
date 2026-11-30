@@ -2,6 +2,7 @@
 #pragma once
 
 #import <polyglue/objc-provider.h>
+#import <polyglue/objc-service-observation.h>
 
 {% for operation in interface.operations %}
 {% for arg in operation.arguments if profile.is_array(arg.type.optional_payload or arg.type) %}
@@ -35,5 +36,23 @@ NS_SWIFT_NAME({{ interface.cpp_name }})
 
 FOUNDATION_EXPORT PolyGlueObjcProvider * _Nullable {{ profile.prefix }}{{ interface.cpp_name }}Bind(id<{{ profile.prefix }}{{ interface.cpp_name }}> provider, polyglue_token context, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(bind{{ interface.cpp_name }}(_:context:error:));
 FOUNDATION_EXPORT id<{{ profile.prefix }}{{ interface.cpp_name }}> _Nullable {{ profile.prefix }}{{ interface.cpp_name }}Connect(PolyGlueObjcProvider *owner, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(connect{{ interface.cpp_name }}(_:error:));
+
+/// The service slot of {{ interface.cpp_name }}. Any layer can set it, the last implementation set wins and every caller reaches it.
+NS_SWIFT_NAME({{ interface.cpp_name }}Service)
+__attribute__((objc_subclassing_restricted))
+@interface {{ profile.prefix }}{{ interface.cpp_name }}Service : NSObject
++ (instancetype)new NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
+/// Sets the implementation every layer reaches, replacing the previous one.
++ (BOOL)set:(id<{{ profile.prefix }}{{ interface.cpp_name }}>)implementation error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(set(_:));
+/// The service reaches the current implementation at every call, so it can be obtained before any layer sets it.
++ (nullable id<{{ profile.prefix }}{{ interface.cpp_name }}>)getWithError:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(get());
++ (BOOL)clearWithError:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(clear());
++ (BOOL)containsWithError:(NSError * _Nullable * _Nullable)error __attribute__((swift_error(nonnull_error))) NS_SWIFT_NAME(contains());
+/// Tells every observer that the service's data changed. Observers read the new values through its methods.
++ (BOOL)notifyWithError:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(notify());
+/// The handler runs on the queue after every set, clear and notify until the observation is closed or released.
++ (nullable PolyGlueObjcServiceObservation *)observeOnQueue:(dispatch_queue_t)queue handler:(NS_SWIFT_SENDABLE void (^)(void))handler error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(observe(on:handler:));
+@end
 
 NS_ASSUME_NONNULL_END

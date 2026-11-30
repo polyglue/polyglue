@@ -24,7 +24,15 @@ class ObjcProfile:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
 
         symbols = {f"{self.prefix}{record.type.cpp_name}" for record in plan.records}
-        symbols.update(f"{self.prefix}{interface.cpp_name}{suffix}" for interface in plan.interfaces for suffix in ("", "Bind", "Connect"))
+
+        for interface in plan.interfaces:
+            for suffix in ("", "Bind", "Connect", "Service"):
+                symbol = f"{self.prefix}{interface.cpp_name}{suffix}"
+
+                if symbol in symbols:
+                    raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C interface symbol is already used: {symbol}", span)
+
+                symbols.add(symbol)
 
         for array in self.arrays(plan):
             symbol = f"{self.prefix}{self.array_name(array)}"

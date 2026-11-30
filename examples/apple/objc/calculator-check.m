@@ -82,8 +82,47 @@ static void verifyObjcProvider(polyglue_token context) {
     require(weakProvider == nil);
 }
 
+static void awaitSignal(dispatch_semaphore_t changed) {
+    require(dispatch_semaphore_wait(changed, dispatch_time(DISPATCH_TIME_NOW, 5 * (int64_t)NSEC_PER_SEC)) == 0);
+}
+
+// C++ sets a calculator that Objective-C calls, then Objective-C sets one that C++ calls from its own thread.
+static void verifyServiceSlot(void) {
+    NSError *error = nil;
+    id<CalcCalculator> service = [CalcCalculatorService getWithError:&error];
+    require(service != nil && error == nil);
+    require(![CalcCalculatorService containsWithError:&error] && error == nil);
+
+    dispatch_semaphore_t changed = dispatch_semaphore_create(0);
+    dispatch_queue_t queue = dispatch_queue_create("polyglue.calculator.service", DISPATCH_QUEUE_SERIAL);
+    PolyGlueObjcServiceObservation *observation = [CalcCalculatorService observeOnQueue:queue handler:^{ dispatch_semaphore_signal(changed); } error:&error];
+    require(observation != nil && error == nil);
+
+    require(set_cpp_calculator_service() == POLYGLUE_OK);
+    awaitSignal(changed);
+    require([CalcCalculatorService containsWithError:&error]);
+    CalcAnswer *answer = [service sum:[[CalcOperands alloc] initWithLeftValue:2 rightValue:3] error:&error];
+    require(answer.value == 5 && error == nil);
+
+    ObjcCalculator *provider = [[ObjcCalculator alloc] initWithRegistrationThread:pthread_self()];
+    require([CalcCalculatorService set:provider error:&error]);
+    awaitSignal(changed);
+    require(verify_calculator_service() == POLYGLUE_OK);
+
+    require([CalcCalculatorService notifyWithError:&error]);
+    awaitSignal(changed);
+
+    require([CalcCalculatorService clearWithError:&error]);
+    awaitSignal(changed);
+    require([service sum:[[CalcOperands alloc] initWithLeftValue:2 rightValue:3] error:&error] == nil && error.code == POLYGLUE_MISSING_SERVICE);
+    [observation close];
+}
+
 int main(void) {
     @autoreleasepool {
+        @autoreleasepool {
+            verifyServiceSlot();
+        }
         polyglue_token context = {0};
         require(polyglue_context_open(&context) == POLYGLUE_OK);
         @autoreleasepool {
@@ -93,5 +132,6 @@ int main(void) {
         require(polyglue_context_close(context) == POLYGLUE_OK);
         require(polyglue_context_release(context) == POLYGLUE_OK);
         puts("Objective-C calculator interop passed");
+        puts("Objective-C service slots passed");
     }
 }
