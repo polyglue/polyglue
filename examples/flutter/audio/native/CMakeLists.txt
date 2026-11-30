@@ -19,14 +19,10 @@ if(ANDROID)
     target_link_libraries(playback PRIVATE PolyGlue::jni)
 elseif(APPLE)
     enable_language(Swift)
+    file(GLOB polyglue_swift_support CONFIGURE_DEPENDS "${POLYGLUE_SWIFT_BUNDLE}/support/swift/*.swift")
     target_sources(playback PRIVATE
         "${POLYGLUE_SWIFT_BUNDLE}/polyglue-native.swift"
-        "${POLYGLUE_SWIFT_BUNDLE}/support/swift/PolyGlueAsyncCancellation.swift"
-        "${POLYGLUE_SWIFT_BUNDLE}/support/swift/PolyGlueAsyncNotification.swift"
-        "${POLYGLUE_SWIFT_BUNDLE}/support/swift/PolyGlueProvider.swift"
-        "${POLYGLUE_SWIFT_BUNDLE}/support/swift/PolyGlueProviderStorage.swift"
-        "${POLYGLUE_SWIFT_BUNDLE}/support/swift/PolyGlueRuntimeError.swift"
-        "${POLYGLUE_SWIFT_BUNDLE}/support/swift/PolyGlueValue.swift"
+        ${polyglue_swift_support}
         FlutterAudioPlayer.swift
         bind-audio.swift
     )
