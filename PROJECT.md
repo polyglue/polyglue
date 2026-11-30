@@ -3351,7 +3351,7 @@ Lookup uses native type tokens: KClass on the JVM, Swift metatypes, C++ template
 | Objective-C | `[PKMediaPlayerService set:player error:&error]` | `[PKMediaPlayerService getWithError:&error]` | `[PKMediaPlayerService observeOnQueue:queue handler:block error:&error]` |
 | C | `polyglue_service_set(<prefix>_interface_<name>_service_key(), owner)` | `polyglue_service_get(key, &owner)` | `polyglue_service_observe(scope, key, &notification, &observation)` |
 
-Status: the core implements the slots, the process runtime and observation behind `polyglue/service.h`, with generated typed APIs for C, C++, Swift, Objective-C, Kotlin, Dart and JS/TS. Dart reaches the slots through `bindings.services`, and JS/TS through `bindings.services` with each interface's same-name runtime export as the token. The `examples/player` media player implements and uses one service in every language.
+Status: the core implements the slots, the process runtime and observation behind `polyglue/service.h`, with generated typed APIs for C, C++, Swift, Objective-C, Kotlin, Dart and JS/TS. Dart reaches the slots through `bindings.services` and clears the slots an isolate set through `services.close()`, while clearing them when an isolate ends without closing is planned. JS/TS reaches them through `bindings.services` with each interface's same-name runtime export as the token. The `examples/player` media player implements and uses one service in every language.
 
 ### 14.3 Process runtime
 
