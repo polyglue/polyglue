@@ -54,8 +54,9 @@ class ListValue {
         return {bytes.data(), bytes.size()};
     }
 
-    template <typename Storage, typename Element, typename Encode>
-    pg_array_view viewNominal(const std::vector<Element>& values, Encode encode) {
+    // Encodes any sized range, such as a vector, a set or a map, into one owned element array.
+    template <typename Storage, typename Values, typename Encode>
+    pg_array_view viewNominal(const Values& values, Encode encode) {
         if (values.empty()) {
             return {};
         }
@@ -68,9 +69,10 @@ class ListValue {
         }
 
         auto* output = static_cast<Storage*>(storage.get());
+        std::size_t index = 0;
 
-        for (std::size_t index = 0; index < values.size(); ++index) {
-            output[index] = encode(values[index]);
+        for (const auto& value : values) {
+            output[index++] = encode(value);
         }
 
         nominal_buffers_.push_back(std::move(storage));

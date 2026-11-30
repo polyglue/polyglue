@@ -51,6 +51,8 @@ class AbiInventory:
                 types.extend(self._variant(layout) if layout.type.variant else self._record(layout))
             elif layout.record_element is not None:
                 types.extend(self._record_list(layout))
+            elif layout.set_key is not None:
+                types.extend(self._keyed(layout))
             else:
                 types.extend(self._optional(layout))
 
@@ -144,6 +146,28 @@ class AbiInventory:
         view = self._record_type(items.c_name, "list", "borrowed", (), (("items", f"const {element.c_name} *", _POINTER), ("count", "uint64_t", "uint64_t")))
         owner = self._record_type(items.owned_name, "list", "owned", (), (("items", f"{owned} *", _POINTER), ("count", "uint64_t", "uint64_t")))
         return [view, owner]
+
+    # A map crosses as an array of key and value entries, and a set as an array of keys.
+    def _keyed(self, keyed: NativeType) -> list[AbiType]:
+        key = keyed.set_key
+        assert key is not None
+        value = keyed.map_value
+        types = []
+        item = key.c_name
+        owned_item = key.owned_name or key.c_name
+
+        if value is not None:
+            item = f"{keyed.c_name}_entry"
+            owned_item = f"{keyed.c_name}_owned_entry"
+            types.append(self._record_type(item, "entry", "borrowed", (), (("key", key.c_name, key.c_name), ("value", value.c_name, value.c_name))))
+            owned_key = key.owned_name or key.c_name
+            owned_value = value.owned_name or value.c_name
+            types.append(self._record_type(owned_item, "entry", "owned", (), (("key", owned_key, owned_key), ("value", owned_value, owned_value))))
+
+        kind = "map" if value is not None else "set"
+        types.append(self._record_type(keyed.c_name, kind, "borrowed", (), (("items", f"const {item} *", _POINTER), ("count", "uint64_t", "uint64_t"))))
+        types.append(self._record_type(keyed.owned_name, kind, "owned", (), (("items", f"{owned_item} *", _POINTER), ("count", "uint64_t", "uint64_t"))))
+        return types
 
     def _optional(self, optional: NativeType) -> list[AbiType]:
         payload = optional.optional_payload

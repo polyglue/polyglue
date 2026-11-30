@@ -1,0 +1,23 @@
+enum Category {
+    Tool = 1,
+    Food = 2,
+}
+
+record Item {
+    name: string;
+    tags: set<string>;
+}
+
+record Stock {
+    counts: map<string, int32>;
+    items: map<uint64, Item>;
+    categories: set<Category>;
+    switches: set<bool>;
+}
+
+interface Inventory {
+    echo(stock: Stock): Stock;
+    codes(values: set<int64>): set<int64>;
+    group(names: list<string>): map<Category, list<string>>;
+    lookup(names: set<string>): map<string, optional<int32>>;
+}

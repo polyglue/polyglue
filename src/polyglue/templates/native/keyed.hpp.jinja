@@ -1,0 +1,35 @@
+{% set key = keyed.set_key %}
+{% set value = keyed.map_value %}
+{% set item = keyed.c_name ~ "_entry" if value else key.c_name %}
+inline {{ keyed.c_name }} to_native_{{ keyed.c_name }}(const {{ qualified(keyed) }}& value, ::polyglue::ListValue& listValues{% if keyed.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
+    // clang-format off
+{% if value %}
+    const auto view = listValues.viewNominal<{{ item }}>(value, [&](const auto& entry) { return {{ item }}{ {{ to_c(key, "entry.first") }}, {{ to_c(value, "entry.second") }} }; });
+{% else %}
+    const auto view = listValues.viewNominal<{{ item }}>(value, [&](const {{ qualified(key) }}& item) { return {{ to_c(key, "item") }}; });
+{% endif %}
+    // clang-format on
+    return {static_cast<const {{ item }}*>(view.data), view.count};
+}
+
+{% for owned in (false, true) %}
+// A duplicate key cannot pass the C boundary check, so a failed insertion means the descriptor changed after it.
+inline {{ qualified(keyed) }} {{ "from_owned" if owned else "from_native" }}(const {{ keyed.owned_name if owned else keyed.c_name }}& value) {
+    {{ qualified(keyed) }} result;
+
+    for (uint64_t index = 0; index < value.count; ++index) {
+{% if value %}
+        const auto inserted = result.emplace({{ from_c(key, "value.items[index].key", owned=owned) }}, {{ from_c(value, "value.items[index].value", owned=owned) }}).second;
+{% else %}
+        const auto inserted = result.insert({{ from_c(key, "value.items[index]", owned=owned) }}).second;
+{% endif %}
+
+        if (!inserted) {
+            throw ::polyglue::RuntimeError(PG_INVALID_DESCRIPTOR);
+        }
+    }
+
+    return result;
+}
+
+{% endfor %}

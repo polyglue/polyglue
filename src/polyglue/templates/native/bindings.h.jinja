@@ -33,6 +33,9 @@
 {% endif %}
 {% if plan.has_async or plan.has_owned_values %}
 #include <stdlib.h>
+{% if plan.keyed %}
+#include <string.h>
+{% endif %}
 {% endif %}
 #include <stddef.h>
 #include <stdint.h>
@@ -109,6 +112,10 @@ static inline {{ list.c_name }} polyglue_private_list_{{ list.c_name }}(pg_list_
 {% if layout.record_element is defined and layout.record_element %}
 {% set list = layout %}
 {% include "native/record-list.h.jinja" %}
+
+{% elif layout.set_key is defined and layout.set_key %}
+{% set keyed = layout %}
+{% include "native/keyed.h.jinja" %}
 
 {% elif layout.optional_payload is defined %}
 {% set optional = layout %}

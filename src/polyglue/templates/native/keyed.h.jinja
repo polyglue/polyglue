@@ -1,0 +1,209 @@
+{% set key = keyed.set_key %}
+{% set value = keyed.map_value %}
+{% set item = keyed.c_name ~ "_entry" if value else key.c_name %}
+{% set owned_item = keyed.c_name ~ "_owned_entry" if value else (key.owned_name or key.c_name) %}
+{% set key_of = ".key" if value else "" %}
+{% set key_access = "->key" if value else "" %}
+{% if value %}
+typedef struct {{ item }} {
+    {{ key.c_name }} key;
+    {{ value.c_name }} value;
+} {{ item }};
+
+typedef struct {{ owned_item }} {
+    {{ key.owned_name or key.c_name }} key;
+    {{ value.owned_name or value.c_name }} value;
+} {{ owned_item }};
+
+{% endif %}
+typedef struct {{ keyed.c_name }} {
+    const {{ item }} *items;
+    uint64_t count;
+} {{ keyed.c_name }};
+
+typedef struct {{ keyed.owned_name }} {
+    {{ owned_item }} *items;
+    uint64_t count;
+} {{ keyed.owned_name }};
+
+static inline int polyglue_private_empty_{{ keyed.owned_name }}(const {{ keyed.owned_name }} *value) {
+    return value->items == NULL && value->count == 0;
+}
+
+static inline void {{ keyed.owned_name }}_clear({{ keyed.owned_name }} *value) {
+{% if key.owned_name or (value and value.owned_name) %}
+    for (uint64_t index = 0; index < value->count; ++index) {
+{% if key.owned_name %}
+        {{ release(key) }}(&value->items[index]{{ key_of }});
+{% endif %}
+{% if value and value.owned_name %}
+        {{ release(value) }}(&value->items[index].value);
+{% endif %}
+    }
+
+{% endif %}
+    free(value->items);
+    const {{ keyed.owned_name }} empty = {{ plan.guard }}_ZERO;
+    *value = empty;
+}
+
+/* Keys compare by value, and text keys by their UTF-8 bytes, so equal keys are found after sorting. */
+static inline int polyglue_private_compare_{{ keyed.c_name }}(const void *left, const void *right) {
+{% if value %}
+    const {{ key.c_name }} first = (*(const {{ item }} *const *)left)->key;
+    const {{ key.c_name }} second = (*(const {{ item }} *const *)right)->key;
+{% else %}
+    const {{ key.c_name }} first = **(const {{ item }} *const *)left;
+    const {{ key.c_name }} second = **(const {{ item }} *const *)right;
+{% endif %}
+{% if key.value_kind %}
+    const uint64_t shared = first.size < second.size ? first.size : second.size;
+    const int order = shared ? memcmp(first.data, second.data, (size_t)shared) : 0;
+
+    if (order != 0) {
+        return order;
+    }
+
+    return (first.size > second.size) - (first.size < second.size);
+{% else %}
+    return (first > second) - (first < second);
+{% endif %}
+}
+
+/* Duplicate keys fail at the boundary, with no last-wins policy. */
+static inline pg_status polyglue_private_distinct_{{ keyed.c_name }}(const {{ item }} *items, uint64_t count) {
+    if (count < 2) {
+        return PG_OK;
+    }
+
+    if (count > SIZE_MAX / sizeof(const {{ item }} *)) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    const {{ item }} **order = (const {{ item }} **)malloc((size_t)count * sizeof(*order));
+
+    if (!order) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    for (uint64_t index = 0; index < count; ++index) {
+        order[index] = &items[index];
+    }
+
+    qsort((void *)order, (size_t)count, sizeof(*order), polyglue_private_compare_{{ keyed.c_name }});
+    pg_status status = PG_OK;
+
+    for (uint64_t index = 1; index < count; ++index) {
+        if (polyglue_private_compare_{{ keyed.c_name }}(&order[index - 1], &order[index]) == 0) {
+            status = PG_INVALID_ARGUMENT;
+            break;
+        }
+    }
+
+    free((void *)order);
+    return status;
+}
+
+static inline pg_status polyglue_private_check_{{ keyed.c_name }}({{ keyed.c_name }} value, uint64_t *total) {
+    const uint64_t alignment = {{ plan.guard }}_ALIGNOF({{ item }});
+
+    if ((value.count != 0 && !value.items) || value.count > (UINT64_MAX - alignment) / sizeof({{ item }})) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    const uint64_t bytes = value.count * sizeof({{ item }}) + alignment;
+
+    if (*total > UINT64_MAX - bytes) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    *total += bytes;
+
+    for (uint64_t index = 0; index < value.count; ++index) {
+{% if key.owned_name or key.boolean or key.c_name in checked_types %}
+        const pg_status key_status = {{ check(key, "value.items[index]" ~ key_of, "total") }};
+
+        if (key_status != PG_OK) {
+            return key_status;
+        }
+{% endif %}
+{% if value and (value.owned_name or value.boolean or value.c_name in checked_types) %}
+        const pg_status value_status = {{ check(value, "value.items[index].value", "total") }};
+
+        if (value_status != PG_OK) {
+            return value_status;
+        }
+{% endif %}
+    }
+
+    return polyglue_private_distinct_{{ keyed.c_name }}(value.items, value.count);
+}
+
+static inline {{ keyed.c_name }} polyglue_private_capture_{{ keyed.c_name }}({{ keyed.c_name }} value, uint8_t **cursor) {
+    const uintptr_t alignment = {{ plan.guard }}_ALIGNOF({{ item }});
+    {{ item }} *items = ({{ item }} *)(((uintptr_t)*cursor + alignment - 1) / alignment * alignment);
+    *cursor = (uint8_t *)(items + value.count);
+
+    for (uint64_t index = 0; index < value.count; ++index) {
+        items[index] = value.items[index];
+{% if key.owned_name %}
+        items[index]{{ key_of }} = {{ capture(key, "value.items[index]" ~ key_of, "cursor") }};
+{% endif %}
+{% if value and value.owned_name %}
+        items[index].value = {{ capture(value, "value.items[index].value", "cursor") }};
+{% endif %}
+    }
+
+    value.items = value.count ? items : NULL;
+    return value;
+}
+
+static inline pg_status polyglue_private_copy_{{ keyed.owned_name }}(pg_token scope, {{ keyed.c_name }} value, {{ keyed.owned_name }} *result) {
+    (void)scope;
+
+    if (value.count == 0) {
+        return PG_OK;
+    }
+
+    {{ owned_item }} *items = ({{ owned_item }} *)calloc((size_t)value.count, sizeof(*items));
+
+    if (!items) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    result->items = items;
+
+    for (uint64_t index = 0; index < value.count; ++index) {
+        pg_status status = PG_OK;
+{% if key.owned_name %}
+        status = {{ copy(key, "scope", "value.items[index]" ~ key_of, "items[index]" ~ key_of) }};
+{% else %}
+        items[index]{{ key_of }} = value.items[index]{{ key_of }};
+{% endif %}
+{% if value %}
+{% if value.owned_name %}
+
+        if (status == PG_OK) {
+            status = {{ copy(value, "scope", "value.items[index].value", "items[index].value") }};
+        }
+{% else %}
+        items[index].value = value.items[index].value;
+{% endif %}
+{% endif %}
+
+        if (status != PG_OK) {
+{% if key.owned_name %}
+            {{ release(key) }}(&items[index]{{ key_of }});
+{% endif %}
+{% if value and value.owned_name %}
+            {{ release(value) }}(&items[index].value);
+{% endif %}
+            {{ keyed.owned_name }}_clear(result);
+            return status;
+        }
+
+        result->count = index + 1;
+    }
+
+    return PG_OK;
+}

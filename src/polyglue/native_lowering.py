@@ -47,6 +47,7 @@ _REFERENCE_TARGETS = {"c", "cpp"}
 _NAMES = frozenset({("c", "name"), ("cpp", "name")})
 _VOID = NativeType(("void",), "void", "void")
 _CANCELLATION = NativeType(("CancellationToken",), "pg_token", "::polyglue::CancellationToken", cancellation=True)
+_KEY_INTEGERS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t"}
 _CONSTANT_SCALARS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "float", "double"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
@@ -268,6 +269,9 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             if _reaches(field.type, "temporal") and target not in _REFERENCE_TARGETS:
                 raise _unsupported("Dates, timestamps and durations currently require the C or C++ target", entries[identity][0].span)
 
+            if _reaches(field.type, "set_key") and target not in _REFERENCE_TARGETS:
+                raise _unsupported("Sets and maps currently require the C or C++ target", entries[identity][0].span)
+
             if _reaches(field.type, "record_element") and target not in _REFERENCE_TARGETS:
                 raise _unsupported("Lists of records currently require the C or C++ target", entries[identity][0].span)
 
@@ -469,7 +473,7 @@ def _record_dependencies(native_type: NativeType) -> Iterator[NativeType]:
     if native_type.record:
         yield native_type
 
-    for inner in (native_type.optional_payload, native_type.record_element):
+    for inner in (native_type.optional_payload, native_type.record_element, native_type.map_value):
         if inner is not None:
             yield from _record_dependencies(inner)
 
@@ -486,6 +490,10 @@ def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], N
         resolved = _resolve_record_type(native_type.record_element, types)
         return replace(native_type, record_element=resolved, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers)
 
+    if native_type.map_value is not None:
+        resolved = _resolve_record_type(native_type.map_value, types)
+        return replace(native_type, map_value=resolved, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers)
+
     return types[native_type.identity] if native_type.record else native_type
 
 
@@ -501,6 +509,13 @@ def _collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict
 
         if payload.list_element is not None:
             lists.setdefault(payload.c_name, payload)
+
+        # A map value is emitted before the map that holds it.
+        if payload.map_value is not None:
+            _collect_layouts(layouts, arrays, lists, (payload.map_value,))
+
+        if payload.set_key is not None:
+            layouts.setdefault(payload.c_name, payload)
 
         # An element wrapper, such as an optional or an inner list, is emitted before the list that holds it.
         if payload.record_element is not None:
@@ -588,6 +603,9 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
 
         if target not in _REFERENCE_TARGETS and any(_reaches(item, "temporal") for item in (result, *(argument.type for argument in arguments))):
             raise _unsupported("Dates, timestamps and durations currently require the C or C++ target", method.metadata.span)
+
+        if target not in _REFERENCE_TARGETS and any(_reaches(item, "set_key") for item in (result, *(argument.type for argument in arguments))):
+            raise _unsupported("Sets and maps currently require the C or C++ target", method.metadata.span)
 
         if target not in _REFERENCE_TARGETS and any(_reaches(item, "record_element") for item in (result, *(argument.type for argument in arguments))):
             raise _unsupported("Lists of records currently require the C or C++ target", method.metadata.span)
@@ -800,6 +818,9 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
             c_name = f"{prefix}_optional_{_payload_name(payload, prefix)}"
             return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload, captures_list=payload.captures_list, captures_providers=payload.captures_providers, captures_buffers=payload.captures_buffers)
 
+        if node.name in {("set",), ("map",)}:
+            return _lower_keyed(node, scope, types, prefix)
+
         sequence = node.name[0]
 
         if sequence in {"array", "list"} and node.arguments[0].name in _SCALAR_SEQUENCES:
@@ -879,6 +900,28 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
 
 
 # Elements that need their own storage, such as optionals and inner lists, cross as an array of element values.
+# A set holds distinct keys and a map holds entries with distinct keys. Both cross as an element array that the boundary checks for duplicates.
+def _lower_keyed(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType:
+    key = _lower_type(node.arguments[0], scope, types, prefix)
+
+    # Source analysis admits only portable key types, and uuid keys fail earlier because uuid is not lowered yet.
+    assert key.boolean or key.c_name in _KEY_INTEGERS or key.value_kind == "PG_VALUE_UTF8" or key.nominal == "enum"
+
+    key_name = _payload_name(key, prefix)
+
+    if node.name == ("set",):
+        c_name = f"{prefix}_set_{key_name}"
+        return NativeType(("set", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", set_key=key, captures_list=True)
+
+    value = _lower_type(node.arguments[1], scope, types, prefix)
+
+    if value.callback or value.cancellation or value.stream:
+        raise _unsupported("Map values with callbacks, cancellation tokens or streams are not implemented", node.span)
+
+    c_name = f"{prefix}_map_{len(key_name)}_{key_name}_{_payload_name(value, prefix)}"
+    return NativeType(("map", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", set_key=key, map_value=value, captures_list=True, captures_providers=value.captures_providers, captures_buffers=value.captures_buffers)
+
+
 def _owner_element(argument: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType | None:
     if argument.builtin and argument.name in {("optional",), ("list",), ("array",)}:
         return _lower_type(argument, scope, types, prefix)

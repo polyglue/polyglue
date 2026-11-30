@@ -187,8 +187,8 @@ C and C++ validate every list element. Flag lists keep combinations of declared 
 | UTC instant | `setSeenAt(value: timestamp): void;` | ✅ `api->setSeenAt(instant)` with a `polyglue::Timestamp`, a microsecond `sys_time` | 🧭 `api.setSeenAt(instant)` with an `Instant` | 🧭 `try api.setSeenAt(value: instant)` with the exact timestamp wrapper |
 | Elapsed time | `setTimeout(value: duration): void;` | ✅ `api->setTimeout(std::chrono::seconds{2})` | 🧭 `api.setTimeout(Duration.ofSeconds(2))` | 🧭 `try api.setTimeout(value: .seconds(2))` |
 | UUID | `select(value: uuid): void;` | 🧭 `api->select(id)` with a UUID value | 🧭 `api.select(id)` with a `UUID` | 🧭 `try api.select(value: id)` with a `UUID` |
-| Set | `setTags(values: set<string>): void;` | 🧭 `api->setTags(tags)` | 🧭 `api.setTags(setOf("active"))` | 🧭 `try api.setTags(values: tags)` with canonical string keys |
-| Map | `setCounts(values: map<int32, int64>): void;` | 🧭 `api->setCounts(counts)` | 🧭 `api.setCounts(mapOf(1 to 2L))` | 🧭 `try api.setCounts(values: [1: 2])` |
+| Set | `setTags(values: set<string>): void;` | ✅ `api->setTags(std::set<std::string>{"active"})` | 🧭 `api.setTags(setOf("active"))` | 🧭 `try api.setTags(values: tags)` with canonical string keys |
+| Map | `setCounts(values: map<int32, int64>): void;` | ✅ `api->setCounts(std::map<int32_t, int64_t>{{1, 2}})` | 🧭 `api.setCounts(mapOf(1 to 2L))` | 🧭 `try api.setCounts(values: [1: 2])` |
 | Variant | `variant State { Pending; Ready: int32; }` with `setState(value: State): void;` | ✅ `api->setState(State{State::Ready{7}})` | 🧭 `api.setState(State.Ready(7))` | 🧭 `try api.setState(value: .ready(7))` |
 
 A `Ready` variant case has a payload, and `Pending` represents a state by itself. A collection copy, scoped borrow and retained buffer have distinct lifetime contracts. [Type and value semantics](../PROJECT.md#52-value-and-error-rules)

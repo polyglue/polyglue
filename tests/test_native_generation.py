@@ -1551,3 +1551,29 @@ def test_nested_collections_and_optional_elements_order_their_element_layouts(tm
 
     with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
         Compiler.from_file(project(tmp_path / "kotlin", "interface League { grid(): list<list<int32>>; }")).validate("kotlin")
+
+
+def test_sets_and_maps_lower_distinct_key_arrays(tmp_path):
+    source = "enum Mode { On = 1 } record Item { tags: set<string>; } record Stock { counts: map<string, int32>; items: map<uint64, Item>; modes: set<Mode>; } interface Inventory { group(names: set<bool>): map<Mode, list<string>>; }"
+    plan = Compiler.from_file(project(tmp_path / "input", source)).validate("cpp")
+    stock = next(record for record in plan.records if record.type.c_name == "pg_demo_value_stock")
+    inventory = {item.name: item for item in AbiInventory(plan).types}
+
+    assert [field.type.c_name for field in stock.fields] == ["pg_demo_map_6_string_int32", "pg_demo_map_6_uint64_value_item", "pg_demo_set_enum_mode"]
+    assert stock.fields[1].type.map_value.owned_name == "polyglue_owned_pg_demo_value_item" and not stock.fields[2].type.record
+    assert [field.name for field in inventory["pg_demo_map_6_string_int32_owned_entry"].layouts[0].fields] == ["key", "value"] and inventory["pg_demo_set_bool"].kind == "set"
+    assert {layout.c_name for layout in plan.keyed} == {"pg_demo_set_string", "pg_demo_map_6_string_int32", "pg_demo_map_6_uint64_value_item", "pg_demo_set_enum_mode", "pg_demo_set_bool", "pg_demo_map_9_enum_mode_list_string"}
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "message"),
+    [
+        ("interface Inventory { run(values: set<uuid>): void; }", "cpp", "Native type is not implemented: uuid"),
+        ("callback Done(): void; interface Inventory { run(values: map<int32, Done>): void; }", "cpp", "Map values with callbacks, cancellation tokens or streams are not implemented"),
+        ("interface Inventory { run(values: set<int32>): void; }", "swift", "Sets and maps currently require the C or C\\+\\+ target"),
+        ("record Stock { counts: map<string, int32>; }", "kotlin", "Sets and maps currently require the C or C\\+\\+ target"),
+    ],
+)
+def test_sets_and_maps_reject_unsupported_keys_values_and_targets(tmp_path, source, target, message):
+    with pytest.raises(SemanticError, match=message):
+        Compiler.from_file(project(tmp_path, source)).validate(target)

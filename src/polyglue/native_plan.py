@@ -37,6 +37,10 @@ class NativePlan:
         return tuple(value for value in self.value_layouts if isinstance(value, NativeType) and value.optional_payload is not None)
 
     @property
+    def keyed(self) -> tuple[NativeType, ...]:
+        return tuple(value for value in self.value_layouts if isinstance(value, NativeType) and value.set_key is not None)
+
+    @property
     def record_lists(self) -> tuple[NativeType, ...]:
         return tuple(value for value in self.value_layouts if isinstance(value, NativeType) and value.record_element is not None)
 

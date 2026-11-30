@@ -73,6 +73,14 @@ jobs:
           cmake --build build/stream-consumer --parallel
           ctest --test-dir build/stream-consumer --output-on-failure
 
+      - name: Sets and maps
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-keyed/module.yaml --target cpp --output build/generated-keyed
+          cmake -S examples/native-keyed -B build/keyed-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-keyed" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/keyed-consumer --parallel
+          ctest --test-dir build/keyed-consumer --output-on-failure
+
       - name: Nested collections
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

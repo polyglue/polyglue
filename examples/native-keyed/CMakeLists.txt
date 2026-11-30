@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueNativeKeyed LANGUAGES C CXX)
+
+enable_testing()
+option(POLYGLUE_CPP_SAMPLE "Build the C++ sets and maps consumer" OFF)
+set(POLYGLUE_GENERATED_DIR "" CACHE PATH "Directory containing generated native bindings")
+add_subdirectory("${POLYGLUE_GENERATED_DIR}/support" support)
+
+add_executable(inventory-c inventory-c.c)
+set_target_properties(inventory-c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_include_directories(inventory-c PRIVATE "${POLYGLUE_GENERATED_DIR}")
+target_compile_options(inventory-c PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(inventory-c PRIVATE PolyGlue::runtime)
+add_test(NAME inventory-c COMMAND inventory-c)
+
+if(POLYGLUE_CPP_SAMPLE)
+    add_executable(inventory-cpp inventory-cpp.cpp)
+    set_target_properties(inventory-cpp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    target_include_directories(inventory-cpp PRIVATE "${POLYGLUE_GENERATED_DIR}")
+    target_compile_options(inventory-cpp PRIVATE -Wall -Wextra -Werror)
+    target_link_libraries(inventory-cpp PRIVATE PolyGlue::cpp)
+    add_test(NAME inventory-cpp COMMAND inventory-cpp)
+endif()

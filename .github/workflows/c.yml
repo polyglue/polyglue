@@ -110,6 +110,13 @@ jobs:
           cmake --build build/data-value-consumer --parallel
           ctest --test-dir build/data-value-consumer --output-on-failure
 
+      - name: Sets and maps
+        run: |
+          uv run --locked polyglue generate --config examples/native-keyed/module.yaml --target c --output build/generated-keyed
+          cmake -S examples/native-keyed -B build/keyed-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-keyed" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/keyed-consumer --parallel
+          ctest --test-dir build/keyed-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async
