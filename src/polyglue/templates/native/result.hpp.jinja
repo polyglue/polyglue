@@ -1,7 +1,7 @@
 {% set success, failure = result.result_arguments %}
 {% set type = qualified(result) %}
 {% set has_success = success.c_name != "void" %}
-inline {{ result.c_name }} to_native_{{ result.c_name }}(const {{ type }}& value{% if result.captures_list %}, ::polyglue::ListValue& listValues{% endif %}) {
+inline {{ result.c_name }} to_native_{{ result.c_name }}(const {{ type }}& value{% if result.captures_list %}, ::polyglue::ListValue& listValues{% endif %}{% if result.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
     if (value.isSuccess()) {
         return {{ result.c_name }}_success({% if has_success %}{{ to_c(success, "value.value()") }}{% endif %});
     }

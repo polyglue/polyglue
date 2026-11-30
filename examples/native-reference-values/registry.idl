@@ -1,0 +1,22 @@
+interface Greeter {
+    greet(name: string): string;
+}
+
+enum Failure {
+    Missing = 1,
+}
+
+record Slot {
+    greeter: optional<Greeter>;
+    team: list<Greeter>;
+}
+
+interface Registry {
+    find(name: string): optional<Greeter>;
+    load(name: string): Result<Greeter, Failure>;
+    keep(greeter: optional<Greeter>): bool;
+    echo(slot: Slot): Slot;
+    all(): list<Greeter>;
+    count(greeters: list<Greeter>): int32;
+    wrap(slot: optional<Slot>): optional<Slot>;
+}

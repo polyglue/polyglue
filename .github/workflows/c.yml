@@ -96,6 +96,13 @@ jobs:
           cmake --build build/cancellation-consumer --parallel
           ctest --test-dir build/cancellation-consumer --output-on-failure
 
+      - name: Reference values
+        run: |
+          uv run --locked polyglue generate --config examples/native-reference-values/module.yaml --target c --output build/generated-reference-values
+          cmake -S examples/native-reference-values -B build/reference-value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-reference-values" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/reference-value-consumer --parallel
+          ctest --test-dir build/reference-value-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async

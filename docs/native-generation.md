@@ -52,7 +52,7 @@ An interface without async operations can appear as a parameter, a result or a r
 
 C++ uses `std::shared_ptr<Interface>`. When a ticket refers back to a C++ provider bound by the same bindings, the caller receives the original object, so a provider passed A→B→A comes back as itself. Other tickets become proxies, and a proxy passed onward forwards its own ticket instead of wrapping itself again. C++ providers and proxies hold a context reference created with `pg_context_reference`, so providers returned from calls are bound in the same context. Context close waits for those references like any other owner. See `examples/native-interfaces` for a sanitizer-checked consumer.
 
-Optional, list and `Result` interface references, interface references in interfaces with async operations and references on other targets are not generated yet.
+`optional<I>`, `list<I>` and `Result<I, E>` also carry references, alone or inside records. C names the wrapper after the interface, such as `pg_<module>_optional_interface_greeter` and `pg_<module>_list_interface_greeter`. An input view borrows each ticket for the call, and an owned wrapper holds one retained ticket per present reference, which its `_clear` function releases. C++ uses `std::optional<std::shared_ptr<I>>`, `std::vector<std::shared_ptr<I>>` and `polyglue::Result<std::shared_ptr<I>, E>` with the same identity rules. See `examples/native-reference-values`. Interface references in async operations and interfaces with async operations, callbacks in optionals, lists and `Result`, and references on other targets are not generated yet.
 
 ## Callbacks
 

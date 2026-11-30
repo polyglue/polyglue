@@ -216,12 +216,11 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
         ("@other record Value { id: int32; }", "ANNOTATION_UNKNOWN"),
         ("record Value { items: list<date>; }", "NATIVE_UNSUPPORTED"),
-        ("interface Service { load(): optional<Service>; }", "NATIVE_UNSUPPORTED"),
-        ("record Badge { owner: Service; } record Holder { badge: optional<Badge>; } interface Service { id(): int32; }", "NATIVE_UNSUPPORTED"),
-        ("enum Failure { Missing = 1 } interface Service { load(): Result<Service, Failure>; }", "NATIVE_UNSUPPORTED"),
+        ("callback Done(): void; interface Service { load(done: optional<Done>): void; }", "NATIVE_UNSUPPORTED"),
+        ("callback Done(): void; enum Failure { Missing = 1 } interface Service { load(): Result<Done, Failure>; }", "NATIVE_UNSUPPORTED"),
         ("interface Session { async load(): int32; share(other: Service): int32; } interface Service { id(): int32; }", "NATIVE_UNSUPPORTED"),
         ("interface Session { async load(): int32; } interface Service { open(): Session; }", "NATIVE_UNSUPPORTED"),
-        ("interface Service { load(): list<Service>; }", "NATIVE_UNSUPPORTED"),
+        ("callback Done(): void; interface Service { load(items: list<Done>): void; }", "NATIVE_UNSUPPORTED"),
         ("async callback Done(): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; record Holder { done: Done; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; interface Service { make(): Done; }", "NATIVE_UNSUPPORTED"),
@@ -1196,7 +1195,7 @@ def test_buffers_lower_to_views_and_shared_references(tmp_path):
     [
         ("interface Processor { keep(data: optional<DataRef>): void; }", "cpp", "Optional DataRef values are not implemented"),
         ("record Frame { pixels: DataRef; } record Holder { frame: optional<Frame>; }", "cpp", "Optional DataRef values are not implemented"),
-        ("enum Failure { Missing = 1 } interface Processor { load(): Result<DataRef, Failure>; }", "cpp", "Result values with interface references or DataRef are not implemented"),
+        ("enum Failure { Missing = 1 } interface Processor { load(): Result<DataRef, Failure>; }", "cpp", "Result values with callbacks or DataRef are not implemented"),
         ("interface Processor { async keep(data: DataRef): void; }", "cpp", "Buffers currently cross synchronous C and C\\+\\+ operations"),
         ("interface Processor { keep(data: DataRef): void; }", "kotlin", "Buffers currently cross synchronous C and C\\+\\+ operations"),
         ("record Frame { pixels: DataRef; }", "swift", "Buffers currently cross synchronous C and C\\+\\+ operations"),
@@ -1513,3 +1512,15 @@ def test_cancellation_tokens_reject_positions_other_than_one_direct_parameter(tm
         Compiler.from_file(project(tmp_path, source)).validate(target)
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
+
+
+def test_interface_references_cross_optionals_results_and_lists(tmp_path):
+    source = "interface Greeter { greet(): int32; } enum Failure { Missing = 1 } record Slot { greeter: optional<Greeter>; team: list<Greeter>; } interface Registry { find(): optional<Greeter>; load(): Result<Greeter, Failure>; all(slot: Slot): list<Greeter>; }"
+    plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
+    registry = next(interface for interface in plan.interfaces if interface.cpp_name == "Registry")
+    find, load, all_greeters = registry.operations
+
+    assert (find.result.c_name, find.result.captures_providers) == ("pg_demo_optional_interface_greeter", True)
+    assert (load.result.c_name, load.result.captures_providers) == ("pg_demo_result_17_interface_greeter_enum_failure", True)
+    assert (all_greeters.result.c_name, all_greeters.result.record_element.interface, all_greeters.result.captures_providers) == ("pg_demo_list_interface_greeter", "pg_demo_interface_greeter", True)
+    assert plan.records[0].type.captures_providers
