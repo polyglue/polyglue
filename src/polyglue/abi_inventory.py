@@ -46,7 +46,12 @@ class AbiInventory:
             types.append(self._record_type(item.c_name, "list", "borrowed", (), (("elements", "const pg_bytes_view *", _POINTER), ("count", "uint64_t", "uint64_t"))))
 
         for layout in plan.value_layouts:
-            types.extend(self._optional(layout) if isinstance(layout, NativeType) else self._record(layout))
+            if isinstance(layout, NativeRecord):
+                types.extend(self._record(layout))
+            elif layout.record_element is not None:
+                types.extend(self._record_list(layout))
+            else:
+                types.extend(self._optional(layout))
 
         for result in plan.results:
             types.extend(self._result(result))
@@ -97,6 +102,14 @@ class AbiInventory:
             types.append(self._record_type(record.type.owned_name, "record", "owned", (), owned))
 
         return types
+
+    def _record_list(self, items: NativeType) -> list[AbiType]:
+        element = items.record_element
+        assert element is not None
+        owned = element.owned_name or element.c_name
+        view = self._record_type(items.c_name, "list", "borrowed", (), (("items", f"const {element.c_name} *", _POINTER), ("count", "uint64_t", "uint64_t")))
+        owner = self._record_type(items.owned_name, "list", "owned", (), (("items", f"{owned} *", _POINTER), ("count", "uint64_t", "uint64_t")))
+        return [view, owner]
 
     def _optional(self, optional: NativeType) -> list[AbiType]:
         payload = optional.optional_payload

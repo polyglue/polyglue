@@ -68,6 +68,14 @@ jobs:
           cmake --build build/stream-consumer --parallel
           ctest --test-dir build/stream-consumer --output-on-failure
 
+      - name: Record lists
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-record-lists/module.yaml --target cpp --output build/generated-record-lists
+          cmake -S examples/native-record-lists -B build/record-list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-record-lists" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/record-list-consumer --parallel
+          ctest --test-dir build/record-list-consumer --output-on-failure
+
       - name: Buffers
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

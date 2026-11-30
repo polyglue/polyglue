@@ -29,7 +29,11 @@ class NativePlan:
 
     @property
     def optionals(self) -> tuple[NativeType, ...]:
-        return tuple(value for value in self.value_layouts if isinstance(value, NativeType))
+        return tuple(value for value in self.value_layouts if isinstance(value, NativeType) and value.optional_payload is not None)
+
+    @property
+    def record_lists(self) -> tuple[NativeType, ...]:
+        return tuple(value for value in self.value_layouts if isinstance(value, NativeType) and value.record_element is not None)
 
     @property
     def enum_member_names(self) -> dict[tuple[str, int], str]:

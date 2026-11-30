@@ -509,8 +509,8 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
     assert previous.interfaces[0].contract != updated.interfaces[0].contract
 
     record_source = "record Entry { count: int32; } interface Service { run(input: list<Entry>): list<Entry>; }"
-    with pytest.raises(SemanticError, match="Native type is not implemented: list"):
-        Compiler.from_file(project(tmp_path / "record", record_source)).validate("c")
+    with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
+        Compiler.from_file(project(tmp_path / "record", record_source)).validate("swift")
 
     constant_source = "private const Pairs: list<list<int32>> = [[1]]; interface Service { run(): void; }"
     with pytest.raises(SemanticError, match="Expected a public record, interface, callback, enum or flags declaration"):
@@ -1205,3 +1205,20 @@ def test_buffers_lower_to_views_and_shared_references(tmp_path):
 def test_buffers_reject_unsupported_positions_and_targets(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate(target)
+
+
+def test_record_lists_order_layouts_and_reject_recursion_and_managed_targets(tmp_path):
+    source = "record Point { x: int32; } record Shape { points: list<Point>; } interface Canvas { shapes(): list<Shape>; }"
+    plan = Compiler.from_file(project(tmp_path / "plain", source)).validate("cpp")
+
+    assert [layout.c_name if hasattr(layout, "c_name") else layout.type.c_name for layout in plan.value_layouts] == ["pg_demo_value_point", "pg_demo_list_value_point", "pg_demo_value_shape", "pg_demo_list_value_shape"]
+    assert [item.c_name for item in plan.record_lists] == ["pg_demo_list_value_point", "pg_demo_list_value_shape"] and not plan.optionals
+    inventory = {item.name: item for item in AbiInventory(plan).types}
+    assert inventory["pg_demo_list_value_point"].layouts[0].size == 16 and inventory["polyglue_owned_pg_demo_list_value_shape"].ownership == "owned"
+
+    with pytest.raises(SemanticError, match="Recursive lists of records are not implemented"):
+        Compiler.from_file(project(tmp_path / "recursive", "record Node { children: list<Node>; }")).validate("cpp")
+
+    for name, declarations in (("field", "record Point { x: int32; } record Shape { points: list<Point>; }"), ("result", "enum Failure { Missing = 1 } record Point { x: int32; } interface Canvas { load(): Result<list<Point>, Failure>; }")):
+        with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
+            Compiler.from_file(project(tmp_path / name, declarations)).validate("kotlin")

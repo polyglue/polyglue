@@ -68,6 +68,10 @@ A synchronous `callback` declaration such as `callback Progress(done: int64, tot
 
 A callback runs inline in the calling context. A callback bound in an attachment checks that attachment's owner executor, so an invocation from another domain fails with `PG_WRONG_EXECUTOR` before entry and never queues or blocks, whatever the affinity of the provider that invokes it. See `examples/native-callbacks`. Async callbacks, callbacks in records, results, optionals and lists, callback signatures that carry interface references or callbacks, and callbacks on other targets are not generated yet.
 
+## Lists of records
+
+`list<Record>` can be a parameter, a result or a record field. C passes a view of an element pointer and a count, and a result owns an array of owned elements that `_clear` releases. The generated call snapshots every element and its text and bytes before the provider runs. A result copy that fails on one element releases the elements already copied and returns the failure. C++ uses `std::vector<Record>`. Recursive lists, such as a record that lists itself, and lists of records on the managed targets are not generated yet. See `examples/native-record-lists`.
+
 ## Buffers
 
 `DataView` and `MutableDataView` are borrowed for one synchronous call. C passes them as `pg_bytes_view` and `pg_mutable_bytes_view`, and C++ as `std::span<const std::uint8_t>` and `std::span<std::uint8_t>`. Type validation rejects them anywhere else.

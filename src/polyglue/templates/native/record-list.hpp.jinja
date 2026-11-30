@@ -1,0 +1,29 @@
+{% set element = list.record_element %}
+inline {{ list.c_name }} to_native_{{ list.c_name }}(const {{ qualified(list) }}& value, ::polyglue::ListValue& listValues{% if list.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
+    // clang-format off
+    const auto view = listValues.viewNominal<{{ element.c_name }}>(value, [&](const {{ qualified(element) }}& item) { return {{ to_c(element, "item") }}; });
+    // clang-format on
+    return {static_cast<const {{ element.c_name }}*>(view.data), view.count};
+}
+
+inline {{ qualified(list) }} from_native(const {{ list.c_name }}& value) {
+    {{ qualified(list) }} result;
+    result.reserve(static_cast<::std::size_t>(value.count));
+
+    for (uint64_t index = 0; index < value.count; ++index) {
+        result.push_back({{ from_c(element, "value.items[index]") }});
+    }
+
+    return result;
+}
+
+inline {{ qualified(list) }} from_owned(const {{ list.owned_name }}& value) {
+    {{ qualified(list) }} result;
+    result.reserve(static_cast<::std::size_t>(value.count));
+
+    for (uint64_t index = 0; index < value.count; ++index) {
+        result.push_back({{ from_c(element, "value.items[index]", owned=true) }});
+    }
+
+    return result;
+}

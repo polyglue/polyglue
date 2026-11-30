@@ -1,0 +1,103 @@
+{% set element = list.record_element %}
+{% set owned_element = element.owned_name or element.c_name %}
+typedef struct {{ list.c_name }} {
+    const {{ element.c_name }} *items;
+    uint64_t count;
+} {{ list.c_name }};
+
+typedef struct {{ list.owned_name }} {
+    {{ owned_element }} *items;
+    uint64_t count;
+} {{ list.owned_name }};
+
+static inline int polyglue_private_empty_{{ list.owned_name }}(const {{ list.owned_name }} *value) {
+    return value->items == NULL && value->count == 0;
+}
+
+static inline void {{ list.owned_name }}_clear({{ list.owned_name }} *value) {
+{% if element.owned_name %}
+    for (uint64_t index = 0; index < value->count; ++index) {
+        {{ release(element) }}(&value->items[index]);
+    }
+
+{% endif %}
+    free(value->items);
+    const {{ list.owned_name }} empty = {{ plan.guard }}_ZERO;
+    *value = empty;
+}
+
+/* A snapshot reserves the aligned element array as well as the bytes owned by each element. */
+static inline pg_status polyglue_private_check_{{ list.c_name }}({{ list.c_name }} value, uint64_t *total) {
+    const uint64_t alignment = {{ plan.guard }}_ALIGNOF({{ element.c_name }});
+
+    if ((value.count != 0 && !value.items) || value.count > (UINT64_MAX - alignment) / sizeof({{ element.c_name }})) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    const uint64_t bytes = value.count * sizeof({{ element.c_name }}) + alignment;
+
+    if (*total > UINT64_MAX - bytes) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    *total += bytes;
+{% if element.owned_name or element.c_name in checked_types %}
+
+    for (uint64_t index = 0; index < value.count; ++index) {
+        const pg_status status = {{ check(element, "value.items[index]", "total") }};
+
+        if (status != PG_OK) {
+            return status;
+        }
+    }
+{% endif %}
+
+    return PG_OK;
+}
+
+static inline {{ list.c_name }} polyglue_private_capture_{{ list.c_name }}({{ list.c_name }} value, uint8_t **cursor) {
+    const uintptr_t alignment = {{ plan.guard }}_ALIGNOF({{ element.c_name }});
+    {{ element.c_name }} *items = ({{ element.c_name }} *)(((uintptr_t)*cursor + alignment - 1) / alignment * alignment);
+    *cursor = (uint8_t *)(items + value.count);
+
+    for (uint64_t index = 0; index < value.count; ++index) {
+        items[index] = {% if element.owned_name %}{{ capture(element, "value.items[index]", "cursor") }}{% else %}value.items[index]{% endif %};
+    }
+
+    value.items = value.count ? items : NULL;
+    return value;
+}
+
+static inline pg_status polyglue_private_copy_{{ list.owned_name }}(pg_token scope, {{ list.c_name }} value, {{ list.owned_name }} *result) {
+    (void)scope;
+
+    if (value.count == 0) {
+        return PG_OK;
+    }
+
+    {{ owned_element }} *items = ({{ owned_element }} *)calloc((size_t)value.count, sizeof(*items));
+
+    if (!items) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    result->items = items;
+
+    for (uint64_t index = 0; index < value.count; ++index) {
+{% if element.owned_name %}
+        const pg_status status = {{ copy(element, "scope", "value.items[index]", "items[index]") }};
+
+        if (status != PG_OK) {
+            {{ release(element) }}(&items[index]);
+            {{ list.owned_name }}_clear(result);
+            return status;
+        }
+
+{% else %}
+        items[index] = value.items[index];
+{% endif %}
+        result->count = index + 1;
+    }
+
+    return PG_OK;
+}

@@ -1,6 +1,6 @@
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
-from graphlib import TopologicalSorter
+from graphlib import CycleError, TopologicalSorter
 
 from polyglue.callable_signature import CallableSignature
 from polyglue.constant_body import ConstantBody
@@ -210,7 +210,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
     record_graph = {}
 
     for identity, record in records.items():
-        dependencies = (field.type.optional_payload or field.type for field in record.fields)
+        dependencies = (field.type.optional_payload or field.type.record_element or field.type for field in record.fields)
         record_graph[identity] = tuple(dependency.identity for dependency in dependencies if dependency.record and dependency.identity in records)
 
     layouts: dict[str, NativeRecord | NativeType] = {}
@@ -220,7 +220,12 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
     for definition in enums:
         graph.add(enum_node(definition))
 
-    for identity in TopologicalSorter(record_graph).static_order():
+    try:
+        record_order = tuple(TopologicalSorter(record_graph).static_order())
+    except CycleError as error:
+        raise _unsupported("Recursive lists of records are not implemented", entries[error.args[1][0]][0].span) from error
+
+    for identity in record_order:
         record = records[identity]
         fields = tuple(replace(field, type=_resolve_record_type(field.type, types)) for field in record.fields)
         _collect_layouts(layouts, arrays, lists, (field.type for field in fields))
@@ -233,6 +238,9 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
 
             if payload is not None and payload.captures_buffers:
                 raise _unsupported("Optional DataRef values are not implemented", entries[identity][0].span)
+
+            if _reaches_record_list(field.type) and target not in _REFERENCE_TARGETS:
+                raise _unsupported("Lists of records currently require the C or C++ target", entries[identity][0].span)
 
             if field.type.captures_buffers and target not in _REFERENCE_TARGETS:
                 raise _unsupported("Buffers currently cross synchronous C and C++ operations", entries[identity][0].span)
@@ -304,6 +312,10 @@ def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], N
         resolved = types[payload.identity]
         return replace(native_type, optional_payload=resolved, captures_list=resolved.captures_list)
 
+    if native_type.record_element is not None:
+        resolved = types[native_type.record_element.identity]
+        return replace(native_type, record_element=resolved, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers)
+
     return types[native_type.identity] if native_type.record else native_type
 
 
@@ -319,6 +331,9 @@ def _collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict
 
         if payload.list_element is not None:
             lists.setdefault(payload.c_name, payload)
+
+        if payload.record_element is not None:
+            layouts.setdefault(payload.c_name, payload)
 
 
 def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str], policy: NamingPolicy) -> NativeEnum:
@@ -378,6 +393,9 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
 
         if result.stream and (method.asynchronous or target not in _REFERENCE_TARGETS):
             raise _unsupported("Streams are currently returned by synchronous C and C++ operations", method.metadata.span)
+
+        if target not in _REFERENCE_TARGETS and any(_reaches_record_list(item) for item in (result, *(argument.type for argument in arguments))):
+            raise _unsupported("Lists of records currently require the C or C++ target", method.metadata.span)
 
         if (method.asynchronous or target not in _REFERENCE_TARGETS) and any(item.buffer or item.captures_buffers for item in (result, *(argument.type for argument in arguments))):
             raise _unsupported("Buffers currently cross synchronous C and C++ operations", method.metadata.span)
@@ -524,6 +542,12 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
                 cpp_name = f"::std::vector<{element.cpp_name}>"
                 return NativeType(("list", *element.identity), f"{prefix}_list_{name}", cpp_name, value_kind=kind, owned_name="pg_token", array_element=element, captures_list=True)
 
+            # A list of records carries its own element array, so the element record must already be resolved.
+            if element is not None and element.record:
+                name = element.c_name.removeprefix(f"{prefix}_")
+                c_name = f"{prefix}_list_{name}"
+                return NativeType(("list", *element.identity), c_name, "", owned_name=f"polyglue_owned_{c_name}", record_element=element, captures_list=True)
+
         if node.name == ("bool",):
             return NativeType(node.name, "uint8_t", "bool", boolean=True)
 
@@ -574,6 +598,11 @@ def _public_name(policy: NamingPolicy, category: str, name: str, span: SourceSpa
         raise SemanticError("NATIVE_NAME", f"Name cannot be emitted as a public C++ identifier: {public}", span)
 
     return public
+
+
+def _reaches_record_list(native_type: NativeType) -> bool:
+    payload = native_type.optional_payload or native_type
+    return payload.record_element is not None or any(argument.record_element is not None for argument in native_type.result_arguments)
 
 
 def _reserve(name: str, used: set[str], span: SourceSpan) -> None:
