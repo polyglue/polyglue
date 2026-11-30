@@ -443,6 +443,43 @@ def test_scalar_only_lists_preserve_boolean_capture_and_foundation_boxing(tmp_pa
     assert not (objc / "objc/pg-demo-list-bool.h").exists()
 
 
+def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_path):
+    fixture = Path(__file__).resolve().parents[1] / "examples/native-lists/nominal"
+    compiler = Compiler.from_file(fixture / "module.yaml")
+    compiler.generate("c", tmp_path / "c")
+    compiler.generate("cpp", tmp_path / "cpp")
+
+    native = (tmp_path / "c/polyglue-native.h").read_text(encoding="utf-8")
+    assert native == (tmp_path / "cpp/polyglue-native.h").read_text(encoding="utf-8")
+    assert "const pg_nominal_lists_enum_mode *data;" in native
+    assert "polyglue_private_valid_pg_nominal_lists_flags_access(value.data[index])" in native
+    cpp = (tmp_path / "cpp/polyglue-native.hpp").read_text(encoding="utf-8")
+    assert "::std::vector<Mode> modes;" in cpp
+    assert "::std::optional<::std::vector<Access>> grants;" in cpp
+    assert "::std::vector<Mode>{static_cast<Mode>(-7), static_cast<Mode>(5), static_cast<Mode>(-7)}" in cpp
+    assert "listValues.viewNominal<pg_nominal_lists_flags_access>" in cpp
+
+    with pytest.raises(SemanticError, match=r"Enum and flags lists currently require the C or C\+\+ target"):
+        compiler.validate("swift")
+
+    source = "module demo; enum Mode { Ready = 7 } interface Service { run(input: list<Mode>): list<Mode>; }"
+    previous = Compiler.from_file(project(tmp_path / "previous", source)).validate("c")
+    updated = Compiler.from_file(project(tmp_path / "updated", source.replace("Ready = 7", "Ready = 8"))).validate("c")
+    assert previous.interfaces[0].contract != updated.interfaces[0].contract
+
+    record_source = "module demo; record Entry { count: int32; } interface Service { run(input: list<Entry>): list<Entry>; }"
+    with pytest.raises(SemanticError, match="Native type is not implemented: list"):
+        Compiler.from_file(project(tmp_path / "record", record_source)).validate("c")
+
+    constant_source = "module demo; private const Pairs: list<list<int32>> = [[1]]; interface Service { run(): void; }"
+    with pytest.raises(SemanticError, match="Expected a public record, interface, enum or flags declaration"):
+        Compiler.from_file(project(tmp_path / "nested", constant_source)).validate("c")
+
+    set_source = "module demo; private const Numbers: set<int32> = [1]; interface Service { run(): void; }"
+    with pytest.raises(SemanticError, match="Expected a public record, interface, enum or flags declaration"):
+        Compiler.from_file(project(tmp_path / "set", set_source)).validate("c")
+
+
 def test_objc_value_lists_use_foundation_types_and_scoped_native_storage(tmp_path):
     fixture = Path(__file__).resolve().parents[1] / "examples/apple/objc/optional/module.yaml"
     compiler = Compiler.from_file(fixture)

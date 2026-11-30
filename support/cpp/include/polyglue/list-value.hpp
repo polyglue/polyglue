@@ -1,14 +1,18 @@
 #ifndef POLYGLUE_CPP_LIST_VALUE_HPP
 #define POLYGLUE_CPP_LIST_VALUE_HPP
 
+#include <polyglue/array.h>
 #include <polyglue/list-capture.h>
 #include <polyglue/value-capture.h>
 
 #include <cstdint>
+#include <cstdlib>
+#include <memory>
 #include <new>
 #include <polyglue/value.hpp>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace polyglue {
@@ -48,6 +52,64 @@ class ListValue {
         }
 
         return {bytes.data(), bytes.size()};
+    }
+
+    template <typename Storage, typename Element, typename Encode>
+    pg_array_view viewNominal(const std::vector<Element>& values, Encode encode) {
+        if (values.empty()) {
+            return {};
+        }
+
+        reserve(values.size(), sizeof(Storage));
+        std::unique_ptr<void, decltype(&std::free)> storage(std::malloc(values.size() * sizeof(Storage)), std::free);
+
+        if (!storage) {
+            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+        }
+
+        auto* output = static_cast<Storage*>(storage.get());
+
+        for (std::size_t index = 0; index < values.size(); ++index) {
+            output[index] = encode(values[index]);
+        }
+
+        nominal_buffers_.push_back(std::move(storage));
+        return {output, values.size()};
+    }
+
+    template <typename Storage, typename Element, auto Decode>
+    static std::vector<Element> copyNominal(pg_array_view view, pg_scalar_kind kind) {
+        const auto status = pg_array_validate(kind, view);
+
+        if (status != PG_OK) {
+            throw RuntimeError(status);
+        }
+
+        return materializeNominal<Storage, Element, Decode>(view);
+    }
+
+    template <typename Storage, typename Element, auto Decode>
+    static std::vector<Element> copyNominal(pg_token owner, pg_scalar_kind kind) {
+        std::vector<Element> result;
+        const auto reader = [](void* cookie, pg_array_view view) noexcept -> pg_status {
+            try {
+                *static_cast<std::vector<Element>*>(cookie) = materializeNominal<Storage, Element, Decode>(view);
+                return PG_OK;
+            } catch (const RuntimeError& error) {
+                return error.status();
+            } catch (const std::bad_alloc&) {
+                return PG_RESOURCE_EXHAUSTED;
+            } catch (...) {
+                return PG_INTERNAL_ERROR;
+            }
+        };
+        const auto status = pg_array_read(owner, kind, reader, &result);
+
+        if (status != PG_OK) {
+            throw RuntimeError(status);
+        }
+
+        return result;
     }
 
     template <typename Element>
@@ -105,6 +167,19 @@ class ListValue {
     }
 
    private:
+    template <typename Storage, typename Element, auto Decode>
+    static std::vector<Element> materializeNominal(pg_array_view view) {
+        const auto* input = static_cast<const Storage*>(view.data);
+        std::vector<Element> output;
+        output.reserve(static_cast<std::size_t>(view.count));
+
+        for (std::uint64_t index = 0; index < view.count; ++index) {
+            output.push_back(Decode(input[index]));
+        }
+
+        return output;
+    }
+
     void reserve(std::size_t count, std::size_t width) {
         if (count > PG_DEFAULT_MAX_VALUE_BYTES / width || count > (PG_DEFAULT_MAX_CONVERSION_BYTES - bytes_) / width) {
             throw RuntimeError(PG_RESOURCE_EXHAUSTED);
@@ -133,6 +208,7 @@ class ListValue {
 
     std::vector<std::vector<pg_bytes_view>> buffers_;
     std::vector<std::vector<std::uint8_t>> boolean_buffers_;
+    std::vector<std::unique_ptr<void, decltype(&std::free)>> nominal_buffers_;
     std::uint64_t bytes_{};
 };
 

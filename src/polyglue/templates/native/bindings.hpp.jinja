@@ -3,8 +3,8 @@
 {% macro provider_role(interface) -%}{% if interface.cpp_name == "Provider" %}Implementation{% else %}Provider{% endif %}{%- endmacro %}
 {% macro implementation(interface) -%}{{ interface.cpp_name }}{% if interface.has_async %}::{{ provider_role(interface) }}{% endif %}{%- endmacro %}
 {% macro parameters(operation) -%}{% for arg in operation.arguments %}{{ qualified(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
-{% macro from_c(type, value, owned=false) -%}{% if type.record or type.result_arguments or type.optional_payload %}{% if owned and type.owned_name %}from_owned{% else %}from_native{% endif %}({{ value }}){% elif type.array_element %}::polyglue::ScalarArray::copy<{{ type.array_element.cpp_name }}{% if type.identity[0] == "list" %}, true{% endif %}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.list_element %}::polyglue::ListValue::copy<{{ type.list_element.cpp_name }}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.value_kind %}::polyglue::Value::{{ "text" if type.value_kind == "PG_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.nominal == "flags" %}{{ qualified(type) }}::fromBits({{ value }}){% elif type.nominal %}static_cast<{{ qualified(type) }}>({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
-{% macro to_c(type, value) -%}{% if type.record or type.result_arguments or type.optional_payload %}to_native{% if not type.record %}_{{ type.c_name }}{% endif %}({{ value }}{% if type.captures_list %}, listValues{% endif %}){% elif type.array_element %}polyglue_private_array_{{ type.c_name }}({{ "listValues.view" if type.captures_list else "::polyglue::ScalarArray::view" }}({{ value }})){% elif type.list_element %}polyglue_private_list_{{ type.c_name }}(listValues.view({{ value }})){% elif type.value_kind %}::polyglue::Value::view({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro from_c(type, value, owned=false) -%}{% if type.record or type.result_arguments or type.optional_payload %}{% if owned and type.owned_name %}from_owned{% else %}from_native{% endif %}({{ value }}){% elif type.array_element and type.array_element.nominal %}::polyglue::ListValue::copyNominal<{{ type.array_element.c_name }}, {{ qualified(type.array_element) }}, decode_{{ type.c_name }}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}, {{ type.value_kind }}){% elif type.array_element %}::polyglue::ScalarArray::copy<{{ type.array_element.cpp_name }}{% if type.identity[0] == "list" %}, true{% endif %}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.list_element %}::polyglue::ListValue::copy<{{ type.list_element.cpp_name }}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.value_kind %}::polyglue::Value::{{ "text" if type.value_kind == "PG_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.nominal == "flags" %}{{ qualified(type) }}::fromBits({{ value }}){% elif type.nominal %}static_cast<{{ qualified(type) }}>({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro to_c(type, value) -%}{% if type.record or type.result_arguments or type.optional_payload %}to_native{% if not type.record %}_{{ type.c_name }}{% endif %}({{ value }}{% if type.captures_list %}, listValues{% endif %}){% elif type.array_element and type.array_element.nominal %}polyglue_private_array_{{ type.c_name }}(listValues.viewNominal<{{ type.array_element.c_name }}>({{ value }}, encode_{{ type.c_name }})){% elif type.array_element %}polyglue_private_array_{{ type.c_name }}({{ "listValues.view" if type.captures_list else "::polyglue::ScalarArray::view" }}({{ value }})){% elif type.list_element %}polyglue_private_list_{{ type.c_name }}(listValues.view({{ value }})){% elif type.value_kind %}::polyglue::Value::view({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
 {% from "native/owned-values.h.jinja" import release %}
 #ifndef {{ plan.guard }}_HPP
 #define {{ plan.guard }}_HPP
@@ -45,6 +45,22 @@
 namespace {{ plan.namespace }} {
 
 {% include "native/enums.hpp.jinja" %}
+{% for array in plan.arrays if array.array_element.nominal %}
+{% set element = array.array_element %}
+inline {{ element.cpp_name }} decode_{{ array.c_name }}({{ element.c_name }} value) {
+    if (!polyglue_private_valid_{{ element.c_name }}(value)) {
+        throw ::polyglue::RuntimeError(PG_INVALID_DESCRIPTOR);
+    }
+
+    return {% if element.nominal == "flags" %}{{ element.cpp_name }}::fromBits(value){% else %}static_cast<{{ element.cpp_name }}>(value){% endif %};
+}
+
+inline {{ element.c_name }} encode_{{ array.c_name }}({{ element.cpp_name }} value) noexcept {
+    return {% if element.nominal == "flags" %}value.bits(){% else %}static_cast<{{ element.c_name }}>(value){% endif %};
+}
+
+{% endfor %}
+
 {% for record in plan.records %}
 struct {{ record.type.cpp_name }} {
 {% for field in record.fields %}

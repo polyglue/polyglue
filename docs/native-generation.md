@@ -149,3 +149,14 @@ auto scalars = store->scalars(lists::Scalars{});
 ```
 
 C uses a generated descriptor with a typed pointer and count. Read a scalar list ticket with `pg_array_read` and the matching `PG_LIST_*` kind. A scalar list and an array of the same element type carry distinct kinds. [List IDL](../examples/native-lists/lists.idl) · [Interop fixture](../examples/native-lists/list-cpp.cpp)
+
+## Lists of enums and flags
+
+C++ uses `std::vector<Mode>` and `std::vector<Access>` for `list<Mode>` and `list<Access>`. The C adapter checks every element against the declared enum or flags mask. The interface contract includes the list element declaration.
+
+```cpp
+auto modes = choices->confirm({Mode::Pending, Mode::Active, Mode::Pending}).get();
+auto report = choices->report({Access::Remote | Access::Write});
+```
+
+C descriptors contain a pointer to the declared element type and a count. Read owning enum list tickets with `pg_array_read` and `PG_LIST_I32`. Use `PG_LIST_U32` for flags. Lists work in synchronous and asynchronous calls, records, optional fields, C++ defaults, and both business result branches. [IDL](../examples/native-lists/nominal/choices.idl) · [C fixture](../examples/native-lists/nominal/choices-fixture.c) · [C++ fixture](../examples/native-lists/nominal/choices-cpp.cpp)

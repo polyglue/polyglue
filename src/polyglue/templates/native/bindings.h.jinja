@@ -51,6 +51,24 @@ static inline {{ array.c_name }} polyglue_private_array_{{ array.c_name }}(pg_ar
     return value;
 }
 
+{% if array.array_element.nominal %}
+static inline pg_status polyglue_private_check_{{ array.c_name }}({{ array.c_name }} value, uint64_t *total) {
+    const pg_status status = pg_array_measure({{ array.value_kind }}, polyglue_private_view_{{ array.c_name }}(value), total);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    for (uint64_t index = 0; index < value.count; ++index) {
+        if (!{{ valid_value(array.array_element, "value.data[index]") }}) {
+            return PG_INVALID_ARGUMENT;
+        }
+    }
+
+    return PG_OK;
+}
+
+{% endif %}
 {% endfor %}
 {% for list in plan.lists %}
 typedef struct {{ list.c_name }} {

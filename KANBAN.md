@@ -8588,7 +8588,7 @@ The source suite checks imported alias resolution, canonical overload collisions
 
 The calculator IDL emits C11, C++20, Swift, Objective-C and Kotlin/JNI bindings with version-matched support. Swift imports a separately built bindings module. The Objective-C module also imports into Swift with native operation and type names. The Android app compiles generated Kotlin sources and links the JNI adapter with the shared C++ runtime. The managed consumers call a C++ provider and expose their own provider to an application-owned C++ thread.
 
-The local phase 2 proofs for the Dart Native isolate and the shared WASM32 core are recorded under [KB-238](#kb-238) and [KB-243](#kb-243).
+The local phase 2 proofs for the Dart Native isolate and the shared WASM32 core are recorded under [KB-238](#kb-238) and [KB-243](#kb-243). C11 and C++20 now also generate lists of closed enums and flags with per-element validation. The [nominal list fixture](examples/native-lists/nominal/choices.idl) passed locally in C and C++ consumers on macOS arm64.
 
 #### Verification
 

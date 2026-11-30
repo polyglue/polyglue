@@ -72,3 +72,7 @@ jobs:
           cmake -S examples/native-lists -B build/list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-lists" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/list-consumer --parallel
           ctest --test-dir build/list-consumer --output-on-failure
+          uv run --locked polyglue generate --config examples/native-lists/nominal/module.yaml --target c --output build/generated-nominal-lists
+          cmake -S examples/native-lists/nominal -B build/nominal-list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-nominal-lists" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/nominal-list-consumer --parallel
+          ctest --test-dir build/nominal-list-consumer --output-on-failure

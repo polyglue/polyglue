@@ -36,6 +36,7 @@ _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
 _VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
 _SCALAR_SEQUENCES = {(kind,) for kind in _ARRAY_KINDS}
+_NOMINAL_KINDS = {DeclarationKind.ENUM, DeclarationKind.FLAGS}
 
 
 def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str) -> NativePlan:
@@ -67,7 +68,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
     c_names: set[str] = set()
     cpp_names: set[str] = set()
 
-    for identity, (declaration, _) in sorted(entries.items()):
+    for identity, (declaration, scope) in sorted(entries.items()):
         _check_metadata(declaration.metadata)
 
         if isinstance(declaration.body, ConstantBody) and not declaration.public:
@@ -77,8 +78,11 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
             if span in analysis.scalar_values or (collection is not None and collection.kind == "array"):
                 continue
 
-            if collection is not None and collection.kind == "list" and declaration.body.type.arguments[0].name in (_VALUE_TYPES.keys() | _SCALAR_SEQUENCES):
-                continue
+            if collection is not None and collection.kind == "list":
+                element = declaration.body.type.arguments[0]
+
+                if element.name in (_VALUE_TYPES.keys() | _SCALAR_SEQUENCES) or (not element.builtin and scope.symbols[scope.resolve(element.name, element.span)].kind in _NOMINAL_KINDS):
+                    continue
 
         if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody, EnumBody)):
             raise _unsupported("Expected a public record, interface, enum or flags declaration", declaration.span)
@@ -173,6 +177,9 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str)
                 _reserve(operation.function, symbols, declaration.span)
                 candidates = (operation.result, *operation.result.result_arguments, *(arg.type for arg in operation.arguments))
                 _collect_layouts(layouts, arrays, lists, candidates)
+
+    if target not in {"c", "cpp"} and any(item.array_element is not None and item.array_element.nominal for item in arrays.values()):
+        raise _unsupported("Enum and flags lists currently require the C or C++ target", source_span)
 
     return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()))
 
@@ -327,6 +334,16 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
             cpp_name = f"::std::vector<{element.cpp_name}>"
             return NativeType(("list", name), f"{prefix}_list_{name}", cpp_name, value_kind=kind, owned_name="pg_token", list_element=element, captures_list=True)
 
+        if node.name == ("list",) and not node.arguments[0].builtin:
+            argument = node.arguments[0]
+            element = types.get(scope.resolve(argument.name, argument.span))
+
+            if element is not None and element.nominal:
+                name = element.c_name.removeprefix(f"{prefix}_")
+                kind = "PG_LIST_I32" if element.nominal == "enum" else "PG_LIST_U32"
+                cpp_name = f"::std::vector<{element.cpp_name}>"
+                return NativeType(("list", *element.identity), f"{prefix}_list_{name}", cpp_name, value_kind=kind, owned_name="pg_token", array_element=element, captures_list=True)
+
         if node.name == ("bool",):
             return NativeType(node.name, "uint8_t", "bool", boolean=True)
 
@@ -369,6 +386,10 @@ def _type_contract(native_type: NativeType, fingerprints: dict[tuple[str, ...], 
     if native_type.optional_payload is not None:
         payload = _type_contract(native_type.optional_payload, fingerprints)
         return native_type.identity, _fingerprint(("polyglue.native.optional.1", payload)).hex()
+
+    if native_type.array_element is not None and native_type.array_element.nominal:
+        element = _type_contract(native_type.array_element, fingerprints)
+        return native_type.identity, _fingerprint(("polyglue.native.nominal-list.1", element)).hex()
 
     return native_type.identity, fingerprints.get(native_type.identity, "")
 

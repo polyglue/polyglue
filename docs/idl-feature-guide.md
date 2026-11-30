@@ -171,6 +171,14 @@ Dart Native uses `List<T>` with exact `BigInt` values for 64-bit integers. [Dart
 
 Objective-C uses checked `NSNumber` elements in Foundation arrays for synchronous calls. [Objective-C scalar list example](objc-generation.md#scalar-lists)
 
+## 📋 Lists of enums and flags
+
+| IDL method | C++ | Kotlin | Swift |
+| --- | --- | --- | --- |
+| `async confirm(input: list<Mode>): list<Mode>;` | ✅ `auto modes = api->confirm({Mode::Pending, Mode::Active}).get();` | 🧭 `val modes = api.confirm(listOf(Mode.Pending, Mode.Active))` | 🧭 `let modes = try await api.confirm(input: [.pending, .active])` |
+
+C and C++ validate every list element. Flag lists keep combinations of declared bits and the empty mask. [Native enum and flags list example](native-generation.md#lists-of-enums-and-flags)
+
 ## 📦 Values with planned bindings
 
 🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.

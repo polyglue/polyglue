@@ -1,0 +1,25 @@
+module nominal_lists;
+
+enum Mode {
+    Pending = -7,
+    Active = 5,
+}
+
+flags Access {
+    Read = 1,
+    Write = 2,
+    Remote = 2147483648,
+}
+
+private const InitialModes: list<Mode> = [Mode.Pending, Mode.Active, Mode.Pending];
+
+record Selection {
+    modes: list<Mode> = InitialModes;
+    grants: optional<list<Access>>;
+}
+
+interface Choices {
+    echo(input: Selection): Selection;
+    report(input: list<Access>): Result<list<Mode>, list<Access>>;
+    async confirm(input: list<Mode>): list<Mode>;
+}
