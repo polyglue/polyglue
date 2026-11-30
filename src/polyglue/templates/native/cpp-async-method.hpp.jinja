@@ -1,8 +1,12 @@
     {{ result_type(operation) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} pg_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
 {% set captures_lists = operation.arguments | selectattr("type.captures_list") | list %}
-        const auto start = [&](pg_token* operation){% if not captures_lists %} noexcept{% endif %} {
+{% set captures_providers = operation.arguments | selectattr("type.captures_providers") | list %}
+        const auto start = [&](pg_token* operation){% if not captures_lists and not captures_providers %} noexcept{% endif %} {
 {% if captures_lists %}
             ::polyglue::ListValue listValues;
+{% endif %}
+{% if captures_providers %}
+            ::polyglue::ProviderScope providers(context_);
 {% endif %}
             return {{ operation.function }}(context_, reference_.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "pg_arg" ~ loop.index) }}{% endfor %}, operation);
         };

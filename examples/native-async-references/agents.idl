@@ -1,0 +1,8 @@
+interface Agent {
+    name(): string;
+}
+
+interface Broker {
+    async hire(name: string): Agent;
+    async introduce(agent: Agent, greeting: string): string;
+}

@@ -117,6 +117,13 @@ jobs:
           cmake --build build/keyed-consumer --parallel
           ctest --test-dir build/keyed-consumer --output-on-failure
 
+      - name: Async references
+        run: |
+          uv run --locked polyglue generate --config examples/native-async-references/module.yaml --target c --output build/generated-async-references
+          cmake -S examples/native-async-references -B build/async-reference-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async-references" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/async-reference-consumer --parallel
+          ctest --test-dir build/async-reference-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async

@@ -19,9 +19,9 @@ static inline pg_status {{ operation.async_prefix }}_complete(pg_token completio
         return status == PG_OK ? PG_RESOURCE_EXHAUSTED : status;
     }
 
-{% if operation.result.buffer == "reference" %}
+{% if operation.result.buffer == "reference" or operation.result.interface %}
     pg_token retained = {{ plan.guard }}_ZERO;
-    status = pg_data_retain(result, &retained);
+    status = {{ copy(operation.result, "completion", "result", "retained") }};
 
     if (status != PG_OK) {
         free(data);

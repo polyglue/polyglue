@@ -631,12 +631,13 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         if method.asynchronous and any(nested):
             raise _unsupported("Async operations pass DataRef only as a direct parameter or result", method.metadata.span)
 
+        # An async start retains direct references until execution ends. Nested references and callbacks are not retained yet.
+        if method.asynchronous and any(item.callback or (item.captures_providers and not item.interface) for item in (result, *(argument.type for argument in arguments))):
+            raise _unsupported("Async operations pass interface references only as a direct parameter or result, without callbacks", method.metadata.span)
+
         operations.append(NativeOperation(method.name, c_method, cpp_method, function, arguments, result, async_prefix, None))
 
     asynchronous = any(operation.async_prefix for operation in operations)
-
-    if asynchronous and any(item.captures_providers for operation in operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
-        raise _unsupported("Interface references in an interface with async operations are not implemented", declaration.span)
 
     graph.add(interface_node(identity, c_interface, cpp_name, operations, "callback" if callback else "interface", base))
     return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base)

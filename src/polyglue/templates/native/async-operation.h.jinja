@@ -3,7 +3,8 @@
 {% for arg in operation.arguments if arg.type.cancellation %}
 {% set token.index = operation.arguments.index(arg) + 1 %}
 {% endfor %}
-{% set retained = operation.arguments | selectattr("type.cancellation") | list + operation.arguments | selectattr("type.buffer", "eq", "reference") | list %}
+{% set retained = operation.arguments | selectattr("type.cancellation") | list + operation.arguments | selectattr("type.buffer", "eq", "reference") | list + operation.arguments | selectattr("type.interface") | list %}
+{% set owner_result = operation.result.buffer == "reference" or operation.result.interface %}
 {% if operation.arguments %}
 typedef struct {{ operation.async_prefix }}_arguments {
 {% for arg in operation.arguments %}
@@ -24,24 +25,24 @@ static inline void PG_CALL {{ operation.async_prefix }}_destroy(void *data) {
 {% endif %}
 {% if retained %}
 
-/* The arguments own retained tokens and DataRef owners, which are released with them when execution ends. */
+/* The arguments own retained tokens, DataRef owners and provider owners, which are released with them when execution ends. */
 static inline void PG_CALL {{ operation.async_prefix }}_arguments_destroy(void *data) {
     {{ operation.async_prefix }}_arguments *arguments = ({{ operation.async_prefix }}_arguments *)data;
 {% for arg in operation.arguments %}
 {% if arg.type.cancellation %}
     (void)pg_cancel_token_release(arguments->arg{{ loop.index }});
-{% elif arg.type.buffer == "reference" %}
-    pg_data_clear(&arguments->arg{{ loop.index }});
+{% elif arg.type.buffer == "reference" or arg.type.interface %}
+    {{ release(arg.type) }}(&arguments->arg{{ loop.index }});
 {% endif %}
 {% endfor %}
     free(arguments);
 }
 {% endif %}
-{% if operation.result.buffer == "reference" %}
+{% if owner_result %}
 
-/* The completed payload owns a retained DataRef until delivery copies it for the caller. */
+/* The completed payload owns a retained owner until delivery retains another one for the caller. */
 static inline void PG_CALL {{ operation.async_prefix }}_result_destroy(void *data) {
-    pg_data_clear((pg_token *)data);
+    {{ release(operation.result) }}((pg_token *)data);
     free(data);
 }
 {% endif %}
@@ -91,13 +92,17 @@ static inline pg_status {{ operation.async_prefix }}_start(pg_token context, pg_
 {% endif %}
 {% endif %}
 {% for arg in operation.arguments %}
-{% if arg.type.cancellation or arg.type.buffer == "reference" %}
+{% if arg.type.cancellation or arg.type.buffer == "reference" or arg.type.interface %}
     pg_token retained{{ loop.index }} = {{ plan.guard }}_ZERO;
-    const pg_status retain_status{{ loop.index }} = {% if arg.type.cancellation %}pg_cancel_token_retain{% else %}pg_data_retain{% endif %}(arg{{ loop.index }}, &retained{{ loop.index }});
+    const pg_status retain_status{{ loop.index }} = {% if arg.type.cancellation %}pg_cancel_token_retain(arg{{ loop.index }}, &retained{{ loop.index }}){% else %}{{ copy(arg.type, "context", "arg" ~ loop.index, "retained" ~ loop.index) }}{% endif %};
 
     if (retain_status{{ loop.index }} != PG_OK) {
-{% for previous in operation.arguments[:loop.index0] if previous.type.cancellation or previous.type.buffer == "reference" %}
-        {% if previous.type.cancellation %}(void)pg_cancel_token_release{% else %}(void)pg_data_release{% endif %}(arguments->arg{{ operation.arguments.index(previous) + 1 }});
+{% for previous in operation.arguments[:loop.index0] if previous.type.cancellation or previous.type.buffer == "reference" or previous.type.interface %}
+{% if previous.type.cancellation %}
+        (void)pg_cancel_token_release(arguments->arg{{ operation.arguments.index(previous) + 1 }});
+{% else %}
+        {{ release(previous.type) }}(&arguments->arg{{ operation.arguments.index(previous) + 1 }});
+{% endif %}
 {% endfor %}
         free(arguments);
         return retain_status{{ loop.index }};

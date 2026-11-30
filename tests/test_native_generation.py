@@ -218,7 +218,7 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("record Value { items: list<date>; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; interface Service { load(done: optional<Done>): void; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; enum Failure { Missing = 1 } interface Service { load(): Result<Done, Failure>; }", "NATIVE_UNSUPPORTED"),
-        ("interface Session { async load(): int32; share(other: Service): int32; } interface Service { id(): int32; }", "NATIVE_UNSUPPORTED"),
+        ("interface Session { async share(other: optional<Service>): int32; } interface Service { id(): int32; }", "NATIVE_UNSUPPORTED"),
         ("interface Session { async load(): int32; } interface Service { open(): Session; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; interface Service { load(items: list<Done>): void; }", "NATIVE_UNSUPPORTED"),
         ("async callback Done(): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
@@ -1535,7 +1535,7 @@ def test_data_refs_cross_optionals_results_lists_and_async_operations(tmp_path):
 
     assert [operation.result.c_name for operation in archive.operations] == ["pg_demo_optional_data_ref", "pg_demo_result_8_data_ref_enum_failure", "pg_demo_list_data_ref"]
     assert all(operation.result.captures_buffers for operation in archive.operations) and plan.uses_buffers
-    assert "pg_data_retain(arg1, &retained1)" in header and "(void)pg_data_release(arguments->arg1);" in header and "pg_data_clear(&arguments->arg1);" in header
+    assert "pg_data_retain(arg1, &retained1)" in header and "pg_data_clear(&arguments->arg1);" in header
     assert "pg_demo_async_loader_fetch_result_destroy" in header and "(void)cursor;" in header
 
 
@@ -1587,3 +1587,20 @@ def test_streams_carry_owned_elements_as_snapshots(tmp_path):
     assert [stream.stream for stream in plan.streams] == ["pg_demo_stream_string", "pg_demo_stream_value_post", "pg_demo_stream_list_int32"]
     assert [field.name for field in inventory["pg_demo_stream_value_post_event"].layouts[0].fields] == ["kind", "status", "value", "item"] and inventory["pg_demo_stream_value_post_event"].ownership == "owned"
     assert "pg_demo_list_int32" in {item.c_name for item in plan.arrays}
+
+
+def test_async_operations_retain_direct_interface_references(tmp_path):
+    source = "interface Agent { name(): int32; } interface Broker { async hire(): Agent; async introduce(agent: Agent): int32; }"
+    output = tmp_path / "out"
+    compiler = Compiler.from_file(project(tmp_path / "input", source))
+    compiler.generate("cpp", output)
+    header = (output / "polyglue-native.h").read_text(encoding="utf-8")
+    cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
+
+    assert "pg_provider_retain(arg1, &retained1)" in header and "pg_provider_clear(&arguments->arg1);" in header
+    assert "pg_demo_async_broker_hire_result_destroy" in header and "status = pg_provider_retain(result, &retained);" in header
+    assert "const ::polyglue::ContextReference scope(ticket);" in cpp and "::polyglue::ProviderScope providers(context_);" in cpp
+
+    for source in ("interface Agent { name(): int32; } interface Broker { async hire(): optional<Agent>; }", "callback Done(): void; interface Broker { async run(done: Done): void; }"):
+        with pytest.raises(SemanticError, match="Async operations pass interface references only as a direct parameter or result, without callbacks"):
+            Compiler.from_file(project(tmp_path / f"rejected-{len(source)}", source)).validate("cpp")

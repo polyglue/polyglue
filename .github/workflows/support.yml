@@ -102,7 +102,7 @@ jobs:
           TSAN_OPTIONS: halt_on_error=1
         run: |
           flags="-fsanitize=$SANITIZERS -fno-sanitize-recover=all -fno-omit-frame-pointer"
-          for fixture in native native-async native-values native-result native-optional native-arrays native-lists native-lists/nominal native-interfaces native-callbacks native-streams native-buffers native-record-lists native-variants native-time native-constants native-inheritance native-generics native-names native-overloads native-cancellation native-reference-values native-data-values native-nested native-keyed native-stream-values; do
+          for fixture in native native-async native-values native-result native-optional native-arrays native-lists native-lists/nominal native-interfaces native-callbacks native-streams native-buffers native-record-lists native-variants native-time native-constants native-inheritance native-generics native-names native-overloads native-cancellation native-reference-values native-data-values native-nested native-keyed native-stream-values native-async-references; do
             name=$(echo "$fixture" | tr / -)
             uv run --locked polyglue generate --config "examples/$fixture/module.yaml" --target cpp --output "build/generated-$name"
             cmake -S "examples/$fixture" -B "build/consumer-$name" -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-$name" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
