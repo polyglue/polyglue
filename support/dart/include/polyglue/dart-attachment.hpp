@@ -2,6 +2,7 @@
 #define POLYGLUE_DART_ATTACHMENT_HPP
 
 #include <polyglue/abi.h>
+#include <polyglue/executor.h>
 
 #include <atomic>
 #include <cstdint>
@@ -48,6 +49,31 @@ class Attachment {
         return pending.load(std::memory_order_acquire) == 0;
     }
 
+    // The isolate's attachment in the process runtime. Closing it clears the services this isolate set and closes its observations.
+    polyglue_token scope() const noexcept {
+        return stored_scope;
+    }
+
+    void adopt_scope(polyglue_token scope) noexcept {
+        stored_scope = scope;
+    }
+
+    // Posts a key to the isolate through the listener callable, from any thread.
+    void post(std::uint32_t key) const noexcept {
+        stored_notify(key);
+    }
+
+    static std::uint8_t POLYGLUE_CALL is_current(void* cookie) noexcept {
+        return static_cast<const Attachment*>(cookie)->on_owner_thread() ? 1 : 0;
+    }
+
+    // Native code never queues work onto a Dart isolate through the executor, so every submission is rejected.
+    static polyglue_status POLYGLUE_CALL submit(void*, polyglue_task) noexcept {
+        return POLYGLUE_SCHEDULER_REJECTED;
+    }
+
+    static void POLYGLUE_CALL release(void*) noexcept {}
+
     polyglue_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const ByteValues* input_values, std::uint64_t* output, ByteValues* output_values) const noexcept {
         return stored_invoke(key, operation, input, input_values, output, output_values);
     }
@@ -56,6 +82,7 @@ class Attachment {
     Invoke stored_invoke;
     Notify stored_notify;
     std::thread::id stored_owner;
+    polyglue_token stored_scope{};
     std::atomic<std::uint32_t> pending{0};
 };
 

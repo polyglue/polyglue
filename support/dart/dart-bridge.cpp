@@ -1,18 +1,50 @@
+#include <polyglue/async.h>
+#include <polyglue/service.h>
+
 #include <cstddef>
 #include <cstdlib>
 #include <new>
-#include <polyglue/dart-attachment.hpp>
-#include <polyglue/async.h>
 #include <polyglue/byte-values.hpp>
+#include <polyglue/dart-attachment.hpp>
 
 namespace dart = polyglue::dart;
 
 extern "C" POLYGLUE_DART_EXPORT std::uint32_t POLYGLUE_CALL polyglue_dart_abi() {
-    return 3;
+    return 4;
 }
 
+// Each isolate attaches to the process runtime, so closing the attachment clears the services it set.
 extern "C" POLYGLUE_DART_EXPORT dart::Attachment* POLYGLUE_CALL polyglue_dart_attach(dart::Invoke invoke, dart::Notify notify) {
-    return invoke == nullptr || notify == nullptr ? nullptr : new (std::nothrow) dart::Attachment(invoke, notify);
+    if (invoke == nullptr || notify == nullptr) {
+        return nullptr;
+    }
+
+    auto* attachment = new (std::nothrow) dart::Attachment(invoke, notify);
+
+    if (attachment == nullptr) {
+        return nullptr;
+    }
+
+    const polyglue_executor executor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, attachment, dart::Attachment::is_current, dart::Attachment::submit, dart::Attachment::release};
+    polyglue_token context{};
+    polyglue_token scope{};
+
+    if (polyglue_runtime_context(&context) != POLYGLUE_OK || polyglue_context_attach(context, &executor, &scope) != POLYGLUE_OK) {
+        delete attachment;
+        return nullptr;
+    }
+
+    attachment->adopt_scope(scope);
+    return attachment;
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_close_services(dart::Attachment* attachment) {
+    if (attachment == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    const auto status = polyglue_attachment_close(attachment->scope());
+    return status == POLYGLUE_DRAIN_PENDING ? POLYGLUE_OK : status;
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_detach(dart::Attachment* attachment) {
@@ -24,8 +56,25 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_deta
         return POLYGLUE_DRAIN_PENDING;
     }
 
+    const auto scope = attachment->scope();
+    const auto closed = polyglue_attachment_close(scope);
+
+    if (closed != POLYGLUE_OK) {
+        return closed;
+    }
+
+    const auto released = polyglue_attachment_release(scope);
+
+    if (released != POLYGLUE_OK) {
+        return released;
+    }
+
     delete attachment;
     return POLYGLUE_OK;
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_observation_close(const polyglue_token* observation) {
+    return observation == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_observation_close(*observation);
 }
 
 extern "C" POLYGLUE_DART_EXPORT void* POLYGLUE_CALL polyglue_dart_allocate(std::size_t bytes) {
@@ -96,7 +145,7 @@ struct AsyncNotification {
     }
 };
 
-}
+}  // namespace
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_async_watch(dart::Attachment* attachment, const polyglue_token* operation, std::uint32_t key) {
     if (attachment == nullptr || operation == nullptr || key == 0) {

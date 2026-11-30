@@ -14,6 +14,9 @@ final class NativeBindings {
 
     final DartBridge _bridge;
 
+    /// The service slots of this module, reached from this isolate.
+    late final ServiceRegistry services = ServiceRegistry._(_bridge);
+
     NativeContext openContext() => _bridge.openContext();
     ProviderOwner bindNative(NativeContext context, NativeBind bind) => _bridge.bindNative(context, bind);
     Future<void> drainCallbacks() => _bridge.drainCallbacks();
@@ -47,4 +50,82 @@ final class NativeBindings {
 
 {% endif %}
 {% endfor %}
+}
+
+/// Every interface has one service slot in the process runtime. Any layer can set it, the last implementation set wins and every caller reaches it.
+final class ServiceRegistry {
+    ServiceRegistry._(this._bridge);
+
+    final DartBridge _bridge;
+    final _references = <Type, Object>{};
+    final _owners = <ProviderOwner>[];
+
+    /// Sets the implementation every layer reaches, replacing the previous one. Other languages call it only while this isolate is calling into native code.
+    void set<T extends Object>(T implementation) {
+{% for interface in plan.interfaces if not interface.has_async %}
+        if (T == {{ interface.cpp_name }}) {
+            _bridge.setService('polyglue_dart_service_set_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(implementation as {{ interface.cpp_name }}));
+            return;
+        }
+
+{% endfor %}
+        throw ArgumentError.value(T, 'T', 'Not a Dart-implementable service of this module');
+    }
+
+    /// The service reaches the current implementation at every call, so it can be obtained before any layer sets it.
+    T get<T extends Object>() {
+        final cached = _references[T];
+
+        if (cached != null) {
+            return cached as T;
+        }
+
+        final owner = _bridge.getService(_symbol<T>('get'));
+        _owners.add(owner);
+        final reference = _proxy<T>(owner);
+        _references[T] = reference;
+        return reference as T;
+    }
+
+    void clear<T extends Object>() => _bridge.changeService(_symbol<T>('clear'));
+
+    bool contains<T extends Object>() => _bridge.containsService(_symbol<T>('contains'));
+
+    /// Tells every observer that the service's data changed. Observers read the new values through its methods.
+    void notify<T extends Object>() => _bridge.changeService(_symbol<T>('notify'));
+
+    /// Emits once when listening starts and after every set, clear and notify. Cancel the subscription to close the observation.
+    Stream<void> observe<T extends Object>() => _bridge.observeService(_symbol<T>('observe'));
+
+    /// Clears the services this isolate set, closes its observations and releases its service references.
+    Future<void> close() async {
+        _references.clear();
+
+        for (final owner in _owners) {
+            owner.close();
+        }
+
+        _owners.clear();
+        await _bridge.closeServices();
+    }
+
+    Object _proxy<T>(ProviderOwner owner) {
+{% for interface in plan.interfaces %}
+        if (T == {{ interface.cpp_name }}) {
+            return make{{ interface.cpp_name }}Proxy(_bridge, owner);
+        }
+
+{% endfor %}
+        throw ArgumentError.value(T, 'T', 'Not a service of this module');
+    }
+
+    String _symbol<T>(String action) {
+{% for interface in plan.interfaces %}
+        if (T == {{ interface.cpp_name }}) {
+            return 'polyglue_dart_service_${action}_{{ interface.c_name }}';
+        }
+
+{% endfor %}
+        throw ArgumentError.value(T, 'T', 'Not a service of this module');
+    }
 }

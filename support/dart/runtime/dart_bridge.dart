@@ -27,7 +27,7 @@ typedef NativeBind = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>
 final class DartBridge {
   DartBridge(DynamicLibrary library, List<int> contract) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
-    if (abi() != 3) {
+    if (abi() != 4) {
       throw const PolyGlueError(7);
     }
 
@@ -46,6 +46,8 @@ final class DartBridge {
     _closeContext = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_context_close');
     _release = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_provider_release');
     _detach = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_detach');
+    _closeServices = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_close_services');
+    _closeObservation = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_service_observation_close');
     final attach = library.lookupFunction<Pointer<DartAttachment> Function(Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>), Pointer<DartAttachment> Function(Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>)>('polyglue_dart_attach');
 
     final invoke = NativeCallable<_InvokeNative>.isolateLocal(_dispatch, exceptionalReturn: 13);
@@ -73,6 +75,9 @@ final class DartBridge {
   final DynamicLibrary _library;
   final _roots = <int, _CallbackRoot>{};
   final _operations = <int, void Function()>{};
+  final _observers = <int, StreamController<void>>{};
+  final _observations = <int, Pointer<PolyGlueToken>>{};
+  late final _services = NativeContext._(this, nullptr);
   late final _watch = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_async_watch');
   late final _releaseOperation = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_async_release');
   late final int _tokenSize;
@@ -89,6 +94,8 @@ final class DartBridge {
   late final int Function(Pointer<PolyGlueToken>) _closeContext;
   late final int Function(Pointer<PolyGlueToken>) _release;
   late final int Function(Pointer<DartAttachment>) _detach;
+  late final int Function(Pointer<DartAttachment>) _closeServices;
+  late final int Function(Pointer<PolyGlueToken>) _closeObservation;
   int _nextKey = 1;
   int _contexts = 0;
   int _owners = 0;
@@ -184,6 +191,92 @@ final class DartBridge {
     }
   }
 
+  void setService(String symbol, DartDispatch dispatch) {
+    _ensureOpen();
+    final set = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Uint32), int Function(Pointer<DartAttachment>, int)>(symbol);
+    final key = _allocateKey();
+    _roots[key] = _CallbackRoot(dispatch);
+    final status = set(_attachment, key);
+
+    if (status != 0) {
+      _roots.remove(key)?.released.complete();
+      throw PolyGlueError(status);
+    }
+  }
+
+  ProviderOwner getService(String symbol) {
+    _ensureOpen();
+    final get = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>(symbol);
+    return _own(_services, _newToken(get));
+  }
+
+  void changeService(String symbol) {
+    _ensureOpen();
+    final change = _library.lookupFunction<Uint32 Function(), int Function()>(symbol);
+    PolyGlueError.check(change());
+  }
+
+  bool containsService(String symbol) {
+    _ensureOpen();
+    final contains = _library.lookupFunction<Uint32 Function(Pointer<Uint8>), int Function(Pointer<Uint8>)>(symbol);
+    final present = _allocateBytes(1).cast<Uint8>();
+
+    try {
+      PolyGlueError.check(contains(present));
+      return present.value != 0;
+    } finally {
+      _free(present.cast());
+    }
+  }
+
+  Stream<void> observeService(String symbol) {
+    final observe = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Uint32, Pointer<PolyGlueToken>), int Function(Pointer<DartAttachment>, int, Pointer<PolyGlueToken>)>(symbol);
+    var key = 0;
+    late final StreamController<void> controller;
+    controller = StreamController<void>(
+      onListen: () {
+        try {
+          _ensureOpen();
+          key = _allocateKey();
+          _observations[key] = _newToken((output) => observe(_attachment, key, output));
+          _observers[key] = controller;
+          controller.add(null);
+        } catch (error, stack) {
+          controller.addError(error, stack);
+          controller.close();
+        }
+      },
+      onCancel: () => _stopObserving(key),
+    );
+    return controller.stream;
+  }
+
+  Future<void> closeServices() async {
+    _ensureOpen();
+    PolyGlueError.check(_closeServices(_attachment));
+
+    for (final key in _observers.keys.toList()) {
+      final controller = _observers[key];
+      _stopObserving(key);
+      await controller?.close();
+    }
+
+    await drainCallbacks();
+  }
+
+  void _stopObserving(int key) {
+    _observers.remove(key);
+    final token = _observations.remove(key);
+
+    if (token == null) {
+      return;
+    }
+
+    final status = _closeObservation(token);
+    _free(token.cast());
+    PolyGlueError.check(status);
+  }
+
   Future<void> drainCallbacks() async {
     await Future.wait(_roots.values.map((root) => root.released.future));
   }
@@ -193,7 +286,7 @@ final class DartBridge {
       return;
     }
 
-    if (_contexts != 0 || _owners != 0 || _roots.isNotEmpty || _operations.isNotEmpty) {
+    if (_contexts != 0 || _owners != 0 || _roots.isNotEmpty || _operations.isNotEmpty || _observers.isNotEmpty) {
       throw const PolyGlueError(11);
     }
 
@@ -270,6 +363,13 @@ final class DartBridge {
   }
 
   void _onReleased(int key) {
+    final observer = _observers[key];
+
+    if (observer != null) {
+      observer.add(null);
+      return;
+    }
+
     final complete = _operations.remove(key);
     if (complete != null) {
       complete();

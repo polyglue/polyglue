@@ -35,7 +35,10 @@ RESERVED_TYPES = {
     "PolyGlueToken",
     "ProviderOwner",
     "Result",
+    "ServiceRegistry",
+    "Stream",
     "String",
+    "Type",
     "Uint64",
     "VoidResult",
 } | {name for name in DART_ARRAY_TYPES.values() if name.endswith("List")}
