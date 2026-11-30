@@ -300,7 +300,10 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
 
     for identity, (declaration, scope) in sorted(entries.items()):
         if isinstance(declaration.body, InterfaceBody):
-            lowered_interfaces.append((identity, declaration, _lower_interface(declaration, declaration.body, identity, scope, types, prefix, graph, results, target, policy)))
+            # A redeclared inherited operation keeps its declaring interface, so only the interface's own operations are lowered here.
+            inherited = {operation.name for operation in analysis.operations[identity] if operation.declaring != identity}
+            body = replace(declaration.body, methods=tuple(method for method in declaration.body.methods if method.name not in inherited))
+            lowered_interfaces.append((identity, declaration, _lower_interface(declaration, body, identity, scope, types, prefix, graph, results, target, policy)))
 
         # A callback lowers to a one-operation interface whose single operation is invoke.
         if isinstance(declaration.body, CallableSignature):
@@ -316,12 +319,17 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
 
             lowered_interfaces.append((identity, declaration, lowered))
 
-    # Contracts are sealed after every interface node exists, so interfaces may refer to each other.
+    # Contracts are sealed after every interface node exists, so interfaces may refer to each other. A base is sealed before the interfaces that inherit it.
     interfaces = []
     interface_identities = set()
+    sealed: dict[tuple[str, ...], NativeInterface] = {}
+    pending = {identity: (declaration, unsealed) for identity, declaration, unsealed in lowered_interfaces}
+    order = TopologicalSorter({identity: () if unsealed.base is None else (unsealed.base,) for identity, (_, unsealed) in pending.items()}).static_order()
 
-    for identity, declaration, unsealed in lowered_interfaces:
-        interface = _seal_interface(unsealed, identity, graph)
+    for identity in order:
+        declaration, unsealed = pending[identity]
+        interface = _seal_interface(unsealed, identity, graph, sealed, declaration.span, symbols)
+        sealed[identity] = interface
         interfaces.append(interface)
         interface_identities.add(identity)
 
@@ -422,15 +430,22 @@ def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants:
 
 
 def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], target: str, policy: NamingPolicy, *, callback: bool = False) -> NativeInterface:
+    base = None
 
     if body.base is not None:
-        raise _unsupported("Native interface inheritance is not implemented", declaration.span)
+        base = scope.resolve(body.base.name, body.base.span)
+
+        if target not in _REFERENCE_TARGETS:
+            raise _unsupported("Interface inheritance currently requires the C or C++ target", declaration.span)
+
+        if base[:-1] != identity[:-1]:
+            raise _unsupported("Inheriting an interface of another module is not implemented", body.base.span)
 
     c_name, _ = lower_names(declaration.name, declaration.span, type_name=True)
     cpp_name = _public_name(policy, "callbacks" if callback else "interfaces", declaration.name, declaration.span)
     c_interface = f"{prefix}_{'callback' if callback else 'interface'}_{c_name}"
-    c_members = {"header"}
-    cpp_members = {"bind", "connect", cpp_name}
+    c_members = {"header", "base"}
+    cpp_members = {"bind", "connect", "cast", cpp_name}
     operations = []
 
     for method in body.methods:
@@ -473,14 +488,31 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     if asynchronous and any(item.captures_providers for operation in operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
         raise _unsupported("Interface references in an interface with async operations are not implemented", declaration.span)
 
-    graph.add(interface_node(identity, c_interface, cpp_name, operations, "callback" if callback else "interface"))
-    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback)
+    graph.add(interface_node(identity, c_interface, cpp_name, operations, "callback" if callback else "interface", base))
+    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base)
 
 
-def _seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph) -> NativeInterface:
+def _seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph, sealed: Mapping[tuple[str, ...], NativeInterface], span: SourceSpan, symbols: set[str]) -> NativeInterface:
     contract = graph.fingerprint(identity).abi
     operations = tuple(replace(operation, async_contract=async_contract(contract, ordinal)) if operation.async_prefix else operation for ordinal, operation in enumerate(interface.operations))
-    return replace(interface, operations=operations, contract=contract)
+    ancestors: tuple[NativeInterface, ...] = ()
+
+    if interface.base is not None:
+        parent = sealed[interface.base]
+        ancestors = (parent, *parent.ancestors)
+
+    if ancestors and (interface.has_async or any(ancestor.has_async for ancestor in ancestors)):
+        raise _unsupported("Inheritance of interfaces with async operations is not implemented", span)
+
+    inherited = [operation for ancestor in ancestors for operation in ancestor.operations]
+
+    if {operation.cpp_name for operation in operations} & {operation.cpp_name for operation in inherited}:
+        raise _unsupported("An operation that overloads an inherited operation is not implemented", span)
+
+    for operation in inherited:
+        _reserve(f"{interface.c_name}_{operation.function}", symbols, span)
+
+    return replace(interface, operations=operations, contract=contract, ancestors=ancestors)
 
 
 def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, policy: NamingPolicy, *, parameters: bool = False) -> tuple[NativeField, ...]:

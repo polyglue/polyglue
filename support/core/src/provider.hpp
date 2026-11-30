@@ -4,6 +4,7 @@
 #include <polyglue/abi.h>
 
 #include <memory>
+#include <vector>
 
 #include "attachment.hpp"
 #include "context.hpp"
@@ -21,11 +22,13 @@ class Provider {
     void accept() noexcept;
     const pg_provider_descriptor& descriptor() const noexcept;
     Attachment* attachment() const noexcept;
+    const std::vector<pg_provider_view>& views() const noexcept;
 
    private:
     std::shared_ptr<Context> context_;
     std::shared_ptr<Attachment> attachment_;
     pg_provider_descriptor descriptor_;
+    std::vector<pg_provider_view> views_;
     bool accepted_ = false;
 };
 

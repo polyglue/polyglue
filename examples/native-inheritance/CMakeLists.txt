@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueNativeInheritance LANGUAGES C CXX)
+
+enable_testing()
+option(POLYGLUE_CPP_SAMPLE "Build the C++ inheritance consumer" OFF)
+set(POLYGLUE_GENERATED_DIR "" CACHE PATH "Directory containing generated native bindings")
+add_subdirectory("${POLYGLUE_GENERATED_DIR}/support" support)
+
+add_executable(zoo-c zoo-c.c)
+set_target_properties(zoo-c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_include_directories(zoo-c PRIVATE "${POLYGLUE_GENERATED_DIR}")
+target_compile_options(zoo-c PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(zoo-c PRIVATE PolyGlue::runtime)
+add_test(NAME zoo-c COMMAND zoo-c)
+
+if(POLYGLUE_CPP_SAMPLE)
+    add_executable(zoo-cpp zoo-cpp.cpp)
+    set_target_properties(zoo-cpp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    target_include_directories(zoo-cpp PRIVATE "${POLYGLUE_GENERATED_DIR}")
+    target_compile_options(zoo-cpp PRIVATE -Wall -Wextra -Werror)
+    target_link_libraries(zoo-cpp PRIVATE PolyGlue::cpp)
+    add_test(NAME zoo-cpp COMMAND zoo-cpp)
+endif()

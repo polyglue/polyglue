@@ -91,3 +91,8 @@ add_executable(data-ref data-ref.c)
 set_target_properties(data-ref PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_link_libraries(data-ref PRIVATE PolyGlue::runtime)
 add_test(NAME data-ref COMMAND data-ref)
+
+add_executable(provider-views provider-views.c)
+set_target_properties(provider-views PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_link_libraries(provider-views PRIVATE PolyGlue::runtime)
+add_test(NAME provider-views COMMAND provider-views)

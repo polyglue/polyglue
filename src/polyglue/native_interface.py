@@ -11,3 +11,5 @@ class NativeInterface:
     contract: bytes
     has_async: bool
     callback: bool = False
+    base: tuple[str, ...] | None = None
+    ancestors: tuple[NativeInterface, ...] = ()

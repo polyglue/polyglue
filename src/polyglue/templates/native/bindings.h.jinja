@@ -148,6 +148,9 @@ typedef pg_status (PG_CALL *polyglue_submit_{{ operation.function }})(void *cook
 {% endfor %}
 typedef struct {{ interface.c_name }}_table {
     pg_abi_header header;
+{% if interface.ancestors %}
+    {{ interface.ancestors[0].c_name }}_table base;
+{% endif %}
 {% for operation in interface.operations %}
 {% if operation.async_contract %}
     pg_status (PG_CALL *{{ operation.c_name }})(void *cookie, pg_token completion, pg_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %});
@@ -164,10 +167,20 @@ static inline pg_contract_id {{ interface.c_name }}_contract(void) {
     return contract;
 }
 
+{% if interface.ancestors %}
+/* The provider advertises each inherited interface as a view over the base table embedded in its own table. */
+{% endif %}
 static inline pg_status {{ interface.c_name }}_bind(pg_token context, const {{ interface.c_name }}_table *table, void *cookie, pg_destroy_provider destroy, pg_token *owner) {
+{% if interface.ancestors %}
+    const pg_provider_view views[{{ interface.ancestors | length }}] = {
+{% for ancestor in interface.ancestors %}
+        { {{ ancestor.c_name }}_contract(), table ? &table->{{ "base." * loop.index }}header : NULL },
+{% endfor %}
+    };
+{% endif %}
     const pg_provider_descriptor descriptor = {
         {PG_ABI_VERSION, (uint32_t)sizeof(pg_provider_descriptor)}, {{ interface.c_name }}_contract(),
-        (const pg_abi_header *)table, cookie, destroy,
+        (const pg_abi_header *)table, cookie, destroy, {{ interface.ancestors | length }}u, {% if interface.ancestors %}views{% else %}NULL{% endif %},
     };
     return pg_provider_create(context, &descriptor, owner);
 }

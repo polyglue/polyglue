@@ -232,7 +232,7 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ('callback Done(): void; interface Service { run(@ownership("retained") @ownership("retained") done: Done): void; }', "NATIVE_UNSUPPORTED"),
         ('interface Service { run(@ownership("retained") count: int32): void; }', "NATIVE_UNSUPPORTED"),
         ("interface Service { static load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
-        ("interface Parent { id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
+        ("interface Parent { async id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
         ("record Value { new: int32; }", "NATIVE_NAME"),
         ("record Value { _2: int32; }", "NATIVE_NAME"),
         ("record FooBar { id: int32; } record Foo_Bar { id: int32; }", "NATIVE_NAME_COLLISION"),
@@ -1317,3 +1317,47 @@ def test_public_constants_join_the_contract_and_reject_unsupported_forms(tmp_pat
     for index, (target, source, message) in enumerate(cases):
         with pytest.raises(SemanticError, match=message):
             Compiler.from_file(project(tmp_path / f"case-{index}", source)).validate(target)
+
+
+def test_interface_inheritance_orders_bases_and_advertises_views(tmp_path):
+    source = "interface Dog : Animal { bark(): int32; name(): int32; } interface Animal : Named { legs(): int32; } interface Named { name(): int32; } interface Other { run(): void; }"
+    plan = Compiler.from_file(project(tmp_path / "input", source)).validate("cpp")
+    interfaces = {interface.cpp_name: interface for interface in plan.interfaces}
+    names = [interface.cpp_name for interface in plan.interfaces]
+    inventory = {item.name: item for item in AbiInventory(plan).types}
+    nodes = {node.identity: node for node in plan.fingerprints}
+
+    assert names.index("Named") < names.index("Animal") < names.index("Dog")
+    assert [operation.cpp_name for operation in interfaces["Dog"].operations] == ["bark"] and [ancestor.cpp_name for ancestor in interfaces["Dog"].ancestors] == ["Animal", "Named"]
+    assert [field.name for field in inventory["pg_demo_interface_dog_table"].layouts[0].fields] == ["header", "base", "bark"]
+    assert nodes[("demo", "Dog")].abi != nodes[("demo", "Other")].abi and interfaces["Other"].ancestors == ()
+
+    output = tmp_path / "out"
+    Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
+    header = (output / "polyglue-native.h").read_text(encoding="utf-8")
+    cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
+    assert "{ pg_demo_interface_named_contract(), table ? &table->base.base.header : NULL }," in header and "destroy, 0u, NULL," in header
+    assert "class Dog : public Animal {" in cpp and "static ::std::shared_ptr<Dog> cast(const ::std::shared_ptr<Named>& value);" in cpp
+    assert "if (call.table == &pg_demo_interface_dog_bridge_table().base.base.header) {" in cpp
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "message"),
+    [
+        ("interface Parent { id(): int32; } interface Child : Parent { run(): void; }", "swift", "Interface inheritance currently requires the C or C\\+\\+ target"),
+        ("interface Parent { id(): int32; } interface Child : Parent { async run(): void; }", "cpp", "Inheritance of interfaces with async operations is not implemented"),
+        ("interface Parent { id(): int32; } interface Child : Parent { Id(): int32; }", "cpp", "An operation that overloads an inherited operation is not implemented"),
+    ],
+)
+def test_interface_inheritance_rejects_unsupported_hierarchies(tmp_path, source, target, message):
+    with pytest.raises(SemanticError, match=message):
+        Compiler.from_file(project(tmp_path, source)).validate(target)
+
+
+def test_interface_inheritance_rejects_a_base_from_another_module(tmp_path):
+    config = _layered_project(tmp_path / "layered", "import domain.Clock; interface Watch : Clock { tick(): void; }")
+    analysis, manifests, _ = load_source_config(config)
+    c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
+
+    with pytest.raises(SemanticError, match="Inheriting an interface of another module is not implemented"):
+        lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "cpp", ("repository",), c_prefixes)

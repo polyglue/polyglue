@@ -81,12 +81,23 @@ typedef struct pg_contract_id {
 
 typedef void(PG_CALL* pg_destroy_provider)(void* cookie);
 
+/* A base view lets callers of an inherited interface enter the same provider through the base table. */
+typedef struct pg_provider_view {
+    pg_contract_id contract;
+    const pg_abi_header* table;
+} pg_provider_view;
+
+#define PG_PROVIDER_MAX_VIEWS 64u
+
+/* The runtime copies the view array at creation. Each view table must stay valid while the provider lives. */
 typedef struct pg_provider_descriptor {
     pg_abi_header header;
     pg_contract_id contract;
     const pg_abi_header* table;
     void* cookie;
     pg_destroy_provider destroy;
+    uint32_t view_count;
+    const pg_provider_view* views;
 } pg_provider_descriptor;
 
 typedef struct pg_provider_call {
@@ -115,6 +126,7 @@ PG_API pg_status PG_CALL pg_provider_lease(pg_token owner, uint32_t flags, pg_to
 PG_API pg_status PG_CALL pg_provider_revoke(pg_token lease);
 PG_API pg_status PG_CALL pg_provider_enter(pg_token owner, pg_contract_id contract, uint32_t table_size, pg_provider_call* call);
 PG_API pg_status PG_CALL pg_provider_leave(pg_token pin);
+PG_API pg_status PG_CALL pg_provider_supports(pg_token owner, pg_contract_id contract, uint32_t table_size);
 
 static inline int pg_provider_is_empty(pg_token owner) {
     return !owner.origin[0] && !owner.origin[1] && !owner.context && !owner.ticket;

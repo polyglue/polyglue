@@ -61,6 +61,13 @@ jobs:
           cmake --build build/constant-consumer --parallel
           ctest --test-dir build/constant-consumer --output-on-failure
 
+      - name: Inheritance
+        run: |
+          uv run --locked polyglue generate --config examples/native-inheritance/module.yaml --target c --output build/generated-inheritance
+          cmake -S examples/native-inheritance -B build/inheritance-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-inheritance" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/inheritance-consumer --parallel
+          ctest --test-dir build/inheritance-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async

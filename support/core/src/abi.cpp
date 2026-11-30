@@ -189,6 +189,25 @@ extern "C" pg_status PG_CALL pg_provider_create(pg_token scope, const pg_provide
         return PG_INVALID_DESCRIPTOR;
     }
 
+    if (descriptor->view_count > PG_PROVIDER_MAX_VIEWS || (descriptor->view_count != 0 && !aligned(descriptor->views))) {
+        *owner = {};
+        return PG_INVALID_DESCRIPTOR;
+    }
+
+    for (std::uint32_t index = 0; index < descriptor->view_count; ++index) {
+        const auto* table = descriptor->views[index].table;
+
+        if (!aligned(table) || table->struct_size < sizeof(pg_abi_header)) {
+            *owner = {};
+            return PG_INVALID_DESCRIPTOR;
+        }
+
+        if (table->abi_version != PG_ABI_VERSION) {
+            *owner = {};
+            return PG_INCOMPATIBLE_ABI;
+        }
+    }
+
     if (overlaps(owner, sizeof(*owner), descriptor->table, descriptor->table->struct_size)) {
         return PG_INVALID_ARGUMENT;
     }
@@ -235,6 +254,10 @@ extern "C" pg_status PG_CALL pg_provider_enter(pg_token owner, pg_contract_id co
 
     *call = {};
     return call_runtime(&Runtime::enter, owner, contract, table_size, *call);
+}
+
+extern "C" pg_status PG_CALL pg_provider_supports(pg_token owner, pg_contract_id contract, uint32_t table_size) {
+    return call_runtime(&Runtime::supports, owner, contract, table_size);
 }
 
 extern "C" pg_status PG_CALL pg_provider_leave(pg_token pin) {

@@ -73,6 +73,14 @@ jobs:
           cmake --build build/stream-consumer --parallel
           ctest --test-dir build/stream-consumer --output-on-failure
 
+      - name: Inheritance
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-inheritance/module.yaml --target cpp --output build/generated-inheritance
+          cmake -S examples/native-inheritance -B build/inheritance-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-inheritance" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/inheritance-consumer --parallel
+          ctest --test-dir build/inheritance-consumer --output-on-failure
+
       - name: Constants
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

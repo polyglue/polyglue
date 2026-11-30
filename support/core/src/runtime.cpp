@@ -410,8 +410,8 @@ pg_status Runtime::enter(pg_token owner, pg_contract_id contract, std::uint32_t 
     }
 
     const auto& descriptor = provider->descriptor();
-
-    const auto compatible = validate_contract(*provider, contract, table_size);
+    const pg_abi_header* table = nullptr;
+    const auto compatible = select_view(*provider, contract, table_size, table);
 
     if (compatible != PG_OK) {
         return compatible;
@@ -430,8 +430,41 @@ pg_status Runtime::enter(pg_token owner, pg_contract_id contract, std::uint32_t 
         attachment->executions.fetch_add(1, std::memory_order_relaxed);
     }
 
-    call = {pin, descriptor.table, descriptor.cookie};
+    call = {pin, table, descriptor.cookie};
     return PG_OK;
+}
+
+// A support check never enters the provider, so it needs no executor and consumes no one-shot lease.
+pg_status Runtime::supports(pg_token owner, pg_contract_id contract, std::uint32_t table_size) {
+    const std::lock_guard lock(mutex_);
+    std::shared_ptr<Provider> provider;
+    const auto kind = check(owner, TicketKind::lease) == PG_OK ? TicketKind::lease : TicketKind::provider;
+    const auto status = find_provider(owner, kind, provider);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    const pg_abi_header* table = nullptr;
+    return select_view(*provider, contract, table_size, table);
+}
+
+pg_status Runtime::select_view(const Provider& provider, pg_contract_id contract, std::uint32_t table_size, const pg_abi_header*& table) {
+    const auto primary = validate_contract(provider, contract, table_size);
+
+    if (primary != PG_INCOMPATIBLE_CONTRACT) {
+        table = provider.descriptor().table;
+        return primary;
+    }
+
+    for (const auto& view : provider.views()) {
+        if (std::equal(std::begin(contract.digest), std::end(contract.digest), std::begin(view.contract.digest))) {
+            table = view.table;
+            return view.table->struct_size == table_size ? PG_OK : PG_INCOMPATIBLE_ABI;
+        }
+    }
+
+    return PG_INCOMPATIBLE_CONTRACT;
 }
 
 pg_status Runtime::validate_contract(const Provider& provider, pg_contract_id contract, std::uint32_t table_size) {

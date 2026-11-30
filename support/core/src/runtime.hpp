@@ -54,6 +54,7 @@ class Runtime {
     pg_status retain(pg_token owner, pg_token& retained);
     pg_status lease(pg_token owner, std::uint32_t flags, pg_token& lease);
     pg_status enter(pg_token owner, pg_contract_id contract, std::uint32_t table_size, pg_provider_call& call);
+    pg_status supports(pg_token owner, pg_contract_id contract, std::uint32_t table_size);
     pg_status retire(pg_token ticket, TicketKind kind);
 
     pg_status validate_async_binding(pg_token control, pg_token provider, pg_contract_id contract, std::uint32_t table_size);
@@ -95,6 +96,7 @@ class Runtime {
     void dispatch_cancellation(CancellationObserver& observer);
     pg_status find_async_binding(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const;
     static pg_status validate_contract(const Provider& provider, pg_contract_id contract, std::uint32_t table_size);
+    static pg_status select_view(const Provider& provider, pg_contract_id contract, std::uint32_t table_size, const pg_abi_header*& table);
     void discard_unclaimed(AsyncOperation& operation, AsyncPayload& discarded);
     pg_token issue(std::uint64_t context, TicketKind kind);
 

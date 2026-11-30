@@ -1,0 +1,17 @@
+interface Named {
+    name(): string;
+}
+
+interface Animal : Named {
+    legs(): int32;
+}
+
+interface Dog : Animal {
+    name(): string;
+    bark(times: int32): string;
+}
+
+interface Keeper {
+    describe(animal: Animal): string;
+    adopt(animal: Animal): Named;
+}

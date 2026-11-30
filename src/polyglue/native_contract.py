@@ -43,13 +43,16 @@ def enum_node(definition: NativeEnum) -> ContractNode:
     return ContractNode(definition.type.identity, definition.type.nominal, semantic, abi, public, frozenset())
 
 
-def interface_node(identity: tuple[str, ...], c_name: str, cpp_name: str, operations: Iterable[NativeOperation], kind: str) -> ContractNode:
+def interface_node(identity: tuple[str, ...], c_name: str, cpp_name: str, operations: Iterable[NativeOperation], kind: str, base: tuple[str, ...] | None = None) -> ContractNode:
     operations = tuple(operation for operation in operations)
-    semantic = tuple((operation.logical_name, bool(operation.async_prefix), tuple((_semantic_type(argument.type), argument.type.lifetime) for argument in operation.arguments), _semantic_type(operation.result)) for operation in operations)
-    abi = tuple((bool(operation.async_prefix), tuple(_abi_type(argument.type) for argument in operation.arguments), _abi_type(operation.result)) for operation in operations)
-    public = (c_name, cpp_name, tuple((operation.c_name, operation.cpp_name, operation.function, operation.async_prefix, tuple(_public_type(argument.type) for argument in operation.arguments), _public_type(operation.result)) for operation in operations))
+    # A base entry is added only for a derived interface, so the digests of interfaces without a base do not change.
+    inherited: tuple[CanonicalValue, ...] = () if base is None else (("base", base),)
+    semantic = inherited + tuple((operation.logical_name, bool(operation.async_prefix), tuple((_semantic_type(argument.type), argument.type.lifetime) for argument in operation.arguments), _semantic_type(operation.result)) for operation in operations)
+    abi = inherited + tuple((bool(operation.async_prefix), tuple(_abi_type(argument.type) for argument in operation.arguments), _abi_type(operation.result)) for operation in operations)
+    public = (c_name, cpp_name, *inherited, tuple((operation.c_name, operation.cpp_name, operation.function, operation.async_prefix, tuple(_public_type(argument.type) for argument in operation.arguments), _public_type(operation.result)) for operation in operations))
     types = [operation.result for operation in operations] + [argument.type for operation in operations for argument in operation.arguments]
-    return ContractNode(identity, kind, semantic, abi, public, _references(types))
+    references = _references(types) | ({base} if base is not None else set())
+    return ContractNode(identity, kind, semantic, abi, public, frozenset(references))
 
 
 def _semantic_type(native_type: NativeType) -> CanonicalValue:

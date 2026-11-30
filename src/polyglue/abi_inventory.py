@@ -64,6 +64,11 @@ class AbiInventory:
 
         for interface in plan.interfaces:
             members = [("header", "pg_abi_header", "pg_abi_header")]
+
+            if interface.ancestors:
+                base = f"{interface.ancestors[0].c_name}_table"
+                members.append(("base", base, base))
+
             members.extend((operation.c_name, "function pointer", _POINTER) for operation in interface.operations)
             types.append(self._record_type(f"{interface.c_name}_table", "table", "borrowed", (), members))
 
