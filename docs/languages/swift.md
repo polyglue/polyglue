@@ -1,0 +1,262 @@
+# PolyGlue for Swift
+
+PolyGlue generates Swift protocols, structs and enums for your IDL, plus the bridge to the shared C layer. A Swift app on iOS or macOS can call services written in C++ and can provide services that C++ calls. This page shows how to build the generated code, call and implement interfaces, use the service registry and use each IDL feature in Swift.
+
+## Generate and build
+
+Generate Swift for the app and C++ for the core that links the PolyGlue runtime.
+
+```bash
+polyglue generate --config module.yaml --target swift --output generated/swift
+polyglue generate --config module.yaml --target cpp --output generated/cpp
+```
+
+The Swift folder contains:
+
+- `polyglue-native.swift`: the generated Swift API.
+- `native-abi/module.modulemap`: a Clang module named `PolyGlueNativeABI` for the shared C layer.
+- `support/swift/`: PolyGlue Swift helpers such as `ServiceRegistry` and `PolyGlueRuntimeError`.
+- `support/c/include/`: the C headers the module map uses.
+
+Build the C++ core and the PolyGlue runtime with CMake, as the [C++ guide](cpp.md#generate-and-build) shows. Then compile the generated Swift and the Swift support files into one Swift module. With `swiftc`, as the CI workflow does:
+
+```bash
+swiftc -swift-version 6 -parse-as-library -module-name DemoBindings \
+    -I generated/swift/native-abi -Xcc -Igenerated/swift/support/c/include \
+    -emit-module -emit-library -static \
+    generated/swift/polyglue-native.swift generated/swift/support/swift/*.swift \
+    -o libDemoBindings.a
+```
+
+In Xcode, put the same files in a framework or Swift package target, add `generated/swift/native-abi` and `generated/swift/support/c/include` to the import and header search paths, and link the C++ library and the runtime library. Your app imports the module:
+
+```swift
+import DemoBindings
+```
+
+The full working build is the "Service registry" step in [.github/workflows/swift.yml](../../.github/workflows/swift.yml).
+
+## Get a service
+
+The C++ core opens the PolyGlue context and selects it as the default at startup. After that, Swift gets services from the global registry by protocol.
+
+```swift
+let registry = try ServiceRegistry.global
+let store = try registry.get(Store.self)
+let total = try store.count()
+```
+
+`store` is a normal Swift object. Calls go to the implementation, in C++ or any other language. Swift releases the service when the last reference to it goes away.
+
+## Provide a service
+
+Implement the generated protocol and register it. The implementation must be `Sendable`, because other languages can call it from their threads.
+
+```idl
+interface Store {
+    count(): int32;
+}
+```
+
+```swift
+final class MemoryStore: Store, Sendable {
+    func count() throws -> Int32 { 3 }
+}
+
+let registration = try ServiceRegistry.global.register(Store.self, MemoryStore())
+```
+
+Keep `registration` while the service must be available. Call `try registration.unregister()` to remove it earlier. A type that must run on the main thread, such as a player, can be `@MainActor`. Its async operations then run on the main actor.
+
+[Share services between layers](../cross-layer-calls.md) shows a Swift media player used from C++, dynamic lookups and registration policies.
+
+## Errors
+
+Every generated operation `throws`. A failure in the other language arrives as `PolyGlueRuntimeError`, and its `status` tells you what happened.
+
+```swift
+do {
+    _ = try store.count()
+} catch let error as PolyGlueRuntimeError {
+    print(error.status == POLYGLUE_MISSING_SERVICE)
+}
+```
+
+Throw `PolyGlueRuntimeError(status:)` from your implementation to report a specific status. Any other error becomes `POLYGLUE_PROVIDER_FAILED`.
+
+## Types
+
+| IDL | Swift |
+| --- | --- |
+| `bool` | `Bool` |
+| `int8` to `int64` | `Int8` to `Int64` |
+| `uint8` to `uint64` | `UInt8` to `UInt64` |
+| `float32`, `float64` | `Float`, `Double` |
+| `string` | `String` |
+| `bytes` | `Data` |
+| `optional<T>` | `T?` |
+| `array<T>` | `ContiguousArray<T>` |
+| `list<T>` | `[T]` |
+| record | `struct` |
+| enum | `enum` with `Int32` raw values |
+| flags | `OptionSet` with a `UInt32` raw value |
+| interface | `protocol` |
+| `Result<T, E>` | `Swift.Result<T, E>` when `E` is an enum, otherwise `PolyGlueResult<T, E>` |
+
+## Features
+
+The [IDL feature guide](../idl-feature-guide.md) explains each feature with the same IDL.
+
+### Records and default values
+
+```idl
+record Settings {
+    retries: int32 = 3;
+    verbose: bool;
+}
+```
+
+```swift
+let settings = Settings(verbose: true)
+let custom = Settings(retries: 5, verbose: false)
+```
+
+Records are immutable structs. Fields with a default can be left out.
+
+### Text and bytes
+
+```idl
+interface Files {
+    read(path: string): bytes;
+}
+```
+
+```swift
+let data: Data = try files.read(path: "notes.txt")
+```
+
+Text crosses as UTF-8 and keeps every character, including embedded NUL. Each call copies the data.
+
+### Enums
+
+```idl
+enum Mode { Idle = 0, Busy = 1 }
+```
+
+```swift
+let mode = Mode.Busy
+let raw = mode.rawValue
+```
+
+An unknown value from the other side fails the call instead of creating an invalid enum.
+
+### Flags
+
+```idl
+flags Access { Read = 1, Write = 2 }
+```
+
+```swift
+let access: Access = [.Read, .Write]
+let canWrite = access.contains(.Write)
+```
+
+### Optional values
+
+```idl
+interface Catalog {
+    find(key: optional<string>): optional<int32>;
+}
+```
+
+```swift
+let missing = try catalog.find(key: nil)
+let found = try catalog.find(key: "apple")
+```
+
+### Arrays and lists
+
+```idl
+interface Stats {
+    sum(values: array<int32>): int64;
+    names(ids: list<uint64>): list<string>;
+}
+```
+
+```swift
+let total = try stats.sum(values: [1, 2, 3])
+let names = try stats.names(ids: [1, 2])
+```
+
+Use `array` for numbers you process in bulk and `list` for everything else. Lists of records and enums are not available in Swift yet.
+
+### Async operations
+
+```idl
+interface Loader {
+    async load(id: int32): string;
+}
+```
+
+```swift
+let text = try await loader.load(id: 7)
+```
+
+An async protocol is `Sendable`. To implement it, write an `async throws` method:
+
+```swift
+final class DiskLoader: Loader {
+    func load(id: Int32) async throws -> String {
+        "item \(id)"
+    }
+}
+```
+
+Cancelling the Swift task asks the other side to stop and throws `CancellationError` when cancellation wins.
+
+### Results
+
+```idl
+enum LoginError { InvalidCredentials = 1 }
+
+interface Auth {
+    login(user: string, password: string): Result<string, LoginError>;
+}
+```
+
+```swift
+switch try auth.login(user: "ana", password: "secret") {
+case .success(let token):
+    print(token)
+case .failure(.InvalidCredentials):
+    print("wrong password")
+}
+```
+
+`try` handles runtime failures. The `Result` carries business errors.
+
+### Custom names
+
+`@c.name` changes the shared C symbol and has no visible effect in Swift. `@swift.name` and `@swift.label` are accepted in IDL but not applied yet.
+
+## Not available yet
+
+These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
+
+- Lists of records and enums, sets and maps
+- Variants, `date`, `timestamp` and `duration`
+- Constants
+- Interfaces as values, inheritance and overloads
+- Generic records
+- Callbacks and streams
+- `DataView`, `MutableDataView` and `DataRef`
+- `CancellationToken`
+- Imports from other modules
+- `uuid`, `static` operations, `WeakRef` and `private` declarations
+
+## Next steps
+
+- [Getting started](../getting-started.md)
+- [Share services between layers](../cross-layer-calls.md)
+- [IDL feature guide](../idl-feature-guide.md)
+- Runnable examples: [examples/apple/registry](../../examples/apple/registry), [examples/apple/async](../../examples/apple/async) and the other folders in [examples/apple](../../examples/apple).

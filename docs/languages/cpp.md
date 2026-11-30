@@ -1,0 +1,421 @@
+# PolyGlue for C++
+
+C++ is the most complete PolyGlue target. Every IDL feature that PolyGlue generates today is available in C++20, and C++ is usually where the shared core of an app lives. This page shows how to build the generated code, implement and call interfaces, use the service registry and use each IDL feature.
+
+## Generate and build
+
+Declare the target in `module.yaml` and generate.
+
+```yaml
+module:
+  name: demo
+sources: [demo.idl]
+targets:
+  cpp:
+    namespace: app::demo
+```
+
+```bash
+polyglue generate --config module.yaml --target cpp --output generated/cpp
+```
+
+The output folder contains:
+
+- `polyglue-native.hpp`: the C++ types and interfaces. Include this one.
+- `polyglue-native.h`: the C layer that every language shares. The C++ header includes it.
+- `support/`: the PolyGlue runtime and C++ helpers, with a `CMakeLists.txt`.
+
+Add the support folder to your CMake project and link `PolyGlue::cpp`.
+
+```cmake
+add_subdirectory(generated/cpp/support polyglue-support)
+add_library(app-core STATIC app-core.cpp)
+target_include_directories(app-core PRIVATE generated/cpp)
+target_link_libraries(app-core PUBLIC PolyGlue::cpp)
+set_target_properties(app-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+```
+
+Each app links the runtime once, even when it uses several modules.
+
+## Start the runtime
+
+All languages in the app share one context. Open it once at startup and select it as the default, so every layer can use the global registry.
+
+```cpp
+#include <polyglue/default-context.hpp>
+#include <polyglue/service-registry.hpp>
+
+polyglue_token context{};
+polyglue_context_open(&context);
+auto selection = polyglue::DefaultContext::select(context);
+```
+
+At shutdown, release your services and registrations, destroy `selection`, then close and release the context.
+
+```cpp
+polyglue_context_close(context);
+polyglue_context_await_closed(context, 5000);
+polyglue_context_release(context);
+```
+
+## Implement an interface
+
+Every IDL interface becomes an abstract class. Derive from it.
+
+```idl
+interface Store {
+    count(): int32;
+    rename(name: string): string;
+}
+```
+
+```cpp
+class MemoryStore final : public app::demo::Store {
+   public:
+    int32_t count() override { return 3; }
+    std::string rename(std::string name) override { return name + "!"; }
+};
+```
+
+Throw `polyglue::RuntimeError` with a status to report a failure. The caller in any language receives that status.
+
+## Register and use services
+
+Register an implementation so other layers can find it, and get services that other layers registered.
+
+```cpp
+auto registry = polyglue::ServiceRegistry::global();
+auto registration = registry.registerService<app::demo::Store>(std::make_shared<MemoryStore>());
+
+std::shared_ptr<app::demo::Store> store = registry.get<app::demo::Store>();
+int32_t total = store->count();
+```
+
+`registerService` returns a move-only `ServiceRegistration`. The service stays registered until you call `unregister()` or destroy the registration. When the service was registered in C++, `get` returns your own object. When it lives in another language, `get` returns a proxy that forwards each call.
+
+[Share services between layers](../cross-layer-calls.md) explains dynamic lookups, policies and separate registries.
+
+## Types
+
+| IDL | C++ |
+| --- | --- |
+| `bool` | `bool` |
+| `int8` to `int64` | `int8_t` to `int64_t` |
+| `uint8` to `uint64` | `uint8_t` to `uint64_t` |
+| `float32`, `float64` | `float`, `double` |
+| `string` | `std::string` |
+| `bytes` | `std::vector<std::uint8_t>` |
+| `optional<T>` | `std::optional<T>` |
+| `array<T>`, `list<T>` | `std::vector<T>` |
+| `set<K>`, `map<K, V>` | `std::set<K>`, `std::map<K, V>` |
+| `date` | `std::chrono::year_month_day` |
+| `timestamp` | `polyglue::Timestamp` (microseconds since 1970) |
+| `duration` | `std::chrono::nanoseconds` |
+| `Result<T, E>` | `polyglue::Result<T, E>` |
+| record | `struct` |
+| enum | `enum class` with the declared values |
+| flags | a class with `|`, `&`, `^`, `~` and `fromBits` |
+| variant | a struct with a `std::variant` member named `value` |
+| interface | `std::shared_ptr<Interface>` |
+| callback | `std::function` |
+| `Stream<T>` | `polyglue::StreamSource` |
+| `DataView`, `MutableDataView` | `std::span<const std::uint8_t>`, `std::span<std::uint8_t>` |
+| `DataRef` | `polyglue::DataRef` |
+| `CancellationToken` | `polyglue::CancellationToken` |
+
+## Features
+
+Each feature is explained with the same IDL in the [IDL feature guide](../idl-feature-guide.md). This section shows the C++ side.
+
+### Records and default values
+
+```idl
+record Settings {
+    retries: int32 = 3;
+    verbose: bool;
+}
+```
+
+```cpp
+app::demo::Settings settings(true);
+settings.retries = 5;
+```
+
+A record without defaults is a plain aggregate, such as `Point{1, 2}`. With defaults, the constructor takes the fields without a default first.
+
+### Enums and flags
+
+```idl
+enum Mode { Idle = 0, Busy = 1 }
+flags Access { Read = 1, Write = 2 }
+```
+
+```cpp
+auto mode = app::demo::Mode::Busy;
+auto access = app::demo::Access::Read | app::demo::Access::Write;
+auto checked = app::demo::Access::fromBits(3);
+```
+
+`fromBits` throws `polyglue::RuntimeError` with `POLYGLUE_INVALID_ARGUMENT` for unknown bits.
+
+### Optional values, arrays, lists, sets and maps
+
+```idl
+interface Catalog {
+    find(key: optional<string>): optional<int32>;
+    tags(names: list<string>): map<string, int32>;
+}
+```
+
+```cpp
+std::optional<int32_t> found = catalog->find("apple");
+std::map<std::string, int32_t> counts = catalog->tags({"new", "sale"});
+```
+
+### Variants
+
+```idl
+variant Shape { Circle: float64; Empty; }
+```
+
+```cpp
+app::demo::Shape shape{app::demo::Shape::Circle{2.0}};
+
+if (std::holds_alternative<app::demo::Shape::Empty>(shape.value)) {
+    return;
+}
+```
+
+### Date and time
+
+```idl
+interface Calendar {
+    next(day: date): timestamp;
+}
+```
+
+```cpp
+using namespace std::chrono;
+polyglue::Timestamp when = calendar->next(year{2026} / November / 30);
+```
+
+### Constants
+
+```idl
+const MaxItems: int32 = 10;
+```
+
+```cpp
+std::array<int32_t, app::demo::MAX_ITEMS> slots{};
+```
+
+### Async operations
+
+```idl
+interface Loader {
+    async load(id: int32): string;
+}
+```
+
+Callers receive a `polyglue::Future<T>`. Call `get()` to wait, or `co_await` it in a coroutine.
+
+```cpp
+std::string text = loader->load(7).get();
+```
+
+An async implementation derives from the nested `Provider` class. It receives a `Completion` and completes it once, from any thread.
+
+```cpp
+class DiskLoader final : public app::demo::Loader::Provider {
+   public:
+    void load(int32_t id, polyglue::Completion<std::string> completion) override {
+        workers.submit([id, completion = std::move(completion)]() mutable {
+            completion.complete("item " + std::to_string(id));
+        });
+    }
+};
+```
+
+`completion.fail(status)` reports a failure. PolyGlue never starts a thread for you: run blocking work on your own executor.
+
+### Cancellation
+
+```idl
+interface Downloads {
+    async fetch(url: string, cancel: CancellationToken): bytes;
+}
+```
+
+```cpp
+polyglue::CancellationSource source(context);
+auto download = downloads->fetch("file.bin", source.token());
+source.cancel();
+```
+
+The implementation checks `cancel.requested()` while it works.
+
+### Results
+
+```idl
+enum LoginError { InvalidCredentials = 1 }
+
+interface Auth {
+    login(user: string, password: string): Result<string, LoginError>;
+}
+```
+
+```cpp
+auto outcome = auth->login("ana", "secret");
+
+if (!outcome.isSuccess() && outcome.error() == app::demo::LoginError::InvalidCredentials) {
+    return;
+}
+```
+
+An implementation returns `polyglue::Result<std::string, LoginError>::success("token")` or `::failure(LoginError::InvalidCredentials)`.
+
+### Interfaces as values
+
+```idl
+interface Item { name(): string; }
+interface Store { find(id: int32): Item; }
+```
+
+```cpp
+std::shared_ptr<app::demo::Item> item = store->find(7);
+```
+
+The value is a reference to the same implementation. Your own C++ objects come back as the original objects.
+
+### Inheritance
+
+```idl
+interface Animal { name(): string; }
+interface Dog : Animal { bark(): string; }
+```
+
+```cpp
+std::shared_ptr<app::demo::Animal> animal = dog;
+auto again = app::demo::Dog::cast(animal);
+```
+
+### Overloads
+
+```idl
+interface Log {
+    write(value: int32): void;
+    write(value: string): void;
+}
+```
+
+```cpp
+log->write(42);
+log->write(std::string("ready"));
+```
+
+### Generic records
+
+```idl
+record Page<T> { items: list<T>; }
+specialize Page<int32> as NumberPage;
+```
+
+```cpp
+app::demo::NumberPage page{{1, 2, 3}};
+```
+
+### Callbacks
+
+```idl
+callback Progress(done: int64, total: int64): bool;
+
+interface Downloader {
+    run(size: int64, progress: Progress): int64;
+}
+```
+
+```cpp
+downloader->run(100, [](int64_t done, int64_t total) { return done < total; });
+```
+
+A plain callback parameter is valid only during the call. `@ownership("retained")` lets the implementation keep it, and `@ownership("one-shot")` lets it call it once later.
+
+### Streams
+
+```idl
+interface Sensor {
+    readings(count: int32): Stream<float64>;
+}
+```
+
+```cpp
+auto subscription = sensor->readings(10).subscribe();
+
+while (auto value = subscription.next()) {
+    std::printf("%f\n", *value);
+}
+```
+
+An implementation creates the stream with `polyglue::make_stream`, which gives a producer and the source to return. It sends values with `producer.send(value)`, usually from a worker thread, and finishes with `producer.end()`.
+
+```cpp
+using Readings = decltype(std::declval<Sensor&>().readings(0));
+
+Readings readings(int32_t count) override {
+    auto [producer, source] = polyglue::make_stream<Readings>(context, 2);
+    workers.emplace_back([count, producer = std::move(producer)]() mutable {
+        for (int32_t index = 0; index < count; ++index) {
+            producer.send(index * 0.5);
+        }
+
+        producer.end();
+    });
+    return std::move(source);
+}
+```
+
+### Buffers
+
+```idl
+interface Image {
+    checksum(data: DataView): uint32;
+    invert(data: MutableDataView): void;
+    keep(data: DataRef): void;
+}
+```
+
+```cpp
+std::vector<std::uint8_t> pixels(4096);
+auto sum = image->checksum(pixels);
+image->invert(pixels);
+image->keep(polyglue::DataRef::copy(context, pixels));
+```
+
+A view is valid only during the call. A `DataRef` is shared and can be kept.
+
+### Custom names
+
+```idl
+@cpp.name("AccountStore")
+interface Store {
+    @cpp.name("fetchAccount") find(id: uint64): string;
+}
+```
+
+The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` changes the case of every name, see [Configuration](../configuration.md#c-naming).
+
+## Not available yet
+
+- `uuid`
+- `static` operations and factories
+- `WeakRef<T>`
+- `private` records, enums and interfaces
+- References to interfaces that have async operations
+
+## Next steps
+
+- [Getting started](../getting-started.md)
+- [IDL feature guide](../idl-feature-guide.md)
+- [Share services between layers](../cross-layer-calls.md)
+- [Configuration](../configuration.md)
+- Runnable examples: [examples/native-registry](../../examples/native-registry), [examples/native-async](../../examples/native-async), [examples/native-streams](../../examples/native-streams) and the other `examples/native-*` folders.

@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (118 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (68 tasks, 30 days) |
+| TODO (118 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (1 task) | DONE (68 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | — | **[KB-458 · Generate registry adapters for Swift and Kotlin](#kb-458)**<br>🟠 high · `feature` · 7/10 | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-458 · Generate registry adapters for Swift and Kotlin](#kb-458)**<br>🟠 high · `feature` · 7/10 | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-509 · Pass interface references through async operations in C and C++](#kb-509)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-499 · Pass DataRef through async operations, optionals, lists and results in C and C++](#kb-499)**<br>🟠 high · `feature` · 5/10 |
@@ -803,11 +803,10 @@ Objective-C and Swift importer consumers passed with the same generated Clang mo
 #### Attachments
 
 - [Configuration](docs/configuration.md)
-- [Native support prototype](docs/native-support.md)
-- [Native generation and consumer build](docs/native-generation.md)
-- [Swift generation and consumer build](docs/swift-generation.md)
-- [Objective-C generation and Swift importer build](docs/objc-generation.md)
-- [Kotlin generation and Android consumer build](docs/kotlin-generation.md)
+- [C++ guide](docs/languages/cpp.md)
+- [Swift guide](docs/languages/swift.md)
+- [Objective-C guide](docs/languages/objective-c.md)
+- [Kotlin guide](docs/languages/kotlin.md)
 
 ### KB-353
 
@@ -4482,11 +4481,11 @@ The prefix rename is in `ef3be78` and the underscore cleanup in `3646b19`. Local
 ### KB-514
 
 - **Title:** Rewrite the user documentation in simple English
-- **Status:** doing
+- **Status:** review
 - **Type:** docs
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Built a feature by target availability matrix by generating every IDL construct for every target, to write the new pages from facts. Writing the new structure: getting started, the IDL guide, the registry guide, configuration and one page per language.
+- **Progress:** The old pages are deleted and the new set is written: getting started, the IDL feature guide, the registry guide, configuration and one guide per language. The feature tables come from generating every IDL construct for every target. The C++ snippets compile against generated code, the Swift snippets typecheck, the C and Objective-C snippets were compiled and run, and the getting started C++ program runs. The Dart and JavaScript snippets were checked against generated code only, because those toolchains are not installed here. Waiting for the owner to review the pages.
 
 #### Description
 
@@ -4495,8 +4494,8 @@ The owner found the current `docs/` confusing: it mixes setup, internals and pla
 #### Acceptance criteria
 
 - [ ] Every feature page states what is generated per language today, and every code sample comes from a fixture CI runs.
-- [ ] The module YAML is explained as the one configuration file, and the module name as the name other IDL files import.
-- [ ] README.md, AGENTS.md and PROJECT.md link only to pages that exist.
+- [x] The module YAML is explained as the one configuration file, and the module name as the name other IDL files import.
+- [x] README.md, AGENTS.md and PROJECT.md link only to pages that exist.
 
 #### Attachments
 

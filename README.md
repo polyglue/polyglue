@@ -78,10 +78,11 @@ See the [target matrix](PROJECT.md#2-supported-languages-and-platforms) for cove
 
 ## 📚 Documentation
 
-- [IDL features and examples](docs/idl-feature-guide.md)
+- [Getting started](docs/getting-started.md)
+- [IDL feature guide](docs/idl-feature-guide.md)
+- [Share services between layers](docs/cross-layer-calls.md)
 - [Configuration and command line](docs/configuration.md)
-- [Call services across layers](docs/cross-layer-calls.md)
-- [Build the calculator example](docs/native-generation.md)
+- Language guides: [C](docs/languages/c.md), [C++](docs/languages/cpp.md), [Swift](docs/languages/swift.md), [Kotlin](docs/languages/kotlin.md), [Objective-C](docs/languages/objective-c.md), [Dart](docs/languages/dart.md) and [JavaScript](docs/languages/javascript.md)
 - [Project specification](PROJECT.md)
 
 ## 🤝 Contributing

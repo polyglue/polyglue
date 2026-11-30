@@ -37,10 +37,10 @@ The pipeline is: module YAML → source discovery → parsing → source analysi
 - support/: C11/C++20 companion support and host helpers for Swift, Objective-C, Kotlin/JNI, Dart Native and WASM32, copied into generated bundles.
 - tests/: Python tests for the parser, analysis, configuration, generation and CLI. tests/native/ holds native support tests.
 - examples/: IDL modules with real consumers and providers for each implemented target, used by CI.
-- docs/: user documentation. docs/configuration.md is the module YAML and CLI reference.
+- docs/: user documentation in simple English. getting-started.md is the first walkthrough, idl-feature-guide.md covers every IDL construct with C++, Swift and Kotlin usage, cross-layer-calls.md covers the service registry, configuration.md is the module YAML and CLI reference, and languages/ holds one guide per language. Every page states only what is generated today, and its code comes from or is checked against code CI runs.
 - .github/workflows/: one independent workflow per target plus the Python tooling and support workflows.
 - tools/check-coverage.py: exact coverage verification.
-- conformance/ and tools/conformance.py: the conformance case inventory derived from the profile and the evidence harness. See docs/conformance.md.
+- conformance/ and tools/conformance.py: the conformance case inventory derived from the profile and the evidence harness. See PROJECT.md section 17.4.
 - extras/images/: logo, language and platform images and the README overview image.
 - build/ and dist/: ignored outputs.
 
@@ -58,7 +58,7 @@ Use uv with the CPython version in .python-version.
 - uv run --locked polyglue generate --config path/to/module.yaml
 - uv run --locked polyglue generate --config path/to/module.yaml --target cpp --output build/generated
 
-Native, Apple, Android, Dart and WASM consumer commands are in the guides under docs/ and in each workflow.
+Native, Apple, Android, Dart and WASM consumer commands are in the language guides under docs/languages/ and in each workflow.
 
 ## Code standards
 

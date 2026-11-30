@@ -1,0 +1,492 @@
+# PolyGlue for JavaScript and TypeScript
+
+PolyGlue lets JavaScript and C++ call each other in the same web page or Node process. You describe your types and interfaces once in IDL. PolyGlue writes a JavaScript module with TypeScript declarations and a small C++ adapter. You compile your C++ code and the adapter to WebAssembly with Emscripten. JavaScript then calls C++ objects as if they were JavaScript objects, and C++ calls JavaScript objects as if they were C++ objects. Every call is synchronous and every value is checked at the boundary.
+
+## Generate and build
+
+This page uses one small module called `messages`. It starts with four files.
+
+```text
+messages/
+  module.yaml
+  messages.idl
+  store.cpp
+  CMakeLists.txt
+```
+
+The IDL describes two records and one interface.
+
+```idl
+record Header {
+    text: string;
+    active: bool;
+}
+
+record Packet {
+    payload: bytes;
+    header: Header;
+}
+
+interface Store {
+    echo(input: Packet): Packet;
+    text(input: string): string;
+    binary(input: bytes): bytes;
+    length(input: string): uint64;
+}
+```
+
+The module YAML declares two targets. The `wasm` target writes the JavaScript side. The `cpp` target writes the C++ classes your C++ code implements and calls.
+
+```yaml
+module:
+  name: messages
+sources: [messages.idl]
+targets:
+  cpp: {}
+  wasm: {}
+```
+
+Generate both targets.
+
+```bash
+uv run --locked polyglue generate --config messages/module.yaml
+```
+
+PolyGlue writes `messages/generated/wasm` and `messages/generated/cpp`. These are the files you use.
+
+| File | What it is |
+| --- | --- |
+| `generated/wasm/polyglue-wasm.mjs` | The JavaScript module you import. |
+| `generated/wasm/polyglue-wasm.d.mts` | The TypeScript declarations for that module. |
+| `generated/wasm/polyglue-wasm.cpp` | The adapter you compile into your WebAssembly module. |
+| `generated/wasm/support/` | Runtime sources for C++ and the JavaScript helpers the module imports. |
+| `generated/cpp/polyglue-native.hpp` | The C++ classes, such as `messages::Store`. |
+
+Install Emscripten and activate it in your shell. PolyGlue CI uses Emscripten 7.0.1 and Node.js 26. The CMake project adds the support runtime, compiles your code with the adapter and builds an ES module.
+
+```cmake
+cmake_minimum_required(VERSION 3.25)
+project(Messages LANGUAGES C CXX)
+
+set(bundle "${CMAKE_CURRENT_SOURCE_DIR}/generated/wasm")
+add_subdirectory("${bundle}/support" support)
+include("${bundle}/support/wasm/wasm-target.cmake")
+
+add_executable(messages-wasm store.cpp "${bundle}/polyglue-wasm.cpp")
+target_include_directories(messages-wasm PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/generated/cpp" "${bundle}")
+target_link_libraries(messages-wasm PRIVATE PolyGlue::wasm)
+target_link_options(messages-wasm PRIVATE --no-entry -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8)
+set_target_properties(messages-wasm PROPERTIES SUFFIX ".mjs")
+```
+
+Keep the link options as shown. The generated module needs the factory function, `HEAPU8`, `_malloc` and `_free`. Then build.
+
+```bash
+cd messages
+emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+```
+
+The build writes `build/messages-wasm.mjs` and `build/messages-wasm.wasm`.
+
+## Load the module
+
+Import the generated module and the Emscripten factory. Pass the factory to `loadBindings`. It starts the WebAssembly module and checks that the compiled adapter matches the generated JavaScript. A mismatch throws a `PolyGlueError`.
+
+```js
+import { Header, Packet, loadBindings } from "./generated/wasm/polyglue-wasm.mjs";
+import createModule from "./build/messages-wasm.mjs";
+
+let wasm;
+const bindings = await loadBindings(async (options) => {
+    wasm = await createModule(options);
+    return wasm;
+});
+const context = bindings.openContext();
+```
+
+The small wrapper keeps the module instance in `wasm`, so you can reach your own C++ exports later. `openContext()` creates the context that owns every provider you bind. Open it before you bind anything.
+
+Save this code as `messages/main.mjs`. In Node, run it with `node main.mjs` from the `messages` folder.
+
+In a browser, serve these files from the same origin and run the same code from a module script:
+
+- `generated/wasm/polyglue-wasm.mjs`
+- every `.mjs` file in `generated/wasm/support/wasm/`
+- `build/messages-wasm.mjs`
+- `build/messages-wasm.wasm`, with the content type `application/wasm`
+
+The generated module imports its helpers from `./support/wasm/`, so keep that folder next to it. The Emscripten module loads its `.wasm` file from its own folder.
+
+TypeScript reads the types from `polyglue-wasm.d.mts` when you import `polyglue-wasm.mjs`. CI checks them with `tsc --strict --target ES2022 --module NodeNext`. Emscripten does not write declarations for its factory, so the examples load the module in a `.mjs` file and pass the typed `Bindings` object to TypeScript code.
+
+```ts
+import type { Bindings } from "./generated/wasm/polyglue-wasm.mjs";
+
+export function run(bindings: Bindings) {
+    const context = bindings.openContext();
+    // Bind and connect providers here.
+    context.close();
+}
+```
+
+## Implement and call an interface
+
+An object that implements an interface is a provider. Binding a provider to the context gives you a provider owner. Connecting to an owner gives you a proxy. You call methods on the proxy, and the calls reach the provider in whichever language it lives.
+
+### JavaScript calls C++
+
+Implement the interface in `store.cpp` by subclassing the generated class.
+
+```cpp
+#include <emscripten.h>
+
+#include <cstdint>
+#include <memory>
+#include <polyglue/wasm-values.hpp>
+#include <string>
+#include <vector>
+
+#include "polyglue-native.hpp"
+
+namespace wasm = polyglue::wasm;
+
+class StoreProvider final : public messages::Store {
+   public:
+    messages::Packet echo(messages::Packet input) override {
+        return input;
+    }
+
+    std::string text(std::string input) override {
+        return input;
+    }
+
+    std::vector<std::uint8_t> binary(std::vector<std::uint8_t> input) override {
+        return input;
+    }
+
+    std::uint64_t length(std::string input) override {
+        return input.size();
+    }
+};
+```
+
+JavaScript cannot create a C++ object by itself. Export one small C++ function that binds the provider. You choose its name. JavaScript passes it the context, and the function writes the new owner back.
+
+```cpp
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status bind_cpp_store(std::uint32_t input, std::uint32_t output) {
+    polyglue_token context{};
+
+    if (!wasm::valid(output, sizeof(polyglue_token)) || !wasm::read_token(input, context)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    std::unique_ptr<messages::Store> provider = std::make_unique<StoreProvider>();
+    polyglue_token owner{};
+    const auto status = messages::Store::bind(context, provider, &owner);
+
+    if (status == POLYGLUE_OK) {
+        wasm::write_token(output, owner);
+    }
+
+    return status;
+}
+```
+
+In JavaScript, pass that export to `bindNative`. Then connect and call.
+
+```js
+const cppOwner = bindings.bindNative(context, wasm._bind_cpp_store);
+const store = bindings.connectStore(cppOwner);
+
+const packet = store.echo(new Packet(new Uint8Array([1, 2]), new Header("Ada", true)));
+console.log(packet.header.text);
+console.log(store.length("Ada"));
+```
+
+The last line prints `3n`. A `uint64` result is a `bigint`.
+
+### C++ calls JavaScript
+
+Implement the interface as a plain JavaScript object and bind it with `bindStore`.
+
+```js
+const jsOwner = bindings.bindStore(context, {
+    echo: (input) => input,
+    text: (input) => input.toUpperCase(),
+    binary: (input) => input,
+    length: (input) => BigInt(new TextEncoder().encode(input).length),
+});
+```
+
+Export a second C++ function that receives the owner and connects to it.
+
+```cpp
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status use_javascript_store(std::uint32_t input) {
+    polyglue_token owner{};
+
+    if (!wasm::read_token(input, owner)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    try {
+        const auto store = messages::Store::connect(owner);
+        const std::string reply = store->text("hello");
+        return reply == "HELLO" ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
+    } catch (const polyglue::RuntimeError& error) {
+        return error.status();
+    }
+}
+```
+
+`withNativeOwner` gives C++ the address of the owner for the length of one synchronous call.
+
+```js
+const status = jsOwner.withNativeOwner((address) => wasm._use_javascript_store(address));
+console.log(status === 0);
+```
+
+### Clean up
+
+Close every proxy and owner when you are done. Close the context last.
+
+```js
+store.close();
+cppOwner.close();
+jsOwner.close();
+context.close();
+```
+
+A context does not close while it still has open owners. The close throws a `PolyGlueError` with the status `DRAIN_PENDING`. Close the owners and call `close()` again.
+
+The full code that CI runs in Node and Chromium is in [examples/wasm/values](../../examples/wasm/values) and [examples/native-values](../../examples/native-values).
+
+## Types
+
+| IDL type | TypeScript type |
+| --- | --- |
+| `bool` | `boolean` |
+| `int8`, `int16`, `int32`, `uint8`, `uint16`, `uint32` | `number` |
+| `int64`, `uint64` | `bigint` |
+| `float32`, `float64` | `number` |
+| `string` | `string` |
+| `bytes` | `Uint8Array` |
+| `enum Mode` | `Mode` |
+| `flags Access` | `Access` |
+| `record Settings` | `Settings` class |
+| `optional<T>` | `T \| null` |
+| `array<bool>` | `Uint8Array` with elements 0 or 1 |
+| `array<int8>`, `array<int16>`, `array<int32>`, `array<int64>` | `Int8Array`, `Int16Array`, `Int32Array`, `BigInt64Array` |
+| `array<uint8>`, `array<uint16>`, `array<uint32>`, `array<uint64>` | `Uint8Array`, `Uint16Array`, `Uint32Array`, `BigUint64Array` |
+| `array<float32>`, `array<float64>` | `Float32Array`, `Float64Array` |
+| `list<T>` of scalars, `string` or `bytes` | `ReadonlyArray<T>` |
+| `interface Store` | `Store` |
+| `void` | `void` |
+
+Integers are exact. A 64-bit value must be a `bigint`, and a smaller integer must be a whole `number` in range. A wrong type throws a `TypeError` and an out-of-range value throws a `RangeError`. A `float32` value is rounded to the nearest float32, and a finite value too large for float32 is rejected.
+
+Type names use PascalCase and fields, methods and parameters use camelCase. For example, `record user_profile { display_name: string; }` becomes `UserProfile` with the field `displayName`.
+
+## Features
+
+### Records and field defaults
+
+A record becomes an immutable JavaScript class.
+
+```idl
+record Settings {
+    name: string;
+    retries: int32 = 3;
+    note: optional<string>;
+}
+```
+
+```ts
+const basic = new Settings("main");
+const custom = new Settings("main", { retries: 5, note: "nightly" });
+console.log(basic.retries, basic.note);
+```
+
+Pass required fields without a default as arguments in IDL order. Pass fields with a default and optional fields in the options object. An omitted field takes its default, or `null` if it is optional without a default. Records are frozen, and a call accepts only instances of the generated class.
+
+### Text and bytes
+
+`string` is a JavaScript string and `bytes` is a `Uint8Array`.
+
+```idl
+interface Store {
+    text(input: string): string;
+    binary(input: bytes): bytes;
+}
+```
+
+```ts
+const text: string = store.text("héllo 💡");
+const bytes: Uint8Array = store.binary(new Uint8Array([1, 2, 3]));
+```
+
+Every call copies the values, and every returned `Uint8Array` is new. A string with an unpaired surrogate is rejected with the status `INVALID_ARGUMENT`.
+
+### Enums
+
+An enum becomes a frozen object with one constant per case and a TypeScript type of the same name.
+
+```idl
+enum Mode { Idle = 0, Busy = 1 }
+
+interface Store {
+    mode(input: Mode): Mode;
+}
+```
+
+```ts
+const current: Mode = store.mode(Mode.Busy);
+const parsed: Mode = Mode.fromRawValue(1);
+```
+
+Use `fromRawValue` to turn a plain number into a `Mode`. An unknown value throws a `RangeError`.
+
+### Flags
+
+A flags type becomes a checked number mask with one constant per flag.
+
+```idl
+flags Access { Read = 1, Write = 2 }
+
+interface Store {
+    access(input: Access): Access;
+}
+```
+
+```ts
+const both: Access = Access.combine(Access.Read, Access.Write);
+const none: Access = Access.fromBits(0);
+const granted = store.access(both);
+const canWrite = (granted & Access.Write) !== 0;
+```
+
+Build masks with `combine` or `fromBits`. A bit that the IDL does not declare throws a `RangeError`.
+
+### Optionals
+
+`optional<T>` becomes `T | null`.
+
+```idl
+interface Store {
+    find(key: optional<string>): optional<int32>;
+}
+```
+
+```ts
+const hit: number | null = store.find("alpha");
+const miss: number | null = store.find(null);
+```
+
+Pass `null` explicitly for a missing value. Leaving the argument out or passing `undefined` is an error.
+
+### Arrays
+
+`array<T>` becomes the typed array for its element type.
+
+```idl
+interface Store {
+    sum(values: array<int32>): array<int32>;
+}
+```
+
+```ts
+const result: Int32Array = store.sum(new Int32Array([1, 2, 3]));
+```
+
+The typed array must match the element type exactly, so `Uint32Array` is rejected where `Int32Array` is expected. Values are copied in both directions, and detached or shared buffers are rejected.
+
+### Lists
+
+A list of scalars, strings or bytes becomes a plain JavaScript array.
+
+```idl
+interface Store {
+    total(values: list<int64>): int64;
+    names(values: list<string>): list<string>;
+    blobs(values: list<bytes>): list<bytes>;
+}
+```
+
+```ts
+const sum: bigint = store.total([1n, 2n, 3n]);
+const names: ReadonlyArray<string> = store.names(["a", "", "a"]);
+const blobs: ReadonlyArray<Uint8Array> = store.blobs([new Uint8Array([0, 255])]);
+```
+
+Lists keep order, duplicates and empty elements. Every element is checked and copied, so changing a returned list does not change anything on the other side.
+
+### Interfaces
+
+An interface becomes a TypeScript interface plus `bind` and `connect` functions on `Bindings`.
+
+```idl
+interface Store {
+    reset(): void;
+}
+```
+
+```ts
+const provider: Store = { reset() {} };
+const owner = bindings.bindStore(context, provider);
+const store = bindings.connectStore(owner);
+store.reset();
+store.close();
+owner.close();
+```
+
+Provider methods must return synchronously. If a JavaScript provider throws or returns a `Promise`, the caller gets the status `PROVIDER_FAILED`.
+
+### Names
+
+`@c.name` renames the C symbols of a declaration. JavaScript names do not change.
+
+```idl
+@c.name("acme_store")
+interface Store {
+    reset(): void;
+}
+```
+
+```ts
+const owner = bindings.bindStore(context, { reset() {} });
+const store = bindings.connectStore(owner);
+```
+
+The C functions now use `acme_store` instead of `store`, for example `polyglue_demo_interface_acme_store_bind` in the module `demo`. `@cpp.name` renames only the C++ class, and the JavaScript names still come from the IDL names.
+
+## Not available yet
+
+The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
+
+- Service registry. JavaScript gets a C++ provider with `bindNative` and an exported C++ function, as shown above.
+- Async operations and `Promise` results.
+- `Result` return types.
+- Lists of records or enums.
+- Sets and maps.
+- Variants.
+- `date`, `timestamp` and `duration`.
+- Public constants.
+- Interface references as values, such as parameters, results or record fields.
+- Interface inheritance.
+- Overloads.
+- Generic records and specialization aliases.
+- Callbacks.
+- Streams.
+- `DataView`, `MutableDataView` and `DataRef`.
+- `CancellationToken`.
+- `uuid`.
+- Static operations.
+- `WeakRef`.
+- Private records and other private types. A private constant can still be used as a field default.
+
+## Next steps
+
+- [IDL feature guide](../idl-feature-guide.md): every IDL construct with examples.
+- [Cross-layer calls](../cross-layer-calls.md): share services between C++ and platform languages.
+- [Configuration](../configuration.md): module YAML and command line reference.
+- [Getting started](../getting-started.md): your first PolyGlue module.

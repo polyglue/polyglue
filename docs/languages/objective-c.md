@@ -1,0 +1,524 @@
+# PolyGlue for Objective-C
+
+PolyGlue reads your IDL files and your `module.yaml` and writes Objective-C headers and Objective-C++ sources for them. With these files, Objective-C code can call an interface written in C++, and C++ can call an interface written in Objective-C, inside the same process. Swift can import the same generated module. This page shows how to generate the files, build them, implement and call an interface, and what each IDL feature looks like in Objective-C.
+
+## Generate and build
+
+Put your IDL files in an `idl` folder and add a `module.yaml` next to it. This one declares the `objc` target for the Objective-C side and the `cpp` target for the C++ side.
+
+```yaml
+module:
+  name: calculator
+targets:
+  objc:
+    module: AppCalculator
+    prefix: Calc
+  cpp: {}
+```
+
+`targets.objc.module` is the Clang module name you import. `targets.objc.prefix` is added in front of every Objective-C type and function name. Without them, the module is the module name in PascalCase, such as `Calculator`, and the prefix is `PolyGlue` plus that name, such as `PolyGlueCalculator`.
+
+Generate every declared target from the repository root.
+
+```bash
+uv run --locked polyglue generate --config calculator/module.yaml
+```
+
+This writes `calculator/generated/objc` and `calculator/generated/cpp`. Use `--target objc` to generate one target and `--output <dir>` to write it somewhere else.
+
+The Objective-C bundle contains these files:
+
+- `objc/polyglue-objc.h`: the umbrella header that imports everything.
+- `objc/*.h` and `objc/*.mm`: one header and one source for each record, interface and array type.
+- `objc/module.modulemap`: the Clang module, so you can write `@import AppCalculator;`.
+- `support/`: the PolyGlue runtime that your app compiles together with the bindings.
+
+The generated module map looks like this.
+
+```text
+module AppCalculator {
+    umbrella header "polyglue-objc.h"
+    exclude header "records-private.h"
+    export *
+}
+```
+
+Build with CMake. Compile the generated `.mm` files with ARC, add the generated `objc` folder to the include path and link `PolyGlue::objc`. The C++ provider links `PolyGlue::cpp` and includes the C++ bundle.
+
+```cmake
+cmake_minimum_required(VERSION 3.25)
+project(CalculatorApp LANGUAGES C CXX OBJC OBJCXX)
+
+set(objc_bundle "${CMAKE_CURRENT_SOURCE_DIR}/calculator/generated/objc")
+set(cpp_bundle "${CMAKE_CURRENT_SOURCE_DIR}/calculator/generated/cpp")
+
+add_subdirectory("${objc_bundle}/support" support)
+include("${objc_bundle}/support/objc/objc-target.cmake")
+
+file(GLOB generated_sources CONFIGURE_DEPENDS "${objc_bundle}/objc/*.mm")
+add_library(objc-bindings STATIC ${generated_sources})
+target_include_directories(objc-bindings PUBLIC "${objc_bundle}/objc")
+target_compile_options(objc-bindings PRIVATE -fobjc-arc)
+target_link_libraries(objc-bindings PUBLIC PolyGlue::objc)
+set_target_properties(objc-bindings PROPERTIES OBJCXX_STANDARD 20)
+
+add_library(calculator-core STATIC calculator-core.cpp)
+target_include_directories(calculator-core PRIVATE "${cpp_bundle}")
+target_link_libraries(calculator-core PUBLIC PolyGlue::cpp)
+set_target_properties(calculator-core PROPERTIES CXX_STANDARD 20)
+
+add_executable(calculator-app main.m objc-calculator.m)
+target_compile_options(calculator-app PRIVATE -fobjc-arc -fmodules)
+target_link_libraries(calculator-app PRIVATE objc-bindings calculator-core)
+```
+
+Then configure, build and run.
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+./build/calculator-app
+```
+
+For the iOS simulator, add `-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator` and your deployment target to the first command. The [Objective-C workflow](../../.github/workflows/objective-c.yml) shows the full commands that CI runs on macOS and in the iOS simulator.
+
+## Implement and call an interface
+
+This example uses one IDL file, `calculator/idl/calculator.idl`.
+
+```idl
+record Operands {
+    leftValue: int32;
+    rightValue: int32;
+}
+
+record Answer {
+    value: int64;
+    nonnegativeRight: bool;
+    ratio: float32;
+    precision: float64;
+}
+
+interface Calculator {
+    sum(input: Operands): Answer;
+    reset(): void;
+}
+```
+
+With the prefix `Calc`, Objective-C gets the classes `CalcOperands` and `CalcAnswer`, the protocol `CalcCalculator` and two functions. `CalcCalculatorBind` hands an Objective-C object to PolyGlue. `CalcCalculatorConnect` gives you an object you can call.
+
+### Open a context
+
+Every provider lives in a context. Open one at startup and close it after you have released every provider.
+
+```objc
+polyglue_token context = {0};
+polyglue_context_open(&context);
+
+// Bind and call providers here.
+
+polyglue_context_close(context);
+polyglue_context_release(context);
+```
+
+### Call a C++ provider from Objective-C
+
+The C++ side implements the generated `calculator::Calculator` class and binds it. Objective-C has no service registry yet, so you hand the provider to Objective-C yourself. Write a small C function that binds the provider and returns its owner token.
+
+```cpp
+class NativeCalculator final : public calculator::Calculator {
+   public:
+    calculator::Answer sum(calculator::Operands input) override {
+        const std::int64_t total = static_cast<std::int64_t>(input.leftValue) + input.rightValue;
+        return {total, input.rightValue >= 0, 1.0f, 1.0};
+    }
+
+    void reset() override {}
+};
+
+extern "C" polyglue_status bind_cpp_calculator(polyglue_token context, polyglue_token* owner) {
+    std::unique_ptr<calculator::Calculator> provider = std::make_unique<NativeCalculator>();
+    return calculator::Calculator::bind(context, provider, owner);
+}
+```
+
+In Objective-C, wrap the token in a `PolyGlueObjcProvider`, connect and call.
+
+```objc
+@import AppCalculator;
+
+polyglue_token native = {0};
+bind_cpp_calculator(context, &native);
+
+NSError *error = nil;
+PolyGlueObjcProvider *owner = [PolyGlueObjcProvider retainingNativeOwner:native error:&error];
+polyglue_provider_release(native);
+
+id<CalcCalculator> calculator = CalcCalculatorConnect(owner, &error);
+[owner closeWithError:&error];
+
+CalcOperands *operands = [[CalcOperands alloc] initWithLeftValue:2 rightValue:3];
+CalcAnswer *answer = [calculator sum:operands error:&error];
+if (answer == nil) {
+    NSLog(@"sum failed: %@", error);
+}
+```
+
+`retainingNativeOwner:error:` takes its own reference, so release your token right away. The connected `calculator` also keeps its own reference, so you can close the owner after you connect. ARC frees `calculator` when you no longer use it.
+
+### Call an Objective-C provider from C++
+
+Implement the protocol in a normal Objective-C class. Return `nil` or `NO` and set the error to report a failure.
+
+```objc
+@interface ObjcCalculator : NSObject <CalcCalculator>
+@end
+
+@implementation ObjcCalculator
+
+- (CalcAnswer *)sum:(CalcOperands *)input error:(NSError **)error {
+    if (input.leftValue < 0) {
+        if (error != NULL) {
+            *error = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:POLYGLUE_PROVIDER_FAILED userInfo:nil];
+        }
+        return nil;
+    }
+
+    int64_t total = (int64_t)input.leftValue + input.rightValue;
+    return [[CalcAnswer alloc] initWithValue:total nonnegativeRight:input.rightValue >= 0 ratio:1.0f precision:1.0];
+}
+
+- (BOOL)resetWithError:(NSError **)error {
+    return YES;
+}
+
+@end
+```
+
+Bind the object, take a token for C++ and close the Objective-C owner.
+
+```objc
+NSError *error = nil;
+PolyGlueObjcProvider *bound = CalcCalculatorBind([[ObjcCalculator alloc] init], context, &error);
+
+polyglue_token native = {0};
+[bound retainNativeOwner:&native error:&error];
+[bound closeWithError:&error];
+
+call_calculator(native);
+polyglue_provider_release(native);
+```
+
+C++ connects with the token and calls the Objective-C object like any C++ object.
+
+```cpp
+extern "C" polyglue_status call_calculator(polyglue_token owner) {
+    try {
+        const auto calculator = calculator::Calculator::connect(owner);
+        const auto answer = calculator->sum({2, 3});
+        return answer.value == 5 ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
+    } catch (const polyglue::RuntimeError& error) {
+        return error.status();
+    } catch (...) {
+        return POLYGLUE_INTERNAL_ERROR;
+    }
+}
+```
+
+A token from `retainNativeOwner:error:` needs exactly one `polyglue_provider_release`. PolyGlue calls your provider on the thread that makes the call and does not move it to the main thread. Your provider must accept calls, and its final release, on that thread.
+
+### Errors
+
+Every generated method takes an `NSError **` as its last argument. On failure it returns `nil` or `NO` and fills the error. The error domain is `PolyGlueObjcErrorDomain` and the code is a PolyGlue status such as `POLYGLUE_PROVIDER_FAILED` or `POLYGLUE_INVALID_ARGUMENT`. When a provider throws an exception, in any language, the caller gets `POLYGLUE_PROVIDER_FAILED`. An Objective-C provider that sets an error from `PolyGlueObjcErrorDomain` passes its code through, and any other error becomes `POLYGLUE_PROVIDER_FAILED`. Exceptions never cross from one language into another.
+
+## Use it from Swift
+
+Swift imports the same Clang module. The generated headers carry Swift names, so the prefix disappears and methods throw. Pass the generated `objc` folder to `swiftc` with `-I`, and the support headers with `-Xcc -I`.
+
+```swift
+import AppCalculator
+import Foundation
+
+final class SwiftCalculator: NSObject, Calculator {
+    func sum(_ input: Operands) throws -> Answer {
+        let total = Int64(input.leftValue) + Int64(input.rightValue)
+        return Answer(value: total, nonnegativeRight: input.rightValue >= 0, ratio: 1, precision: 1)
+    }
+
+    func reset() throws {}
+}
+```
+
+Connect to a provider and bind a Swift object with the imported functions.
+
+```swift
+let owner = try ObjcProvider(retainingNativeOwner: native)
+polyglue_provider_release(native)
+
+var error: NSError?
+let connected = connectCalculator(owner, error: &error)
+if let error {
+    throw error
+}
+guard let calculator = connected else {
+    return
+}
+
+let answer = try calculator.sum(Operands(leftValue: 2, rightValue: 3))
+try owner.close()
+
+let binding = bindCalculator(SwiftCalculator(), context: context, error: &error)
+if let error {
+    throw error
+}
+guard let provider = binding else {
+    return
+}
+
+try provider.retainNativeOwner(&native)
+try provider.close()
+```
+
+Your own C functions, such as `bind_cpp_calculator`, need their own module map or bridging header so Swift can see them. PolyGlue also has a separate Swift target that does not go through Objective-C.
+
+## Types
+
+| IDL type | Objective-C type |
+| --- | --- |
+| `bool` | `BOOL` |
+| `int8`, `int16`, `int32`, `int64` | `int8_t`, `int16_t`, `int32_t`, `int64_t` |
+| `uint8`, `uint16`, `uint32`, `uint64` | `uint8_t`, `uint16_t`, `uint32_t`, `uint64_t` |
+| `float32` | `float` |
+| `float64` | `double` |
+| `string` | `NSString *` |
+| `bytes` | `NSData *` |
+| `enum` | `NS_CLOSED_ENUM` with an `int32_t` raw value |
+| `flags` | `NS_OPTIONS` with a `uint32_t` mask |
+| `record` | Immutable class, such as `PolyGlueDemoSettings *` |
+| `optional<T>` | Nullable object. Scalars, enums and flags become `NSNumber *` |
+| `array<T>` | Generated array class, such as `PolyGlueDemoInt32Array *` |
+| `list<T>` of scalars | `NSArray<NSNumber *> *` |
+| `list<string>` | `NSArray<NSString *> *` |
+| `list<bytes>` | `NSArray<NSData *> *` |
+| `interface` | Protocol, such as `id<PolyGlueDemoStore>` |
+
+## Features
+
+The examples below use a module named `demo` without `targets.objc` settings. So the Clang module is `Demo` and the prefix is `PolyGlueDemo`.
+
+### Records and field defaults
+
+A record becomes an immutable class, and a record with field defaults also gets a `make` factory that takes only the fields without defaults.
+
+```idl
+record Settings {
+    retries: int32 = 3;
+    name: string = "main";
+    owner: uint64;
+}
+```
+
+```objc
+PolyGlueDemoSettings *full = [[PolyGlueDemoSettings alloc] initWithRetries:5 name:@"backup" owner:7];
+PolyGlueDemoSettings *defaults = [PolyGlueDemoSettings makeWithOwner:7 configure:nil];
+PolyGlueDemoSettings *custom = [PolyGlueDemoSettings makeWithOwner:7 configure:^(PolyGlueDemoSettingsOptions *fields) {
+    fields.retries = 5;
+}];
+```
+
+The optional block changes the other fields and runs before the factory returns. Records copy mutable inputs such as `NSMutableString`, and you compare them with `isEqual:`.
+
+### Text and bytes
+
+`string` becomes `NSString *` and `bytes` becomes `NSData *`.
+
+```idl
+interface Store {
+    text(input: string): string;
+    binary(input: bytes): bytes;
+}
+```
+
+```objc
+NSError *error = nil;
+NSString *text = [store text:@"Olá" error:&error];
+NSData *data = [store binary:[NSData dataWithBytes:"\x00\xff" length:2] error:&error];
+```
+
+Text keeps the exact characters, including an embedded NUL. A string with broken UTF-16 fails with `POLYGLUE_INVALID_ARGUMENT`.
+
+### Enums
+
+An enum becomes an `NS_CLOSED_ENUM`, and a method that returns one returns `BOOL` and writes the value to `result`.
+
+```idl
+enum Mode { Idle = 0, Busy = 1 }
+
+interface Store {
+    mode(input: Mode): Mode;
+}
+```
+
+```objc
+PolyGlueDemoMode mode = PolyGlueDemoModeIdle;
+if ([store mode:PolyGlueDemoModeBusy result:&mode error:&error]) {
+    NSLog(@"mode %d", mode);
+}
+```
+
+A value that the enum does not declare fails the call. It fails with `POLYGLUE_INVALID_ARGUMENT` as an argument and with `POLYGLUE_INVALID_DESCRIPTOR` as a result.
+
+### Flags
+
+Flags become `NS_OPTIONS`, so you combine them with `|`.
+
+```idl
+flags Access { None = 0, Read = 1, Write = 2 }
+
+interface Store {
+    access(input: Access): Access;
+}
+```
+
+```objc
+PolyGlueDemoAccess access = PolyGlueDemoAccessNone;
+BOOL ok = [store access:PolyGlueDemoAccessRead | PolyGlueDemoAccessWrite result:&access error:&error];
+if (ok && (access & PolyGlueDemoAccessWrite) != 0) {
+    NSLog(@"writable");
+}
+```
+
+A bit that the flags do not declare fails the call.
+
+### Optionals
+
+`optional<T>` becomes a nullable object, with scalars, enums and flags boxed in `NSNumber`.
+
+```idl
+interface Store {
+    find(key: optional<string>): optional<int32>;
+}
+```
+
+```objc
+NSNumber *found = nil;
+if ([store find:@"key" result:&found error:&error] && found != nil) {
+    NSLog(@"found %d", found.intValue);
+}
+```
+
+A method with an optional result returns `BOOL`, and `YES` with a `nil` result means the value is absent. A box of the wrong kind or out of range, such as `@(-1)` for a `uint64`, fails with `POLYGLUE_INVALID_ARGUMENT`.
+
+### Arrays
+
+`array<T>` becomes a generated immutable class for that element type, such as `PolyGlueDemoInt32Array`.
+
+```idl
+interface Store {
+    sum(values: array<int32>): array<int32>;
+}
+```
+
+```objc
+const int32_t values[] = {1, 2, 3};
+PolyGlueDemoInt32Array *input = [[PolyGlueDemoInt32Array alloc] initWithValues:values count:3 error:&error];
+PolyGlueDemoInt32Array *output = [store sum:input error:&error];
+for (NSUInteger index = 0; index < output.count; ++index) {
+    NSLog(@"%d", [output valueAtIndex:index]);
+}
+```
+
+The initializer copies your buffer. An index outside `count` raises `NSRangeException`, and `array<bool>` takes `uint8_t` values that must be `0` or `1`.
+
+### Lists
+
+Lists of scalars, text and bytes become `NSArray`, with scalar elements boxed in `NSNumber`.
+
+```idl
+interface Store {
+    numbers(values: list<int32>): list<int32>;
+    names(values: list<string>): list<string>;
+    blobs(values: list<bytes>): list<bytes>;
+}
+```
+
+```objc
+NSArray<NSNumber *> *numbers = [store numbers:@[@1, @2, @3] error:&error];
+NSArray<NSString *> *names = [store names:@[@"first", @"", @"first"] error:&error];
+NSArray<NSData *> *blobs = [store blobs:@[[NSData data]] error:&error];
+```
+
+Lists keep order, duplicates and empty elements. An element outside the declared range fails with `POLYGLUE_INVALID_ARGUMENT`.
+
+### Interfaces
+
+An interface becomes a protocol that you implement, plus a `Bind` function to provide it and a `Connect` function to call it.
+
+```idl
+interface Store {
+    echo(input: Settings): Settings;
+    mode(input: Mode): Mode;
+    reset(): void;
+}
+```
+
+```objc
+@protocol PolyGlueDemoStore <NSObject>
+- (nullable PolyGlueDemoSettings *)echo:(PolyGlueDemoSettings *)arg1 error:(NSError * _Nullable * _Nullable)error;
+- (BOOL)mode:(PolyGlueDemoMode)arg1 result:(PolyGlueDemoMode *)result error:(NSError * _Nullable * _Nullable)error;
+- (BOOL)resetWithError:(NSError * _Nullable * _Nullable)error;
+@end
+```
+
+Required object results come back directly, while scalars, enums, flags and optionals use a `result` pointer with a `BOOL` return. Operation names that start an ARC method family, such as `copy`, `copyData`, `new`, `alloc`, `init` or `mutableCopy`, fail generation with `OBJC_NAME_COLLISION`.
+
+### Names
+
+The `@c.name` annotation changes the shared C ABI name of a declaration, while Objective-C names come from `targets.objc.module` and `targets.objc.prefix`.
+
+```idl
+@c.name("demo_storage")
+interface Storage {
+    clear(): void;
+}
+```
+
+```objc
+id<PolyGlueDemoStorage> storage = PolyGlueDemoStorageConnect(owner, &error);
+[storage clearWithError:&error];
+```
+
+The Objective-C name stays `PolyGlueDemoStorage`, and `@cpp.name` changes only C++ names. Every target shares the C ABI, so generate all of them from the same IDL.
+
+## Not available yet
+
+The `objc` target rejects these IDL features today.
+
+- Async operations.
+- `Result` types.
+- Lists of records or enums.
+- Sets and maps.
+- Variants.
+- `date`, `timestamp` and `duration`.
+- Public constants.
+- Interface references as values.
+- Interface inheritance.
+- Overloads.
+- Generic records.
+- Callbacks.
+- Streams.
+- `DataView`, `MutableDataView` and `DataRef`.
+- `CancellationToken`.
+- `uuid`.
+- Static operations.
+- `WeakRef`.
+- Private declarations, except a private constant used as a field default.
+- Custom selectors with `@objc.selector`.
+- The service registry. Hand owner tokens across with your own C function, as shown above.
+
+## Next steps
+
+- [IDL feature guide](../idl-feature-guide.md)
+- [Cross-layer calls](../cross-layer-calls.md)
+- [Configuration](../configuration.md)
+- [Getting started](../getting-started.md)

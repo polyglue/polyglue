@@ -1,146 +1,187 @@
 # Configuration
 
-PolyGlue reads one `module.yaml` beside your IDL files. Every key is optional. Anything you leave out uses the default shown below. The command line only chooses the manifest, the target and, optionally, the output directory.
+PolyGlue has one configuration file: `module.yaml`. It sits next to your IDL files and says which files to read and which languages to generate. Every setting is optional. This page explains the idea first and then lists every setting.
 
-## Quick start
+## What a module is
 
-From the repository, set up the locked environment and check the entry point.
+A module is one `module.yaml` and the IDL files it selects. It is the unit PolyGlue generates: one module becomes one C++ namespace, one Swift module, one Kotlin package and so on.
 
-~~~bash
-make sync
-uv run --locked polyglue --version
-~~~
+The module has a name, set by `module.name`. The name is used in two places:
 
-Create a folder named `account` with this `account.idl`. IDL files have no module line, because the manifest owns the module identity.
+- **IDL imports.** Another module imports your types with that name, for example `import greetings.Greeting;`.
+- **Default names in each language.** If you do not set a C++ namespace or a Kotlin package, PolyGlue derives it from the module name.
 
-~~~idl
-record Account {
-    id: uint64;
-}
+The settings under `targets` only rename the generated code of one language. They never change the module name, so imports between modules keep working when you rename a namespace or a package.
 
-interface Accounts {
-    load(id: uint64): Account;
-}
-~~~
+Most apps need a single module. Use several modules only when separate libraries share types, for example a `domain` library with records that an `app` library uses. See [Several modules](#several-modules).
 
-Add a `module.yaml` next to it that selects the file and declares two targets.
+## A complete example
 
-~~~yaml
-sources: [account.idl]
+```yaml
+module:
+  name: greetings
+  version: 1.0.0
+sources:
+  - idl/*.idl
+excludes:
+  - idl/experimental.idl
 targets:
-  cpp: {}
+  cpp:
+    namespace: app::greetings
+  swift: {}
   kotlin:
-    package: com.example.account
-~~~
+    package: com.example.greetings
+    output: android/generated
+```
 
-Then analyze, validate and generate.
+Generate every declared target:
 
-~~~bash
-uv run --locked polyglue analyze-sources --config account/module.yaml
-uv run --locked polyglue validate --config account/module.yaml
-uv run --locked polyglue generate --config account/module.yaml
-~~~
+```bash
+polyglue generate --config greetings/module.yaml
+```
 
-Without `--target`, `validate` and `generate` process every target declared under `targets`. Here they write `account/generated/cpp` and `account/generated/kotlin`. Pass `--target cpp` to process one target, and `--output path` to write that target somewhere else. With `--json`, results and diagnostics are printed as JSON. Every failure exits with status 1 and prints a diagnostic with a symbolic code and source location.
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `polyglue analyze-sources --config module.yaml` | Reads and checks the IDL files without choosing a language |
+| `polyglue validate --config module.yaml` | Checks that every declared target can generate the module, without writing files |
+| `polyglue generate --config module.yaml` | Writes the code for every declared target |
+| `polyglue generate --config module.yaml --target cpp` | Writes one target only |
+| `polyglue generate --config module.yaml --target cpp --output build/cpp` | Writes one target to another folder |
+
+Add `--json` to print results and errors as JSON. A failure exits with status 1 and prints an error code with the file and line, such as `demo.idl:3:12: NATIVE_UNSUPPORTED: ...`.
+
+PolyGlue owns the files it writes. If you edit a generated file, the next `generate` stops instead of overwriting your change. Pass `--overwrite-owned` to replace it anyway. PolyGlue never overwrites a file it did not write.
 
 ## Module settings
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `module.name` | The manifest directory name with `-` replaced by `_` | Logical module name. Dot-separated segments must be IDL identifiers and cannot be reserved IDL words. `user-profile/module.yaml` defines `user_profile`. |
-| `module.version` | Unversioned | Optional `MAJOR.MINOR.PATCH` version. |
-| `sources` | `[idl/**/*.idl]` | Files or glob patterns relative to the manifest. Every selected file belongs to this module. |
+| `module.name` | The folder name of `module.yaml`, with `-` replaced by `_` | The module name used by imports and default names. Dotted names such as `app.domain` are allowed. |
+| `module.version` | No version | A `MAJOR.MINOR.PATCH` version that dependent modules can require. |
+| `sources` | `[idl/**/*.idl]` | IDL files or patterns, relative to `module.yaml`. |
 | `excludes` | `[]` | Files or patterns removed from `sources`. |
-| `dependencies.<alias>.path` | Required per dependency | Path to another module's `module.yaml`. Its IDL is analyzed with its own settings. |
-| `dependencies.<alias>.version` | No constraint | Exact version the dependency's `module.version` must match. |
-
-The alias in `dependencies` is local to the manifest. It never renames the dependency's logical module, so IDL imports always use the dependency's module name, such as `import domain.User;`.
+| `dependencies.<alias>.path` | None | The `module.yaml` of a module whose types you import. |
+| `dependencies.<alias>.version` | Any version | The exact version the dependency must declare. |
 
 ## Target settings
 
-A block under `targets` declares that target and holds its settings. An empty block such as `swift: {}` declares the target with all defaults.
+Each block under `targets` turns on one language. An empty block such as `swift: {}` uses all defaults. The target names are `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart` and `wasm`. The `wasm` target also writes the JavaScript module and TypeScript declarations.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `targets.<target>.output` | `generated/<target>` | Output directory relative to the manifest. It must use plain directory names inside the module directory. The command line `--output` overrides it. |
-| `targets.c.prefix` | `polyglue_` followed by the module name in snake case | Prefix of every generated C ABI symbol. Every target uses the same C ABI, so this prefix applies to all targets of the module. It must be lowercase snake case and cannot be `polyglue`. |
-| `targets.cpp.namespace` | The module name segments joined by `::` | Public C++ namespace. See [native generation](native-generation.md). |
-| `targets.cpp.naming.<category>` | See below | Case and affixes of public C++ names. |
-| `targets.c.include_prefix`, `targets.cpp.include_prefix` | None, files at the output root | Publishes the umbrella headers as `include/<prefix>/<module>.h` and, for C++, `include/<prefix>/<module>.hpp`, where `<module>` is the last module segment in kebab-case. The prefix uses lowercase path segments of letters, digits, `_` and `-`, at most eight deep. Consumers add `<output>/include` to their include path and include `<app/store/store.hpp>`. |
-| `targets.objc.module` | The module name in PascalCase | Clang module name. See [Objective-C generation](objc-generation.md). |
-| `targets.objc.prefix` | `PolyGlue` followed by the module name in PascalCase | Objective-C class prefix. An empty string emits unprefixed names. |
-| `targets.kotlin.package` | `polyglue.generated.<module>` | Kotlin package. It cannot start with `java` or `kotlin`. See [Kotlin generation](kotlin-generation.md). |
-| `targets.dart.package` | `polyglue_generated_<module>` | Dart package name written to the generated `pubspec.yaml`. See [Dart generation](dart-generation.md). |
+| `targets.<target>.output` | `generated/<target>` | Output folder, relative to `module.yaml` and inside its folder. `--output` overrides it. |
+| `targets.c.prefix` | `polyglue_` plus the module name | Prefix of every C symbol. All languages share the C layer, so this prefix applies to every target. |
+| `targets.c.include_prefix`, `targets.cpp.include_prefix` | None | Writes the headers as `include/<prefix>/<module>.h` and `.hpp`, so you include them as `<prefix>/<module>.hpp`. Required when another module imports this one in C or C++. |
+| `targets.cpp.namespace` | The module name, with `.` replaced by `::` | C++ namespace. |
+| `targets.cpp.naming` | See [C++ naming](#c-naming) | Case style and affixes of C++ names. |
+| `targets.objc.module` | The module name in PascalCase | Clang module name for Objective-C and Swift imports. |
+| `targets.objc.prefix` | `PolyGlue` plus the module name in PascalCase | Objective-C class prefix. An empty string means no prefix. |
+| `targets.kotlin.package` | `polyglue.generated.<module>` | Kotlin package. It cannot start with `java` or `kotlin`. |
+| `targets.dart.package` | `polyglue_generated_<module>` | Dart package name in the generated `pubspec.yaml`. |
 
-The supported target names are `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart` and `wasm`. The `wasm` target also writes the JavaScript module and TypeScript declarations. Unknown keys and invalid values fail with the key path, and nothing is written.
+Unknown keys and invalid values stop the command with the key path. Nothing is written.
 
 ## C++ naming
 
-`targets.cpp.naming` changes the public C++ names without changing the logical IDL names, the C ABI or the ABI digests. Each category takes a case style, as a shorthand or as `case`, plus an optional `prefix` and `suffix`. An empty affix removes an inherited one.
+`targets.cpp.naming` changes the case and affixes of C++ names. The IDL names and the C layer do not change.
 
-| Category | Default | Inherits from |
-| --- | --- | --- |
-| `types` | PascalCase | Built-in default |
-| `records`, `interfaces`, `enums`, `flags`, `callbacks` | PascalCase | `types` |
-| `methods` | camelCase | Built-in default |
-| `async_methods` | camelCase | `methods` |
-| `fields`, `parameters` | camelCase | Built-in default |
-| `enum_values` | PascalCase | Built-in default |
-| `constants` | SCREAMING_SNAKE_CASE | Built-in default |
-
-The case styles are `PascalCase`, `camelCase`, `snake_case` and `SCREAMING_SNAKE_CASE`. Affixes use ASCII letters, digits and underscores, and a name that is not a valid C++ identifier fails with `NATIVE_NAME`.
-
-~~~yaml
+```yaml
 targets:
   cpp:
     naming:
       types: {suffix: Model}
       interfaces: {prefix: I, suffix: ""}
       methods: snake_case
-~~~
+```
 
-Here `record User` becomes `UserModel`, `interface Store` becomes `IStore` and `findUser` becomes `find_user`. Each module's own settings name its declarations. Module-level `naming` and the naming settings of the other targets are not implemented yet and fail as unknown keys.
+With this, `record User` becomes `UserModel`, `interface Store` becomes `IStore` and `findUser` becomes `find_user`.
 
-## Compiler limits
-
-`compiler.limits` bounds the input of one invocation. Every key is optional and takes a positive integer.
-
-| Key | Default | Bounds |
+| Category | Default | Inherits from |
 | --- | --- | --- |
-| `max_text_input_bytes` | 16777216 | Each IDL file |
-| `max_total_input_bytes` | 268435456 | All IDL files of the invocation |
-| `max_syntax_depth` | 256 | Nesting of brackets in one file |
-| `max_declarations` | 100000 | Declarations of all modules |
-| `max_specializations` | 10000 | `specialize` declarations |
-| `max_specialization_depth` | 128 | One chain of specializations that refer to each other |
+| `types` | PascalCase | |
+| `records`, `interfaces`, `enums`, `flags`, `callbacks` | PascalCase | `types` |
+| `methods` | camelCase | |
+| `async_methods` | camelCase | `methods` |
+| `fields`, `parameters` | camelCase | |
+| `enum_values` | PascalCase | |
+| `constants` | SCREAMING_SNAKE_CASE | |
 
-~~~yaml
-compiler:
-  limits:
-    max_syntax_depth: 64
-~~~
-
-Both the project YAML and module YAML files accept the block. Each limit takes the smallest value declared by the project and every module in the invocation, including dependencies, so a module can only tighten a limit. An overrun names the module chain that brought the file in, or the chain of specializations.
-
-YAML values use the YAML 1.2 core spellings. `true`, `false`, `null` and plain decimal integers are typed, and a key accepts them only where this reference allows them. Spellings such as `yes`, `on`, `0x10` and `1_000` fail with a hint, so quote them when you mean text. A quoted number such as `"256"` is a string and is rejected where an integer is required.
+The case styles are `PascalCase`, `camelCase`, `snake_case` and `SCREAMING_SNAKE_CASE`. Naming settings for the other languages are not available yet.
 
 ## Several modules
 
-A `polyglue.yaml` project file lists module manifests, resolved relative to the project file. Optional `project` metadata holds a name and version. With no `--config` argument, the CLI reads `polyglue.yaml` in the current directory.
+When two libraries share types, give each its own module and declare the dependency.
 
-~~~yaml
+```yaml
+# domain/module.yaml
+module:
+  name: domain
+sources: [user.idl]
+targets:
+  cpp:
+    include_prefix: domain
+```
+
+```yaml
+# repository/module.yaml
+module:
+  name: repository
+sources: [repository.idl]
+dependencies:
+  domain:
+    path: ../domain/module.yaml
+targets:
+  cpp:
+    include_prefix: repository
+```
+
+```idl
+import domain.User;
+
+interface UserRepository {
+    find(id: uint64): User;
+}
+```
+
+The imported types are not generated again. The repository code includes the domain headers. Generate each module into its own folder and put both `include` folders on the include path. Imports between modules work in C and C++ today. The other languages are planned.
+
+To generate several modules with one command, list them in a `polyglue.yaml` project file. Without `--config`, the command reads `polyglue.yaml` in the current folder.
+
+```yaml
 modules:
   - domain/module.yaml
   - repository/module.yaml
-~~~
+```
 
-`analyze-sources`, `validate` and `generate` process every listed module and its dependency closure. Each module uses its own targets, names and output directories, so generating modules together or separately writes the same files. A `module.yaml` passed to `--config` generates only that module and reads its dependencies to resolve imports. `--output` needs a module YAML and one target. Every plan is validated before the first file is written. C and C++ bindings may refer to declarations of a dependency. The dependency must set `include_prefix` for that target, the importing header includes the dependency's umbrella header, and imported types keep the dependency's C names and C++ namespace, so nothing is declared twice. Generate each module into its own output and put every `include` directory on the include path. See `examples/native-modules`. The other targets still reject references to another module with `NATIVE_UNSUPPORTED`.
+The full example is in [examples/native-modules](../examples/native-modules).
 
-## Local verification
+## Input limits
 
-~~~bash
-make lint test
-make dist
-~~~
+`compiler.limits` caps how much input one command reads. Use it to protect a build that reads IDL from untrusted places. A module can only lower a limit.
 
-The test command verifies exact statement and branch coverage for every Python production file. The distribution command builds the generator wheel and source distribution under `dist/`.
+| Key | Default | Limit |
+| --- | --- | --- |
+| `max_text_input_bytes` | 16777216 | Size of one IDL file |
+| `max_total_input_bytes` | 268435456 | Size of all IDL files |
+| `max_syntax_depth` | 256 | Nesting depth in one file |
+| `max_declarations` | 100000 | Declarations in all modules |
+| `max_specializations` | 10000 | `specialize` declarations |
+| `max_specialization_depth` | 128 | Specializations that refer to each other |
+
+```yaml
+compiler:
+  limits:
+    max_syntax_depth: 64
+```
+
+## YAML rules
+
+PolyGlue uses YAML 1.2. Only `true`, `false`, `null` and plain decimal numbers are typed. Values such as `yes`, `on` or `0x10` are rejected with a hint, so quote them when you mean text.
+
+## Next steps
+
+- [Getting started](getting-started.md)
+- [IDL feature guide](idl-feature-guide.md)
+- [Share services between layers](cross-layer-calls.md)
