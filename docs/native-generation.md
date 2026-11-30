@@ -46,6 +46,14 @@ cmake --build build/value-consumer --parallel
 ctest --test-dir build/value-consumer --output-on-failure
 ```
 
+## Interface references
+
+An interface without async operations can appear as a parameter, a result or a record field. C passes it as a `pg_token` provider owner ticket. A parameter borrows the ticket for the call, so a provider that keeps it calls `pg_provider_retain`. A result or a field of a returned record transfers an owned ticket, which the caller releases with `pg_provider_clear`. Empty tickets are rejected with `PG_INVALID_ARGUMENT`.
+
+C++ uses `std::shared_ptr<Interface>`. When a ticket refers back to a C++ provider bound by the same bindings, the caller receives the original object, so a provider passed A→B→A comes back as itself. Other tickets become proxies, and a proxy passed onward forwards its own ticket instead of wrapping itself again. C++ providers and proxies hold a context reference created with `pg_context_reference`, so providers returned from calls are bound in the same context. Context close waits for those references like any other owner. See `examples/native-interfaces` for a sanitizer-checked consumer.
+
+Optional, list and `Result` interface references, interface references in interfaces with async operations and references on other targets are not generated yet.
+
 ## C async operations
 
 The [sensor IDL](../examples/native-async/operations.idl) contains async record, text and void operations alongside synchronous operations. Generate and run the C11 fixture with the companion support library.

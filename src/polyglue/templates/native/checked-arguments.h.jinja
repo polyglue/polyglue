@@ -2,7 +2,12 @@
     uint64_t input_size = 0;
 {% endif %}
 {% for arg in operation.arguments %}
-{% if arg.type.owned_name %}
+{% if arg.type.interface %}
+    if (pg_provider_check(arg{{ loop.index }}) != PG_OK) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+{% elif arg.type.owned_name %}
     const pg_status arg_status{{ loop.index }} = {{ check(arg.type, "arg" ~ loop.index, "&input_size") }};
 
     if (arg_status{{ loop.index }} != PG_OK) {

@@ -62,10 +62,10 @@ pg_status Runtime::release_context(pg_token control) {
     return PG_OK;
 }
 
-pg_status Runtime::create(pg_token control, const pg_provider_descriptor& descriptor, pg_token& owner) {
+pg_status Runtime::create(pg_token scope, const pg_provider_descriptor& descriptor, pg_token& owner) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<Context> context;
-    const auto status = find_context(control, context);
+    const auto status = find_admission(scope, context);
 
     if (status != PG_OK) {
         return status;
@@ -75,7 +75,7 @@ pg_status Runtime::create(pg_token control, const pg_provider_descriptor& descri
         return PG_CLOSED_CONTEXT;
     }
 
-    const auto token = issue(control.context, TicketKind::provider);
+    const auto token = issue(scope.context, TicketKind::provider);
 
     if (token.ticket == 0) {
         return PG_RESOURCE_EXHAUSTED;
@@ -85,6 +85,56 @@ pg_status Runtime::create(pg_token control, const pg_provider_descriptor& descri
     tickets_.emplace(token.ticket, Ticket{token.context, provider});
     provider->accept();
     owner = token;
+    return PG_OK;
+}
+
+pg_status Runtime::reference_context(pg_token ticket, pg_token& reference) {
+    const std::lock_guard lock(mutex_);
+    std::shared_ptr<Context> context;
+    std::shared_ptr<Provider> provider;
+    auto status = find_admission(ticket, context);
+
+    if (status == PG_WRONG_HANDLE_KIND) {
+        status = find_provider(ticket, TicketKind::provider, provider);
+        context = status == PG_OK ? contexts_.at(ticket.context) : nullptr;
+    }
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    if (context->closing) {
+        return PG_CLOSED_CONTEXT;
+    }
+
+    const auto token = issue(ticket.context, TicketKind::context_reference);
+
+    if (token.ticket == 0) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    references_.emplace(token.ticket, context);
+    context->live_references.fetch_add(1, std::memory_order_relaxed);
+    reference = token;
+    return PG_OK;
+}
+
+pg_status Runtime::release_reference(pg_token reference) {
+    const std::lock_guard lock(mutex_);
+    const auto status = check(reference, TicketKind::context_reference);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    const auto entry = references_.find(reference.ticket);
+
+    if (entry == references_.end() || contexts_.find(reference.context) == contexts_.end() || contexts_.at(reference.context) != entry->second) {
+        return PG_STALE_HANDLE;
+    }
+
+    entry->second->live_references.fetch_sub(1, std::memory_order_release);
+    references_.erase(entry);
     return PG_OK;
 }
 
@@ -201,6 +251,21 @@ pg_status Runtime::find_context(pg_token control, std::shared_ptr<Context>& cont
     const auto entry = contexts_.find(control.context);
 
     if (control.ticket != control.context || entry == contexts_.end()) {
+        return PG_STALE_HANDLE;
+    }
+
+    context = entry->second;
+    return PG_OK;
+}
+
+pg_status Runtime::find_admission(pg_token scope, std::shared_ptr<Context>& context) const {
+    if (check(scope, TicketKind::context_reference) != PG_OK) {
+        return find_context(scope, context);
+    }
+
+    const auto entry = references_.find(scope.ticket);
+
+    if (entry == references_.end() || contexts_.find(scope.context) == contexts_.end() || contexts_.at(scope.context) != entry->second) {
         return PG_STALE_HANDLE;
     }
 

@@ -38,6 +38,14 @@ jobs:
           cmake --build build/async-consumer --parallel
           ctest --test-dir build/async-consumer --output-on-failure
 
+      - name: Interface references
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-interfaces/module.yaml --target cpp --output build/generated-interfaces
+          cmake -S examples/native-interfaces -B build/interface-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-interfaces" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/interface-consumer --parallel
+          ctest --test-dir build/interface-consumer --output-on-failure
+
       - name: Values
         run: |
           uv run --locked polyglue generate --config examples/native-values/module.yaml --target cpp --output build/generated-values

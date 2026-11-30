@@ -215,7 +215,12 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
         ("@other record Value { id: int32; }", "NATIVE_UNSUPPORTED"),
         ("record Value { items: list<date>; }", "NATIVE_UNSUPPORTED"),
-        ("interface Service { load(): Service; }", "NATIVE_UNSUPPORTED"),
+        ("interface Service { load(): optional<Service>; }", "NATIVE_UNSUPPORTED"),
+        ("record Badge { owner: Service; } record Holder { badge: optional<Badge>; } interface Service { id(): int32; }", "NATIVE_UNSUPPORTED"),
+        ("enum Failure { Missing = 1 } interface Service { load(): Result<Service, Failure>; }", "NATIVE_UNSUPPORTED"),
+        ("interface Session { async load(): int32; share(other: Service): int32; } interface Service { id(): int32; }", "NATIVE_UNSUPPORTED"),
+        ("interface Session { async load(): int32; } interface Service { open(): Session; }", "NATIVE_UNSUPPORTED"),
+        ("interface Service { load(): list<Service>; }", "NATIVE_UNSUPPORTED"),
         ("interface Service { static load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
         ("interface Parent { id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
         ("record Value { new: int32; }", "NATIVE_NAME"),
@@ -682,7 +687,7 @@ def _layered_project(root: Path, repository: str, domain_prefix: str = "dom") ->
 
 
 def test_dependency_references_keep_the_defining_module_identity(tmp_path):
-    repository = "import domain.User; import domain.Role; record Account { owner: User; role: optional<Role>; } interface Users { find(id: uint64): User; roles(): list<Role>; }"
+    repository = "import domain.User; import domain.Role; import domain.Clock; record Account { owner: User; role: optional<Role>; } interface Users { find(id: uint64): User; roles(): list<Role>; clock(): Clock; }"
     config = _layered_project(tmp_path / "first", repository)
     analysis, manifests, selected = load_source_config(config)
     c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
@@ -690,7 +695,8 @@ def test_dependency_references_keep_the_defining_module_identity(tmp_path):
 
     plan = lower_native(analysis, span, "cpp", ("repository",), c_prefixes)
     assert selected == (("domain",), ("repository",))
-    assert [(item.module, item.prefix, [native_type.c_name for native_type in item.types]) for item in plan.imports] == [(("domain",), "dom", ["dom_enum_role", "dom_value_user"])]
+    assert [(item.module, item.prefix, [(native_type.identity[-1], native_type.c_name) for native_type in item.types]) for item in plan.imports] == [(("domain",), "dom", [("Clock", "pg_token"), ("Role", "dom_enum_role"), ("User", "dom_value_user")])]
+    assert plan.imports[0].types[0].interface == "dom_interface_clock"
     assert [record.type.c_name for record in plan.records] == ["pg_repository_value_account"]
     assert not lower_native(analysis, span, "cpp", ("domain",), c_prefixes).imports
 
@@ -698,7 +704,7 @@ def test_dependency_references_keep_the_defining_module_identity(tmp_path):
     analysis, manifests, _ = load_source_config(renamed)
     c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
     renamed_plan = lower_native(analysis, span, "cpp", ("repository",), c_prefixes)
-    assert [native_type.c_name for native_type in renamed_plan.imports[0].types] == ["identity_enum_role", "identity_value_user"]
+    assert [native_type.c_name for native_type in renamed_plan.imports[0].types] == ["pg_token", "identity_enum_role", "identity_value_user"]
     assert renamed_plan.interfaces[0].contract == plan.interfaces[0].contract
 
     compiler = Compiler.from_file(config)
@@ -976,3 +982,26 @@ def test_optional_record_operation_fingerprint_tracks_payload_layout(tmp_path):
     assert original.optionals[0].c_name == changed.optionals[0].c_name
     assert original.interfaces[0].contract != changed.interfaces[0].contract
     assert original.interfaces[0].operations[0].async_contract != changed.interfaces[0].operations[0].async_contract
+
+
+@pytest.mark.parametrize("declarations", ["record Badge { owner: Service; } interface Service { id(): int32; }", "interface Service { relay(other: Service): int32; }"])
+def test_interface_references_require_a_native_target(tmp_path, declarations):
+    compiler = Compiler.from_file(project(tmp_path, declarations))
+
+    with pytest.raises(SemanticError, match="Interface references currently require the C or C\\+\\+ target"):
+        compiler.validate("swift")
+
+    plan = compiler.validate("cpp")
+    assert any(field.type.interface for record in plan.records for field in record.fields) or any(argument.type.interface for argument in plan.interfaces[0].operations[0].arguments)
+
+
+def test_interface_references_lower_to_owned_provider_tickets_with_mutual_contracts(tmp_path):
+    source = "record Badge { label: string; owner: Greeter; } interface Greeter { greet(name: string): string; peer(): Registry; } interface Registry { wrap(greeter: Greeter): Badge; }"
+    plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
+    greeter = plan.interfaces[0].operations[1].result
+    badge = plan.records[0]
+
+    assert (greeter.c_name, greeter.owned_name, greeter.interface) == ("pg_token", "pg_token", "pg_demo_interface_registry")
+    assert badge.type.captures_providers and badge.type.owned_name == "polyglue_owned_pg_demo_value_badge"
+    assert {item.identity for item in plan.fingerprints} == {("demo", "Badge"), ("demo", "Greeter"), ("demo", "Registry")}
+    assert plan.interfaces[0].contract != plan.interfaces[1].contract

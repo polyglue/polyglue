@@ -1,10 +1,10 @@
-{% macro qualified(type, local=false) -%}{% if type.result_arguments %}::polyglue::Result<{{ qualified(type.result_arguments[0]) }}, {{ qualified(type.result_arguments[1]) }}>{% elif type.optional_payload %}::std::optional<{{ qualified(type.optional_payload, local) }}>{% else %}{% if (type.record or type.nominal) and not local %}::{{ plan.namespace }}::{% endif %}{{ type.cpp_name }}{% endif %}{%- endmacro %}
+{% macro qualified(type, local=false) -%}{% if type.result_arguments %}::polyglue::Result<{{ qualified(type.result_arguments[0]) }}, {{ qualified(type.result_arguments[1]) }}>{% elif type.optional_payload %}::std::optional<{{ qualified(type.optional_payload, local) }}>{% elif type.interface %}::std::shared_ptr<{% if not local %}::{{ plan.namespace }}::{% endif %}{{ type.cpp_name }}>{% else %}{% if (type.record or type.nominal) and not local %}::{{ plan.namespace }}::{% endif %}{{ type.cpp_name }}{% endif %}{%- endmacro %}
 {% macro result_type(operation) -%}{% if operation.async_contract %}::polyglue::Future<{{ qualified(operation.result) }}>{% else %}{{ qualified(operation.result) }}{% endif %}{%- endmacro %}
 {% macro provider_role(interface) -%}{% if interface.cpp_name == "Provider" %}Implementation{% else %}Provider{% endif %}{%- endmacro %}
 {% macro implementation(interface) -%}{{ interface.cpp_name }}{% if interface.has_async %}::{{ provider_role(interface) }}{% endif %}{%- endmacro %}
 {% macro parameters(operation) -%}{% for arg in operation.arguments %}{{ qualified(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
-{% macro from_c(type, value, owned=false) -%}{% if type.record or type.result_arguments or type.optional_payload %}{% if owned and type.owned_name %}from_owned{% else %}from_native{% endif %}({{ value }}){% elif type.array_element and type.array_element.nominal %}::polyglue::ListValue::copyNominal<{{ type.array_element.c_name }}, {{ qualified(type.array_element) }}, decode_{{ type.c_name }}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}, {{ type.value_kind }}){% elif type.array_element %}::polyglue::ScalarArray::copy<{{ type.array_element.cpp_name }}{% if type.identity[0] == "list" %}, true{% endif %}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.list_element %}::polyglue::ListValue::copy<{{ type.list_element.cpp_name }}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.value_kind %}::polyglue::Value::{{ "text" if type.value_kind == "PG_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.nominal == "flags" %}{{ qualified(type) }}::fromBits({{ value }}){% elif type.nominal %}static_cast<{{ qualified(type) }}>({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
-{% macro to_c(type, value) -%}{% if type.record or type.result_arguments or type.optional_payload %}to_native{% if not type.record %}_{{ type.c_name }}{% endif %}({{ value }}{% if type.captures_list %}, listValues{% endif %}){% elif type.array_element and type.array_element.nominal %}polyglue_private_array_{{ type.c_name }}(listValues.viewNominal<{{ type.array_element.c_name }}>({{ value }}, encode_{{ type.c_name }})){% elif type.array_element %}polyglue_private_array_{{ type.c_name }}({{ "listValues.view" if type.captures_list else "::polyglue::ScalarArray::view" }}({{ value }})){% elif type.list_element %}polyglue_private_list_{{ type.c_name }}(listValues.view({{ value }})){% elif type.value_kind %}::polyglue::Value::view({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro from_c(type, value, owned=false) -%}{% if type.interface %}import_{{ type.interface }}({{ value }}){% elif type.record or type.result_arguments or type.optional_payload %}{% if owned and type.owned_name %}from_owned{% else %}from_native{% endif %}({{ value }}){% elif type.array_element and type.array_element.nominal %}::polyglue::ListValue::copyNominal<{{ type.array_element.c_name }}, {{ qualified(type.array_element) }}, decode_{{ type.c_name }}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}, {{ type.value_kind }}){% elif type.array_element %}::polyglue::ScalarArray::copy<{{ type.array_element.cpp_name }}{% if type.identity[0] == "list" %}, true{% endif %}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.list_element %}::polyglue::ListValue::copy<{{ type.list_element.cpp_name }}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.value_kind %}::polyglue::Value::{{ "text" if type.value_kind == "PG_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.nominal == "flags" %}{{ qualified(type) }}::fromBits({{ value }}){% elif type.nominal %}static_cast<{{ qualified(type) }}>({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro to_c(type, value) -%}{% if type.interface %}export_{{ type.interface }}(providers, {{ value }}){% elif type.record or type.result_arguments or type.optional_payload %}to_native{% if not type.record %}_{{ type.c_name }}{% endif %}({{ value }}{% if type.captures_list %}, listValues{% endif %}{% if type.captures_providers %}, providers{% endif %}){% elif type.array_element and type.array_element.nominal %}polyglue_private_array_{{ type.c_name }}(listValues.viewNominal<{{ type.array_element.c_name }}>({{ value }}, encode_{{ type.c_name }})){% elif type.array_element %}polyglue_private_array_{{ type.c_name }}({{ "listValues.view" if type.captures_list else "::polyglue::ScalarArray::view" }}({{ value }})){% elif type.list_element %}polyglue_private_list_{{ type.c_name }}(listValues.view({{ value }})){% elif type.value_kind %}::polyglue::Value::view({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
 {% from "native/owned-values.h.jinja" import release %}
 #ifndef {{ plan.guard }}_HPP
 #define {{ plan.guard }}_HPP
@@ -17,9 +17,7 @@
 #include <polyglue/async-completion.hpp>
 #include <polyglue/async-future.hpp>
 {% endif %}
-{% if plan.has_async or plan.records | selectattr("has_defaults") | first is defined %}
 #include <utility>
-{% endif %}
 {% if plan.has_async or plan.optionals %}
 #include <optional>
 {% endif %}
@@ -29,8 +27,10 @@
 {% if plan.lists or plan.arrays | selectattr("captures_list") | list %}
 #include <polyglue/list-value.hpp>
 {% endif %}
+#include <polyglue/context-reference.hpp>
 #include <polyglue/provider-pin.hpp>
 #include <polyglue/provider-reference.hpp>
+#include <polyglue/provider-scope.hpp>
 #include <polyglue/runtime-error.hpp>
 {% if plan.results %}
 #include <polyglue/result.hpp>
@@ -43,6 +43,10 @@
 {% endif %}
 
 namespace {{ plan.namespace }} {
+
+{% for interface in plan.interfaces %}
+class {{ interface.cpp_name }};
+{% endfor %}
 
 {% include "native/enums.hpp.jinja" %}
 {% for array in plan.arrays if array.array_element.nominal %}
@@ -111,13 +115,25 @@ class {{ interface.cpp_name }} {
 {% endfor %}
 namespace detail {
 
+{% for interface in plan.interfaces if not interface.has_async %}
+struct {{ interface.c_name }}_holder {
+    {{ interface.c_name }}_holder(pg_token scope, ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> value) : context(scope), provider(::std::move(value)) {}
+
+    ::polyglue::ContextReference context;
+    ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> provider;
+};
+
+inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> import_{{ interface.c_name }}(pg_token owner);
+inline pg_token export_{{ interface.c_name }}(::polyglue::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}>& value);
+
+{% endfor %}
 {% for layout in plan.value_layouts %}
 {% if layout.optional_payload is defined %}
 {% set optional = layout %}
 {% include "native/optional.hpp.jinja" %}
 {% else %}
 {% set record = layout %}
-inline {{ record.type.c_name }} to_native(const {{ qualified(record.type) }}& value{% if record.type.captures_list %}, ::polyglue::ListValue& listValues{% endif %}){% if not record.type.captures_list %} noexcept{% endif %} {
+inline {{ record.type.c_name }} to_native(const {{ qualified(record.type) }}& value{% if record.type.captures_list %}, ::polyglue::ListValue& listValues{% endif %}{% if record.type.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}){% if not record.type.captures_list and not record.type.captures_providers %} noexcept{% endif %} {
     return { {% for field in record.fields %}{{ to_c(field.type, "value." ~ field.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 }
 
@@ -142,11 +158,19 @@ inline {{ qualified(record.type) }} from_owned(const {{ record.type.owned_name }
 {% include "native/cpp-async-bridge.hpp.jinja" %}
 {% else %}
 extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* result_cookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+{% if interface.has_async %}
     auto& provider = *static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie);
+{% else %}
+    auto& holder = *static_cast<{{ interface.c_name }}_holder*>(cookie);
+    auto& provider = *holder.provider;
+{% endif %}
 
     try {
 {% if operation.result.captures_list %}
         ::polyglue::ListValue listValues;
+{% endif %}
+{% if operation.result.captures_providers %}
+        ::polyglue::ProviderScope providers(holder.context.token());
 {% endif %}
 {% if operation.result.c_name != "void" %}
         const auto value = provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
@@ -172,7 +196,11 @@ extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* coo
 {% endif %}
 {% endfor %}
 extern "C" inline void PG_CALL {{ interface.c_name }}_destroy(void* cookie) noexcept {
+{% if interface.has_async %}
     const ::std::unique_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}> owner(static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie));
+{% else %}
+    const ::std::unique_ptr<{{ interface.c_name }}_holder> owner(static_cast<{{ interface.c_name }}_holder*>(cookie));
+{% endif %}
 }
 
 class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ interface.cpp_name }} {
@@ -186,7 +214,7 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
         }
     }
 {% else %}
-    explicit {{ interface.cpp_name }}Proxy(pg_token owner) : reference_(owner) {
+    explicit {{ interface.cpp_name }}Proxy(pg_token owner) : reference_(owner), context_(reference_.token()) {
         const ::polyglue::ProviderPin<{{ interface.c_name }}_table> call(reference_.token(), {{ interface.c_name }}_contract());
 
         if (call.status() != PG_OK) {
@@ -206,6 +234,9 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
 {% if operation.arguments | selectattr("type.captures_list") | list %}
         ::polyglue::ListValue listValues;
 {% endif %}
+{% if operation.arguments | selectattr("type.captures_providers") | list %}
+        ::polyglue::ProviderScope providers(context_.token());
+{% endif %}
         const auto pg_status_code = {{ operation.function }}(reference_.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "pg_arg" ~ loop.index) }}{% endfor %}{% if operation.result.c_name != "void" %}, &pg_result{% endif %});
 
         if (pg_status_code != PG_OK) {
@@ -222,17 +253,116 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
 
 {% endif %}
 {% endfor %}
+{% if not interface.has_async %}
+    pg_token token() const noexcept { return reference_.token(); }
+
+{% endif %}
    private:
 {% if interface.has_async %}
     const pg_token context_;
 {% endif %}
     const ::polyglue::ProviderReference reference_;
+{% if not interface.has_async %}
+    const ::polyglue::ContextReference context_;
+{% endif %}
 };
 
+{% if not interface.has_async %}
+inline const {{ interface.c_name }}_table& {{ interface.c_name }}_bridge_table() noexcept {
+    static const {{ interface.c_name }}_table table = {
+        {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+{% for operation in interface.operations %}
+        pg_bridge_{{ operation.function }},
+{% endfor %}
+    };
+    return table;
+}
+
+inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> import_{{ interface.c_name }}(pg_token owner) {
+    pg_provider_call call{};
+    const auto entered = pg_provider_enter(owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
+
+    if (entered != PG_OK) {
+        throw ::polyglue::RuntimeError(entered);
+    }
+
+    ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> local;
+
+    if (call.table == &{{ interface.c_name }}_bridge_table().header) {
+        local = static_cast<const {{ interface.c_name }}_holder*>(call.cookie)->provider;
+    }
+
+    const auto left = pg_provider_leave(call.pin);
+
+    if (left != PG_OK) {
+        throw ::polyglue::RuntimeError(left);
+    }
+
+    if (local) {
+        return local;
+    }
+
+    return ::std::make_shared<{{ interface.cpp_name }}Proxy>(owner);
+}
+
+inline pg_token export_{{ interface.c_name }}(::polyglue::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}>& value) {
+    if (!value) {
+        throw ::polyglue::RuntimeError(PG_INVALID_ARGUMENT);
+    }
+
+    if (const auto* proxy = dynamic_cast<const {{ interface.cpp_name }}Proxy*>(value.get())) {
+        return proxy->token();
+    }
+
+    auto holder = ::std::make_unique<{{ interface.c_name }}_holder>(providers.reference(), value);
+    pg_token owner{};
+    const auto status = {{ interface.c_name }}_bind(providers.reference(), &{{ interface.c_name }}_bridge_table(), holder.get(), {{ interface.c_name }}_destroy, &owner);
+
+    if (status != PG_OK) {
+        throw ::polyglue::RuntimeError(status);
+    }
+
+    (void)holder.release();
+    return providers.adopt(owner);
+}
+
+{% endif %}
 {% endfor %}
 }  // namespace detail
 
 {% for interface in plan.interfaces %}
+{% if not interface.has_async %}
+inline pg_status {{ interface.cpp_name }}::bind(pg_token context, ::std::unique_ptr<{{ interface.cpp_name }}>& provider, pg_token* owner) noexcept {
+    if (!owner || reinterpret_cast<uintptr_t>(owner) % alignof(pg_token) != 0) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    *owner = {};
+
+    if (!provider) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    try {
+        auto box = ::std::make_shared<::polyglue::ProviderBox<{{ interface.cpp_name }}>>();
+        auto holder = ::std::make_unique<detail::{{ interface.c_name }}_holder>(context, ::std::shared_ptr<{{ interface.cpp_name }}>(box, provider.get()));
+        box->value = ::std::move(provider);
+        const auto status = {{ interface.c_name }}_bind(context, &detail::{{ interface.c_name }}_bridge_table(), holder.get(), detail::{{ interface.c_name }}_destroy, owner);
+
+        if (status != PG_OK) {
+            provider = ::std::move(box->value);
+            return status;
+        }
+
+        (void)holder.release();
+        return PG_OK;
+    } catch (const ::polyglue::RuntimeError& error) {
+        return error.status();
+    } catch (const ::std::bad_alloc&) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+}
+{% else %}
 inline pg_status {{ interface.cpp_name }}::bind(pg_token context, ::std::unique_ptr<{{ implementation(interface) }}>& provider, pg_token* owner) noexcept {
     static const {{ interface.c_name }}_table table = {
         {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
@@ -258,6 +388,7 @@ inline pg_status {{ interface.cpp_name }}::bind(pg_token context, ::std::unique_
 
     return status;
 }
+{% endif %}
 
 inline ::std::unique_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::connect({% if interface.has_async %}pg_token context, {% endif %}pg_token owner) {
     return ::std::make_unique<detail::{{ interface.cpp_name }}Proxy>({% if interface.has_async %}context, {% endif %}owner);

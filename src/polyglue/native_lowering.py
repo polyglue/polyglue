@@ -32,6 +32,7 @@ from polyglue.type_expression import TypeExpression
 
 _ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
+_REFERENCE_TARGETS = {"c", "cpp"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
@@ -59,13 +60,13 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         _lower_module(analysis, source_span, target, name, prefixes[name], types, graph)
 
     plan = _lower_module(analysis, source_span, target, module, prefixes[module], types, graph)
-    imported: dict[tuple[str, ...], dict[str, NativeType]] = {}
+    imported: dict[tuple[str, ...], dict[tuple[str, ...], NativeType]] = {}
 
     for native_type in _plan_types(plan):
         defining_module = native_type.identity[:-1]
 
         if native_type.identity in types and defining_module != module:
-            imported.setdefault(defining_module, {})[native_type.c_name] = native_type
+            imported.setdefault(defining_module, {})[native_type.identity] = native_type
 
     imports = tuple(NativeImport(name, prefixes[name], tuple(native_type for _, native_type in sorted(imported[name].items()))) for name in sorted(imported))
     return replace(plan, imports=imports)
@@ -141,6 +142,10 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
         if isinstance(declaration.body, RecordBody):
             types[identity] = NativeType(identity, f"{prefix}_value_{c_name}", cpp_name)
 
+        # Version 1 passes references only to interfaces without async operations.
+        if isinstance(declaration.body, InterfaceBody) and not any(method.asynchronous for method in declaration.body.methods):
+            types[identity] = NativeType(identity, "pg_token", cpp_name, owned_name="pg_token", interface=f"{prefix}_interface_{c_name}", captures_providers=True)
+
         if isinstance(declaration.body, EnumBody):
             flags = declaration.kind == DeclarationKind.FLAGS
             kind = "flags" if flags else "enum"
@@ -205,29 +210,45 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
         fields = tuple(replace(field, type=_resolve_record_type(field.type, types)) for field in record.fields)
         _collect_layouts(layouts, arrays, lists, (field.type for field in fields))
 
+        for field in fields:
+            payload = field.type.optional_payload
+
+            if payload is not None and payload.captures_providers:
+                raise _unsupported("Optional interface references are not implemented", entries[identity][0].span)
+
+            if field.type.captures_providers and target not in _REFERENCE_TARGETS:
+                raise _unsupported("Interface references currently require the C or C++ target", entries[identity][0].span)
+
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)
-            types[identity] = replace(record.type, owned_name=f"polyglue_owned_{record.type.c_name}", captures_list=captures_list)
+            captures_providers = any(field.type.captures_providers for field in fields)
+            types[identity] = replace(record.type, owned_name=f"polyglue_owned_{record.type.c_name}", captures_list=captures_list, captures_providers=captures_providers)
 
         lowered = NativeRecord(types[identity], fields)
         layouts[record.type.c_name] = lowered
         graph.add(record_node(lowered))
 
-    interfaces = []
-    interface_identities = set()
+    lowered_interfaces = []
     results: dict[str, NativeType] = {}
     symbols = set()
 
     for identity, (declaration, scope) in sorted(entries.items()):
         if isinstance(declaration.body, InterfaceBody):
-            interface = _lower_interface(declaration, declaration.body, identity, scope, types, prefix, graph, results, target)
-            interfaces.append(interface)
-            interface_identities.add(identity)
+            lowered_interfaces.append((identity, declaration, _lower_interface(declaration, declaration.body, identity, scope, types, prefix, graph, results, target)))
 
-            for operation in interface.operations:
-                _reserve(operation.function, symbols, declaration.span)
-                candidates = (operation.result, *operation.result.result_arguments, *(arg.type for arg in operation.arguments))
-                _collect_layouts(layouts, arrays, lists, candidates)
+    # Contracts are sealed after every interface node exists, so interfaces may refer to each other.
+    interfaces = []
+    interface_identities = set()
+
+    for identity, declaration, unsealed in lowered_interfaces:
+        interface = _seal_interface(unsealed, identity, graph)
+        interfaces.append(interface)
+        interface_identities.add(identity)
+
+        for operation in interface.operations:
+            _reserve(operation.function, symbols, declaration.span)
+            candidates = (operation.result, *operation.result.result_arguments, *(arg.type for arg in operation.arguments))
+            _collect_layouts(layouts, arrays, lists, candidates)
 
     if target not in {"c", "cpp"} and any(item.array_element is not None and item.array_element.nominal for item in arrays.values()):
         raise _unsupported("Enum and flags lists currently require the C or C++ target", source_span)
@@ -308,13 +329,25 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         result = _lower_return_type(method.return_type, scope, types, prefix, results, allow_result=target in _RESULT_TARGETS)
         function = f"{prefix}_call_{c_name}_{c_method}"
         async_prefix = f"{prefix}_async_{c_name}_{c_method}" if method.asynchronous else ""
+
+        if target not in _REFERENCE_TARGETS and any(item.captures_providers for item in (result, *(argument.type for argument in arguments))):
+            raise _unsupported("Interface references currently require the C or C++ target", method.metadata.span)
+
         operations.append(NativeOperation(method.name, c_method, cpp_method, function, arguments, result, async_prefix, None))
 
+    asynchronous = any(operation.async_prefix for operation in operations)
+
+    if asynchronous and any(item.captures_providers for operation in operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
+        raise _unsupported("Interface references in an interface with async operations are not implemented", declaration.span)
+
     graph.add(interface_node(identity, c_interface, cpp_name, operations))
+    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous)
+
+
+def _seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph) -> NativeInterface:
     contract = graph.fingerprint(identity).abi
-    operations = [replace(operation, async_contract=async_contract(contract, ordinal)) if operation.async_prefix else operation for ordinal, operation in enumerate(operations)]
-    has_async = any(operation.async_contract is not None for operation in operations)
-    return NativeInterface(c_interface, cpp_name, tuple(operations), contract, has_async)
+    operations = tuple(replace(operation, async_contract=async_contract(contract, ordinal)) if operation.async_prefix else operation for ordinal, operation in enumerate(interface.operations))
+    return replace(interface, operations=operations, contract=contract)
 
 
 def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> tuple[NativeField, ...]:
@@ -342,6 +375,9 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
     success, error = node.arguments
     success_type = _lower_type(success, scope, types, prefix, result=True)
     error_type = _lower_type(error, scope, types, prefix)
+
+    if success_type.captures_providers or error_type.captures_providers:
+        raise _unsupported("Result values with interface references are not implemented", node.span)
     arguments = (success_type, error_type)
     success_name = success_type.identity[0] if len(success_type.identity) == 1 else success_type.c_name.removeprefix(f"{prefix}_")
     error_name = error_type.identity[0] if len(error_type.identity) == 1 else error_type.c_name.removeprefix(f"{prefix}_")
@@ -355,6 +391,9 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
     if node.builtin:
         if node.name == ("optional",):
             payload = _lower_type(node.arguments[0], scope, types, prefix)
+
+            if payload.captures_providers:
+                raise _unsupported("Optional interface references are not implemented", node.span)
             payload_name = payload.identity[0] if len(payload.identity) == 1 else payload.c_name.removeprefix(f"{prefix}_")
             c_name = f"{prefix}_optional_{payload_name}"
             return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload, captures_list=payload.captures_list)

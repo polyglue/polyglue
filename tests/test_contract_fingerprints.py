@@ -40,7 +40,7 @@ def test_golden_digests_ignore_declaration_order_files_and_generated_names(tmp_p
     expected = digests(original)
 
     assert list(expected) == ["demo.Item", "demo.State", "demo.Store"]
-    assert expected["demo.Store"][2] == "fd60c8d90e9091e741b53b4d22d96df0cf97f27cb88370c7b0a1455287970608"
+    assert expected["demo.Store"][2] == "87e5d5d42759dc827012279e12cf24115c9b5f72033517c14975324e5c90c377"
     assert len({value for values in expected.values() for value in values}) == 12
     assert digests(reordered) == expected
     assert contract_words(reordered) == contract_words(original)
@@ -62,3 +62,12 @@ def test_contract_changes_reach_every_root_that_includes_them(tmp_path):
         assert all(changed[name][1:3] != expected[name][1:3] for name in ("demo.Item", "demo.Store"))
 
     assert all(member[name][1:3] != expected[name][1:3] for name in expected)
+
+
+def test_mutually_recursive_interfaces_have_distinct_order_independent_digests(tmp_path):
+    declarations = ("interface Greeter { peer(): Registry; }", "record Badge { owner: Greeter; }", "interface Registry { wrap(greeter: Greeter): Badge; }")
+    original = digests(plan(tmp_path / "original", declarations))
+    reordered = digests(plan(tmp_path / "reordered", (" ".join(reversed(declarations)),)))
+
+    assert reordered == original
+    assert len({values[2] for values in original.values()}) == 3

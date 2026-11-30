@@ -25,7 +25,20 @@ extern "C" pg_status PG_CALL pg_context_release(pg_token control) {
     return call_runtime(&Runtime::release_context, control);
 }
 
-extern "C" pg_status PG_CALL pg_provider_create(pg_token control, const pg_provider_descriptor* descriptor, pg_token* owner) {
+extern "C" pg_status PG_CALL pg_context_reference(pg_token ticket, pg_token* reference) {
+    if (!aligned(reference)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    *reference = {};
+    return call_runtime(&Runtime::reference_context, ticket, *reference);
+}
+
+extern "C" pg_status PG_CALL pg_context_reference_release(pg_token reference) {
+    return call_runtime(&Runtime::release_reference, reference);
+}
+
+extern "C" pg_status PG_CALL pg_provider_create(pg_token scope, const pg_provider_descriptor* descriptor, pg_token* owner) {
     if (!aligned(owner) || overlaps(owner, sizeof(*owner), descriptor, sizeof(*descriptor))) {
         return PG_INVALID_ARGUMENT;
     }
@@ -45,7 +58,7 @@ extern "C" pg_status PG_CALL pg_provider_create(pg_token control, const pg_provi
         return PG_INCOMPATIBLE_ABI;
     }
 
-    return call_runtime(&Runtime::create, control, *descriptor, *owner);
+    return call_runtime(&Runtime::create, scope, *descriptor, *owner);
 }
 
 extern "C" pg_status PG_CALL pg_provider_retain(pg_token owner, pg_token* retained) {

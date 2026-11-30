@@ -58,7 +58,7 @@ def _semantic_type(native_type: NativeType) -> CanonicalValue:
     if element is not None:
         return (native_type.identity[0], _semantic_type(element))
 
-    if native_type.record or native_type.nominal:
+    if native_type.record or native_type.nominal or native_type.interface:
         return ("reference", native_type.identity)
 
     return ("builtin", native_type.identity[0])
@@ -77,7 +77,7 @@ def _abi_type(native_type: NativeType) -> CanonicalValue:
     if element is not None:
         return (native_type.value_kind, _abi_type(element))
 
-    if native_type.record or native_type.nominal:
+    if native_type.record or native_type.nominal or native_type.interface:
         return ("reference", native_type.identity)
 
     return (native_type.c_name, native_type.value_kind)
@@ -96,7 +96,7 @@ def _references(types: Iterable[NativeType]) -> frozenset[tuple[str, ...]]:
         pending.extend(native_type.result_arguments)
         pending.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element) if item is not None)
 
-        if native_type.record or native_type.nominal:
+        if native_type.record or native_type.nominal or native_type.interface:
             references.add(native_type.identity)
 
     return frozenset(references)

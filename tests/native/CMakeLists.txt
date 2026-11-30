@@ -61,3 +61,8 @@ add_executable(error-details error-details.cpp)
 set_target_properties(error-details PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(error-details PRIVATE PolyGlue::runtime)
 add_test(NAME error-details COMMAND error-details)
+
+add_executable(context-reference context-reference.c)
+set_target_properties(context-reference PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_link_libraries(context-reference PRIVATE PolyGlue::runtime)
+add_test(NAME context-reference COMMAND context-reference)

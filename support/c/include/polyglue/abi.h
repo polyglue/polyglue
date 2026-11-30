@@ -89,11 +89,30 @@ pg_status PG_CALL pg_context_open(pg_token* control);
 pg_status PG_CALL pg_context_close(pg_token control);
 pg_status PG_CALL pg_context_release(pg_token control);
 
-pg_status PG_CALL pg_provider_create(pg_token control, const pg_provider_descriptor* descriptor, pg_token* owner);
+pg_status PG_CALL pg_context_reference(pg_token ticket, pg_token* reference);
+pg_status PG_CALL pg_context_reference_release(pg_token reference);
+
+pg_status PG_CALL pg_provider_create(pg_token scope, const pg_provider_descriptor* descriptor, pg_token* owner);
 pg_status PG_CALL pg_provider_retain(pg_token owner, pg_token* retained);
 pg_status PG_CALL pg_provider_release(pg_token owner);
 pg_status PG_CALL pg_provider_enter(pg_token owner, pg_contract_id contract, uint32_t table_size, pg_provider_call* call);
 pg_status PG_CALL pg_provider_leave(pg_token pin);
+
+static inline int pg_provider_is_empty(pg_token owner) {
+    return !owner.origin[0] && !owner.origin[1] && !owner.context && !owner.ticket;
+}
+
+static inline pg_status pg_provider_check(pg_token owner) {
+    return pg_provider_is_empty(owner) ? PG_INVALID_ARGUMENT : PG_OK;
+}
+
+static inline void pg_provider_clear(pg_token* owner) {
+    if (!pg_provider_is_empty(*owner)) {
+        const pg_token empty = {{0, 0}, 0, 0};
+        (void)pg_provider_release(*owner);
+        *owner = empty;
+    }
+}
 
 #ifdef __cplusplus
 }
