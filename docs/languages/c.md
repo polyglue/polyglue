@@ -150,63 +150,75 @@ The same pattern applies to every interface.
 | --- | --- |
 | `polyglue_<module>_interface_<interface>_table` | The table you fill with your functions. The first member is always `{POLYGLUE_ABI_VERSION, sizeof(table)}`. |
 | `polyglue_<module>_interface_<interface>_bind` | Creates a provider from your table, cookie and `destroy` function. |
-| `polyglue_<module>_interface_<interface>_contract` | Returns the contract ID of the interface. You need it for the registry. |
+| `polyglue_<module>_interface_<interface>_contract` | Returns the contract ID of the interface. |
+| `polyglue_<module>_interface_<interface>_service_key` | Returns the key of the interface's service slot. |
 | `polyglue_<module>_call_<interface>_<operation>` | Calls one operation through an owner handle. |
 
 The handle can point to a provider written in any language, not only C. A failed call leaves your output zeroed. A provider returns `POLYGLUE_PROVIDER_FAILED` to report a failure, and the caller receives that status. Release every provider before you close the context, then release the context.
 
-## Find services with the registry
+## Share services with service slots
 
-You can pass provider handles around directly. When one part of a program provides a service and another part needs to find it later, use the registry from `polyglue/registry.h`.
+You can pass provider handles around directly. When one part of a program provides a service and another part needs to find it, use the service slots from `polyglue/service.h`.
 
-A registry entry is found by a `polyglue_service_key`. The key holds the interface name as `<module>.<Interface>`, the generated contract ID and the table size. Every language uses the same name, so a provider registered from Swift, Kotlin or C++ is found from C.
+Every interface has one service slot for the whole process. Any language can set an implementation in it, and the last one set wins. The generated `_service_key` function names the slot. It holds the interface name as `<module>.<Interface>`, so a service set from Swift, Kotlin or C++ is found from C.
 
-```c
-#include <polyglue/registry.h>
-
-static polyglue_service_key calculator_key(void) {
-    static const uint8_t identity[] = "calculator.Calculator";
-    const polyglue_service_key key = {{identity, sizeof(identity) - 1}, polyglue_calculator_interface_calculator_contract(), sizeof(polyglue_calculator_interface_calculator_table)};
-    return key;
-}
-```
-
-Get the default registry of your context, register a provider, and look it up again.
+The slots live in the process runtime. `polyglue_runtime_context` returns it, and creates it the first time you call it. Bind your provider in that context, set it, and release your handle. The slot keeps its own reference.
 
 ```c
-polyglue_token registry = {0};
-polyglue_token registration = {0};
-polyglue_token fixed = {0};
+#include <polyglue/service.h>
 
-polyglue_registry_default(context, &registry);
-polyglue_registry_register(registry, calculator_key(), provider, POLYGLUE_REGISTRATION_REJECT, &registration);
+const polyglue_service_key key = polyglue_calculator_interface_calculator_service_key();
+polyglue_token context = {0};
+polyglue_token provider = {0};
+
+polyglue_runtime_context(&context);
+polyglue_calculator_interface_calculator_bind(context, &table, NULL, destroy, &provider);
+polyglue_service_set(key, provider);
 polyglue_provider_release(provider);
-
-polyglue_registry_get(registry, calculator_key(), POLYGLUE_LOOKUP_FIXED, &fixed);
-polyglue_calculator_call_calculator_sum(fixed, input, &answer);
-polyglue_provider_release(fixed);
 ```
 
-The registry keeps its own reference, so you can release your provider handle after you register it. `polyglue_registry_get` gives you a new handle that you release when you are done.
+`polyglue_service_get` returns a handle that reaches the current implementation on every call. You can get it before anything is set. A call fails with `POLYGLUE_MISSING_SERVICE` while the slot is empty. Release the handle with `polyglue_provider_release` when you are done.
 
-There are two lookup modes.
+```c
+polyglue_token calculator = {0};
+polyglue_calculator_value_answer answer = {0};
+const polyglue_calculator_value_operands input = {40, 2};
 
-| Mode | Behavior |
+polyglue_service_get(key, &calculator);
+polyglue_calculator_call_calculator_sum(calculator, input, &answer);
+polyglue_provider_release(calculator);
+```
+
+| Function | Behavior |
 | --- | --- |
-| `POLYGLUE_LOOKUP_FIXED` | Returns the provider that is registered now. The handle keeps working even after that provider is unregistered. |
-| `POLYGLUE_LOOKUP_DYNAMIC` | Returns a handle that finds the current provider on every call. A call fails with `POLYGLUE_MISSING_SERVICE` while nothing is registered. You can get this handle before anything is registered. |
+| `polyglue_service_set` | Puts the implementation in the slot. The previous one is released after its running calls finish. |
+| `polyglue_service_clear` | Empties the slot. It never brings back an earlier implementation. |
+| `polyglue_service_contains` | Writes 1 when the slot holds an implementation right now. |
+| `polyglue_service_notify` | Tells every observer that the service's data changed. |
+| `polyglue_service_observe` | Calls your function after every set, clear and notify of the slot. |
+| `polyglue_service_observation_close` | Stops the observation. |
 
-The policy decides what happens when the interface is already registered.
+An observer is a `polyglue_notification` with your `data`, a `notify` function and a `destroy` function. `notify` runs on the thread that changed the slot. It never runs twice at the same time for one observation, and several changes can arrive as one call. Read the new data through the service's operations. `destroy` runs once, after the last `notify` returns, so you can free `data` there. Pass the runtime context as the scope.
 
-| Policy | Behavior |
-| --- | --- |
-| `POLYGLUE_REGISTRATION_REJECT` | Fails with `POLYGLUE_DUPLICATE_REGISTRATION` and changes nothing. |
-| `POLYGLUE_REGISTRATION_REPLACE` | Removes the existing entries and installs the new provider. |
-| `POLYGLUE_REGISTRATION_SCOPED_OVERRIDE` | Puts the new provider on top. When you unregister it, the previous one comes back. |
+```c
+static void POLYGLUE_CALL calculator_changed(void *data) {
+    ++*(int *)data;
+}
 
-To remove an entry, call `polyglue_registry_unregister(registration)`. Then release the registration handle with `polyglue_registration_release`, which also unregisters it if you have not done so. `polyglue_registry_contains` tells you whether a provider is registered at that moment. Release the registry handle with `polyglue_registry_release` before you close the context.
+static void POLYGLUE_CALL observer_released(void *data) {
+    (void)data;
+}
 
-For a registry that other code finds without a context handle, select one context as the process default with `polyglue_context_select_default(context, &selection)`. Then `polyglue_registry_global(&registry)` returns its default registry. `polyglue_context_clear_default(selection)` removes the selection. `polyglue_registry_create` makes an extra registry that you can close on its own with `polyglue_registry_close`. See [tests/native/service-registry.c](../../tests/native/service-registry.c) for every case.
+static int changes = 0;
+polyglue_notification notification = {&changes, calculator_changed, observer_released};
+polyglue_token observation = {0};
+
+polyglue_service_observe(context, key, &notification, &observation);
+polyglue_service_notify(key);
+polyglue_service_observation_close(observation);
+```
+
+Closing never waits for a `notify` that is running, so `notify` may close its own observation. The full example is [examples/native-registry/registry-c.c](../../examples/native-registry/registry-c.c), and [tests/native/service-slots.c](../../tests/native/service-slots.c) covers every case.
 
 ## Types
 

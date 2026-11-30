@@ -1,6 +1,6 @@
 # PolyGlue for Kotlin
 
-PolyGlue generates Kotlin interfaces, data classes and enums for your IDL, plus a JNI bridge to the shared C layer. An Android app can call services written in C++ and can provide services that C++ calls. This page shows how to build the generated code, call and implement interfaces, use the service registry and use each IDL feature in Kotlin.
+PolyGlue generates Kotlin interfaces, data classes and enums for your IDL, plus a JNI bridge to the shared C layer. An Android app can call services written in C++ and can provide services that C++ calls. This page shows how to build the generated code, call and implement interfaces, use service slots and use each IDL feature in Kotlin.
 
 ## Generate and build
 
@@ -25,7 +25,7 @@ The Kotlin folder contains:
 - `support/jni/`: the JNI support library.
 - `support/CMakeLists.txt`: the PolyGlue runtime.
 
-Add the Kotlin sources to your Gradle module. Add `support/kotlin-async` and `kotlinx-coroutines-core` when the module has async operations.
+Add the Kotlin sources, `support/kotlin` and `support/kotlin-async` to your Gradle module, with the `kotlinx-coroutines-core` dependency. Service observation uses Kotlin flows, so every module needs coroutines.
 
 ```kotlin
 android {
@@ -37,6 +37,10 @@ android {
             path = file("CMakeLists.txt")
         }
     }
+}
+
+dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 }
 ```
 
@@ -61,23 +65,25 @@ The complete working project is [examples/android](../../examples/android). It r
 
 ## Get a service
 
-The C++ core opens the PolyGlue context and selects it as the default at startup. After that, Kotlin gets services from the global registry by interface class.
+Every interface has one service slot for the whole app. The C++ core sets its services when it starts. After that, Kotlin gets them by interface class.
 
 ```kotlin
 import com.example.demo.Store
 import com.example.demo.get
 import polyglue.support.ServiceRegistry
 
-ServiceRegistry.global.get(Store::class).use { store ->
+ServiceRegistry.get(Store::class).use { store ->
     val total = store.count()
 }
 ```
 
-The registry functions `register`, `get` and `contains` are generated as extension functions in your package, so import them from there. Generated interfaces implement `AutoCloseable`. Close a service you got from the registry when you are done, or use `use { }`. The JVM garbage collector does not release it for you.
+The service functions `set`, `get`, `clear`, `contains`, `notify` and `observe` are generated as extension functions in your package, so import them from there. Each call goes to the implementation that is in the slot at that moment. You can call `get` before any layer sets the service. A call made while the slot is empty throws `PolyGlueRuntimeError` named `MISSING_SERVICE`.
+
+Generated interfaces implement `AutoCloseable`. Close a service you got with `get` when you are done, or use `use { }`. The JVM garbage collector does not release it for you.
 
 ## Provide a service
 
-Implement the generated interface and register it.
+Implement the generated interface and set it.
 
 ```idl
 interface Store {
@@ -90,19 +96,39 @@ class MemoryStore : Store {
     override fun count(): Int = 3
 }
 
-val registration = ServiceRegistry.global.register(Store::class, MemoryStore())
+ServiceRegistry.set(Store::class, MemoryStore())
 ```
 
-Keep `registration` open while the service must be available. `registration.unregister()` removes it, and `registration.close()` removes it and releases the registration. Other languages can call a synchronous Kotlin service from their own threads, so make it thread-safe.
+The last set wins. When another layer sets a `Store` later, every caller reaches that one. `ServiceRegistry.clear(Store::class)` empties the slot and never brings back an earlier implementation. `ServiceRegistry.contains(Store::class)` tells you whether the slot holds an implementation right now. Other languages can call a synchronous Kotlin service from their own threads, so make it thread-safe.
 
 An interface with async operations also needs a `CoroutineScope`. PolyGlue runs every call in that scope.
 
 ```kotlin
 val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-val registration = ServiceRegistry.global.register(Loader::class, DiskLoader(), scope)
+ServiceRegistry.set(Loader::class, DiskLoader(), scope)
 ```
 
-[Share services between layers](../cross-layer-calls.md) shows a Kotlin media player used from C++, dynamic lookups and registration policies.
+## Observe a service
+
+Read a service's data through its methods. The implementation owns that data and protects it with its own lock. After the data changes, tell the observers.
+
+```kotlin
+ServiceRegistry.notify(Store::class)
+```
+
+`observe` returns a `Flow<Unit>`. It emits once when you start collecting, so you can show the current data at once, and again after every set, clear and notify. Several changes can arrive as one emission. Cancel the collecting coroutine to stop observing.
+
+```kotlin
+scope.launch {
+    ServiceRegistry.observe(Store::class).collect {
+        if (ServiceRegistry.contains(Store::class)) {
+            ServiceRegistry.get(Store::class).use { store -> println(store.count()) }
+        }
+    }
+}
+```
+
+[Share services between layers](../cross-layer-calls.md) shows a Kotlin media player used from C++.
 
 ## Errors
 
@@ -232,7 +258,7 @@ interface Loader {
 val text = loader.load(7)
 ```
 
-Async operations are `suspend` functions. Cancelling the coroutine asks the other side to stop. An implementation writes a `suspend` function and runs in the scope given at registration.
+Async operations are `suspend` functions. Cancelling the coroutine asks the other side to stop. An implementation writes a `suspend` function and runs in the scope given to `set`.
 
 ```kotlin
 class DiskLoader : Loader {

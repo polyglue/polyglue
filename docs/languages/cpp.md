@@ -37,25 +37,16 @@ set_target_properties(app-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED 
 
 Each app links the runtime once, even when it uses several modules.
 
-## Start the runtime
+## The runtime
 
-All languages in the app share one context. Open it once at startup and select it as the default, so every layer can use the global registry.
+PolyGlue starts its runtime by itself the first time you use it, and it lives until the app ends. You never open or close it to use services.
+
+A few features take the runtime context as an argument, such as cancellation sources, streams and `DataRef`. Get it from `ServiceRegistry`.
 
 ```cpp
-#include <polyglue/default-context.hpp>
 #include <polyglue/service-registry.hpp>
 
-polyglue_token context{};
-polyglue_context_open(&context);
-auto selection = polyglue::DefaultContext::select(context);
-```
-
-At shutdown, release your services and registrations, destroy `selection`, then close and release the context.
-
-```cpp
-polyglue_context_close(context);
-polyglue_context_await_closed(context, 5000);
-polyglue_context_release(context);
+const polyglue_token context = polyglue::ServiceRegistry::context();
 ```
 
 ## Implement an interface
@@ -79,21 +70,38 @@ class MemoryStore final : public app::demo::Store {
 
 Throw `polyglue::RuntimeError` with a status to report a failure. The caller in any language receives that status.
 
-## Register and use services
+## Set and use services
 
-Register an implementation so other layers can find it, and get services that other layers registered.
+Every interface has one service slot for the whole app. Set your implementation so other layers can use it, and get services that other layers set.
 
 ```cpp
-auto registry = polyglue::ServiceRegistry::global();
-auto registration = registry.registerService<app::demo::Store>(std::make_shared<MemoryStore>());
+polyglue::ServiceRegistry::set<app::demo::Store>(std::make_shared<MemoryStore>());
 
-std::shared_ptr<app::demo::Store> store = registry.get<app::demo::Store>();
+std::shared_ptr<app::demo::Store> store = polyglue::ServiceRegistry::get<app::demo::Store>();
 int32_t total = store->count();
 ```
 
-`registerService` returns a move-only `ServiceRegistration`. The service stays registered until you call `unregister()` or destroy the registration. When the service was registered in C++, `get` returns your own object. When it lives in another language, `get` returns a proxy that forwards each call.
+`get` returns a proxy that reaches the implementation in the slot at the time of each call, in whatever language it lives. You can call `get` before any layer sets the service. A call made while the slot is empty throws `polyglue::RuntimeError` with `POLYGLUE_MISSING_SERVICE`.
 
-[Share services between layers](../cross-layer-calls.md) explains dynamic lookups, policies and separate registries.
+The last set wins. When Swift or Kotlin sets a `Store` later, the same `store` reaches that one. `clear<I>()` empties the slot and never brings back an earlier implementation. `contains<I>()` tells you whether the slot holds an implementation right now.
+
+Other languages call your implementation from their own threads, so protect its data with your own lock. After the data changes, call `notify<I>()` outside the lock.
+
+```cpp
+polyglue::ServiceRegistry::notify<app::demo::Store>();
+```
+
+`observe<I>(handler)` calls the handler after every set, clear and notify of the slot. It runs on the thread that made the change, never twice at the same time, and several changes can arrive as one call. Read the new data through the service's operations. Keep the returned `polyglue::ServiceObservation` alive while you want signals. Destroying it or calling `close()` stops them.
+
+```cpp
+auto observation = polyglue::ServiceRegistry::observe<app::demo::Store>([store] {
+    if (polyglue::ServiceRegistry::contains<app::demo::Store>()) {
+        std::printf("%d items\n", store->count());
+    }
+});
+```
+
+[Share services between layers](../cross-layer-calls.md) shows services shared between C++, Swift and Kotlin.
 
 ## Types
 

@@ -1,35 +1,37 @@
-# Share services between layers with the service registry
+# Share services between layers with service slots
 
-An app often has a C++ core and a platform layer in Swift or Kotlin. Each layer has code the other layers need. The service registry lets one layer register an implementation of an interface and lets any other layer get that implementation by its interface type. No layer needs to know which language implements the service.
+An app often has a C++ core and a platform layer in Swift or Kotlin. Each layer has code the other layers need. Service slots let one layer set an implementation of an interface and let every other layer get it by the interface type. No layer needs to know which language implements the service.
 
 This page builds two examples from start to finish:
 
-1. A `Translator` implemented and registered in C++, used from Swift and Kotlin.
-2. A `MediaPlayer` implemented and registered in Swift or Kotlin, used from C++ and from Swift or Kotlin itself.
+1. A `Translator` implemented and set in C++, used from Swift and Kotlin.
+2. A `MediaPlayer` implemented and set in Swift or Kotlin, used from C++ and from Swift or Kotlin itself.
 
 Both examples run in CI. The full code is in [examples/registry](../examples/registry), [examples/apple/registry](../examples/apple/registry) and [examples/android](../examples/android).
 
-The registry is available in C, C++, Swift and Kotlin. Objective-C, Dart and JavaScript support is planned.
+Service slots are available in C, C++, Swift and Kotlin. Objective-C, Dart and JavaScript support is coming.
 
 ## The idea in one minute
 
 - A service is an implementation of an IDL interface. Nothing else is needed: no special keyword and no base class.
-- `register` puts an implementation in the registry and returns a registration. The service stays available while the registration is open.
-- `get` returns the service as the interface type. Calls go to the implementation, in whatever language it lives.
-- `unregister` removes the service. Code that already holds the service keeps working with it.
-- All layers share one registry: the default registry of the context the app selected at startup.
+- Every interface has one service slot for the whole app. `ServiceRegistry` is how you reach the slots.
+- `set` puts an implementation in the slot. If the slot already had one, the new one replaces it. The last set wins.
+- `get` returns the service as the interface type. Every call goes to the implementation that is in the slot at that moment, in whatever language it lives. You can call `get` before any layer sets the service.
+- `clear` empties the slot. It never brings back an earlier implementation.
+- `observe` tells you when the service changed, so you can read its new data.
+- You never open or close anything. PolyGlue starts its runtime the first time you use it.
 
 ## Step 1: describe the services in IDL
 
 Create `services.idl`. The interfaces say what each service can do.
 
 ```idl
-/// Translates short phrases. The C++ layer implements and registers it.
+/// Translates short phrases. The C++ layer implements and sets it.
 interface Translator {
     translate(text: string, language: string): string;
 }
 
-/// Plays audio or video. Swift on Apple platforms and Kotlin on Android implement and register it.
+/// Plays audio or video. Swift on Apple platforms and Kotlin on Android implement and set it.
 interface MediaPlayer {
     async play(url: string): void;
     async pause(): void;
@@ -58,42 +60,9 @@ polyglue generate --config module.yaml --target kotlin --output generated/kotlin
 
 Each folder also contains the matching PolyGlue support files. Add them to your build as the [C++](languages/cpp.md), [Swift](languages/swift.md) and [Kotlin](languages/kotlin.md) guides show.
 
-## Step 3: start the runtime in C++
-
-One layer owns the runtime. Here the C++ core opens a context, selects it as the default and registers its own services. `ServiceRegistry::global()` is the default registry of the selected context.
-
-```cpp
-class ServicesHost {
-   public:
-    polyglue_status start() {
-        const auto opened = polyglue_context_open(&context);
-
-        if (opened != POLYGLUE_OK) {
-            return opened;
-        }
-
-        try {
-            selection.emplace(polyglue::DefaultContext::select(context));
-            auto registry = polyglue::ServiceRegistry::global();
-            translator.emplace(registry.registerService<Translator>(std::make_shared<CppTranslator>()));
-            return POLYGLUE_OK;
-        } catch (const polyglue::RuntimeError& error) {
-            return error.status();
-        }
-    }
-
-   private:
-    polyglue_token context{};
-    std::optional<polyglue::DefaultContext> selection;
-    std::optional<polyglue::ServiceRegistration> translator;
-};
-```
-
-The app calls `start()` once, before Swift or Kotlin use the registry. In the examples, a small C function `services_start()` calls it, and Swift or Kotlin call that function at startup.
-
 ## Example 1: a C++ service used from Swift and Kotlin
 
-### Implement and register it in C++
+### Implement it in C++
 
 The implementation is an ordinary C++ class that derives from the generated interface.
 
@@ -115,19 +84,34 @@ class CppTranslator final : public services::Translator {
 };
 ```
 
-The `start()` function above registered it:
+### Set it at startup
+
+The C++ core sets its services in its own startup function. Your app already calls something like it when it starts the core.
 
 ```cpp
-auto registration = registry.registerService<Translator>(std::make_shared<CppTranslator>());
+class ServicesCore {
+   public:
+    static polyglue_status start() {
+        try {
+            polyglue::ServiceRegistry::set<services::Translator>(std::make_shared<CppTranslator>());
+            return POLYGLUE_OK;
+        } catch (const polyglue::RuntimeError& error) {
+            return error.status();
+        }
+    }
+};
+
+extern "C" polyglue_status services_start(void) {
+    return ServicesCore::start();
+}
 ```
 
-Keep the `ServiceRegistration` alive. When it is destroyed, the service is removed.
+The app calls `services_start()` once. In the examples, Swift and Kotlin call it when they start.
 
 ### Use it from Swift
 
 ```swift
-let registry = try ServiceRegistry.global
-let translator = try registry.get(Translator.self)
+let translator = try ServiceRegistry.get(Translator.self)
 let greeting = try translator.translate(text: "hello", language: "pt")
 ```
 
@@ -146,18 +130,18 @@ Swift releases the service when the last reference to `translator` goes away.
 ### Use it from Kotlin
 
 ```kotlin
-ServiceRegistry.global.get(Translator::class).use { translator ->
+ServiceRegistry.get(Translator::class).use { translator ->
     val greeting = translator.translate("hello", "pt")
 }
 ```
 
-Import the generated extension functions from the module package, for example `polyglue.generated.services.get`. Generated Kotlin interfaces implement `AutoCloseable`. Close a service you got from the registry when you no longer need it, or use `use { }` as above. An error thrown by the C++ implementation arrives as a `PolyGlueRuntimeError`.
+Import the generated extension functions from the module package, for example `polyglue.generated.services.get`. Generated Kotlin interfaces implement `AutoCloseable`. Close a service you got with `get` when you no longer need it, or use `use { }` as above. An error thrown by the C++ implementation arrives as a `PolyGlueRuntimeError`.
 
 ## Example 2: a platform media player used from C++
 
 This time the platform layer owns the implementation, because only Swift and Kotlin can talk to the platform media APIs.
 
-### Implement and register it in Swift
+### Implement and set it in Swift
 
 ```swift
 @MainActor
@@ -179,13 +163,12 @@ final class SwiftMediaPlayer: MediaPlayer {
     }
 }
 
-let registry = try ServiceRegistry.global
-let registration = try registry.register(MediaPlayer.self, SwiftMediaPlayer(data: data))
+try ServiceRegistry.set(MediaPlayer.self, SwiftMediaPlayer(data: data))
 ```
 
 The player is isolated to the main actor, as AVFoundation expects. PolyGlue calls it there even when C++ calls from another thread.
 
-### Implement and register it in Kotlin
+### Implement and set it in Kotlin
 
 ```kotlin
 internal class KotlinMediaPlayer : MediaPlayer {
@@ -206,17 +189,17 @@ internal class KotlinMediaPlayer : MediaPlayer {
 
 val main = Handler(Looper.getMainLooper()).asCoroutineDispatcher()
 val scope = CoroutineScope(main + SupervisorJob())
-val registration = ServiceRegistry.global.register(MediaPlayer::class, KotlinMediaPlayer(), scope)
+ServiceRegistry.set(MediaPlayer::class, KotlinMediaPlayer(), scope)
 ```
 
-An async Kotlin service needs a `CoroutineScope`. PolyGlue runs each call in that scope, here on the Android main thread. Cancel the scope only after you close the registration. The example in [KotlinMediaPlayer.kt](../examples/registry/android/KotlinMediaPlayer.kt) prepares the player asynchronously.
+An async Kotlin service needs a `CoroutineScope`. PolyGlue runs each call in that scope, here on the Android main thread. Cancel the scope only after you clear the service. The example in [KotlinMediaPlayer.kt](../examples/registry/android/KotlinMediaPlayer.kt) prepares the player asynchronously.
 
 ### Use it from C++
 
 C++ gets the player by type and calls it. It does not know whether Swift or Kotlin implements it.
 
 ```cpp
-const auto player = polyglue::ServiceRegistry::global().get<MediaPlayer>();
+const auto player = polyglue::ServiceRegistry::get<services::MediaPlayer>();
 player->play(url).get();
 player->pause().get();
 ```
@@ -225,136 +208,144 @@ player->pause().get();
 
 ### Use it from Swift or Kotlin itself
 
-The layer that registered the service can get it back like any other layer.
+The layer that set the service can get it back like any other layer.
 
 ```swift
-let player = try registry.get(MediaPlayer.self)
+let player = try ServiceRegistry.get(MediaPlayer.self)
 try await player.play(url: url)
 try await player.pause()
 ```
 
 ```kotlin
-ServiceRegistry.global.get(MediaPlayer::class).use { player ->
+ServiceRegistry.get(MediaPlayer::class).use { player ->
     player.play(url)
     player.pause()
 }
 ```
 
-### Remove it
+### Clear it
 
 ```swift
-try registration.unregister()
+try ServiceRegistry.clear(MediaPlayer.self)
 ```
 
 ```kotlin
-registration.unregister()
-registration.close()
+ServiceRegistry.clear(MediaPlayer::class)
 ```
 
-After this, `get` fails with `POLYGLUE_MISSING_SERVICE`, and C++ code that asks for the player sees the same error. A Swift registration is also removed when the `ServiceRegistration` object is released, and a Kotlin registration when it is closed.
+After this, every call on the player fails with `POLYGLUE_MISSING_SERVICE`, in every language. Calls that already started finish on the old player. The slot stays empty until a layer sets a player again.
 
-## Step 4: shut down
+## The last set wins
 
-Remove the C++ registrations, clear the default selection and close the context.
+Any layer can set the same interface. Every caller then reaches the newest implementation, including references obtained earlier with `get`.
 
 ```cpp
-translator.reset();
-selection.reset();
-polyglue_context_close(context);
-polyglue_context_await_closed(context, 5000);
-polyglue_context_release(context);
+const auto translator = polyglue::ServiceRegistry::get<services::Translator>();
+
+polyglue::ServiceRegistry::set<services::Translator>(std::make_shared<CppTranslator>());
+translator->translate("hello", "pt");
+
+polyglue::ServiceRegistry::set<services::Translator>(std::make_shared<ServerTranslator>());
+translator->translate("hello", "pt");
 ```
 
-Release every service reference first, in every language. Closing the context waits until nothing uses it anymore.
+The first call reaches `CppTranslator` and the second reaches `ServerTranslator`. If Swift or Kotlin sets a `Translator` later, the same `translator` reaches that one. Clearing never brings an earlier implementation back.
 
-## Check before you get
+## Read and change the service's data
 
-`contains` tells you whether a service is registered right now.
+A service often has data that changes, such as the position of a player. Read and change that data through the interface's methods, for example `position(): float64` and `setVolume(volume: float32)`.
+
+Other languages call these methods from their own threads. The implementation owns its data, so it protects the data with its own lock.
 
 ```cpp
-if (registry.contains<MediaPlayer>()) {
+class BatteryDevice final : public DeviceService {
+   public:
+    std::int32_t batteryLevel() override {
+        const std::lock_guard lock(mutex);
+        return level;
+    }
+
+    void drain(std::int32_t amount) {
+        {
+            const std::lock_guard lock(mutex);
+            level -= amount;
+        }
+
+        polyglue::ServiceRegistry::notify<DeviceService>();
+    }
+
+   private:
+    std::mutex mutex;
+    std::int32_t level = 100;
+};
+```
+
+`notify` tells every observer that the data changed. Call it after you release your lock.
+
+## Observe changes
+
+Observers hear about every `set`, `clear` and `notify` of a service. The signal carries no data. The observer reads the new values through the service's methods, like a store subscription. When changes come quickly, several of them can arrive as one signal.
+
+In C++, the handler runs on the thread that made the change. It is never called twice at the same time, and it is not called when you start observing. Keep the returned observation alive while you want signals.
+
+```cpp
+const auto device = polyglue::ServiceRegistry::get<DeviceService>();
+
+auto observation = polyglue::ServiceRegistry::observe<DeviceService>([device] {
+    if (polyglue::ServiceRegistry::contains<DeviceService>()) {
+        std::printf("battery %d\n", device->batteryLevel());
+    }
+});
+```
+
+In Swift, `observe` returns an `AsyncStream`. It yields once at the start, so you can show the current data at once, and again after every change. Stop the loop to stop observing.
+
+```swift
+for await _ in try ServiceRegistry.observe(MediaPlayer.self) {
+    let available = try ServiceRegistry.contains(MediaPlayer.self)
+    print(available)
+}
+```
+
+In Kotlin, `observe` returns a `Flow<Unit>`. It emits once when you start collecting and again after every change. Cancel the collecting coroutine to stop observing.
+
+```kotlin
+scope.launch {
+    ServiceRegistry.observe(MediaPlayer::class).collect {
+        val available = ServiceRegistry.contains(MediaPlayer::class)
+    }
+}
+```
+
+## Check before you call
+
+`contains` tells you whether the slot holds an implementation right now.
+
+```cpp
+if (polyglue::ServiceRegistry::contains<services::MediaPlayer>()) {
     // ...
 }
 ```
 
 ```swift
-let available = try registry.contains(MediaPlayer.self)
+let available = try ServiceRegistry.contains(MediaPlayer.self)
 ```
 
 ```kotlin
-val available = ServiceRegistry.global.contains(MediaPlayer::class)
+val available = ServiceRegistry.contains(MediaPlayer::class)
 ```
 
-The answer can change right after you read it, because another layer can register or remove the service at any time.
-
-## Fixed and dynamic lookups
-
-By default, `get` returns a fixed reference. It keeps the implementation that was registered at that moment, even if that registration is later removed or replaced.
-
-A dynamic reference follows the registry. Each call goes to the service that is registered at the time of the call. You can take a dynamic reference before anything is registered.
-
-```cpp
-const auto device = registry.get<DeviceService>(polyglue::LookupMode::Dynamic);
-```
-
-```swift
-let device = try registry.get(DeviceService.self, mode: .dynamic)
-```
-
-```kotlin
-val device = registry.get(DeviceService::class, LookupMode.DYNAMIC)
-```
-
-When nothing is registered, a call through a dynamic reference fails with `POLYGLUE_MISSING_SERVICE`.
-
-## Registration policies
-
-`register` takes an optional policy. It decides what happens when the interface already has a service.
-
-| Policy | What happens | When you remove the new service |
-| --- | --- | --- |
-| Reject (default) | The registration fails with `POLYGLUE_DUPLICATE_REGISTRATION` | Nothing changes |
-| Replace | The new service replaces every earlier registration | Nothing is left |
-| Scoped override | The new service goes on top and the earlier one waits below | The earlier service becomes active again |
-
-```cpp
-auto overlay = registry.registerService<DeviceService>(std::make_shared<PlatformDevice>(previous), polyglue::RegistrationPolicy::ScopedOverride);
-```
-
-```swift
-let overlay = try registry.register(DeviceService.self, PlatformDevice(), policy: .scopedOverride)
-```
-
-```kotlin
-val overlay = registry.register(DeviceService::class, PlatformDevice(), RegistrationPolicy.SCOPED_OVERRIDE)
-```
-
-An override can wrap the earlier service. Get it with a fixed lookup before you register the override, and call it from your implementation. The registry never falls back to another service by itself.
-
-## More than one registry
-
-Most apps only need the global registry. A library that wants its own set of services can create a separate registry in the same context. It never sees the services of the default registry.
-
-```cpp
-auto scoped = polyglue::ServiceRegistry::create(context);
-auto registration = scoped.registerService<DeviceService>(std::make_shared<BaseDevice>());
-scoped.close();
-```
-
-`close()` ends lookups and registrations in that registry. References already taken keep working. The default registry of a context closes only when the context shuts down.
+The answer can change right after you read it, because another layer can set or clear the service at any time.
 
 ## Errors
 
 | Status | Meaning |
 | --- | --- |
-| `POLYGLUE_MISSING_SERVICE` | Nothing is registered for the interface |
-| `POLYGLUE_DUPLICATE_REGISTRATION` | The Reject policy found a registered service |
-| `POLYGLUE_MISSING_DEFAULT_SELECTION` | The app has not selected a default context, so there is no global registry |
-| `POLYGLUE_CLOSED_REGISTRY` | The registry was closed |
-| `POLYGLUE_CLOSED_CONTEXT` | The context is shutting down |
-| `POLYGLUE_INCOMPATIBLE_CONTRACT` | Another build registered a different version of the interface with the same name |
+| `POLYGLUE_MISSING_SERVICE` | The slot is empty when you call the service |
+| `POLYGLUE_INCOMPATIBLE_CONTRACT` | Another build set a different version of the interface with the same name |
+| `POLYGLUE_INVALID_ORIGIN` | The implementation was bound in a context you opened yourself in C, not in the app's runtime |
 
-C++ throws `polyglue::RuntimeError`, Swift and Kotlin throw `PolyGlueRuntimeError`, and C returns the status.
+C++ throws `polyglue::RuntimeError`, Swift and Kotlin throw `PolyGlueRuntimeError`, and C returns the status. A failure of the implementation itself reaches the caller as is. PolyGlue never tries another implementation.
 
 ## Next steps
 

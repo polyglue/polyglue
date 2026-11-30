@@ -16,18 +16,18 @@ targets:
   kotlin: {}
 ```
 
-The C++ code lives in `namespace demo` and the Kotlin code in the package `polyglue.generated.demo`. The examples call an interface named `Store`. You get a `Store` from the registry, as [Getting started](getting-started.md) shows:
+The C++ code lives in `namespace demo` and the Kotlin code in the package `polyglue.generated.demo`. The examples call an interface named `Store`. You get a `Store` from its service slot, as [Getting started](getting-started.md) shows:
 
 ```cpp
-auto store = polyglue::ServiceRegistry::global().get<demo::Store>();
+auto store = polyglue::ServiceRegistry::get<demo::Store>();
 ```
 
 ```swift
-let store = try ServiceRegistry.global.get(Store.self)
+let store = try ServiceRegistry.get(Store.self)
 ```
 
 ```kotlin
-val store = ServiceRegistry.global.get(Store::class)
+val store = ServiceRegistry.get(Store::class)
 ```
 
 ## Which language has what
@@ -42,7 +42,7 @@ val store = ServiceRegistry.global.get(Store::class)
 | [Optional values](#optional-values) | yes | yes | yes | yes | yes | yes | yes |
 | [Arrays and lists](#arrays-and-lists) of numbers, text and bytes | yes | yes | yes | yes | yes | yes | yes |
 | [Interfaces](#interfaces) | yes | yes | yes | yes | yes | yes | yes |
-| [Service registry](#service-registry) | yes | yes | yes | yes | no | no | no |
+| [Service slots](#service-slots) | yes | yes | yes | yes | no | no | no |
 | [Async operations](#async-operations) | yes | yes | yes | yes | no | yes | no |
 | [Results](#results) | yes | yes | yes | yes | no | yes | no |
 | [Lists of records and enums](#lists-of-records-and-enums) | yes | yes | no | no | no | no | no |
@@ -324,25 +324,25 @@ class MemoryStore : Store {
 }
 ```
 
-Make the implementation available to the other languages with the [service registry](#service-registry). A Swift or Kotlin operation can throw `PolyGlueRuntimeError` with a status, and a C++ operation can throw `polyglue::RuntimeError`. The caller receives the same status.
+Make the implementation available to the other languages with its [service slot](#service-slots). A Swift or Kotlin operation can throw `PolyGlueRuntimeError` with a status, and a C++ operation can throw `polyglue::RuntimeError`. The caller receives the same status.
 
-## Service registry
+## Service slots
 
-The registry is not an IDL keyword. Every interface can be registered and looked up.
+Service slots are not an IDL keyword. Every interface has one slot for the whole app. Any language can set an implementation in it, the last one set wins, and every language gets it from there.
 
 ```cpp
-auto registration = polyglue::ServiceRegistry::global().registerService<demo::Store>(std::make_shared<MemoryStore>());
+polyglue::ServiceRegistry::set<demo::Store>(std::make_shared<MemoryStore>());
 ```
 
 ```swift
-let registration = try ServiceRegistry.global.register(Store.self, MemoryStore())
+try ServiceRegistry.set(Store.self, MemoryStore())
 ```
 
 ```kotlin
-val registration = ServiceRegistry.global.register(Store::class, MemoryStore())
+ServiceRegistry.set(Store::class, MemoryStore())
 ```
 
-[Share services between layers](cross-layer-calls.md) explains lookups, policies and shutdown.
+Each language also has `clear`, `contains`, `notify` and `observe`. [Share services between layers](cross-layer-calls.md) explains them.
 
 ## Async operations
 

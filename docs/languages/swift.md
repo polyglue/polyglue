@@ -1,6 +1,6 @@
 # PolyGlue for Swift
 
-PolyGlue generates Swift protocols, structs and enums for your IDL, plus the bridge to the shared C layer. A Swift app on iOS or macOS can call services written in C++ and can provide services that C++ calls. This page shows how to build the generated code, call and implement interfaces, use the service registry and use each IDL feature in Swift.
+PolyGlue generates Swift protocols, structs and enums for your IDL, plus the bridge to the shared C layer. A Swift app on iOS or macOS can call services written in C++ and can provide services that C++ calls. This page shows how to build the generated code, call and implement interfaces, use service slots and use each IDL feature in Swift.
 
 ## Generate and build
 
@@ -38,19 +38,18 @@ The full working build is the "Service registry" step in [.github/workflows/swif
 
 ## Get a service
 
-The C++ core opens the PolyGlue context and selects it as the default at startup. After that, Swift gets services from the global registry by protocol.
+Every interface has one service slot for the whole app. The C++ core sets its services when it starts. After that, Swift gets them by protocol.
 
 ```swift
-let registry = try ServiceRegistry.global
-let store = try registry.get(Store.self)
+let store = try ServiceRegistry.get(Store.self)
 let total = try store.count()
 ```
 
-`store` is a normal Swift object. Calls go to the implementation, in C++ or any other language. Swift releases the service when the last reference to it goes away.
+`store` is a normal Swift object. Each call goes to the implementation that is in the slot at that moment, in C++ or any other language. You can call `get` before any layer sets the service. A call made while the slot is empty throws `PolyGlueRuntimeError` with `POLYGLUE_MISSING_SERVICE`. Swift releases the service when the last reference to it goes away.
 
 ## Provide a service
 
-Implement the generated protocol and register it. The implementation must be `Sendable`, because other languages can call it from their threads.
+Implement the generated protocol and set it. The implementation must be `Sendable`, because other languages can call it from their threads.
 
 ```idl
 interface Store {
@@ -63,12 +62,32 @@ final class MemoryStore: Store, Sendable {
     func count() throws -> Int32 { 3 }
 }
 
-let registration = try ServiceRegistry.global.register(Store.self, MemoryStore())
+try ServiceRegistry.set(Store.self, MemoryStore())
 ```
 
-Keep `registration` while the service must be available. Call `try registration.unregister()` to remove it earlier. A type that must run on the main thread, such as a player, can be `@MainActor`. Its async operations then run on the main actor.
+The last set wins. When another layer sets a `Store` later, every caller reaches that one. `try ServiceRegistry.clear(Store.self)` empties the slot and never brings back an earlier implementation. `try ServiceRegistry.contains(Store.self)` tells you whether the slot holds an implementation right now.
 
-[Share services between layers](../cross-layer-calls.md) shows a Swift media player used from C++, dynamic lookups and registration policies.
+A type that must run on the main thread, such as a player, can be `@MainActor`. Its async operations then run on the main actor.
+
+## Observe a service
+
+Read a service's data through its methods. The implementation owns that data and protects it with its own lock, such as a `Mutex`. After the data changes, tell the observers.
+
+```swift
+try ServiceRegistry.notify(Store.self)
+```
+
+`observe` returns an `AsyncStream`. It yields once at the start, so you can show the current data at once, and again after every set, clear and notify. Several changes can arrive as one element. Stop the loop to stop observing.
+
+```swift
+for await _ in try ServiceRegistry.observe(Store.self) {
+    if try ServiceRegistry.contains(Store.self) {
+        print(try store.count())
+    }
+}
+```
+
+[Share services between layers](../cross-layer-calls.md) shows a Swift media player used from C++.
 
 ## Errors
 

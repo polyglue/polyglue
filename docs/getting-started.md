@@ -8,7 +8,7 @@ You will:
 2. Describe a service in an IDL file.
 3. Configure the project in `module.yaml`.
 4. Generate C++, Swift and Kotlin code.
-5. Implement the service in C++ and register it.
+5. Implement the service in C++ and set it.
 6. Call it from Swift and Kotlin.
 
 ## What PolyGlue does
@@ -96,27 +96,15 @@ class CppGreeter final : public app::greetings::Greeter {
 };
 ```
 
-Then start the PolyGlue runtime and register the service. A context is the runtime state all languages share. Selecting it as the default makes its registry available to every layer as the global registry.
+Then set the service. Every interface has one service slot that all languages share, and `ServiceRegistry` reaches it. PolyGlue starts its runtime by itself the first time you use it.
 
 ```cpp
-#include <polyglue/default-context.hpp>
+#include <memory>
 #include <polyglue/service-registry.hpp>
 
 class GreetingsApp {
    public:
-    void start() {
-        if (polyglue_context_open(&context) != POLYGLUE_OK) {
-            throw polyglue::RuntimeError(POLYGLUE_INTERNAL_ERROR);
-        }
-
-        selection.emplace(polyglue::DefaultContext::select(context));
-        greeter.emplace(polyglue::ServiceRegistry::global().registerService<app::greetings::Greeter>(std::make_shared<CppGreeter>()));
-    }
-
-   private:
-    polyglue_token context{};
-    std::optional<polyglue::DefaultContext> selection;
-    std::optional<polyglue::ServiceRegistration> greeter;
+    static void start() { polyglue::ServiceRegistry::set<app::greetings::Greeter>(std::make_shared<CppGreeter>()); }
 };
 ```
 
@@ -129,14 +117,14 @@ target_include_directories(greetings-core PRIVATE greetings/generated/cpp)
 target_link_libraries(greetings-core PUBLIC PolyGlue::cpp)
 ```
 
-Expose a small C function such as `greetings_start()` that calls `start()`, so the app can start the core before it uses any service.
+Expose a small C function such as `greetings_start()` that calls `GreetingsApp::start()`, so the app sets the C++ services when it starts the core.
 
 ## Step 6: call it from Swift and Kotlin
 
-Swift gets the service from the global registry by its protocol.
+Swift gets the service by its protocol.
 
 ```swift
-let greeter = try ServiceRegistry.global.get(Greeter.self)
+let greeter = try ServiceRegistry.get(Greeter.self)
 let greeting = try greeter.greet(name: "Ana", language: "pt")
 print(greeting.text)
 ```
@@ -148,7 +136,7 @@ import com.example.greetings.Greeter
 import com.example.greetings.get
 import polyglue.support.ServiceRegistry
 
-ServiceRegistry.global.get(Greeter::class).use { greeter ->
+ServiceRegistry.get(Greeter::class).use { greeter ->
     val greeting = greeter.greet("Ana", "pt")
     println(greeting.text)
 }
@@ -160,7 +148,7 @@ How to add the generated Swift and Kotlin sources to an Xcode or Gradle project 
 
 ## What next
 
-- [Share services between layers](cross-layer-calls.md) explains the registry in depth, including services implemented in Swift and Kotlin and used from C++.
+- [Share services between layers](cross-layer-calls.md) explains service slots in depth, including observing changes and services implemented in Swift and Kotlin and used from C++.
 - [IDL feature guide](idl-feature-guide.md) shows every IDL feature with C++, Swift and Kotlin examples.
 - [Configuration](configuration.md) lists every `module.yaml` setting.
 - Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Kotlin](languages/kotlin.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md) and [JavaScript](languages/javascript.md).
