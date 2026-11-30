@@ -1383,6 +1383,7 @@ The Support workflow's Linux jobs generate every C and C++ example and run its f
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 4
+- **Progress:** Not a candidate run yet. On `95ddf11` nine of the ten workflows passed in hosted CI: Python, C, CXX, Kotlin, Dart and WASM on Linux, and Swift, Objective-C and Support on macOS. Flutter was still queued behind runs from before the concurrency groups existed. Evidence is not yet split by device, simulator, emulator, browser and build-only.
 
 #### Description
 
@@ -3881,14 +3882,15 @@ Sections 18 and 19 require documentation checks.
 - **Type:** ci
 - **Priority:** low
 - **Complexity:** 2
+- **Progress:** All ten workflows now have a concurrency group per workflow and ref with `cancel-in-progress`, so superseded push and pull request runs are cancelled. Cache keys are not yet aligned with section 18.4: only uv and Gradle caches exist, and only Gradle is read-only outside main.
 
 #### Description
 
-No workflow has a concurrency group (section 18).
+Cancel superseded runs and key every cache by the inputs and trust domain section 18.4 names (section 18).
 
 #### Acceptance criteria
 
-- [ ] Pull request runs cancel superseded runs.
+- [x] Pull request runs cancel superseded runs.
 - [ ] Cache keys follow section 18 and are partitioned by trust domain.
 
 #### Attachments
@@ -4463,7 +4465,7 @@ The owner requires every C ABI symbol, macro, support name, generated name and d
 
 #### Verification
 
-The prefix rename is in `ef3be78` and the underscore cleanup in `3646b19`. Locally, Python passed 629 tests with exact 100% coverage, all 28 native fixtures passed under ASan and UBSan, the module pair passed, the 18 native support tests passed under ASan, UBSan and TSan, and the Swift and Objective-C workflow steps passed. A scan of every tracked source and of every example generated for every target found no `pg_`, `PG_` or `PG` prefix and no underscore-decorated name outside the language exceptions. GitHub CI on `3646b19` passed the Python, C, CXX, Kotlin, WASM and Dart workflows on Linux.
+The prefix rename is in `ef3be78` and the underscore cleanup in `3646b19`. Locally, Python passed 629 tests with exact 100% coverage, all 28 native fixtures passed under ASan and UBSan, the module pair passed, the 18 native support tests passed under ASan, UBSan and TSan, and the Swift and Objective-C workflow steps passed. A scan of every tracked source and of every example generated for every target found no `pg_`, `PG_` or `PG` prefix and no underscore-decorated name outside the language exceptions. GitHub CI on `3646b19` passed the Python, C, CXX, Kotlin, WASM and Dart workflows on Linux, and on `95ddf11`, which changes only this board, it also passed the Swift, Objective-C and Support workflows on macOS.
 
 #### Attachments
 
