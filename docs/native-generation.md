@@ -104,6 +104,10 @@ A `variant` crosses as its zero-based case tag plus the active payload. C genera
 
 `list<Record>` can be a parameter, a result or a record field. C passes a view of an element pointer and a count, and a result owns an array of owned elements that `_clear` releases. The generated call snapshots every element and its text and bytes before the provider runs. A result copy that fails on one element releases the elements already copied and returns the failure. C++ uses `std::vector<Record>`. Recursive lists, such as a record that lists itself, and lists of records on the managed targets are not generated yet. See `examples/native-record-lists`.
 
+## Nested collections and optional elements
+
+A list can hold optionals and inner lists, such as `list<optional<int32>>`, `list<optional<string>>`, `list<list<int32>>`, `list<array<bool>>` and `list<list<Record>>`. C uses the same element-array layout as lists of records, named after the element, such as `pg_<module>_list_optional_int32` and `pg_<module>_list_list_int32`, and an element type is emitted before the list that holds it. An absent element stays absent in both directions. A result copy that fails at a later element releases the elements already copied. C++ uses `std::vector<std::optional<T>>` and `std::vector<std::vector<T>>`. Nested collections on the managed targets are not generated yet. See `examples/native-nested`.
+
 ## Buffers
 
 `DataView` and `MutableDataView` are borrowed for one synchronous call. C passes them as `pg_bytes_view` and `pg_mutable_bytes_view`, and C++ as `std::span<const std::uint8_t>` and `std::span<std::uint8_t>`. Type validation rejects them anywhere else.

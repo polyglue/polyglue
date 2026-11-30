@@ -244,8 +244,8 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
     record_graph = {}
 
     for identity, record in records.items():
-        dependencies = (field.type.optional_payload or field.type.record_element or field.type for field in record.fields)
-        record_graph[identity] = tuple(dependency.identity for dependency in dependencies if dependency.record and dependency.identity in records)
+        dependencies = (dependency for field in record.fields for dependency in _record_dependencies(field.type))
+        record_graph[identity] = tuple(dependency.identity for dependency in dependencies if dependency.identity in records)
 
     layouts: dict[str, NativeRecord | NativeType] = {}
     arrays: dict[str, NativeType] = {}
@@ -464,15 +464,26 @@ def _substitute(node: TypeExpression, parameters: Mapping[str, TypeExpression]) 
     return replace(node, arguments=tuple(_substitute(argument, parameters) for argument in node.arguments))
 
 
+# The records that a field reaches through optionals and list elements, which must be lowered before the record that holds the field.
+def _record_dependencies(native_type: NativeType) -> Iterator[NativeType]:
+    if native_type.record:
+        yield native_type
+
+    for inner in (native_type.optional_payload, native_type.record_element):
+        if inner is not None:
+            yield from _record_dependencies(inner)
+
+
+# A lowered record can gain owned storage, so a type that wraps it reads the record again, through every nested optional and list element.
 def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], NativeType]) -> NativeType:
     payload = native_type.optional_payload
 
-    if payload is not None and payload.record:
-        resolved = types[payload.identity]
-        return replace(native_type, optional_payload=resolved, captures_list=resolved.captures_list)
+    if payload is not None:
+        resolved = _resolve_record_type(payload, types)
+        return replace(native_type, optional_payload=resolved, captures_list=resolved.captures_list, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers)
 
-    if native_type.record_element is not None and native_type.record_element.record:
-        resolved = types[native_type.record_element.identity]
+    if native_type.record_element is not None:
+        resolved = _resolve_record_type(native_type.record_element, types)
         return replace(native_type, record_element=resolved, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers)
 
     return types[native_type.identity] if native_type.record else native_type
@@ -491,7 +502,9 @@ def _collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict
         if payload.list_element is not None:
             lists.setdefault(payload.c_name, payload)
 
+        # An element wrapper, such as an optional or an inner list, is emitted before the list that holds it.
         if payload.record_element is not None:
+            _collect_layouts(layouts, arrays, lists, (payload.record_element,))
             layouts.setdefault(payload.c_name, payload)
 
 
@@ -865,7 +878,11 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
     raise _unsupported(f"Native type is not implemented: {'.'.join(node.name)}", node.span)
 
 
+# Elements that need their own storage, such as optionals and inner lists, cross as an array of element values.
 def _owner_element(argument: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType | None:
+    if argument.builtin and argument.name in {("optional",), ("list",), ("array",)}:
+        return _lower_type(argument, scope, types, prefix)
+
     if argument.builtin:
         return _BUFFER_TYPES[argument.name] if argument.name == ("DataRef",) else None
 

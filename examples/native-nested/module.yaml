@@ -1,0 +1,3 @@
+module:
+  name: league
+sources: [scores.idl]

@@ -1537,3 +1537,17 @@ def test_data_refs_cross_optionals_results_lists_and_async_operations(tmp_path):
     assert all(operation.result.captures_buffers for operation in archive.operations) and plan.uses_buffers
     assert "pg_data_retain(arg1, &retained1)" in header and "(void)pg_data_release(arguments->arg1);" in header and "pg_data_clear(&arguments->arg1);" in header
     assert "pg_demo_async_loader_fetch_result_destroy" in header and "(void)cursor;" in header
+
+
+def test_nested_collections_and_optional_elements_order_their_element_layouts(tmp_path):
+    source = "record Board { scores: list<optional<int32>>; rounds: list<list<int32>>; teams: list<list<Player>>; best: optional<Player>; } record Player { name: string; } interface League { grid(): list<list<int32>>; }"
+    plan = Compiler.from_file(project(tmp_path / "cpp", source)).validate("cpp")
+    names = [layout.type.c_name if hasattr(layout, "fields") else layout.c_name for layout in plan.value_layouts]
+    board = next(record for record in plan.records if record.type.c_name == "pg_demo_value_board")
+
+    assert [field.type.c_name for field in board.fields] == ["pg_demo_list_optional_int32", "pg_demo_list_list_int32", "pg_demo_list_list_value_player", "pg_demo_optional_value_player"]
+    assert names.index("pg_demo_optional_int32") < names.index("pg_demo_list_optional_int32") and names.index("pg_demo_value_player") < names.index("pg_demo_list_value_player") < names.index("pg_demo_list_list_value_player") < names.index("pg_demo_value_board")
+    assert board.fields[2].type.record_element.record_element.owned_name == "polyglue_owned_pg_demo_value_player" and board.fields[3].type.optional_payload.owned_name == "polyglue_owned_pg_demo_value_player"
+
+    with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
+        Compiler.from_file(project(tmp_path / "kotlin", "interface League { grid(): list<list<int32>>; }")).validate("kotlin")
