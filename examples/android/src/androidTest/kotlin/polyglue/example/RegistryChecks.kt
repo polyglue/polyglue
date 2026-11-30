@@ -57,7 +57,7 @@ internal object RegistryChecks {
         val job = SupervisorJob()
         val scope = CoroutineScope(main + job)
         val tone = File.createTempFile("polyglue-registry-", ".wav", instrumentation.targetContext.cacheDir)
-        val player = withContext(main) { KotlinMediaPlayer() }
+        val player = withContext(main) { AsyncKotlinPlayer() }
         val signals = Channel<Unit>(Channel.UNLIMITED)
         val watcher = launch { ServiceRegistry.observe(MediaPlayer::class).collect { signals.send(Unit) } }
 

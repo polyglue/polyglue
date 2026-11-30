@@ -1,0 +1,4 @@
+module PlayerCore {
+    header "../native/player-core.h"
+    export *
+}

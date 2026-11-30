@@ -1,0 +1,11 @@
+module:
+  name: player
+sources: [player.idl]
+targets:
+  cpp:
+    namespace: player
+  objc:
+    module: PlayerKit
+    prefix: PK
+  kotlin:
+    package: polyglue.example.player

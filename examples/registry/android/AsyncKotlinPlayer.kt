@@ -11,7 +11,7 @@ import polyglue.generated.services.MediaPlayer
 import polyglue.support.PolyGlueRuntimeError
 
 /** Plays audio with Android's MediaPlayer on the main thread, which the registration's coroutine scope provides. */
-internal class KotlinMediaPlayer : MediaPlayer {
+internal class AsyncKotlinPlayer : MediaPlayer {
     private var player: AndroidMediaPlayer? = null
 
     override suspend fun play(url: String) {

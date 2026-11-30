@@ -34,7 +34,7 @@ import PolyGlueNativeABI
 {% include "swift/arrays.swift.jinja" %}
 {% include "swift/lists.swift.jinja" %}
 {% for record in plan.records %}
-public struct {{ record.type.cpp_name }}{% if plan.has_async or plan.results %}: Swift.Sendable{% endif %} {
+public struct {{ record.type.cpp_name }}: Swift.Sendable {
 {% for field in record.fields %}
     public let {{ field.cpp_name | swift_id }}: {{ field.type | swift_type }}
 {% endfor %}

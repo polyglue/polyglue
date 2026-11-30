@@ -265,3 +265,11 @@ jobs:
           cmake -S examples/native-registry -B build/registry-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-registry" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/registry-consumer --parallel
           ctest --test-dir build/registry-consumer --output-on-failure
+
+      - name: Media player service
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/player/module.yaml --target cpp --output build/generated-player
+          cmake -S examples/player/native -B build/player-consumer -DPOLYGLUE_CPP_BUNDLE="$PWD/build/generated-player" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/player-consumer --parallel
+          ctest --test-dir build/player-consumer --output-on-failure

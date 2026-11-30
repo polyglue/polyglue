@@ -64,6 +64,27 @@ jobs:
           dart run bin/interop_check.dart "../native/$NATIVE_LIBRARY"
           dart compile exe bin/interop_check.dart -o interop-check.exe
           ./interop-check.exe "../native/$NATIVE_LIBRARY"
+      - name: Media player service
+        shell: bash
+        env:
+          NATIVE_LIBRARY: ${{ matrix.library }}
+        run: |
+          work="$PWD/build/dart-player"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/player/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/player/module.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_PLAYER_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/dart/player/pubspec.yaml examples/dart/player/pubspec.lock "$work/app/"
+          cp examples/dart/player/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          library="../native/${NATIVE_LIBRARY/arithmetic/player}"
+          dart run bin/player_check.dart "$library"
+          dart compile exe bin/player_check.dart -o player-check.exe
+          ./player-check.exe "$library"
       - name: Enum and flags interop
         shell: bash
         env:

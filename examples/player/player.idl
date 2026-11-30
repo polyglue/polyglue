@@ -1,0 +1,18 @@
+/// What a media player is doing right now.
+record PlayerStatus {
+    url: optional<string>;
+    playing: bool;
+    position: float64;
+    length: float64;
+    volume: float32;
+}
+
+/// Plays audio or video. Any layer can implement it and set it as the service.
+interface MediaPlayer {
+    load(url: string): void;
+    play(): void;
+    pause(): void;
+    seek(position: float64): void;
+    setVolume(volume: float32): void;
+    status(): PlayerStatus;
+}

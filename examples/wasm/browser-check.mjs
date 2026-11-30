@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,8 +19,15 @@ const routes = new Map([
     [`/compiled/${wasmFile}`, resolve(dirname(compiledPath), wasmFile)],
     ["/interop-check.mjs", fixturePath ?? fileURLToPath(new URL("./interop-check.mjs", import.meta.url))],
 ]);
+
+// A fixture may import modules next to it, so every module in its folder is served beside it.
+if (fixturePath !== undefined) {
+    for (const file of readdirSync(dirname(fixturePath)).filter((name) => name.endsWith(".mjs") && name !== basename(fixturePath))) {
+        routes.set(`/${file}`, resolve(dirname(fixturePath), file));
+    }
+}
 const origin = "http://polyglue.test";
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
 
 try {
     const page = await browser.newPage();
