@@ -75,6 +75,13 @@ jobs:
           cmake --build build/generic-consumer --parallel
           ctest --test-dir build/generic-consumer --output-on-failure
 
+      - name: Names
+        run: |
+          uv run --locked polyglue generate --config examples/native-names/module.yaml --target c --output build/generated-names
+          cmake -S examples/native-names -B build/name-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-names" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/name-consumer --parallel
+          ctest --test-dir build/name-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async

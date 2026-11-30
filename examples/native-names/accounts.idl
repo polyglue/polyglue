@@ -1,0 +1,19 @@
+@c.name("account") @cpp.name("Account")
+record UserRecord {
+    @c.name("user_id") @cpp.name("userId") id: uint64;
+    @swift.name("label") name: string;
+}
+
+enum Mode {
+    @c.name("on") @cpp.name("Enabled") Ready = 1,
+    Paused = 2,
+}
+
+@cpp.name("AccountStore")
+interface Store {
+    @c.name("fetch") @cpp.name("fetchAccount") find(@cpp.name("accountId") id: uint64): UserRecord;
+    mode(): Mode;
+}
+
+@c.name("limit") @cpp.name("kLimit")
+const MaxItems: int32 = 4;

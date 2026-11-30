@@ -1,6 +1,7 @@
 from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 
+from polyglue.annotation_validation import validate_annotations
 from polyglue.compiler_limits import DEFAULT_LIMITS, CompilerLimits
 from polyglue.dependency_graph import dependency_closure
 from polyglue.generic_expansion import expand_generic_instances
@@ -53,6 +54,7 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
     units = load_source_units(sources, max_file_bytes=limits.max_text_input_bytes, max_total_bytes=limits.max_total_input_bytes, max_depth=limits.max_syntax_depth, chains=chains)
     symbols = index_symbols(units, max_declarations=limits.max_declarations, chains=chains)
     scopes = tuple(SourceScope.from_graph(unit.header, symbols, selected_graph) for unit in units)
+    validate_annotations(units)
     static_interfaces = validate_interface_inheritance(units, scopes)
 
     for unit, scope in zip(units, scopes, strict=True):

@@ -73,6 +73,14 @@ jobs:
           cmake --build build/stream-consumer --parallel
           ctest --test-dir build/stream-consumer --output-on-failure
 
+      - name: Names
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-names/module.yaml --target cpp --output build/generated-names
+          cmake -S examples/native-names -B build/name-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-names" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/name-consumer --parallel
+          ctest --test-dir build/name-consumer --output-on-failure
+
       - name: Generics
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

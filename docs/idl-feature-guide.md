@@ -177,19 +177,19 @@ Objective-C uses checked `NSNumber` elements in Foundation arrays for synchronou
 
 C and C++ validate every list element. Flag lists keep combinations of declared bits and the empty mask. [Native enum and flags list example](native-generation.md#lists-of-enums-and-flags)
 
-## 📦 Values with planned bindings
+## 📦 Values with partial bindings
 
-🧪 These forms are covered by the grammar and initial source analysis. 🧭 The C++, Kotlin and Swift calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.
+✅ C++ generates the rows marked as generated. 🧭 The other calls describe the planned public shape. Variables such as `day` and `samples` stand for values the application already owns.
 
-| Feature | IDL method or declaration | C++ planned call | Kotlin planned call | Swift planned call |
+| Feature | IDL method or declaration | C++ | Kotlin | Swift |
 | --- | --- | --- | --- | --- |
-| Calendar date | `setBirthday(value: date): void;` | `api->setBirthday(day)` with a `year_month_day` | `api.setBirthday(day)` with a `LocalDate` | `try api.setBirthday(value: day)` with the calendar date wrapper |
-| UTC instant | `setSeenAt(value: timestamp): void;` | `api->setSeenAt(instant)` with a microsecond `sys_time` | `api.setSeenAt(instant)` with an `Instant` | `try api.setSeenAt(value: instant)` with the exact timestamp wrapper |
-| Elapsed time | `setTimeout(value: duration): void;` | `api->setTimeout(std::chrono::seconds{2})` | `api.setTimeout(Duration.ofSeconds(2))` | `try api.setTimeout(value: .seconds(2))` |
-| UUID | `select(value: uuid): void;` | `api->select(id)` with a UUID value | `api.select(id)` with a `UUID` | `try api.select(value: id)` with a `UUID` |
-| Set | `setTags(values: set<string>): void;` | `api->setTags(tags)` | `api.setTags(setOf("active"))` | `try api.setTags(values: tags)` with canonical string keys |
-| Map | `setCounts(values: map<int32, int64>): void;` | `api->setCounts(counts)` | `api.setCounts(mapOf(1 to 2L))` | `try api.setCounts(values: [1: 2])` |
-| Variant | `variant State { Pending; Ready: int32; }` with `setState(value: State): void;` | `api->setState(state)` with the named `Ready` case | `api.setState(State.Ready(7))` | `try api.setState(value: .ready(7))` |
+| Calendar date | `setBirthday(value: date): void;` | ✅ `api->setBirthday(day)` with a `std::chrono::year_month_day` | 🧭 `api.setBirthday(day)` with a `LocalDate` | 🧭 `try api.setBirthday(value: day)` with the calendar date wrapper |
+| UTC instant | `setSeenAt(value: timestamp): void;` | ✅ `api->setSeenAt(instant)` with a `polyglue::Timestamp`, a microsecond `sys_time` | 🧭 `api.setSeenAt(instant)` with an `Instant` | 🧭 `try api.setSeenAt(value: instant)` with the exact timestamp wrapper |
+| Elapsed time | `setTimeout(value: duration): void;` | ✅ `api->setTimeout(std::chrono::seconds{2})` | 🧭 `api.setTimeout(Duration.ofSeconds(2))` | 🧭 `try api.setTimeout(value: .seconds(2))` |
+| UUID | `select(value: uuid): void;` | 🧭 `api->select(id)` with a UUID value | 🧭 `api.select(id)` with a `UUID` | 🧭 `try api.select(value: id)` with a `UUID` |
+| Set | `setTags(values: set<string>): void;` | 🧭 `api->setTags(tags)` | 🧭 `api.setTags(setOf("active"))` | 🧭 `try api.setTags(values: tags)` with canonical string keys |
+| Map | `setCounts(values: map<int32, int64>): void;` | 🧭 `api->setCounts(counts)` | 🧭 `api.setCounts(mapOf(1 to 2L))` | 🧭 `try api.setCounts(values: [1: 2])` |
+| Variant | `variant State { Pending; Ready: int32; }` with `setState(value: State): void;` | ✅ `api->setState(State{State::Ready{7}})` | 🧭 `api.setState(State.Ready(7))` | 🧭 `try api.setState(value: .ready(7))` |
 
 A `Ready` variant case has a payload, and `Pending` represents a state by itself. A collection copy, scoped borrow and retained buffer have distinct lifetime contracts. [Type and value semantics](../PROJECT.md#52-value-and-error-rules)
 
@@ -206,17 +206,17 @@ Source analysis resolves collection constants and field defaults with supported 
 
 ## 🔗 References, events and memory
 
-| Feature | IDL example | C++ planned call | Kotlin planned call | Swift planned call |
+| Feature | IDL example | C++ | Kotlin | Swift |
 | --- | --- | --- | --- | --- |
-| Owning interface value | `create(): Session;` | `auto session = api->create()` | `val session = api.create()` | `let session = try api.create()` |
-| Weak interface reference | `current(): WeakRef<Session>;` | `auto weak = api->current()` | `val weak = api.current()` | `let weak = try api.current()` |
-| Synchronous callback | `callback Filter(value: int32): bool;` with `visit(filter: Filter): void;` | `api->visit([](auto value) { return value > 0; })` | `api.visit { it > 0 }` | `try api.visit(filter: { $0 > 0 })` |
+| Owning interface value | `create(): Session;` | ✅ `auto session = api->create()` returns a `std::shared_ptr<Session>` | 🧭 `val session = api.create()` | 🧭 `let session = try api.create()` |
+| Weak interface reference | `current(): WeakRef<Session>;` | 🧭 `auto weak = api->current()` | 🧭 `val weak = api.current()` | 🧭 `let weak = try api.current()` |
+| Synchronous callback | `callback Filter(value: int32): bool;` with `visit(filter: Filter): void;` | ✅ `api->visit([](int32_t value) { return value > 0; })` | 🧭 `api.visit { it > 0 }` | 🧭 `try api.visit(filter: { $0 > 0 })` |
 | Async callback | `async callback Progress(received: int64): void;` with `async download(progress: Progress): void;` | `auto pending = api->download(progress)` | `api.download(progress)` in a suspending function | `try await api.download(progress: progress)` |
-| Stream | `events(): Stream<int32>;` | `auto events = api->events()` | `val events = api.events()` | `let events = try api.events()` |
+| Stream | `events(): Stream<int32>;` | ✅ `auto events = api->events().subscribe()` | 🧭 `val events = api.events()` | 🧭 `let events = try api.events()` |
 | Cancellation token value | `async fetch(token: CancellationToken): int32;` | `auto pending = api->fetch(token)` | `api.fetch(token)` in a suspending function | `try await api.fetch(token: token)` |
-| Scoped read | `checksum(data: DataView): uint32;` | `auto sum = api->checksum(view)` | `val sum = api.checksum(view)` | `let sum = try api.checksum(data: view)` |
-| Scoped write | `fill(data: MutableDataView): void;` | `api->fill(view)` | `api.fill(view)` | `try api.fill(data: view)` |
-| Owned buffer | `openBuffer(): DataRef;` | `auto buffer = api->openBuffer()` | `val buffer = api.openBuffer()` | `let buffer = try api.openBuffer()` |
+| Scoped read | `checksum(data: DataView): uint32;` | ✅ `auto sum = api->checksum(std::span<const std::uint8_t>(bytes))` | 🧭 `val sum = api.checksum(view)` | 🧭 `let sum = try api.checksum(data: view)` |
+| Scoped write | `fill(data: MutableDataView): void;` | ✅ `api->fill(std::span<std::uint8_t>(bytes))` | 🧭 `api.fill(view)` | 🧭 `try api.fill(data: view)` |
+| Owned buffer | `openBuffer(): DataRef;` | ✅ `polyglue::DataRef buffer = api->openBuffer()` | 🧭 `val buffer = api.openBuffer()` | 🧭 `let buffer = try api.openBuffer()` |
 
 Generated proxies already hold internal owning provider references. The owning interface value row covers returning a declared interface from another IDL method. The native runtime already provides [shared cancellation](native-support.md#shared-cancellation). The table shows the planned feature of passing that capability as a typed IDL value. Stream acquisition and subscription each have an owner. See the [stream contract](../PROJECT.md#135-streams) and [memory contract](../PROJECT.md#12-memory-and-buffers).
 
@@ -227,21 +227,21 @@ The examples in this table show independent IDL fragments. Module dependencies a
 | Feature | IDL example | C++ | Kotlin | Swift |
 | --- | --- | --- | --- | --- |
 | Module | `name: calculator` in `module.yaml` | ✅ A configured namespace, with `calculator` as the default | ✅ A configured package, with `polyglue.generated.calculator` as the default | ✅ Import the compiled `CalculatorBindings` module in the example |
-| Qualified import | `import domain.User;` | 🧭 Use the generated `User` from its defining module | 🧭 Use the generated `User` from its defining package | 🧭 Use the generated `User` from its defining module |
-| Grouped import | `import domain.{User, UserStatus};` | 🧭 Both declared types are available to the IDL file | 🧭 Same IDL scope | 🧭 Same IDL scope |
-| Module alias | `import domain as model;` with a field of type `model.User` | 🧭 Use the defining `User` | 🧭 Use the defining `User` | 🧭 Use the defining `User` |
-| Symbol alias | `import domain.User as DomainUser;` | 🧭 The IDL alias resolves to the defining `User` | 🧭 Same type identity | 🧭 Same type identity |
+| Qualified import | `import domain.User;` | ✅ Use the generated `User` from its defining module, published with `include_prefix` | 🧭 Use the generated `User` from its defining package | 🧭 Use the generated `User` from its defining module |
+| Grouped import | `import domain.{User, UserStatus};` | ✅ Both declared types are available to the IDL file | 🧭 Same IDL scope | 🧭 Same IDL scope |
+| Module alias | `import domain as model;` with a field of type `model.User` | ✅ Use the defining `User` | 🧭 Use the defining `User` | 🧭 Use the defining `User` |
+| Symbol alias | `import domain.User as DomainUser;` | ✅ The IDL alias resolves to the defining `User` | 🧭 Same type identity | 🧭 Same type identity |
 | Visibility | `private record CacheEntry { key: int32; }` | 🧭 Module-local declaration | 🧭 Module-local declaration | 🧭 Module-local declaration |
 | Documentation comment | `/// Resets the counter.` above `reset(): void;` | 🧭 Documentation attached to the generated method | 🧭 Same method documentation | 🧭 Same method documentation |
 | Annotation | `@swift.name("configure(value:)")` above `setLimit(value: int32): void;` | 🧭 `api->setLimit(7)` | 🧭 `api.setLimit(7)` | 🧭 `try api.configure(value: 7)` |
-| Constant | `const MaxRetries: int32 = 3;` | 🧭 `MAX_RETRIES` | 🧭 `MAX_RETRIES` | 🧭 `MAX_RETRIES` |
+| Constant | `const MaxRetries: int32 = 3;` | ✅ `MAX_RETRIES` | 🧭 `MAX_RETRIES` | 🧭 `MAX_RETRIES` |
 | Map literal | `const Counters: map<string, int32> = {"ready": 1};` | 🧭 `COUNTERS` | 🧭 `COUNTERS` | 🧭 `COUNTERS` |
-| Sequence literal | `const Steps: list<int32> = [1, 2];` | 🧭 `STEPS` | 🧭 `STEPS` | 🧭 `STEPS` |
-| Field default | `record Options { retries: int32 = MaxRetries; }` | 🧭 `Options{}` | 🧭 `Options()` | 🧭 `Options()` |
-| Absent field default | `record Limits { capacity: optional<int32> = null; }` | 🧭 `Limits{}` | 🧭 `Limits()` | 🧭 `Limits()` |
-| Generic record | `record Box<T> { value: T; }` used as `Box<int32>` | 🧭 `Box<std::int32_t>{7}` | 🧭 `Box(7)` | 🧭 `Box(value: Int32(7))` |
-| Named specialization | `specialize Box<int32> as IntBox;` | 🧭 `IntBox{7}` | 🧭 `IntBox(7)` | 🧭 `IntBox(value: 7)` |
-| Interface inheritance | `interface Scanner : Device { scan(): int32; }` | 🧭 `scanner->scan()` alongside inherited methods | 🧭 `scanner.scan()` | 🧭 `try scanner.scan()` |
+| Sequence literal | `const Steps: list<int32> = [1, 2];` | ✅ `STEPS` | 🧭 `STEPS` | 🧭 `STEPS` |
+| Field default | `record Options { retries: int32 = MaxRetries; }` | ✅ `Options{}` | ✅ `Options()` | ✅ `Options()` |
+| Absent field default | `record Limits { capacity: optional<int32> = null; }` | ✅ `Limits{}` | ✅ `Limits()` | ✅ `Limits()` |
+| Generic record | `record Box<T> { value: T; }` used as `Box<int32>` | ✅ `Box<std::int32_t>{7}` | 🧭 `Box(7)` | 🧭 `Box(value: Int32(7))` |
+| Named specialization | `specialize Box<int32> as IntBox;` | ✅ `IntBox{7}` | 🧭 `IntBox(7)` | 🧭 `IntBox(value: 7)` |
+| Interface inheritance | `interface Scanner : Device { scan(): int32; }` | ✅ `scanner->scan()` alongside inherited methods | 🧭 `scanner.scan()` | 🧭 `try scanner.scan()` |
 | Overload | `find(id: int32): int32; find(name: string): int32;` | 🧭 `api->find(7)` | 🧭 `api.find(7)` | 🧭 `try api.find(id: 7)` |
 | Static operation | `static version(): int32;` on `Device` | 🧭 `Device::version()` | 🧭 `Device.version()` | 🧭 `try Device.version()` |
 | Static factory | `static open(): Device;` on `Device` | 🧭 `auto device = Device::open()` | 🧭 `val device = Device.open()` | 🧭 `let device = try Device.open()` |

@@ -214,7 +214,7 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("record Empty {}", "NATIVE_UNSUPPORTED"),
         ("record Box<T> { item: T; } record Holder { box: Box<DataRef>; }", "NATIVE_UNSUPPORTED"),
         ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
-        ("@other record Value { id: int32; }", "NATIVE_UNSUPPORTED"),
+        ("@other record Value { id: int32; }", "ANNOTATION_UNKNOWN"),
         ("record Value { items: list<date>; }", "NATIVE_UNSUPPORTED"),
         ("interface Service { load(): optional<Service>; }", "NATIVE_UNSUPPORTED"),
         ("record Badge { owner: Service; } record Holder { badge: optional<Badge>; } interface Service { id(): int32; }", "NATIVE_UNSUPPORTED"),
@@ -226,10 +226,10 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("callback Done(): void; record Holder { done: Done; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; interface Service { make(): Done; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(service: Service): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
-        ('callback Done(): void; interface Service { run(@ownership("borrowed") done: Done): void; }', "NATIVE_UNSUPPORTED"),
-        ("callback Done(): void; interface Service { run(@ownership(1) done: Done): void; }", "NATIVE_UNSUPPORTED"),
-        ('callback Done(): void; interface Service { run(@thread("main") done: Done): void; }', "NATIVE_UNSUPPORTED"),
-        ('callback Done(): void; interface Service { run(@ownership("retained") @ownership("retained") done: Done): void; }', "NATIVE_UNSUPPORTED"),
+        ('callback Done(): void; interface Service { run(@ownership("borrowed") done: Done): void; }', "ANNOTATION_ARGUMENTS"),
+        ("callback Done(): void; interface Service { run(@ownership(1) done: Done): void; }", "ANNOTATION_ARGUMENTS"),
+        ('callback Done(): void; interface Service { run(@thread("main") done: Done): void; }', "ANNOTATION_PLACEMENT"),
+        ('callback Done(): void; interface Service { run(@ownership("retained") @ownership("retained") done: Done): void; }', "ANNOTATION_DUPLICATE"),
         ('interface Service { run(@ownership("retained") count: int32): void; }', "NATIVE_UNSUPPORTED"),
         ("interface Service { static load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
         ("interface Parent { async id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
@@ -1419,3 +1419,38 @@ def test_generic_records_reject_instances_across_modules(tmp_path, base, consume
 def test_generic_records_require_the_c_or_cpp_target(tmp_path):
     with pytest.raises(SemanticError, match="Generic records currently require the C or C\\+\\+ target"):
         Compiler.from_file(project(tmp_path, "record Box<T> { item: T; } record Holder { box: Box<int32>; }")).validate("kotlin")
+
+
+def test_explicit_names_apply_to_their_own_target_only(tmp_path):
+    record_source = '@c.name("account") @cpp.name("Account") record UserRecord { @c.name("user_id") @cpp.name("userId") id: uint64; } interface Store { find(id: uint64): UserRecord; }'
+    source = record_source + ' variant Reply { @c.name("plain") Text: string; @cpp.name("Count") @c.name("total") Number: int32; } callback Done(): void; interface Worker { run(@c.name("handler") @ownership("retained") done: Done): void; }'
+    cpp = Compiler.from_file(project(tmp_path / "cpp", source)).validate("cpp")
+    c = Compiler.from_file(project(tmp_path / "c", source)).validate("c")
+    swift = Compiler.from_file(project(tmp_path / "swift", record_source)).validate("swift")
+    record = next(item for item in cpp.records if not item.type.variant)
+    reply = next(item for item in cpp.records if item.type.variant)
+    worker = next(item for item in cpp.interfaces if item.cpp_name == "Worker")
+
+    assert (record.type.c_name, record.type.cpp_name, record.fields[0].c_name, record.fields[0].cpp_name) == ("pg_demo_value_account", "Account", "user_id", "userId")
+    assert [(case.c_name, case.cpp_name) for case in reply.fields] == [("plain", "Text"), ("total", "Count")]
+    assert (worker.operations[0].arguments[0].c_name, worker.operations[0].arguments[0].type.lifetime) == ("handler", "retained")
+    assert [(item.type.c_name, item.type.cpp_name) for item in c.records if not item.type.variant] == [("pg_demo_value_account", "UserRecord")]
+    assert [(item.type.c_name, item.type.cpp_name) for item in swift.records] == [("pg_demo_value_account", "UserRecord")]
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "code", "message"),
+    [
+        ('record User { @swift.name("label") name: string; }', "swift", "NATIVE_UNSUPPORTED", "@swift.name is not implemented here for the swift target"),
+        ('@deprecated("old") record User { id: int32; }', "cpp", "NATIVE_UNSUPPORTED", "@deprecated is not implemented here for the cpp target"),
+        ('record User { @c.name("b") a: int32; b: int32; }', "c", "NATIVE_NAME_COLLISION", "Native identifier collision: b"),
+        ('record User { @cpp.name("count") a: int32; count: int32; }', "cpp", "NATIVE_NAME_COLLISION", "Native identifier collision: count"),
+        ('record User { @cpp.name("2x") a: int32; }', "cpp", "NATIVE_NAME", "@cpp.name must be a valid C and C\\+\\+ identifier: 2x"),
+        ('record User { @c.name("delete") a: int32; }', "c", "NATIVE_NAME", "@c.name must be a valid C and C\\+\\+ identifier: delete"),
+    ],
+)
+def test_explicit_names_keep_collision_and_target_checks(tmp_path, source, target, code, message):
+    with pytest.raises(SemanticError, match=message) as raised:
+        Compiler.from_file(project(tmp_path, source)).validate(target)
+
+    assert raised.value.code == code

@@ -1742,7 +1742,7 @@ Annotations are typed metadata from one registered catalog. Each entry defines i
 - There is no raw compiler attribute passthrough, vendor namespace, host expression or code injection. `public`, `private`, `async` and `static` are modifiers, not annotations.
 - A new public annotation needs a concrete interoperability need, semantic validation and tests.
 
-Status: the parser reads annotations into the syntax tree, but the current generation profiles reject any annotation as unsupported. The catalog below is planned.
+Status: source analysis validates every annotation against this catalog, including its placement, arguments and repetition, for every target. Generation renders `@ownership`, `@c.name` and `@cpp.name`, ignores the annotations of targets it does not generate, and rejects the other catalog entries for its own target as not implemented.
 
 ### 8.2 Universal annotations
 

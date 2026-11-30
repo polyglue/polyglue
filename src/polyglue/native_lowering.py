@@ -2,6 +2,8 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 from graphlib import CycleError, TopologicalSorter
 
+from polyglue.annotation_catalog import ANNOTATIONS
+from polyglue.annotation_validation import annotation_string
 from polyglue.callable_signature import CallableSignature
 from polyglue.constant_body import ConstantBody
 from polyglue.contract_graph import ContractGraph
@@ -20,7 +22,8 @@ from polyglue.native_enum_member import NativeEnumMember
 from polyglue.native_field import NativeField
 from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
-from polyglue.native_names import lower_names, valid_cpp_identifier
+from polyglue.native_names import lower_names
+from polyglue.native_naming import NativeNaming
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -39,9 +42,9 @@ from polyglue.variant_body import VariantBody
 _ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _REFERENCE_TARGETS = {"c", "cpp"}
+_NAMES = frozenset({("c", "name"), ("cpp", "name")})
 _VOID = NativeType(("void",), "void", "void")
 _CONSTANT_SCALARS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "float", "double"}
-_LIFETIMES = {'"scoped"': "scoped", '"retained"': "retained", '"one-shot"': "one-shot"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
@@ -126,6 +129,7 @@ def _plan_types(plan: NativePlan) -> Iterator[NativeType]:
 
 def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy) -> NativePlan:
     namespace = "::".join(_module_c_parts(module, source_span))
+    naming = NativeNaming(policy, target)
     entries = {}
 
     for unit, scope in zip(analysis.units, analysis.scopes, strict=True):
@@ -141,7 +145,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
     specializations = []
 
     for identity, (declaration, scope) in sorted(entries.items()):
-        _check_metadata(declaration.metadata)
+        _check_metadata(declaration.metadata, target)
 
         if isinstance(declaration.body, ConstantBody) and not declaration.public:
             span = declaration.body.value.span
@@ -160,9 +164,8 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             if target not in _REFERENCE_TARGETS:
                 raise _unsupported("Public constants currently require the C or C++ target", declaration.span)
 
-            c_name, _ = lower_names(declaration.name, declaration.span)
+            c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, "constants")
             macro = f"{prefix}_{c_name}".upper()
-            cpp_name = _public_name(policy, "constants", declaration.name, declaration.span)
             _reserve(macro, constants, declaration.span)
             _reserve(cpp_name, cpp_names, declaration.span)
             public_constants.append((identity, declaration, scope, macro, cpp_name))
@@ -175,8 +178,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
         if not declaration.public or not isinstance(declaration.body, (RecordBody, VariantBody, InterfaceBody, EnumBody, CallableSignature)):
             raise _unsupported("Expected a public record, variant, interface, callback, enum or flags declaration", declaration.span)
 
-        c_name, _ = lower_names(declaration.name, declaration.span, type_name=True)
-        cpp_name = _public_name(policy, _declaration_category(declaration), declaration.name, declaration.span)
+        c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, _declaration_category(declaration), type_name=True)
         _reserve(c_name, c_names, declaration.span)
         _reserve(cpp_name, cpp_names, declaration.span)
 
@@ -204,10 +206,10 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             kind = "flags" if flags else "enum"
             native_type = NativeType(identity, f"{prefix}_{kind}_{c_name}", cpp_name, nominal=kind)
             types[identity] = native_type
-            enums.append(_lower_enum(declaration.body, native_type, flags, constants, policy))
+            enums.append(_lower_enum(declaration.body, native_type, flags, constants, naming))
 
-    instances = _instance_types(analysis, target, module, entries, types, prefix, policy, c_names)
-    aliases = _aliases(specializations, types, prefix, policy, c_names, cpp_names)
+    instances = _instance_types(analysis, module, entries, types, prefix, naming, c_names)
+    aliases = _aliases(specializations, types, prefix, naming, c_names, cpp_names)
     records = {}
 
     for identity, (declaration, scope) in sorted(entries.items()):
@@ -215,7 +217,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
 
         # A variant lowers like a record whose fields are its cases, with void for a case without payload.
         if isinstance(body, VariantBody):
-            records[identity] = NativeRecord(types[identity], _variant_cases(body, scope, types, prefix, policy))
+            records[identity] = NativeRecord(types[identity], _variant_cases(body, scope, types, prefix, naming))
             continue
 
         if not isinstance(body, RecordBody) or body.parameters:
@@ -224,7 +226,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
         if not body.fields:
             raise _unsupported("Expected a nonempty record", declaration.span)
 
-        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix, policy)
+        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix, naming)
         records[identity] = NativeRecord(types[identity], _with_defaults(analysis, fields, body))
 
     # An instance lowers the fields of its generic record with each parameter replaced by its argument.
@@ -234,7 +236,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
         parameters = {parameter.name: argument for parameter, argument in zip(declaration.body.parameters, instance.arguments, strict=True)}
         source = ((field.name, _substitute(field.type, parameters), field.metadata) for field in declaration.body.fields)
         identity = (*module, instance.name)
-        records[identity] = NativeRecord(types[identity], _with_defaults(analysis, _fields(source, scope, types, prefix, policy), declaration.body))
+        records[identity] = NativeRecord(types[identity], _with_defaults(analysis, _fields(source, scope, types, prefix, naming), declaration.body))
 
     record_graph = {}
 
@@ -300,7 +302,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             # A redeclared inherited operation keeps its declaring interface, so only the interface's own operations are lowered here.
             inherited = {operation.name for operation in analysis.operations[identity] if operation.declaring != identity}
             body = replace(declaration.body, methods=tuple(method for method in declaration.body.methods if method.name not in inherited))
-            lowered_interfaces.append((identity, declaration, _lower_interface(declaration, body, identity, scope, types, prefix, graph, results, target, policy)))
+            lowered_interfaces.append((identity, declaration, _lower_interface(declaration, body, identity, scope, types, prefix, graph, results, naming)))
 
         # A callback lowers to a one-operation interface whose single operation is invoke.
         if isinstance(declaration.body, CallableSignature):
@@ -308,7 +310,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
                 raise _unsupported("Callbacks currently require the C or C++ target", declaration.span)
 
             body = InterfaceBody(None, (replace(declaration.body, name="invoke"),))
-            lowered = _lower_interface(declaration, body, identity, scope, types, prefix, graph, results, target, policy, callback=True)
+            lowered = _lower_interface(declaration, body, identity, scope, types, prefix, graph, results, naming, callback=True)
             invoke = lowered.operations[0]
 
             if any(item.captures_providers for item in (invoke.result, *(argument.type for argument in invoke.arguments))):
@@ -414,11 +416,11 @@ def _with_defaults(analysis: SourceAnalysis, fields: tuple[NativeField, ...], bo
 
 
 # Each concrete instance owned by the module becomes a record named after its definition and arguments. Inner instances have shorter names, so they are named first.
-def _instance_types(analysis: SourceAnalysis, target: str, module: tuple[str, ...], entries: Mapping[tuple[str, ...], tuple[Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, policy: NamingPolicy, c_names: set[str]) -> tuple[GenericInstance, ...]:
+def _instance_types(analysis: SourceAnalysis, module: tuple[str, ...], entries: Mapping[tuple[str, ...], tuple[Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, c_names: set[str]) -> tuple[GenericInstance, ...]:
     instances = sorted((instance for instance in analysis.instances.values() if instance.owner == module), key=lambda instance: (len(instance.name), instance.name))
 
     for instance in instances:
-        if target not in _REFERENCE_TARGETS:
+        if naming.target not in _REFERENCE_TARGETS:
             raise _unsupported("Generic records currently require the C or C++ target", instance.span)
 
         if instance.definition[:-1] != module:
@@ -430,8 +432,8 @@ def _instance_types(analysis: SourceAnalysis, target: str, module: tuple[str, ..
         if any(not argument.cpp_name or argument.captures_providers or argument.buffer or argument.stream for argument in arguments):
             raise _unsupported("Generic arguments with interface references, callbacks, buffers, streams, optionals or lists of records are not implemented", instance.span)
 
-        template = _public_name(policy, "records", declaration.name, declaration.span)
-        parts = [lower_names(declaration.name, declaration.span, type_name=True)[0]]
+        stem, template = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)
+        parts = [stem]
         parts.extend(argument.c_name.removeprefix(f"{prefix}_").removeprefix("value_") if argument.c_name.startswith(f"{prefix}_") else "_".join(argument.identity) for argument in arguments)
         c_name = "_".join(parts)
         _reserve(c_name, c_names, instance.span)
@@ -442,7 +444,7 @@ def _instance_types(analysis: SourceAnalysis, target: str, module: tuple[str, ..
     return tuple(instances)
 
 
-def _aliases(specializations: Iterable[tuple[tuple[str, ...], Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, policy: NamingPolicy, c_names: set[str], cpp_names: set[str]) -> tuple[NativeAlias, ...]:
+def _aliases(specializations: Iterable[tuple[tuple[str, ...], Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, c_names: set[str], cpp_names: set[str]) -> tuple[NativeAlias, ...]:
     aliases = []
 
     for identity, declaration, scope in specializations:
@@ -452,8 +454,7 @@ def _aliases(specializations: Iterable[tuple[tuple[str, ...], Declaration, Sourc
         if not declaration.public:
             continue
 
-        c_name, _ = lower_names(declaration.name, declaration.span, type_name=True)
-        cpp_name = _public_name(policy, "records", declaration.name, declaration.span)
+        c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)
         _reserve(c_name, c_names, declaration.span)
         _reserve(cpp_name, cpp_names, declaration.span)
         aliases.append(NativeAlias(f"{prefix}_value_{c_name}", cpp_name, types[identity]))
@@ -499,16 +500,15 @@ def _collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict
             layouts.setdefault(payload.c_name, payload)
 
 
-def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str], policy: NamingPolicy) -> NativeEnum:
+def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str], naming: NativeNaming) -> NativeEnum:
     minimum, maximum = (0, (1 << 32) - 1) if flags else (-(1 << 31), (1 << 31) - 1)
     cpp_names = {native_type.cpp_name}
     members = []
     known_mask = 0
 
     for member in body.members:
-        _check_metadata(member.metadata)
-        c_name, _ = lower_names(member.name, member.metadata.span, type_name=True, c_prefixed=True)
-        cpp_name = _public_name(policy, "enum_values", member.name, member.metadata.span)
+        _check_metadata(member.metadata, naming.target)
+        c_name, cpp_name = naming.names(member.metadata, member.name, member.metadata.span, "enum_values", type_name=True, c_prefixed=True)
         constant = f"{native_type.c_name}_{c_name}".upper()
         _reserve(constant, constants, member.metadata.span)
         _reserve(cpp_name, cpp_names, member.metadata.span)
@@ -521,7 +521,8 @@ def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants:
     return NativeEnum(native_type, tuple(members), flags, known_mask)
 
 
-def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], target: str, policy: NamingPolicy, *, callback: bool = False) -> NativeInterface:
+def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], naming: NativeNaming, *, callback: bool = False) -> NativeInterface:
+    target = naming.target
     base = None
 
     if body.base is not None:
@@ -533,15 +534,14 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         if base[:-1] != identity[:-1]:
             raise _unsupported("Inheriting an interface of another module is not implemented", body.base.span)
 
-    c_name, _ = lower_names(declaration.name, declaration.span, type_name=True)
-    cpp_name = _public_name(policy, "callbacks" if callback else "interfaces", declaration.name, declaration.span)
+    c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, "callbacks" if callback else "interfaces", type_name=True)
     c_interface = f"{prefix}_{'callback' if callback else 'interface'}_{c_name}"
     c_members = {"header", "base"}
     cpp_members = {"bind", "connect", "cast", cpp_name}
     operations = []
 
     for method in body.methods:
-        _check_metadata(method.metadata)
+        _check_metadata(method.metadata, target)
 
         if method.static:
             raise _unsupported("Expected an instance operation", method.metadata.span)
@@ -549,11 +549,10 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         if method.asynchronous and target not in _ASYNC_TARGETS:
             raise _unsupported("Async operations currently require the C, C++, Dart, Kotlin or Swift target", method.metadata.span)
 
-        c_method, _ = lower_names(method.name, method.metadata.span)
-        cpp_method = _public_name(policy, "async_methods" if method.asynchronous else "methods", method.name, method.metadata.span)
+        c_method, cpp_method = naming.names(method.metadata, method.name, method.metadata.span, "async_methods" if method.asynchronous else "methods")
         _reserve(c_method, c_members, method.metadata.span)
         _reserve(cpp_method, cpp_members, method.metadata.span)
-        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, policy, parameters=True)
+        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, naming, parameters=True)
         result = _lower_return_type(method.return_type, scope, types, prefix, results, allow_result=target in _RESULT_TARGETS)
         function = f"{prefix}_call_{c_name}_{c_method}"
         async_prefix = f"{prefix}_async_{c_name}_{c_method}" if method.asynchronous else ""
@@ -607,14 +606,13 @@ def _seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph
     return replace(interface, operations=operations, contract=contract, ancestors=ancestors)
 
 
-def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, policy: NamingPolicy, *, parameters: bool = False) -> tuple[NativeField, ...]:
+def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, *, parameters: bool = False) -> tuple[NativeField, ...]:
     lowered = []
     c_names: set[str] = set()
     cpp_names: set[str] = set()
 
     for name, node, metadata in fields:
-        c_name, _ = lower_names(name, node.span)
-        cpp_name = _public_name(policy, "parameters" if parameters else "fields", name, node.span)
+        c_name, cpp_name = naming.names(metadata, name, node.span, "parameters" if parameters else "fields")
         _reserve(c_name, c_names, node.span)
         _reserve(cpp_name, cpp_names, node.span)
         native_type = _lower_type(node, scope, types, prefix)
@@ -623,23 +621,24 @@ def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope:
             raise _unsupported("Callbacks are only implemented as operation parameters", node.span)
 
         if native_type.callback:
+            _check_metadata(metadata, naming.target, _NAMES | {("ownership",)})
             native_type = replace(native_type, lifetime=_callback_lifetime(metadata))
         else:
-            _check_metadata(metadata)
+            _check_metadata(metadata, naming.target)
 
         lowered.append(NativeField(name, c_name, cpp_name, native_type))
 
     return tuple(lowered)
 
 
-def _variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, policy: NamingPolicy) -> tuple[NativeField, ...]:
+def _variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming) -> tuple[NativeField, ...]:
     cases = []
     c_names: set[str] = set()
     cpp_names: set[str] = set()
 
     for case in body.cases:
-        _check_metadata(case.metadata)
-        c_name, cpp_name = lower_names(case.name, case.metadata.span, type_name=True)
+        _check_metadata(case.metadata, naming.target)
+        c_name, cpp_name = naming.names(case.metadata, case.name, case.metadata.span, None, type_name=True)
         _reserve(c_name, c_names, case.metadata.span)
         _reserve(cpp_name, cpp_names, case.metadata.span)
         payload = _VOID if case.payload is None else _lower_type(case.payload, scope, types, prefix)
@@ -656,13 +655,8 @@ def _callback_lifetime(metadata: SyntaxMetadata) -> str:
     lifetime = "scoped"
 
     for annotation in metadata.annotations:
-        argument = annotation.arguments[0].value if len(annotation.arguments) == 1 and annotation.arguments[0].name is None else None
-        value = _LIFETIMES.get(argument.token) if argument is not None and argument.token is not None else None
-
-        if annotation.name != ("ownership",) or value is None or len(metadata.annotations) > 1:
-            raise _unsupported('Expected one @ownership("scoped"), @ownership("retained") or @ownership("one-shot") annotation on a callback parameter', annotation.span)
-
-        lifetime = value
+        if annotation.name == ("ownership",):
+            lifetime = annotation_string(annotation)
 
     return lifetime
 
@@ -830,15 +824,6 @@ def _declaration_category(declaration: Declaration) -> str:
     return "callbacks" if isinstance(declaration.body, CallableSignature) else "interfaces"
 
 
-def _public_name(policy: NamingPolicy, category: str, name: str, span: SourceSpan) -> str:
-    public = policy.apply(category, name)
-
-    if not valid_cpp_identifier(public):
-        raise SemanticError("NATIVE_NAME", f"Name cannot be emitted as a public C++ identifier: {public}", span)
-
-    return public
-
-
 def _reaches(native_type: NativeType, attribute: str) -> bool:
     candidates = [native_type.optional_payload or native_type, *native_type.result_arguments]
     return any(getattr(candidate, attribute) for candidate in candidates)
@@ -851,9 +836,15 @@ def _reserve(name: str, used: set[str], span: SourceSpan) -> None:
     used.add(name)
 
 
-def _check_metadata(metadata: SyntaxMetadata) -> None:
-    if metadata.annotations:
-        raise _unsupported("Native annotations are not implemented", metadata.span)
+# An annotation for another target was validated against the catalog and is ignored here. Any other annotation must be one this position renders.
+def _check_metadata(metadata: SyntaxMetadata, target: str, handled: frozenset[tuple[str, ...]] = _NAMES) -> None:
+    for annotation in metadata.annotations:
+        rule = ANNOTATIONS[annotation.name]
+
+        if (rule.targets and target not in rule.targets) or annotation.name in handled:
+            continue
+
+        raise _unsupported(f"@{'.'.join(annotation.name)} is not implemented here for the {target} target", annotation.span)
 
 
 def _unsupported(message: str, span: SourceSpan) -> SemanticError:
