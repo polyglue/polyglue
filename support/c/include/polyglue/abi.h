@@ -100,7 +100,6 @@ PG_API pg_status PG_CALL pg_context_close(pg_token control);
 PG_API pg_status PG_CALL pg_context_release(pg_token control);
 
 PG_API pg_status PG_CALL pg_context_await_closed(pg_token control, uint64_t timeout_milliseconds);
-PG_API pg_status PG_CALL pg_context_attach(pg_token scope, pg_token* attachment);
 PG_API pg_status PG_CALL pg_attachment_close(pg_token attachment);
 PG_API pg_status PG_CALL pg_attachment_await_closed(pg_token attachment, uint64_t timeout_milliseconds);
 PG_API pg_status PG_CALL pg_attachment_release(pg_token attachment);

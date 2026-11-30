@@ -1,4 +1,4 @@
-#include <polyglue/abi.h>
+#include <polyglue/executor.h>
 
 #include <cstddef>
 #include <cstdio>
@@ -31,6 +31,16 @@ pg_status bind(pg_token scope, pg_token* owner) {
     return pg_provider_create(scope, &descriptor, owner);
 }
 
+uint8_t PG_CALL always_current(void*) {
+    return 1;
+}
+
+pg_status PG_CALL reject_tasks(void*, pg_task) {
+    return PG_SCHEDULER_REJECTED;
+}
+
+constexpr pg_executor owner_executor{{PG_ABI_VERSION, sizeof(pg_executor)}, nullptr, always_current, reject_tasks, nullptr};
+
 bool empty(pg_token token) {
     return token.origin[0] == 0 && token.origin[1] == 0 && token.context == 0 && token.ticket == 0;
 }
@@ -43,7 +53,7 @@ void test_attachment_close_revokes_admission_and_drains_resumably() {
     pg_provider_call call{};
     pg_provider_call rejected{};
     CHECK(pg_context_open(&context) == PG_OK);
-    CHECK(pg_context_attach(context, &attachment) == PG_OK && attachment.context == context.context);
+    CHECK(pg_context_attach(context, &owner_executor, &attachment) == PG_OK && attachment.context == context.context);
     CHECK(pg_attachment_await_closed(attachment, 0) == PG_INVALID_STATE);
     CHECK(bind(attachment, &owner) == PG_OK);
     CHECK(pg_provider_enter(owner, contract, sizeof(table), &call) == PG_OK);
@@ -78,13 +88,13 @@ void test_context_shutdown_closes_every_attachment_and_awaits_their_release() {
     pg_token late{};
     CHECK(pg_context_open(&context) == PG_OK);
     CHECK(pg_context_reference(context, &reference) == PG_OK);
-    CHECK(pg_context_attach(context, &first) == PG_OK);
-    CHECK(pg_context_attach(reference, &second) == PG_OK);
+    CHECK(pg_context_attach(context, &owner_executor, &first) == PG_OK);
+    CHECK(pg_context_attach(reference, &owner_executor, &second) == PG_OK);
     CHECK(pg_context_await_closed(context, 0) == PG_INVALID_STATE);
     CHECK(bind(second, &owner) == PG_OK);
 
     CHECK(pg_context_close(context) == PG_DRAIN_PENDING);
-    CHECK(pg_context_attach(reference, &late) == PG_CLOSED_CONTEXT && empty(late));
+    CHECK(pg_context_attach(reference, &owner_executor, &late) == PG_CLOSED_CONTEXT && empty(late));
     CHECK(bind(first, &late) == PG_CLOSED_ATTACHMENT);
     CHECK(pg_attachment_close(first) == PG_OK);
     CHECK(pg_attachment_release(first) == PG_OK);
@@ -95,7 +105,7 @@ void test_context_shutdown_closes_every_attachment_and_awaits_their_release() {
     CHECK(pg_context_reference_release(reference) == PG_OK);
     CHECK(pg_context_await_closed(context, 0) == PG_OK);
     CHECK(pg_context_release(context) == PG_OK);
-    CHECK(pg_context_attach(context, &late) == PG_STALE_HANDLE);
+    CHECK(pg_context_attach(context, &owner_executor, &late) == PG_STALE_HANDLE);
     CHECK(pg_attachment_close(context) == PG_WRONG_HANDLE_KIND);
 }
 
@@ -107,7 +117,7 @@ void test_every_attach_allocation_failure_rolls_back() {
         pg_token attachment{};
         CHECK(pg_context_open(&context) == PG_OK);
         allocations_before_failure = failure;
-        attached = pg_context_attach(context, &attachment);
+        attached = pg_context_attach(context, &owner_executor, &attachment);
         allocations_before_failure = -1;
 
         if (attached == PG_OK) {

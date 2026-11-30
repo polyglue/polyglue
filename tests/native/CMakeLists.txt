@@ -71,3 +71,8 @@ add_executable(attachment-lifecycle attachment-lifecycle.cpp)
 set_target_properties(attachment-lifecycle PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(attachment-lifecycle PRIVATE PolyGlue::runtime Threads::Threads)
 add_test(NAME attachment-lifecycle COMMAND attachment-lifecycle)
+
+add_executable(executor-affinity executor-affinity.cpp)
+set_target_properties(executor-affinity PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(executor-affinity PRIVATE PolyGlue::runtime Threads::Threads)
+add_test(NAME executor-affinity COMMAND executor-affinity)

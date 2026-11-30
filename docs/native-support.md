@@ -27,9 +27,11 @@ Every fallible function returns a `pg_status`. `PG_OK` is zero and means success
 
 ## Attachments and shutdown
 
-An attachment is one closable host execution domain inside a context. `pg_context_attach` creates one from the context control or a context reference. A provider created with the attachment as its scope belongs to it, and every invocation pin counts as an execution of that attachment.
+An attachment is one closable host execution domain inside a context. `pg_context_attach` from `polyglue/executor.h` creates one from the context control or a context reference and binds its owner executor. A provider created with the attachment as its scope belongs to it, and every invocation pin counts as an execution of that attachment.
 
 `pg_attachment_close` revokes admission: new pins fail with `PG_CLOSED_ATTACHMENT` and new providers cannot be created in it. It returns `PG_OK` when the attachment has drained and `PG_DRAIN_PENDING` while its providers or executions remain. `pg_attachment_await_closed` waits up to a timeout in milliseconds and returns `PG_DRAIN_PENDING` when the drain is incomplete, so the caller can wait again. `pg_attachment_release` frees a closed and drained attachment.
+
+An executor is a host scheduler described by `pg_executor`: an affinity test, a submit function and an optional destroy callback. The attachment owns an executor only after a successful attach or bind and destroys it outside the runtime lock when the attachment is released. `pg_attachment_bind_executor` adds `main` or a named executor, such as `io-pool`. Names are lowercase identifiers of at most 64 bytes, and `owner` is always the attach executor. `pg_attachment_is_current` runs the affinity test, and a headless attachment without `main` reports `PG_UNAVAILABLE_PLATFORM`. `pg_attachment_submit` transfers a `pg_task` to the executor on `PG_OK`, and the executor must then run or abandon it exactly once. Any rejection returns `PG_SCHEDULER_REJECTED` and leaves the task with the caller. A synchronous `pg_provider_enter` into a provider of an attachment whose owner executor is not current fails with `PG_WRONG_EXECUTOR` before entry and never blocks.
 
 `pg_context_close` is the context shutdown. It closes every attachment of the context as well as the context itself, and `pg_context_await_closed` waits for the whole context to drain, including unreleased attachments and context references. Attachment creation either publishes an open attachment or returns a failure with no partial state.
 

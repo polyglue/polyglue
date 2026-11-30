@@ -31,7 +31,9 @@ class Runtime {
     pg_status create(pg_token scope, const pg_provider_descriptor& descriptor, pg_token& owner);
     pg_status reference_context(pg_token ticket, pg_token& reference);
     pg_status release_reference(pg_token reference);
-    pg_status attach(pg_token scope, pg_token& attachment);
+    pg_status attach(pg_token scope, const pg_executor& owner, pg_token& attachment);
+    pg_status bind_executor(pg_token attachment, const std::string& name, const pg_executor& executor);
+    pg_status resolve_executor(pg_token attachment, const std::string& name, std::shared_ptr<ExecutorBinding>& executor);
     pg_status close_attachment(pg_token attachment);
     pg_status await_attachment(pg_token attachment, std::uint64_t timeout_milliseconds);
     pg_status release_attachment(pg_token attachment);

@@ -148,7 +148,7 @@ pg_status Runtime::release_reference(pg_token reference) {
     return PG_OK;
 }
 
-pg_status Runtime::attach(pg_token scope, pg_token& attachment) {
+pg_status Runtime::attach(pg_token scope, const pg_executor& owner, pg_token& attachment) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<Context> context;
     const auto status = find_admission(scope, context);
@@ -167,10 +167,63 @@ pg_status Runtime::attach(pg_token scope, pg_token& attachment) {
         return PG_RESOURCE_EXHAUSTED;
     }
 
-    // Allocation and insertion finish before the counter and the output change, so a failure publishes nothing.
-    attachments_.emplace(token.ticket, std::make_shared<Attachment>(context));
+    // Allocation and insertion finish before the counter, the executor ownership and the output change, so a failure publishes nothing.
+    auto binding = std::make_shared<ExecutorBinding>(owner);
+    attachments_.emplace(token.ticket, std::make_shared<Attachment>(context, binding));
+    binding->accept();
     context->live_attachments.fetch_add(1, std::memory_order_relaxed);
     attachment = token;
+    return PG_OK;
+}
+
+pg_status Runtime::bind_executor(pg_token token, const std::string& name, const pg_executor& executor) {
+    const std::lock_guard lock(mutex_);
+    std::shared_ptr<Attachment> attachment;
+    const auto status = find_attachment(token, attachment);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    if (attachment->closing) {
+        return PG_CLOSED_ATTACHMENT;
+    }
+
+    if (name == "owner" || attachment->named.contains(name)) {
+        return PG_INVALID_STATE;
+    }
+
+    auto binding = std::make_shared<ExecutorBinding>(executor);
+    attachment->named.emplace(name, binding);
+    binding->accept();
+    return PG_OK;
+}
+
+pg_status Runtime::resolve_executor(pg_token token, const std::string& name, std::shared_ptr<ExecutorBinding>& executor) {
+    const std::lock_guard lock(mutex_);
+    std::shared_ptr<Attachment> attachment;
+    const auto status = find_attachment(token, attachment);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    if (attachment->closing) {
+        return PG_CLOSED_ATTACHMENT;
+    }
+
+    if (name == "owner") {
+        executor = attachment->owner;
+        return PG_OK;
+    }
+
+    const auto entry = attachment->named.find(name);
+
+    if (entry == attachment->named.end()) {
+        return name == "main" ? PG_UNAVAILABLE_PLATFORM : PG_INVALID_ARGUMENT;
+    }
+
+    executor = entry->second;
     return PG_OK;
 }
 
@@ -229,7 +282,9 @@ pg_status Runtime::release_attachment(pg_token token) {
         attachments_.erase(token.ticket);
     }
 
-    attachment->context->retire(attachment->context->live_attachments);
+    const auto context = attachment->context;
+    attachment.reset();
+    context->retire(context->live_attachments);
     return PG_OK;
 }
 
@@ -278,8 +333,25 @@ pg_status Runtime::retain(pg_token owner, pg_token& retained) {
 }
 
 pg_status Runtime::enter(pg_token owner, pg_contract_id contract, std::uint32_t table_size, pg_provider_call& call) {
-    const std::lock_guard lock(mutex_);
     std::shared_ptr<Provider> provider;
+
+    {
+        const std::lock_guard lock(mutex_);
+        const auto status = find_provider(owner, TicketKind::provider, provider);
+
+        if (status != PG_OK) {
+            return status;
+        }
+    }
+
+    // The affinity test is foreign code, so it runs before the runtime lock is taken again.
+    const auto* member = provider->attachment();
+
+    if (member != nullptr && !member->owner->is_current()) {
+        return PG_WRONG_EXECUTOR;
+    }
+
+    const std::lock_guard lock(mutex_);
     const auto status = find_provider(owner, TicketKind::provider, provider);
 
     if (status != PG_OK) {
