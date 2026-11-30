@@ -68,6 +68,10 @@ A synchronous `callback` declaration such as `callback Progress(done: int64, tot
 
 A callback runs inline in the calling context. A callback bound in an attachment checks that attachment's owner executor, so an invocation from another domain fails with `PG_WRONG_EXECUTOR` before entry and never queues or blocks, whatever the affinity of the provider that invokes it. See `examples/native-callbacks`. Async callbacks, callbacks in records, results, optionals and lists, callback signatures that carry interface references or callbacks, and callbacks on other targets are not generated yet.
 
+## Overloads
+
+Operations of one interface can share a name when their argument types differ. C gives each overload a stable symbol derived from its argument types, such as `find_uint64`, `find_string` and `find_void` for an overload without arguments, so `pg_<module>_call_directory_find_string` calls one of them. `@c.name` chooses another C name. C++ keeps real overloads, such as `find(uint64_t)` and `find(std::string)`. Overloads whose C++ parameters map to the same types, such as `bytes` and `list<uint8>` or two callbacks, fail unless `@cpp.name` separates them. An operation that overloads an inherited name and overloads on the managed targets are not generated yet. See `examples/native-overloads`.
+
 ## Explicit names
 
 `@c.name("...")` replaces the derived stem of a C name on a declaration, field, parameter, operation, enum value, variant case or constant. The module prefix and the kind segment stay, so `@c.name("account")` on a record gives `pg_<module>_value_account`. Every target includes the C header, so the C name applies to every target. `@cpp.name("...")` replaces the C++ name, including the naming policy's case and affixes, and applies only to the C++ target. Both take a valid C and C++ identifier, and collisions are still reported. Annotations of other targets, such as `@swift.name`, are validated and ignored. See `examples/native-names`.

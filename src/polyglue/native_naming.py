@@ -15,8 +15,8 @@ class NativeNaming:
     target: str
 
     def names(self, metadata: SyntaxMetadata, name: str, span: SourceSpan, category: str | None, *, type_name: bool = False, c_prefixed: bool = False) -> tuple[str, str]:
-        explicit_c = _explicit(metadata, "c")
-        explicit_cpp = _explicit(metadata, "cpp") if self.target == "cpp" else None
+        explicit_c = explicit_name(metadata, "c")
+        explicit_cpp = explicit_name(metadata, "cpp") if self.target == "cpp" else None
         c_name = explicit_c or ""
         cpp_name = explicit_cpp or ""
 
@@ -39,7 +39,7 @@ class NativeNaming:
         return public
 
 
-def _explicit(metadata: SyntaxMetadata, namespace: str) -> str | None:
+def explicit_name(metadata: SyntaxMetadata, namespace: str) -> str | None:
     for annotation in metadata.annotations:
         if annotation.name == (namespace, "name"):
             value = annotation_string(annotation)

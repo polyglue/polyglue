@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueNativeOverloads LANGUAGES C CXX)
+
+enable_testing()
+option(POLYGLUE_CPP_SAMPLE "Build the C++ overloads consumer" OFF)
+set(POLYGLUE_GENERATED_DIR "" CACHE PATH "Directory containing generated native bindings")
+add_subdirectory("${POLYGLUE_GENERATED_DIR}/support" support)
+
+add_executable(directory-c directory-c.c)
+set_target_properties(directory-c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_include_directories(directory-c PRIVATE "${POLYGLUE_GENERATED_DIR}")
+target_compile_options(directory-c PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(directory-c PRIVATE PolyGlue::runtime)
+add_test(NAME directory-c COMMAND directory-c)
+
+if(POLYGLUE_CPP_SAMPLE)
+    add_executable(directory-cpp directory-cpp.cpp)
+    set_target_properties(directory-cpp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    target_include_directories(directory-cpp PRIVATE "${POLYGLUE_GENERATED_DIR}")
+    target_compile_options(directory-cpp PRIVATE -Wall -Wextra -Werror)
+    target_link_libraries(directory-cpp PRIVATE PolyGlue::cpp)
+    add_test(NAME directory-cpp COMMAND directory-cpp)
+endif()

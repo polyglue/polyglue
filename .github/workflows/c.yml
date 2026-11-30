@@ -82,6 +82,13 @@ jobs:
           cmake --build build/name-consumer --parallel
           ctest --test-dir build/name-consumer --output-on-failure
 
+      - name: Overloads
+        run: |
+          uv run --locked polyglue generate --config examples/native-overloads/module.yaml --target c --output build/generated-overloads
+          cmake -S examples/native-overloads -B build/overload-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-overloads" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/overload-consumer --parallel
+          ctest --test-dir build/overload-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async

@@ -1,3 +1,5 @@
+import re
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 from graphlib import CycleError, TopologicalSorter
@@ -23,7 +25,7 @@ from polyglue.native_field import NativeField
 from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
 from polyglue.native_names import lower_names
-from polyglue.native_naming import NativeNaming
+from polyglue.native_naming import NativeNaming, explicit_name
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -300,8 +302,8 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
     for identity, (declaration, scope) in sorted(entries.items()):
         if isinstance(declaration.body, InterfaceBody):
             # A redeclared inherited operation keeps its declaring interface, so only the interface's own operations are lowered here.
-            inherited = {operation.name for operation in analysis.operations[identity] if operation.declaring != identity}
-            body = replace(declaration.body, methods=tuple(method for method in declaration.body.methods if method.name not in inherited))
+            own = {operation.span for operation in analysis.operations[identity] if operation.declaring == identity}
+            body = replace(declaration.body, methods=tuple(method for method in declaration.body.methods if method.metadata.span in own))
             lowered_interfaces.append((identity, declaration, _lower_interface(declaration, body, identity, scope, types, prefix, graph, results, naming)))
 
         # A callback lowers to a one-operation interface whose single operation is invoke.
@@ -538,7 +540,12 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     c_interface = f"{prefix}_{'callback' if callback else 'interface'}_{c_name}"
     c_members = {"header", "base"}
     cpp_members = {"bind", "connect", "cast", cpp_name}
+    cpp_signatures: dict[str, set[tuple[object, ...]]] = {}
     operations = []
+    overloaded = {name for name, count in Counter(method.name for method in body.methods).items() if count > 1}
+
+    if overloaded and target not in _REFERENCE_TARGETS:
+        raise _unsupported("Overloaded operations currently require the C or C++ target", declaration.span)
 
     for method in body.methods:
         _check_metadata(method.metadata, target)
@@ -550,9 +557,19 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
             raise _unsupported("Async operations currently require the C, C++, Dart, Kotlin or Swift target", method.metadata.span)
 
         c_method, cpp_method = naming.names(method.metadata, method.name, method.metadata.span, "async_methods" if method.asynchronous else "methods")
-        _reserve(c_method, c_members, method.metadata.span)
-        _reserve(cpp_method, cpp_members, method.metadata.span)
         arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, naming, parameters=True)
+
+        # An overload without an explicit C name gets a stable C name derived from its argument types. C++ keeps real overloads whose mapped parameters differ.
+        if method.name in overloaded and explicit_name(method.metadata, "c") is None:
+            c_method = "_".join((c_method, *(_signature_part(argument.type, prefix) for argument in arguments))) if arguments else f"{c_method}_void"
+
+        signature = tuple(_cpp_key(argument.type) for argument in arguments)
+        _reserve(c_method, c_members, method.metadata.span)
+
+        if cpp_method in cpp_members or signature in cpp_signatures.setdefault(cpp_method, set()):
+            raise SemanticError("NATIVE_NAME_COLLISION", f"Native identifier collision: {cpp_method}", method.metadata.span)
+
+        cpp_signatures[cpp_method].add(signature)
         result = _lower_return_type(method.return_type, scope, types, prefix, results, allow_result=target in _RESULT_TARGETS)
         function = f"{prefix}_call_{c_name}_{c_method}"
         async_prefix = f"{prefix}_async_{c_name}_{c_method}" if method.asynchronous else ""
@@ -604,6 +621,29 @@ def _seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph
         _reserve(f"{interface.c_name}_{operation.function}", symbols, span)
 
     return replace(interface, operations=operations, contract=contract, ancestors=ancestors)
+
+
+def _signature_part(native_type: NativeType, prefix: str) -> str:
+    name = native_type.interface or native_type.c_name
+
+    if name.startswith(f"{prefix}_"):
+        return name.removeprefix(f"{prefix}_").removeprefix("value_")
+
+    return "_".join(native_type.identity).lower()
+
+
+# Callbacks are std::function aliases, so two callbacks with the same signature are one C++ type and never distinguish overloads. Fixed-width integers are spelled with and without std.
+def _cpp_key(native_type: NativeType) -> tuple[object, ...]:
+    if native_type.callback:
+        return ("callback",)
+
+    if native_type.optional_payload is not None:
+        return ("optional", _cpp_key(native_type.optional_payload))
+
+    if native_type.record_element is not None:
+        return ("vector", _cpp_key(native_type.record_element))
+
+    return (re.sub(r"::std::(u?int[0-9]+_t)", r"\1", native_type.cpp_name),)
 
 
 def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, *, parameters: bool = False) -> tuple[NativeField, ...]:

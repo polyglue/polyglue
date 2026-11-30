@@ -73,6 +73,14 @@ jobs:
           cmake --build build/stream-consumer --parallel
           ctest --test-dir build/stream-consumer --output-on-failure
 
+      - name: Overloads
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-overloads/module.yaml --target cpp --output build/generated-overloads
+          cmake -S examples/native-overloads -B build/overload-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-overloads" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/overload-consumer --parallel
+          ctest --test-dir build/overload-consumer --output-on-failure
+
       - name: Names
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

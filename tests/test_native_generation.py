@@ -1454,3 +1454,27 @@ def test_explicit_names_keep_collision_and_target_checks(tmp_path, source, targe
         Compiler.from_file(project(tmp_path, source)).validate(target)
 
     assert raised.value.code == code
+
+
+def test_overloads_get_signature_c_names_and_real_cpp_overloads(tmp_path):
+    source = 'interface Session { id(): int32; } enum Mode { On = 1 } record User { id: int32; } interface Service { find(id: uint64): int32; find(user: User, mode: optional<Mode>): int32; find(session: Session, data: DataView): int32; find(): int32; @c.name("lookup") find(name: string): int32; other(): void; }'
+    plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
+    service = next(interface for interface in plan.interfaces if interface.cpp_name == "Service")
+
+    assert [operation.c_name for operation in service.operations] == ["find_uint64", "find_user_optional_enum_mode", "find_interface_session_dataview", "find_void", "lookup", "other"]
+    assert {operation.cpp_name for operation in service.operations} == {"find", "other"} and service.operations[0].function == "pg_demo_call_service_find_uint64"
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "message"),
+    [
+        ("interface Service { find(id: int32): int32; find(name: string): int32; }", "kotlin", "Overloaded operations currently require the C or C\\+\\+ target"),
+        ("interface Service { find(data: bytes): int32; find(data: list<uint8>): int32; }", "cpp", "Native identifier collision: find"),
+        ("callback First(): void; callback Second(): void; interface Service { run(done: First): void; run(done: Second): void; }", "cpp", "Native identifier collision: run"),
+        ("interface Service { find(id: int32): int32; find_int32(): int32; find(name: string): int32; }", "c", "Native identifier collision: find_int32"),
+        ("interface Parent { find(id: int32): int32; } interface Child : Parent { find(name: string): int32; }", "cpp", "An operation that overloads an inherited operation is not implemented"),
+    ],
+)
+def test_overloads_reject_unsupported_targets_and_colliding_mappings(tmp_path, source, target, message):
+    with pytest.raises(SemanticError, match=message):
+        Compiler.from_file(project(tmp_path, source)).validate(target)

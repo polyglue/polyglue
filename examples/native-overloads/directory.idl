@@ -1,0 +1,14 @@
+record User {
+    id: uint64;
+    name: string;
+}
+
+interface Directory {
+    find(id: uint64): User;
+    find(name: string): User;
+    find(): User;
+    count(active: bool): int32;
+    count(active: bool, limit: int32): int32;
+    @c.name("tag_small") tag(value: int32): string;
+    tag(value: int64): string;
+}

@@ -242,7 +242,7 @@ The examples in this table show independent IDL fragments. Module dependencies a
 | Generic record | `record Box<T> { value: T; }` used as `Box<int32>` | ✅ `Box<std::int32_t>{7}` | 🧭 `Box(7)` | 🧭 `Box(value: Int32(7))` |
 | Named specialization | `specialize Box<int32> as IntBox;` | ✅ `IntBox{7}` | 🧭 `IntBox(7)` | 🧭 `IntBox(value: 7)` |
 | Interface inheritance | `interface Scanner : Device { scan(): int32; }` | ✅ `scanner->scan()` alongside inherited methods | 🧭 `scanner.scan()` | 🧭 `try scanner.scan()` |
-| Overload | `find(id: int32): int32; find(name: string): int32;` | 🧭 `api->find(7)` | 🧭 `api.find(7)` | 🧭 `try api.find(id: 7)` |
+| Overload | `find(id: int32): int32; find(name: string): int32;` | ✅ `api->find(7)` | 🧭 `api.find(7)` | 🧭 `try api.find(id: 7)` |
 | Static operation | `static version(): int32;` on `Device` | 🧭 `Device::version()` | 🧭 `Device.version()` | 🧭 `try Device.version()` |
 | Static factory | `static open(): Device;` on `Device` | 🧭 `auto device = Device::open()` | 🧭 `val device = Device.open()` | 🧭 `let device = try Device.open()` |
 
