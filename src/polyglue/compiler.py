@@ -15,6 +15,7 @@ from polyglue.native_plan import NativePlan
 from polyglue.objc_profile import ObjcProfile
 from polyglue.semantic_error import SemanticError
 from polyglue.source_config import load_source_config
+from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
 from polyglue.swift_profile import swift_identifier, swift_throwing_types, swift_type, validate_swift
@@ -34,7 +35,7 @@ class Compiler:
         return selected
 
     def validate(self, target: str, module: tuple[str, ...] | None = None) -> NativePlan:
-        plan, _, _ = self._prepare(target, module)
+        plan, _, _, _ = self._prepare(target, module)
         return plan
 
     def declared_targets(self, module: tuple[str, ...] | None = None) -> tuple[str, ...]:
@@ -73,7 +74,7 @@ class Compiler:
 
         return module
 
-    def _prepare(self, target: str, module: tuple[str, ...] | None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None]:
+    def _prepare(self, target: str, module: tuple[str, ...] | None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, SourceManifest]:
         span = self._span()
 
         if target not in {"c", "cpp", "dart", "swift", "kotlin", "objc", "wasm"}:
@@ -114,17 +115,27 @@ class Compiler:
         if target == "wasm":
             profile = WasmProfile(plan, span)
 
-        return plan, span, profile
+        return plan, span, profile, manifest
 
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False) -> tuple[str, ...]:
-        plan, span, profile = self._prepare(target, module)
+        plan, span, profile, manifest = self._prepare(target, module)
         environment = Environment(loader=PackageLoader("polyglue", "templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
         abi = AbiInventory(plan)
-        files = {"polyglue-native.h": environment.get_template("native/bindings.h.jinja").render(plan=plan, abi=abi).encode("utf-8"), "polyglue-abi.json": abi.document()}
+        include_prefix = manifest.include_prefixes.get(target)
+        header = "polyglue-native"
+        c_header = '"polyglue-native.h"'
+
+        # An include prefix publishes the module's umbrella headers under include/<prefix>.
+        if include_prefix is not None:
+            stem = manifest.name[-1].replace("_", "-")
+            header = f"include/{include_prefix}/{stem}"
+            c_header = f"<{include_prefix}/{stem}.h>"
+
+        files = {f"{header}.h": environment.get_template("native/bindings.h.jinja").render(plan=plan, abi=abi).encode("utf-8"), "polyglue-abi.json": abi.document()}
 
         if target == "cpp":
             environment.filters["cpp_default"] = cpp_default
-            files["polyglue-native.hpp"] = environment.get_template("native/bindings.hpp.jinja").render(plan=plan).encode("utf-8")
+            files[f"{header}.hpp"] = environment.get_template("native/bindings.hpp.jinja").render(plan=plan, c_header=c_header).encode("utf-8")
 
         if target == "swift":
             environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_type=swift_type)

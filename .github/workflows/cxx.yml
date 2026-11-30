@@ -46,6 +46,12 @@ jobs:
           cmake --build build/interface-consumer --parallel
           ctest --test-dir build/interface-consumer --output-on-failure
 
+      - name: Umbrella header
+        run: |
+          uv run --locked polyglue generate --config examples/native/umbrella.yaml --target cpp --output build/generated-umbrella
+          c++ -std=c++20 -Wall -Wextra -Werror -I build/generated-umbrella/include -I build/generated-umbrella/support/c/include -I build/generated-umbrella/support/cpp/include examples/native/umbrella-cpp.cpp build/generated-umbrella/support/core/src/*.cpp -lpthread -o build/umbrella
+          build/umbrella
+
       - name: Callbacks
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

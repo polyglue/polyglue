@@ -18,10 +18,11 @@ _OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
 _C_PREFIX = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 _DART_PACKAGE = re.compile(r"[a-z][a-z0-9_]*")
 _OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
-_TARGET_KEYS = {"c": {"prefix"}, "cpp": {"namespace", "naming"}, "swift": set(), "objc": {"module", "prefix"}, "kotlin": {"package"}, "dart": {"package"}, "wasm": set()}
+_TARGET_KEYS = {"c": {"prefix", "include_prefix"}, "cpp": {"namespace", "naming", "include_prefix"}, "swift": set(), "objc": {"module", "prefix"}, "kotlin": {"package"}, "dart": {"package"}, "wasm": set()}
 _VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 _MAX_MANIFESTS = 256
 _AFFIX = re.compile(r"[A-Za-z0-9_]*")
+_INCLUDE_PREFIX = re.compile(r"[a-z0-9][a-z0-9_-]*(?:/[a-z0-9][a-z0-9_-]*){0,7}")
 
 
 def analyze_source_config(config: Path) -> SourceAnalysis:
@@ -131,8 +132,9 @@ def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
     objc_prefix = _objc_prefix(path, blocks.get("objc", {}))
     kotlin_package = _setting(path, blocks, "kotlin", "package", _valid_kotlin_package)
     dart_package = _setting(path, blocks, "dart", "package", _valid_dart_package)
+    include_prefixes = {target: prefix for target in ("c", "cpp") if (prefix := _setting(path, blocks, target, "include_prefix", _valid_include_prefix)) is not None}
 
-    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, _limits(path, config), _naming(path, blocks.get("cpp", {}), "targets.cpp.naming"))
+    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, _limits(path, config), _naming(path, blocks.get("cpp", {}), "targets.cpp.naming"), include_prefixes)
 
 
 def _naming(path: Path, block: dict[str, ConfigValue], label: str) -> NamingPolicy:
@@ -210,6 +212,10 @@ def _output(path: Path, value: ConfigValue, target: str) -> str:
 
 def _valid_c_prefix(prefix: str) -> bool:
     return _C_PREFIX.fullmatch(prefix) is not None and prefix not in {"pg", "polyglue"}
+
+
+def _valid_include_prefix(prefix: str) -> bool:
+    return _INCLUDE_PREFIX.fullmatch(prefix) is not None
 
 
 def _valid_kotlin_package(package: str) -> bool:

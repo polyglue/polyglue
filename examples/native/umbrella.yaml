@@ -1,0 +1,8 @@
+module:
+  name: calculator
+sources: [idl/calculator.idl]
+targets:
+  c:
+    include_prefix: app/calculator
+  cpp:
+    include_prefix: app/calculator

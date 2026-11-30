@@ -1258,7 +1258,7 @@ targets:
 | `targets.<id>` presence | No declared targets | Accepted for `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart` and `wasm`. Other target blocks planned |
 | `targets.<id>.output` | `generated/<target>` relative to the manifest. Plain directory names inside the module directory only. The CLI `--output` overrides it | Accepted |
 | `targets.c.prefix` | `pg_` followed by the module segments in snake_case. It prefixes every C ABI symbol, so it applies to every target of the module. `pg` and `polyglue` are reserved | Accepted |
-| `targets.c.include_prefix`, `targets.cpp.include_prefix` | Files at the output root | Planned |
+| `targets.c.include_prefix`, `targets.cpp.include_prefix` | Files at the output root | Accepted. Publishes `include/<prefix>/<module>.h` and `.hpp` umbrella headers |
 | `targets.cpp.namespace` | Module segments in snake_case joined by `::` | Accepted |
 | `targets.objc.module` | Module name in PascalCase | Accepted |
 | `targets.objc.prefix` | `PG` followed by the module name in PascalCase. An empty string emits unprefixed names | Accepted |

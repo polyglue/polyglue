@@ -22,6 +22,7 @@ class SourceManifest:
     dart_package: str | None
     limits: dict[str, int]
     cpp_naming: NamingPolicy
+    include_prefixes: dict[str, str]
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

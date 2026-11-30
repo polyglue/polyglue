@@ -1091,3 +1091,23 @@ def test_cpp_naming_rejects_invalid_identifiers_and_other_scopes(tmp_path):
 
         with pytest.raises(SemanticError, match="Unknown or unsupported"):
             Compiler.from_file(config).validate("cpp")
+
+
+def test_include_prefix_publishes_umbrella_headers_under_include(tmp_path):
+    config = project(tmp_path, _SOURCE, "app.async_store")
+    config.write_text(config.read_text(encoding="utf-8") + "targets:\n  c: {include_prefix: app/store}\n  cpp: {include_prefix: app/store}\n", encoding="utf-8")
+    compiler = Compiler.from_file(config)
+
+    assert compiler.generate("c", tmp_path / "c") == ("include/app/store/async-store.h", "polyglue-abi.json")
+    assert compiler.generate("cpp", tmp_path / "cpp") == ("include/app/store/async-store.h", "polyglue-abi.json", "include/app/store/async-store.hpp")
+    assert "#include <app/store/async-store.h>\n" in (tmp_path / "cpp/include/app/store/async-store.hpp").read_text(encoding="utf-8")
+    assert (tmp_path / "c/include/app/store/async-store.h").read_bytes() == (tmp_path / "cpp/include/app/store/async-store.h").read_bytes()
+
+
+@pytest.mark.parametrize("prefix", ["../app", "App/store", "app//store", "/app", "app/store/", "a/b/c/d/e/f/g/h/i", "''"])
+def test_include_prefix_rejects_unsafe_paths(tmp_path, prefix):
+    config = project(tmp_path)
+    config.write_text(config.read_text(encoding="utf-8") + f"targets: {{cpp: {{include_prefix: {prefix}}}}}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="targets.cpp.include_prefix"):
+        Compiler.from_file(config).validate("cpp")
