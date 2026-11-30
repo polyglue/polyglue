@@ -1478,3 +1478,38 @@ def test_overloads_get_signature_c_names_and_real_cpp_overloads(tmp_path):
 def test_overloads_reject_unsupported_targets_and_colliding_mappings(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate(target)
+
+
+def test_cancellation_tokens_are_checked_retained_and_observed(tmp_path):
+    source = "interface Downloader { probe(cancellation: CancellationToken): int32; async download(size: int32, cancellation: CancellationToken): int32; }"
+    output = tmp_path / "out"
+    compiler = Compiler.from_file(project(tmp_path / "input", source))
+    plan = compiler.validate("cpp")
+    compiler.generate("cpp", output)
+    header = (output / "polyglue-native.h").read_text(encoding="utf-8")
+    cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
+
+    assert plan.uses_cancellation and [argument.type.cpp_name for argument in plan.interfaces[0].operations[1].arguments] == ["int32_t", "::polyglue::CancellationToken"]
+    assert "#include <polyglue/cancellation.h>" in header and "    if (requested1) {\n        return PG_CANCELLED;" in header
+    assert "pg_cancel_token_retain(arg2, &retained2)" in header and "pg_demo_async_downloader_download_arguments_destroy(arguments);" in header
+    assert "pg_async_start_observing(prepared, cancellation ? *cancellation : arg2, operation)" in header
+    assert "#include <polyglue/cancellation.hpp>" in cpp and "::polyglue::CancellationToken::retain(arg1)" in cpp
+
+
+@pytest.mark.parametrize(
+    ("source", "target"),
+    [
+        ("record Job { cancellation: CancellationToken; }", "cpp"),
+        ("interface Service { token(): CancellationToken; }", "cpp"),
+        ("interface Service { run(token: optional<CancellationToken>): void; }", "cpp"),
+        ("interface Service { run(first: CancellationToken, second: CancellationToken): void; }", "cpp"),
+        ("interface Service { run(token: CancellationToken): void; }", "swift"),
+        ("record Box<T> { item: T; } interface Service { run(box: Box<CancellationToken>): void; }", "cpp"),
+        ("variant Reply { Token: CancellationToken; }", "cpp"),
+    ],
+)
+def test_cancellation_tokens_reject_positions_other_than_one_direct_parameter(tmp_path, source, target):
+    with pytest.raises(SemanticError, match="CancellationToken|Generic arguments|Variant payloads") as raised:
+        Compiler.from_file(project(tmp_path, source)).validate(target)
+
+    assert raised.value.code == "NATIVE_UNSUPPORTED"

@@ -1,4 +1,8 @@
 {% set owned_arguments = operation.arguments | selectattr("type.owned_name") | list %}
+{% set token = namespace(index=0) %}
+{% for arg in operation.arguments if arg.type.cancellation %}
+{% set token.index = operation.arguments.index(arg) + 1 %}
+{% endfor %}
 {% if operation.arguments %}
 typedef struct {{ operation.async_prefix }}_arguments {
 {% for arg in operation.arguments %}
@@ -15,6 +19,15 @@ static inline pg_contract_id {{ operation.async_prefix }}_contract(void) {
 
 static inline void PG_CALL {{ operation.async_prefix }}_destroy(void *data) {
     free(data);
+}
+{% endif %}
+{% if token.index %}
+
+/* The arguments own a retained token, which is released with them when execution ends. */
+static inline void PG_CALL {{ operation.async_prefix }}_arguments_destroy(void *data) {
+    {{ operation.async_prefix }}_arguments *arguments = ({{ operation.async_prefix }}_arguments *)data;
+    (void)pg_cancel_token_release(arguments->arg{{ token.index }});
+    free(arguments);
 }
 {% endif %}
 
@@ -60,23 +73,42 @@ static inline pg_status {{ operation.async_prefix }}_start(pg_token context, pg_
     uint8_t *cursor = (uint8_t *)(arguments + 1);
 {% endif %}
 {% for arg in operation.arguments %}
+{% if arg.type.cancellation %}
+    pg_token retained{{ loop.index }} = {{ plan.guard }}_ZERO;
+    const pg_status retain_status{{ loop.index }} = pg_cancel_token_retain(arg{{ loop.index }}, &retained{{ loop.index }});
+
+    if (retain_status{{ loop.index }} != PG_OK) {
+        free(arguments);
+        return retain_status{{ loop.index }};
+    }
+
+    arguments->arg{{ loop.index }} = retained{{ loop.index }};
+{% else %}
     arguments->arg{{ loop.index }} = {% if arg.type.owned_name %}{{ capture(arg.type, "arg" ~ loop.index, "&cursor") }}{% else %}arg{{ loop.index }}{% endif %};
+{% endif %}
 {% endfor %}
     payload.data = arguments;
-    payload.destroy = {{ operation.async_prefix }}_destroy;
+    payload.destroy = {% if token.index %}{{ operation.async_prefix }}_arguments_destroy{% else %}{{ operation.async_prefix }}_destroy{% endif %};
 {% endif %}
 
     pg_token prepared = {{ plan.guard }}_ZERO;
     const pg_status captured = pg_async_prepare(context, owner, {{ interface.c_name }}_contract(), (uint32_t)sizeof({{ interface.c_name }}_table), {{ operation.async_prefix }}_contract(), {{ operation.async_prefix }}_entry, &payload, &prepared);
 
     if (captured != PG_OK) {
-{% if operation.arguments %}
+{% if token.index %}
+        {{ operation.async_prefix }}_arguments_destroy(arguments);
+{% elif operation.arguments %}
         free(arguments);
 {% endif %}
         return captured;
     }
 
+{% if token.index %}
+    /* The start adapter observes the declared token unless the caller chose another token for this operation. */
+    const pg_status started = pg_async_start_observing(prepared, cancellation ? *cancellation : arg{{ token.index }}, operation);
+{% else %}
     const pg_status started = cancellation ? pg_async_start_observing(prepared, *cancellation, operation) : pg_async_start(prepared, operation);
+{% endif %}
     pg_async_prepared_release(prepared);
     return started;
 }

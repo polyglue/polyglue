@@ -89,6 +89,13 @@ jobs:
           cmake --build build/overload-consumer --parallel
           ctest --test-dir build/overload-consumer --output-on-failure
 
+      - name: Cancellation
+        run: |
+          uv run --locked polyglue generate --config examples/native-cancellation/module.yaml --target c --output build/generated-cancellation
+          cmake -S examples/native-cancellation -B build/cancellation-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-cancellation" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/cancellation-consumer --parallel
+          ctest --test-dir build/cancellation-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async

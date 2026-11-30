@@ -28,6 +28,7 @@ class NativeType:
     variant: bool = False
     temporal: str = ""
     generic: str = ""
+    cancellation: bool = False
     instance: str = ""
 
     @property

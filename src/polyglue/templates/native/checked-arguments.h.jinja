@@ -2,7 +2,20 @@
     uint64_t input_size = 0;
 {% endif %}
 {% for arg in operation.arguments %}
-{% if arg.type.interface or arg.type.buffer == "reference" %}
+{% if arg.type.cancellation %}
+    uint8_t requested{{ loop.index }} = 0;
+    const pg_status token_status{{ loop.index }} = pg_cancel_token_requested(arg{{ loop.index }}, &requested{{ loop.index }});
+
+    if (token_status{{ loop.index }} != PG_OK) {
+        return token_status{{ loop.index }};
+    }
+
+    /* A token cancelled before the call prevents business entry. */
+    if (requested{{ loop.index }}) {
+        return PG_CANCELLED;
+    }
+
+{% elif arg.type.interface or arg.type.buffer == "reference" %}
     if (pg_provider_check(arg{{ loop.index }}) != PG_OK) {
         return PG_INVALID_ARGUMENT;
     }

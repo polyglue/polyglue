@@ -1,0 +1,4 @@
+interface Downloader {
+    probe(size: int32, cancellation: CancellationToken): int32;
+    async download(size: int32, cancellation: CancellationToken): int32;
+}

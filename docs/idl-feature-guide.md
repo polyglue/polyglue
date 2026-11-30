@@ -213,7 +213,7 @@ Source analysis resolves collection constants and field defaults with supported 
 | Synchronous callback | `callback Filter(value: int32): bool;` with `visit(filter: Filter): void;` | ✅ `api->visit([](int32_t value) { return value > 0; })` | 🧭 `api.visit { it > 0 }` | 🧭 `try api.visit(filter: { $0 > 0 })` |
 | Async callback | `async callback Progress(received: int64): void;` with `async download(progress: Progress): void;` | `auto pending = api->download(progress)` | `api.download(progress)` in a suspending function | `try await api.download(progress: progress)` |
 | Stream | `events(): Stream<int32>;` | ✅ `auto events = api->events().subscribe()` | 🧭 `val events = api.events()` | 🧭 `let events = try api.events()` |
-| Cancellation token value | `async fetch(token: CancellationToken): int32;` | `auto pending = api->fetch(token)` | `api.fetch(token)` in a suspending function | `try await api.fetch(token: token)` |
+| Cancellation token value | `async fetch(token: CancellationToken): int32;` | ✅ `auto pending = api->fetch(source.token())` | 🧭 `api.fetch(token)` in a suspending function | 🧭 `try await api.fetch(token: token)` |
 | Scoped read | `checksum(data: DataView): uint32;` | ✅ `auto sum = api->checksum(std::span<const std::uint8_t>(bytes))` | 🧭 `val sum = api.checksum(view)` | 🧭 `let sum = try api.checksum(data: view)` |
 | Scoped write | `fill(data: MutableDataView): void;` | ✅ `api->fill(std::span<std::uint8_t>(bytes))` | 🧭 `api.fill(view)` | 🧭 `try api.fill(data: view)` |
 | Owned buffer | `openBuffer(): DataRef;` | ✅ `polyglue::DataRef buffer = api->openBuffer()` | 🧭 `val buffer = api.openBuffer()` | 🧭 `let buffer = try api.openBuffer()` |

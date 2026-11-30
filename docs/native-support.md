@@ -109,7 +109,7 @@ Both callbacks must be nonthrowing and safe on any participating native thread. 
 
 `pg_async_start_observing` uses a token from the operation's context. An already requested token rejects the start with `PG_CANCELLED` before calling the provider. Otherwise admission installs observation atomically. A later source request cancels uncommitted delivery for all observing operations. The provider can observe it through `pg_async_execution_cancelled`. Cancelling a single operation leaves the shared source and its other operations independent. The runtime keeps provider and argument ownership through actual execution in both cases.
 
-Context close rejects new subscriptions and source requests and prevents new callback admission. A callback already admitted may finish. Use the existing tickets for observation and cleanup. Context drain includes outstanding source, token and observer tickets. The IDL `CancellationToken` value mapping, managed adapters and host executor integration remain open.
+Context close rejects new subscriptions and source requests and prevents new callback admission. A callback already admitted may finish. Use the existing tickets for observation and cleanup. Context drain includes outstanding source, token and observer tickets. C and C++ generate the IDL `CancellationToken` parameter, as the [generation guide](native-generation.md#cancellation-tokens) describes. Managed adapters and host executor integration remain open.
 
 ## Execute the native tests
 

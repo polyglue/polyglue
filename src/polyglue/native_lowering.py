@@ -46,6 +46,7 @@ _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _REFERENCE_TARGETS = {"c", "cpp"}
 _NAMES = frozenset({("c", "name"), ("cpp", "name")})
 _VOID = NativeType(("void",), "void", "void")
+_CANCELLATION = NativeType(("CancellationToken",), "pg_token", "::polyglue::CancellationToken", cancellation=True)
 _CONSTANT_SCALARS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "float", "double"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
@@ -431,7 +432,7 @@ def _instance_types(analysis: SourceAnalysis, module: tuple[str, ...], entries: 
         declaration, scope = entries[instance.definition]
         arguments = tuple(_lower_type(argument, scope, types, prefix) for argument in instance.arguments)
 
-        if any(not argument.cpp_name or argument.captures_providers or argument.buffer or argument.stream for argument in arguments):
+        if any(not argument.cpp_name or argument.captures_providers or argument.buffer or argument.stream or argument.cancellation for argument in arguments):
             raise _unsupported("Generic arguments with interface references, callbacks, buffers, streams, optionals or lists of records are not implemented", instance.span)
 
         stem, template = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)
@@ -586,6 +587,14 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         if target not in _REFERENCE_TARGETS and any(_reaches(item, "record_element") for item in (result, *(argument.type for argument in arguments))):
             raise _unsupported("Lists of records currently require the C or C++ target", method.metadata.span)
 
+        tokens = sum(1 for argument in arguments if argument.type.cancellation)
+
+        if tokens and target not in _REFERENCE_TARGETS:
+            raise _unsupported("CancellationToken parameters currently require the C or C++ target", method.metadata.span)
+
+        if tokens > 1:
+            raise _unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)
+
         if (method.asynchronous or target not in _REFERENCE_TARGETS) and any(item.buffer or item.captures_buffers for item in (result, *(argument.type for argument in arguments))):
             raise _unsupported("Buffers currently cross synchronous C and C++ operations", method.metadata.span)
 
@@ -660,6 +669,9 @@ def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope:
         if native_type.callback and not parameters:
             raise _unsupported("Callbacks are only implemented as operation parameters", node.span)
 
+        if native_type.cancellation and not parameters:
+            raise _unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)
+
         if native_type.callback:
             _check_metadata(metadata, naming.target, _NAMES | {("ownership",)})
             native_type = replace(native_type, lifetime=_callback_lifetime(metadata))
@@ -683,7 +695,7 @@ def _variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str,
         _reserve(cpp_name, cpp_names, case.metadata.span)
         payload = _VOID if case.payload is None else _lower_type(case.payload, scope, types, prefix)
 
-        if payload.captures_providers or payload.captures_buffers or payload.stream:
+        if payload.captures_providers or payload.captures_buffers or payload.stream or payload.cancellation:
             raise _unsupported("Variant payloads with interface references, callbacks or buffers are not implemented", case.metadata.span)
 
         cases.append(NativeField(case.name, c_name, cpp_name, payload))
@@ -710,6 +722,9 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
 
         if lowered.callback:
             raise _unsupported("Callbacks are only implemented as operation parameters", node.span)
+
+        if lowered.cancellation:
+            raise _unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)
 
         return lowered
 
@@ -749,6 +764,9 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
     if node.builtin:
         if node.name == ("optional",):
             payload = _lower_type(node.arguments[0], scope, types, prefix)
+
+            if payload.cancellation:
+                raise _unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)
 
             if payload.captures_providers:
                 raise _unsupported("Optional interface references are not implemented", node.span)
@@ -807,6 +825,9 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
 
         if node.name in _TEMPORAL_TYPES:
             return _TEMPORAL_TYPES[node.name]
+
+        if node.name == ("CancellationToken",):
+            return _CANCELLATION
 
         c_name = _INTEGER_TYPES.get(node.name)
 

@@ -56,6 +56,10 @@ class NativePlan:
         return any(native_type.buffer for native_type in types)
 
     @property
+    def uses_cancellation(self) -> bool:
+        return any(argument.type.cancellation for interface in self.interfaces for operation in interface.operations for argument in operation.arguments)
+
+    @property
     def has_owned_values(self) -> bool:
         return any(record.type.owned_name for record in self.records) or any(operation.result.owned_name or any(argument.type.owned_name for argument in operation.arguments) for interface in self.interfaces for operation in interface.operations)
 
