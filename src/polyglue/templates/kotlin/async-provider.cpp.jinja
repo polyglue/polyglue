@@ -11,7 +11,7 @@ pg_status PG_CALL provide_{{ operation.function }}(void* cookie, pg_token comple
 
 void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, pg_token completion, pg_status status, jlongArray result, jobjectArray result_bytes) noexcept {
     if (status != PG_OK) {
-        const auto terminal = status <= PG_SCHEDULER_REJECTED && status != PG_DRAIN_PENDING && status != PG_NOT_READY ? status : PG_PROVIDER_FAILED;
+        const auto terminal = status <= PG_STATUS_LAST && status != PG_DRAIN_PENDING && status != PG_NOT_READY ? status : PG_PROVIDER_FAILED;
         (void){{ operation.async_prefix }}_fail(completion, terminal);
         return;
     }

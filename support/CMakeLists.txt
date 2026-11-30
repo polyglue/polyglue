@@ -7,9 +7,11 @@ add_library(polyglue-runtime STATIC
     core/src/async-runtime.cpp
     core/src/cancellation-abi.cpp
     core/src/cancellation-runtime.cpp
+    core/src/error-details.cpp
     core/src/list-abi.cpp
     core/src/provider.cpp
     core/src/runtime.cpp
+    core/src/status.cpp
     core/src/utf8.cpp
     core/src/value-abi.cpp
     core/src/value-buffer.cpp

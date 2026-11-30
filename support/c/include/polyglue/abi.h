@@ -32,6 +32,23 @@ extern "C" {
 #define PG_HOST_LOST 15u
 #define PG_NOT_READY 16u
 #define PG_SCHEDULER_REJECTED 17u
+#define PG_CLOSED_ATTACHMENT 18u
+#define PG_CLOSED_REGISTRY 19u
+#define PG_MISSING_DEFAULT_SELECTION 20u
+#define PG_DUPLICATE_DEFAULT_SELECTION 21u
+#define PG_MISSING_SERVICE 22u
+#define PG_DUPLICATE_REGISTRATION 23u
+#define PG_MISSING_STATIC_BINDING 24u
+#define PG_DUPLICATE_STATIC_BINDING 25u
+#define PG_UNSUPPORTED_CAPABILITY 26u
+#define PG_UNAVAILABLE_PLATFORM 27u
+#define PG_WRONG_EXECUTOR 28u
+#define PG_UNSUPPORTED_SYNC 29u
+#define PG_REENTRANT_WAIT 30u
+#define PG_CONVERSION_FAILED 31u
+#define PG_PRECISION_LOSS 32u
+#define PG_DEADLINE_EXCEEDED 33u
+#define PG_STATUS_LAST 33u
 
 typedef uint32_t pg_status;
 
@@ -65,6 +82,8 @@ typedef struct pg_provider_call {
     const pg_abi_header* table;
     void* cookie;
 } pg_provider_call;
+
+const char* PG_CALL pg_status_name(pg_status status);
 
 pg_status PG_CALL pg_context_open(pg_token* control);
 pg_status PG_CALL pg_context_close(pg_token control);

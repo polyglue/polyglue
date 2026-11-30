@@ -56,3 +56,8 @@ target_link_libraries(value-leases PRIVATE PolyGlue::runtime Threads::Threads)
 add_test(NAME value-leases COMMAND value-leases)
 
 set_tests_properties(provider-lifetime concurrent-close async-inline async-races async-allocations cancellation value-buffer array-buffer list-buffer value-leases PROPERTIES TIMEOUT 10)
+
+add_executable(error-details error-details.cpp)
+set_target_properties(error-details PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(error-details PRIVATE PolyGlue::runtime)
+add_test(NAME error-details COMMAND error-details)

@@ -11,7 +11,11 @@ class RuntimeError final : public std::exception {
    public:
     explicit RuntimeError(pg_status status) noexcept : status_(status) {}
     pg_status status() const noexcept { return status_; }
-    const char* what() const noexcept override { return "PolyGlue runtime operation failed"; }
+
+    const char* what() const noexcept override {
+        const char* name = pg_status_name(status_);
+        return name != nullptr ? name : "UNKNOWN_STATUS";
+    }
 
    private:
     pg_status status_;

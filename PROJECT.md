@@ -2396,14 +2396,17 @@ Concurrent close requests converge on one transition. Names and layouts are froz
 
 **Status.** Every fallible ABI operation returns its own uint32 status and optional owned error details, never a thread-local last error. 0 means only success or acceptance. Each call initializes its outputs, publishes only the valid outcome and keeps its status across nested calls. Required symbolic families:
 
-`INVALID_ARGUMENT`, `INVALID_DESCRIPTOR`, `INVALID_ORIGIN`, `STALE_HANDLE`, `WRONG_HANDLE_KIND`, `INCOMPATIBLE_CONTRACT`, `INCOMPATIBLE_ABI`, `CLOSED_CONTEXT`, `CLOSED_ATTACHMENT`, `CLOSED_REGISTRY`, `INVALID_STATE`, `MISSING_DEFAULT_SELECTION`, `DUPLICATE_DEFAULT_SELECTION`, `MISSING_SERVICE`, `DUPLICATE_REGISTRATION`, `MISSING_STATIC_BINDING`, `DUPLICATE_STATIC_BINDING`, `UNSUPPORTED_CAPABILITY`, `UNAVAILABLE_PLATFORM`, `WRONG_EXECUTOR`, `UNSUPPORTED_SYNC`, `REENTRANT_WAIT`, `CONVERSION_FAILED`, `PRECISION_LOSS`, `RESOURCE_EXHAUSTED`, `SCHEDULER_REJECTED`, `PROVIDER_FAILED`, `CANCELLED`, `DEADLINE_EXCEEDED`, `DRAIN_PENDING`, `HOST_LOST`, `INTERNAL_ERROR`.
+`INVALID_ARGUMENT`, `INVALID_DESCRIPTOR`, `INVALID_ORIGIN`, `STALE_HANDLE`, `WRONG_HANDLE_KIND`, `INCOMPATIBLE_CONTRACT`, `INCOMPATIBLE_ABI`, `CLOSED_CONTEXT`, `CLOSED_ATTACHMENT`, `CLOSED_REGISTRY`, `INVALID_STATE`, `MISSING_DEFAULT_SELECTION`, `DUPLICATE_DEFAULT_SELECTION`, `MISSING_SERVICE`, `DUPLICATE_REGISTRATION`, `MISSING_STATIC_BINDING`, `DUPLICATE_STATIC_BINDING`, `UNSUPPORTED_CAPABILITY`, `UNAVAILABLE_PLATFORM`, `WRONG_EXECUTOR`, `UNSUPPORTED_SYNC`, `REENTRANT_WAIT`, `CONVERSION_FAILED`, `PRECISION_LOSS`, `RESOURCE_EXHAUSTED`, `SCHEDULER_REJECTED`, `PROVIDER_FAILED`, `CANCELLED`, `DEADLINE_EXCEEDED`, `DRAIN_PENDING`, `HOST_LOST`, `NOT_READY`, `INTERNAL_ERROR`.
 
 - Status names the failing stage. Numeric values are frozen with the ABI header. A runtime status never becomes a business Result error.
 - A drain timeout is `DRAIN_PENDING`, not proof that execution ended. Deadline and explicit cancellation stay distinct.
+- `NOT_READY` reports that a polled operation has no outcome yet. It is never terminal, never a failure outcome of a provider and never a business error.
 - Status never needs allocation. On OOM no details are allocated. Completion and cleanup state is reserved before acceptance, so failing to build detail text never strands a caller.
 - Details carry a symbolic code, logical operation identity, phase and safe message, never foreign exception objects or sensitive arguments, and are destroyed once.
 - The primary error is preserved and cleanup failure recorded separately with bounded fallback diagnostics. No throwing destructor or swallowed release error.
 - Managed APIs map statuses to native exceptions or typed results matching their signatures.
+
+Status: the C ABI defines every family above with `pg_status_name`, and `polyglue/error-details.h` creates, reads and destroys owned details with a code, operation, phase and UTF-8 message of at most 4096 bytes each. The C++, Swift, Objective-C, Kotlin, Dart and JavaScript error types expose the symbolic name. Returning details from each fallible ABI operation is planned.
 
 ### 11.7 Handles and ownership tickets
 

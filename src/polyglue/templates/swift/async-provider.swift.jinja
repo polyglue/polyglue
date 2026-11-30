@@ -39,7 +39,7 @@ Swift.Task {
         _ = {{ op.async_prefix }}_complete(completion{% if op.result.c_name != "void" %}, {{ to_c(op.result, "value") }}{% endif %})
 {% endif %}
     } catch let error as PolyGlueRuntimeError {
-        let valid = error.status > PG_OK && error.status <= PG_SCHEDULER_REJECTED && error.status != PG_DRAIN_PENDING && error.status != PG_NOT_READY
+        let valid = error.status > PG_OK && error.status <= PG_STATUS_LAST && error.status != PG_DRAIN_PENDING && error.status != PG_NOT_READY
         _ = {{ op.async_prefix }}_fail(completion, valid ? error.status : PG_PROVIDER_FAILED)
     } catch is Swift.CancellationError {
         _ = {{ op.async_prefix }}_fail(completion, PG_CANCELLED)

@@ -6,7 +6,9 @@ NSErrorDomain const PGObjcErrorDomain = @"PolyGlue";
 
 BOOL PGObjcCheck(pg_status status, NSError **error) {
     if (error != nullptr) {
-        *error = status == PG_OK ? nil : [NSError errorWithDomain:PGObjcErrorDomain code:status userInfo:nil];
+        const char *name = pg_status_name(status);
+        NSString *description = [NSString stringWithFormat:@"PolyGlue status %s (%u)", name != nullptr ? name : "UNKNOWN_STATUS", status];
+        *error = status == PG_OK ? nil : [NSError errorWithDomain:PGObjcErrorDomain code:status userInfo:@{NSLocalizedDescriptionKey : description}];
     }
 
     return status == PG_OK ? YES : NO;

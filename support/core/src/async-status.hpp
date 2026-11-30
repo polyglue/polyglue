@@ -6,7 +6,7 @@
 namespace polyglue {
 
 inline bool valid_async_outcome(pg_status status) noexcept {
-    return status <= PG_SCHEDULER_REJECTED && status != PG_NOT_READY && status != PG_DRAIN_PENDING;
+    return status <= PG_STATUS_LAST && status != PG_NOT_READY && status != PG_DRAIN_PENDING;
 }
 
 }  // namespace polyglue
