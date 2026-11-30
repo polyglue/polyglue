@@ -31,6 +31,8 @@ class Stream {
     Stream(const Stream&) = delete;
     Stream& operator=(const Stream&) = delete;
 
+    const std::shared_ptr<Context>& context() const noexcept { return context_; }
+
     pg_status subscribe() {
         const std::lock_guard lock(mutex_);
 

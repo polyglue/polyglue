@@ -1,0 +1,3 @@
+module:
+  name: ticker
+sources: [ticker.idl]

@@ -73,6 +73,14 @@ jobs:
           cmake --build build/stream-consumer --parallel
           ctest --test-dir build/stream-consumer --output-on-failure
 
+      - name: Async streams
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-async-streams/module.yaml --target cpp --output build/generated-async-streams
+          cmake -S examples/native-async-streams -B build/async-stream-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async-streams" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/async-stream-consumer --parallel
+          ctest --test-dir build/async-stream-consumer --output-on-failure
+
       - name: Async references
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

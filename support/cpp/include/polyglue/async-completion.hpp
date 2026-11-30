@@ -13,7 +13,8 @@ namespace polyglue {
 template <typename T>
 class Completion {
    public:
-    using Submit = pg_status (*)(pg_token, const T*) noexcept;
+    // A submit function reads a copyable value and moves a move-only value, such as a stream source, out of it.
+    using Submit = pg_status (*)(pg_token, T*) noexcept;
     using Fail = pg_status (*)(pg_token, pg_status);
 
     Completion(pg_token completion, pg_token execution, Submit submit, Fail fail) noexcept : completion_(completion), execution_(execution), submit_(submit), fail_(fail) {}
@@ -25,8 +26,14 @@ class Completion {
     [[nodiscard]] bool valid() const noexcept { return execution_.ticket != 0; }
 
     template <typename Value = T>
-        requires std::same_as<Value, T> && (!std::is_void_v<T>)
+        requires std::same_as<Value, T> && (!std::is_void_v<T>) && std::copy_constructible<Value>
     pg_status complete(const Value& value) const noexcept {
+        return valid() ? submit_(completion_, const_cast<Value*>(&value)) : PG_INVALID_STATE;
+    }
+
+    template <typename Value = T>
+        requires std::same_as<Value, T> && (!std::is_void_v<T>)
+    pg_status complete(Value&& value) const noexcept {
         return valid() ? submit_(completion_, &value) : PG_INVALID_STATE;
     }
 

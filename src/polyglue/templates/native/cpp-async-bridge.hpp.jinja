@@ -1,6 +1,6 @@
 extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* cookie, pg_token completion, pg_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
     auto& provider = *static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie);
-    const auto submit = [](pg_token ticket, const {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
+    const auto submit = [](pg_token ticket, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
 {% if operation.result.captures_list or operation.result.captures_providers %}
         pg_status failure;
 

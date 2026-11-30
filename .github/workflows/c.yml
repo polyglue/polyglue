@@ -124,6 +124,13 @@ jobs:
           cmake --build build/async-reference-consumer --parallel
           ctest --test-dir build/async-reference-consumer --output-on-failure
 
+      - name: Async streams
+        run: |
+          uv run --locked polyglue generate --config examples/native-async-streams/module.yaml --target c --output build/generated-async-streams
+          cmake -S examples/native-async-streams -B build/async-stream-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async-streams" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/async-stream-consumer --parallel
+          ctest --test-dir build/async-stream-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async

@@ -1,5 +1,6 @@
 {% set element = stream.stream_element %}
 {% set owned = element.owned_name %}
+{% set holder = element.buffer == "reference" or element.interface %}
 typedef struct {{ stream.stream }}_event {
     uint32_t kind;
     pg_status status;
@@ -10,6 +11,9 @@ typedef struct {{ stream.stream }}_event {
 } {{ stream.stream }}_event;
 
 static inline void PG_CALL {{ stream.stream }}_destroy(void *data) {
+{% if holder %}
+    {{ release(element) }}((pg_token *)data);
+{% endif %}
     free(data);
 }
 
@@ -30,7 +34,25 @@ static inline void {{ stream.stream }}_event_clear({{ stream.stream }}_event *ev
 }
 
 static inline pg_status {{ stream.stream }}_offer(pg_token producer, {{ element.c_name }} value) {
-{% if owned %}
+{% if holder %}
+    if ({{ check(element, "value", "NULL") }} != PG_OK) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    pg_token *data = (pg_token *)calloc(1, sizeof(*data));
+
+    if (!data) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    /* Each item retains its own owner, which the stream releases when the item is dropped and the consumer when it clears the event. */
+    const pg_status retained = {{ copy(element, "producer", "value", "*data") }};
+
+    if (retained != PG_OK) {
+        free(data);
+        return retained;
+    }
+{% elif owned %}
     uint64_t size = 0;
     const pg_status checked = {{ check(element, "value", "&size") }};
 
@@ -69,7 +91,7 @@ static inline pg_status {{ stream.stream }}_offer(pg_token producer, {{ element.
     const pg_status status = pg_stream_offer(producer, &item);
 
     if (status != PG_OK) {
-        free(data);
+        {{ stream.stream }}_destroy(data);
     }
 
     return status;

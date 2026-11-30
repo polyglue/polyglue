@@ -4,7 +4,7 @@
 {% set token.index = operation.arguments.index(arg) + 1 %}
 {% endfor %}
 {% set retained = operation.arguments | selectattr("type.cancellation") | list + operation.arguments | selectattr("type.buffer", "eq", "reference") | list + operation.arguments | selectattr("type.interface") | list %}
-{% set owner_result = operation.result.buffer == "reference" or operation.result.interface %}
+{% set owner_result = operation.result.buffer == "reference" or operation.result.interface or operation.result.stream %}
 {% if operation.arguments %}
 typedef struct {{ operation.async_prefix }}_arguments {
 {% for arg in operation.arguments %}

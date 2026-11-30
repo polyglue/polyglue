@@ -112,6 +112,11 @@ pg_status Runtime::reference_context(pg_token ticket, pg_token& reference) {
         }
 
         context = status == PG_OK ? attachment->context : nullptr;
+    } else if (status == PG_WRONG_HANDLE_KIND && check(ticket, TicketKind::stream_producer) == PG_OK) {
+        // A producer offering references exports them in the stream's context.
+        std::shared_ptr<Stream> stream;
+        status = find_stream_locked(ticket, TicketKind::stream_producer, stream);
+        context = status == PG_OK ? stream->context() : nullptr;
     } else if (status == PG_WRONG_HANDLE_KIND && check(ticket, TicketKind::completion) == PG_OK) {
         // A provider completing an async operation can export references for its result in the operation's context.
         std::shared_ptr<AsyncOperation> operation;

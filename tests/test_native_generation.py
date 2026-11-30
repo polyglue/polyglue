@@ -1170,10 +1170,9 @@ def test_streams_lower_to_typed_helpers_for_supported_elements(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("interface Sensor { readings(): Stream<DataRef>; }", "cpp", "Stream elements with interface references, callbacks, buffers or streams are not implemented"),
-        ("interface Peer { id(): int32; } interface Sensor { readings(): Stream<Peer>; }", "cpp", "Stream elements with interface references, callbacks, buffers or streams are not implemented"),
-        ("interface Sensor { async readings(): Stream<int32>; }", "cpp", "Streams are currently returned by synchronous C and C\\+\\+ operations"),
-        ("interface Sensor { readings(): Stream<int32>; }", "swift", "Streams are currently returned by synchronous C and C\\+\\+ operations"),
+        ("interface Sensor { readings(): Stream<optional<DataRef>>; }", "cpp", "Stream elements with nested references, callbacks, views or streams are not implemented"),
+        ("interface Peer { id(): int32; } record Holder { peer: Peer; } interface Sensor { readings(): Stream<Holder>; }", "cpp", "Stream elements with nested references, callbacks, views or streams are not implemented"),
+        ("interface Sensor { readings(): Stream<int32>; }", "swift", "Streams currently require the C or C\\+\\+ target"),
     ],
 )
 def test_streams_reject_unsupported_elements_positions_and_targets(tmp_path, source, target, message):
@@ -1604,3 +1603,17 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
     for source in ("interface Agent { name(): int32; } interface Broker { async hire(): optional<Agent>; }", "callback Done(): void; interface Broker { async run(done: Done): void; }"):
         with pytest.raises(SemanticError, match="Async operations pass interface references only as a direct parameter or result, without callbacks"):
             Compiler.from_file(project(tmp_path / f"rejected-{len(source)}", source)).validate("cpp")
+
+
+def test_async_streams_move_sources_and_retain_reference_items(tmp_path):
+    source = "interface Broker { name(): int32; } interface Ticker { async quotes(): Stream<int32>; snapshots(): Stream<DataRef>; brokers(): Stream<Broker>; }"
+    output = tmp_path / "out"
+    compiler = Compiler.from_file(project(tmp_path / "input", source))
+    plan = compiler.validate("cpp")
+    compiler.generate("cpp", output)
+    header = (output / "polyglue-native.h").read_text(encoding="utf-8")
+    cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
+
+    assert plan.uses_buffers and "pg_demo_async_ticker_quotes_result_destroy" in header and "*(pg_token *)(uintptr_t)delivery.data = moved;" in header
+    assert "pg_data_retain(value, &*data)" in header and "pg_provider_retain(value, &*data)" in header
+    assert "const ::polyglue::ContextReference scope(producer);" in cpp

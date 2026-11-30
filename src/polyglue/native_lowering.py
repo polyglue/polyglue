@@ -602,8 +602,8 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         if target not in _REFERENCE_TARGETS and any(item.captures_providers for item in (result, *(argument.type for argument in arguments))):
             raise _unsupported("Interface references currently require the C or C++ target", method.metadata.span)
 
-        if result.stream and (method.asynchronous or target not in _REFERENCE_TARGETS):
-            raise _unsupported("Streams are currently returned by synchronous C and C++ operations", method.metadata.span)
+        if result.stream and target not in _REFERENCE_TARGETS:
+            raise _unsupported("Streams currently require the C or C++ target", method.metadata.span)
 
         if target not in _REFERENCE_TARGETS and any(_reaches(item, "temporal") for item in (result, *(argument.type for argument in arguments))):
             raise _unsupported("Dates, timestamps and durations currently require the C or C++ target", method.metadata.span)
@@ -799,8 +799,11 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
 def _lower_stream(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType:
     element = _lower_type(node.arguments[0], scope, types, prefix)
 
-    if element.captures_providers or element.captures_buffers or element.buffer or element.stream or element.cancellation:
-        raise _unsupported("Stream elements with interface references, callbacks, buffers or streams are not implemented", node.arguments[0].span)
+    owner = element.buffer == "reference" or (element.interface and not element.callback)
+
+    # A direct DataRef or interface reference is retained per item, while references nested in an element are not.
+    if not owner and (element.captures_providers or element.captures_buffers or element.buffer or element.stream or element.cancellation):
+        raise _unsupported("Stream elements with nested references, callbacks, views or streams are not implemented", node.arguments[0].span)
 
     stream = f"{prefix}_stream_{_payload_name(element, prefix)}"
     return NativeType(("Stream", *element.identity), "pg_token", "", owned_name="pg_token", stream=stream, stream_element=element)

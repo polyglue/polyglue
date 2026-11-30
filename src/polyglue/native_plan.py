@@ -57,6 +57,7 @@ class NativePlan:
         types = [field.type for record in self.records for field in record.fields]
         types.extend(item.type for interface in self.interfaces for operation in interface.operations for item in operation.arguments)
         types.extend(operation.result for interface in self.interfaces for operation in interface.operations)
+        types.extend(stream.stream_element for stream in self.streams if stream.stream_element is not None)
         return any(native_type.buffer or native_type.captures_buffers for native_type in types)
 
     @property
