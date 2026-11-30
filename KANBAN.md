@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (118 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (1 task) | DONE (68 tasks, 30 days) |
+| TODO (119 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (1 task) | DONE (68 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-458 · Generate registry adapters for Swift and Kotlin](#kb-458)**<br>🟠 high · `feature` · 7/10 | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
@@ -122,6 +122,7 @@
 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | — |
 | **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 | — | — | — | — | — |
 | **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 | — | — | — | — | — |
+| **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | — |
 
 <!-- KANBAN:BOARD:END -->
 
@@ -3251,7 +3252,7 @@ Factories construct providers through typed static bindings (sections 4 and 14).
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** Swift and Kotlin are done. `examples/registry` registers a C++ `Translator` used from Swift and Kotlin and a platform `MediaPlayer` used from C++ and from the same platform language. It passed locally on macOS and on an Android API 36 arm64 emulator with CheckJNI, with every earlier Android check. Dart and JS/TS remain, and the iOS simulator run waits for CI.
+- **Progress:** Swift and Kotlin are done. Hosted CI on `b0bd4fa` passed the Swift "Service registry" step on macOS and the Kotlin workflow on the Android emulator, which includes the registry check. Its iOS step hit the 15-minute job limit, so the limit is now 25 minutes and the iOS step also runs the registry example, which passed locally on the iOS simulator. Waiting for that CI run.
 
 #### Description
 
@@ -4543,6 +4544,26 @@ Expose the section 14 registry in Objective-C with typed descriptor accessors, i
 
 - None
 
+### KB-517
+
+- **Title:** Remove repeated `@class` and `#import` lines from generated Objective-C headers
+- **Status:** todo
+- **Type:** bug
+- **Priority:** low
+- **Complexity:** 2
+
+#### Description
+
+A generated interface header such as `polyglue-demo-interface-store.h` repeats the same `@class` and `#import` lines. It compiles, but generated headers must be clean and deterministic without duplicates (section 7).
+
+#### Acceptance criteria
+
+- [ ] Each generated Objective-C header declares every `@class` and `#import` once.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -4565,7 +4586,7 @@ Expose the section 14 registry in Objective-C with typed descriptor accessors, i
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-517. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-518. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

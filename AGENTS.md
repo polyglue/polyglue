@@ -92,8 +92,8 @@ Fix formatter configuration rather than accepting wrapped calls. No blanket lint
 ### Language conventions
 
 - Python: src layout, pyproject.toml, uv.lock, typed interfaces, focused classes, dataclasses where appropriate, pathlib, explicit encoding and narrow exceptions. All __init__.py files are empty. Import from defining modules. No TYPE_CHECKING branches, mutable global config, broad Any or shell-string subprocess commands.
-- C: C11 public headers that also compile as C++, explicit fixed-width ABI, checked size arithmetic and explicit init, destroy and ownership.
-- C++: C++20, named namespaces, self-contained includes, one class or enum per file, class-owned functions, no anonymous namespaces or using namespace in headers, RAII, rule of zero, unique ownership by default and no unclear raw owning pointers. Use narrow clang-format off/on regions around lambdas.
+- C: C11 public headers that also compile as C++, explicit fixed-width ABI, checked size arithmetic and explicit init, destroy and ownership. C ABI functions are grouped by component in files named after the component.
+- C++: C++20, named namespaces, self-contained includes, one class or enum per file, no anonymous namespaces or using namespace in headers, RAII, rule of zero, unique ownership by default and no unclear raw owning pointers. Every function belongs to a class inside a named namespace, in support code, generated code, examples and tests alike. The only free functions are `main` and the `extern "C"` functions of a C ABI. Use narrow clang-format off/on regions around lambdas.
 - Java/JNI: explicit checked mappings, bounded local references, correct thread-specific JNIEnv and exception translation.
 - Kotlin/Android: structured coroutines, explicit scopes and dispatchers, no GlobalScope or unsafe non-null assertions. New sample UI uses MVVM.
 - Objective-C: ARC, prefixes, nullability, explicit bridge ownership, module maps and Swift import metadata.
@@ -102,7 +102,7 @@ Fix formatter configuration rather than accepting wrapped calls. No blanket lint
 - C#: SafeHandle/IDisposable, rooted callbacks, cancellation-aware Task. Append Async only to genuinely async IDL operations.
 - JavaScript/TypeScript: ESM, strict TypeScript, runtime input validation and exact BigInt mapping.
 - WASM: explicit linear-memory bounds, exact integer conversions and no stale views.
-- Markdown: portable CommonMark/GFM, correct relative links and anchors, labeled code fences and meaningful image alt text.
+- Markdown: portable CommonMark/GFM, correct relative links and anchors, labeled code fences and meaningful image alt text. User documentation uses simple English and short sentences, goes from setup to a working result, explains only what a user needs and shows code that compiles against the generated output.
 
 ## Generator and runtime rules
 

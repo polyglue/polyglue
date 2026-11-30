@@ -18,7 +18,7 @@ jobs:
   test:
     name: Swift
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,9 +98,15 @@ jobs:
           cmake --build "$work/ios-native" --parallel
           swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name PlaybackBindings -emit-module -emit-module-path "$work/ios-modules/PlaybackBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/ios-modules/libPlaybackBindings.a"
           swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$bundle/native-abi" -I "$work/ios-modules" -I examples/apple/audio -Xcc "-I$bundle/support/c/include" examples/apple/audio/*.swift "$work/ios-modules/libPlaybackBindings.a" "$work/ios-native/libapple-audio-fixture.a" "$work/ios-native/support/libpolyglue-runtime.a" -lc++ -o "$work/ios-audio"
+          registry="$work/registry-swift"
+          cmake -S examples/registry/native -B "$work/ios-registry-native" -DPOLYGLUE_CPP_BUNDLE="$work/registry-cpp" -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/ios-registry-native" --parallel
+          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$registry/native-abi" -Xcc "-I$registry/support/c/include" -parse-as-library -module-name ServicesBindings -emit-module -emit-module-path "$work/ios-modules/ServicesBindings.swiftmodule" -emit-library -static "$registry/polyglue-native.swift" "$registry/support/swift/"*.swift -o "$work/ios-modules/libServicesBindings.a"
+          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$registry/native-abi" -I "$work/ios-modules" -I examples/apple/registry -Xcc "-I$registry/support/c/include" examples/apple/registry/*.swift "$work/ios-modules/libServicesBindings.a" "$work/ios-registry-native/libservices-native.a" "$work/ios-registry-native/support/libpolyglue-runtime.a" -lc++ -o "$work/ios-registry"
           device=$(xcrun simctl list devices available -j | jq -er 'first(.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.isAvailable and (.name | startswith("iPhone"))) | .udid)')
           xcrun simctl boot "$device"
           trap 'xcrun simctl shutdown "$device"' EXIT
           xcrun simctl bootstatus "$device" -b
           xcrun simctl spawn "$device" "$work/ios-audio"
+          xcrun simctl spawn "$device" "$work/ios-registry"
           sh examples/apple/async/check.sh "$PWD/build/swift-async-ios" "$device"
