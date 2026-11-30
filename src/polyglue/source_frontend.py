@@ -6,6 +6,7 @@ from polyglue.dependency_graph import dependency_closure
 from polyglue.inheritance_validation import validate_interface_inheritance
 from polyglue.literal_validation import validate_declaration_literals
 from polyglue.member_validation import validate_declaration_members
+from polyglue.operation_resolution import resolve_interface_operations
 from polyglue.overload_validation import validate_source_overloads
 from polyglue.reference_type_validation import validate_reference_types
 from polyglue.semantic_error import SemanticError
@@ -65,11 +66,12 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
         for declaration in unit.declarations:
             validate_source_overloads(declaration, scope, aliases)
 
+    operations = resolve_interface_operations(units, scopes, aliases)
     validate_value_layouts(units, scopes)
     references = bind_value_references(units, scopes)
     validate_reference_types(units, scopes, references, aliases)
     scalar_values, collection_values = evaluate_source_values(units, scopes, references, aliases)
-    return SourceAnalysis(units, symbols, scopes, references, scalar_values, collection_values)
+    return SourceAnalysis(units, symbols, scopes, references, scalar_values, collection_values, operations)
 
 
 # Limit diagnostics name the dependency path that brought a module into the invocation.

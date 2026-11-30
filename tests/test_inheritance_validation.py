@@ -79,3 +79,32 @@ def test_frontend_keeps_inherited_instance_capabilities_with_only_local_static_o
     modules = {("app",): SourceModule(manifest, sources=("app.idl",))}
 
     assert len(analyze_sources(modules, [("app",)]).symbols) == 4
+
+
+def analyze(tmp_path, source: str):
+    manifest = tmp_path / "module.yaml"
+    manifest.write_text("module: {name: app}", encoding="utf-8")
+    (tmp_path / "app.idl").write_text(source, encoding="utf-8")
+    module = SourceModule(manifest, sources=("app.idl",))
+    return analyze_sources({("app",): module}, [("app",)])
+
+
+@pytest.mark.parametrize("child", ["load(id: int32): string;", "async load(id: int32): int32;"])
+def test_redeclared_inherited_operation_with_a_different_contract_fails_with_both_spans(tmp_path, child):
+    source = f"interface Base {{ load(id: int32): int32; }}\ninterface Child : Base {{ {child} }}"
+
+    with pytest.raises(SemanticError, match="Redeclared inherited operation has a different contract: app.Child.load") as raised:
+        analyze(tmp_path, source)
+
+    assert raised.value.code == "INHERITED_OPERATION_CONFLICT"
+    assert (raised.value.span.line, raised.value.related[0].line) == (2, 1)
+
+
+def test_matching_redeclarations_keep_the_declaring_operation_and_overloads_stay_distinct(tmp_path):
+    source = "record Box<T> { item: T; } specialize Box<int32> as IntBox;\ninterface Base { load(id: int32): int32; wrap(value: Box<int32>): void; }\ninterface Child : Base { load(id: int32): int32; load(name: string): int32; wrap(value: IntBox): void; }\ninterface Leaf : Child { close(): void; }"
+    operations = analyze(tmp_path, source).operations
+    leaf = [(operation.declaring[-1], operation.name, len(operation.arguments)) for operation in operations[("app", "Leaf")]]
+
+    assert leaf == [("Base", "load", 1), ("Base", "wrap", 1), ("Child", "load", 1), ("Leaf", "close", 0)]
+    assert operations[("app", "Child")][0] is operations[("app", "Base")][0]
+    assert [operation.name for operation in operations[("app", "Base")]] == ["load", "wrap"]
