@@ -1,0 +1,13 @@
+record Frame {
+    width: int32;
+    pixels: DataRef;
+}
+
+interface Processor {
+    checksum(data: DataView): uint32;
+    invert(data: MutableDataView): void;
+    keep(data: DataRef): void;
+    kept(): DataRef;
+    frame(width: int32, pixels: DataRef): Frame;
+    area(frame: Frame): uint64;
+}

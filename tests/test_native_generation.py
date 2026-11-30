@@ -1180,3 +1180,28 @@ def test_streams_lower_to_typed_helpers_for_supported_elements(tmp_path):
 def test_streams_reject_unsupported_elements_positions_and_targets(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate(target)
+
+
+def test_buffers_lower_to_views_and_shared_references(tmp_path):
+    source = "record Frame { width: int32; pixels: DataRef; } interface Processor { checksum(data: DataView): uint32; invert(data: MutableDataView): void; frame(pixels: DataRef): Frame; }"
+    plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
+    checksum, invert, frame = plan.interfaces[0].operations
+
+    assert [checksum.arguments[0].type.c_name, invert.arguments[0].type.c_name, frame.arguments[0].type.c_name] == ["pg_bytes_view", "pg_mutable_bytes_view", "pg_token"]
+    assert plan.uses_buffers and plan.records[0].type.captures_buffers and "pg_demo_value_frame" in plan.checked_types()
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "message"),
+    [
+        ("interface Processor { keep(data: optional<DataRef>): void; }", "cpp", "Optional DataRef values are not implemented"),
+        ("record Frame { pixels: DataRef; } record Holder { frame: optional<Frame>; }", "cpp", "Optional DataRef values are not implemented"),
+        ("enum Failure { Missing = 1 } interface Processor { load(): Result<DataRef, Failure>; }", "cpp", "Result values with interface references or DataRef are not implemented"),
+        ("interface Processor { async keep(data: DataRef): void; }", "cpp", "Buffers currently cross synchronous C and C\\+\\+ operations"),
+        ("interface Processor { keep(data: DataRef): void; }", "kotlin", "Buffers currently cross synchronous C and C\\+\\+ operations"),
+        ("record Frame { pixels: DataRef; }", "swift", "Buffers currently cross synchronous C and C\\+\\+ operations"),
+    ],
+)
+def test_buffers_reject_unsupported_positions_and_targets(tmp_path, source, target, message):
+    with pytest.raises(SemanticError, match=message):
+        Compiler.from_file(project(tmp_path, source)).validate(target)

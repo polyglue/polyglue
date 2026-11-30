@@ -68,6 +68,12 @@ A synchronous `callback` declaration such as `callback Progress(done: int64, tot
 
 A callback runs inline in the calling context. A callback bound in an attachment checks that attachment's owner executor, so an invocation from another domain fails with `PG_WRONG_EXECUTOR` before entry and never queues or blocks, whatever the affinity of the provider that invokes it. See `examples/native-callbacks`. Async callbacks, callbacks in records, results, optionals and lists, callback signatures that carry interface references or callbacks, and callbacks on other targets are not generated yet.
 
+## Buffers
+
+`DataView` and `MutableDataView` are borrowed for one synchronous call. C passes them as `pg_bytes_view` and `pg_mutable_bytes_view`, and C++ as `std::span<const std::uint8_t>` and `std::span<std::uint8_t>`. Type validation rejects them anywhere else.
+
+`DataRef` is a shared owning buffer reference that can be a parameter, a result or a record field. C passes it as a `pg_token` owner: a parameter borrows it, and a result or returned field holds a retained owner that the caller clears with `pg_data_clear`. C++ uses `polyglue::DataRef`. Copying the handle retains the same storage, `read` and `write` run scoped access, and `bytes()` is the explicit copy. Passing a reference never copies bytes, which `pg_data_copy_count` proves in `examples/native-buffers`. DataRef in async operations, optionals, lists and `Result`, and buffers on the managed targets are not generated yet.
+
 ## Streams
 
 A synchronous operation can return `Stream<T>` when `T` is a fixed-width scalar or one of the module's enums, flags or records without owned fields. The C call returns an owned stream source ticket. `pg_<module>_stream_<element>_offer` copies a typed item into the stream, and `_take` returns a typed event that holds either an item or the end with its terminal status. Enum and flags items are checked on both sides. The [native support guide](native-support.md#streams) describes demand, capacity and termination.

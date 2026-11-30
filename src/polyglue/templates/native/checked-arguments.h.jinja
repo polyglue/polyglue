@@ -2,7 +2,7 @@
     uint64_t input_size = 0;
 {% endif %}
 {% for arg in operation.arguments %}
-{% if arg.type.interface %}
+{% if arg.type.interface or arg.type.buffer == "reference" %}
     if (pg_provider_check(arg{{ loop.index }}) != PG_OK) {
         return PG_INVALID_ARGUMENT;
     }

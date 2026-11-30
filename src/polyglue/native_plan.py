@@ -40,6 +40,13 @@ class NativePlan:
         return any(interface.has_async for interface in self.interfaces)
 
     @property
+    def uses_buffers(self) -> bool:
+        types = [field.type for record in self.records for field in record.fields]
+        types.extend(item.type for interface in self.interfaces for operation in interface.operations for item in operation.arguments)
+        types.extend(operation.result for interface in self.interfaces for operation in interface.operations)
+        return any(native_type.buffer for native_type in types)
+
+    @property
     def has_owned_values(self) -> bool:
         return any(record.type.owned_name for record in self.records) or any(operation.result.owned_name or any(argument.type.owned_name for argument in operation.arguments) for interface in self.interfaces for operation in interface.operations)
 
@@ -50,7 +57,7 @@ class NativePlan:
         checked.update(value.c_name for value in self.optionals)
 
         for record in self.records:
-            if any(field.type.value_kind or field.type.interface or field.type.boolean or field.type.c_name in checked for field in record.fields):
+            if any(field.type.value_kind or field.type.interface or field.type.buffer or field.type.boolean or field.type.c_name in checked for field in record.fields):
                 checked.add(record.type.c_name)
 
         return frozenset(checked)

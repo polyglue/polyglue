@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (121 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (48 tasks, 30 days) |
+| TODO (122 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (49 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-369 · Generate DataRef storage and C/C++ buffer views](#kb-369)**<br>🟠 high · `feature` · 7/10 | — | — | — | **[KB-471 · Check in the conformance case inventory and evidence harness](#kb-471)**<br>🔴 critical · `test` · 6/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | — | — | — | — | **[KB-471 · Check in the conformance case inventory and evidence harness](#kb-471)**<br>🔴 critical · `test` · 6/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-443 · Bind host executors and enforce thread affinity at admission](#kb-443)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-442 · Add attachments with their lifecycle, admission and awaitClosed](#kb-442)**<br>🔴 critical · `feature` · 9/10 |
 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-441 · Add export and calling-convention macros for Windows DLL builds](#kb-441)**<br>🟠 high · `feature` · 4/10 |
@@ -19,40 +19,40 @@
 | **[KB-383 · Generate cross-module imports for WASM and JS/TS](#kb-383)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-385 · Pass interface references as values in C and C++](#kb-385)**<br>🔴 critical · `feature` · 7/10 |
 | **[KB-384 · Generate public constants for every implemented target](#kb-384)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-379 · Generate cross-module imports for C and C++](#kb-379)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-386 · Pass interface references as values in Swift, Objective-C, Kotlin, Dart and WASM](#kb-386)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-375 · Run Linux sanitizers over the generated fixtures](#kb-375)**<br>🟠 high · `test` · 5/10 |
-| **[KB-388 · Generate interface inheritance](#kb-388)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-368 · Generate the C++20 awaitable and C typed completion callbacks](#kb-368)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-389 · Generate overloaded operations](#kb-389)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-365 · Generate the stream engine in the core and C/C++](#kb-365)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-391 · Generate generic records and specialization aliases](#kb-391)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-364 · Generate callback handles in the core and C/C++](#kb-364)**<br>🔴 critical · `feature` · 7/10 |
-| **[KB-394 · Generate Result for Objective-C and WASM/JS/TS](#kb-394)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-359 · Configure naming categories, cases and affixes](#kb-359)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-396 · Generate sets and maps](#kb-396)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-357 · Generate a module together with its source dependencies in one plan](#kb-357)**<br>🔴 critical · `feature` · 6/10 |
-| **[KB-397 · Generate enum and flags lists for managed targets](#kb-397)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-356 · Consolidate the Kanban board](#kb-356)**<br>🟡 medium · `chore` · 3/10 |
-| **[KB-398 · Generate nested collections and optional elements](#kb-398)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-355 · Focus the specification on source generation](#kb-355)**<br>🟠 high · `docs` · 6/10 |
-| **[KB-402 · Lower CancellationToken parameters and the cancellable-start companion](#kb-402)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-354 · Configure every implemented target in the module YAML](#kb-354)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-410 · Configure the Swift module name and emit its package manifest](#kb-410)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-353 · Take module identity from the YAML manifest](#kb-353)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-413 · Generate one Apple module when Swift and Objective-C are both declared](#kb-413)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 |
-| **[KB-422 · Remove raw ABI handles from the Swift and JS/TS public APIs](#kb-422)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-444 · Add typed context options and resource limit accounting](#kb-444)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-445 · Implement the core bootstrap and embedded, shared and borrowed core modes](#kb-445)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-446 · Generate the CMake integration file with support component selection](#kb-446)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
-| **[KB-450 · Generate Dart async providers](#kb-450)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-451 · Generate Objective-C completion-handler async](#kb-451)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-452 · Generate WASM Promise async in both directions](#kb-452)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-453 · Generate callback adapters for Swift, Objective-C, Kotlin, Dart and WASM](#kb-453)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-469 · Run the cross-language acceptance callers](#kb-469)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-479 · Complete the untrusted-input security review with negative tests](#kb-479)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-480 · Add the C and C++ compiler matrix on Linux, Windows and macOS](#kb-480)**<br>🟠 high · `ci` · 4/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-481 · Add the Kotlin desktop JVM job](#kb-481)**<br>🟠 high · `ci` · 4/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-482 · Add the remaining Apple platforms](#kb-482)**<br>🟠 high · `ci` · 6/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 | — | — | — | — | — |
+| **[KB-388 · Generate interface inheritance](#kb-388)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-369 · Generate DataRef storage and C/C++ buffer views](#kb-369)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-389 · Generate overloaded operations](#kb-389)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-368 · Generate the C++20 awaitable and C typed completion callbacks](#kb-368)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-391 · Generate generic records and specialization aliases](#kb-391)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-365 · Generate the stream engine in the core and C/C++](#kb-365)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-394 · Generate Result for Objective-C and WASM/JS/TS](#kb-394)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-364 · Generate callback handles in the core and C/C++](#kb-364)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-396 · Generate sets and maps](#kb-396)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-359 · Configure naming categories, cases and affixes](#kb-359)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-397 · Generate enum and flags lists for managed targets](#kb-397)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-357 · Generate a module together with its source dependencies in one plan](#kb-357)**<br>🔴 critical · `feature` · 6/10 |
+| **[KB-398 · Generate nested collections and optional elements](#kb-398)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-356 · Consolidate the Kanban board](#kb-356)**<br>🟡 medium · `chore` · 3/10 |
+| **[KB-402 · Lower CancellationToken parameters and the cancellable-start companion](#kb-402)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-355 · Focus the specification on source generation](#kb-355)**<br>🟠 high · `docs` · 6/10 |
+| **[KB-410 · Configure the Swift module name and emit its package manifest](#kb-410)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-354 · Configure every implemented target in the module YAML](#kb-354)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-413 · Generate one Apple module when Swift and Objective-C are both declared](#kb-413)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-353 · Take module identity from the YAML manifest](#kb-353)**<br>🟠 high · `feature` · 4/10 |
+| **[KB-422 · Remove raw ABI handles from the Swift and JS/TS public APIs](#kb-422)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 |
+| **[KB-444 · Add typed context options and resource limit accounting](#kb-444)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-445 · Implement the core bootstrap and embedded, shared and borrowed core modes](#kb-445)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-446 · Generate the CMake integration file with support component selection](#kb-446)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-450 · Generate Dart async providers](#kb-450)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
+| **[KB-451 · Generate Objective-C completion-handler async](#kb-451)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-452 · Generate WASM Promise async in both directions](#kb-452)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-453 · Generate callback adapters for Swift, Objective-C, Kotlin, Dart and WASM](#kb-453)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-469 · Run the cross-language acceptance callers](#kb-469)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-479 · Complete the untrusted-input security review with negative tests](#kb-479)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-480 · Add the C and C++ compiler matrix on Linux, Windows and macOS](#kb-480)**<br>🟠 high · `ci` · 4/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-481 · Add the Kotlin desktop JVM job](#kb-481)**<br>🟠 high · `ci` · 4/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-482 · Add the remaining Apple platforms](#kb-482)**<br>🟠 high · `ci` · 6/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 | — | — | — | — | — |
 | **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-493 · Pass optional, list, result and async interface references in C and C++](#kb-493)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
@@ -60,6 +60,7 @@
 | **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-496 · Apply naming at module level and on the managed targets](#kb-496)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-498 · Generate async stream acquisition and owned stream elements in C and C++](#kb-498)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-499 · Pass DataRef through async operations, optionals, lists and results in C and C++](#kb-499)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-366 · Generate static operations in C and C++](#kb-366)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-367 · Generate the service registry in the core and C/C++](#kb-367)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -1208,24 +1209,25 @@ Add coroutine integration for C++ and a typed completion function for C (section
 ### KB-369
 
 - **Title:** Generate DataRef storage and C/C++ buffer views
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Finished:** 2026-11-30
 
 #### Description
 
-Add DataRef storage, leases, slices and retirement to the core with C and C++ views (section 12).
+Add DataRef storage, leases, slices and retirement to the core with C and C++ views (section 12). DataRef in async operations, optionals, lists and `Result` belongs to [KB-499](#kb-499).
 
 #### Acceptance criteria
 
-- [ ] Borrowed views are synchronous parameter-only borrows, and stored, returned or async borrows fail at generation.
-- [ ] DataRef retires storage only after the last owner and access lease.
-- [ ] Zero-copy claims are backed by copy counters.
+- [x] Borrowed views are synchronous parameter-only borrows, and stored, returned or async borrows fail at generation.
+- [x] DataRef retires storage only after the last owner and access lease.
+- [x] Zero-copy claims are backed by copy counters.
 
-#### Progress
+#### Verification
 
-The core is done. `polyglue/data.h` allocates, copies and adopts storage, retains and slices without copying, grants leased reads and exclusive writes, runs the deleter once after the last owner and access, outside the runtime lock, and counts copies. The new `data-ref` native test passed under ASan and UBSan and under TSan. Generating `DataView`, `MutableDataView` and `DataRef` for C and C++ is next.
+The core allocates, copies and adopts storage, retains and slices without copying, grants leased reads and exclusive writes, runs the deleter once after the last owner and access, outside the runtime lock, and counts copies. C and C++ generate `DataView` and `MutableDataView` as synchronous parameter views, which type validation already confines, and `DataRef` as a borrowed parameter or a retained result and record field. C++ adds `polyglue::DataRef`. The `data-ref` native test passed under ASan and UBSan and under TSan. `examples/native-buffers` passed under ASan and UBSan with AppleClang 21. It covered a checksum over a view, an in-place inversion, a kept slice, a record field, exclusive writes, a rejected empty reference, and an unchanged copy count across every pass. The CXX workflow and the Linux sanitizer job run it. Ruff passed and Python passed 565 tests with exact 100% coverage of 4104 statements and 1628 branches.
 
 #### Attachments
 
@@ -4058,6 +4060,28 @@ C and C++ generate `Stream<T>` only for synchronous operations and for elements 
 
 - None
 
+### KB-499
+
+- **Title:** Pass DataRef through async operations, optionals, lists and results in C and C++
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+
+#### Description
+
+C and C++ pass `DataRef` through synchronous parameters, results and record fields. Async operations retain arguments and results, and optionals, lists and `Result` hold owners, which lowering still rejects (sections 12 and 13). Depends on [KB-369](#kb-369).
+
+#### Acceptance criteria
+
+- [ ] An async operation retains its DataRef arguments until execution ends and returns a retained result.
+- [ ] Optional, list and `Result` positions release every owner exactly once under ASan.
+- [ ] Copy counters stay unchanged across every position.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -4080,7 +4104,7 @@ C and C++ generate `Stream<T>` only for synchronous operations and for elements 
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-499. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-500. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

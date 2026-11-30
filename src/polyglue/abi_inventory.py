@@ -32,6 +32,7 @@ class AbiInventory:
             known["pg_abi_header"] = (8, 4)
             known["pg_token"] = (32, 8)
             known["pg_bytes_view"] = self._struct(profile.name, (("data", "const uint8_t *", _POINTER), ("size", "uint64_t", "uint64_t")))[:2]
+            known["pg_mutable_bytes_view"] = known["pg_bytes_view"]
 
         for definition in plan.enums:
             kind = "flags" if definition.flags else "enum"

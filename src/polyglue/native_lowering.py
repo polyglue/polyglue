@@ -41,6 +41,11 @@ _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
 _VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
 _SCALAR_SEQUENCES = {(kind,) for kind in _ARRAY_KINDS}
+_BUFFER_TYPES = {
+    ("DataView",): NativeType(("DataView",), "pg_bytes_view", "::std::span<const ::std::uint8_t>", buffer="view"),
+    ("MutableDataView",): NativeType(("MutableDataView",), "pg_mutable_bytes_view", "::std::span<::std::uint8_t>", buffer="mutable"),
+    ("DataRef",): NativeType(("DataRef",), "pg_token", "::polyglue::DataRef", owned_name="pg_token", buffer="reference", captures_buffers=True),
+}
 _NOMINAL_KINDS = {DeclarationKind.ENUM, DeclarationKind.FLAGS}
 
 
@@ -226,13 +231,20 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             if payload is not None and payload.captures_providers:
                 raise _unsupported("Optional interface references are not implemented", entries[identity][0].span)
 
+            if payload is not None and payload.captures_buffers:
+                raise _unsupported("Optional DataRef values are not implemented", entries[identity][0].span)
+
+            if field.type.captures_buffers and target not in _REFERENCE_TARGETS:
+                raise _unsupported("Buffers currently cross synchronous C and C++ operations", entries[identity][0].span)
+
             if field.type.captures_providers and target not in _REFERENCE_TARGETS:
                 raise _unsupported("Interface references currently require the C or C++ target", entries[identity][0].span)
 
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)
             captures_providers = any(field.type.captures_providers for field in fields)
-            types[identity] = replace(record.type, owned_name=f"polyglue_owned_{record.type.c_name}", captures_list=captures_list, captures_providers=captures_providers)
+            captures_buffers = any(field.type.captures_buffers for field in fields)
+            types[identity] = replace(record.type, owned_name=f"polyglue_owned_{record.type.c_name}", captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
 
         lowered = NativeRecord(types[identity], fields)
         layouts[record.type.c_name] = lowered
@@ -367,6 +379,9 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         if result.stream and (method.asynchronous or target not in _REFERENCE_TARGETS):
             raise _unsupported("Streams are currently returned by synchronous C and C++ operations", method.metadata.span)
 
+        if (method.asynchronous or target not in _REFERENCE_TARGETS) and any(item.buffer or item.captures_buffers for item in (result, *(argument.type for argument in arguments))):
+            raise _unsupported("Buffers currently cross synchronous C and C++ operations", method.metadata.span)
+
         operations.append(NativeOperation(method.name, c_method, cpp_method, function, arguments, result, async_prefix, None))
 
     asynchronous = any(operation.async_prefix for operation in operations)
@@ -443,8 +458,8 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
     success_type = _lower_type(success, scope, types, prefix, result=True)
     error_type = _lower_type(error, scope, types, prefix)
 
-    if success_type.captures_providers or error_type.captures_providers:
-        raise _unsupported("Result values with interface references are not implemented", node.span)
+    if success_type.captures_providers or error_type.captures_providers or success_type.captures_buffers or error_type.captures_buffers:
+        raise _unsupported("Result values with interface references or DataRef are not implemented", node.span)
     arguments = (success_type, error_type)
     success_name = success_type.identity[0] if len(success_type.identity) == 1 else success_type.c_name.removeprefix(f"{prefix}_")
     error_name = error_type.identity[0] if len(error_type.identity) == 1 else error_type.c_name.removeprefix(f"{prefix}_")
@@ -475,6 +490,9 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
 
             if payload.captures_providers:
                 raise _unsupported("Optional interface references are not implemented", node.span)
+
+            if payload.captures_buffers:
+                raise _unsupported("Optional DataRef values are not implemented", node.span)
             payload_name = payload.identity[0] if len(payload.identity) == 1 else payload.c_name.removeprefix(f"{prefix}_")
             c_name = f"{prefix}_optional_{payload_name}"
             return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload, captures_list=payload.captures_list)
@@ -515,6 +533,9 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
 
         if node.name in _VALUE_TYPES:
             return _VALUE_TYPES[node.name]
+
+        if node.name in _BUFFER_TYPES:
+            return _BUFFER_TYPES[node.name]
 
         c_name = _INTEGER_TYPES.get(node.name)
 

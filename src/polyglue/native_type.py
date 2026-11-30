@@ -22,6 +22,8 @@ class NativeType:
     lifetime: str = ""
     stream: str = ""
     stream_element: NativeType | None = None
+    buffer: str = ""
+    captures_buffers: bool = False
 
     @property
     def record(self) -> bool:

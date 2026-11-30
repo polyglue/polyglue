@@ -17,10 +17,10 @@ static inline int polyglue_private_empty_{{ record.type.owned_name }}(const {{ r
 }
 
 static inline pg_status polyglue_private_check_{{ record.type.c_name }}({{ record.type.c_name }} value, uint64_t *total) {
-{% if not record.fields | selectattr("type.value_kind") | list and not record.fields | selectattr("type.owned_name") | rejectattr("type.interface") | list %}
+{% if not record.fields | selectattr("type.value_kind") | list and not record.fields | selectattr("type.owned_name") | rejectattr("type.interface") | rejectattr("type.buffer") | list %}
     (void)total;
 {% endif %}
-{% for field in record.fields if field.type.interface or field.type.value_kind or field.type.boolean or field.type.c_name in checked_types %}
+{% for field in record.fields if field.type.interface or field.type.buffer or field.type.value_kind or field.type.boolean or field.type.c_name in checked_types %}
     const pg_status status_{{ loop.index }} = {{ check(field.type, "value." ~ field.c_name, "total") }};
 
     if (status_{{ loop.index }} != PG_OK) {
@@ -32,16 +32,19 @@ static inline pg_status polyglue_private_check_{{ record.type.c_name }}({{ recor
 }
 
 static inline {{ record.type.c_name }} polyglue_private_capture_{{ record.type.c_name }}({{ record.type.c_name }} value, uint8_t **cursor) {
-{% if not record.fields | selectattr("type.owned_name") | rejectattr("type.interface") | list %}
+{% if not record.fields | selectattr("type.owned_name") | rejectattr("type.interface") | rejectattr("type.buffer") | list %}
     (void)cursor;
 {% endif %}
-{% for field in record.fields if field.type.owned_name and not field.type.interface %}
+{% for field in record.fields if field.type.owned_name and not field.type.interface and not field.type.buffer %}
     value.{{ field.c_name }} = {{ capture(field.type, "value." ~ field.c_name, "cursor") }};
 {% endfor %}
     return value;
 }
 
 static inline pg_status polyglue_private_copy_{{ record.type.owned_name }}(pg_token scope, {{ record.type.c_name }} value, {{ record.type.owned_name }} *result) {
+{% if not record.fields | selectattr("type.owned_name") | rejectattr("type.interface") | rejectattr("type.buffer") | rejectattr("type.stream") | list %}
+    (void)scope;
+{% endif %}
 {% for field in record.fields %}
 {% if field.type.owned_name %}
     const pg_status status_{{ loop.index }} = {{ copy(field.type, "scope", "value." ~ field.c_name, "result->" ~ field.c_name) }};

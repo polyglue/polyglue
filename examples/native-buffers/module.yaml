@@ -1,0 +1,3 @@
+module:
+  name: imaging
+sources: [frames.idl]
