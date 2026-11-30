@@ -82,7 +82,8 @@ class Compiler:
         analysis, manifests, selected = load_source_config(self.config)
         manifest = manifests[self._select(selected, module)]
         c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
-        plan = lower_native(analysis, span, target, manifest.name, c_prefixes)
+        naming = {name: dependency.cpp_naming for name, dependency in manifests.items()} if target == "cpp" else None
+        plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming)
 
         if plan.imports:
             imported = ", ".join(".".join(item.module) for item in plan.imports)

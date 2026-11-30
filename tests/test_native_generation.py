@@ -1031,3 +1031,63 @@ def test_callbacks_lower_to_invoke_tables_with_parameter_lifetimes(tmp_path):
 
     with pytest.raises(SemanticError, match="Callbacks currently require the C or C\\+\\+ target"):
         Compiler.from_file(project(tmp_path / "declared", "callback Progress(done: int64): bool; record Item { id: int32; }")).validate("kotlin")
+
+
+_NAMING = "targets:\n  c: {}\n  cpp:\n    naming:\n      types: {suffix: Model}\n      interfaces: {prefix: I, suffix: ''}\n      methods: snake_case\n      async_methods: {case: PascalCase, suffix: Async}\n      fields: snake_case\n      parameters: snake_case\n      enum_values: SCREAMING_SNAKE_CASE\n"
+
+
+def test_cpp_naming_changes_public_names_and_keeps_the_c_abi(tmp_path):
+    source = "record UserProfile { displayName: string; } enum State { NotReady = 0 } interface Store { findUser(userId: int32): UserProfile; async loadAll(): int32; }"
+    plain = Compiler.from_file(project(tmp_path / "plain", source))
+    named_config = project(tmp_path / "named", source)
+    named_config.write_text(named_config.read_text(encoding="utf-8") + _NAMING, encoding="utf-8")
+    named = Compiler.from_file(named_config)
+    plan = named.validate("cpp")
+    find, load = plan.interfaces[0].operations
+
+    assert (plan.records[0].type.cpp_name, plan.records[0].fields[0].cpp_name) == ("UserProfileModel", "display_name")
+    assert (plan.enums[0].type.cpp_name, plan.enums[0].members[0].cpp_name) == ("StateModel", "NOT_READY")
+    assert (plan.interfaces[0].cpp_name, find.cpp_name, find.arguments[0].cpp_name, load.cpp_name) == ("IStore", "find_user", "user_id", "LoadAllAsync")
+    assert named.validate("c").records[0].type.cpp_name == "UserProfile"
+    assert [item.abi for item in plan.fingerprints] == [item.abi for item in plain.validate("cpp").fingerprints]
+    assert all(left.public != right.public for left, right in zip(plan.fingerprints, plain.validate("cpp").fingerprints, strict=True))
+
+    plain.generate("cpp", tmp_path / "plain-cpp")
+    named.generate("cpp", tmp_path / "named-cpp")
+    assert (tmp_path / "plain-cpp/polyglue-native.h").read_bytes() == (tmp_path / "named-cpp/polyglue-native.h").read_bytes()
+    assert "virtual ::polyglue::Future<int32_t> LoadAllAsync()" in (tmp_path / "named-cpp/polyglue-native.hpp").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("naming", "message"),
+    [
+        ("{methods: kebab-case}", "targets.cpp.naming.methods.case must be one of"),
+        ("{types: {prefix: 'A-'}}", "targets.cpp.naming.types.prefix must contain only"),
+        ("{types: {suffix: 3}}", "targets.cpp.naming.types.suffix must contain only"),
+        ("{constants: snake_case}", "Unknown or unsupported targets.cpp.naming keys: constants"),
+        ("{types: {style: snake_case}}", "Unknown or unsupported targets.cpp.naming.types keys: style"),
+    ],
+)
+def test_cpp_naming_rejects_invalid_settings(tmp_path, naming, message):
+    config = project(tmp_path, "record Item { id: int32; }")
+    config.write_text(config.read_text(encoding="utf-8") + f"targets: {{cpp: {{naming: {naming}}}}}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match=message):
+        Compiler.from_file(config).validate("cpp")
+
+
+def test_cpp_naming_rejects_invalid_identifiers_and_other_scopes(tmp_path):
+    config = project(tmp_path, "interface Store { load(): int32; }")
+    original = config.read_text(encoding="utf-8")
+    config.write_text(original + "targets: {cpp: {naming: {methods: {prefix: '9'}}}}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="Name cannot be emitted as a public C\\+\\+ identifier: 9load") as raised:
+        Compiler.from_file(config).validate("cpp")
+
+    assert raised.value.code == "NATIVE_NAME"
+
+    for text in ("naming: {methods: snake_case}\n", "targets: {swift: {naming: {methods: snake_case}}}\n"):
+        config.write_text(original + text, encoding="utf-8")
+
+        with pytest.raises(SemanticError, match="Unknown or unsupported"):
+            Compiler.from_file(config).validate("cpp")

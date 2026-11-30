@@ -65,12 +65,39 @@ A block under `targets` declares that target and holds its settings. An empty bl
 | `targets.<target>.output` | `generated/<target>` | Output directory relative to the manifest. It must use plain directory names inside the module directory. The command line `--output` overrides it. |
 | `targets.c.prefix` | `pg_` followed by the module name in snake case | Prefix of every generated C ABI symbol. Every target uses the same C ABI, so this prefix applies to all targets of the module. It must be lowercase snake case and cannot be `pg` or `polyglue`. |
 | `targets.cpp.namespace` | The module name segments joined by `::` | Public C++ namespace. See [native generation](native-generation.md). |
+| `targets.cpp.naming.<category>` | See below | Case and affixes of public C++ names. |
 | `targets.objc.module` | The module name in PascalCase | Clang module name. See [Objective-C generation](objc-generation.md). |
 | `targets.objc.prefix` | `PG` followed by the module name in PascalCase | Objective-C class prefix. An empty string emits unprefixed names. |
 | `targets.kotlin.package` | `polyglue.generated.<module>` | Kotlin package. It cannot start with `java` or `kotlin`. See [Kotlin generation](kotlin-generation.md). |
 | `targets.dart.package` | `polyglue_generated_<module>` | Dart package name written to the generated `pubspec.yaml`. See [Dart generation](dart-generation.md). |
 
 The supported target names are `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart` and `wasm`. The `wasm` target also writes the JavaScript module and TypeScript declarations. Unknown keys and invalid values fail with the key path, and nothing is written.
+
+## C++ naming
+
+`targets.cpp.naming` changes the public C++ names without changing the logical IDL names, the C ABI or the ABI digests. Each category takes a case style, as a shorthand or as `case`, plus an optional `prefix` and `suffix`. An empty affix removes an inherited one.
+
+| Category | Default | Inherits from |
+| --- | --- | --- |
+| `types` | PascalCase | Built-in default |
+| `records`, `interfaces`, `enums`, `flags`, `callbacks` | PascalCase | `types` |
+| `methods` | camelCase | Built-in default |
+| `async_methods` | camelCase | `methods` |
+| `fields`, `parameters` | camelCase | Built-in default |
+| `enum_values` | PascalCase | Built-in default |
+
+The case styles are `PascalCase`, `camelCase`, `snake_case` and `SCREAMING_SNAKE_CASE`. Affixes use ASCII letters, digits and underscores, and a name that is not a valid C++ identifier fails with `NATIVE_NAME`.
+
+~~~yaml
+targets:
+  cpp:
+    naming:
+      types: {suffix: Model}
+      interfaces: {prefix: I, suffix: ""}
+      methods: snake_case
+~~~
+
+Here `record User` becomes `UserModel`, `interface Store` becomes `IStore` and `findUser` becomes `find_user`. Each module's own settings name its declarations. Module-level `naming` and the naming settings of the other targets are not implemented yet and fail as unknown keys.
 
 ## Compiler limits
 

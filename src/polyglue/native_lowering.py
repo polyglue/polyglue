@@ -11,13 +11,14 @@ from polyglue.enum_body import EnumBody
 from polyglue.integer_literal import parse_integer_token
 from polyglue.interface_body import InterfaceBody
 from polyglue.literal_kind import LiteralKind
+from polyglue.naming_policy import DEFAULT_NAMING, NamingPolicy
 from polyglue.native_contract import async_contract, enum_node, interface_node, record_node
 from polyglue.native_enum import NativeEnum
 from polyglue.native_enum_member import NativeEnumMember
 from polyglue.native_field import NativeField
 from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
-from polyglue.native_names import lower_names
+from polyglue.native_names import lower_names, valid_cpp_identifier
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -43,7 +44,7 @@ _SCALAR_SEQUENCES = {(kind,) for kind in _ARRAY_KINDS}
 _NOMINAL_KINDS = {DeclarationKind.ENUM, DeclarationKind.FLAGS}
 
 
-def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], c_prefixes: Mapping[tuple[str, ...], str | None]) -> NativePlan:
+def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], c_prefixes: Mapping[tuple[str, ...], str | None], naming: Mapping[tuple[str, ...], NamingPolicy] | None = None) -> NativePlan:
     graph = {scope.header.name: scope.reachable for scope in analysis.scopes}
 
     if module not in graph:
@@ -59,9 +60,9 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     prefixes = {name: _module_prefix(name, c_prefixes[name], source_span) for name in (*dependencies, module)}
 
     for name in dependencies:
-        _lower_module(analysis, source_span, target, name, prefixes[name], types, graph)
+        _lower_module(analysis, source_span, target, name, prefixes[name], types, graph, _policy(naming, name))
 
-    plan = _lower_module(analysis, source_span, target, module, prefixes[module], types, graph)
+    plan = _lower_module(analysis, source_span, target, module, prefixes[module], types, graph, _policy(naming, module))
     imported: dict[tuple[str, ...], dict[tuple[str, ...], NativeType]] = {}
 
     for native_type in _plan_types(plan):
@@ -104,7 +105,7 @@ def _plan_types(plan: NativePlan) -> Iterator[NativeType]:
         roots.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element) if item is not None)
 
 
-def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph) -> NativePlan:
+def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy) -> NativePlan:
     namespace = "::".join(_module_c_parts(module, source_span))
     entries = {}
 
@@ -137,7 +138,8 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
         if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody, EnumBody, CallableSignature)):
             raise _unsupported("Expected a public record, interface, callback, enum or flags declaration", declaration.span)
 
-        c_name, cpp_name = lower_names(declaration.name, declaration.span, type_name=True)
+        c_name, _ = lower_names(declaration.name, declaration.span, type_name=True)
+        cpp_name = _public_name(policy, _declaration_category(declaration), declaration.name, declaration.span)
         _reserve(c_name, c_names, declaration.span)
         _reserve(cpp_name, cpp_names, declaration.span)
 
@@ -159,7 +161,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             kind = "flags" if flags else "enum"
             native_type = NativeType(identity, f"{prefix}_{kind}_{c_name}", cpp_name, nominal=kind)
             types[identity] = native_type
-            enums.append(_lower_enum(declaration.body, native_type, flags, constants))
+            enums.append(_lower_enum(declaration.body, native_type, flags, constants, policy))
 
     records = {}
 
@@ -172,7 +174,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
         if body.parameters or not body.fields:
             raise _unsupported("Expected a nonempty record without generic parameters", declaration.span)
 
-        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix)
+        fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix, policy)
         fields_with_defaults = []
 
         for field, source_field in zip(fields, body.fields, strict=True):
@@ -242,7 +244,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
 
     for identity, (declaration, scope) in sorted(entries.items()):
         if isinstance(declaration.body, InterfaceBody):
-            lowered_interfaces.append((identity, declaration, _lower_interface(declaration, declaration.body, identity, scope, types, prefix, graph, results, target)))
+            lowered_interfaces.append((identity, declaration, _lower_interface(declaration, declaration.body, identity, scope, types, prefix, graph, results, target, policy)))
 
         # A callback lowers to a one-operation interface whose single operation is invoke.
         if isinstance(declaration.body, CallableSignature):
@@ -250,7 +252,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
                 raise _unsupported("Callbacks currently require the C or C++ target", declaration.span)
 
             body = InterfaceBody(None, (replace(declaration.body, name="invoke"),))
-            lowered = _lower_interface(declaration, body, identity, scope, types, prefix, graph, results, target, callback=True)
+            lowered = _lower_interface(declaration, body, identity, scope, types, prefix, graph, results, target, policy, callback=True)
             invoke = lowered.operations[0]
 
             if any(item.captures_providers for item in (invoke.result, *(argument.type for argument in invoke.arguments))):
@@ -303,7 +305,7 @@ def _collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict
             lists.setdefault(payload.c_name, payload)
 
 
-def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str]) -> NativeEnum:
+def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str], policy: NamingPolicy) -> NativeEnum:
     minimum, maximum = (0, (1 << 32) - 1) if flags else (-(1 << 31), (1 << 31) - 1)
     cpp_names = {native_type.cpp_name}
     members = []
@@ -311,7 +313,8 @@ def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants:
 
     for member in body.members:
         _check_metadata(member.metadata)
-        c_name, cpp_name = lower_names(member.name, member.metadata.span, type_name=True, c_prefixed=True)
+        c_name, _ = lower_names(member.name, member.metadata.span, type_name=True, c_prefixed=True)
+        cpp_name = _public_name(policy, "enum_values", member.name, member.metadata.span)
         constant = f"{native_type.c_name}_{c_name}".upper()
         _reserve(constant, constants, member.metadata.span)
         _reserve(cpp_name, cpp_names, member.metadata.span)
@@ -324,12 +327,13 @@ def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants:
     return NativeEnum(native_type, tuple(members), flags, known_mask)
 
 
-def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], target: str, *, callback: bool = False) -> NativeInterface:
+def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], target: str, policy: NamingPolicy, *, callback: bool = False) -> NativeInterface:
 
     if body.base is not None:
         raise _unsupported("Native interface inheritance is not implemented", declaration.span)
 
-    c_name, cpp_name = lower_names(declaration.name, declaration.span, type_name=True)
+    c_name, _ = lower_names(declaration.name, declaration.span, type_name=True)
+    cpp_name = _public_name(policy, "callbacks" if callback else "interfaces", declaration.name, declaration.span)
     c_interface = f"{prefix}_{'callback' if callback else 'interface'}_{c_name}"
     c_members = {"header"}
     cpp_members = {"bind", "connect", cpp_name}
@@ -344,10 +348,11 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         if method.asynchronous and target not in _ASYNC_TARGETS:
             raise _unsupported("Async operations currently require the C, C++, Dart, Kotlin or Swift target", method.metadata.span)
 
-        c_method, cpp_method = lower_names(method.name, method.metadata.span)
+        c_method, _ = lower_names(method.name, method.metadata.span)
+        cpp_method = _public_name(policy, "async_methods" if method.asynchronous else "methods", method.name, method.metadata.span)
         _reserve(c_method, c_members, method.metadata.span)
         _reserve(cpp_method, cpp_members, method.metadata.span)
-        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, parameters=True)
+        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, policy, parameters=True)
         result = _lower_return_type(method.return_type, scope, types, prefix, results, allow_result=target in _RESULT_TARGETS)
         function = f"{prefix}_call_{c_name}_{c_method}"
         async_prefix = f"{prefix}_async_{c_name}_{c_method}" if method.asynchronous else ""
@@ -372,13 +377,14 @@ def _seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph
     return replace(interface, operations=operations, contract=contract)
 
 
-def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, parameters: bool = False) -> tuple[NativeField, ...]:
+def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, policy: NamingPolicy, *, parameters: bool = False) -> tuple[NativeField, ...]:
     lowered = []
     c_names: set[str] = set()
     cpp_names: set[str] = set()
 
     for name, node, metadata in fields:
-        c_name, cpp_name = lower_names(name, node.span)
+        c_name, _ = lower_names(name, node.span)
+        cpp_name = _public_name(policy, "parameters" if parameters else "fields", name, node.span)
         _reserve(c_name, c_names, node.span)
         _reserve(cpp_name, cpp_names, node.span)
         native_type = _lower_type(node, scope, types, prefix)
@@ -500,6 +506,29 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
             return types[identity]
 
     raise _unsupported(f"Native type is not implemented: {'.'.join(node.name)}", node.span)
+
+
+def _policy(naming: Mapping[tuple[str, ...], NamingPolicy] | None, module: tuple[str, ...]) -> NamingPolicy:
+    return naming[module] if naming is not None and module in naming else DEFAULT_NAMING
+
+
+def _declaration_category(declaration: Declaration) -> str:
+    if isinstance(declaration.body, RecordBody):
+        return "records"
+
+    if isinstance(declaration.body, EnumBody):
+        return "flags" if declaration.kind == DeclarationKind.FLAGS else "enums"
+
+    return "callbacks" if isinstance(declaration.body, CallableSignature) else "interfaces"
+
+
+def _public_name(policy: NamingPolicy, category: str, name: str, span: SourceSpan) -> str:
+    public = policy.apply(category, name)
+
+    if not valid_cpp_identifier(public):
+        raise SemanticError("NATIVE_NAME", f"Name cannot be emitted as a public C++ identifier: {public}", span)
+
+    return public
 
 
 def _reserve(name: str, used: set[str], span: SourceSpan) -> None:

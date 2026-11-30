@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from polyglue.naming_policy import NamingPolicy
+
 
 @dataclass(frozen=True, slots=True)
 class SourceManifest:
@@ -19,6 +21,7 @@ class SourceManifest:
     kotlin_package: str | None
     dart_package: str | None
     limits: dict[str, int]
+    cpp_naming: NamingPolicy
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

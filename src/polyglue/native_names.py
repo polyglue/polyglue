@@ -103,12 +103,17 @@ _KEYWORDS = frozenset(
 )
 
 _NAMESPACE_SEGMENT = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+_CPP_IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 _CLANG_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 def valid_cpp_namespace(name: str) -> bool:
     parts = name.split("::")
     return parts[0] not in {"std", "polyglue"} and all(_NAMESPACE_SEGMENT.fullmatch(part) and "__" not in part and part not in _KEYWORDS for part in parts)
+
+
+def valid_cpp_identifier(name: str) -> bool:
+    return _CPP_IDENTIFIER.fullmatch(name) is not None and "__" not in name and name not in _KEYWORDS
 
 
 def valid_clang_module(name: str) -> bool:

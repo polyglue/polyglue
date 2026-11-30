@@ -1273,7 +1273,7 @@ targets:
 | `targets.csharp.namespace`, `targets.csharp.assembly` | Module name in PascalCase | Planned |
 | `targets.javascript.module`, `targets.typescript.module`, `targets.wasm.module` | Module name in kebab-case | Planned |
 | `targets.typescript.implementation_source` | `javascript` when `javascript` is also declared | Planned |
-| `naming.*`, `targets.<id>.naming.*` | Section 7.2 | Planned. Current profiles use the built-in defaults only |
+| `naming.*`, `targets.<id>.naming.*` | Section 7.2 | `targets.cpp.naming` categories, cases and affixes are accepted. Module-level naming, acronyms and the other targets are planned |
 | `formatting.*`, `targets.<id>.formatting.*` | Section 7.6 | Planned |
 | `file_header.*`, `targets.<id>.file_header.*` | Generated warning on, other header fields off | Planned |
 | `targets.<id>.templates.*` | Built-in templates, `inherit_builtin: true` | Planned |

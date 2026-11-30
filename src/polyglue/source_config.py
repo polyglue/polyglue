@@ -4,6 +4,8 @@ from pathlib import Path
 
 from polyglue.compiler_limits import LIMIT_KEYS, CompilerLimits
 from polyglue.config_yaml import ConfigValue, config_error, read_config_yaml
+from polyglue.naming_policy import CASES, CATEGORIES, NamingPolicy
+from polyglue.naming_rule import NamingRule
 from polyglue.native_names import valid_clang_module, valid_cpp_namespace
 from polyglue.parser import valid_identifier
 from polyglue.source_analysis import SourceAnalysis
@@ -16,9 +18,10 @@ _OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
 _C_PREFIX = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 _DART_PACKAGE = re.compile(r"[a-z][a-z0-9_]*")
 _OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
-_TARGET_KEYS = {"c": {"prefix"}, "cpp": {"namespace"}, "swift": set(), "objc": {"module", "prefix"}, "kotlin": {"package"}, "dart": {"package"}, "wasm": set()}
+_TARGET_KEYS = {"c": {"prefix"}, "cpp": {"namespace", "naming"}, "swift": set(), "objc": {"module", "prefix"}, "kotlin": {"package"}, "dart": {"package"}, "wasm": set()}
 _VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 _MAX_MANIFESTS = 256
+_AFFIX = re.compile(r"[A-Za-z0-9_]*")
 
 
 def analyze_source_config(config: Path) -> SourceAnalysis:
@@ -129,7 +132,27 @@ def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
     kotlin_package = _setting(path, blocks, "kotlin", "package", _valid_kotlin_package)
     dart_package = _setting(path, blocks, "dart", "package", _valid_dart_package)
 
-    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, _limits(path, config))
+    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, _limits(path, config), _naming(path, blocks.get("cpp", {}), "targets.cpp.naming"))
+
+
+def _naming(path: Path, block: dict[str, ConfigValue], label: str) -> NamingPolicy:
+    categories = _mapping(path, block.get("naming", {}), label, set(CATEGORIES))
+    rules = {}
+
+    for category, value in categories.items():
+        key = f"{label}.{category}"
+        settings = {"case": value} if isinstance(value, str) else _mapping(path, value, key, {"case", "prefix", "suffix"})
+
+        if "case" in settings and settings["case"] not in CASES:
+            raise config_error(path, f"{key}.case must be one of {', '.join(CASES)}")
+
+        for affix in ("prefix", "suffix"):
+            if affix in settings and (not isinstance(settings[affix], str) or not _AFFIX.fullmatch(settings[affix])):
+                raise config_error(path, f"{key}.{affix} must contain only ASCII letters, digits and underscores, or be empty")
+
+        rules[category] = NamingRule(settings.get("case"), settings.get("prefix"), settings.get("suffix"))
+
+    return NamingPolicy(rules)
 
 
 def _limits(path: Path, config: dict[str, ConfigValue]) -> dict[str, int]:
