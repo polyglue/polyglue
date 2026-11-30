@@ -1,7 +1,7 @@
 #ifndef POLYGLUE_SERVICE_KEY_READER_HPP
 #define POLYGLUE_SERVICE_KEY_READER_HPP
 
-#include <polyglue/registry.h>
+#include <polyglue/service.h>
 
 #include <cstddef>
 #include <new>

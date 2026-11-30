@@ -31,6 +31,9 @@
 {% if plan.uses_cancellation %}
 #include <polyglue/cancellation.h>
 {% endif %}
+{% if plan.interfaces | rejectattr("callback") | list %}
+#include <polyglue/service.h>
+{% endif %}
 {% if plan.has_async or plan.has_owned_values %}
 #include <stdlib.h>
 {% if plan.keyed %}
@@ -180,6 +183,15 @@ static inline polyglue_contract_id {{ interface.c_name }}_contract(void) {
     const polyglue_contract_id contract = {{'{{'}}{{ interface.contract | join(", ") }}{{'}}'}};
     return contract;
 }
+{% if not interface.callback %}
+
+/* The key of this interface's service slot, for polyglue_service_set, polyglue_service_get and the other service functions. */
+static inline polyglue_service_key {{ interface.c_name }}_service_key(void) {
+    static const uint8_t identity[] = "{{ interface.identity }}";
+    const polyglue_service_key key = { {identity, sizeof(identity) - 1}, {{ interface.c_name }}_contract(), (uint32_t)sizeof({{ interface.c_name }}_table)};
+    return key;
+}
+{% endif %}
 
 {% if interface.ancestors %}
 /* The provider advertises each inherited interface as a view over the base table embedded in its own table. */

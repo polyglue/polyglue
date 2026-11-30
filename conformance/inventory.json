@@ -424,36 +424,6 @@
       ]
     },
     {
-      "id": "registry.registry.context-close",
-      "usages": [
-        "input-output"
-      ]
-    },
-    {
-      "id": "registry.registry.missing-service",
-      "usages": [
-        "input-output"
-      ]
-    },
-    {
-      "id": "registry.registry.register",
-      "usages": [
-        "input-output"
-      ]
-    },
-    {
-      "id": "registry.registry.replace",
-      "usages": [
-        "input-output"
-      ]
-    },
-    {
-      "id": "registry.registry.unregister",
-      "usages": [
-        "input-output"
-      ]
-    },
-    {
       "id": "scalars.bool.false",
       "usages": [
         "input-output",
@@ -703,6 +673,42 @@
       "usages": [
         "input-output",
         "round-trip"
+      ]
+    },
+    {
+      "id": "services.slot.clear",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "services.slot.host-detach",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "services.slot.missing-service",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "services.slot.observe",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "services.slot.replace",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "services.slot.set",
+      "usages": [
+        "input-output"
       ]
     },
     {

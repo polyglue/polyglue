@@ -1,4 +1,4 @@
-module ServicesHost {
-    header "../../registry/native/services-host.h"
+module ServicesCore {
+    header "../../registry/native/services-core.h"
     export *
 }

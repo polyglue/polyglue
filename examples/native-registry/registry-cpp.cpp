@@ -1,7 +1,8 @@
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
-#include <polyglue/default-context.hpp>
+#include <mutex>
 #include <polyglue/service-registry.hpp>
 #include <source_location>
 #include <string>
@@ -11,22 +12,31 @@
 
 namespace devices::example {
 
-class BaseDevice final : public DeviceService {
+// The device keeps its data behind its own lock, because other languages call it from their threads.
+class BatteryDevice final : public DeviceService {
    public:
-    std::string deviceName() override { return "base"; }
-    std::int32_t batteryLevel() override { return 80; }
-};
+    explicit BatteryDevice(std::string name) : storedName(std::move(name)) {}
 
-// An override implements the whole interface and delegates to the provider it replaced through a fixed reference.
-class PlatformDevice final : public DeviceService {
-   public:
-    explicit PlatformDevice(std::shared_ptr<DeviceService> previous) : storedPrevious(std::move(previous)) {}
+    std::string deviceName() override { return storedName; }
 
-    std::string deviceName() override { return "platform: " + storedPrevious->deviceName(); }
-    std::int32_t batteryLevel() override { return storedPrevious->batteryLevel(); }
+    std::int32_t batteryLevel() override {
+        const std::lock_guard lock(mutex);
+        return level;
+    }
+
+    void drain(std::int32_t amount) {
+        {
+            const std::lock_guard lock(mutex);
+            level -= amount;
+        }
+
+        polyglue::ServiceRegistry::notify<DeviceService>();
+    }
 
    private:
-    std::shared_ptr<DeviceService> storedPrevious;
+    const std::string storedName;
+    std::mutex mutex;
+    std::int32_t level = 100;
 };
 
 class EchoDownloader final : public Downloader::Provider {
@@ -37,21 +47,10 @@ class EchoDownloader final : public Downloader::Provider {
 class RegistryExample {
    public:
     void run() {
-        polyglue_token context{};
-        check(polyglue_context_open(&context) == POLYGLUE_OK);
-
-        {
-            const auto selection = polyglue::DefaultContext::select(context);
-            auto registry = polyglue::ServiceRegistry::global();
-            registerAndLookUp(registry);
-            overrideAndRestore(registry);
-            callAsyncService(registry);
-            closeScopedRegistry(context);
-        }
-
-        check(polyglue_context_close(context) == POLYGLUE_OK);
-        check(polyglue_context_release(context) == POLYGLUE_OK);
-        std::puts("C++ service registry passed");
+        lastSetWins();
+        observeChanges();
+        callAsyncService();
+        std::puts("C++ service slots passed");
     }
 
    private:
@@ -72,66 +71,58 @@ class RegistryExample {
         return POLYGLUE_OK;
     }
 
-    // A fixed lookup of a C++ provider returns the registered object itself, never a proxy of it.
-    void registerAndLookUp(polyglue::ServiceRegistry& registry) {
-        check(!registry.contains<DeviceService>());
-        check(failure([&] { registry.get<DeviceService>(); }) == POLYGLUE_MISSING_SERVICE);
+    // A service obtained before any layer sets it reaches whichever implementation was set last, and clearing never restores an earlier one.
+    void lastSetWins() {
+        const auto device = polyglue::ServiceRegistry::get<DeviceService>();
+        check(!polyglue::ServiceRegistry::contains<DeviceService>());
+        check(failure([&] { device->deviceName(); }) == POLYGLUE_MISSING_SERVICE);
 
-        const auto base = std::make_shared<BaseDevice>();
-        auto registration = registry.registerService<DeviceService>(base);
-        check(registry.contains<DeviceService>());
-        check(registry.get<DeviceService>() == base);
-        check(failure([&] { (void)registry.registerService<DeviceService>(std::make_shared<BaseDevice>()); }) == POLYGLUE_DUPLICATE_REGISTRATION);
+        polyglue::ServiceRegistry::set<DeviceService>(std::make_shared<BatteryDevice>("core"));
+        check(polyglue::ServiceRegistry::contains<DeviceService>());
+        check(device->deviceName() == "core");
 
-        registration.unregister();
-        registration.unregister();
-        check(!registry.contains<DeviceService>());
+        polyglue::ServiceRegistry::set<DeviceService>(std::make_shared<BatteryDevice>("platform"));
+        check(device->deviceName() == "platform");
+
+        polyglue::ServiceRegistry::clear<DeviceService>();
+        check(failure([&] { device->deviceName(); }) == POLYGLUE_MISSING_SERVICE);
     }
 
-    // A dynamic reference follows the active registration on each call, while a fixed one keeps its provider.
-    void overrideAndRestore(polyglue::ServiceRegistry& registry) {
-        const auto dynamic = registry.get<DeviceService>(polyglue::LookupMode::Dynamic);
-        check(failure([&] { dynamic->deviceName(); }) == POLYGLUE_MISSING_SERVICE);
+    // Observers hear every set, clear and notify, and read the new data through the service's methods.
+    void observeChanges() {
+        const auto battery = std::make_shared<BatteryDevice>("sensor");
+        const auto device = polyglue::ServiceRegistry::get<DeviceService>();
+        std::atomic<std::int32_t> seen{-1};
+        std::atomic<int> signals{0};
 
-        const auto base = registry.registerService<DeviceService>(std::make_shared<BaseDevice>());
-        const auto previous = registry.get<DeviceService>();
-        check(dynamic->deviceName() == "base");
+        auto observation = polyglue::ServiceRegistry::observe<DeviceService>([&] {
+            signals.fetch_add(1);
 
-        {
-            const auto platform = registry.registerService<DeviceService>(std::make_shared<PlatformDevice>(previous), polyglue::RegistrationPolicy::ScopedOverride);
-            check(dynamic->deviceName() == "platform: base");
-            check(dynamic->batteryLevel() == 80);
-        }
+            if (polyglue::ServiceRegistry::contains<DeviceService>()) {
+                seen.store(device->batteryLevel());
+            }
+        });
 
-        check(dynamic->deviceName() == "base");
+        polyglue::ServiceRegistry::set<DeviceService>(battery);
+        check(signals.load() == 1 && seen.load() == 100);
 
-        {
-            const auto replacement = registry.registerService<DeviceService>(std::make_shared<PlatformDevice>(previous), polyglue::RegistrationPolicy::Replace);
-            check(dynamic->deviceName() == "platform: base");
-        }
+        battery->drain(25);
+        check(signals.load() == 2 && seen.load() == 75);
 
-        check(failure([&] { dynamic->deviceName(); }) == POLYGLUE_MISSING_SERVICE);
-        check(previous->deviceName() == "base");
+        polyglue::ServiceRegistry::clear<DeviceService>();
+        check(signals.load() == 3);
+
+        observation.close();
+        polyglue::ServiceRegistry::set<DeviceService>(battery);
+        check(signals.load() == 3);
+        polyglue::ServiceRegistry::clear<DeviceService>();
     }
 
-    void callAsyncService(polyglue::ServiceRegistry& registry) {
-        const auto registration = registry.registerService<Downloader>(std::make_shared<EchoDownloader>());
-        const auto fixed = registry.get<Downloader>();
-        const auto dynamic = registry.get<Downloader>(polyglue::LookupMode::Dynamic);
-        check(fixed->fetch("a.txt").get() == "downloaded a.txt");
-        check(dynamic->fetch("b.txt").get() == "downloaded b.txt");
-    }
-
-    // A scoped registry is independent of the default one, and closing it ends its lookups.
-    void closeScopedRegistry(polyglue_token context) {
-        auto scoped = polyglue::ServiceRegistry::create(context);
-        const auto registration = scoped.registerService<DeviceService>(std::make_shared<BaseDevice>());
-        const auto fixed = scoped.get<DeviceService>();
-        check(!polyglue::ServiceRegistry::of(context).contains<DeviceService>());
-
-        scoped.close();
-        check(failure([&] { scoped.get<DeviceService>(); }) == POLYGLUE_CLOSED_REGISTRY);
-        check(fixed->deviceName() == "base");
+    void callAsyncService() {
+        polyglue::ServiceRegistry::set<Downloader>(std::make_shared<EchoDownloader>());
+        const auto downloader = polyglue::ServiceRegistry::get<Downloader>();
+        check(downloader->fetch("a.txt").get() == "downloaded a.txt");
+        polyglue::ServiceRegistry::clear<Downloader>();
     }
 };
 

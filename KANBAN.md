@@ -4581,7 +4581,7 @@ A generated interface header such as `polyglue-demo-interface-store.h` repeats t
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** PROJECT.md section 14 describes the slots, the process runtime and observation. Next: the core and the C ABI.
+- **Progress:** The core and `polyglue/service.h` replace the registry, and the native slot and race tests pass locally under ASan, UBSan and TSan. Removing `registry.h` breaks every adapter, so the C and C++ ([KB-519](#kb-519)), Swift ([KB-520](#kb-520)) and Kotlin ([KB-521](#kb-521)) APIs moved in the same change. C, C++ and Swift run locally, the Android APKs build locally, and the hosted CI run is next.
 
 #### Description
 

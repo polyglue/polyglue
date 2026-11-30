@@ -2,16 +2,17 @@
 
 {% if interface.has_async %}
 import kotlinx.coroutines.CoroutineScope
+{% endif %}
+import kotlinx.coroutines.flow.Flow
+{% if interface.has_async %}
 import polyglue.support.AsyncConsumer
 import polyglue.support.AsyncProvider
 {% endif %}
-import polyglue.support.LookupMode
 import polyglue.support.PolyGlueCallback
 import polyglue.support.PolyGlueContext
 import polyglue.support.PolyGlueProvider
 import polyglue.support.PolyGlueRuntimeError
-import polyglue.support.RegistrationPolicy
-import polyglue.support.ServiceRegistration
+import polyglue.support.ServiceChanges
 import polyglue.support.ServiceRegistry
 
 public object {{ interface.cpp_name }}Binding {
@@ -71,33 +72,29 @@ public object {{ interface.cpp_name }}Binding {
 
     public {% if interface.has_async %}suspend {% endif %}fun <PolyGlueConnectResult> connect(owner: PolyGlueProvider, {% if interface.has_async %}context: PolyGlueContext, {% endif %}use: {% if interface.has_async %}suspend {% endif %}({{ interface.cpp_name }}) -> PolyGlueConnectResult): PolyGlueConnectResult {
         val retained = PolyGlueProvider.acquire { token -> nativeConnect(owner.borrow(), {% if interface.has_async %}context.token, {% endif %}token) }
-        return Proxy(retained{% if interface.has_async %}, context, null{% endif %}).use { proxy -> use(proxy) }
+        return Proxy(retained{% if interface.has_async %}, context{% endif %}).use { proxy -> use(proxy) }
     }
 
-    internal fun register(registry: ServiceRegistry, implementation: {{ interface.cpp_name }}, {% if interface.has_async %}scope: CoroutineScope, {% endif %}policy: RegistrationPolicy): ServiceRegistration {
-        return registry.registerProvider(policy, { context -> bind(implementation, context{% if interface.has_async %}, scope{% endif %}) }) { handle, owner, kind, registration -> nativeRegister(handle, owner, kind, registration) }
+    internal fun set(implementation: {{ interface.cpp_name }}{% if interface.has_async %}, scope: CoroutineScope{% endif %}) {
+        ServiceRegistry.setProvider({ context -> bind(implementation, context{% if interface.has_async %}, scope{% endif %}) }) { owner -> nativeSet(owner) }
     }
 
-    internal fun get(registry: ServiceRegistry, mode: LookupMode): {{ interface.cpp_name }} {
-{% if interface.has_async %}
-        val reference = registry.reference()
+    internal fun get(): {{ interface.cpp_name }} = Proxy(ServiceRegistry.lookUp { owner -> nativeGet(owner) }{% if interface.has_async %}, ServiceRegistry.context{% endif %})
 
-        try {
-            val owner = registry.lookUpProvider(mode) { handle, kind, output -> nativeGet(handle, kind, output) }
-            return Proxy(owner, reference.context, reference)
-        } catch (error: Throwable) {
-            reference.close()
-            throw error
-        }
-{% else %}
-        return Proxy(registry.lookUpProvider(mode) { handle, kind, output -> nativeGet(handle, kind, output) })
-{% endif %}
+    internal fun clear() {
+        PolyGlueRuntimeError.check(nativeClear())
     }
 
-    internal fun contains(registry: ServiceRegistry): Boolean = registry.containsProvider { handle, present -> nativeContains(handle, present) }
+    internal fun contains(): Boolean = ServiceRegistry.query { present -> nativeContains(present) }
+
+    internal fun notifyObservers() {
+        PolyGlueRuntimeError.check(nativeNotify())
+    }
+
+    internal fun observe(): Flow<Unit> = ServiceChanges.flow { observer, observation -> nativeObserve(observer, observation) }
 
     // A proxy forwards calls to a provider in another language and releases its reference when closed.
-    internal class Proxy(private val owner: PolyGlueProvider{% if interface.has_async %}, private val context: PolyGlueContext, private val reference: AutoCloseable?{% endif %}) : {{ interface.cpp_name }} {
+    internal class Proxy(private val owner: PolyGlueProvider{% if interface.has_async %}, private val context: PolyGlueContext{% endif %}) : {{ interface.cpp_name }} {
 {% for operation in interface.operations %}
         override {% if operation.async_contract %}suspend {% endif %}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
             val polyglueInput = kotlin.LongArray({{ profile.layout.field_width(operation.arguments) }})
@@ -126,16 +123,16 @@ public object {{ interface.cpp_name }}Binding {
 {% endfor %}
         override fun close() {
             owner.close()
-{% if interface.has_async %}
-            reference?.close()
-{% endif %}
         }
     }
 
     private external fun nativeBind(context: kotlin.LongArray, provider: PolyGlueCallback, owner: kotlin.LongArray): kotlin.Int
-    private external fun nativeRegister(registry: kotlin.LongArray?, owner: kotlin.LongArray, policy: kotlin.Int, registration: kotlin.LongArray): kotlin.Int
-    private external fun nativeGet(registry: kotlin.LongArray?, mode: kotlin.Int, owner: kotlin.LongArray): kotlin.Int
-    private external fun nativeContains(registry: kotlin.LongArray?, present: kotlin.IntArray): kotlin.Int
+    private external fun nativeSet(owner: kotlin.LongArray): kotlin.Int
+    private external fun nativeGet(owner: kotlin.LongArray): kotlin.Int
+    private external fun nativeClear(): kotlin.Int
+    private external fun nativeContains(present: kotlin.IntArray): kotlin.Int
+    private external fun nativeNotify(): kotlin.Int
+    private external fun nativeObserve(observer: polyglue.support.PolyGlueServiceObserver, observation: kotlin.LongArray): kotlin.Int
     private external fun nativeConnect(owner: kotlin.LongArray, {% if interface.has_async %}context: kotlin.LongArray, {% endif %}retained: kotlin.LongArray): kotlin.Int
 {% if interface.has_async %}
     private external fun nativeFinish(operation: kotlin.Int, completion: kotlin.LongArray, execution: kotlin.LongArray, status: kotlin.Int, output: kotlin.LongArray, outputBytes: kotlin.Array<kotlin.ByteArray?>?)

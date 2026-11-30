@@ -2,9 +2,9 @@ import Dispatch
 import Foundation
 import PolyGlueNativeABI
 import ServicesBindings
-import ServicesHost
+import ServicesCore
 
-/// C++ registers a translator that Swift uses, and Swift registers a media player that C++ and Swift use.
+/// C++ sets a translator that Swift uses, and Swift sets a media player that C++ and Swift use and observe.
 @main
 enum RegistryCheck {
     @MainActor
@@ -13,14 +13,11 @@ enum RegistryCheck {
 
         try useCppTranslator()
         try await shareSwiftPlayer()
-
-        try check(await onWorker { services_stop() })
-        print("Swift service registry passed")
+        print("Swift service slots passed")
     }
 
     private static func useCppTranslator() throws {
-        let registry = try ServiceRegistry.global
-        let translator = try registry.get(Translator.self)
+        let translator = try ServiceRegistry.get(Translator.self)
         let greeting = try translator.translate(text: "hello", language: "pt")
         precondition(greeting == "olá")
 
@@ -38,23 +35,27 @@ enum RegistryCheck {
         let player = try SwiftMediaPlayer(source: source, data: wave())
         defer { player.stop() }
 
-        let registry = try ServiceRegistry.global
-        let missing = try registry.contains(MediaPlayer.self)
-        let registration = try registry.register(MediaPlayer.self, player)
-        let present = try registry.contains(MediaPlayer.self)
-        precondition(!missing && present)
+        let missing = try !ServiceRegistry.contains(MediaPlayer.self)
+        let changes = try ServiceRegistry.observe(MediaPlayer.self)
+        var signals = changes.makeAsyncIterator()
+
+        try ServiceRegistry.set(MediaPlayer.self, player)
+        let present = try ServiceRegistry.contains(MediaPlayer.self)
+        let announced: Void? = await signals.next()
+        precondition(missing && present && announced != nil)
 
         let url = source.absoluteString
         try check(await onWorker { url.withCString { services_play_media($0) } })
 
-        let fromRegistry = try registry.get(MediaPlayer.self)
-        try await fromRegistry.play(url: url)
-        try await fromRegistry.pause()
+        let fromSlot = try ServiceRegistry.get(MediaPlayer.self)
+        try await fromSlot.play(url: url)
+        try await fromSlot.pause()
 
-        try registration.unregister()
-        let removed = try !registry.contains(MediaPlayer.self)
+        try ServiceRegistry.clear(MediaPlayer.self)
+        let cleared: Void? = await signals.next()
+        let removed = try !ServiceRegistry.contains(MediaPlayer.self)
         let unavailable = await onWorker { url.withCString { services_play_media($0) } }
-        precondition(removed && unavailable == POLYGLUE_MISSING_SERVICE)
+        precondition(cleared != nil && removed && unavailable == POLYGLUE_MISSING_SERVICE)
     }
 
     private static func check(_ status: polyglue_status) throws {

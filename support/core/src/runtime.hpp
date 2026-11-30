@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -17,11 +16,10 @@
 #include "cancellation-ticket.hpp"
 #include "context.hpp"
 #include "data-storage.hpp"
-#include "default-selection.hpp"
-#include "registration-ticket.hpp"
-#include "registry-ticket.hpp"
+#include "notification.hpp"
 #include "service-key.hpp"
-#include "service-table.hpp"
+#include "service-observer.hpp"
+#include "service-slots.hpp"
 #include "service-ticket.hpp"
 #include "stream.hpp"
 #include "ticket-kind.hpp"
@@ -88,18 +86,14 @@ class Runtime {
     polyglue_status read_value(polyglue_token owner, polyglue_value_kind kind, polyglue_value_reader reader, void* cookie);
     polyglue_status release_value(polyglue_token owner);
 
-    polyglue_status select_default(polyglue_token scope, polyglue_token& selection);
-    polyglue_status clear_default(polyglue_token selection);
-    polyglue_status global_registry(polyglue_token& registry);
-    polyglue_status default_registry(polyglue_token scope, polyglue_token& registry);
-    polyglue_status create_registry(polyglue_token scope, polyglue_token& registry);
-    polyglue_status close_registry(polyglue_token registry);
-    polyglue_status release_registry(polyglue_token registry);
-    polyglue_status register_service(polyglue_token registry, const ServiceKey& key, polyglue_token provider, std::uint32_t policy, polyglue_token& registration);
-    polyglue_status unregister_service(polyglue_token registration);
-    polyglue_status release_registration(polyglue_token registration);
-    polyglue_status get_service(polyglue_token registry, const ServiceKey& key, std::uint32_t mode, polyglue_token& owner);
-    polyglue_status contains_service(polyglue_token registry, const ServiceKey& key, std::uint8_t& present);
+    polyglue_status process_context(polyglue_token& context);
+    polyglue_status set_service(const ServiceKey& key, polyglue_token provider);
+    polyglue_status clear_service(const ServiceKey& key);
+    polyglue_status get_service(const ServiceKey& key, polyglue_token& owner);
+    polyglue_status contains_service(const ServiceKey& key, std::uint8_t& present);
+    polyglue_status notify_service(const ServiceKey& key);
+    polyglue_status observe_service(polyglue_token scope, const ServiceKey& key, polyglue_notification& notification, polyglue_token& observation);
+    polyglue_status close_observation(polyglue_token observation);
 
    private:
     Runtime();
@@ -113,14 +107,11 @@ class Runtime {
     polyglue_status find_provider(polyglue_token token, TicketKind kind, std::shared_ptr<Provider>& provider) const;
     polyglue_status find_callable(polyglue_token token, std::shared_ptr<Provider>& provider) const;
     polyglue_status find_scope(polyglue_token scope, std::shared_ptr<Context>& context, std::shared_ptr<Attachment>& attachment) const;
-    polyglue_status find_registry(polyglue_token token, RegistryTicket& ticket) const;
-    polyglue_status find_registration(polyglue_token token, RegistrationTicket& ticket) const;
     polyglue_status find_service(polyglue_token token, ServiceTicket& ticket) const;
+    polyglue_status open_process_context();
+    bool is_process_context(std::uint64_t context) const noexcept;
+    void signal(std::vector<std::shared_ptr<ServiceObserver>>& observers);
     polyglue_status admit(polyglue_token owner, const std::shared_ptr<Provider>& provider, polyglue_contract_id contract, std::uint32_t table_size, polyglue_provider_call& call);
-    polyglue_status issue_registry(std::uint64_t context, std::shared_ptr<ServiceTable> registry, std::shared_ptr<Attachment> owner, polyglue_token& handle);
-    std::shared_ptr<ServiceTable> primary_registry(std::uint64_t context);
-    void remove_registrations(std::uint64_t context, const Attachment& attachment, std::vector<std::shared_ptr<Provider>>& displaced);
-    void close_registries(std::uint64_t context, std::vector<std::shared_ptr<Provider>>& displaced);
     polyglue_status find_async(polyglue_token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const;
     polyglue_status find_cancellation(polyglue_token token, TicketKind kind, const CancellationTicket*& ticket) const;
     polyglue_status find_value(polyglue_token owner, std::shared_ptr<ValueBuffer>& value) const;
@@ -143,11 +134,10 @@ class Runtime {
     std::unordered_map<std::uint64_t, std::shared_ptr<Attachment>> attachments;
     std::unordered_map<std::uint64_t, std::pair<TicketKind, std::shared_ptr<Stream>>> streams;
     std::unordered_map<std::uint64_t, DataTicket> stored_data;
-    std::unordered_map<std::uint64_t, std::vector<std::shared_ptr<ServiceTable>>> registries;
-    std::unordered_map<std::uint64_t, RegistryTicket> registry_tickets;
-    std::unordered_map<std::uint64_t, RegistrationTicket> registration_tickets;
     std::unordered_map<std::uint64_t, ServiceTicket> service_tickets;
-    std::optional<DefaultSelection> selected;
+    std::unordered_map<std::uint64_t, std::shared_ptr<ServiceObserver>> observation_tickets;
+    ServiceSlots services;
+    polyglue_token process_control{};
 };
 
 }  // namespace polyglue

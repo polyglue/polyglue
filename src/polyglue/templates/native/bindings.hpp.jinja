@@ -114,7 +114,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for ar
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/time.hpp>
 {% if plan.interfaces | rejectattr("callback") | list %}
-#include <polyglue/registry.h>
+#include <polyglue/service.h>
 #include <polyglue/service-traits.hpp>
 #include <cstdint>
 {% endif %}
@@ -367,7 +367,7 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
    public:
     explicit {{ interface.cpp_name }}Proxy(polyglue_token owner) : storedReference(owner), storedContext(storedReference.token()) {}
 
-    // A dynamic registry reference may exist before its provider, so only a direct connection validates the provider up front.
+    // A service reference may exist before its implementation, so only a direct connection validates the provider up front.
     polyglue_status validate() const noexcept {
 {% if interface.has_async %}
         return polyglue_async_binding_validate(storedContext.token(), storedReference.token(), {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
@@ -572,10 +572,7 @@ template <>
 struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
     using Implementation = ::{{ plan.namespace }}::{{ implementation(interface) }};
 
-    static polyglue_service_key key() noexcept {
-        static const ::std::uint8_t identity[] = "{{ interface.identity }}";
-        return { {identity, sizeof(identity) - 1}, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table)};
-    }
+    static polyglue_service_key key() noexcept { return {{ interface.c_name }}_service_key(); }
 
     static polyglue_token bind(polyglue_token scope, const ::std::shared_ptr<Implementation>& implementation) {
         if (!implementation) {
@@ -585,7 +582,7 @@ struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
         polyglue_token owner{};
 {% if not interface.has_async %}
 
-        // A proxy already forwards to a registered provider, so the registry keeps that provider instead of a proxy of it.
+        // A proxy already forwards to a provider, so the slot keeps that provider instead of a proxy of it.
         if (const auto* proxy = dynamic_cast<const ProviderProxy*>(implementation.get())) {
             const auto retained = polyglue_provider_retain(proxy->token(), &owner);
 
@@ -608,22 +605,7 @@ struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
         return owner;
     }
 
-    static ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> fixed(polyglue_token owner) {
-{% if interface.has_async %}
-        auto proxy = ::std::make_shared<::{{ plan.namespace }}::detail::{{ interface.cpp_name }}Proxy>(owner);
-        const auto status = proxy->validate();
-
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
-        }
-
-        return proxy;
-{% else %}
-        return ::{{ plan.namespace }}::detail::import_{{ interface.c_name }}(owner);
-{% endif %}
-    }
-
-    static ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> dynamic(polyglue_token owner) { return ::std::make_shared<::{{ plan.namespace }}::detail::{{ interface.cpp_name }}Proxy>(owner); }
+    static ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> reference(polyglue_token owner) { return ::std::make_shared<::{{ plan.namespace }}::detail::{{ interface.cpp_name }}Proxy>(owner); }
 };
 
 {% endfor %}

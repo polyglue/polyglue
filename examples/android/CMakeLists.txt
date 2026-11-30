@@ -38,7 +38,7 @@ target_include_directories(array-fixture PRIVATE "${POLYGLUE_ARRAY_CPP_BUNDLE}")
 target_link_libraries(array-fixture PRIVATE PolyGlue::cpp PolyGlue::jni)
 target_compile_options(array-fixture PRIVATE -Wall -Wextra -Werror)
 
-add_library(registry-fixture OBJECT registry-fixture.cpp ../registry/native/services-host.cpp)
+add_library(registry-fixture OBJECT registry-fixture.cpp ../registry/native/services-core.cpp)
 target_include_directories(registry-fixture PRIVATE "${POLYGLUE_REGISTRY_CPP_BUNDLE}" ../registry/native)
 target_link_libraries(registry-fixture PRIVATE PolyGlue::cpp PolyGlue::jni)
 target_compile_options(registry-fixture PRIVATE -Wall -Wextra -Werror)

@@ -17,7 +17,7 @@ def test_every_target_names_the_complete_status_set_in_abi_order():
     expected = defined_statuses()
     tables = {"status.cpp": ("core/src/status.cpp", r"\{\n(.*?)\n\};"), "Kotlin": ("kotlin/PolyGlueRuntimeError.kt", r"listOf\((.*?)\)"), "Dart": ("dart/runtime/polyglue_error.dart", r"_names = \[(.*?)\];"), "JavaScript": ("wasm/polyglue-error.mjs", r"Object\.freeze\(\[(.*?)\]\)")}
 
-    assert len(expected) == 34
+    assert len(expected) == 30
     assert {"NOT_READY", "CLOSED_ATTACHMENT", "WRONG_EXECUTOR", "DEADLINE_EXCEEDED"} <= set(expected)
 
     for label, (path, pattern) in tables.items():

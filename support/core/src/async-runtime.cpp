@@ -180,7 +180,6 @@ polyglue_status Runtime::start(polyglue_token prepared, const polyglue_token* to
 
 polyglue_status Runtime::close(polyglue_token control) {
     std::shared_ptr<Context> context;
-    std::vector<std::shared_ptr<Provider>> displaced;
 
     {
         const std::lock_guard lock(stored_mutex);
@@ -190,6 +189,11 @@ polyglue_status Runtime::close(polyglue_token control) {
             return status;
         }
 
+        // The process runtime lives until the process ends.
+        if (is_process_context(control.context)) {
+            return POLYGLUE_INVALID_STATE;
+        }
+
         context->closing = true;
 
         for (auto& [ticket, attachment] : attachments) {
@@ -197,11 +201,7 @@ polyglue_status Runtime::close(polyglue_token control) {
                 attachment->closing = true;
             }
         }
-
-        close_registries(control.context, displaced);
     }
-
-    displaced.clear();
 
     for (;;) {
         std::shared_ptr<AsyncOperation> state;

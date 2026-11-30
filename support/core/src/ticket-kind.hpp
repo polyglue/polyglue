@@ -25,10 +25,8 @@ enum class TicketKind : std::uint64_t {
     stream_producer = 17,
     stream_subscription = 18,
     data = 19,
-    registry = 20,
-    registration = 21,
-    service = 22,
-    default_selection = 23,
+    service = 20,
+    service_observation = 21,
 };
 
 }  // namespace polyglue

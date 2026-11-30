@@ -3,7 +3,7 @@
 #include <polyglue/jni-values.hpp>
 #include <string>
 
-#include "services-host.h"
+#include "services-core.h"
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_RegistryChecks_nativeStart(JNIEnv*, jobject) {
     return polyglue::jni::status_word(services_start());
@@ -22,8 +22,4 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_RegistryChecks_nativePla
     }
 
     return polyglue::jni::status_word(services_play_media(url.c_str()));
-}
-
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_RegistryChecks_nativeStop(JNIEnv*, jobject) {
-    return polyglue::jni::status_word(services_stop());
 }

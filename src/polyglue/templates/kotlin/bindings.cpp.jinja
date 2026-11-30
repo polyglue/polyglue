@@ -7,7 +7,7 @@
 
 #include <polyglue/float-word.hpp>
 #include <polyglue/jni-provider.hpp>
-#include <polyglue/jni-registry.hpp>
+#include <polyglue/jni-services.hpp>
 {% if plan.has_async %}
 #include <polyglue/jni-async-consumer.hpp>
 {% endif %}
@@ -102,11 +102,6 @@ const {{ interface.c_name }}_table {{ interface.c_name }}_jvm_table = {
 {% endfor %}
 };
 
-polyglue_service_key {{ interface.c_name }}_service_key() noexcept {
-    static const uint8_t identity[] = "{{ interface.identity }}";
-    return {{ '{' }}{identity, sizeof(identity) - 1}, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table)};
-}
-
 {% endfor %}
 }
 
@@ -184,16 +179,28 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
 }
 
 {% endif %}
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeRegister(JNIEnv* env, jobject, jlongArray registry, jlongArray owner, jint policy, jlongArray registration) {
-    return polyglue_jni::status_word(polyglue_jni::Registry::add(env, registry, {{ interface.c_name }}_service_key(), owner, policy, registration));
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeSet(JNIEnv* env, jobject, jlongArray owner) {
+    return polyglue_jni::status_word(polyglue_jni::Services::set(env, {{ interface.c_name }}_service_key(), owner));
 }
 
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeGet(JNIEnv* env, jobject, jlongArray registry, jint mode, jlongArray owner) {
-    return polyglue_jni::status_word(polyglue_jni::Registry::get(env, registry, {{ interface.c_name }}_service_key(), mode, owner));
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeGet(JNIEnv* env, jobject, jlongArray owner) {
+    return polyglue_jni::status_word(polyglue_jni::Services::get(env, {{ interface.c_name }}_service_key(), owner));
 }
 
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeContains(JNIEnv* env, jobject, jlongArray registry, jintArray present) {
-    return polyglue_jni::status_word(polyglue_jni::Registry::contains(env, registry, {{ interface.c_name }}_service_key(), present));
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeClear(JNIEnv*, jobject) {
+    return polyglue_jni::status_word(polyglue_service_clear({{ interface.c_name }}_service_key()));
+}
+
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeContains(JNIEnv* env, jobject, jintArray present) {
+    return polyglue_jni::status_word(polyglue_jni::Services::contains(env, {{ interface.c_name }}_service_key(), present));
+}
+
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeNotify(JNIEnv*, jobject) {
+    return polyglue_jni::status_word(polyglue_service_notify({{ interface.c_name }}_service_key()));
+}
+
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeObserve(JNIEnv* env, jobject, jobject observer, jlongArray observation) {
+    return polyglue_jni::status_word(polyglue_jni::Services::observe(env, {{ interface.c_name }}_service_key(), observer, observation));
 }
 
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeConnect(JNIEnv* env, jobject, jlongArray owner, {% if interface.has_async %}jlongArray context, {% endif %}jlongArray output) {

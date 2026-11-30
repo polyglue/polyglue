@@ -1619,11 +1619,13 @@ def test_async_streams_move_sources_and_retain_reference_items(tmp_path):
     assert "const ::polyglue::ContextReference scope(producer);" in cpp
 
 
-def test_registry_keys_use_the_logical_interface_identity(tmp_path):
-    source = '@cpp.name("Sensor") interface Device { name(): int32; } interface Loader { async load(): int32; }'
+def test_service_keys_use_the_logical_interface_identity(tmp_path):
+    source = '@cpp.name("Sensor") @c.name("probe") interface Device { name(): int32; } interface Loader { async load(): int32; }'
     output = tmp_path / "out"
     Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
+    header = (output / "polyglue-native.h").read_text(encoding="utf-8")
     cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    assert "struct ServiceTraits<::demo::Sensor>" in cpp and 'identity[] = "demo.Device";' in cpp
-    assert "using Implementation = ::demo::Loader::Provider;" in cpp and 'identity[] = "demo.Loader";' in cpp
+    assert 'identity[] = "demo.Device";' in header and 'identity[] = "demo.Loader";' in header
+    assert "struct ServiceTraits<::demo::Sensor>" in cpp and "using Implementation = ::demo::Loader::Provider;" in cpp
+    assert "return polyglue_demo_interface_loader_service_key();" in cpp

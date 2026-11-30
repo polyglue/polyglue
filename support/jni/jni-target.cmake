@@ -1,4 +1,4 @@
-add_library(polyglue-jni OBJECT "${CMAKE_CURRENT_LIST_DIR}/owner.cpp" "${CMAKE_CURRENT_LIST_DIR}/async-consumer.cpp" "${CMAKE_CURRENT_LIST_DIR}/registry.cpp")
+add_library(polyglue-jni OBJECT "${CMAKE_CURRENT_LIST_DIR}/owner.cpp" "${CMAKE_CURRENT_LIST_DIR}/async-consumer.cpp" "${CMAKE_CURRENT_LIST_DIR}/services.cpp")
 add_library(PolyGlue::jni ALIAS polyglue-jni)
 target_include_directories(polyglue-jni PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include")
 target_compile_features(polyglue-jni PUBLIC cxx_std_20)

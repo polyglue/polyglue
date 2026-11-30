@@ -452,17 +452,18 @@
       }
     },
     {
-      "name": "registry",
+      "name": "services",
       "usages": [
         "input-output"
       ],
       "types": {
-        "registry": [
-          "register",
+        "slot": [
+          "set",
           "replace",
-          "unregister",
+          "clear",
           "missing-service",
-          "context-close"
+          "observe",
+          "host-detach"
         ]
       }
     }

@@ -19,10 +19,10 @@ add_library(polyglue-runtime ${POLYGLUE_RUNTIME_TYPE}
     core/src/error-details.cpp
     core/src/list-abi.cpp
     core/src/provider.cpp
-    core/src/registry-abi.cpp
-    core/src/registry-runtime.cpp
     core/src/runtime.cpp
-    core/src/service-table.cpp
+    core/src/service-abi.cpp
+    core/src/service-runtime.cpp
+    core/src/service-slots.cpp
     core/src/status.cpp
     core/src/stream-runtime.cpp
     core/src/utf8.cpp

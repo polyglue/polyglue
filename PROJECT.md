@@ -2396,7 +2396,7 @@ Concurrent close requests converge on one transition. Names and layouts are froz
 
 **Status.** Every fallible ABI operation returns its own uint32 status and optional owned error details, never a thread-local last error. 0 means only success or acceptance. Each call initializes its outputs, publishes only the valid outcome and keeps its status across nested calls. Required symbolic families:
 
-`INVALID_ARGUMENT`, `INVALID_DESCRIPTOR`, `INVALID_ORIGIN`, `STALE_HANDLE`, `WRONG_HANDLE_KIND`, `INCOMPATIBLE_CONTRACT`, `INCOMPATIBLE_ABI`, `CLOSED_CONTEXT`, `CLOSED_ATTACHMENT`, `CLOSED_REGISTRY`, `INVALID_STATE`, `MISSING_DEFAULT_SELECTION`, `DUPLICATE_DEFAULT_SELECTION`, `MISSING_SERVICE`, `DUPLICATE_REGISTRATION`, `MISSING_STATIC_BINDING`, `DUPLICATE_STATIC_BINDING`, `UNSUPPORTED_CAPABILITY`, `UNAVAILABLE_PLATFORM`, `WRONG_EXECUTOR`, `UNSUPPORTED_SYNC`, `REENTRANT_WAIT`, `CONVERSION_FAILED`, `PRECISION_LOSS`, `RESOURCE_EXHAUSTED`, `SCHEDULER_REJECTED`, `PROVIDER_FAILED`, `CANCELLED`, `DEADLINE_EXCEEDED`, `DRAIN_PENDING`, `HOST_LOST`, `NOT_READY`, `INTERNAL_ERROR`.
+`INVALID_ARGUMENT`, `INVALID_DESCRIPTOR`, `INVALID_ORIGIN`, `STALE_HANDLE`, `WRONG_HANDLE_KIND`, `INCOMPATIBLE_CONTRACT`, `INCOMPATIBLE_ABI`, `CLOSED_CONTEXT`, `CLOSED_ATTACHMENT`, `INVALID_STATE`, `MISSING_SERVICE`, `MISSING_STATIC_BINDING`, `DUPLICATE_STATIC_BINDING`, `UNSUPPORTED_CAPABILITY`, `UNAVAILABLE_PLATFORM`, `WRONG_EXECUTOR`, `UNSUPPORTED_SYNC`, `REENTRANT_WAIT`, `CONVERSION_FAILED`, `PRECISION_LOSS`, `RESOURCE_EXHAUSTED`, `SCHEDULER_REJECTED`, `PROVIDER_FAILED`, `CANCELLED`, `DEADLINE_EXCEEDED`, `DRAIN_PENDING`, `HOST_LOST`, `NOT_READY`, `INTERNAL_ERROR`.
 
 - Status names the failing stage. Numeric values are frozen with the ABI header. A runtime status never becomes a business Result error.
 - A drain timeout is `DRAIN_PENDING`, not proof that execution ended. Deadline and explicit cancellation stay distinct.
@@ -3351,7 +3351,7 @@ Lookup uses native type tokens: KClass on the JVM, Swift metatypes, C++ template
 | Objective-C | Generated class methods per interface with `NSError**` failures and a dispatch queue for observers |
 | C | Generated typed functions per interface over the `polyglue/service.h` ABI, with a function pointer and data for observers |
 
-Status: planned. The core and the C, C++, Swift and Kotlin adapters still implement the earlier registry with registration policies, fixed and dynamic lookup and an explicitly selected default context. Objective-C, Dart and JS/TS have no service adapter yet.
+Status: the core implements the slots, the process runtime and observation behind `polyglue/service.h`, with generated typed APIs for C, C++, Swift and Kotlin. Objective-C, Dart and JS/TS have no service adapter yet.
 
 ### 14.3 Process runtime
 
@@ -3374,6 +3374,7 @@ Observation works like a store subscription: the signal says that something chan
 
 - The runtime signals after every set, clear and notify of the slot. Replacing the implementation keeps the observers.
 - Signals carry no payload and may be coalesced. After a change, every live observer receives at least one signal that starts after that change.
+- Stream adapters (Swift, Kotlin and Dart) also emit once when the observation starts, so the consumer reads the current values at once. Callback adapters (C, C++, Objective-C and JS) are called only for changes.
 - The core invokes the observer on the thread that changed the slot, outside every runtime lock. Adapters deliver in the observer's own domain: a C++ handler on the signaling thread, a Swift `AsyncStream`, a conflated Kotlin `Flow`, a Dart `Stream` on its isolate, a JS listener on the event loop and an Objective-C block on the observer's dispatch queue.
 - Closing an observation stops new signals. A signal already running finishes, and closing from inside the handler never waits for itself. The C notification's `destroy` runs exactly once, after the last running signal returns.
 - Observations belong to their host. A host detach closes its observations.

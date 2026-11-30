@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <iterator>
 #include <limits>
+#include <list>
 #include <random>
 #include <utility>
 
@@ -22,9 +23,10 @@ std::array<std::uint64_t, 2> new_origin() {
 
 Runtime::Runtime() : stored_origin(new_origin()) {}
 
+// The runtime is never destroyed: provider deleters belong to other languages that may already be gone when static destructors run.
 Runtime& Runtime::instance() {
-    static Runtime runtime;
-    return runtime;
+    static auto* const runtime = new Runtime();
+    return *runtime;
 }
 
 polyglue_status Runtime::open(polyglue_token& control) {
@@ -59,7 +61,6 @@ polyglue_status Runtime::release_context(polyglue_token control) {
     }
 
     contexts.erase(control.context);
-    registries.erase(control.context);
     return POLYGLUE_OK;
 }
 
@@ -126,10 +127,6 @@ polyglue_status Runtime::reference_context(polyglue_token ticket, polyglue_token
     } else if (status == POLYGLUE_WRONG_HANDLE_KIND && check(ticket, TicketKind::service) == POLYGLUE_OK) {
         ServiceTicket service;
         status = find_service(ticket, service);
-        context = status == POLYGLUE_OK ? contexts.at(ticket.context) : nullptr;
-    } else if (status == POLYGLUE_WRONG_HANDLE_KIND && check(ticket, TicketKind::registry) == POLYGLUE_OK) {
-        RegistryTicket registry;
-        status = find_registry(ticket, registry);
         context = status == POLYGLUE_OK ? contexts.at(ticket.context) : nullptr;
     } else if (status == POLYGLUE_WRONG_HANDLE_KIND) {
         status = find_provider(ticket, TicketKind::provider, provider);
@@ -258,6 +255,8 @@ polyglue_status Runtime::resolve_executor(polyglue_token token, const std::strin
 polyglue_status Runtime::close_attachment(polyglue_token token) {
     std::shared_ptr<Attachment> attachment;
     std::vector<std::shared_ptr<Provider>> displaced;
+    std::vector<std::shared_ptr<ServiceObserver>> signaled;
+    std::list<Notification> released;
 
     {
         const std::lock_guard lock(stored_mutex);
@@ -268,11 +267,13 @@ polyglue_status Runtime::close_attachment(polyglue_token token) {
         }
 
         attachment->closing = true;
-        remove_registrations(token.context, *attachment, displaced);
+        services.remove_host(*attachment, displaced, signaled, released);
     }
 
-    // Registrations owned or hosted by the attachment release their providers outside the runtime lock.
+    // Services the attachment hosts release their providers and observations outside the runtime lock.
     displaced.clear();
+    released.clear();
+    signal(signaled);
     return attachment->drained() ? POLYGLUE_OK : POLYGLUE_DRAIN_PENDING;
 }
 

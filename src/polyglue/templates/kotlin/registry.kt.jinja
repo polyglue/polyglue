@@ -5,19 +5,28 @@ package {{ profile.package_declaration }}
 {% if interface.has_async %}
 import kotlinx.coroutines.CoroutineScope
 {% endif %}
+import kotlinx.coroutines.flow.Flow
 import kotlin.reflect.KClass
-import polyglue.support.LookupMode
-import polyglue.support.RegistrationPolicy
-import polyglue.support.ServiceRegistration
 import polyglue.support.ServiceRegistry
 
-/** Registers an implementation of {{ interface.cpp_name }}. Keep the returned registration open while the service must stay discoverable. */
+/** Sets the implementation every layer reaches through {{ interface.cpp_name }}, replacing the previous one. */
 @Suppress("UNUSED_PARAMETER")
-public fun ServiceRegistry.register(type: KClass<{{ interface.cpp_name }}>, implementation: {{ interface.cpp_name }}, {% if interface.has_async %}scope: CoroutineScope, {% endif %}policy: RegistrationPolicy = RegistrationPolicy.REJECT): ServiceRegistration = {{ interface.cpp_name }}Binding.register(this, implementation, {% if interface.has_async %}scope, {% endif %}policy)
+public fun ServiceRegistry.set(type: KClass<{{ interface.cpp_name }}>, implementation: {{ interface.cpp_name }}{% if interface.has_async %}, scope: CoroutineScope{% endif %}): Unit = {{ interface.cpp_name }}Binding.set(implementation{% if interface.has_async %}, scope{% endif %})
 
-/** Gets {{ interface.cpp_name }}. A fixed lookup keeps the provider registered now, and a dynamic lookup follows the active registration on every call. Close the result when it is no longer needed. */
+/** Gets {{ interface.cpp_name }}. The service reaches the current implementation at every call, so it can be obtained before any layer sets it. Close it when it is no longer needed. */
 @Suppress("UNUSED_PARAMETER")
-public fun ServiceRegistry.get(type: KClass<{{ interface.cpp_name }}>, mode: LookupMode = LookupMode.FIXED): {{ interface.cpp_name }} = {{ interface.cpp_name }}Binding.get(this, mode)
+public fun ServiceRegistry.get(type: KClass<{{ interface.cpp_name }}>): {{ interface.cpp_name }} = {{ interface.cpp_name }}Binding.get()
 
 @Suppress("UNUSED_PARAMETER")
-public fun ServiceRegistry.contains(type: KClass<{{ interface.cpp_name }}>): Boolean = {{ interface.cpp_name }}Binding.contains(this)
+public fun ServiceRegistry.clear(type: KClass<{{ interface.cpp_name }}>): Unit = {{ interface.cpp_name }}Binding.clear()
+
+@Suppress("UNUSED_PARAMETER")
+public fun ServiceRegistry.contains(type: KClass<{{ interface.cpp_name }}>): Boolean = {{ interface.cpp_name }}Binding.contains()
+
+/** Tells every observer that the data of {{ interface.cpp_name }} changed. Observers read the new values through its methods. */
+@Suppress("UNUSED_PARAMETER")
+public fun ServiceRegistry.notify(type: KClass<{{ interface.cpp_name }}>): Unit = {{ interface.cpp_name }}Binding.notifyObservers()
+
+/** Emits once when collection starts and after every set, clear and notify of {{ interface.cpp_name }}. Signals that arrive while the collector is busy collapse into one. */
+@Suppress("UNUSED_PARAMETER")
+public fun ServiceRegistry.observe(type: KClass<{{ interface.cpp_name }}>): Flow<Unit> = {{ interface.cpp_name }}Binding.observe()

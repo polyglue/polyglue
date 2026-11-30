@@ -9,7 +9,7 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))} | {"float": "kotlin.Float", "double": "kotlin.Double"}
-RESERVED_TYPES = {"LookupMode", "PolyGlueCallback", "PolyGlueConnectResult", "PolyGlueContext", "PolyGlueContextReference", "PolyGlueProvider", "PolyGlueResult", "PolyGlueRuntimeError", "RegistrationPolicy", "ServiceRegistration", "ServiceRegistry"}
+RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueConnectResult", "PolyGlueContext", "PolyGlueProvider", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueServiceObserver", "ServiceChanges", "ServiceRegistry"}
 OBJECT_MEMBERS = {"clone", "close", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
 MAX_JVM_PARAMETER_SLOTS = 240
 

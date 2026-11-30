@@ -118,18 +118,10 @@ private final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cp
 {% if interface.has_async %}
     private let owner: polyglue_token
     private let context: polyglue_token
-    private let reference: PolyGlueContextReference?
 
     init(taking owner: polyglue_token, context: polyglue_token) {
         self.owner = owner
         self.context = context
-        reference = nil
-    }
-
-    init(taking owner: polyglue_token, reference: PolyGlueContextReference) {
-        self.owner = owner
-        context = reference.token
-        self.reference = reference
     }
 
     deinit {
@@ -213,30 +205,38 @@ public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: Po
 }
 
 extension ServiceRegistry {
-    public func register(_ type: (any {{ interface.cpp_name }}).Type, _ implementation: any {{ interface.cpp_name }} & Swift.Sendable, policy: RegistrationPolicy = .reject) throws -> ServiceRegistration {
-        let scope = try reference()
-        let owner = try bind(implementation, in: scope.token)
-        return try register(owner, as: Self.{{ interface.c_name }}_key(), policy: policy)
+    /// Sets the implementation every layer reaches through this interface, replacing the previous one.
+    public static func set(_ type: (any {{ interface.cpp_name }}).Type, _ implementation: any {{ interface.cpp_name }} & Swift.Sendable) throws {
+        let owner = try bind(implementation, in: context())
+        try set(owner, as: {{ interface.c_name }}_service_key())
     }
 
-    /// A fixed lookup keeps the provider registered now, and a dynamic lookup follows the active registration on every call.
-    public func get(_ type: (any {{ interface.cpp_name }}).Type, mode: LookupMode = .fixed) throws -> any {{ interface.cpp_name }} {
+    /// The service reaches the current implementation at every call, so it can be obtained before any layer sets it.
+    public static func get(_ type: (any {{ interface.cpp_name }}).Type) throws -> any {{ interface.cpp_name }} {
+        let owner = try lookUp({{ interface.c_name }}_service_key())
 {% if interface.has_async %}
-        let scope = try reference()
-        let owner = try lookUp(Self.{{ interface.c_name }}_key(), mode: mode)
-        return polyglue_swift_{{ interface.c_name }}_Proxy(taking: owner, reference: scope)
+        return polyglue_swift_{{ interface.c_name }}_Proxy(taking: owner, context: try context())
 {% else %}
-        let owner = try lookUp(Self.{{ interface.c_name }}_key(), mode: mode)
         return polyglue_swift_{{ interface.c_name }}_Proxy(provider: PolyGlueProvider(taking: owner))
 {% endif %}
     }
 
-    public func contains(_ type: (any {{ interface.cpp_name }}).Type) throws -> Bool {
-        try contains(Self.{{ interface.c_name }}_key())
+    public static func clear(_ type: (any {{ interface.cpp_name }}).Type) throws {
+        try clear({{ interface.c_name }}_service_key())
     }
 
-    private static func {{ interface.c_name }}_key() -> polyglue_service_key {
-        key("{{ interface.identity }}", contract: {{ interface.c_name }}_contract(), tableSize: MemoryLayout<{{ interface.c_name }}_table>.stride)
+    public static func contains(_ type: (any {{ interface.cpp_name }}).Type) throws -> Swift.Bool {
+        try contains({{ interface.c_name }}_service_key())
+    }
+
+    /// Tells every observer that the service's data changed. Observers read the new values through the service's methods.
+    public static func notify(_ type: (any {{ interface.cpp_name }}).Type) throws {
+        try notify({{ interface.c_name }}_service_key())
+    }
+
+    /// An element arrives at the start and after every set, clear and notify. Stop iterating to close the observation.
+    public static func observe(_ type: (any {{ interface.cpp_name }}).Type) throws -> Swift.AsyncStream<Swift.Void> {
+        try observe({{ interface.c_name }}_service_key())
     }
 }
 {% endfor %}
