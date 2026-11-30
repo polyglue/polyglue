@@ -2,9 +2,9 @@
 
 public interface {{ interface.cpp_name }} : AutoCloseable {
 {% for operation in interface.operations %}
-    {% if operation.async_contract %}suspend {% endif %}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }}
-
+    {{ "suspend " if operation.async_contract else "" }}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }}
 {% endfor %}
+
     /** Releases a reference obtained from a registry. An implementation can override it to release its own resources. */
     override fun close() {}
 }
