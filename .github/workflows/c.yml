@@ -68,6 +68,13 @@ jobs:
           cmake --build build/inheritance-consumer --parallel
           ctest --test-dir build/inheritance-consumer --output-on-failure
 
+      - name: Generics
+        run: |
+          uv run --locked polyglue generate --config examples/native-generics/module.yaml --target c --output build/generated-generics
+          cmake -S examples/native-generics -B build/generic-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-generics" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/generic-consumer --parallel
+          ctest --test-dir build/generic-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async

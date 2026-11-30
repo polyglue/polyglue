@@ -134,6 +134,10 @@ static inline int polyglue_private_valid_{{ record.type.c_name }}({{ record.type
 
 {% endif %}
 {% endfor %}
+{% for alias in plan.aliases %}
+typedef {{ alias.type.c_name }} {{ alias.c_name }};
+
+{% endfor %}
 {% for result in plan.results %}
 {% include "native/result.h.jinja" %}
 

@@ -29,6 +29,7 @@ class _Binding:
 class _Usage:
     definition: tuple[str, ...]
     span: SourceSpan
+    arguments: tuple[TypeExpression, ...]
     modules: set[tuple[str, ...]] = field(default_factory=set)
     uses: dict[tuple[str, ...], SourceSpan] = field(default_factory=dict)
     explicit: dict[tuple[str, ...], SourceSpan] = field(default_factory=dict)
@@ -94,7 +95,8 @@ def expand_generic_instances(units: tuple[SourceUnit, ...], scopes: tuple[Source
             if len(usages) == max_specializations:
                 raise SemanticError("SPECIALIZATION_LIMIT", f"Specialization count exceeds the limit of {max_specializations}", node.span)
 
-            usage = usages[name] = _Usage(identity, node.span, modules)
+            arguments = tuple(_absolute(argument, scope, environment, declaration_scopes) for argument in node.arguments)
+            usage = usages[name] = _Usage(identity, node.span, arguments, modules)
 
         usage.uses.setdefault(module, node.span)
 
@@ -185,6 +187,26 @@ def _render(node: TypeExpression, scope: SourceScope, environment: Mapping[str, 
     return "".join(output), modules
 
 
+# Parameters are replaced by their bound arguments and aliases by their targets, and every declaration is named by its full identity.
+def _absolute(node: TypeExpression, scope: SourceScope, environment: Mapping[str, _Binding], declaration_scopes: Mapping[tuple[str, ...], SourceScope]) -> TypeExpression:
+    if not node.builtin and len(node.name) == 1 and node.name[0] in environment:
+        binding = environment[node.name[0]]
+        return _absolute(binding.expression, binding.scope, binding.environment, declaration_scopes)
+
+    arguments = tuple(_absolute(argument, scope, environment, declaration_scopes) for argument in node.arguments)
+
+    if node.builtin:
+        return TypeExpression(node.name, True, arguments, node.span)
+
+    identity = scope.resolve(node.name, node.span)
+    target = scope.symbols[identity]
+
+    if isinstance(target.body, SpecializationBody):
+        return _absolute(target.body.target, declaration_scopes[identity], {}, declaration_scopes)
+
+    return TypeExpression(identity, False, arguments, node.span)
+
+
 def _owner(name: str, usage: _Usage, reach: Mapping[tuple[str, ...], frozenset[tuple[str, ...]] | set[tuple[str, ...]]]) -> GenericInstance:
     if len(usage.explicit) > 1:
         first, second = sorted(usage.explicit)[:2]
@@ -192,7 +214,7 @@ def _owner(name: str, usage: _Usage, reach: Mapping[tuple[str, ...], frozenset[t
 
     if usage.explicit:
         module = next(iter(usage.explicit))
-        return GenericInstance(name, usage.definition, module, True, usage.explicit[module])
+        return GenericInstance(name, usage.definition, module, True, usage.explicit[module], usage.arguments)
 
     needed = usage.modules | {usage.definition[:-1]}
     candidates = {module for module, reached in reach.items() if needed <= reached and all(module in reach[use] for use in usage.uses)}
@@ -203,4 +225,4 @@ def _owner(name: str, usage: _Usage, reach: Mapping[tuple[str, ...], frozenset[t
         modules = ", ".join(".".join(module) for module in uses)
         raise SemanticError("GENERIC_OWNER", f"No unique module owns {name}. Uses in {modules} compete, so add an explicit specialize", usage.uses[uses[0]], tuple(usage.uses[module] for module in uses[1:]))
 
-    return GenericInstance(name, usage.definition, nearest[0], False, usage.span)
+    return GenericInstance(name, usage.definition, nearest[0], False, usage.span, usage.arguments)

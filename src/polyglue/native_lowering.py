@@ -8,10 +8,12 @@ from polyglue.contract_graph import ContractGraph
 from polyglue.declaration import Declaration
 from polyglue.declaration_kind import DeclarationKind
 from polyglue.enum_body import EnumBody
+from polyglue.generic_instance import GenericInstance
 from polyglue.integer_literal import parse_integer_token
 from polyglue.interface_body import InterfaceBody
 from polyglue.literal_kind import LiteralKind
 from polyglue.naming_policy import DEFAULT_NAMING, NamingPolicy
+from polyglue.native_alias import NativeAlias
 from polyglue.native_contract import async_contract, constant_node, enum_node, interface_node, record_node
 from polyglue.native_enum import NativeEnum
 from polyglue.native_enum_member import NativeEnumMember
@@ -29,6 +31,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_scope import SourceScope
 from polyglue.source_span import SourceSpan
+from polyglue.specialization_body import SpecializationBody
 from polyglue.syntax_metadata import SyntaxMetadata
 from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
@@ -82,6 +85,9 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         defining_module = native_type.identity[:-1]
 
         if native_type.identity in types and defining_module != module:
+            if native_type.instance:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Instances owned by another module are not implemented: {native_type.instance}", source_span)
+
             imported.setdefault(defining_module, {})[native_type.identity] = native_type
 
     imports = tuple(NativeImport(name, prefixes[name], tuple(native_type for _, native_type in sorted(imported[name].items()))) for name in sorted(imported))
@@ -132,6 +138,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
     c_names: set[str] = set()
     cpp_names: set[str] = set()
     public_constants = []
+    specializations = []
 
     for identity, (declaration, scope) in sorted(entries.items()):
         _check_metadata(declaration.metadata)
@@ -161,6 +168,10 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             public_constants.append((identity, declaration, scope, macro, cpp_name))
             continue
 
+        if isinstance(declaration.body, SpecializationBody):
+            specializations.append((identity, declaration, scope))
+            continue
+
         if not declaration.public or not isinstance(declaration.body, (RecordBody, VariantBody, InterfaceBody, EnumBody, CallableSignature)):
             raise _unsupported("Expected a public record, variant, interface, callback, enum or flags declaration", declaration.span)
 
@@ -169,7 +180,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
         _reserve(c_name, c_names, declaration.span)
         _reserve(cpp_name, cpp_names, declaration.span)
 
-        if isinstance(declaration.body, RecordBody):
+        if isinstance(declaration.body, RecordBody) and not declaration.body.parameters:
             types[identity] = NativeType(identity, f"{prefix}_value_{c_name}", cpp_name)
 
         if isinstance(declaration.body, VariantBody):
@@ -195,6 +206,8 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             types[identity] = native_type
             enums.append(_lower_enum(declaration.body, native_type, flags, constants, policy))
 
+    instances = _instance_types(analysis, target, module, entries, types, prefix, policy, c_names)
+    aliases = _aliases(specializations, types, prefix, policy, c_names, cpp_names)
     records = {}
 
     for identity, (declaration, scope) in sorted(entries.items()):
@@ -205,39 +218,23 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             records[identity] = NativeRecord(types[identity], _variant_cases(body, scope, types, prefix, policy))
             continue
 
-        if not isinstance(body, RecordBody):
+        if not isinstance(body, RecordBody) or body.parameters:
             continue
 
-        if body.parameters or not body.fields:
-            raise _unsupported("Expected a nonempty record without generic parameters", declaration.span)
+        if not body.fields:
+            raise _unsupported("Expected a nonempty record", declaration.span)
 
         fields = _fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix, policy)
-        fields_with_defaults = []
+        records[identity] = NativeRecord(types[identity], _with_defaults(analysis, fields, body))
 
-        for field, source_field in zip(fields, body.fields, strict=True):
-            literal = source_field.default
-
-            if literal is None:
-                fields_with_defaults.append(field)
-                continue
-
-            value = analysis.scalar_values.get(literal.span)
-
-            payload = field.type.optional_payload or field.type
-
-            if payload.array_element is not None or payload.list_element is not None:
-                value = analysis.collection_values[literal.span]
-
-            if value is None:
-                if literal.kind != LiteralKind.NULL:
-                    raise _unsupported("Expected a scalar record default or explicit null", literal.span)
-
-                assert field.type.optional_payload is not None
-                value = ScalarValue(field.type.optional_payload.identity, True, None)
-
-            fields_with_defaults.append(replace(field, default=value))
-
-        records[identity] = NativeRecord(types[identity], tuple(fields_with_defaults))
+    # An instance lowers the fields of its generic record with each parameter replaced by its argument.
+    for instance in instances:
+        declaration, scope = entries[instance.definition]
+        assert isinstance(declaration.body, RecordBody)
+        parameters = {parameter.name: argument for parameter, argument in zip(declaration.body.parameters, instance.arguments, strict=True)}
+        source = ((field.name, _substitute(field.type, parameters), field.metadata) for field in declaration.body.fields)
+        identity = (*module, instance.name)
+        records[identity] = NativeRecord(types[identity], _with_defaults(analysis, _fields(source, scope, types, prefix, policy), declaration.body))
 
     record_graph = {}
 
@@ -352,9 +349,21 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
     if target not in {"c", "cpp"} and any(item.array_element is not None and item.array_element.nominal for item in arrays.values()):
         raise _unsupported("Enum and flags lists currently require the C or C++ target", source_span)
 
-    constant_identities = {identity for identity, _ in lowered_constants}
-    fingerprints = tuple(graph.fingerprint(identity) for identity in sorted(entries) if identity in types or identity in interface_identities or identity in constant_identities)
-    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()), (), fingerprints, tuple(streams.values()), tuple(constant for _, constant in lowered_constants))
+    # An alias shares the type of its instance, so only declarations that own their type are fingerprinted.
+    owned = {identity for identity in entries if identity in types and types[identity].identity == identity}
+    owned.update(interface_identities, (identity for identity, _ in lowered_constants), ((*module, instance.name) for instance in instances))
+    fingerprints = tuple(graph.fingerprint(identity) for identity in sorted(owned, key=lambda identity: ".".join(identity)))
+    templates = {}
+
+    for instance in instances:
+        declaration = entries[instance.definition][0]
+        assert isinstance(declaration.body, RecordBody)
+        templates[types[(*module, instance.name)].generic] = tuple(parameter.name for parameter in declaration.body.parameters)
+
+    final_aliases = tuple(replace(alias, type=types[alias.type.identity]) for alias in aliases)
+    constant_fields = tuple(constant for _, constant in lowered_constants)
+    guard = prefix.upper() + "_NATIVE"
+    return NativePlan(module, namespace, guard, tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()), (), fingerprints, tuple(streams.values()), constant_fields, tuple(sorted(templates.items())), final_aliases)
 
 
 # A public constant holds an evaluated value, so only scalars, text, enums, flags and their lists and arrays are materialized.
@@ -374,6 +383,89 @@ def _lower_constant(analysis: SourceAnalysis, declaration: Declaration, scope: S
 def _constant_element(native_type: NativeType) -> bool:
     plain = native_type.optional_payload is None and native_type.array_element is None and native_type.list_element is None
     return plain and (native_type.value_kind == "PG_VALUE_UTF8" or native_type.nominal in {"enum", "flags"} or native_type.boolean or native_type.c_name in _CONSTANT_SCALARS)
+
+
+def _with_defaults(analysis: SourceAnalysis, fields: tuple[NativeField, ...], body: RecordBody) -> tuple[NativeField, ...]:
+    lowered = []
+
+    for field, source_field in zip(fields, body.fields, strict=True):
+        literal = source_field.default
+
+        if literal is None:
+            lowered.append(field)
+            continue
+
+        value = analysis.scalar_values.get(literal.span)
+        payload = field.type.optional_payload or field.type
+
+        if payload.array_element is not None or payload.list_element is not None:
+            value = analysis.collection_values[literal.span]
+
+        if value is None:
+            if literal.kind != LiteralKind.NULL:
+                raise _unsupported("Expected a scalar record default or explicit null", literal.span)
+
+            assert field.type.optional_payload is not None
+            value = ScalarValue(field.type.optional_payload.identity, True, None)
+
+        lowered.append(replace(field, default=value))
+
+    return tuple(lowered)
+
+
+# Each concrete instance owned by the module becomes a record named after its definition and arguments. Inner instances have shorter names, so they are named first.
+def _instance_types(analysis: SourceAnalysis, target: str, module: tuple[str, ...], entries: Mapping[tuple[str, ...], tuple[Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, policy: NamingPolicy, c_names: set[str]) -> tuple[GenericInstance, ...]:
+    instances = sorted((instance for instance in analysis.instances.values() if instance.owner == module), key=lambda instance: (len(instance.name), instance.name))
+
+    for instance in instances:
+        if target not in _REFERENCE_TARGETS:
+            raise _unsupported("Generic records currently require the C or C++ target", instance.span)
+
+        if instance.definition[:-1] != module:
+            raise _unsupported("Instances of a generic record defined in another module are not implemented", instance.span)
+
+        declaration, scope = entries[instance.definition]
+        arguments = tuple(_lower_type(argument, scope, types, prefix) for argument in instance.arguments)
+
+        if any(not argument.cpp_name or argument.captures_providers or argument.buffer or argument.stream for argument in arguments):
+            raise _unsupported("Generic arguments with interface references, callbacks, buffers, streams, optionals or lists of records are not implemented", instance.span)
+
+        template = _public_name(policy, "records", declaration.name, declaration.span)
+        parts = [lower_names(declaration.name, declaration.span, type_name=True)[0]]
+        parts.extend(argument.c_name.removeprefix(f"{prefix}_").removeprefix("value_") if argument.c_name.startswith(f"{prefix}_") else "_".join(argument.identity) for argument in arguments)
+        c_name = "_".join(parts)
+        _reserve(c_name, c_names, instance.span)
+        identity = (*module, instance.name)
+        cpp_name = f"{template}<{', '.join(argument.cpp_name for argument in arguments)}>"
+        types[identity] = NativeType(identity, f"{prefix}_value_{c_name}", cpp_name, generic=template, instance=instance.name)
+
+    return tuple(instances)
+
+
+def _aliases(specializations: Iterable[tuple[tuple[str, ...], Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, policy: NamingPolicy, c_names: set[str], cpp_names: set[str]) -> tuple[NativeAlias, ...]:
+    aliases = []
+
+    for identity, declaration, scope in specializations:
+        assert isinstance(declaration.body, SpecializationBody)
+        types[identity] = _lower_type(declaration.body.target, scope, types, prefix)
+
+        if not declaration.public:
+            continue
+
+        c_name, _ = lower_names(declaration.name, declaration.span, type_name=True)
+        cpp_name = _public_name(policy, "records", declaration.name, declaration.span)
+        _reserve(c_name, c_names, declaration.span)
+        _reserve(cpp_name, cpp_names, declaration.span)
+        aliases.append(NativeAlias(f"{prefix}_value_{c_name}", cpp_name, types[identity]))
+
+    return tuple(aliases)
+
+
+def _substitute(node: TypeExpression, parameters: Mapping[str, TypeExpression]) -> TypeExpression:
+    if not node.builtin and len(node.name) == 1 and node.name[0] in parameters:
+        return parameters[node.name[0]]
+
+    return replace(node, arguments=tuple(_substitute(argument, parameters) for argument in node.arguments))
 
 
 def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], NativeType]) -> NativeType:
@@ -652,7 +744,7 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
 
         if node.name == ("list",) and not node.arguments[0].builtin:
             argument = node.arguments[0]
-            element = types.get(scope.resolve(argument.name, argument.span))
+            element = _lower_type(argument, scope, types, prefix) if argument.arguments else types.get(scope.resolve(argument.name, argument.span))
 
             if element is not None and element.nominal:
                 name = element.c_name.removeprefix(f"{prefix}_")
@@ -692,10 +784,36 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
     else:
         identity = scope.resolve(node.name, node.span)
 
+        # A generic use names its instance by the definition's module and the canonical instance name.
+        if node.arguments:
+            identity = (*identity[:-1], _instance_name(node, scope, types))
+
+            if identity not in types:
+                raise _unsupported("Instances owned by another module are not implemented", node.span)
+
+        # An alias shares its instance type, which is read again because lowering can refine it.
         if identity in types:
-            return types[identity]
+            return types[types[identity].identity]
 
     raise _unsupported(f"Native type is not implemented: {'.'.join(node.name)}", node.span)
+
+
+def _instance_name(node: TypeExpression, scope: SourceScope, types: Mapping[tuple[str, ...], NativeType]) -> str:
+    if node.builtin:
+        label = node.name[0]
+    else:
+        identity = scope.resolve(node.name, node.span)
+        known = types.get(identity)
+
+        if known is not None and known.instance and not node.arguments:
+            return known.instance
+
+        label = ".".join(identity)
+
+    if not node.arguments:
+        return label
+
+    return f"{label}<{', '.join(_instance_name(argument, scope, types) for argument in node.arguments)}>"
 
 
 def _policy(naming: Mapping[tuple[str, ...], NamingPolicy] | None, module: tuple[str, ...]) -> NamingPolicy:

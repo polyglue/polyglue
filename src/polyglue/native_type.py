@@ -27,6 +27,8 @@ class NativeType:
     record_element: NativeType | None = None
     variant: bool = False
     temporal: str = ""
+    generic: str = ""
+    instance: str = ""
 
     @property
     def record(self) -> bool:

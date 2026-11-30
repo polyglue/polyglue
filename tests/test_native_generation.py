@@ -212,7 +212,7 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("private record Hidden { id: int32; }", "NATIVE_UNSUPPORTED"),
         ("private const Sizes: list<list<int32>> = [[1]];", "NATIVE_UNSUPPORTED"),
         ("record Empty {}", "NATIVE_UNSUPPORTED"),
-        ("record Generic<T> { id: T; }", "NATIVE_UNSUPPORTED"),
+        ("record Box<T> { item: T; } record Holder { box: Box<DataRef>; }", "NATIVE_UNSUPPORTED"),
         ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
         ("@other record Value { id: int32; }", "NATIVE_UNSUPPORTED"),
         ("record Value { items: list<date>; }", "NATIVE_UNSUPPORTED"),
@@ -1361,3 +1361,61 @@ def test_interface_inheritance_rejects_a_base_from_another_module(tmp_path):
 
     with pytest.raises(SemanticError, match="Inheriting an interface of another module is not implemented"):
         lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "cpp", ("repository",), c_prefixes)
+
+
+def test_generic_records_lower_concrete_instances_and_aliases(tmp_path):
+    source = """
+    record User { id: int32; }
+    record Page<T> { items: list<T>; total: int32 = 0; }
+    record Pair<A, B> { first: A; second: B; }
+    specialize Page<User> as UserPage;
+    private specialize Pair<int32, User> as Hidden;
+    record Holder { page: UserPage; nested: Page<Page<int32>>; pairs: list<Pair<User, int32>>; maybe: optional<Pair<int32, User>>; deep: Page<UserPage>; }
+    interface Service { load(): Page<string>; }
+    """
+    plan = Compiler.from_file(project(tmp_path / "input", source)).validate("cpp")
+    records = {record.type.c_name: record for record in plan.records}
+    holder = records["pg_demo_value_holder"]
+
+    assert {"pg_demo_value_page_user", "pg_demo_value_page_page_int32", "pg_demo_value_page_int32", "pg_demo_value_pair_user_int32", "pg_demo_value_pair_int32_user", "pg_demo_value_page_string"} <= records.keys()
+    assert [field.type.c_name for field in holder.fields[:2]] == ["pg_demo_value_page_user", "pg_demo_value_page_page_int32"] and holder.fields[2].type.record_element.cpp_name == "Pair<User, int32_t>"
+    assert holder.fields[4].type.cpp_name == "Page<Page<User>>" and records["pg_demo_value_page_page_int32"].type.cpp_name == "Page<Page<int32_t>>" and records["pg_demo_value_page_user"].fields[1].default.payload == 0
+    assert plan.templates == (("Page", ("T",)), ("Pair", ("A", "B"))) and [(alias.c_name, alias.cpp_name, alias.type.cpp_name) for alias in plan.aliases] == [("pg_demo_value_user_page", "UserPage", "Page<User>")]
+    assert ("demo", "demo.Page<demo.User>") in {node.identity for node in plan.fingerprints} and ("demo", "UserPage") not in {node.identity for node in plan.fingerprints}
+
+    output = tmp_path / "out"
+    Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
+    header = (output / "polyglue-native.h").read_text(encoding="utf-8")
+    cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
+    assert "typedef pg_demo_value_page_user pg_demo_value_user_page;" in header and "pg_demo_value_hidden" not in header
+    assert "template <typename A, typename B>\nstruct Pair;" in cpp and "template <>\nstruct Page<User> {" in cpp and "using UserPage = Page<User>;" in cpp and "    explicit Page(" in cpp
+
+
+def _generic_modules(root: Path, base: str, consumer: str) -> Path:
+    root.mkdir()
+    project(root / "base", base, "base")
+    project(root / "consumer", consumer, "consumer")
+    (root / "consumer" / "module.yaml").write_text("module: {name: consumer}\nsources: [main.idl]\ndependencies: {base: {path: ../base/module.yaml}}\n", encoding="utf-8")
+    return root
+
+
+@pytest.mark.parametrize(
+    ("base", "consumer", "module", "message"),
+    [
+        ("record Box<T> { item: T; } record Holder { box: Box<int32>; }", "import base.Box; record Use { box: Box<int32>; }", ("consumer",), "Instances owned by another module are not implemented: base.Box<int32>"),
+        ("record Box<T> { item: T; } record Holder { box: Box<int32>; }", "import base.Box; specialize Box<int32> as IntBox;", ("base",), "Instances owned by another module are not implemented"),
+        ("record Box<T> { item: T; }", "import base.Box; specialize Box<int32> as IntBox;", ("consumer",), "Instances of a generic record defined in another module are not implemented"),
+    ],
+)
+def test_generic_records_reject_instances_across_modules(tmp_path, base, consumer, module, message):
+    root = _generic_modules(tmp_path / "modules", base, consumer)
+    analysis, manifests, _ = load_source_config(root / "consumer" / "module.yaml")
+    c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
+
+    with pytest.raises(SemanticError, match=message):
+        lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "cpp", module, c_prefixes)
+
+
+def test_generic_records_require_the_c_or_cpp_target(tmp_path):
+    with pytest.raises(SemanticError, match="Generic records currently require the C or C\\+\\+ target"):
+        Compiler.from_file(project(tmp_path, "record Box<T> { item: T; } record Holder { box: Box<int32>; }")).validate("kotlin")

@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from polyglue.contract_fingerprint import ContractFingerprint
+from polyglue.native_alias import NativeAlias
 from polyglue.native_enum import NativeEnum
 from polyglue.native_field import NativeField
 from polyglue.native_import import NativeImport
@@ -24,6 +25,8 @@ class NativePlan:
     fingerprints: tuple[ContractFingerprint, ...]
     streams: tuple[NativeType, ...]
     constants: tuple[NativeField, ...]
+    templates: tuple[tuple[str, tuple[str, ...]], ...]
+    aliases: tuple[NativeAlias, ...]
 
     @property
     def records(self) -> tuple[NativeRecord, ...]:

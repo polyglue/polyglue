@@ -154,7 +154,13 @@ inline {{ element.c_name }} encode_{{ array.c_name }}({{ element.cpp_name }} val
 {% if plan.constants %}
 {% include "native/constants.hpp.jinja" %}
 
-{% endif %}{% for record in plan.records %}
+{% endif %}
+{% for template, parameters in plan.templates %}
+template <{% for parameter in parameters %}typename {{ parameter }}{% if not loop.last %}, {% endif %}{% endfor %}>
+struct {{ template }};
+
+{% endfor %}
+{% for record in plan.records %}
 {% if record.type.variant %}
 struct {{ record.type.cpp_name }} {
 {% for case in record.fields %}
@@ -169,18 +175,25 @@ struct {{ record.type.cpp_name }} {
 };
 
 {% else %}
+{% if record.type.generic %}
+template <>
+{% endif %}
 struct {{ record.type.cpp_name }} {
 {% for field in record.fields %}
     {{ qualified(field.type, local=true) }} {{ field.cpp_name }};
 {% endfor %}
 {% if record.has_defaults %}
 
-    explicit {{ record.type.cpp_name }}({% for field in record.cpp_constructor_fields %}{{ qualified(field.type) }} pg_{{ field.c_name }}{% if field.default is not none %} = {{ field | cpp_default }}{% elif field.type.optional_payload %} = ::std::nullopt{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
+    explicit {{ record.type.generic or record.type.cpp_name }}({% for field in record.cpp_constructor_fields %}{{ qualified(field.type) }} pg_{{ field.c_name }}{% if field.default is not none %} = {{ field | cpp_default }}{% elif field.type.optional_payload %} = ::std::nullopt{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
         : {% for field in record.fields %}{{ field.cpp_name }}(::std::move(pg_{{ field.c_name }})){% if not loop.last %}, {% endif %}{% endfor %} {}
 {% endif %}
 };
 
 {% endif %}
+{% endfor %}
+{% for alias in plan.aliases %}
+using {{ alias.cpp_name }} = {{ alias.type.cpp_name }};
+
 {% endfor %}
 {% if plan.streams %}
 namespace detail {
