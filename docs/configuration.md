@@ -82,7 +82,7 @@ modules:
   - repository/module.yaml
 ~~~
 
-`analyze-sources` analyzes every listed module and its dependencies. Binding generation currently accepts one logical module per invocation.
+`analyze-sources`, `validate` and `generate` process every listed module and its dependency closure. Each module uses its own targets, names and output directories, so generating modules together or separately writes the same files. A `module.yaml` passed to `--config` generates only that module and reads its dependencies to resolve imports. `--output` needs a module YAML and one target. Every plan is validated before the first file is written. Generated bindings that refer to a declaration of another module are not implemented yet, and such a module fails validation with `NATIVE_UNSUPPORTED`.
 
 ## Local verification
 

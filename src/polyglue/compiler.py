@@ -13,9 +13,7 @@ from polyglue.native_names import valid_cpp_namespace
 from polyglue.native_plan import NativePlan
 from polyglue.objc_profile import ObjcProfile
 from polyglue.semantic_error import SemanticError
-from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_config import load_source_config
-from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
 from polyglue.swift_profile import swift_identifier, swift_throwing_types, swift_type, validate_swift
@@ -30,16 +28,21 @@ class Compiler:
     def from_file(cls, config: str | Path) -> Compiler:
         return cls(Path(config))
 
-    def validate(self, target: str) -> NativePlan:
-        plan, _, _ = self._prepare(target)
+    def modules(self) -> tuple[tuple[str, ...], ...]:
+        _, _, selected = load_source_config(self.config)
+        return selected
+
+    def validate(self, target: str, module: tuple[str, ...] | None = None) -> NativePlan:
+        plan, _, _ = self._prepare(target, module)
         return plan
 
-    def declared_targets(self) -> tuple[str, ...]:
-        _, manifest = self._load()
-        return manifest.targets
+    def declared_targets(self, module: tuple[str, ...] | None = None) -> tuple[str, ...]:
+        _, manifests, selected = load_source_config(self.config)
+        return manifests[self._select(selected, module)].targets
 
-    def prepare_output(self, target: str) -> Path:
-        _, manifest = self._load()
+    def prepare_output(self, target: str, module: tuple[str, ...] | None = None) -> Path:
+        _, manifests, selected = load_source_config(self.config)
+        manifest = manifests[self._select(selected, module)]
         root = manifest.path.parent
         output = root.joinpath(*manifest.output(target).split("/"))
         current = root
@@ -57,22 +60,32 @@ class Compiler:
     def _span(self) -> SourceSpan:
         return SourceSpan(self.config.as_posix(), 1, 1, 1, 1, 0, 0)
 
-    def _load(self) -> tuple[SourceAnalysis, SourceManifest]:
-        analysis, manifests, roots = load_source_config(self.config)
+    def _select(self, selected: tuple[tuple[str, ...], ...], module: tuple[str, ...] | None) -> tuple[str, ...]:
+        if module is None:
+            if len(selected) != 1:
+                raise SemanticError("MODULE_REQUIRED", "Choose a module when the configuration selects several modules", self._span())
 
-        if len(roots) != 1:
-            raise SemanticError("NATIVE_MODULES", "The native backend currently accepts one logical module", self._span())
+            return selected[0]
 
-        return analysis, manifests[roots[0]]
+        if module not in selected:
+            raise SemanticError("UNKNOWN_MODULE", f"The configuration does not select module {'.'.join(module)}", self._span())
 
-    def _prepare(self, target: str) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None]:
+        return module
+
+    def _prepare(self, target: str, module: tuple[str, ...] | None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None]:
         span = self._span()
 
         if target not in {"c", "cpp", "dart", "swift", "kotlin", "objc", "wasm"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
-        analysis, manifest = self._load()
-        plan = lower_native(analysis, span, target, manifest.c_prefix)
+        analysis, manifests, selected = load_source_config(self.config)
+        manifest = manifests[self._select(selected, module)]
+        c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
+        plan = lower_native(analysis, span, target, manifest.name, c_prefixes)
+
+        if plan.imports:
+            imported = ", ".join(".".join(item.module) for item in plan.imports)
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Generated {target} references to declarations of another module are not implemented. The module refers to: {imported}", span)
 
         if target == "cpp":
             namespace = manifest.cpp_namespace or plan.namespace
@@ -101,8 +114,8 @@ class Compiler:
 
         return plan, span, profile
 
-    def generate(self, target: str, output: Path, *, overwrite_owned: bool = False) -> tuple[str, ...]:
-        plan, span, profile = self._prepare(target)
+    def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False) -> tuple[str, ...]:
+        plan, span, profile = self._prepare(target, module)
         environment = Environment(loader=PackageLoader("polyglue", "templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
         files = {"polyglue-native.h": environment.get_template("native/bindings.h.jinja").render(plan=plan).encode("utf-8")}
 

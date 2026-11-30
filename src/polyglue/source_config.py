@@ -25,11 +25,14 @@ def analyze_source_config(config: Path) -> SourceAnalysis:
     return analysis
 
 
+# A project selects every listed module and its dependency closure. A module manifest selects only itself.
 def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ...], SourceManifest], tuple[tuple[str, ...], ...]]:
     config = _manifest_path(config)
     document = read_config_yaml(config)
 
-    if isinstance(document, dict) and "modules" in document:
+    is_project = isinstance(document, dict) and "modules" in document
+
+    if is_project:
         project = _mapping(config, document, "project configuration", {"project", "modules"})
 
         if "project" in project:
@@ -78,7 +81,8 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
 
     roots = tuple(dict.fromkeys(manifests[path].name for path in root_paths))
     analysis = analyze_sources(modules, roots)
-    return analysis, {name: manifests[path] for name, path in owners.items()}, roots
+    selected = tuple(sorted(owners)) if is_project else roots
+    return analysis, {name: manifests[path] for name, path in owners.items()}, selected
 
 
 def _load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceManifest:

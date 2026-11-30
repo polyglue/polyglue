@@ -37,23 +37,27 @@ def main(argv: list[str] | None = None) -> int:
             message = f"Analyzed {len(result.units)} source files and {len(result.symbols)} declarations."
         else:
             compiler = Compiler.from_file(options.config)
-            targets = _targets(compiler, options)
+            jobs = _jobs(compiler, options)
+
+            # Every selected plan is validated before any output is written.
+            for module, targets in jobs:
+                for target in targets:
+                    compiler.validate(target, module)
 
             if options.command == "validate":
-                plans = [compiler.validate(target) for target in targets]
-                module = ".".join(plans[0].module)
-                counts = {"module": module, "targets": list(targets)}
-                message = f"Validated {', '.join(targets)} bindings for {module}."
+                counts = {"modules": [{"module": ".".join(module), "targets": list(targets)} for module, targets in jobs]}
+                message = "\n".join(f"Validated {', '.join(targets)} bindings for {'.'.join(module)}." for module, targets in jobs)
             else:
                 results = []
 
-                for target in targets:
-                    output = options.output or compiler.prepare_output(target)
-                    files = compiler.generate(target, output, overwrite_owned=options.overwrite_owned)
-                    results.append({"target": target, "output": str(output), "files": list(files)})
+                for module, targets in jobs:
+                    for target in targets:
+                        output = options.output or compiler.prepare_output(target, module)
+                        files = compiler.generate(target, output, module=module, overwrite_owned=options.overwrite_owned)
+                        results.append({"module": ".".join(module), "target": target, "output": str(output), "files": list(files)})
 
-                counts = {"targets": results}
-                message = "\n".join(f"Generated {len(result['files'])} {result['target']} files in {result['output']}." for result in results)
+                counts = {"outputs": results}
+                message = "\n".join(f"Generated {len(result['files'])} {result['target']} files for {result['module']} in {result['output']}." for result in results)
     except SemanticError as error:
         if options.json:
             diagnostic = {"code": error.code, "message": str(error), "span": asdict(error.span), "related": [asdict(span) for span in error.related]}
@@ -75,18 +79,24 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _targets(compiler: Compiler, options: argparse.Namespace) -> tuple[str, ...]:
+def _jobs(compiler: Compiler, options: argparse.Namespace) -> tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]:
     span = SourceSpan(options.config.as_posix(), 1, 1, 1, 1, 0, 0)
+    modules = compiler.modules()
+    jobs = []
 
-    if options.target is not None:
-        return (options.target,)
+    for module in modules:
+        targets = (options.target,) if options.target is not None else compiler.declared_targets(module)
 
-    targets = compiler.declared_targets()
+        if not targets:
+            raise SemanticError("TARGET_REQUIRED", f"Choose --target or declare targets in the module YAML of {'.'.join(module)}", span)
 
-    if not targets:
-        raise SemanticError("TARGET_REQUIRED", "Choose --target or declare targets in the module YAML", span)
+        jobs.append((module, targets))
 
-    if options.command == "generate" and options.output is not None and len(targets) > 1:
-        raise SemanticError("TARGET_REQUIRED", "Choose --target when --output is used with several declared targets", span)
+    if options.command == "generate" and options.output is not None:
+        if len(modules) > 1:
+            raise SemanticError("MODULE_REQUIRED", "Use a module YAML when --output is used, because the configuration selects several modules", span)
 
-    return targets
+        if len(jobs[0][1]) > 1:
+            raise SemanticError("TARGET_REQUIRED", "Choose --target when --output is used with several declared targets", span)
+
+    return tuple(jobs)

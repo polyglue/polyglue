@@ -1,5 +1,5 @@
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 from graphlib import TopologicalSorter
 from hashlib import sha256
@@ -14,6 +14,7 @@ from polyglue.literal_kind import LiteralKind
 from polyglue.native_enum import NativeEnum
 from polyglue.native_enum_member import NativeEnumMember
 from polyglue.native_field import NativeField
+from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
 from polyglue.native_names import lower_names
 from polyglue.native_operation import NativeOperation
@@ -39,28 +40,76 @@ _SCALAR_SEQUENCES = {(kind,) for kind in _ARRAY_KINDS}
 _NOMINAL_KINDS = {DeclarationKind.ENUM, DeclarationKind.FLAGS}
 
 
-def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str, c_prefix: str | None) -> NativePlan:
-    if not analysis.units:
+def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], c_prefixes: Mapping[tuple[str, ...], str | None]) -> NativePlan:
+    graph = {scope.header.name: scope.reachable for scope in analysis.scopes}
+
+    if module not in graph:
         raise SemanticError("NATIVE_EMPTY", "Select at least one IDL source to generate native bindings", source_span)
 
-    module = analysis.units[0].header.name
-    module_c_parts = tuple(lower_names(part, source_span, type_name=True, c_prefixed=True)[0] for part in module)
+    if not any(unit.declarations for unit in analysis.units if unit.header.name == module):
+        raise SemanticError("NATIVE_EMPTY", "Select at least one declaration to generate native bindings", source_span)
 
-    prefix = c_prefix or "pg_" + "_".join(module_c_parts)
-    namespace = "::".join(module_c_parts)
+    # A module's reachable set contains every reachable set of its dependencies, so its size orders the closure.
+    dependencies = sorted((name for name in graph[module] if name in graph), key=lambda name: (len(graph[name]), name))
+    types: dict[tuple[str, ...], NativeType] = {}
+    fingerprints: dict[tuple[str, ...], str] = {}
+    prefixes = {name: _module_prefix(name, c_prefixes[name], source_span) for name in (*dependencies, module)}
+
+    for name in dependencies:
+        _lower_module(analysis, source_span, target, name, prefixes[name], types, fingerprints)
+
+    plan = _lower_module(analysis, source_span, target, module, prefixes[module], types, fingerprints)
+    imported: dict[tuple[str, ...], dict[str, NativeType]] = {}
+
+    for native_type in _plan_types(plan):
+        defining_module = native_type.identity[:-1]
+
+        if native_type.identity in types and defining_module != module:
+            imported.setdefault(defining_module, {})[native_type.c_name] = native_type
+
+    imports = tuple(NativeImport(name, prefixes[name], tuple(native_type for _, native_type in sorted(imported[name].items()))) for name in sorted(imported))
+    return replace(plan, imports=imports)
+
+
+def _module_prefix(module: tuple[str, ...], c_prefix: str | None, source_span: SourceSpan) -> str:
+    if c_prefix is not None:
+        return c_prefix
+
+    return "pg_" + "_".join(_module_c_parts(module, source_span))
+
+
+def _module_c_parts(module: tuple[str, ...], source_span: SourceSpan) -> tuple[str, ...]:
+    return tuple(lower_names(part, source_span, type_name=True, c_prefixed=True)[0] for part in module)
+
+
+def _plan_types(plan: NativePlan) -> Iterator[NativeType]:
+    roots = [field.type for record in plan.records for field in record.fields]
+    roots.extend(plan.optionals)
+    roots.extend(plan.results)
+    roots.extend(plan.arrays)
+    roots.extend(plan.lists)
+
+    for interface in plan.interfaces:
+        for operation in interface.operations:
+            roots.append(operation.result)
+            roots.extend(argument.type for argument in operation.arguments)
+
+    while roots:
+        native_type = roots.pop()
+        yield native_type
+        roots.extend(native_type.result_arguments)
+        roots.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element) if item is not None)
+
+
+def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], fingerprints: dict[tuple[str, ...], str]) -> NativePlan:
+    namespace = "::".join(_module_c_parts(module, source_span))
     entries = {}
 
     for unit, scope in zip(analysis.units, analysis.scopes, strict=True):
-        if unit.header.name != module:
-            raise SemanticError("NATIVE_MODULES", "The native backend currently accepts one logical module", unit.header.span)
+        if unit.header.name == module:
+            for declaration in unit.declarations:
+                entries[(*module, declaration.name)] = (declaration, scope)
 
-        for declaration in unit.declarations:
-            entries[(*module, declaration.name)] = (declaration, scope)
-
-    if not entries:
-        raise SemanticError("NATIVE_EMPTY", "Select at least one declaration to generate native bindings", source_span)
-
-    types = {}
     enums = []
     constants: set[str] = set()
     c_names: set[str] = set()
@@ -142,12 +191,12 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
     for identity, record in records.items():
         dependencies = (field.type.optional_payload or field.type for field in record.fields)
-        graph[identity] = tuple(dependency.identity for dependency in dependencies if dependency.record)
+        graph[identity] = tuple(dependency.identity for dependency in dependencies if dependency.record and dependency.identity in records)
 
     layouts: dict[str, NativeRecord | NativeType] = {}
     arrays: dict[str, NativeType] = {}
     lists: dict[str, NativeType] = {}
-    fingerprints = {enum.type.identity: _fingerprint((enum.type.nominal, sorted((member.logical_name, member.value) for member in enum.members))).hex() for enum in enums}
+    fingerprints.update({enum.type.identity: _fingerprint((enum.type.nominal, sorted((member.logical_name, member.value) for member in enum.members))).hex() for enum in enums})
 
     for identity in TopologicalSorter(graph).static_order():
         record = records[identity]
@@ -179,7 +228,7 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     if target not in {"c", "cpp"} and any(item.array_element is not None and item.array_element.nominal for item in arrays.values()):
         raise _unsupported("Enum and flags lists currently require the C or C++ target", source_span)
 
-    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()))
+    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()), ())
 
 
 def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], NativeType]) -> NativeType:

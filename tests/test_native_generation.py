@@ -8,7 +8,10 @@ from filelock import FileLock
 from polyglue import generated_output
 from polyglue.cli import main
 from polyglue.compiler import Compiler
+from polyglue.native_lowering import lower_native
 from polyglue.semantic_error import SemanticError
+from polyglue.source_config import load_source_config
+from polyglue.source_span import SourceSpan
 
 _SOURCE = """
 record Outer { item: Inner; }
@@ -169,10 +172,10 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
     arguments = ["--config", str(config), "--target", "c", "--json"]
 
     assert main(["validate", *arguments]) == 0
-    assert json.loads(capsys.readouterr().out) == {"module": "demo", "targets": ["c"]}
+    assert json.loads(capsys.readouterr().out) == {"modules": [{"module": "demo", "targets": ["c"]}]}
     assert set(tmp_path.iterdir()) == initial
     assert main(["generate", *arguments, "--output", str(destination)]) == 0
-    assert json.loads(capsys.readouterr().out) == {"targets": [{"target": "c", "output": str(destination), "files": ["polyglue-native.h"]}]}
+    assert json.loads(capsys.readouterr().out) == {"outputs": [{"module": "demo", "target": "c", "output": str(destination), "files": ["polyglue-native.h"]}]}
 
 
 def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path, capsys):
@@ -189,7 +192,7 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
     assert main(["generate", *no_targets, "--output", str(tmp_path / "out")]) == 1
     assert "Choose --target when --output is used" in capsys.readouterr().err
     assert main(["generate", *no_targets]) == 0
-    assert capsys.readouterr().out == f"Generated 1 c files in {tmp_path / 'build/native/c'}.\nGenerated 2 cpp files in {tmp_path / 'generated/cpp'}.\n"
+    assert capsys.readouterr().out == f"Generated 1 c files for demo in {tmp_path / 'build/native/c'}.\nGenerated 2 cpp files for demo in {tmp_path / 'generated/cpp'}.\n"
     assert "struct app_demo_value_outer" in (tmp_path / "build/native/c/polyglue-native.h").read_text(encoding="utf-8")
     assert (tmp_path / "generated/cpp/polyglue-native.hpp").is_file()
 
@@ -639,7 +642,7 @@ def test_async_value_generation_captures_arguments_and_materializes_results(tmp_
         assert "polyglue_private_capture_pg_demo_value_outer(arg1, &cursor)" in header
 
 
-def test_rejects_wrong_targets_empty_selection_and_multi_module_plan(tmp_path):
+def test_rejects_wrong_targets_empty_selection_and_ambiguous_module_choice(tmp_path):
     first = tmp_path / "first"
     config = project(first)
     with pytest.raises(SemanticError) as raised:
@@ -656,15 +659,77 @@ def test_rejects_wrong_targets_empty_selection_and_multi_module_plan(tmp_path):
     project(tmp_path / "second", "record Item { id: int32; }", "other")
     config = tmp_path / "polyglue.yaml"
     config.write_text("modules: [first/module.yaml, second/module.yaml]", encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    assert compiler.modules() == (("demo",), ("other",))
     with pytest.raises(SemanticError) as raised:
-        Compiler.from_file(config).validate("cpp")
-    assert raised.value.code == "NATIVE_MODULES"
+        compiler.validate("cpp")
+    assert raised.value.code == "MODULE_REQUIRED"
+    with pytest.raises(SemanticError) as raised:
+        compiler.validate("cpp", ("missing",))
+    assert raised.value.code == "UNKNOWN_MODULE"
+    assert compiler.validate("cpp", ("other",)).module == ("other",)
 
-    dependent = first / "module.yaml"
-    dependent.write_text("module: {name: demo}\nsources: [main.idl]\ndependencies: {other: {path: ../second/module.yaml}}", encoding="utf-8")
-    with pytest.raises(SemanticError) as raised:
-        Compiler.from_file(dependent).validate("cpp")
-    assert raised.value.code == "NATIVE_MODULES"
+
+def _layered_project(root: Path, repository: str, domain_prefix: str = "dom") -> Path:
+    root.mkdir()
+    project(root / "domain", "record User { id: uint64; } enum Role { Admin = 1 } interface Clock { now(): int64; }", "domain")
+    (root / "domain" / "module.yaml").write_text(f"module: {{name: domain}}\nsources: [main.idl]\ntargets: {{c: {{prefix: {domain_prefix}}}, cpp: {{}}}}\n", encoding="utf-8")
+    project(root / "repository", repository, "repository")
+    (root / "repository" / "module.yaml").write_text("module: {name: repository}\nsources: [main.idl]\ndependencies: {domain: {path: ../domain/module.yaml}}\ntargets: {c: {}, cpp: {}}\n", encoding="utf-8")
+    config = root / "polyglue.yaml"
+    config.write_text("modules: [repository/module.yaml]", encoding="utf-8")
+    return config
+
+
+def test_dependency_references_keep_the_defining_module_identity(tmp_path):
+    repository = "import domain.User; import domain.Role; record Account { owner: User; role: optional<Role>; } interface Users { find(id: uint64): User; roles(): list<Role>; }"
+    config = _layered_project(tmp_path / "first", repository)
+    analysis, manifests, selected = load_source_config(config)
+    c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
+    span = SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0)
+
+    plan = lower_native(analysis, span, "cpp", ("repository",), c_prefixes)
+    assert selected == (("domain",), ("repository",))
+    assert [(item.module, item.prefix, [native_type.c_name for native_type in item.types]) for item in plan.imports] == [(("domain",), "dom", ["dom_enum_role", "dom_value_user"])]
+    assert [record.type.c_name for record in plan.records] == ["pg_repository_value_account"]
+    assert not lower_native(analysis, span, "cpp", ("domain",), c_prefixes).imports
+
+    renamed = _layered_project(tmp_path / "renamed", repository, "identity")
+    analysis, manifests, _ = load_source_config(renamed)
+    c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
+    renamed_plan = lower_native(analysis, span, "cpp", ("repository",), c_prefixes)
+    assert [native_type.c_name for native_type in renamed_plan.imports[0].types] == ["identity_enum_role", "identity_value_user"]
+    assert renamed_plan.interfaces[0].contract == plan.interfaces[0].contract
+
+    compiler = Compiler.from_file(config)
+    with pytest.raises(SemanticError, match="The module refers to: domain") as raised:
+        compiler.validate("c", ("repository",))
+    assert raised.value.code == "NATIVE_UNSUPPORTED"
+    assert compiler.validate("c", ("domain",)).module == ("domain",)
+
+
+def test_project_generates_every_module_like_separate_generation(tmp_path, capsys):
+    repository = "record Account { id: uint64; } interface Accounts { count(): int32; }"
+    together = _layered_project(tmp_path / "together", repository)
+    separate = _layered_project(tmp_path / "separate", repository).parent
+
+    assert main(["generate", "--config", str(together)]) == 0
+    output = capsys.readouterr().out.splitlines()
+    assert output[0] == f"Generated 1 c files for domain in {tmp_path / 'together/domain/generated/c'}."
+    assert len(output) == 4
+    assert main(["generate", "--config", str(together), "--target", "c", "--output", str(tmp_path / "out")]) == 1
+    assert "MODULE_REQUIRED: Use a module YAML when --output is used" in capsys.readouterr().err
+
+    for module in ("domain", "repository"):
+        assert main(["generate", "--config", str(separate / module / "module.yaml")]) == 0
+
+    for module in ("domain", "repository"):
+        for target in ("c", "cpp"):
+            left = tmp_path / "together" / module / "generated" / target
+            right = separate / module / "generated" / target
+            names = sorted(path.relative_to(left).as_posix() for path in left.rglob("*") if path.is_file())
+            assert names == sorted(path.relative_to(right).as_posix() for path in right.rglob("*") if path.is_file())
+            assert all((left / name).read_bytes() == (right / name).read_bytes() for name in names)
 
 
 @pytest.mark.parametrize("module", ["std", "class"])

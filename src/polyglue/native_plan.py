@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from polyglue.native_enum import NativeEnum
+from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
@@ -17,6 +18,7 @@ class NativePlan:
     results: tuple[NativeType, ...]
     arrays: tuple[NativeType, ...]
     lists: tuple[NativeType, ...]
+    imports: tuple[NativeImport, ...]
 
     @property
     def records(self) -> tuple[NativeRecord, ...]:
