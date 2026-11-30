@@ -42,6 +42,7 @@ jobs:
       - name: Media player service
         run: |
           work="$PWD/build/objc-player"
+          mkdir -p "$work"
           uv run --locked polyglue generate --target objc --config examples/player/module.yaml --output "$work/objc"
           uv run --locked polyglue generate --target cpp --config examples/player/module.yaml --output "$work/cpp"
           cmake -S examples/player/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
