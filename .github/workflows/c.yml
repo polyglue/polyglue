@@ -105,6 +105,7 @@ jobs:
       - run: uv sync --locked
       - name: Generate and execute the calculator against the runtime DLL
         run: |
+          mkdir -p build
           uv run --locked polyglue generate --config examples/native/module.yaml --target c --output build/generated-native
           cmake -S examples/native -B build/consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-native" -DPOLYGLUE_SHARED=ON -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$PWD/build/bin"
           cmake --build build/consumer --config Release --parallel
