@@ -1,6 +1,6 @@
 # PolyGlue for C++
 
-C++ is the most complete PolyGlue target. Every IDL feature that PolyGlue generates today is available in C++20, and C++ is usually where the shared core of an app lives. This page shows how to build the generated code, implement and call interfaces, use the service registry and use each IDL feature.
+C++ is the most complete PolyGlue target. Every IDL feature that PolyGlue generates today is available in C++20, and C++ is usually where the shared core of an app lives. This page shows how to build the generated code, implement and call interfaces, share services through service slots and use each IDL feature.
 
 ## Generate and build
 
@@ -101,7 +101,7 @@ auto observation = polyglue::ServiceRegistry::observe<app::demo::Store>([store] 
 });
 ```
 
-[Share services between layers](../cross-layer-calls.md) shows services shared between C++, Swift and Kotlin.
+[Share services between layers](../cross-layer-calls.md#c) implements and uses a media player in C++ and in every other language.
 
 ## Types
 

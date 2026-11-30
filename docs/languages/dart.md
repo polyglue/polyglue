@@ -217,6 +217,30 @@ PolyGlue respects Dart isolates. These rules come from [interop_check.dart](../.
 - Async results come back on the isolate that made the call.
 - A worker isolate can use PolyGlue too. Attach, open a context and close everything inside that isolate, for example inside `Isolate.run`.
 
+## Set and use services
+
+Every interface has one service slot for the whole app. `bindings.services` reaches the slots from this isolate. Set your implementation so other layers can use it, and get services that other layers set.
+
+```dart
+final services = bindings.services;
+services.set<Store>(CheckingStore());
+
+final store = services.get<Store>();
+final reply = store.text('hello');
+```
+
+`get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. A call made while the slot is empty throws `PolyGlueError` with status 19, `MISSING_SERVICE`. The last set wins, `clear<T>()` empties the slot and never brings back an earlier implementation, and `contains<T>()` tells you whether the slot holds an implementation right now.
+
+After the data of your implementation changes, call `notify<T>()`. `observe<T>()` returns a `Stream<void>`. It emits once when you start listening and again after every set, clear and notify.
+
+```dart
+final subscription = services.observe<Store>().listen((_) {
+  print(services.contains<Store>());
+});
+```
+
+Other languages call a Dart implementation only while Dart is calling into native code through PolyGlue, because Dart runs it on its isolate. A call from another thread fails without entering Dart. Before the isolate ends, cancel your subscriptions and call `await services.close()`. It clears the slots Dart set, closes Dart's observations and releases Dart's service references. The full example is [interop_check.dart](../../examples/dart/interop_check.dart). [Share services between layers](../cross-layer-calls.md#dart) implements and uses a media player.
+
 ## Flutter
 
 Two Flutter apps run in CI on macOS, on an iOS simulator and on an Android emulator. Each one generates the bindings, builds the native library with CMake and bundles it with a Flutter build hook in `hook/build.dart`.
@@ -487,7 +511,6 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Async providers written in Dart.
 - `@dart.name`.
-- The service registry. Today Dart gets a native provider through an exported C function and `bindNative`, as shown above.
 - Dart Web. Only Dart Native is generated.
 
 ## Next steps

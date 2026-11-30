@@ -218,7 +218,7 @@ polyglue_service_notify(key);
 polyglue_service_observation_close(observation);
 ```
 
-Closing never waits for a `notify` that is running, so `notify` may close its own observation. The full example is [examples/native-registry/registry-c.c](../../examples/native-registry/registry-c.c), and [tests/native/service-slots.c](../../tests/native/service-slots.c) covers every case.
+Closing never waits for a `notify` that is running, so `notify` may close its own observation. The full example is [examples/native-registry/registry-c.c](../../examples/native-registry/registry-c.c), and [tests/native/service-slots.c](../../tests/native/service-slots.c) covers every case. [Share services between layers](../cross-layer-calls.md#c-function-tables) implements a media player in C with a pthread mutex.
 
 ## Types
 

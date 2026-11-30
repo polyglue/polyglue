@@ -67,7 +67,7 @@ try ServiceRegistry.set(Store.self, MemoryStore())
 
 The last set wins. When another layer sets a `Store` later, every caller reaches that one. `try ServiceRegistry.clear(Store.self)` empties the slot and never brings back an earlier implementation. `try ServiceRegistry.contains(Store.self)` tells you whether the slot holds an implementation right now.
 
-A type that must run on the main thread, such as a player, can be `@MainActor`. Its async operations then run on the main actor.
+A type with async operations that must run on the main thread can be `@MainActor`. Its async operations then run on the main actor. A synchronous service is called on the caller's thread, so it guards its own state with a lock instead.
 
 ## Observe a service
 
@@ -87,7 +87,7 @@ for await _ in try ServiceRegistry.observe(Store.self) {
 }
 ```
 
-[Share services between layers](../cross-layer-calls.md) shows a Swift media player used from C++.
+[Share services between layers](../cross-layer-calls.md#swift) implements a media player with `AVAudioPlayer` and a `Mutex`, and C++ controls it.
 
 ## Errors
 

@@ -123,7 +123,7 @@ polyglue_context_release(context);
 
 ### Call a C++ provider from Objective-C
 
-The C++ side implements the generated `calculator::Calculator` class and binds it. Objective-C has no service registry yet, so you hand the provider to Objective-C yourself. Write a small C function that binds the provider and returns its owner token.
+The C++ side implements the generated `calculator::Calculator` class and binds it. This example hands the provider to Objective-C directly with a small C function that binds the provider and returns its owner token. [Set and use services](#set-and-use-services) shows the simpler way through service slots.
 
 ```cpp
 class NativeCalculator final : public calculator::Calculator {
@@ -280,6 +280,31 @@ try provider.close()
 ```
 
 Your own C functions, such as `bind_cpp_calculator`, need their own module map or bridging header so Swift can see them. PolyGlue also has a separate Swift target that does not go through Objective-C.
+
+## Set and use services
+
+Every interface has one service slot for the whole app. Each interface gets a generated service class, `<Prefix><Name>Service`. With the prefix `Calc`, that is `CalcCalculatorService`. Set your implementation so other layers can use it, and get services that other layers set.
+
+```objc
+NSError *error = nil;
+[CalcCalculatorService set:[[ObjcCalculator alloc] initWithRegistrationThread:pthread_self()] error:&error];
+
+id<CalcCalculator> calculator = [CalcCalculatorService getWithError:&error];
+CalcAnswer *answer = [calculator sum:[[CalcOperands alloc] initWithLeftValue:2 rightValue:3] error:&error];
+```
+
+`getWithError:` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. A call made while the slot is empty fails with `POLYGLUE_MISSING_SERVICE`. The last set wins, `clearWithError:` empties the slot and never brings back an earlier implementation, and `containsWithError:` tells you whether the slot holds an implementation right now.
+
+Other languages call your implementation from their own threads, so protect its data with `@synchronized` or another lock. After the data changes, call `notifyWithError:`. Observers get a block on the dispatch queue they choose after every set, clear and notify. Keep the observation while you want signals, and call `close` to stop.
+
+```objc
+dispatch_queue_t queue = dispatch_get_main_queue();
+PolyGlueObjcServiceObservation *observation = [CalcCalculatorService observeOnQueue:queue handler:^{
+    NSLog(@"the calculator changed");
+} error:&error];
+```
+
+Swift sees the class as `CalculatorService` with throwing methods, such as `try CalculatorService.get()` and `try CalculatorService.contains()`. The full example is [calculator-check.m](../../examples/apple/objc/calculator-check.m). [Share services between layers](../cross-layer-calls.md#objective-c) implements a media player with `AVAudioPlayer`, and C++ controls it.
 
 ## Types
 
@@ -514,7 +539,6 @@ The `objc` target rejects these IDL features today.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
 - Custom selectors with `@objc.selector`.
-- The service registry. Hand owner tokens across with your own C function, as shown above.
 
 ## Next steps
 

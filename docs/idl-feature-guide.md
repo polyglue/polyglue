@@ -42,7 +42,7 @@ val store = ServiceRegistry.get(Store::class)
 | [Optional values](#optional-values) | yes | yes | yes | yes | yes | yes | yes |
 | [Arrays and lists](#arrays-and-lists) of numbers, text and bytes | yes | yes | yes | yes | yes | yes | yes |
 | [Interfaces](#interfaces) | yes | yes | yes | yes | yes | yes | yes |
-| [Service slots](#service-slots) | yes | yes | yes | yes | no | no | no |
+| [Service slots](#service-slots) | yes | yes | yes | yes | yes | yes | yes |
 | [Async operations](#async-operations) | yes | yes | yes | yes | no | yes | no |
 | [Results](#results) | yes | yes | yes | yes | no | yes | no |
 | [Lists of records and enums](#lists-of-records-and-enums) | yes | yes | no | no | no | no | no |
@@ -342,7 +342,7 @@ try ServiceRegistry.set(Store.self, MemoryStore())
 ServiceRegistry.set(Store::class, MemoryStore())
 ```
 
-Each language also has `clear`, `contains`, `notify` and `observe`. [Share services between layers](cross-layer-calls.md) explains them.
+Objective-C, Dart and JavaScript set and get services too, with `[PolyGlueDemoStoreService set:error:]`, `bindings.services.set<Store>(...)` and `bindings.services.set(Store, ...)`. Each language also has `clear`, `contains`, `notify` and `observe`. [Share services between layers](cross-layer-calls.md) implements and uses a media player service in every language.
 
 ## Async operations
 

@@ -261,6 +261,35 @@ A context does not close while it still has open owners. The close throws a `Pol
 
 The full code that CI runs in Node and Chromium is in [examples/wasm/values](../../examples/wasm/values) and [examples/native-values](../../examples/native-values).
 
+## Set and use services
+
+Every interface has one service slot for the whole app. Each interface also has a runtime export with the same name, such as `Store`. It is the token for the service. Import it next to `loadBindings`. `bindings.services` reaches the slots.
+
+```js
+const { services } = bindings;
+services.set(Store, {
+    echo: (input) => input,
+    text: (input) => input.toUpperCase(),
+    binary: (input) => input,
+    length: (input) => BigInt(new TextEncoder().encode(input).length),
+});
+
+const service = services.get(Store);
+const reply = service.text("hello");
+service.close();
+```
+
+`get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. Close it when you are done. A call made while the slot is empty throws `PolyGlueError` with status 19, `MISSING_SERVICE`. The last set wins, `clear` empties the slot and never brings back an earlier implementation, and `contains` tells you whether the slot holds an implementation right now.
+
+After the data of your implementation changes, call `services.notify(Store)`. `observe` calls your listener in a microtask after every set, clear and notify, never inside the call that made the change.
+
+```js
+const observation = services.observe(Store, () => console.log(services.contains(Store)));
+observation.close();
+```
+
+In TypeScript, `set`, `get` and `observe` are typed by the token. The full example is [interop-check.mjs](../../examples/wasm/interop-check.mjs). [Share services between layers](../cross-layer-calls.md#javascript-and-typescript) implements a media player with the browser audio element, and C++ controls it.
+
 ## Types
 
 | IDL type | TypeScript type |
@@ -463,7 +492,6 @@ The C functions now use `acme_store` instead of `store`, for example `polyglue_d
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- Service registry. JavaScript gets a C++ provider with `bindNative` and an exported C++ function, as shown above.
 - Async operations and `Promise` results.
 - `Result` return types.
 - Lists of records or enums.

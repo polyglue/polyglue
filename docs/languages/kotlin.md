@@ -128,7 +128,7 @@ scope.launch {
 }
 ```
 
-[Share services between layers](../cross-layer-calls.md) shows a Kotlin media player used from C++.
+[Share services between layers](../cross-layer-calls.md#kotlin) implements a media player with Android's `MediaPlayer` and `synchronized`, and C++ controls it.
 
 ## Errors
 
