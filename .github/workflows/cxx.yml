@@ -73,6 +73,14 @@ jobs:
           cmake --build build/stream-consumer --parallel
           ctest --test-dir build/stream-consumer --output-on-failure
 
+      - name: Data values
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-data-values/module.yaml --target cpp --output build/generated-data-values
+          cmake -S examples/native-data-values -B build/data-value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-data-values" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/data-value-consumer --parallel
+          ctest --test-dir build/data-value-consumer --output-on-failure
+
       - name: Reference values
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

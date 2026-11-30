@@ -1193,10 +1193,8 @@ def test_buffers_lower_to_views_and_shared_references(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("interface Processor { keep(data: optional<DataRef>): void; }", "cpp", "Optional DataRef values are not implemented"),
-        ("record Frame { pixels: DataRef; } record Holder { frame: optional<Frame>; }", "cpp", "Optional DataRef values are not implemented"),
-        ("enum Failure { Missing = 1 } interface Processor { load(): Result<DataRef, Failure>; }", "cpp", "Result values with callbacks or DataRef are not implemented"),
-        ("interface Processor { async keep(data: DataRef): void; }", "cpp", "Buffers currently cross synchronous C and C\\+\\+ operations"),
+        ("interface Processor { async keep(data: optional<DataRef>): void; }", "cpp", "Async operations pass DataRef only as a direct parameter or result"),
+        ("record Frame { pixels: DataRef; } interface Processor { async load(): Frame; }", "cpp", "Async operations pass DataRef only as a direct parameter or result"),
         ("interface Processor { keep(data: DataRef): void; }", "kotlin", "Buffers currently cross synchronous C and C\\+\\+ operations"),
         ("record Frame { pixels: DataRef; }", "swift", "Buffers currently cross synchronous C and C\\+\\+ operations"),
     ],
@@ -1524,3 +1522,18 @@ def test_interface_references_cross_optionals_results_and_lists(tmp_path):
     assert (load.result.c_name, load.result.captures_providers) == ("pg_demo_result_17_interface_greeter_enum_failure", True)
     assert (all_greeters.result.c_name, all_greeters.result.record_element.interface, all_greeters.result.captures_providers) == ("pg_demo_list_interface_greeter", "pg_demo_interface_greeter", True)
     assert plan.records[0].type.captures_providers
+
+
+def test_data_refs_cross_optionals_results_lists_and_async_operations(tmp_path):
+    source = "enum Failure { Missing = 1 } record Page { cover: optional<DataRef>; chunks: list<DataRef>; } interface Archive { find(): optional<DataRef>; load(): Result<DataRef, Failure>; echo(page: optional<Page>): list<DataRef>; } interface Loader { async fetch(): DataRef; async measure(data: DataRef, cancellation: CancellationToken): uint64; }"
+    output = tmp_path / "out"
+    compiler = Compiler.from_file(project(tmp_path / "input", source))
+    plan = compiler.validate("cpp")
+    compiler.generate("cpp", output)
+    header = (output / "polyglue-native.h").read_text(encoding="utf-8")
+    archive = next(interface for interface in plan.interfaces if interface.cpp_name == "Archive")
+
+    assert [operation.result.c_name for operation in archive.operations] == ["pg_demo_optional_data_ref", "pg_demo_result_8_data_ref_enum_failure", "pg_demo_list_data_ref"]
+    assert all(operation.result.captures_buffers for operation in archive.operations) and plan.uses_buffers
+    assert "pg_data_retain(arg1, &retained1)" in header and "(void)pg_data_release(arguments->arg1);" in header and "pg_data_clear(&arguments->arg1);" in header
+    assert "pg_demo_async_loader_fetch_result_destroy" in header and "(void)cursor;" in header

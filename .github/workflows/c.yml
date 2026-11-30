@@ -103,6 +103,13 @@ jobs:
           cmake --build build/reference-value-consumer --parallel
           ctest --test-dir build/reference-value-consumer --output-on-failure
 
+      - name: Data values
+        run: |
+          uv run --locked polyglue generate --config examples/native-data-values/module.yaml --target c --output build/generated-data-values
+          cmake -S examples/native-data-values -B build/data-value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-data-values" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/data-value-consumer --parallel
+          ctest --test-dir build/data-value-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async

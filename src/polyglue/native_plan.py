@@ -53,7 +53,7 @@ class NativePlan:
         types = [field.type for record in self.records for field in record.fields]
         types.extend(item.type for interface in self.interfaces for operation in interface.operations for item in operation.arguments)
         types.extend(operation.result for interface in self.interfaces for operation in interface.operations)
-        return any(native_type.buffer for native_type in types)
+        return any(native_type.buffer or native_type.captures_buffers for native_type in types)
 
     @property
     def uses_cancellation(self) -> bool:

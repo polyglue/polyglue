@@ -1,0 +1,21 @@
+enum Failure {
+    Missing = 1,
+}
+
+record Page {
+    cover: optional<DataRef>;
+    chunks: list<DataRef>;
+}
+
+interface Archive {
+    find(name: string): optional<DataRef>;
+    load(name: string): Result<DataRef, Failure>;
+    all(): list<DataRef>;
+    total(chunks: list<DataRef>): uint64;
+    echo(page: optional<Page>): optional<Page>;
+}
+
+interface Loader {
+    async fetch(size: int32): DataRef;
+    async measure(data: DataRef, extra: DataRef): uint64;
+}

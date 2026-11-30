@@ -265,11 +265,6 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
         _collect_layouts(layouts, arrays, lists, (field.type for field in fields))
 
         for field in fields:
-            payload = field.type.optional_payload
-
-            if payload is not None and payload.captures_buffers:
-                raise _unsupported("Optional DataRef values are not implemented", entries[identity][0].span)
-
             if _reaches(field.type, "temporal") and target not in _REFERENCE_TARGETS:
                 raise _unsupported("Dates, timestamps and durations currently require the C or C++ target", entries[identity][0].span)
 
@@ -476,7 +471,7 @@ def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], N
         resolved = types[payload.identity]
         return replace(native_type, optional_payload=resolved, captures_list=resolved.captures_list)
 
-    if native_type.record_element is not None:
+    if native_type.record_element is not None and native_type.record_element.record:
         resolved = types[native_type.record_element.identity]
         return replace(native_type, record_element=resolved, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers)
 
@@ -592,8 +587,14 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         if tokens > 1:
             raise _unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)
 
-        if (method.asynchronous or target not in _REFERENCE_TARGETS) and any(item.buffer or item.captures_buffers for item in (result, *(argument.type for argument in arguments))):
+        # An async operation retains direct DataRef arguments and results. Views and nested owners stay synchronous.
+        nested = (item for item in (result, *(argument.type for argument in arguments)) if (item.buffer and item.buffer != "reference") or (item.captures_buffers and not item.buffer))
+
+        if target not in _REFERENCE_TARGETS and any(item.buffer or item.captures_buffers for item in (result, *(argument.type for argument in arguments))):
             raise _unsupported("Buffers currently cross synchronous C and C++ operations", method.metadata.span)
+
+        if method.asynchronous and any(nested):
+            raise _unsupported("Async operations pass DataRef only as a direct parameter or result", method.metadata.span)
 
         operations.append(NativeOperation(method.name, c_method, cpp_method, function, arguments, result, async_prefix, None))
 
@@ -633,6 +634,9 @@ def _seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph
 def _payload_name(native_type: NativeType, prefix: str) -> str:
     if native_type.interface:
         return native_type.interface.removeprefix(f"{prefix}_")
+
+    if native_type.buffer == "reference":
+        return "data_ref"
 
     return native_type.identity[0] if len(native_type.identity) == 1 else native_type.c_name.removeprefix(f"{prefix}_")
 
@@ -740,15 +744,18 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
     success_type = _lower_type(success, scope, types, prefix, result=True)
     error_type = _lower_type(error, scope, types, prefix)
 
-    if success_type.callback or error_type.callback or success_type.captures_buffers or error_type.captures_buffers:
-        raise _unsupported("Result values with callbacks or DataRef are not implemented", node.span)
+    if success_type.callback or error_type.callback:
+        raise _unsupported("Result values with callbacks are not implemented", node.span)
 
     arguments = (success_type, error_type)
     success_name = _payload_name(success_type, prefix)
     error_name = _payload_name(error_type, prefix)
     c_name = f"{prefix}_result_{len(success_name)}_{success_name}_{error_name}"
     identity = ("Result", c_name)
-    lowered = NativeType(identity, c_name, "", owned_name=f"polyglue_owned_{c_name}", result_arguments=arguments, captures_list=any(argument.captures_list for argument in arguments), captures_providers=any(argument.captures_providers for argument in arguments))
+    captures_list = any(argument.captures_list for argument in arguments)
+    captures_providers = any(argument.captures_providers for argument in arguments)
+    captures_buffers = any(argument.captures_buffers for argument in arguments)
+    lowered = NativeType(identity, c_name, "", owned_name=f"polyglue_owned_{c_name}", result_arguments=arguments, captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
     return results.setdefault(c_name, lowered)
 
 
@@ -777,11 +784,8 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
             if payload.callback:
                 raise _unsupported("Optional callbacks are not implemented", node.span)
 
-            if payload.captures_buffers:
-                raise _unsupported("Optional DataRef values are not implemented", node.span)
-
             c_name = f"{prefix}_optional_{_payload_name(payload, prefix)}"
-            return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload, captures_list=payload.captures_list, captures_providers=payload.captures_providers)
+            return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload, captures_list=payload.captures_list, captures_providers=payload.captures_providers, captures_buffers=payload.captures_buffers)
 
         sequence = node.name[0]
 
@@ -810,10 +814,13 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
                 cpp_name = f"::std::vector<{element.cpp_name}>"
                 return NativeType(("list", *element.identity), f"{prefix}_list_{name}", cpp_name, value_kind=kind, owned_name="pg_token", array_element=element, captures_list=True)
 
-            # A list of records or interface references carries its own element array, so the element must already be resolved.
-            if element is not None and (element.record or (element.interface and not element.callback)):
-                c_name = f"{prefix}_list_{_payload_name(element, prefix)}"
-                return NativeType(("list", *element.identity), c_name, "", owned_name=f"polyglue_owned_{c_name}", record_element=element, captures_list=True, captures_providers=element.captures_providers)
+        owner = _owner_element(node.arguments[0], scope, types, prefix) if node.name == ("list",) else None
+
+        # A list of records, interface references or DataRef owners carries its own element array, so the element must already be resolved.
+        if owner is not None:
+            element = owner
+            c_name = f"{prefix}_list_{_payload_name(element, prefix)}"
+            return NativeType(("list", *element.identity), c_name, "", owned_name=f"polyglue_owned_{c_name}", record_element=element, captures_list=True, captures_providers=element.captures_providers, captures_buffers=element.captures_buffers)
 
         if node.name == ("bool",):
             return NativeType(node.name, "uint8_t", "bool", boolean=True)
@@ -856,6 +863,18 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
             return types[types[identity].identity]
 
     raise _unsupported(f"Native type is not implemented: {'.'.join(node.name)}", node.span)
+
+
+def _owner_element(argument: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType | None:
+    if argument.builtin:
+        return _BUFFER_TYPES[argument.name] if argument.name == ("DataRef",) else None
+
+    element = _lower_type(argument, scope, types, prefix) if argument.arguments else types.get(scope.resolve(argument.name, argument.span))
+
+    if element is not None and (element.record or (element.interface and not element.callback)):
+        return element
+
+    return None
 
 
 def _instance_name(node: TypeExpression, scope: SourceScope, types: Mapping[tuple[str, ...], NativeType]) -> str:

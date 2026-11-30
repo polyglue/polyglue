@@ -19,9 +19,24 @@ static inline pg_status {{ operation.async_prefix }}_complete(pg_token completio
         return status == PG_OK ? PG_RESOURCE_EXHAUSTED : status;
     }
 
+{% if operation.result.buffer == "reference" %}
+    pg_token retained = {{ plan.guard }}_ZERO;
+    status = pg_data_retain(result, &retained);
+
+    if (status != PG_OK) {
+        free(data);
+        const pg_status failure = status;
+        status = {{ operation.async_prefix }}_fail(completion, failure);
+        return status == PG_OK ? failure : status;
+    }
+
+    *data = retained;
+    pg_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
+{% else %}
     uint8_t *cursor = (uint8_t *)(data + 1);
     *data = {{ capture(operation.result, "result", "&cursor") }};
     pg_async_payload payload = {data, {{ operation.async_prefix }}_destroy};
+{% endif %}
     status = pg_async_complete(completion, {{ operation.async_prefix }}_contract(), PG_OK, &payload);
     free(payload.data);
     return status;

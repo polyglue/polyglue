@@ -1,0 +1,166 @@
+#include "polyglue-native.hpp"
+
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#define CHECK(condition)                                                                 \
+    do {                                                                                 \
+        if (!(condition)) {                                                              \
+            std::fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); \
+            std::abort();                                                                \
+        }                                                                                \
+    } while (0)
+
+namespace {
+
+using archive::Failure;
+
+// Owners of the same storage read the same bytes in place.
+const std::uint8_t* storage(const polyglue::DataRef& data) {
+    const std::uint8_t* pointer = nullptr;
+    data.read([&pointer](std::span<const std::uint8_t> view) { pointer = view.data(); });
+    return pointer;
+}
+
+uint64_t copies() {
+    uint64_t count = 0;
+    pg_data_copy_count(&count, nullptr);
+    return count;
+}
+
+class Archive final : public archive::Archive {
+   public:
+    explicit Archive(polyglue::DataRef stored) : stored_(std::move(stored)) {}
+
+    std::optional<polyglue::DataRef> find(std::string name) override {
+        if (name == "cover") {
+            return stored_;
+        }
+
+        return std::nullopt;
+    }
+
+    polyglue::Result<polyglue::DataRef, Failure> load(std::string name) override {
+        if (name == "cover") {
+            return polyglue::Result<polyglue::DataRef, Failure>::success(stored_);
+        }
+
+        return polyglue::Result<polyglue::DataRef, Failure>::failure(Failure::Missing);
+    }
+
+    std::vector<polyglue::DataRef> all() override { return {stored_, stored_}; }
+
+    uint64_t total(std::vector<polyglue::DataRef> chunks) override {
+        uint64_t size = 0;
+
+        for (const auto& chunk : chunks) {
+            size += chunk.bytes().size();
+        }
+
+        return size;
+    }
+
+    std::optional<archive::Page> echo(std::optional<archive::Page> page) override { return page; }
+
+   private:
+    polyglue::DataRef stored_;
+};
+
+class Loader final : public archive::Loader::Provider {
+   public:
+    explicit Loader(pg_token context) : context_(context) {}
+
+    void fetch(int32_t size, polyglue::Completion<polyglue::DataRef> completion) override {
+        auto data = polyglue::DataRef::allocate(context_, static_cast<std::uint64_t>(size));
+        CHECK(completion.complete(data) == PG_OK);
+    }
+
+    // The provider keeps the arguments until it completes later, after the caller released its own owners.
+    void measure(polyglue::DataRef data, polyglue::DataRef extra, polyglue::Completion<uint64_t> completion) override {
+        held.emplace_back(std::move(data));
+        held.emplace_back(std::move(extra));
+        pending.emplace(std::move(completion));
+    }
+
+    std::vector<polyglue::DataRef> held;
+    std::optional<polyglue::Completion<uint64_t>> pending;
+
+   private:
+    pg_token context_;
+};
+
+}  // namespace
+
+// Optional, Result and list owners share the stored bytes, so no position copies a buffer.
+int main() {
+    pg_token context{};
+    pg_token owner{};
+    CHECK(pg_context_open(&context) == PG_OK);
+    const std::vector<std::uint8_t> bytes{1, 2, 3, 4};
+    auto stored = polyglue::DataRef::copy(context, bytes);
+    auto implementation = std::unique_ptr<archive::Archive>(std::make_unique<Archive>(stored));
+    CHECK(archive::Archive::bind(context, implementation, &owner) == PG_OK);
+
+    {
+        const auto client = archive::Archive::connect(owner);
+        const auto before = copies();
+        const auto found = client->find("cover");
+        const auto shared = storage(stored);
+        CHECK(found && storage(*found) == shared && !client->find("other"));
+
+        const auto loaded = client->load("cover");
+        CHECK(loaded.isSuccess() && storage(loaded.value()) == shared);
+        CHECK(!client->load("other").isSuccess() && client->load("other").error() == Failure::Missing);
+
+        const auto all = client->all();
+        CHECK(all.size() == 2 && storage(all[1]) == shared);
+        CHECK(client->total({stored, stored, stored}) == 12);
+
+        const auto page = client->echo(archive::Page{stored, {stored}});
+        CHECK(page && page->cover && storage(*page->cover) == shared && page->chunks.size() == 1 && storage(page->chunks[0]) == shared);
+        CHECK(!client->echo(std::nullopt) && !client->echo(archive::Page{std::nullopt, {}})->cover);
+        CHECK(copies() == before);
+    }
+
+    pg_token loaderOwner{};
+    auto loaderImplementation = std::make_unique<Loader>(context);
+    auto* loader = loaderImplementation.get();
+    std::unique_ptr<archive::Loader::Provider> boundLoader = std::move(loaderImplementation);
+    CHECK(archive::Loader::bind(context, boundLoader, &loaderOwner) == PG_OK);
+
+    {
+        const auto client = archive::Loader::connect(context, loaderOwner);
+        const auto fetched = client->fetch(6).get();
+        CHECK(fetched && fetched.size() == 6);
+
+        auto measured = [&] {
+            auto first = polyglue::DataRef::copy(context, bytes);
+            auto second = first.slice(1, 2);
+            return client->measure(first, second);
+        }();
+        CHECK(loader->held.size() == 2 && loader->held[0].size() == 4 && loader->held[1].size() == 2);
+        uint64_t total = 0;
+
+        for (const auto& item : loader->held) {
+            total += item.size();
+        }
+
+        CHECK(loader->pending->complete(total) == PG_OK);
+        loader->pending.reset();
+        loader->held.clear();
+        CHECK(measured.get() == 6);
+    }
+
+    stored = polyglue::DataRef();
+    CHECK(pg_provider_release(loaderOwner) == PG_OK);
+    CHECK(pg_provider_release(owner) == PG_OK);
+    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    std::puts("C++ data values passed");
+}
