@@ -370,7 +370,7 @@ An implementation creates the stream with `polyglue::make_stream`, which gives a
 using Readings = decltype(std::declval<Sensor&>().readings(0));
 
 Readings readings(int32_t count) override {
-    auto [producer, source] = polyglue::make_stream<Readings>(context, 2);
+    auto [producer, source] = polyglue::makeStream<Readings>(context, 2);
     workers.emplace_back([count, producer = std::move(producer)]() mutable {
         for (int32_t index = 0; index < count; ++index) {
             producer.send(index * 0.5);

@@ -63,7 +63,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 
 {% endif %}
 {% if type.float_width %}
-{{ value }} = polyglue::decode_float<{{ type.c_name }}>({% if jni %}polyglue_jni::decode<std::uint64_t>({{ words }}[{{ offset }}]){% else %}{{ words }}[{{ offset }}]{% endif %});
+{{ value }} = polyglue::decodeFloat<{{ type.c_name }}>({% if jni %}polyglue_jni::decode<std::uint64_t>({{ words }}[{{ offset }}]){% else %}{{ words }}[{{ offset }}]{% endif %});
 {% else %}
 {{ value }} = {{ "polyglue_jni::decode" if jni else "static_cast" }}<{{ type.c_name }}>({{ words }}[{{ offset }}]);
 {% endif %}
@@ -80,7 +80,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 }
 {% elif type.list_element %}
 {
-    const auto encoded = {{ references }}{% if jni %}.writeList{% else %}->{{ "copy_list" if owned else "pack_list" }}{% endif %}({{ offset }}, {{ type.value_kind }}, {% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %});
+    const auto encoded = {{ references }}{% if jni %}.writeList{% else %}->{{ "copyList" if owned else "packList" }}{% endif %}({{ offset }}, {{ type.value_kind }}, {% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %});
 
     if (encoded != POLYGLUE_OK) {
         return encoded;
@@ -88,7 +88,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 }
 {% elif type.array_element %}
 {
-    const auto encoded = {{ references }}{% if jni %}.writeScalarArray{% else %}->{{ "copy_array" if owned else "borrow_array" }}{% endif %}<{{ type.array_element.c_name }}>({{ offset }}, {{ type.value_kind }}, {% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %});
+    const auto encoded = {{ references }}{% if jni %}.writeScalarArray{% else %}->{{ "copyArray" if owned else "borrowArray" }}{% endif %}<{{ type.array_element.c_name }}>({{ offset }}, {{ type.value_kind }}, {% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %});
 
     if (encoded != POLYGLUE_OK) {
         return encoded;
@@ -103,7 +103,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
     }
 }
 {% elif type.float_width %}
-{{ words }}[{{ offset }}] = {{ "polyglue_jni::encode" if jni else "static_cast<std::uint64_t>" }}(polyglue::encode_float({{ value }}));
+{{ words }}[{{ offset }}] = {{ "polyglue_jni::encode" if jni else "static_cast<std::uint64_t>" }}(polyglue::encodeFloat({{ value }}));
 {% elif type.nominal %}
 {{ words }}[{{ offset }}] = {{ "polyglue_jni::encode" if jni else "static_cast<std::uint64_t>" }}(static_cast<std::uint32_t>({{ value }}));
 {% else %}

@@ -51,8 +51,8 @@ static polyglue_status POLYGLUE_CALL begin_calibration(void* cookie, polyglue_to
 static polyglue_status POLYGLUE_CALL reset(void* cookie, polyglue_token completion, polyglue_token execution) {
     Sensor* sensor = cookie;
     sensor->starts += 1;
-    const polyglue_async_example_value_reading wrong_result = {0};
-    CHECK(polyglue_async_example_async_sensor_calibrate_complete(completion, wrong_result) == POLYGLUE_INCOMPATIBLE_CONTRACT);
+    const polyglue_async_example_value_reading wrongResult = {0};
+    CHECK(polyglue_async_example_async_sensor_calibrate_complete(completion, wrongResult) == POLYGLUE_INCOMPATIBLE_CONTRACT);
     CHECK(polyglue_async_example_async_sensor_reset_fail(completion, POLYGLUE_OK) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_async_example_async_sensor_reset_complete(completion) == POLYGLUE_OK);
     CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK);
@@ -139,11 +139,11 @@ int main(void) {
     CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK);
     CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
     CHECK(polyglue_async_example_async_sensor_calibrate_observing(context, owner, token, reading, 0, &operation) == POLYGLUE_OK);
-    Wakeup cancelled_wakeup = {0};
-    notification = (polyglue_notification){&cancelled_wakeup, signal_ready, destroy_wakeup};
+    Wakeup cancelledWakeup = {0};
+    notification = (polyglue_notification){&cancelledWakeup, signal_ready, destroy_wakeup};
     CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK);
     CHECK(polyglue_cancel_source_request(source) == POLYGLUE_OK);
-    CHECK(cancelled_wakeup.signals == 1 && cancelled_wakeup.destroys == 1);
+    CHECK(cancelledWakeup.signals == 1 && cancelledWakeup.destroys == 1);
     uint8_t cancelled = 0;
     CHECK(polyglue_async_execution_cancelled(sensor.execution, &cancelled) == POLYGLUE_OK && cancelled);
     CHECK(polyglue_async_example_async_sensor_calibrate_take(operation, &result) == POLYGLUE_CANCELLED);
@@ -155,7 +155,7 @@ int main(void) {
     CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING && sensor.destroys == 0);
     finish_calibration(&sensor, POLYGLUE_CANCELLED);
     CHECK(sensor.destroys == 1);
-    CHECK(cancelled_wakeup.signals == 1 && cancelled_wakeup.destroys == 1);
+    CHECK(cancelledWakeup.signals == 1 && cancelledWakeup.destroys == 1);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     CHECK(polyglue_cancel_source_release(source) == POLYGLUE_OK);
     CHECK(polyglue_cancel_token_release(token) == POLYGLUE_OK);

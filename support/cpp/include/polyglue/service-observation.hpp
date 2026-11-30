@@ -11,16 +11,16 @@ namespace polyglue {
 // An observation receives change signals for one service until it is closed or destroyed.
 class ServiceObservation {
    public:
-    explicit ServiceObservation(polyglue_token handle) noexcept : stored_handle(handle) {}
+    explicit ServiceObservation(polyglue_token handle) noexcept : storedHandle(handle) {}
 
     ~ServiceObservation() { close(); }
 
-    ServiceObservation(ServiceObservation&& other) noexcept : stored_handle(std::exchange(other.stored_handle, polyglue_token{})) {}
+    ServiceObservation(ServiceObservation&& other) noexcept : storedHandle(std::exchange(other.storedHandle, polyglue_token{})) {}
 
     ServiceObservation& operator=(ServiceObservation&& other) noexcept {
         if (this != &other) {
             close();
-            stored_handle = std::exchange(other.stored_handle, polyglue_token{});
+            storedHandle = std::exchange(other.storedHandle, polyglue_token{});
         }
 
         return *this;
@@ -31,11 +31,11 @@ class ServiceObservation {
 
     // Closing never waits for a running handler, so a handler may close its own observation.
     void close() noexcept {
-        if (polyglue_provider_is_empty(stored_handle)) {
+        if (polyglue_provider_is_empty(storedHandle)) {
             return;
         }
 
-        const auto status = polyglue_service_observation_close(std::exchange(stored_handle, polyglue_token{}));
+        const auto status = polyglue_service_observation_close(std::exchange(storedHandle, polyglue_token{}));
 
         if (status != POLYGLUE_OK) {
             std::terminate();
@@ -43,7 +43,7 @@ class ServiceObservation {
     }
 
    private:
-    polyglue_token stored_handle;
+    polyglue_token storedHandle;
 };
 
 }  // namespace polyglue

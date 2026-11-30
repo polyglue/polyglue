@@ -11,7 +11,7 @@ namespace polyglue {
 class ContextReference {
    public:
     explicit ContextReference(polyglue_token ticket) {
-        const auto status = polyglue_context_reference(ticket, &stored_owned);
+        const auto status = polyglue_context_reference(ticket, &storedOwned);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
@@ -19,7 +19,7 @@ class ContextReference {
     }
 
     ~ContextReference() {
-        if (polyglue_context_reference_release(stored_owned) != POLYGLUE_OK) {
+        if (polyglue_context_reference_release(storedOwned) != POLYGLUE_OK) {
             std::terminate();
         }
     }
@@ -27,10 +27,10 @@ class ContextReference {
     ContextReference(const ContextReference&) = delete;
     ContextReference& operator=(const ContextReference&) = delete;
 
-    polyglue_token token() const noexcept { return stored_owned; }
+    polyglue_token token() const noexcept { return storedOwned; }
 
    private:
-    polyglue_token stored_owned{};
+    polyglue_token storedOwned{};
 };
 
 }  // namespace polyglue

@@ -5,7 +5,7 @@
 
 namespace polyglue {
 
-polyglue_status validate_value_payload(polyglue_value_kind kind, polyglue_bytes_view view) noexcept;
+polyglue_status validateValuePayload(polyglue_value_kind kind, polyglue_bytes_view view) noexcept;
 
 }
 

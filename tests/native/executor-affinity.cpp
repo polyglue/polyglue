@@ -10,7 +10,7 @@
 
 namespace {
 
-thread_local int allocations_before_failure = -1;
+thread_local int allocationsBeforeFailure = -1;
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -32,7 +32,7 @@ struct Scheduler {
 int runs = 0;
 int abandons = 0;
 
-uint8_t POLYGLUE_CALL is_current(void* cookie) {
+uint8_t POLYGLUE_CALL isCurrent(void* cookie) {
     return static_cast<Scheduler*>(cookie)->thread == std::this_thread::get_id() ? 1 : 0;
 }
 
@@ -74,7 +74,7 @@ void POLYGLUE_CALL abandon(void*) {
 }
 
 polyglue_executor executor(Scheduler& scheduler) {
-    return polyglue_executor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, &scheduler, is_current, submit, destroy};
+    return polyglue_executor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, &scheduler, isCurrent, submit, destroy};
 }
 
 polyglue_bytes_view name(std::string_view text) {
@@ -84,18 +84,18 @@ polyglue_bytes_view name(std::string_view text) {
 constexpr polyglue_abi_header table{POLYGLUE_ABI_VERSION, sizeof(polyglue_abi_header)};
 constexpr polyglue_contract_id contract{{41}};
 
-void POLYGLUE_CALL destroy_provider(void*) {}
+void POLYGLUE_CALL destroyProvider(void*) {}
 
-void test_wrong_domain_sync_calls_fail_before_entry() {
+void testWrongDomainSyncCallsFailBeforeEntry() {
     Scheduler owner;
-    const auto owner_executor = executor(owner);
+    const auto ownerExecutor = executor(owner);
     polyglue_token context{};
     polyglue_token attachment{};
     polyglue_token provider{};
     polyglue_provider_call call{};
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    CHECK(polyglue_context_attach(context, &owner_executor, &attachment) == POLYGLUE_OK);
-    const polyglue_provider_descriptor descriptor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table, nullptr, destroy_provider};
+    CHECK(polyglue_context_attach(context, &ownerExecutor, &attachment) == POLYGLUE_OK);
+    const polyglue_provider_descriptor descriptor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table, nullptr, destroyProvider};
     CHECK(polyglue_provider_create(attachment, &descriptor, &provider) == POLYGLUE_OK);
 
     std::thread foreign([provider] {
@@ -112,39 +112,39 @@ void test_wrong_domain_sync_calls_fail_before_entry() {
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }
 
-void test_bindings_resolve_per_attachment_and_own_accepted_tasks() {
-    Scheduler first_owner;
-    Scheduler second_owner;
+void testBindingsResolvePerAttachmentAndOwnAcceptedTasks() {
+    Scheduler firstOwner;
+    Scheduler secondOwner;
     Scheduler worker;
     Scheduler refusing;
     refusing.accepting = false;
-    std::thread([&second_owner] { second_owner.thread = std::this_thread::get_id(); }).join();
-    const auto first_executor = executor(first_owner);
-    const auto second_executor = executor(second_owner);
-    const auto worker_executor = executor(worker);
-    const auto refusing_executor = executor(refusing);
+    std::thread([&secondOwner] { secondOwner.thread = std::this_thread::get_id(); }).join();
+    const auto firstExecutor = executor(firstOwner);
+    const auto secondExecutor = executor(secondOwner);
+    const auto workerExecutor = executor(worker);
+    const auto refusingExecutor = executor(refusing);
     polyglue_token context{};
     polyglue_token first{};
     polyglue_token second{};
     uint8_t current = 9;
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    CHECK(polyglue_context_attach(context, &first_executor, &first) == POLYGLUE_OK);
-    CHECK(polyglue_context_attach(context, &second_executor, &second) == POLYGLUE_OK);
+    CHECK(polyglue_context_attach(context, &firstExecutor, &first) == POLYGLUE_OK);
+    CHECK(polyglue_context_attach(context, &secondExecutor, &second) == POLYGLUE_OK);
     worker.other = second;
 
     CHECK(polyglue_attachment_is_current(first, name("owner"), &current) == POLYGLUE_OK && current == 1);
     CHECK(polyglue_attachment_is_current(second, name("owner"), &current) == POLYGLUE_OK && current == 0);
     CHECK(polyglue_attachment_is_current(first, name("main"), &current) == POLYGLUE_UNAVAILABLE_PLATFORM && current == 0);
-    CHECK(polyglue_attachment_bind_executor(first, name("main"), &worker_executor) == POLYGLUE_OK);
+    CHECK(polyglue_attachment_bind_executor(first, name("main"), &workerExecutor) == POLYGLUE_OK);
     CHECK(polyglue_attachment_is_current(first, name("main"), &current) == POLYGLUE_OK && current == 1);
     CHECK(polyglue_attachment_is_current(second, name("main"), &current) == POLYGLUE_UNAVAILABLE_PLATFORM);
     CHECK(polyglue_attachment_is_current(first, name("missing"), &current) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_attachment_bind_executor(first, name("main"), &worker_executor) == POLYGLUE_INVALID_STATE);
-    CHECK(polyglue_attachment_bind_executor(first, name("owner"), &worker_executor) == POLYGLUE_INVALID_STATE);
-    CHECK(polyglue_attachment_bind_executor(first, name("Main"), &worker_executor) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_attachment_bind_executor(first, name("9lives"), &worker_executor) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_attachment_bind_executor(first, polyglue_bytes_view{nullptr, 4}, &worker_executor) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_attachment_bind_executor(second, name("io-pool_2"), &refusing_executor) == POLYGLUE_OK);
+    CHECK(polyglue_attachment_bind_executor(first, name("main"), &workerExecutor) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_attachment_bind_executor(first, name("owner"), &workerExecutor) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_attachment_bind_executor(first, name("Main"), &workerExecutor) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_attachment_bind_executor(first, name("9lives"), &workerExecutor) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_attachment_bind_executor(first, polyglue_bytes_view{nullptr, 4}, &workerExecutor) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_attachment_bind_executor(second, name("io-pool_2"), &refusingExecutor) == POLYGLUE_OK);
 
     const polyglue_task task{nullptr, run, abandon};
     CHECK(polyglue_attachment_submit(first, name("main"), task) == POLYGLUE_OK && worker.queued.size() == 1);
@@ -157,20 +157,20 @@ void test_bindings_resolve_per_attachment_and_own_accepted_tasks() {
 
     CHECK(polyglue_attachment_close(first) == POLYGLUE_OK);
     CHECK(polyglue_attachment_submit(first, name("main"), task) == POLYGLUE_CLOSED_ATTACHMENT);
-    CHECK(polyglue_attachment_bind_executor(first, name("late"), &worker_executor) == POLYGLUE_CLOSED_ATTACHMENT);
+    CHECK(polyglue_attachment_bind_executor(first, name("late"), &workerExecutor) == POLYGLUE_CLOSED_ATTACHMENT);
     CHECK(polyglue_attachment_release(first) == POLYGLUE_OK);
-    CHECK(first_owner.destroys == 1 && worker.destroys == 1);
+    CHECK(firstOwner.destroys == 1 && worker.destroys == 1);
     CHECK(runs == 1 && abandons == 2);
 
     CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-    CHECK(polyglue_attachment_release(second) == POLYGLUE_OK && second_owner.destroys == 1 && refusing.destroys == 1);
+    CHECK(polyglue_attachment_release(second) == POLYGLUE_OK && secondOwner.destroys == 1 && refusing.destroys == 1);
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }
 
-void test_invalid_executors_and_failed_binds_keep_caller_ownership() {
+void testInvalidExecutorsAndFailedBindsKeepCallerOwnership() {
     Scheduler owner;
     Scheduler named;
-    const auto owner_executor = executor(owner);
+    const auto ownerExecutor = executor(owner);
     auto invalid = executor(owner);
     polyglue_token context{};
     polyglue_token attachment{};
@@ -178,18 +178,18 @@ void test_invalid_executors_and_failed_binds_keep_caller_ownership() {
     invalid.submit = nullptr;
     CHECK(polyglue_context_attach(context, &invalid, &attachment) == POLYGLUE_INVALID_DESCRIPTOR);
     invalid = executor(owner);
-    invalid.header.abi_version = POLYGLUE_ABI_VERSION + 1;
+    invalid.header.abiVersion = POLYGLUE_ABI_VERSION + 1;
     CHECK(polyglue_context_attach(context, &invalid, &attachment) == POLYGLUE_INCOMPATIBLE_ABI);
     CHECK(polyglue_context_attach(context, nullptr, &attachment) == POLYGLUE_INVALID_DESCRIPTOR);
-    CHECK(polyglue_context_attach(context, &owner_executor, &attachment) == POLYGLUE_OK);
+    CHECK(polyglue_context_attach(context, &ownerExecutor, &attachment) == POLYGLUE_OK);
 
-    const auto named_executor = executor(named);
+    const auto namedExecutor = executor(named);
     polyglue_status bound = POLYGLUE_RESOURCE_EXHAUSTED;
 
     for (int failure = 0; bound == POLYGLUE_RESOURCE_EXHAUSTED; ++failure) {
-        allocations_before_failure = failure;
-        bound = polyglue_attachment_bind_executor(attachment, name("background-renderer-pool"), &named_executor);
-        allocations_before_failure = -1;
+        allocationsBeforeFailure = failure;
+        bound = polyglue_attachment_bind_executor(attachment, name("background-renderer-pool"), &namedExecutor);
+        allocationsBeforeFailure = -1;
         CHECK(bound == POLYGLUE_OK || named.destroys == 0);
     }
 
@@ -202,12 +202,12 @@ void test_invalid_executors_and_failed_binds_keep_caller_ownership() {
 }  // namespace
 
 void* operator new(std::size_t size) {
-    if (allocations_before_failure == 0) {
+    if (allocationsBeforeFailure == 0) {
         throw std::bad_alloc();
     }
 
-    if (allocations_before_failure > 0) {
-        --allocations_before_failure;
+    if (allocationsBeforeFailure > 0) {
+        --allocationsBeforeFailure;
     }
 
     auto* memory = std::malloc(size == 0 ? 1 : size);
@@ -228,7 +228,7 @@ void operator delete(void* memory, std::size_t) noexcept {
 }
 
 int main() {
-    test_wrong_domain_sync_calls_fail_before_entry();
-    test_bindings_resolve_per_attachment_and_own_accepted_tasks();
-    test_invalid_executors_and_failed_binds_keep_caller_ownership();
+    testWrongDomainSyncCallsFailBeforeEntry();
+    testBindingsResolvePerAttachmentAndOwnAcceptedTasks();
+    testInvalidExecutorsAndFailedBindsKeepCallerOwnership();
 }

@@ -3,52 +3,58 @@
 
 #include "polyglue-native.h"
 
-#define CHECK(condition) do { if (!(condition)) { fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); abort(); } } while (0)
+#define CHECK(condition)                                                            \
+    do {                                                                            \
+        if (!(condition)) {                                                         \
+            fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); \
+            abort();                                                                \
+        }                                                                           \
+    } while (0)
 
 typedef struct lookup_work {
     polyglue_token completion;
     polyglue_token execution;
     polyglue_preferences_optional_string query;
     unsigned selections;
-    int invalid_result;
+    int invalidResult;
 } lookup_work;
 
-static polyglue_status POLYGLUE_CALL select_filter(void *cookie, polyglue_preferences_value_search search, polyglue_submit_polyglue_preferences_call_preferences_select submit, void *result) {
-    lookup_work *work = cookie;
+static polyglue_status POLYGLUE_CALL select_filter(void* cookie, polyglue_preferences_value_search search, polyglue_submit_polyglue_preferences_call_preferences_select submit, void* result) {
+    lookup_work* work = cookie;
     ++work->selections;
 
-    if (work->invalid_result) {
+    if (work->invalidResult) {
         search.filter.present = 2;
     }
 
     return submit(result, search.filter);
 }
 
-static polyglue_status POLYGLUE_CALL lookup(void *cookie, polyglue_token completion, polyglue_token execution, polyglue_preferences_optional_string query) {
-    lookup_work *work = cookie;
+static polyglue_status POLYGLUE_CALL lookup(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_preferences_optional_string query) {
+    lookup_work* work = cookie;
     work->completion = completion;
     work->execution = execution;
     work->query = query;
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL probe(void *cookie, polyglue_preferences_optional_int32 limit, polyglue_submit_polyglue_preferences_call_preferences_probe submit, void *result) {
+static polyglue_status POLYGLUE_CALL probe(void* cookie, polyglue_preferences_optional_int32 limit, polyglue_submit_polyglue_preferences_call_preferences_probe submit, void* result) {
     (void)cookie;
     return submit(result, polyglue_preferences_result_14_optional_int32_optional_string_success(limit));
 }
 
-static void POLYGLUE_CALL destroy(void *cookie) {
+static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
-static polyglue_status POLYGLUE_CALL compare_bytes(void *cookie, polyglue_bytes_view value) {
-    const polyglue_bytes_view *expected = cookie;
+static polyglue_status POLYGLUE_CALL compare_bytes(void* cookie, polyglue_bytes_view value) {
+    const polyglue_bytes_view* expected = cookie;
     CHECK(value.size == expected->size);
     CHECK(value.size == 0 || memcmp(value.data, expected->data, (size_t)value.size) == 0);
     return POLYGLUE_OK;
 }
 
-static void verify_selection(polyglue_token owner, lookup_work *work) {
+static void verify_selection(polyglue_token owner, lookup_work* work) {
     const polyglue_bytes_view empty = {0};
     const polyglue_preferences_value_selection selection = {
         polyglue_preferences_optional_string_some(empty),
@@ -85,12 +91,12 @@ static void verify_selection(polyglue_token owner, lookup_work *work) {
     CHECK(result.initialized == 1 && result.present == 0 && work->selections == 2);
     polyglue_owned_polyglue_preferences_optional_value_selection_clear(&result);
 
-    work->invalid_result = 1;
+    work->invalidResult = 1;
     CHECK(polyglue_preferences_call_preferences_select(owner, search, &result) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(result.initialized == 0);
 }
 
-static void verify_lookup(polyglue_token context, polyglue_token owner, lookup_work *work) {
+static void verify_lookup(polyglue_token context, polyglue_token owner, lookup_work* work) {
     uint8_t text[] = {0xc3, 0xa9, 0};
     uint8_t original[] = {0xc3, 0xa9, 0};
     const polyglue_bytes_view input = {text, sizeof(text)};

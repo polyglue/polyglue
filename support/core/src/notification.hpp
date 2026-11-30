@@ -18,23 +18,23 @@ class Notification {
     }
 
     void accept(polyglue_notification& notification) noexcept {
-        stored_value = std::exchange(notification, {});
+        storedValue = std::exchange(notification, {});
     }
 
     void swap(Notification& other) noexcept {
-        std::swap(stored_value, other.stored_value);
+        std::swap(storedValue, other.storedValue);
     }
 
-    bool armed() const noexcept { return stored_value.notify != nullptr; }
+    bool armed() const noexcept { return storedValue.notify != nullptr; }
 
     void dispatch() const noexcept {
-        if (stored_value.notify != nullptr) {
-            stored_value.notify(stored_value.data);
+        if (storedValue.notify != nullptr) {
+            storedValue.notify(storedValue.data);
         }
     }
 
     void reset() noexcept {
-        const auto value = std::exchange(stored_value, {});
+        const auto value = std::exchange(storedValue, {});
 
         if (value.destroy != nullptr) {
             value.destroy(value.data);
@@ -42,7 +42,7 @@ class Notification {
     }
 
    private:
-    polyglue_notification stored_value{};
+    polyglue_notification storedValue{};
 };
 
 }  // namespace polyglue

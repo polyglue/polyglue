@@ -17,7 +17,7 @@ class ServiceKeyReader {
     static polyglue_status read(const polyglue_service_key& input, ServiceKey& key) noexcept {
         const auto& identity = input.identity;
 
-        if (identity.data == nullptr || identity.size == 0 || identity.size > POLYGLUE_MAX_SERVICE_IDENTITY_BYTES || input.table_size < sizeof(polyglue_abi_header)) {
+        if (identity.data == nullptr || identity.size == 0 || identity.size > POLYGLUE_MAX_SERVICE_IDENTITY_BYTES || input.tableSize < sizeof(polyglue_abi_header)) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
@@ -34,7 +34,7 @@ class ServiceKeyReader {
         }
 
         key.contract = input.contract;
-        key.table_size = input.table_size;
+        key.tableSize = input.tableSize;
         return POLYGLUE_OK;
     }
 

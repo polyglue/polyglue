@@ -25,11 +25,11 @@ class Provider {
     const std::vector<polyglue_provider_view>& views() const noexcept;
 
    private:
-    std::shared_ptr<Context> stored_context;
-    std::shared_ptr<Attachment> stored_attachment;
-    polyglue_provider_descriptor stored_descriptor;
-    std::vector<polyglue_provider_view> stored_views;
-    bool stored_accepted = false;
+    std::shared_ptr<Context> storedContext;
+    std::shared_ptr<Attachment> storedAttachment;
+    polyglue_provider_descriptor storedDescriptor;
+    std::vector<polyglue_provider_view> storedViews;
+    bool storedAccepted = false;
 };
 
 }  // namespace polyglue

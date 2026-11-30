@@ -1,19 +1,18 @@
-#include <thread>
-
 #include <polyglue/jni-values.hpp>
+#include <thread>
 
 #include "polyglue-native.hpp"
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayback(JNIEnv* env, jobject, jlongArray owner_words, jbyteArray path_bytes) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayback(JNIEnv* env, jobject, jlongArray ownerWords, jbyteArray pathBytes) {
     polyglue_token owner{};
 
-    if (!polyglue::jni::read_token(env, owner_words, owner) || path_bytes == nullptr) {
+    if (!polyglue::jni::readToken(env, ownerWords, owner) || pathBytes == nullptr) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
     try {
-        std::string path(static_cast<std::size_t>(env->GetArrayLength(path_bytes)), '\0');
-        env->GetByteArrayRegion(path_bytes, 0, static_cast<jsize>(path.size()), reinterpret_cast<jbyte*>(path.data()));
+        std::string path(static_cast<std::size_t>(env->GetArrayLength(pathBytes)), '\0');
+        env->GetByteArrayRegion(pathBytes, 0, static_cast<jsize>(path.size()), reinterpret_cast<jbyte*>(path.data()));
 
         if (env->ExceptionCheck()) {
             return POLYGLUE_INVALID_ARGUMENT;
@@ -36,18 +35,18 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayba
             });
         }
 
-        return polyglue::jni::status_word(status);
+        return polyglue::jni::statusWord(status);
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_releaseNative(JNIEnv* env, jobject, jlongArray owner_words) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_releaseNative(JNIEnv* env, jobject, jlongArray ownerWords) {
     polyglue_token owner{};
 
-    if (!polyglue::jni::read_token(env, owner_words, owner)) {
+    if (!polyglue::jni::readToken(env, ownerWords, owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return polyglue::jni::status_word(polyglue_provider_release(owner));
+    return polyglue::jni::statusWord(polyglue_provider_release(owner));
 }

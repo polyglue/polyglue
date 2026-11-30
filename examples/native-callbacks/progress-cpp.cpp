@@ -1,5 +1,3 @@
-#include "polyglue-native.hpp"
-
 #include <polyglue/executor.h>
 
 #include <cstdint>
@@ -9,6 +7,8 @@
 #include <string>
 #include <thread>
 #include <utility>
+
+#include "polyglue-native.hpp"
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -20,11 +20,11 @@
 
 namespace {
 
-int released_states = 0;
+int releasedStates = 0;
 
 struct State {
     int calls = 0;
-    ~State() { ++released_states; }
+    ~State() { ++releasedStates; }
 };
 
 class Downloader final : public transfers::Downloader {
@@ -86,19 +86,19 @@ class Downloader final : public transfers::Downloader {
 
 struct ThreadExecutor {
     std::thread::id owner = std::this_thread::get_id();
-    bool any_thread = false;
+    bool anyThread = false;
 };
 
-uint8_t POLYGLUE_CALL is_current(void* cookie) {
+uint8_t POLYGLUE_CALL isCurrent(void* cookie) {
     const auto& executor = *static_cast<ThreadExecutor*>(cookie);
-    return executor.any_thread || executor.owner == std::this_thread::get_id() ? 1 : 0;
+    return executor.anyThread || executor.owner == std::this_thread::get_id() ? 1 : 0;
 }
 
 polyglue_status POLYGLUE_CALL reject(void*, polyglue_task) {
     return POLYGLUE_SCHEDULER_REJECTED;
 }
 
-void test_cpp_callbacks_keep_their_declared_lifetimes(const std::unique_ptr<transfers::Downloader>& downloader) {
+void testCppCallbacksKeepTheirDeclaredLifetimes(const std::unique_ptr<transfers::Downloader>& downloader) {
     auto state = std::make_shared<State>();
     CHECK(downloader->run(5, [state](int64_t done, int64_t total) { return ++state->calls < 3 && done <= total; }) == 2);
     CHECK(state->calls == 3);
@@ -106,9 +106,9 @@ void test_cpp_callbacks_keep_their_declared_lifetimes(const std::unique_ptr<tran
     downloader->keep([state](int64_t done, int64_t) { return ++state->calls > 3 && done == 7; });
     CHECK(downloader->fire(7));
     state.reset();
-    CHECK(released_states == 0);
+    CHECK(releasedStates == 0);
     downloader->forget();
-    CHECK(released_states == 1);
+    CHECK(releasedStates == 1);
 
     CHECK(downloader->once([](std::string value) { return value + "!"; }, "go") == "go!");
 
@@ -123,39 +123,39 @@ void test_cpp_callbacks_keep_their_declared_lifetimes(const std::unique_ptr<tran
     }
 }
 
-int c_progress_calls = 0;
+int cProgressCalls = 0;
 
-polyglue_status POLYGLUE_CALL c_progress(void*, int64_t, int64_t, uint8_t* result) {
-    ++c_progress_calls;
+polyglue_status POLYGLUE_CALL cProgress(void*, int64_t, int64_t, uint8_t* result) {
+    ++cProgressCalls;
     *result = 1;
     return POLYGLUE_OK;
 }
 
-void POLYGLUE_CALL c_destroy(void*) {}
+void POLYGLUE_CALL cDestroy(void*) {}
 
 // The provider runs on any thread, while the C caller's callback admits only its owner thread.
-void test_reverse_callbacks_keep_independent_affinity(polyglue_token context) {
-    ThreadExecutor caller_executor;
-    ThreadExecutor provider_executor{std::this_thread::get_id(), true};
-    const polyglue_executor caller{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, &caller_executor, is_current, reject, nullptr};
-    const polyglue_executor provider{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, &provider_executor, is_current, reject, nullptr};
-    polyglue_token caller_attachment{};
-    polyglue_token provider_attachment{};
+void testReverseCallbacksKeepIndependentAffinity(polyglue_token context) {
+    ThreadExecutor callerExecutor;
+    ThreadExecutor providerExecutor{std::this_thread::get_id(), true};
+    const polyglue_executor caller{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, &callerExecutor, isCurrent, reject, nullptr};
+    const polyglue_executor provider{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, &providerExecutor, isCurrent, reject, nullptr};
+    polyglue_token callerAttachment{};
+    polyglue_token providerAttachment{};
     polyglue_token downloader{};
     polyglue_token progress{};
-    CHECK(polyglue_context_attach(context, &caller, &caller_attachment) == POLYGLUE_OK);
-    CHECK(polyglue_context_attach(context, &provider, &provider_attachment) == POLYGLUE_OK);
+    CHECK(polyglue_context_attach(context, &caller, &callerAttachment) == POLYGLUE_OK);
+    CHECK(polyglue_context_attach(context, &provider, &providerAttachment) == POLYGLUE_OK);
 
     auto implementation = std::unique_ptr<transfers::Downloader>(std::make_unique<Downloader>());
-    CHECK(transfers::Downloader::bind(provider_attachment, implementation, &downloader) == POLYGLUE_OK);
-    static const polyglue_transfers_callback_progress_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_transfers_callback_progress_table)}, c_progress};
-    CHECK(polyglue_transfers_callback_progress_bind(caller_attachment, &table, nullptr, c_destroy, &progress) == POLYGLUE_OK);
+    CHECK(transfers::Downloader::bind(providerAttachment, implementation, &downloader) == POLYGLUE_OK);
+    static const polyglue_transfers_callback_progress_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_transfers_callback_progress_table)}, cProgress};
+    CHECK(polyglue_transfers_callback_progress_bind(callerAttachment, &table, nullptr, cDestroy, &progress) == POLYGLUE_OK);
 
     int64_t done = 0;
-    CHECK(polyglue_transfers_call_downloader_run(downloader, 3, progress, &done) == POLYGLUE_OK && done == 3 && c_progress_calls == 3);
+    CHECK(polyglue_transfers_call_downloader_run(downloader, 3, progress, &done) == POLYGLUE_OK && done == 3 && cProgressCalls == 3);
 
     int32_t status = POLYGLUE_OK;
-    CHECK(polyglue_transfers_call_downloader_elsewhere(downloader, progress, &status) == POLYGLUE_OK && status == POLYGLUE_WRONG_EXECUTOR && c_progress_calls == 3);
+    CHECK(polyglue_transfers_call_downloader_elsewhere(downloader, progress, &status) == POLYGLUE_OK && status == POLYGLUE_WRONG_EXECUTOR && cProgressCalls == 3);
 
     std::thread([downloader] {
         int64_t remote = 0;
@@ -165,8 +165,8 @@ void test_reverse_callbacks_keep_independent_affinity(polyglue_token context) {
 
     CHECK(polyglue_provider_release(progress) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(downloader) == POLYGLUE_OK);
-    CHECK(polyglue_attachment_close(caller_attachment) == POLYGLUE_OK && polyglue_attachment_release(caller_attachment) == POLYGLUE_OK);
-    CHECK(polyglue_attachment_close(provider_attachment) == POLYGLUE_OK && polyglue_attachment_release(provider_attachment) == POLYGLUE_OK);
+    CHECK(polyglue_attachment_close(callerAttachment) == POLYGLUE_OK && polyglue_attachment_release(callerAttachment) == POLYGLUE_OK);
+    CHECK(polyglue_attachment_close(providerAttachment) == POLYGLUE_OK && polyglue_attachment_release(providerAttachment) == POLYGLUE_OK);
 }
 
 }  // namespace
@@ -181,10 +181,10 @@ int main() {
 
     {
         const auto downloader = transfers::Downloader::connect(owner);
-        test_cpp_callbacks_keep_their_declared_lifetimes(downloader);
+        testCppCallbacksKeepTheirDeclaredLifetimes(downloader);
     }
 
-    test_reverse_callbacks_keep_independent_affinity(context);
+    testReverseCallbacksKeepIndependentAffinity(context);
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK);
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);

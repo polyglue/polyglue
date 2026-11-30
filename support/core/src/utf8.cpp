@@ -4,7 +4,7 @@
 
 namespace polyglue {
 
-bool valid_utf8(std::span<const std::uint8_t> input) noexcept {
+bool validUtf8(std::span<const std::uint8_t> input) noexcept {
     for (std::size_t index = 0; index < input.size();) {
         const auto lead = input[index++];
 

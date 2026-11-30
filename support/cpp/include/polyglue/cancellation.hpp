@@ -27,21 +27,21 @@ class CancellationToken {
     // Takes ownership of a ticket that the caller would otherwise release.
     static CancellationToken adopt(polyglue_token token) noexcept { return CancellationToken(token); }
 
-    CancellationToken(const CancellationToken& other) : CancellationToken(retain(other.stored_token)) {}
-    CancellationToken(CancellationToken&& other) noexcept : stored_token(std::exchange(other.stored_token, {})) {}
+    CancellationToken(const CancellationToken& other) : CancellationToken(retain(other.storedToken)) {}
+    CancellationToken(CancellationToken&& other) noexcept : storedToken(std::exchange(other.storedToken, {})) {}
     CancellationToken& operator=(CancellationToken other) noexcept {
-        std::swap(stored_token, other.stored_token);
+        std::swap(storedToken, other.storedToken);
         return *this;
     }
     ~CancellationToken() {
-        if (!polyglue_provider_is_empty(stored_token)) {
-            (void)polyglue_cancel_token_release(stored_token);
+        if (!polyglue_provider_is_empty(storedToken)) {
+            (void)polyglue_cancel_token_release(storedToken);
         }
     }
 
     bool requested() const {
         std::uint8_t requested = 0;
-        const auto status = polyglue_cancel_token_requested(stored_token, &requested);
+        const auto status = polyglue_cancel_token_requested(storedToken, &requested);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
@@ -50,19 +50,19 @@ class CancellationToken {
         return requested != 0;
     }
 
-    polyglue_token token() const noexcept { return stored_token; }
+    polyglue_token token() const noexcept { return storedToken; }
 
    private:
-    explicit CancellationToken(polyglue_token token) noexcept : stored_token(token) {}
+    explicit CancellationToken(polyglue_token token) noexcept : storedToken(token) {}
 
-    polyglue_token stored_token{};
+    polyglue_token storedToken{};
 };
 
 // Only the source can request cancellation. Destroying the source releases it without cancelling its tokens.
 class CancellationSource {
    public:
     explicit CancellationSource(polyglue_token context) {
-        const auto status = polyglue_cancel_source_create(context, &stored_source);
+        const auto status = polyglue_cancel_source_create(context, &storedSource);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
@@ -71,11 +71,11 @@ class CancellationSource {
 
     CancellationSource(const CancellationSource&) = delete;
     CancellationSource& operator=(const CancellationSource&) = delete;
-    ~CancellationSource() { (void)polyglue_cancel_source_release(stored_source); }
+    ~CancellationSource() { (void)polyglue_cancel_source_release(storedSource); }
 
     CancellationToken token() const {
         polyglue_token token{};
-        const auto status = polyglue_cancel_source_token(stored_source, &token);
+        const auto status = polyglue_cancel_source_token(storedSource, &token);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
@@ -85,7 +85,7 @@ class CancellationSource {
     }
 
     void cancel() {
-        const auto status = polyglue_cancel_source_request(stored_source);
+        const auto status = polyglue_cancel_source_request(storedSource);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
@@ -93,7 +93,7 @@ class CancellationSource {
     }
 
    private:
-    polyglue_token stored_source{};
+    polyglue_token storedSource{};
 };
 
 }  // namespace polyglue

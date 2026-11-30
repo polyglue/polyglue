@@ -150,5 +150,5 @@ def test_wasm_generates_scalar_arrays_with_typed_defaults_and_shared_c_descripto
     assert 'outputValues.readArray(0, "BigUint64Array")' in js
     bridge = (output / "polyglue-wasm.cpp").read_text(encoding="utf-8")
     assert "references->array<uint8_t>" in bridge
-    assert "references->borrow_array<uint64_t>" in bridge
-    assert "references->copy_array<float>" in bridge
+    assert "references->borrowArray<uint64_t>" in bridge
+    assert "references->copyArray<float>" in bridge

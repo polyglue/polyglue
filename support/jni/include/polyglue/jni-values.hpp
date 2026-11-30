@@ -20,7 +20,7 @@ Integer decode(jlong value) noexcept {
     return static_cast<Integer>(value);
 }
 
-inline jint status_word(polyglue_status status) noexcept {
+inline jint statusWord(polyglue_status status) noexcept {
     return std::bit_cast<jint>(status);
 }
 
@@ -55,7 +55,7 @@ bool write(JNIEnv* env, jlongArray array, const std::array<jlong, Size>& words) 
     return !env->ExceptionCheck();
 }
 
-inline bool read_token(JNIEnv* env, jlongArray array, polyglue_token& token) noexcept {
+inline bool readToken(JNIEnv* env, jlongArray array, polyglue_token& token) noexcept {
     std::array<jlong, 4> words{};
 
     if (!read(env, array, words)) {
@@ -66,13 +66,13 @@ inline bool read_token(JNIEnv* env, jlongArray array, polyglue_token& token) noe
     return true;
 }
 
-inline bool write_token(JNIEnv* env, jlongArray array, polyglue_token token) noexcept {
+inline bool writeToken(JNIEnv* env, jlongArray array, polyglue_token token) noexcept {
     const auto words = std::array{encode(token.origin[0]), encode(token.origin[1]), encode(token.context), encode(token.ticket)};
     return write(env, array, words);
 }
 
-inline polyglue_status publish_owner(JNIEnv* env, jlongArray output, polyglue_token owner) noexcept {
-    if (write_token(env, output, owner)) {
+inline polyglue_status publishOwner(JNIEnv* env, jlongArray output, polyglue_token owner) noexcept {
+    if (writeToken(env, output, owner)) {
         return POLYGLUE_OK;
     }
 

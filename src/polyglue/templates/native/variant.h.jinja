@@ -9,7 +9,7 @@ typedef struct {{ variant.type.c_name }} {
 {% if payloads %}
     union {
 {% for case in payloads %}
-        {{ case.type.c_name }} {{ case.c_name }};
+        {{ case.type.c_name }} {{ case.c_member }};
 {% endfor %}
     } payload;
 {% endif %}
@@ -22,7 +22,7 @@ typedef struct {{ owned }} {
 {% if payloads %}
     union {
 {% for case in payloads %}
-        {{ case.type.owned_name or case.type.c_name }} {{ case.c_name }};
+        {{ case.type.owned_name or case.type.c_name }} {{ case.c_member }};
 {% endfor %}
     } payload;
 {% endif %}
@@ -37,7 +37,7 @@ static inline void {{ owned }}_clear({{ owned }} *value) {
         switch (value->tag) {
 {% for case in payloads if case.type.owned_name %}
         case {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}:
-            {{ release(case.type) }}(&value->payload.{{ case.c_name }});
+            {{ release(case.type) }}(&value->payload.{{ case.c_member }});
             break;
 {% endfor %}
         default:
@@ -56,7 +56,7 @@ static inline polyglue_status polyglue_private_check_{{ variant.type.c_name }}({
 {% for case in variant.fields %}
     case {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}:
 {% if case.type.c_name != "void" and (case.type.owned_name or case.type.boolean or case.type.c_name in checked_types) %}
-        return {{ check(case.type, "value.payload." ~ case.c_name, "total") }};
+        return {{ check(case.type, "value.payload." ~ case.c_member, "total") }};
 {% else %}
         return POLYGLUE_OK;
 {% endif %}
@@ -72,7 +72,7 @@ static inline {{ variant.type.c_name }} polyglue_private_capture_{{ variant.type
     switch (value.tag) {
 {% for case in payloads if case.type.owned_name %}
     case {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}:
-        value.payload.{{ case.c_name }} = {{ capture(case.type, "value.payload." ~ case.c_name, "cursor") }};
+        value.payload.{{ case.c_member }} = {{ capture(case.type, "value.payload." ~ case.c_member, "cursor") }};
         break;
 {% endfor %}
     default:
@@ -92,9 +92,9 @@ static inline polyglue_status polyglue_private_copy_{{ owned }}(polyglue_token s
 {% for case in variant.fields %}
     case {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}:
 {% if case.type.owned_name %}
-        return {{ copy(case.type, "scope", "value.payload." ~ case.c_name, "result->payload." ~ case.c_name) }};
+        return {{ copy(case.type, "scope", "value.payload." ~ case.c_member, "result->payload." ~ case.c_member) }};
 {% elif case.type.c_name != "void" %}
-        result->payload.{{ case.c_name }} = value.payload.{{ case.c_name }};
+        result->payload.{{ case.c_member }} = value.payload.{{ case.c_member }};
         return POLYGLUE_OK;
 {% else %}
         return POLYGLUE_OK;
@@ -111,7 +111,7 @@ static inline int polyglue_private_valid_{{ variant.type.c_name }}({{ variant.ty
     switch (value.tag) {
 {% for case in variant.fields %}
     case {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}:
-        return {% if case.type.c_name != "void" and (case.type.boolean or case.type.c_name in checked_types) %}{{ valid_value(case.type, "value.payload." ~ case.c_name) }}{% else %}1{% endif %};
+        return {% if case.type.c_name != "void" and (case.type.boolean or case.type.c_name in checked_types) %}{{ valid_value(case.type, "value.payload." ~ case.c_member) }}{% else %}1{% endif %};
 {% endfor %}
     default:
         return 0;

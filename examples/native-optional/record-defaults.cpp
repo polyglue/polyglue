@@ -14,7 +14,7 @@ int main() {
     const ProfileSettings defaults{7};
     const ProfileSettings absent{8, std::nullopt};
     const ProfileSettings empty{9, std::string{}};
-    const auto decoded = preferences::detail::from_native(preferences::detail::to_native(absent));
+    const auto decoded = preferences::detail::fromNative(preferences::detail::toNative(absent));
     const std::string greeting("New user\x00\xf0\x9f\x92\xa1", 13);
 
     const bool correct = defaults.biography == greeting && defaults.accountId == 7 &&

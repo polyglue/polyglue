@@ -18,16 +18,16 @@ class ByteArrays {
    public:
     class Snapshot {
        public:
-        polyglue_bytes_view view() const noexcept { return {static_cast<const std::uint8_t*>(storage.get()), stored_size}; }
+        polyglue_bytes_view view() const noexcept { return {static_cast<const std::uint8_t*>(storage.get()), storedSize}; }
 
        private:
         friend class ByteArrays;
         std::unique_ptr<void, decltype(&std::free)> storage{nullptr, std::free};
-        std::uint64_t stored_size = 0;
+        std::uint64_t storedSize = 0;
         std::vector<polyglue_bytes_view> elements;
     };
 
-    ByteArrays(JNIEnv* env, jobjectArray array) noexcept : stored_env(env), stored_array(array) {}
+    ByteArrays(JNIEnv* env, jobjectArray array) noexcept : storedEnv(env), storedArray(array) {}
 
     static jobjectArray create(JNIEnv* env, jsize count) noexcept {
         if (count == 0) {
@@ -50,10 +50,10 @@ class ByteArrays {
     }
 
     polyglue_status read(jsize index, Snapshot& snapshot, polyglue_status invalid) noexcept {
-        const auto object = stored_env->GetObjectArrayElement(stored_array, index);
+        const auto object = storedEnv->GetObjectArrayElement(storedArray, index);
 
-        if (stored_env->ExceptionCheck()) {
-            stored_env->ExceptionClear();
+        if (storedEnv->ExceptionCheck()) {
+            storedEnv->ExceptionClear();
             return invalid;
         }
 
@@ -61,8 +61,8 @@ class ByteArrays {
             return invalid;
         }
 
-        const auto status = read_array(static_cast<jbyteArray>(object), snapshot, invalid);
-        stored_env->DeleteLocalRef(object);
+        const auto status = readArray(static_cast<jbyteArray>(object), snapshot, invalid);
+        storedEnv->DeleteLocalRef(object);
         return status;
     }
 
@@ -104,7 +104,7 @@ class ByteArrays {
 
     polyglue_status write(jsize index, polyglue_bytes_view value) noexcept {
         const auto reserved = reserve(value.size);
-        return reserved == POLYGLUE_OK ? write_array(index, value) : reserved;
+        return reserved == POLYGLUE_OK ? writeArray(index, value) : reserved;
     }
 
     polyglue_status writeList(jsize index, polyglue_list_kind kind, polyglue_list_view value) noexcept {
@@ -128,7 +128,7 @@ class ByteArrays {
                 return POLYGLUE_RESOURCE_EXHAUSTED;
             }
 
-            snapshot.stored_size = size;
+            snapshot.storedSize = size;
             *output = static_cast<std::uint8_t*>(snapshot.storage.get());
             return POLYGLUE_OK;
         };
@@ -138,15 +138,15 @@ class ByteArrays {
             return status == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : status;
         }
 
-        return write_array(index, target.snapshot.view());
+        return writeArray(index, target.snapshot.view());
     }
 
     polyglue_status writeList(jsize index, polyglue_list_kind kind, polyglue_token owner) noexcept {
-        return write_value(index, kind, owner, polyglue_list_read_packed);
+        return writeValue(index, kind, owner, polyglue_list_read_packed);
     }
 
     polyglue_status write(jsize index, polyglue_value_kind kind, polyglue_token owner) noexcept {
-        return write_value(index, kind, owner, polyglue_value_read);
+        return writeValue(index, kind, owner, polyglue_value_read);
     }
 
     template <typename Element>
@@ -176,34 +176,34 @@ class ByteArrays {
     }
 
    private:
-    polyglue_status write_array(jsize index, polyglue_bytes_view value) noexcept {
+    polyglue_status writeArray(jsize index, polyglue_bytes_view value) noexcept {
         const auto count = static_cast<jsize>(value.size);
-        const auto array = stored_env->NewByteArray(count);
+        const auto array = storedEnv->NewByteArray(count);
 
         if (array == nullptr) {
-            stored_env->ExceptionClear();
+            storedEnv->ExceptionClear();
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
         if (count != 0) {
-            stored_env->SetByteArrayRegion(array, 0, count, reinterpret_cast<const jbyte*>(value.data));
+            storedEnv->SetByteArrayRegion(array, 0, count, reinterpret_cast<const jbyte*>(value.data));
         }
 
-        if (!stored_env->ExceptionCheck()) {
-            stored_env->SetObjectArrayElement(stored_array, index, array);
+        if (!storedEnv->ExceptionCheck()) {
+            storedEnv->SetObjectArrayElement(storedArray, index, array);
         }
 
-        stored_env->DeleteLocalRef(array);
+        storedEnv->DeleteLocalRef(array);
 
-        if (stored_env->ExceptionCheck()) {
-            stored_env->ExceptionClear();
+        if (storedEnv->ExceptionCheck()) {
+            storedEnv->ExceptionClear();
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
         return POLYGLUE_OK;
     }
 
-    polyglue_status write_value(jsize index, polyglue_value_kind kind, polyglue_token owner, decltype(&polyglue_value_read) read) noexcept {
+    polyglue_status writeValue(jsize index, polyglue_value_kind kind, polyglue_token owner, decltype(&polyglue_value_read) read) noexcept {
         struct ReadTarget {
             ByteArrays& target;
             jsize index;
@@ -226,8 +226,8 @@ class ByteArrays {
         return POLYGLUE_OK;
     }
 
-    polyglue_status read_array(jbyteArray array, Snapshot& snapshot, polyglue_status invalid) noexcept {
-        const auto count = stored_env->GetArrayLength(array);
+    polyglue_status readArray(jbyteArray array, Snapshot& snapshot, polyglue_status invalid) noexcept {
+        const auto count = storedEnv->GetArrayLength(array);
         const auto reserved = reserve(static_cast<std::uint64_t>(count));
 
         if (reserved != POLYGLUE_OK) {
@@ -235,7 +235,7 @@ class ByteArrays {
         }
 
         Snapshot next;
-        next.stored_size = static_cast<std::uint64_t>(count);
+        next.storedSize = static_cast<std::uint64_t>(count);
 
         if (count != 0) {
             next.storage.reset(std::malloc(static_cast<std::size_t>(count)));
@@ -244,11 +244,11 @@ class ByteArrays {
                 return POLYGLUE_RESOURCE_EXHAUSTED;
             }
 
-            stored_env->GetByteArrayRegion(array, 0, count, static_cast<jbyte*>(next.storage.get()));
+            storedEnv->GetByteArrayRegion(array, 0, count, static_cast<jbyte*>(next.storage.get()));
         }
 
-        if (stored_env->ExceptionCheck()) {
-            stored_env->ExceptionClear();
+        if (storedEnv->ExceptionCheck()) {
+            storedEnv->ExceptionClear();
             return invalid;
         }
 
@@ -256,8 +256,8 @@ class ByteArrays {
         return POLYGLUE_OK;
     }
 
-    JNIEnv* stored_env;
-    jobjectArray stored_array;
+    JNIEnv* storedEnv;
+    jobjectArray storedArray;
     std::uint64_t transferred = 0;
 };
 

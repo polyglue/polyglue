@@ -1,9 +1,9 @@
-#include "polyglue-native.h"
-
 #include <polyglue/value.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "polyglue-native.h"
 
 #define CHECK(condition)                                                            \
     do {                                                                            \
@@ -16,37 +16,37 @@
 static const char ana[] = "Ana";
 static const char bob[] = "Bob";
 
-static polyglue_status POLYGLUE_CALL users(void *cookie, int32_t page, polyglue_submit_polyglue_directory_call_directory_users submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL users(void* cookie, int32_t page, polyglue_submit_polyglue_directory_call_directory_users submit, void* resultCookie) {
     (void)cookie;
-    const polyglue_directory_value_user items[2] = {{1, {(const uint8_t *)ana, 3}}, {2, {(const uint8_t *)bob, 3}}};
+    const polyglue_directory_value_user items[2] = {{1, {(const uint8_t*)ana, 3}}, {2, {(const uint8_t*)bob, 3}}};
     const polyglue_directory_value_user_page result = {{items, 2}, page, 2};
-    return submit(result_cookie, result);
+    return submit(resultCookie, result);
 }
 
-static polyglue_status POLYGLUE_CALL labels(void *cookie, polyglue_submit_polyglue_directory_call_directory_labels submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL labels(void* cookie, polyglue_submit_polyglue_directory_call_directory_labels submit, void* resultCookie) {
     (void)cookie;
     (void)submit;
-    (void)result_cookie;
+    (void)resultCookie;
     return POLYGLUE_PROVIDER_FAILED;
 }
 
-static polyglue_status POLYGLUE_CALL pair(void *cookie, polyglue_directory_value_pair_user_enum_status input, polyglue_submit_polyglue_directory_call_directory_pair submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL pair(void* cookie, polyglue_directory_value_pair_user_enum_status input, polyglue_submit_polyglue_directory_call_directory_pair submit, void* resultCookie) {
     (void)cookie;
     const polyglue_directory_value_pair_enum_status_user swapped = {input.second, input.first};
-    return submit(result_cookie, swapped);
+    return submit(resultCookie, swapped);
 }
 
-static polyglue_status POLYGLUE_CALL report(void *cookie, polyglue_directory_value_report input, polyglue_submit_polyglue_directory_call_directory_report submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL report(void* cookie, polyglue_directory_value_report input, polyglue_submit_polyglue_directory_call_directory_report submit, void* resultCookie) {
     (void)cookie;
-    return submit(result_cookie, input);
+    return submit(resultCookie, input);
 }
 
-static void POLYGLUE_CALL destroy(void *cookie) {
+static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
-static polyglue_status POLYGLUE_CALL compare(void *cookie, polyglue_bytes_view view) {
-    const char *expected = cookie;
+static polyglue_status POLYGLUE_CALL compare(void* cookie, polyglue_bytes_view view) {
+    const char* expected = cookie;
     return view.size == strlen(expected) && memcmp(view.data, expected, view.size) == 0 ? POLYGLUE_OK : POLYGLUE_PROVIDER_FAILED;
 }
 
@@ -61,16 +61,16 @@ int main(void) {
     polyglue_owned_polyglue_directory_value_page_user page = {{NULL, 0}, 0, 0};
     CHECK(polyglue_directory_call_directory_users(owner, 3, &page) == POLYGLUE_OK);
     CHECK(page.page == 3 && page.total == 2 && page.items.count == 2 && page.items.items[1].id == 2);
-    CHECK(polyglue_value_read(page.items.items[0].name, POLYGLUE_VALUE_UTF8, compare, (void *)ana) == POLYGLUE_OK);
+    CHECK(polyglue_value_read(page.items.items[0].name, POLYGLUE_VALUE_UTF8, compare, (void*)ana) == POLYGLUE_OK);
     polyglue_owned_polyglue_directory_value_page_user_clear(&page);
 
-    const polyglue_directory_value_pair_user_enum_status input = {{7, {(const uint8_t *)bob, 3}}, POLYGLUE_DIRECTORY_ENUM_STATUS_BLOCKED};
+    const polyglue_directory_value_pair_user_enum_status input = {{7, {(const uint8_t*)bob, 3}}, POLYGLUE_DIRECTORY_ENUM_STATUS_BLOCKED};
     polyglue_owned_polyglue_directory_value_pair_enum_status_user swapped = {POLYGLUE_DIRECTORY_ENUM_STATUS_ACTIVE, {0, {{0, 0}, 0, 0}}};
     CHECK(polyglue_directory_call_directory_pair(owner, input, &swapped) == POLYGLUE_OK);
     CHECK(swapped.first == POLYGLUE_DIRECTORY_ENUM_STATUS_BLOCKED && swapped.second.id == 7);
     polyglue_owned_polyglue_directory_value_pair_enum_status_user_clear(&swapped);
 
-    const polyglue_directory_value_pair_user_enum_status invalid = {{7, {(const uint8_t *)bob, 3}}, (polyglue_directory_enum_status)9};
+    const polyglue_directory_value_pair_user_enum_status invalid = {{7, {(const uint8_t*)bob, 3}}, (polyglue_directory_enum_status)9};
     CHECK(polyglue_directory_call_directory_pair(owner, invalid, &swapped) == POLYGLUE_INVALID_ARGUMENT);
 
     polyglue_owned_polyglue_directory_value_page_string strings = {{{0, 0}, 0, 0}, 0, 0};

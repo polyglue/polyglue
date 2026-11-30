@@ -5,22 +5,22 @@
 namespace polyglue {
 
 AsyncOperation::AsyncOperation(std::shared_ptr<Context> context, polyglue_contract_id contract) noexcept : context(std::move(context)), contract(contract) {
-    this->context->live_operations.fetch_add(1, std::memory_order_relaxed);
+    this->context->liveOperations.fetch_add(1, std::memory_order_relaxed);
 }
 
 AsyncOperation::~AsyncOperation() {
     notification.reset();
     payload.reset();
     work.reset();
-    context->retire(context->live_operations);
+    context->retire(context->liveOperations);
 }
 
 void AsyncOperation::track() noexcept {
-    link = &context->pending_operations;
-    stored_next = *link;
+    link = &context->pendingOperations;
+    storedNext = *link;
 
-    if (stored_next != nullptr) {
-        stored_next->link = &stored_next;
+    if (storedNext != nullptr) {
+        storedNext->link = &storedNext;
     }
 
     *link = this;
@@ -31,25 +31,25 @@ void AsyncOperation::untrack() noexcept {
         return;
     }
 
-    *link = stored_next;
+    *link = storedNext;
 
-    if (stored_next != nullptr) {
-        stored_next->link = link;
+    if (storedNext != nullptr) {
+        storedNext->link = link;
     }
 
     link = nullptr;
-    stored_next = nullptr;
+    storedNext = nullptr;
 }
 
 void AsyncOperation::settle(polyglue_status status) noexcept {
     terminal = status;
     untrack();
 
-    if (cancellation_observer && cancellation_observer->queued) {
-        cancellation->pending.erase(cancellation_observer->position);
+    if (cancellationObserver && cancellationObserver->queued) {
+        cancellation->pending.erase(cancellationObserver->position);
     }
 
-    cancellation_observer.reset();
+    cancellationObserver.reset();
 }
 
 bool AsyncOperation::stop_requested() const noexcept {

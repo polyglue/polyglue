@@ -15,7 +15,7 @@ SCALARS = {"uint8_t": ctypes.c_uint8, "int8_t": ctypes.c_int8, "uint16_t": ctype
 
 
 class AbiHeader(ctypes.Structure):
-    _fields_ = (("abi_version", ctypes.c_uint32), ("struct_size", ctypes.c_uint32))
+    _fields_ = (("abiVersion", ctypes.c_uint32), ("structSize", ctypes.c_uint32))
 
 
 class BytesView(ctypes.Structure):

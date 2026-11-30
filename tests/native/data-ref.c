@@ -103,10 +103,10 @@ int main(void) {
     retained = (polyglue_token){0};
     slice = (polyglue_token){0};
     CHECK(polyglue_data_retain(copied, &retained) == POLYGLUE_OK && polyglue_data_slice(copied, 0, 1, &slice) == POLYGLUE_OK);
-    uint64_t after_copies = 0;
-    uint64_t after_bytes = 0;
-    polyglue_data_copy_count(&after_copies, &after_bytes);
-    CHECK(after_copies == copies + 1 && after_bytes == bytes + 5);
+    uint64_t afterCopies = 0;
+    uint64_t afterBytes = 0;
+    polyglue_data_copy_count(&afterCopies, &afterBytes);
+    CHECK(afterCopies == copies + 1 && afterBytes == bytes + 5);
 
     CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
     CHECK(polyglue_data_retain(copied, &invalid) == POLYGLUE_CLOSED_CONTEXT);

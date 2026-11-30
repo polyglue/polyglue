@@ -1,10 +1,9 @@
 #ifndef POLYGLUE_WASM_BYTE_VALUES_HPP
 #define POLYGLUE_WASM_BYTE_VALUES_HPP
 
-#include <polyglue/byte-values.hpp>
-
 #include <cstdint>
 #include <memory>
+#include <polyglue/byte-values.hpp>
 
 namespace polyglue::wasm {
 
@@ -16,9 +15,9 @@ class ByteValueScope {
     ByteValueScope(const ByteValueScope&) = delete;
     ByteValueScope& operator=(const ByteValueScope&) = delete;
 
-    bool ready() const noexcept { return stored_ready; }
-    std::uint32_t input() const noexcept { return stored_input; }
-    std::uint32_t output() const noexcept { return stored_output; }
+    bool ready() const noexcept { return storedReady; }
+    std::uint32_t input() const noexcept { return storedInput; }
+    std::uint32_t output() const noexcept { return storedOutput; }
 
     static std::uint32_t create(std::uint32_t count) noexcept;
     static polyglue_status release(std::uint32_t handle) noexcept;
@@ -27,9 +26,9 @@ class ByteValueScope {
     static ByteValues* writable(std::uint32_t handle) noexcept;
 
    private:
-    std::uint32_t stored_input;
-    std::uint32_t stored_output;
-    bool stored_ready;
+    std::uint32_t storedInput;
+    std::uint32_t storedOutput;
+    bool storedReady;
 };
 
 }  // namespace polyglue::wasm

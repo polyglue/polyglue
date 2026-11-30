@@ -25,12 +25,12 @@ class Services {
             return status;
         }
 
-        return write_token(env, output, token) ? POLYGLUE_OK : POLYGLUE_INVALID_ARGUMENT;
+        return writeToken(env, output, token) ? POLYGLUE_OK : POLYGLUE_INVALID_ARGUMENT;
     }
 
     static polyglue_status set(JNIEnv* env, polyglue_service_key key, jlongArray owner) noexcept {
         polyglue_token provider{};
-        return read_token(env, owner, provider) ? polyglue_service_set(key, provider) : POLYGLUE_INVALID_ARGUMENT;
+        return readToken(env, owner, provider) ? polyglue_service_set(key, provider) : POLYGLUE_INVALID_ARGUMENT;
     }
 
     static polyglue_status get(JNIEnv* env, polyglue_service_key key, jlongArray owner) noexcept {
@@ -40,7 +40,7 @@ class Services {
 
         polyglue_token token{};
         const auto status = polyglue_service_get(key, &token);
-        return status == POLYGLUE_OK ? publish_owner(env, owner, token) : status;
+        return status == POLYGLUE_OK ? publishOwner(env, owner, token) : status;
     }
 
     static polyglue_status contains(JNIEnv* env, polyglue_service_key key, jintArray present) noexcept {
@@ -88,7 +88,7 @@ class Services {
             return status;
         }
 
-        if (!write_token(env, observation, token)) {
+        if (!writeToken(env, observation, token)) {
             (void)polyglue_service_observation_close(token);
             return POLYGLUE_INVALID_ARGUMENT;
         }

@@ -1,11 +1,11 @@
-#include "polyglue-native.hpp"
-
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <string>
 #include <utility>
+
+#include "polyglue-native.hpp"
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -17,14 +17,14 @@
 
 namespace {
 
-int live_greeters = 0;
-int c_greeter_calls = 0;
-int c_greeter_destroys = 0;
+int liveGreeters = 0;
+int cGreeterCalls = 0;
+int cGreeterDestroys = 0;
 
 class LocalGreeter final : public greetings::Greeter {
    public:
-    explicit LocalGreeter(std::string prefix) : storedPrefix(std::move(prefix)) { ++live_greeters; }
-    ~LocalGreeter() override { --live_greeters; }
+    explicit LocalGreeter(std::string prefix) : storedPrefix(std::move(prefix)) { ++liveGreeters; }
+    ~LocalGreeter() override { --liveGreeters; }
 
     std::string greet(std::string name) override { return storedPrefix + ", " + name; }
 
@@ -41,18 +41,18 @@ class Registry final : public greetings::Registry {
     std::string open(greetings::Badge badge, std::string name) override { return badge.label + ": " + badge.owner->greet(std::move(name)); }
 };
 
-polyglue_status POLYGLUE_CALL c_greet(void*, polyglue_bytes_view name, polyglue_submit_polyglue_greetings_call_greeter_greet submit, void* result_cookie) {
-    ++c_greeter_calls;
+polyglue_status POLYGLUE_CALL cGreet(void*, polyglue_bytes_view name, polyglue_submit_polyglue_greetings_call_greeter_greet submit, void* resultCookie) {
+    ++cGreeterCalls;
     const std::string text = "C greets " + std::string(reinterpret_cast<const char*>(name.data), static_cast<std::size_t>(name.size));
-    return submit(result_cookie, polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
+    return submit(resultCookie, polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
 }
 
-void POLYGLUE_CALL c_destroy(void*) {
-    ++c_greeter_destroys;
+void POLYGLUE_CALL cDestroy(void*) {
+    ++cGreeterDestroys;
 }
 
-void test_references_cross_through_the_c_abi(polyglue_token context, polyglue_token registry_owner) {
-    const auto registry = greetings::Registry::connect(registry_owner);
+void testReferencesCrossThroughTheCAbi(polyglue_token context, polyglue_token registryOwner) {
+    const auto registry = greetings::Registry::connect(registryOwner);
 
     const auto created = registry->create("Hello");
     CHECK(dynamic_cast<LocalGreeter*>(created.get()) != nullptr);
@@ -66,14 +66,14 @@ void test_references_cross_through_the_c_abi(polyglue_token context, polyglue_to
     CHECK(badge.label == "staff" && badge.owner == local);
     CHECK(registry->open(badge, "Cy") == "staff: Hi, Cy");
 
-    static const polyglue_greetings_interface_greeter_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_greetings_interface_greeter_table)}, c_greet};
-    polyglue_token c_owner{};
-    CHECK(polyglue_greetings_interface_greeter_bind(context, &table, nullptr, c_destroy, &c_owner) == POLYGLUE_OK);
+    static const polyglue_greetings_interface_greeter_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_greetings_interface_greeter_table)}, cGreet};
+    polyglue_token cOwner{};
+    CHECK(polyglue_greetings_interface_greeter_bind(context, &table, nullptr, cDestroy, &cOwner) == POLYGLUE_OK);
 
     {
-        const auto foreign = greetings::detail::import_polyglue_greetings_interface_greeter(c_owner);
+        const auto foreign = greetings::detail::import_polyglue_greetings_interface_greeter(cOwner);
         CHECK(dynamic_cast<LocalGreeter*>(foreign.get()) == nullptr);
-        CHECK(polyglue_provider_release(c_owner) == POLYGLUE_OK);
+        CHECK(polyglue_provider_release(cOwner) == POLYGLUE_OK);
         CHECK(registry->describe(foreign, "Di") == "C greets Di");
 
         for (int crossing = 0; crossing < 1000; ++crossing) {
@@ -81,10 +81,10 @@ void test_references_cross_through_the_c_abi(polyglue_token context, polyglue_to
             CHECK(relayed->greet("Ed") == "C greets Ed");
         }
 
-        CHECK(c_greeter_destroys == 0);
+        CHECK(cGreeterDestroys == 0);
     }
 
-    CHECK(c_greeter_destroys == 1 && c_greeter_calls == 1001);
+    CHECK(cGreeterDestroys == 1 && cGreeterCalls == 1001);
 
     try {
         (void)registry->relay(nullptr);
@@ -94,19 +94,19 @@ void test_references_cross_through_the_c_abi(polyglue_token context, polyglue_to
     }
 }
 
-void test_c_callers_own_returned_references(polyglue_token registry_owner) {
+void testCCallersOwnReturnedReferences(polyglue_token registryOwner) {
     const std::string prefix = "C caller";
     polyglue_token greeter{};
-    CHECK(polyglue_greetings_call_registry_create(registry_owner, polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(prefix.data()), prefix.size()}, &greeter) == POLYGLUE_OK);
-    CHECK(live_greeters == 1);
+    CHECK(polyglue_greetings_call_registry_create(registryOwner, polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(prefix.data()), prefix.size()}, &greeter) == POLYGLUE_OK);
+    CHECK(liveGreeters == 1);
 
     polyglue_token relayed{};
-    CHECK(polyglue_greetings_call_registry_relay(registry_owner, greeter, &relayed) == POLYGLUE_OK);
-    CHECK(polyglue_greetings_call_registry_relay(registry_owner, polyglue_token{}, &relayed) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_greetings_call_registry_relay(registryOwner, greeter, &relayed) == POLYGLUE_OK);
+    CHECK(polyglue_greetings_call_registry_relay(registryOwner, polyglue_token{}, &relayed) == POLYGLUE_INVALID_ARGUMENT);
     polyglue_provider_clear(&greeter);
-    CHECK(live_greeters == 1);
+    CHECK(liveGreeters == 1);
     polyglue_provider_clear(&relayed);
-    CHECK(live_greeters == 0);
+    CHECK(liveGreeters == 0);
 }
 
 }  // namespace
@@ -115,16 +115,16 @@ int main() {
     polyglue_token context{};
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
 
-    polyglue_token registry_owner{};
+    polyglue_token registryOwner{};
     auto registry = std::unique_ptr<greetings::Registry>(std::make_unique<Registry>());
-    CHECK(greetings::Registry::bind(context, registry, &registry_owner) == POLYGLUE_OK && !registry);
+    CHECK(greetings::Registry::bind(context, registry, &registryOwner) == POLYGLUE_OK && !registry);
 
-    test_references_cross_through_the_c_abi(context, registry_owner);
-    CHECK(live_greeters == 0);
-    test_c_callers_own_returned_references(registry_owner);
+    testReferencesCrossThroughTheCAbi(context, registryOwner);
+    CHECK(liveGreeters == 0);
+    testCCallersOwnReturnedReferences(registryOwner);
 
     CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-    CHECK(polyglue_provider_release(registry_owner) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(registryOwner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK);
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("Interface references passed");

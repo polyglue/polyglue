@@ -74,12 +74,12 @@ static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token 
     polyglue_async_payload payload = {{ plan.guard }}_ZERO;
 {% if operation.arguments %}
 {% if owned_arguments %}
-    if (input_size > SIZE_MAX - sizeof({{ operation.async_prefix }}_arguments)) {
+    if (inputSize > SIZE_MAX - sizeof({{ operation.async_prefix }}_arguments)) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
 {% endif %}
-    {{ operation.async_prefix }}_arguments *arguments = ({{ operation.async_prefix }}_arguments *)malloc(sizeof(*arguments){% if owned_arguments %} + (size_t)input_size{% endif %});
+    {{ operation.async_prefix }}_arguments *arguments = ({{ operation.async_prefix }}_arguments *)malloc(sizeof(*arguments){% if owned_arguments %} + (size_t)inputSize{% endif %});
 
     if (!arguments) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
@@ -94,9 +94,9 @@ static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token 
 {% for arg in operation.arguments %}
 {% if arg.type.cancellation or arg.type.buffer == "reference" or arg.type.interface %}
     polyglue_token retained{{ loop.index }} = {{ plan.guard }}_ZERO;
-    const polyglue_status retain_status{{ loop.index }} = {% if arg.type.cancellation %}polyglue_cancel_token_retain(arg{{ loop.index }}, &retained{{ loop.index }}){% else %}{{ copy(arg.type, "context", "arg" ~ loop.index, "retained" ~ loop.index) }}{% endif %};
+    const polyglue_status retainStatus{{ loop.index }} = {% if arg.type.cancellation %}polyglue_cancel_token_retain(arg{{ loop.index }}, &retained{{ loop.index }}){% else %}{{ copy(arg.type, "context", "arg" ~ loop.index, "retained" ~ loop.index) }}{% endif %};
 
-    if (retain_status{{ loop.index }} != POLYGLUE_OK) {
+    if (retainStatus{{ loop.index }} != POLYGLUE_OK) {
 {% for previous in operation.arguments[:loop.index0] if previous.type.cancellation or previous.type.buffer == "reference" or previous.type.interface %}
 {% if previous.type.cancellation %}
         (void)polyglue_cancel_token_release(arguments->arg{{ operation.arguments.index(previous) + 1 }});
@@ -105,7 +105,7 @@ static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token 
 {% endif %}
 {% endfor %}
         free(arguments);
-        return retain_status{{ loop.index }};
+        return retainStatus{{ loop.index }};
     }
 
     arguments->arg{{ loop.index }} = retained{{ loop.index }};

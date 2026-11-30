@@ -177,7 +177,7 @@ JavaScript cannot create a C++ object by itself. Export one small C++ function t
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status bind_cpp_store(std::uint32_t input, std::uint32_t output) {
     polyglue_token context{};
 
-    if (!wasm::valid(output, sizeof(polyglue_token)) || !wasm::read_token(input, context)) {
+    if (!wasm::valid(output, sizeof(polyglue_token)) || !wasm::readToken(input, context)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -186,7 +186,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status bind_cpp_store(std::uint32_t inp
     const auto status = messages::Store::bind(context, provider, &owner);
 
     if (status == POLYGLUE_OK) {
-        wasm::write_token(output, owner);
+        wasm::writeToken(output, owner);
     }
 
     return status;
@@ -225,7 +225,7 @@ Export a second C++ function that receives the owner and connects to it.
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status use_javascript_store(std::uint32_t input) {
     polyglue_token owner{};
 
-    if (!wasm::read_token(input, owner)) {
+    if (!wasm::readToken(input, owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 

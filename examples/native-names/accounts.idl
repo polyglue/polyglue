@@ -1,6 +1,6 @@
 @c.name("account") @cpp.name("Account")
 record UserRecord {
-    @c.name("user_id") @cpp.name("userId") id: uint64;
+    @c.name("accountId") @cpp.name("userId") id: uint64;
     @swift.name("label") name: string;
 }
 

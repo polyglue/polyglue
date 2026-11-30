@@ -11,21 +11,21 @@ namespace polyglue::wasm {
 
 class Provider {
    public:
-    explicit Provider(std::uint32_t key) noexcept : stored_key(key) {}
+    explicit Provider(std::uint32_t key) noexcept : storedKey(key) {}
 
     static void POLYGLUE_CALL destroy(void* cookie) noexcept;
 
-    polyglue_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const ByteValues* input_values = nullptr, ByteValues* output_values = nullptr) const noexcept;
+    polyglue_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const ByteValues* inputValues = nullptr, ByteValues* outputValues = nullptr) const noexcept;
 
    private:
-    std::uint32_t stored_key;
+    std::uint32_t storedKey;
 };
 
 template <typename Table, typename Bind>
 polyglue_status bind(std::uint32_t context, std::uint32_t key, std::uint32_t output, const Table& table, Bind attach) noexcept {
     polyglue_token control{};
 
-    if (key == 0 || !valid(output, sizeof(polyglue_token)) || !read_token(context, control)) {
+    if (key == 0 || !valid(output, sizeof(polyglue_token)) || !readToken(context, control)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -43,19 +43,19 @@ polyglue_status bind(std::uint32_t context, std::uint32_t key, std::uint32_t out
         return status;
     }
 
-    write_token(output, owner);
+    writeToken(output, owner);
     return POLYGLUE_OK;
 }
 
-inline polyglue_status retain(std::uint32_t owner, std::uint32_t output, polyglue_contract_id contract, std::uint32_t table_size) noexcept {
+inline polyglue_status retain(std::uint32_t owner, std::uint32_t output, polyglue_contract_id contract, std::uint32_t tableSize) noexcept {
     polyglue_token token{};
 
-    if (!valid(output, sizeof(polyglue_token)) || !read_token(owner, token)) {
+    if (!valid(output, sizeof(polyglue_token)) || !readToken(owner, token)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
     polyglue_provider_call call{};
-    const auto entered = polyglue_provider_enter(token, contract, table_size, &call);
+    const auto entered = polyglue_provider_enter(token, contract, tableSize, &call);
 
     if (entered != POLYGLUE_OK) {
         return entered;
@@ -71,7 +71,7 @@ inline polyglue_status retain(std::uint32_t owner, std::uint32_t output, polyglu
     const auto status = polyglue_provider_retain(token, &retained);
 
     if (status == POLYGLUE_OK) {
-        write_token(output, retained);
+        writeToken(output, retained);
     }
 
     return status;

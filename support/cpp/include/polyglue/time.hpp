@@ -12,7 +12,7 @@ namespace polyglue {
 using Timestamp = std::chrono::sys_time<std::chrono::microseconds>;
 
 // A date converts through epoch days, so a calendar date never moves with the host time zone.
-inline std::chrono::year_month_day date_from_days(polyglue_date days) {
+inline std::chrono::year_month_day dateFromDays(polyglue_date days) {
     if (!polyglue_private_valid_polyglue_date(days)) {
         throw RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
     }
@@ -21,7 +21,7 @@ inline std::chrono::year_month_day date_from_days(polyglue_date days) {
 }
 
 // An impossible calendar date fails conversion. The C boundary checks the year range on each side of a call.
-inline polyglue_date days_from_date(const std::chrono::year_month_day& date) {
+inline polyglue_date daysFromDate(const std::chrono::year_month_day& date) {
     if (!date.ok()) {
         throw RuntimeError(POLYGLUE_CONVERSION_FAILED);
     }

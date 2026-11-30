@@ -20,7 +20,7 @@ inline bool valid(std::uint32_t offset, std::size_t size) noexcept {
     return offset != 0 && offset % alignof(std::uint64_t) == 0 && offset <= memory && size <= memory - offset;
 }
 
-inline bool read_token(std::uint32_t offset, polyglue_token& result) noexcept {
+inline bool readToken(std::uint32_t offset, polyglue_token& result) noexcept {
     if (!valid(offset, sizeof(result))) {
         return false;
     }
@@ -29,7 +29,7 @@ inline bool read_token(std::uint32_t offset, polyglue_token& result) noexcept {
     return true;
 }
 
-inline void write_token(std::uint32_t offset, const polyglue_token& value) noexcept {
+inline void writeToken(std::uint32_t offset, const polyglue_token& value) noexcept {
     std::memcpy(reinterpret_cast<void*>(offset), &value, sizeof(value));
 }
 

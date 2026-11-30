@@ -31,8 +31,8 @@ class StreamSignal {
         }
 
         (void)owned.release();
-        std::unique_lock lock(signal->stored_mutex);
-        signal->changed.wait(lock, [&signal] { return signal->stored_ready; });
+        std::unique_lock lock(signal->storedMutex);
+        signal->changed.wait(lock, [&signal] { return signal->storedReady; });
     }
 
    private:
@@ -40,8 +40,8 @@ class StreamSignal {
         auto& signal = **static_cast<std::shared_ptr<StreamSignal>*>(data);
 
         {
-            const std::lock_guard lock(signal.stored_mutex);
-            signal.stored_ready = true;
+            const std::lock_guard lock(signal.storedMutex);
+            signal.storedReady = true;
         }
 
         signal.changed.notify_all();
@@ -51,9 +51,9 @@ class StreamSignal {
         const std::unique_ptr<std::shared_ptr<StreamSignal>> owned(static_cast<std::shared_ptr<StreamSignal>*>(data));
     }
 
-    std::mutex stored_mutex;
+    std::mutex storedMutex;
     std::condition_variable changed;
-    bool stored_ready = false;
+    bool storedReady = false;
 };
 
 }  // namespace detail
@@ -61,12 +61,12 @@ class StreamSignal {
 template <typename T, typename Traits>
 class StreamSubscription {
    public:
-    explicit StreamSubscription(polyglue_token subscription) noexcept : stored_subscription(subscription) {}
-    StreamSubscription(StreamSubscription&& other) noexcept : stored_subscription(std::exchange(other.stored_subscription, {})) {}
+    explicit StreamSubscription(polyglue_token subscription) noexcept : storedSubscription(subscription) {}
+    StreamSubscription(StreamSubscription&& other) noexcept : storedSubscription(std::exchange(other.storedSubscription, {})) {}
     StreamSubscription& operator=(StreamSubscription&& other) noexcept {
         if (this != &other) {
             reset();
-            stored_subscription = std::exchange(other.stored_subscription, {});
+            storedSubscription = std::exchange(other.storedSubscription, {});
         }
 
         return *this;
@@ -74,7 +74,7 @@ class StreamSubscription {
     ~StreamSubscription() { reset(); }
 
     void request(std::uint64_t count) {
-        const auto status = polyglue_stream_request(stored_subscription, count);
+        const auto status = polyglue_stream_request(storedSubscription, count);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
@@ -82,7 +82,7 @@ class StreamSubscription {
     }
 
     void cancel() {
-        const auto status = polyglue_stream_cancel(stored_subscription);
+        const auto status = polyglue_stream_cancel(storedSubscription);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
@@ -93,10 +93,10 @@ class StreamSubscription {
     std::optional<T> next() {
         for (;;) {
             typename Traits::Event event{};
-            const auto status = Traits::take(stored_subscription, &event);
+            const auto status = Traits::take(storedSubscription, &event);
 
             if (status == POLYGLUE_NOT_READY) {
-                detail::StreamSignal::wait(stored_subscription, polyglue_stream_watch);
+                detail::StreamSignal::wait(storedSubscription, polyglue_stream_watch);
                 continue;
             }
 
@@ -127,12 +127,12 @@ class StreamSubscription {
     };
 
     void reset() noexcept {
-        if (!polyglue_provider_is_empty(stored_subscription)) {
-            (void)polyglue_stream_release(std::exchange(stored_subscription, {}));
+        if (!polyglue_provider_is_empty(storedSubscription)) {
+            (void)polyglue_stream_release(std::exchange(storedSubscription, {}));
         }
     }
 
-    polyglue_token stored_subscription{};
+    polyglue_token storedSubscription{};
 };
 
 template <typename T, typename Traits>
@@ -141,12 +141,12 @@ class StreamSource {
     using Value = T;
     using Codec = Traits;
 
-    explicit StreamSource(polyglue_token source) noexcept : stored_source(source) {}
-    StreamSource(StreamSource&& other) noexcept : stored_source(std::exchange(other.stored_source, {})) {}
+    explicit StreamSource(polyglue_token source) noexcept : storedSource(source) {}
+    StreamSource(StreamSource&& other) noexcept : storedSource(std::exchange(other.storedSource, {})) {}
     StreamSource& operator=(StreamSource&& other) noexcept {
         if (this != &other) {
             reset();
-            stored_source = std::exchange(other.stored_source, {});
+            storedSource = std::exchange(other.storedSource, {});
         }
 
         return *this;
@@ -155,11 +155,11 @@ class StreamSource {
 
     static StreamSource adopt(polyglue_token* owner) noexcept { return StreamSource(std::exchange(*owner, {})); }
 
-    [[nodiscard]] polyglue_token release() noexcept { return std::exchange(stored_source, {}); }
+    [[nodiscard]] polyglue_token release() noexcept { return std::exchange(storedSource, {}); }
 
     StreamSubscription<T, Traits> subscribe() {
         polyglue_token subscription{};
-        const auto status = polyglue_stream_subscribe(stored_source, &subscription);
+        const auto status = polyglue_stream_subscribe(storedSource, &subscription);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
@@ -170,27 +170,27 @@ class StreamSource {
 
    private:
     void reset() noexcept {
-        if (!polyglue_provider_is_empty(stored_source)) {
-            (void)polyglue_stream_release(std::exchange(stored_source, {}));
+        if (!polyglue_provider_is_empty(storedSource)) {
+            (void)polyglue_stream_release(std::exchange(storedSource, {}));
         }
     }
 
-    polyglue_token stored_source{};
+    polyglue_token storedSource{};
 };
 
 template <typename T, typename Traits>
 class StreamProducer {
    public:
-    explicit StreamProducer(polyglue_token producer) noexcept : stored_producer(producer) {}
-    StreamProducer(StreamProducer&& other) noexcept : stored_producer(std::exchange(other.stored_producer, {})) {}
+    explicit StreamProducer(polyglue_token producer) noexcept : storedProducer(producer) {}
+    StreamProducer(StreamProducer&& other) noexcept : storedProducer(std::exchange(other.storedProducer, {})) {}
     StreamProducer& operator=(StreamProducer&&) = delete;
     ~StreamProducer() {
-        if (!polyglue_provider_is_empty(stored_producer)) {
-            (void)polyglue_stream_release(stored_producer);
+        if (!polyglue_provider_is_empty(storedProducer)) {
+            (void)polyglue_stream_release(storedProducer);
         }
     }
 
-    polyglue_status offer(const T& value) { return Traits::offer(stored_producer, value); }
+    polyglue_status offer(const T& value) { return Traits::offer(storedProducer, value); }
 
     // Waits for demand and capacity instead of dropping the item. Returns the status that ended the wait.
     polyglue_status send(const T& value) {
@@ -201,18 +201,18 @@ class StreamProducer {
                 return status;
             }
 
-            detail::StreamSignal::wait(stored_producer, polyglue_stream_producer_watch);
+            detail::StreamSignal::wait(storedProducer, polyglue_stream_producer_watch);
         }
     }
 
-    polyglue_status end(polyglue_status status = POLYGLUE_OK) noexcept { return polyglue_stream_end(stored_producer, status); }
+    polyglue_status end(polyglue_status status = POLYGLUE_OK) noexcept { return polyglue_stream_end(storedProducer, status); }
 
    private:
-    polyglue_token stored_producer{};
+    polyglue_token storedProducer{};
 };
 
 template <typename Source>
-std::pair<StreamProducer<typename Source::Value, typename Source::Codec>, Source> make_stream(polyglue_token scope, std::uint32_t capacity = POLYGLUE_STREAM_DEFAULT_CAPACITY) {
+std::pair<StreamProducer<typename Source::Value, typename Source::Codec>, Source> makeStream(polyglue_token scope, std::uint32_t capacity = POLYGLUE_STREAM_DEFAULT_CAPACITY) {
     polyglue_token producer{};
     polyglue_token source{};
     const auto status = polyglue_stream_create(scope, capacity, &producer, &source);

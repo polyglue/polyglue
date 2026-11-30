@@ -1,10 +1,11 @@
 #ifndef POLYGLUE_JNI_ASYNC_CONSUMER_HPP
 #define POLYGLUE_JNI_ASYNC_CONSUMER_HPP
 
+#include <polyglue/async.h>
+
 #include <array>
 #include <atomic>
 #include <cstddef>
-#include <polyglue/async.h>
 #include <polyglue/jni-byte-arrays.hpp>
 #include <polyglue/jni-values.hpp>
 
@@ -20,7 +21,7 @@ class AsyncConsumer {
     static polyglue_status watch(JNIEnv* env, AsyncConsumer* consumer, polyglue_token operation) noexcept;
 
     template <std::size_t Width, typename Copy>
-    polyglue_status materialize(JNIEnv* env, const std::array<jlong, Width>& words, jsize byte_slots, Copy copy) noexcept {
+    polyglue_status materialize(JNIEnv* env, const std::array<jlong, Width>& words, jsize byteSlots, Copy copy) noexcept {
         const auto values = env->NewLongArray(static_cast<jsize>(Width));
 
         if (values == nullptr) {
@@ -28,16 +29,16 @@ class AsyncConsumer {
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
-        const auto bytes = ByteArrays::create(env, byte_slots);
+        const auto bytes = ByteArrays::create(env, byteSlots);
         polyglue_status status = POLYGLUE_RESOURCE_EXHAUSTED;
 
-        if (byte_slots == 0 || bytes != nullptr) {
+        if (byteSlots == 0 || bytes != nullptr) {
             ByteArrays output(env, bytes);
             status = copy(output);
 
             if (status == POLYGLUE_OK) {
                 if (write(env, values, words)) {
-                    status = static_cast<polyglue_status>(env->CallIntMethod(stored_root, stored_materialize, values, bytes));
+                    status = static_cast<polyglue_status>(env->CallIntMethod(storedRoot, storedMaterialize, values, bytes));
                 } else {
                     status = POLYGLUE_RESOURCE_EXHAUSTED;
                 }
@@ -62,14 +63,14 @@ class AsyncConsumer {
     static void defer(AsyncConsumer* consumer) noexcept;
     void finish(JNIEnv* env) noexcept;
 
-    JavaVM* stored_vm;
-    jobject stored_root;
-    jmethodID stored_materialize;
-    jmethodID stored_complete;
-    Deliver stored_deliver;
-    polyglue_token stored_operation{};
+    JavaVM* storedVm;
+    jobject storedRoot;
+    jmethodID storedMaterialize;
+    jmethodID storedComplete;
+    Deliver storedDeliver;
+    polyglue_token storedOperation{};
     bool notified = false;
-    AsyncConsumer* stored_next = nullptr;
+    AsyncConsumer* storedNext = nullptr;
     inline static std::atomic<AsyncConsumer*> deferred{nullptr};
 };
 

@@ -93,11 +93,11 @@ int main() {
 
     auto delayed = relay(*client, "later");
     CHECK(!delayed.handle.done() && echo->pending);
-    std::thread provider_thread([echo] { CHECK(echo->pending->complete(echo->value) == POLYGLUE_OK); });
-    const auto provider_id = provider_thread.get_id();
-    provider_thread.join();
+    std::thread providerThread([echo] { CHECK(echo->pending->complete(echo->value) == POLYGLUE_OK); });
+    const auto providerId = providerThread.get_id();
+    providerThread.join();
     CHECK(delayed.handle.done() && !delayed.handle.promise().error);
-    CHECK(delayed.handle.promise().value == "later!" && delayed.handle.promise().finished == provider_id);
+    CHECK(delayed.handle.promise().value == "later!" && delayed.handle.promise().finished == providerId);
 
     echo->pending.reset();
     client.reset();

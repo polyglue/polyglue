@@ -25,7 +25,7 @@ extern "C" POLYGLUE_DART_EXPORT dart::Attachment* POLYGLUE_CALL polyglue_dart_at
         return nullptr;
     }
 
-    const polyglue_executor executor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, attachment, dart::Attachment::is_current, dart::Attachment::submit, dart::Attachment::release};
+    const polyglue_executor executor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, attachment, dart::Attachment::isCurrent, dart::Attachment::submit, dart::Attachment::release};
     polyglue_token context{};
     polyglue_token scope{};
 
@@ -34,7 +34,7 @@ extern "C" POLYGLUE_DART_EXPORT dart::Attachment* POLYGLUE_CALL polyglue_dart_at
         return nullptr;
     }
 
-    attachment->adopt_scope(scope);
+    attachment->adoptScope(scope);
     return attachment;
 }
 
@@ -141,7 +141,7 @@ struct AsyncNotification {
         auto* attachment = notification->attachment;
         const auto key = notification->key;
         delete notification;
-        attachment->notify_and_remove_pending(key);
+        attachment->notifyAndRemovePending(key);
     }
 };
 
@@ -152,7 +152,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_asyn
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    if (!attachment->on_owner_thread()) {
+    if (!attachment->onOwnerThread()) {
         return POLYGLUE_INVALID_STATE;
     }
 
@@ -162,13 +162,13 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_asyn
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
-    attachment->add_pending();
+    attachment->addPending();
     polyglue_notification notification{watch, AsyncNotification::notify, AsyncNotification::destroy};
     const auto status = polyglue_async_watch(*operation, &notification);
 
     if (status != POLYGLUE_OK) {
         delete watch;
-        attachment->discard_pending();
+        attachment->discardPending();
     }
 
     return status;

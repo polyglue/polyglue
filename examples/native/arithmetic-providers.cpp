@@ -25,12 +25,12 @@ polyglue_status POLYGLUE_CALL reset(void*) {
 
 void POLYGLUE_CALL destroy(void*) {}
 
-const polyglue_arithmetic_interface_probe_table native_table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_arithmetic_interface_probe_table)}, echo, select, reset};
+const polyglue_arithmetic_interface_probe_table nativeTable = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_arithmetic_interface_probe_table)}, echo, select, reset};
 
 }  // namespace
 
 polyglue_status bind_arithmetic_provider(polyglue_token context, polyglue_token* owner) {
-    return polyglue_arithmetic_interface_probe_bind(context, &native_table, nullptr, destroy, owner);
+    return polyglue_arithmetic_interface_probe_bind(context, &nativeTable, nullptr, destroy, owner);
 }
 
 polyglue_status verify_arithmetic_provider(polyglue_token owner) {
@@ -42,7 +42,7 @@ polyglue_status verify_arithmetic_provider(polyglue_token owner) {
         return echoed;
     }
 
-    if (result.values.signed_value != INT64_MAX || result.values.unsigned_value != UINT64_MAX || result.index != -17 || result.enabled != 0 || result.ratio != std::numeric_limits<float>::denorm_min() || !std::isnan(result.precision)) {
+    if (result.values.signedValue != INT64_MAX || result.values.unsignedValue != UINT64_MAX || result.index != -17 || result.enabled != 0 || result.ratio != std::numeric_limits<float>::denorm_min() || !std::isnan(result.precision)) {
         return POLYGLUE_INTERNAL_ERROR;
     }
 

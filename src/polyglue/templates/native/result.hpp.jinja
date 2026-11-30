@@ -10,7 +10,7 @@ inline {{ result.c_name }} to_native_{{ result.c_name }}(const {{ type }}& value
 }
 
 {% for owned in (false, true) %}
-inline {{ type }} {{ "from_owned" if owned else "from_native" }}(const {{ result.owned_name if owned else result.c_name }}& value) {
+inline {{ type }} {{ "fromOwned" if owned else "fromNative" }}(const {{ result.owned_name if owned else result.c_name }}& value) {
     if (value.tag == 0) {
         return {{ type }}::success({% if has_success %}{{ from_c(success, "value.payload.success", owned=owned) }}{% endif %});
     }

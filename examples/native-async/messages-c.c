@@ -2,7 +2,13 @@
 
 #include "polyglue-native.h"
 
-#define CHECK(condition) do { if (!(condition)) { fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); abort(); } } while (0)
+#define CHECK(condition)                                                            \
+    do {                                                                            \
+        if (!(condition)) {                                                         \
+            fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); \
+            abort();                                                                \
+        }                                                                           \
+    } while (0)
 
 typedef struct message_work {
     polyglue_token completion;
@@ -59,46 +65,46 @@ int main(void) {
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     CHECK(polyglue_async_example_interface_messages_bind(context, &table, &work, destroy, &owner) == POLYGLUE_OK);
 
-    uint8_t input_text[] = {0xc3, 0xa9, 0, 0xf0, 0x9f, 0x92, 0xa1};
-    uint8_t input_bytes[] = {0xff, 0, 0x80};
-    uint8_t result_bytes[] = {1, 2, 3};
-    const polyglue_async_example_value_message input = {{{input_text, sizeof(input_text)}}, {input_bytes, sizeof(input_bytes)}};
+    uint8_t inputText[] = {0xc3, 0xa9, 0, 0xf0, 0x9f, 0x92, 0xa1};
+    uint8_t inputBytes[] = {0xff, 0, 0x80};
+    uint8_t resultBytes[] = {1, 2, 3};
+    const polyglue_async_example_value_message input = {{{inputText, sizeof(inputText)}}, {inputBytes, sizeof(inputBytes)}};
     polyglue_token operation = {0};
     CHECK(polyglue_async_example_call_messages_echo(context, owner, input, &operation) == POLYGLUE_OK);
     polyglue_owned_polyglue_async_example_value_message result = {0};
     CHECK(polyglue_async_example_async_messages_echo_take(operation, &result) == POLYGLUE_NOT_READY);
-    input_text[0] = 0xff;
-    input_bytes[0] = 0;
+    inputText[0] = 0xff;
+    inputBytes[0] = 0;
     CHECK(work.input.text.value.data[0] == 0xc3 && work.input.data.data[0] == 0xff);
 
     polyglue_async_example_value_message produced = work.input;
-    produced.data = (polyglue_bytes_view){result_bytes, sizeof(result_bytes)};
+    produced.data = (polyglue_bytes_view){resultBytes, sizeof(resultBytes)};
     CHECK(polyglue_async_example_async_messages_echo_complete(work.completion, produced) == POLYGLUE_OK);
-    result_bytes[0] = 0;
+    resultBytes[0] = 0;
     finish(work.completion, work.execution);
     CHECK(polyglue_async_example_async_messages_echo_take(operation, &result) == POLYGLUE_OK);
     CHECK(polyglue_async_example_async_messages_echo_take(operation, &result) == POLYGLUE_INVALID_ARGUMENT);
-    uint8_t expected_text[] = {0xc3, 0xa9, 0, 0xf0, 0x9f, 0x92, 0xa1};
-    uint8_t expected_bytes[] = {1, 2, 3};
-    polyglue_bytes_view expected = {expected_text, sizeof(expected_text)};
+    uint8_t expectedText[] = {0xc3, 0xa9, 0, 0xf0, 0x9f, 0x92, 0xa1};
+    uint8_t expectedBytes[] = {1, 2, 3};
+    polyglue_bytes_view expected = {expectedText, sizeof(expectedText)};
     CHECK(polyglue_value_read(result.text.value, POLYGLUE_VALUE_UTF8, compare_bytes, &expected) == POLYGLUE_OK);
-    expected = (polyglue_bytes_view){expected_bytes, sizeof(expected_bytes)};
+    expected = (polyglue_bytes_view){expectedBytes, sizeof(expectedBytes)};
     CHECK(polyglue_value_read(result.data, POLYGLUE_VALUE_BYTES, compare_bytes, &expected) == POLYGLUE_OK);
     polyglue_owned_polyglue_async_example_value_message_clear(&result);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     CHECK(polyglue_async_example_call_messages_echo(context, owner, input, &operation) == POLYGLUE_INVALID_ARGUMENT);
-    input_text[0] = 0xc3;
+    inputText[0] = 0xc3;
     CHECK(polyglue_async_example_call_messages_echo(context, owner, input, &operation) == POLYGLUE_OK);
-    input_text[0] = 0xff;
+    inputText[0] = 0xff;
     CHECK(polyglue_async_example_async_messages_echo_complete(work.completion, input) == POLYGLUE_INVALID_DESCRIPTOR);
     finish(work.completion, work.execution);
     CHECK(polyglue_async_example_async_messages_echo_take(operation, &result) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
-    input_text[0] = 0xc3;
+    inputText[0] = 0xc3;
     CHECK(polyglue_async_example_call_messages_echo(context, owner, input, &operation) == POLYGLUE_OK);
     CHECK(polyglue_async_example_async_messages_echo_complete(work.completion, work.input) == POLYGLUE_OK);
     finish(work.completion, work.execution);

@@ -61,7 +61,7 @@ class SensorProvider final : public Sensor::Provider {
     uint32_t storedStarts = 0;
 };
 
-std::thread complete_on_worker(std::optional<Completion<Reading>>& pending, Reading value) {
+std::thread completeOnWorker(std::optional<Completion<Reading>>& pending, Reading value) {
     CHECK(pending.has_value());
     // clang-format off
     std::thread producer([completion = std::move(*pending), value] {
@@ -72,7 +72,7 @@ std::thread complete_on_worker(std::optional<Completion<Reading>>& pending, Read
     return producer;
 }
 
-void verify_c_provider(polyglue_token context) {
+void verifyCProvider(polyglue_token context) {
     polyglue_token owner{};
     CHECK(bind_inline_sensor(context, &owner) == POLYGLUE_OK);
     const auto consumer = Sensor::connect(owner);
@@ -87,7 +87,7 @@ void verify_c_provider(polyglue_token context) {
     CHECK(consumer->count() == 42);
 }
 
-void verify_close_before_watch() {
+void verifyCloseBeforeWatch() {
     polyglue_token context{};
     polyglue_token owner{};
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
@@ -115,7 +115,7 @@ void verify_close_before_watch() {
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }
 
-void verify_cpp_provider(polyglue_token context) {
+void verifyCppProvider(polyglue_token context) {
     std::optional<Completion<Reading>> pending;
     Reading output{};
     std::atomic<bool> destroyed{false};
@@ -145,7 +145,7 @@ void verify_cpp_provider(polyglue_token context) {
 
     polyglue_token operation{};
     CHECK(polyglue_async_example_call_sensor_calibrate(context, owner, {1024, 800}, 10, &operation) == POLYGLUE_OK);
-    auto worker = complete_on_worker(pending, output);
+    auto worker = completeOnWorker(pending, output);
     worker.join();
     polyglue_async_example_value_reading value{};
     CHECK(polyglue_async_example_async_sensor_calibrate_take(operation, &value) == POLYGLUE_OK);
@@ -154,7 +154,7 @@ void verify_cpp_provider(polyglue_token context) {
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
 
     auto deferred = consumer->calibrate({1024, 850}, 22);
-    auto producer = complete_on_worker(pending, output);
+    auto producer = completeOnWorker(pending, output);
     const auto delivered = deferred.get();
     producer.join();
     CHECK(delivered.sensor == 1024 && delivered.value == 872);
@@ -186,11 +186,11 @@ void verify_cpp_provider(polyglue_token context) {
 }  // namespace
 
 int main() {
-    verify_close_before_watch();
+    verifyCloseBeforeWatch();
     polyglue_token context{};
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    verify_c_provider(context);
-    verify_cpp_provider(context);
+    verifyCProvider(context);
+    verifyCppProvider(context);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK);
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }

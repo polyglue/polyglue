@@ -50,7 +50,7 @@ int main(void) {
     polyglue_token second = {0};
     const number_provider table = {{POLYGLUE_ABI_VERSION, sizeof(number_provider)}, read_number};
     const polyglue_contract_id contract = {{42}};
-    const polyglue_contract_id wrong_contract = {{9}};
+    const polyglue_contract_id wrongContract = {{9}};
     int32_t result = 0;
 
     CHECK(polyglue_context_open(NULL) == POLYGLUE_INVALID_ARGUMENT);
@@ -61,29 +61,29 @@ int main(void) {
 
     CHECK(polyglue_provider_create(state.context, NULL, &owner) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(owner.ticket == 0);
-    descriptor.header.abi_version += 1;
+    descriptor.header.abiVersion += 1;
     CHECK(polyglue_provider_create(state.context, &descriptor, &owner) == POLYGLUE_INCOMPATIBLE_ABI);
     CHECK(state.destructions == 0);
-    descriptor.header.abi_version = POLYGLUE_ABI_VERSION;
+    descriptor.header.abiVersion = POLYGLUE_ABI_VERSION;
 
     CHECK(polyglue_provider_create(state.context, &descriptor, &owner) == POLYGLUE_OK);
     CHECK(polyglue_provider_retain(owner, &second) == POLYGLUE_OK);
     CHECK(owner.ticket != second.ticket);
 
-    polyglue_token wrong_origin = owner;
-    wrong_origin.origin[0] ^= UINT64_C(1);
-    CHECK(polyglue_provider_release(wrong_origin) == POLYGLUE_INVALID_ORIGIN);
+    polyglue_token wrongOrigin = owner;
+    wrongOrigin.origin[0] ^= UINT64_C(1);
+    CHECK(polyglue_provider_release(wrongOrigin) == POLYGLUE_INVALID_ORIGIN);
 
-    polyglue_token other_context = {0};
-    CHECK(polyglue_context_open(&other_context) == POLYGLUE_OK);
-    polyglue_token wrong_context = owner;
-    wrong_context.context = other_context.context;
-    CHECK(polyglue_provider_release(wrong_context) == POLYGLUE_STALE_HANDLE);
-    CHECK(polyglue_context_close(other_context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(other_context) == POLYGLUE_OK);
+    polyglue_token otherContext = {0};
+    CHECK(polyglue_context_open(&otherContext) == POLYGLUE_OK);
+    polyglue_token wrongContext = owner;
+    wrongContext.context = otherContext.context;
+    CHECK(polyglue_provider_release(wrongContext) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_context_close(otherContext) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(otherContext) == POLYGLUE_OK);
 
     polyglue_provider_call call = {0};
-    CHECK(polyglue_provider_enter(owner, wrong_contract, sizeof(table), &call) == POLYGLUE_INCOMPATIBLE_CONTRACT);
+    CHECK(polyglue_provider_enter(owner, wrongContract, sizeof(table), &call) == POLYGLUE_INCOMPATIBLE_CONTRACT);
     CHECK(call.pin.ticket == 0 && call.table == NULL);
     CHECK(polyglue_provider_enter(owner, contract, sizeof(polyglue_abi_header), &call) == POLYGLUE_INCOMPATIBLE_ABI);
     CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call) == POLYGLUE_OK);

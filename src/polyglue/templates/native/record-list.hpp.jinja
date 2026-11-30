@@ -6,7 +6,7 @@ inline {{ list.c_name }} to_native_{{ list.c_name }}(const {{ qualified(list) }}
     return {static_cast<const {{ element.c_name }}*>(view.data), view.count};
 }
 
-inline {{ qualified(list) }} from_native(const {{ list.c_name }}& value) {
+inline {{ qualified(list) }} fromNative(const {{ list.c_name }}& value) {
     {{ qualified(list) }} result;
     result.reserve(static_cast<::std::size_t>(value.count));
 
@@ -17,7 +17,7 @@ inline {{ qualified(list) }} from_native(const {{ list.c_name }}& value) {
     return result;
 }
 
-inline {{ qualified(list) }} from_owned(const {{ list.owned_name }}& value) {
+inline {{ qualified(list) }} fromOwned(const {{ list.owned_name }}& value) {
     {{ qualified(list) }} result;
     result.reserve(static_cast<::std::size_t>(value.count));
 

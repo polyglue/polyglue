@@ -2,10 +2,10 @@
 
 namespace polyglue {
 
-polyglue_status Runtime::create_stream(polyglue_token scope, std::uint32_t capacity, polyglue_token& producer, polyglue_token& source) {
-    const std::lock_guard lock(stored_mutex);
+polyglue_status Runtime::createStream(polyglue_token scope, std::uint32_t capacity, polyglue_token& producer, polyglue_token& source) {
+    const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
-    const auto status = find_admission(scope, context);
+    const auto status = findAdmission(scope, context);
 
     if (status != POLYGLUE_OK) {
         return status;
@@ -15,32 +15,32 @@ polyglue_status Runtime::create_stream(polyglue_token scope, std::uint32_t capac
         return POLYGLUE_CLOSED_CONTEXT;
     }
 
-    const auto producer_token = issue(scope.context, TicketKind::stream_producer);
-    const auto source_token = issue(scope.context, TicketKind::stream_source);
+    const auto producerToken = issue(scope.context, TicketKind::streamProducer);
+    const auto sourceToken = issue(scope.context, TicketKind::streamSource);
 
-    if (producer_token.ticket == 0 || source_token.ticket == 0) {
+    if (producerToken.ticket == 0 || sourceToken.ticket == 0) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     auto stream = std::make_shared<Stream>(context, capacity);
-    streams.emplace(producer_token.ticket, std::pair{TicketKind::stream_producer, stream});
+    streams.emplace(producerToken.ticket, std::pair{TicketKind::streamProducer, stream});
 
     try {
-        streams.emplace(source_token.ticket, std::pair{TicketKind::stream_source, stream});
+        streams.emplace(sourceToken.ticket, std::pair{TicketKind::streamSource, stream});
     } catch (...) {
-        streams.erase(producer_token.ticket);
+        streams.erase(producerToken.ticket);
         throw;
     }
 
-    producer = producer_token;
-    source = source_token;
+    producer = producerToken;
+    source = sourceToken;
     return POLYGLUE_OK;
 }
 
-polyglue_status Runtime::subscribe_stream(polyglue_token source, polyglue_token& subscription) {
-    const std::lock_guard lock(stored_mutex);
+polyglue_status Runtime::subscribeStream(polyglue_token source, polyglue_token& subscription) {
+    const std::lock_guard lock(storedMutex);
     std::shared_ptr<Stream> stream;
-    auto status = find_stream_locked(source, TicketKind::stream_source, stream);
+    auto status = findStreamLocked(source, TicketKind::streamSource, stream);
 
     if (status != POLYGLUE_OK) {
         return status;
@@ -50,14 +50,14 @@ polyglue_status Runtime::subscribe_stream(polyglue_token source, polyglue_token&
         return POLYGLUE_CLOSED_CONTEXT;
     }
 
-    const auto token = issue(source.context, TicketKind::stream_subscription);
+    const auto token = issue(source.context, TicketKind::streamSubscription);
 
     if (token.ticket == 0) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     // The ticket is stored before the single subscription right is claimed, so an allocation failure keeps the right.
-    streams.emplace(token.ticket, std::pair{TicketKind::stream_subscription, stream});
+    streams.emplace(token.ticket, std::pair{TicketKind::streamSubscription, stream});
     status = stream->subscribe();
 
     if (status != POLYGLUE_OK) {
@@ -69,17 +69,17 @@ polyglue_status Runtime::subscribe_stream(polyglue_token source, polyglue_token&
     return POLYGLUE_OK;
 }
 
-polyglue_status Runtime::find_stream(polyglue_token token, TicketKind kind, std::shared_ptr<Stream>& stream) {
-    const std::lock_guard lock(stored_mutex);
-    return find_stream_locked(token, kind, stream);
+polyglue_status Runtime::findStream(polyglue_token token, TicketKind kind, std::shared_ptr<Stream>& stream) {
+    const std::lock_guard lock(storedMutex);
+    return findStreamLocked(token, kind, stream);
 }
 
-polyglue_status Runtime::release_stream(polyglue_token ticket) {
+polyglue_status Runtime::releaseStream(polyglue_token ticket) {
     std::shared_ptr<Stream> stream;
     TicketKind kind{};
 
     {
-        const std::lock_guard lock(stored_mutex);
+        const std::lock_guard lock(storedMutex);
         const auto entry = streams.find(ticket.ticket);
 
         if (entry == streams.end()) {
@@ -98,9 +98,9 @@ polyglue_status Runtime::release_stream(polyglue_token ticket) {
     }
 
     // Releasing an unclaimed source abandons it, a live subscription is cancelled and an unended producer fails the stream.
-    if (kind == TicketKind::stream_source) {
-        stream->abandon_unclaimed();
-    } else if (kind == TicketKind::stream_subscription) {
+    if (kind == TicketKind::streamSource) {
+        stream->abandonUnclaimed();
+    } else if (kind == TicketKind::streamSubscription) {
         (void)stream->cancel();
     } else {
         (void)stream->end(POLYGLUE_PROVIDER_FAILED);
@@ -109,7 +109,7 @@ polyglue_status Runtime::release_stream(polyglue_token ticket) {
     return POLYGLUE_OK;
 }
 
-polyglue_status Runtime::find_stream_locked(polyglue_token token, TicketKind kind, std::shared_ptr<Stream>& stream) const {
+polyglue_status Runtime::findStreamLocked(polyglue_token token, TicketKind kind, std::shared_ptr<Stream>& stream) const {
     const auto status = check(token, kind);
 
     if (status != POLYGLUE_OK) {

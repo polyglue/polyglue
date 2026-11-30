@@ -1,7 +1,7 @@
-#include "polyglue-native.h"
-
 #include <stdio.h>
 #include <stdlib.h>
+
+#include "polyglue-native.h"
 
 #define CHECK(condition)                                                            \
     do {                                                                            \
@@ -13,38 +13,38 @@
 
 static int entries = 0;
 
-static polyglue_status POLYGLUE_CALL echo(void *cookie, polyglue_inventory_value_stock stock, polyglue_submit_polyglue_inventory_call_inventory_echo submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_inventory_value_stock stock, polyglue_submit_polyglue_inventory_call_inventory_echo submit, void* resultCookie) {
     (void)cookie;
     ++entries;
-    return submit(result_cookie, stock);
+    return submit(resultCookie, stock);
 }
 
 /* The provider returns duplicates for a single input value, which the generated call rejects. */
-static polyglue_status POLYGLUE_CALL codes(void *cookie, polyglue_inventory_set_int64 values, polyglue_submit_polyglue_inventory_call_inventory_codes submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL codes(void* cookie, polyglue_inventory_set_int64 values, polyglue_submit_polyglue_inventory_call_inventory_codes submit, void* resultCookie) {
     const int64_t repeated[2] = {5, 5};
     const polyglue_inventory_set_int64 duplicate = {repeated, 2};
     (void)cookie;
     ++entries;
-    return submit(result_cookie, values.count == 1 ? duplicate : values);
+    return submit(resultCookie, values.count == 1 ? duplicate : values);
 }
 
-static polyglue_status POLYGLUE_CALL group(void *cookie, polyglue_inventory_list_string names, polyglue_submit_polyglue_inventory_call_inventory_group submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL group(void* cookie, polyglue_inventory_list_string names, polyglue_submit_polyglue_inventory_call_inventory_group submit, void* resultCookie) {
     const polyglue_inventory_map_13_enum_category_list_string empty = {NULL, 0};
     (void)cookie;
     (void)names;
     ++entries;
-    return submit(result_cookie, empty);
+    return submit(resultCookie, empty);
 }
 
-static polyglue_status POLYGLUE_CALL lookup(void *cookie, polyglue_inventory_set_string names, polyglue_submit_polyglue_inventory_call_inventory_lookup submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL lookup(void* cookie, polyglue_inventory_set_string names, polyglue_submit_polyglue_inventory_call_inventory_lookup submit, void* resultCookie) {
     const polyglue_inventory_map_6_string_optional_int32 empty = {NULL, 0};
     (void)cookie;
     (void)names;
     ++entries;
-    return submit(result_cookie, empty);
+    return submit(resultCookie, empty);
 }
 
-static void POLYGLUE_CALL destroy(void *cookie) {
+static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
@@ -69,14 +69,14 @@ int main(void) {
     const polyglue_inventory_set_int64 one = {single, 1};
     CHECK(polyglue_inventory_call_inventory_codes(owner, one, &copied) == POLYGLUE_INVALID_DESCRIPTOR && copied.count == 0);
 
-    const polyglue_bytes_view names[3] = {{(const uint8_t *)"glue", 4}, {(const uint8_t *)"\xc3\xa9", 2}, {(const uint8_t *)"glue", 4}};
+    const polyglue_bytes_view names[3] = {{(const uint8_t*)"glue", 4}, {(const uint8_t*)"\xc3\xa9", 2}, {(const uint8_t*)"glue", 4}};
     const polyglue_inventory_set_string text = {names, 3};
     polyglue_owned_polyglue_inventory_map_6_string_optional_int32 found = {NULL, 0};
     CHECK(polyglue_inventory_call_inventory_lookup(owner, text, &found) == POLYGLUE_INVALID_ARGUMENT);
     const polyglue_inventory_set_string accents = {names, 2};
     CHECK(polyglue_inventory_call_inventory_lookup(owner, accents, &found) == POLYGLUE_OK && found.count == 0);
 
-    const polyglue_inventory_map_6_string_int32_entry counts[2] = {{{(const uint8_t *)"a", 1}, 1}, {{(const uint8_t *)"a", 1}, 2}};
+    const polyglue_inventory_map_6_string_int32_entry counts[2] = {{{(const uint8_t*)"a", 1}, 1}, {{(const uint8_t*)"a", 1}, 2}};
     const polyglue_inventory_enum_category categories[1] = {POLYGLUE_INVENTORY_ENUM_CATEGORY_TOOL};
     polyglue_inventory_value_stock stock = {{counts, 2}, {NULL, 0}, {categories, 1}, {NULL, 0}};
     polyglue_owned_polyglue_inventory_value_stock echoed = {{NULL, 0}, {NULL, 0}, {NULL, 0}, {NULL, 0}};

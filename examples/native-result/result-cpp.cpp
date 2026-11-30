@@ -5,7 +5,7 @@
 
 #include "polyglue-native.hpp"
 
-polyglue_status bind_login_provider(polyglue_token context, polyglue_token* owner);
+polyglue_status bindLoginProvider(polyglue_token context, polyglue_token* owner);
 
 namespace {
 
@@ -17,20 +17,20 @@ using LogoutResult = polyglue::Result<void, std::string>;
 static_assert(!std::is_default_constructible_v<LoginResult>);
 static_assert(!std::is_default_constructible_v<LogoutResult>);
 
-}
+}  // namespace
 
 int main() {
     polyglue_token context{};
     polyglue_token owner{};
 
-    if (polyglue_context_open(&context) != POLYGLUE_OK || bind_login_provider(context, &owner) != POLYGLUE_OK) {
+    if (polyglue_context_open(&context) != POLYGLUE_OK || bindLoginProvider(context, &owner) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
     auto client = LoginService::connect(owner);
     const auto accepted = client->login("user@example.org", "test").get();
     const auto rejected = client->login("user@example.org", "").get();
-    const auto logged_out = client->logout().get();
+    const auto loggedOut = client->logout().get();
     const auto valid = client->validate("user@example.org");
     const auto invalid = client->validate("");
 
@@ -38,7 +38,7 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    if (!logged_out.isSuccess() || !valid.isSuccess() || valid.value() != 42 || invalid.isSuccess() || invalid.error() != 42) {
+    if (!loggedOut.isSuccess() || !valid.isSuccess() || valid.value() != 42 || invalid.isSuccess() || invalid.error() != 42) {
         return EXIT_FAILURE;
     }
 

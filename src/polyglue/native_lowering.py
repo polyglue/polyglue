@@ -24,7 +24,7 @@ from polyglue.native_enum_member import NativeEnumMember
 from polyglue.native_field import NativeField
 from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
-from polyglue.native_names import lower_names, reserved_c_prefix
+from polyglue.native_names import camel_from_snake, lower_names, reserved_c_prefix
 from polyglue.native_naming import NativeNaming, explicit_name
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
@@ -641,7 +641,9 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if method.asynchronous and any(item.callback or (item.captures_providers and not item.interface) for item in (result, *(argument.type for argument in arguments))):
             raise unsupported("Async operations pass interface references only as a direct parameter or result, without callbacks", method.metadata.span)
 
-        operations.append(NativeOperation(method.name, c_method, cpp_method, function, arguments, result, async_prefix, None))
+        # Symbols keep the snake_case C name, and the function table member uses camelCase like every other member.
+        c_member = c_method if explicit_name(method.metadata, "c") else camel_from_snake(c_method)
+        operations.append(NativeOperation(method.name, c_member, cpp_method, function, arguments, result, async_prefix, None))
 
     asynchronous = any(operation.async_prefix for operation in operations)
 
@@ -713,6 +715,7 @@ def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], s
 
     for name, node, metadata in fields:
         c_name, cpp_name = naming.names(metadata, name, node.span, "parameters" if parameters else "fields")
+        c_name = c_name if explicit_name(metadata, "c") else camel_from_snake(c_name)
         reserve(c_name, c_names, node.span)
         reserve(cpp_name, cpp_names, node.span)
         native_type = lower_type(node, scope, types, prefix)

@@ -26,10 +26,10 @@ typedef struct {
 typedef struct {
     int signals;
     int destroyed;
-    int notify_inside;
+    int notifyInside;
     polyglue_service_key key;
     polyglue_token self;
-    int close_inside;
+    int closeInside;
 } watcher;
 
 static polyglue_status POLYGLUE_CALL read_name(void* cookie, int32_t* out) {
@@ -113,14 +113,14 @@ static void POLYGLUE_CALL on_signal(void* data) {
     ++state->signals;
 
     /* A notify from inside the handler is delivered once more after the handler returns, never nested. */
-    if (state->notify_inside > 0) {
-        --state->notify_inside;
+    if (state->notifyInside > 0) {
+        --state->notifyInside;
         CHECK(polyglue_service_notify(state->key) == POLYGLUE_OK);
         CHECK(state->signals == 1);
     }
 
-    if (state->close_inside) {
-        state->close_inside = 0;
+    if (state->closeInside) {
+        state->closeInside = 0;
         CHECK(polyglue_service_observation_close(state->self) == POLYGLUE_OK);
         CHECK(state->destroyed == 0);
     }
@@ -208,11 +208,11 @@ static void test_observation(void) {
     CHECK(polyglue_service_clear(key) == POLYGLUE_OK && first.signals == 3);
 
     observe(context, key, &second);
-    second.notify_inside = 1;
+    second.notifyInside = 1;
     CHECK(polyglue_service_notify(key) == POLYGLUE_OK);
     CHECK(first.signals == 5 && second.signals == 2);
 
-    second.close_inside = 1;
+    second.closeInside = 1;
     CHECK(polyglue_service_notify(key) == POLYGLUE_OK);
     CHECK(second.signals == 3 && second.destroyed == 1);
     CHECK(polyglue_service_notify(key) == POLYGLUE_OK && second.signals == 3 && first.signals == 7);
@@ -224,8 +224,8 @@ static void test_observation(void) {
 
 /* Closing an attachment clears only the slots it hosts and closes only its observations. */
 static void test_host_detach(void) {
-    const polyglue_service_key hosted_key = key_named("devices.HostedByAttachment", 1);
-    const polyglue_service_key native_key = key_named("devices.HostedByNative", 1);
+    const polyglue_service_key hostedKey = key_named("devices.HostedByAttachment", 1);
+    const polyglue_service_key nativeKey = key_named("devices.HostedByNative", 1);
     const polyglue_token context = process_context();
     const polyglue_executor executor = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, NULL, always_current, run_inline, NULL};
     polyglue_token attachment = empty_token();
@@ -236,31 +236,31 @@ static void test_host_detach(void) {
     int32_t name = 0;
     CHECK(polyglue_context_attach(context, &executor, &attachment) == POLYGLUE_OK);
 
-    set(hosted_key, attachment, &hosted);
-    set(native_key, context, &native);
-    const polyglue_token outer = observe(context, hosted_key, &outside);
-    const polyglue_token inner = observe(attachment, hosted_key, &inside);
-    const polyglue_token reference = get(hosted_key);
+    set(hostedKey, attachment, &hosted);
+    set(nativeKey, context, &native);
+    const polyglue_token outer = observe(context, hostedKey, &outside);
+    const polyglue_token inner = observe(attachment, hostedKey, &inside);
+    const polyglue_token reference = get(hostedKey);
     CHECK(call(reference, &name) == POLYGLUE_OK && name == 1);
 
     CHECK(polyglue_attachment_close(attachment) == POLYGLUE_OK);
     CHECK(hosted.destroyed == 1 && native.destroyed == 0);
     CHECK(outside.signals == 1 && inside.signals == 0 && inside.destroyed == 1);
     CHECK(call(reference, &name) == POLYGLUE_MISSING_SERVICE);
-    CHECK(contains(native_key));
+    CHECK(contains(nativeKey));
 
     CHECK(polyglue_service_observation_close(inner) == POLYGLUE_OK);
     CHECK(polyglue_attachment_await_closed(attachment, 1000) == POLYGLUE_OK);
     CHECK(polyglue_attachment_release(attachment) == POLYGLUE_OK);
 
     device late = {3, 0};
-    set(hosted_key, context, &late);
+    set(hostedKey, context, &late);
     CHECK(call(reference, &name) == POLYGLUE_OK && name == 3);
 
     CHECK(polyglue_service_observation_close(outer) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(reference) == POLYGLUE_OK);
-    CHECK(polyglue_service_clear(hosted_key) == POLYGLUE_OK && late.destroyed == 1);
-    CHECK(polyglue_service_clear(native_key) == POLYGLUE_OK && native.destroyed == 1);
+    CHECK(polyglue_service_clear(hostedKey) == POLYGLUE_OK && late.destroyed == 1);
+    CHECK(polyglue_service_clear(nativeKey) == POLYGLUE_OK && native.destroyed == 1);
 }
 
 /* Foreign contexts, other contracts, references and malformed keys never change a slot, and the process context cannot be closed. */
@@ -284,7 +284,7 @@ static void test_rejections(void) {
     CHECK(polyglue_service_set(key_named("devices.Rejections", 2), owner) == POLYGLUE_INCOMPATIBLE_CONTRACT);
 
     polyglue_service_key wider = key;
-    wider.table_size = sizeof(device_table) + sizeof(void*);
+    wider.tableSize = sizeof(device_table) + sizeof(void*);
     CHECK(polyglue_service_get(wider, &reference) == POLYGLUE_INCOMPATIBLE_ABI);
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK && spare.destroyed == 1);
 

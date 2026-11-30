@@ -1,18 +1,18 @@
+#include "http-login-worker.hpp"
+
 #include <curl/curl.h>
 
 #include <memory>
 
-#include "http-login-worker.hpp"
-
 namespace {
 
 using LoginResult = polyglue::Result<auth::Session, auth::LoginError>;
-constexpr std::size_t max_field_size = 1024;
+constexpr std::size_t maxFieldSize = 1024;
 
-std::size_t write_response(char* data, std::size_t unit, std::size_t count, void* cookie) noexcept {
+std::size_t writeResponse(char* data, std::size_t unit, std::size_t count, void* cookie) noexcept {
     auto& response = *static_cast<std::string*>(cookie);
 
-    if (unit != 1 || count > max_field_size - response.size()) {
+    if (unit != 1 || count > maxFieldSize - response.size()) {
         return 0;
     }
 
@@ -49,7 +49,7 @@ void authenticate(const std::string& endpoint, const LoginRequest& request) {
         return curl_easy_setopt(curl.get(), option, value) == CURLE_OK;
     };
 
-    if (!configure(CURLOPT_URL, endpoint.c_str()) || !configure(CURLOPT_NOPROXY, "*") || !configure(CURLOPT_NOSIGNAL, 1L) || !configure(CURLOPT_TIMEOUT_MS, 5000L) || !configure(CURLOPT_POSTFIELDS, body.c_str()) || !configure(CURLOPT_WRITEFUNCTION, write_response) || !configure(CURLOPT_WRITEDATA, &response)) {
+    if (!configure(CURLOPT_URL, endpoint.c_str()) || !configure(CURLOPT_NOPROXY, "*") || !configure(CURLOPT_NOSIGNAL, 1L) || !configure(CURLOPT_TIMEOUT_MS, 5000L) || !configure(CURLOPT_POSTFIELDS, body.c_str()) || !configure(CURLOPT_WRITEFUNCTION, writeResponse) || !configure(CURLOPT_WRITEDATA, &response)) {
         (void)request.completion.fail(POLYGLUE_INTERNAL_ERROR);
         return;
     }
@@ -81,7 +81,7 @@ void authenticate(const std::string& endpoint, const LoginRequest& request) {
     }
 }
 
-}
+}  // namespace
 
 HttpLoginWorker::HttpLoginWorker(std::uint16_t port) : storedEndpoint("http://127.0.0.1:" + std::to_string(port) + "/login"), storedWorker(&HttpLoginWorker::run, this) {}
 
@@ -101,7 +101,7 @@ polyglue_status HttpLoginWorker::submit(LoginRequest&& request) {
             return POLYGLUE_SCHEDULER_REJECTED;
         }
 
-        if (request.email.size() > max_field_size || request.password.size() > max_field_size) {
+        if (request.email.size() > maxFieldSize || request.password.size() > maxFieldSize) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 

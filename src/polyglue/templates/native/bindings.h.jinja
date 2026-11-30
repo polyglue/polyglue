@@ -172,7 +172,7 @@ typedef struct {{ interface.c_name }}_table {
 {% if operation.async_contract %}
     polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %});
 {% elif operation.result.owned_name %}
-    polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_submit_{{ operation.function }} submit, void *result_cookie);
+    polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_submit_{{ operation.function }} submit, void *resultCookie);
 {% else %}
     polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %});
 {% endif %}

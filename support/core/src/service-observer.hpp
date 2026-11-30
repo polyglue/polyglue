@@ -12,45 +12,45 @@ namespace polyglue {
 // The runtime lock guards every state change. Signals for one observer never overlap, and a signal requested while one runs is delivered once afterwards.
 class ServiceObserver {
    public:
-    explicit ServiceObserver(std::shared_ptr<Attachment> host) noexcept : stored_host(std::move(host)) {}
+    explicit ServiceObserver(std::shared_ptr<Attachment> host) noexcept : storedHost(std::move(host)) {}
 
     ServiceObserver(const ServiceObserver&) = delete;
     ServiceObserver& operator=(const ServiceObserver&) = delete;
 
-    void accept(polyglue_notification& notification) noexcept { stored_notification.accept(notification); }
+    void accept(polyglue_notification& notification) noexcept { storedNotification.accept(notification); }
 
-    const Attachment* host() const noexcept { return stored_host.get(); }
+    const Attachment* host() const noexcept { return storedHost.get(); }
 
-    bool closed() const noexcept { return stored_closed; }
+    bool closed() const noexcept { return storedClosed; }
 
     bool begin() noexcept {
-        if (stored_closed) {
+        if (storedClosed) {
             return false;
         }
 
-        if (stored_running) {
-            stored_pending = true;
+        if (storedRunning) {
+            storedPending = true;
             return false;
         }
 
-        stored_running = true;
+        storedRunning = true;
         return true;
     }
 
-    void dispatch() const noexcept { stored_notification.dispatch(); }
+    void dispatch() const noexcept { storedNotification.dispatch(); }
 
     // Returns true when another signal arrived during the dispatch. A closed observer hands its notification over for destruction outside the lock.
     bool finish(Notification& released) noexcept {
-        if (!stored_closed && stored_pending) {
-            stored_pending = false;
+        if (!storedClosed && storedPending) {
+            storedPending = false;
             return true;
         }
 
-        stored_running = false;
-        stored_pending = false;
+        storedRunning = false;
+        storedPending = false;
 
-        if (stored_closed) {
-            released.swap(stored_notification);
+        if (storedClosed) {
+            released.swap(storedNotification);
         }
 
         return false;
@@ -58,19 +58,19 @@ class ServiceObserver {
 
     // A running signal keeps the notification, and its dispatcher releases it when the signal returns.
     void close(Notification& released) noexcept {
-        stored_closed = true;
+        storedClosed = true;
 
-        if (!stored_running) {
-            released.swap(stored_notification);
+        if (!storedRunning) {
+            released.swap(storedNotification);
         }
     }
 
    private:
-    std::shared_ptr<Attachment> stored_host;
-    Notification stored_notification;
-    bool stored_running = false;
-    bool stored_pending = false;
-    bool stored_closed = false;
+    std::shared_ptr<Attachment> storedHost;
+    Notification storedNotification;
+    bool storedRunning = false;
+    bool storedPending = false;
+    bool storedClosed = false;
 };
 
 }  // namespace polyglue

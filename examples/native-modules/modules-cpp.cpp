@@ -1,5 +1,4 @@
 #include <app/repository/repository.hpp>
-
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -33,7 +32,7 @@ class Users final : public repository::Users {
 
     // A stream of another module's record type ends at once.
     Updates updates() override {
-        auto [producer, source] = polyglue::make_stream<Updates>(storedContext);
+        auto [producer, source] = polyglue::makeStream<Updates>(storedContext);
         CHECK(producer.end() == POLYGLUE_OK);
         return std::move(source);
     }

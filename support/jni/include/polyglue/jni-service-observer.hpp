@@ -54,19 +54,19 @@ class ServiceObserver {
     static void discard(polyglue_notification& notification) noexcept { destroy(notification.data); }
 
    private:
-    ServiceObserver(JavaVM* vm, jobject root, jmethodID signal) noexcept : stored_vm(vm), stored_root(root), stored_signal(signal) {}
+    ServiceObserver(JavaVM* vm, jobject root, jmethodID signal) noexcept : storedVm(vm), storedRoot(root), storedSignal(signal) {}
 
     // A Kotlin observer that throws loses that signal only, and the exception never crosses the C ABI.
     static void POLYGLUE_CALL dispatch(void* data) noexcept {
         auto* observer = static_cast<ServiceObserver*>(data);
-        const Thread thread(observer->stored_vm);
+        const Thread thread(observer->storedVm);
         auto* env = thread.environment();
 
         if (env == nullptr) {
             return;
         }
 
-        env->CallVoidMethod(observer->stored_root, observer->stored_signal);
+        env->CallVoidMethod(observer->storedRoot, observer->storedSignal);
 
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
@@ -75,19 +75,19 @@ class ServiceObserver {
 
     static void POLYGLUE_CALL destroy(void* data) noexcept {
         auto* observer = static_cast<ServiceObserver*>(data);
-        const Thread thread(observer->stored_vm);
+        const Thread thread(observer->storedVm);
         auto* env = thread.environment();
 
         if (env != nullptr) {
-            env->DeleteGlobalRef(observer->stored_root);
+            env->DeleteGlobalRef(observer->storedRoot);
         }
 
         delete observer;
     }
 
-    JavaVM* stored_vm;
-    jobject stored_root;
-    jmethodID stored_signal;
+    JavaVM* storedVm;
+    jobject storedRoot;
+    jmethodID storedSignal;
 };
 
 }  // namespace polyglue::jni

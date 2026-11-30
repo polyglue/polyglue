@@ -1,4 +1,4 @@
-inline {{ record.type.c_name }} to_native(const {{ qualified(record.type) }}& value{% if record.type.captures_list %}, ::polyglue::ListValue& listValues{% endif %}) {
+inline {{ record.type.c_name }} toNative(const {{ qualified(record.type) }}& value{% if record.type.captures_list %}, ::polyglue::ListValue& listValues{% endif %}) {
     {{ record.type.c_name }} result{};
 
     switch (value.value.index()) {
@@ -6,7 +6,7 @@ inline {{ record.type.c_name }} to_native(const {{ qualified(record.type) }}& va
     case {{ loop.index0 }}:
         result.tag = {{ loop.index0 }}u;
 {% if case.type.c_name != "void" %}
-        result.payload.{{ case.c_name }} = {{ to_c(case.type, "::std::get<" ~ loop.index0 ~ ">(value.value).value") }};
+        result.payload.{{ case.c_member }} = {{ to_c(case.type, "::std::get<" ~ loop.index0 ~ ">(value.value).value") }};
 {% endif %}
         break;
 {% endfor %}
@@ -18,11 +18,11 @@ inline {{ record.type.c_name }} to_native(const {{ qualified(record.type) }}& va
 }
 
 {% for owned in ([false, true] if record.type.owned_name else [false]) %}
-inline {{ qualified(record.type) }} {{ "from_owned" if owned else "from_native" }}(const {{ record.type.owned_name if owned else record.type.c_name }}& value) {
+inline {{ qualified(record.type) }} {{ "fromOwned" if owned else "fromNative" }}(const {{ record.type.owned_name if owned else record.type.c_name }}& value) {
     switch (value.tag) {
 {% for case in record.fields %}
     case {{ loop.index0 }}u:
-        return {{ qualified(record.type) }}{ {{ qualified(record.type) }}::{{ case.cpp_name }}{ {% if case.type.c_name != "void" %}{{ from_c(case.type, "value.payload." ~ case.c_name, owned=owned) }}{% endif %} } };
+        return {{ qualified(record.type) }}{ {{ qualified(record.type) }}::{{ case.cpp_name }}{ {% if case.type.c_name != "void" %}{{ from_c(case.type, "value.payload." ~ case.c_member, owned=owned) }}{% endif %} } };
 {% endfor %}
     default:
         throw ::polyglue::RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);

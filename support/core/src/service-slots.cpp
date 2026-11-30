@@ -66,7 +66,7 @@ void ServiceSlots::signal(const ServiceSlot& slot, std::vector<std::shared_ptr<S
     }
 }
 
-void ServiceSlots::remove_observer(const std::shared_ptr<ServiceObserver>& observer, Notification& released) {
+void ServiceSlots::removeObserver(const std::shared_ptr<ServiceObserver>& observer, Notification& released) {
     observer->close(released);
 
     for (auto& [identity, slot] : slots) {
@@ -75,7 +75,7 @@ void ServiceSlots::remove_observer(const std::shared_ptr<ServiceObserver>& obser
 }
 
 // A detached host takes its implementations and its observations with it. Slots it did not set keep their implementation.
-void ServiceSlots::remove_host(const Attachment& host, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled, std::list<Notification>& released) {
+void ServiceSlots::removeHost(const Attachment& host, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled, std::list<Notification>& released) {
     for (auto& [identity, slot] : slots) {
         std::erase_if(slot.observers, [&host, &released](const auto& observer) {
             if (observer->host() != &host) {
@@ -94,11 +94,11 @@ void ServiceSlots::remove_host(const Attachment& host, std::vector<std::shared_p
 
 // One identity names one contract, so a different contract under the same name is an error and never a second service.
 polyglue_status ServiceSlots::compatible(const ServiceSlot& slot, const ServiceKey& key) {
-    if (!slot.key.same_contract(key)) {
+    if (!slot.key.sameContract(key)) {
         return POLYGLUE_INCOMPATIBLE_CONTRACT;
     }
 
-    return slot.key.table_size == key.table_size ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_ABI;
+    return slot.key.tableSize == key.tableSize ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_ABI;
 }
 
 }  // namespace polyglue

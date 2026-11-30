@@ -212,3 +212,8 @@ def lower_names(name: str, span: SourceSpan, *, type_name: bool = False, c_prefi
         raise SemanticError("NATIVE_NAME", f"Name cannot be emitted as a native identifier: {name}", span)
 
     return identifier, cpp_name
+
+
+def camel_from_snake(identifier: str) -> str:
+    head, *rest = identifier.split("_")
+    return head + "".join(word.capitalize() for word in rest)

@@ -19,7 +19,7 @@ class Entry {
     }
 
     static bool admits(const Attachment* attachment) noexcept {
-        return active == attachment && attachment->on_owner_thread();
+        return active == attachment && attachment->onOwnerThread();
     }
 
    private:

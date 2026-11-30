@@ -121,17 +121,17 @@ static inline polyglue_status polyglue_private_check_{{ keyed.c_name }}({{ keyed
 
     for (uint64_t index = 0; index < value.count; ++index) {
 {% if key.owned_name or key.boolean or key.c_name in checked_types %}
-        const polyglue_status key_status = {{ check(key, "value.items[index]" ~ key_of, "total") }};
+        const polyglue_status keyStatus = {{ check(key, "value.items[index]" ~ key_of, "total") }};
 
-        if (key_status != POLYGLUE_OK) {
-            return key_status;
+        if (keyStatus != POLYGLUE_OK) {
+            return keyStatus;
         }
 {% endif %}
 {% if value and (value.owned_name or value.boolean or value.c_name in checked_types) %}
-        const polyglue_status value_status = {{ check(value, "value.items[index].value", "total") }};
+        const polyglue_status valueStatus = {{ check(value, "value.items[index].value", "total") }};
 
-        if (value_status != POLYGLUE_OK) {
-            return value_status;
+        if (valueStatus != POLYGLUE_OK) {
+            return valueStatus;
         }
 {% endif %}
     }

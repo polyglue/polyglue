@@ -36,30 +36,30 @@ class CalculatorImplementation final : public Calculator {
 
 int main() {
     polyglue_token context{};
-    polyglue_token cpp_ticket{};
-    polyglue_token c_ticket{};
+    polyglue_token cppTicket{};
+    polyglue_token cTicket{};
     unsigned destructions = 0;
     auto implementation = std::make_unique<calculator::CalculatorImplementation>(destructions);
-    const auto* observed_implementation = implementation.get();
-    std::unique_ptr<calculator::Calculator> cpp_provider = std::move(implementation);
+    const auto* observedImplementation = implementation.get();
+    std::unique_ptr<calculator::Calculator> cppProvider = std::move(implementation);
 
-    if (polyglue_context_open(&context) != POLYGLUE_OK || calculator::Calculator::bind(context, cpp_provider, &cpp_ticket) != POLYGLUE_OK || cpp_provider) {
+    if (polyglue_context_open(&context) != POLYGLUE_OK || calculator::Calculator::bind(context, cppProvider, &cppTicket) != POLYGLUE_OK || cppProvider) {
         return EXIT_FAILURE;
     }
 
-    check_c_consumer(cpp_ticket);
+    check_c_consumer(cppTicket);
 
-    if (observed_implementation->resets != 1 || polyglue_provider_release(cpp_ticket) != POLYGLUE_OK || destructions != 1) {
+    if (observedImplementation->resets != 1 || polyglue_provider_release(cppTicket) != POLYGLUE_OK || destructions != 1) {
         return EXIT_FAILURE;
     }
 
-    if (bind_c_fixture(context, &destructions, &c_ticket) != POLYGLUE_OK) {
+    if (bind_c_fixture(context, &destructions, &cTicket) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
-    auto proxy = calculator::Calculator::connect(c_ticket);
+    auto proxy = calculator::Calculator::connect(cTicket);
 
-    if (polyglue_provider_release(c_ticket) != POLYGLUE_OK || proxy->sum({35, 7}).value != 42) {
+    if (polyglue_provider_release(cTicket) != POLYGLUE_OK || proxy->sum({35, 7}).value != 42) {
         return EXIT_FAILURE;
     }
 

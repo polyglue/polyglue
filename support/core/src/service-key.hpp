@@ -13,9 +13,9 @@ namespace polyglue {
 struct ServiceKey {
     std::string identity;
     polyglue_contract_id contract{};
-    std::uint32_t table_size = 0;
+    std::uint32_t tableSize = 0;
 
-    bool same_contract(const ServiceKey& other) const noexcept {
+    bool sameContract(const ServiceKey& other) const noexcept {
         return std::equal(std::begin(contract.digest), std::end(contract.digest), std::begin(other.contract.digest));
     }
 };

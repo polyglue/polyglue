@@ -19,7 +19,7 @@ struct Echo {
 std::mutex mutex;
 std::optional<Echo> pending;
 
-void require_ok(polyglue_status status) {
+void requireOk(polyglue_status status) {
     if (status != POLYGLUE_OK) {
         std::abort();
     }
@@ -39,11 +39,11 @@ class Messages final : public example::Messages::Provider {
 
     void text(std::string input, polyglue::Completion<std::string> completion) override {
         if (input == "reject") {
-            require_ok(completion.fail(POLYGLUE_PROVIDER_FAILED));
+            requireOk(completion.fail(POLYGLUE_PROVIDER_FAILED));
             return;
         }
 
-        require_ok(completion.complete(input));
+        requireOk(completion.complete(input));
     }
 };
 
@@ -53,16 +53,16 @@ class Sensor final : public example::Sensor::Provider {
         const auto adjusted = static_cast<std::int64_t>(reading.value) + offset;
 
         if (adjusted < std::numeric_limits<std::int32_t>::min() || adjusted > std::numeric_limits<std::int32_t>::max()) {
-            require_ok(completion.fail(POLYGLUE_INVALID_ARGUMENT));
+            requireOk(completion.fail(POLYGLUE_INVALID_ARGUMENT));
             return;
         }
 
         reading.value = static_cast<std::int32_t>(adjusted);
-        require_ok(completion.complete(reading));
+        requireOk(completion.complete(reading));
     }
 
     void reset(polyglue::Completion<void> completion) override {
-        require_ok(completion.complete());
+        requireOk(completion.complete());
     }
 
     std::uint32_t count() override { return 7; }

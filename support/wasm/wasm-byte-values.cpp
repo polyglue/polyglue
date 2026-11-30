@@ -1,11 +1,10 @@
 #include <emscripten.h>
 
-#include <polyglue/wasm-byte-values.hpp>
-#include <polyglue/wasm-values.hpp>
-
 #include <cstring>
 #include <limits>
 #include <new>
+#include <polyglue/wasm-byte-values.hpp>
+#include <polyglue/wasm-values.hpp>
 #include <unordered_map>
 #include <utility>
 
@@ -19,14 +18,14 @@ struct Entry {
 };
 
 std::unordered_map<std::uint32_t, Entry> slots;
-std::uint64_t next_handle = 1;
+std::uint64_t nextHandle = 1;
 
 std::uint32_t publish(Entry entry) noexcept {
-    if (next_handle > std::numeric_limits<std::uint32_t>::max()) {
+    if (nextHandle > std::numeric_limits<std::uint32_t>::max()) {
         return 0;
     }
 
-    const auto handle = static_cast<std::uint32_t>(next_handle++);
+    const auto handle = static_cast<std::uint32_t>(nextHandle++);
 
     try {
         slots.emplace(handle, std::move(entry));
@@ -40,7 +39,7 @@ std::uint32_t lend(const ByteValues* data, ByteValues* writable) noexcept {
     return data == nullptr ? 0 : publish({data, writable, nullptr});
 }
 
-void write_view(std::uint32_t output, polyglue_bytes_view view) noexcept {
+void writeView(std::uint32_t output, polyglue_bytes_view view) noexcept {
     const std::uint32_t descriptor[] = {static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(view.data)), static_cast<std::uint32_t>(view.size)};
     std::memcpy(reinterpret_cast<void*>(output), descriptor, sizeof(descriptor));
 }
@@ -48,11 +47,11 @@ void write_view(std::uint32_t output, polyglue_bytes_view view) noexcept {
 }  // namespace
 
 ByteValueScope::ByteValueScope(const ByteValues* input, ByteValues* output) noexcept
-    : stored_input(lend(input, nullptr)), stored_output(lend(output, output)), stored_ready((input == nullptr || stored_input != 0) && (output == nullptr || stored_output != 0)) {}
+    : storedInput(lend(input, nullptr)), storedOutput(lend(output, output)), storedReady((input == nullptr || storedInput != 0) && (output == nullptr || storedOutput != 0)) {}
 
 ByteValueScope::~ByteValueScope() {
-    slots.erase(stored_input);
-    slots.erase(stored_output);
+    slots.erase(storedInput);
+    slots.erase(storedOutput);
 }
 
 std::uint32_t ByteValueScope::create(std::uint32_t count) noexcept {
@@ -114,7 +113,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_allocate(st
     const auto status = values->allocate(index, size, view);
 
     if (status == POLYGLUE_OK) {
-        wasm::write_view(output, view);
+        wasm::writeView(output, view);
     }
 
     return status;
@@ -127,6 +126,6 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_read(std::u
         return POLYGLUE_INVALID_DESCRIPTOR;
     }
 
-    wasm::write_view(output, values->view(index));
+    wasm::writeView(output, values->view(index));
     return POLYGLUE_OK;
 }

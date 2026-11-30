@@ -8,7 +8,7 @@ inline {{ optional.c_name }} to_native_{{ optional.c_name }}(const {{ qualified(
 }
 
 {% for owned in (false, true) %}
-inline {{ qualified(optional) }} {{ "from_owned" if owned else "from_native" }}(const {{ optional.owned_name if owned else optional.c_name }}& value) {
+inline {{ qualified(optional) }} {{ "fromOwned" if owned else "fromNative" }}(const {{ optional.owned_name if owned else optional.c_name }}& value) {
     if (value.present == 0) {
         return ::std::nullopt;
     }

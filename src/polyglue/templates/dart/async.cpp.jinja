@@ -1,9 +1,9 @@
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_start_{{ operation.function }}(polyglue_dart::Attachment* attachment, const polyglue_token* context, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::ByteValues* input_values, polyglue_token* pending) {
-    if (attachment == nullptr || context == nullptr || owner == nullptr{% if input_width %} || arguments == nullptr{% endif %} || !polyglue::ByteValues::matches(input_values, {{ input_width if input_slots else 0 }})) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_start_{{ operation.function }}(polyglue_dart::Attachment* attachment, const polyglue_token* context, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::ByteValues* inputValues, polyglue_token* pending) {
+    if (attachment == nullptr || context == nullptr || owner == nullptr{% if input_width %} || arguments == nullptr{% endif %} || !polyglue::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    if (!attachment->on_owner_thread()) {
+    if (!attachment->onOwnerThread()) {
         return POLYGLUE_INVALID_STATE;
     }
 {{ decode_arguments(operation, profile, packed_lists=plan.lists) }}

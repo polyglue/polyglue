@@ -95,9 +95,9 @@ static void check_invalid_inputs(polyglue_token context) {
     CHECK(polyglue_list_validate(POLYGLUE_LIST_BYTES, (polyglue_list_view){&item, UINT64_MAX}) == POLYGLUE_RESOURCE_EXHAUSTED);
     CHECK(polyglue_list_validate(POLYGLUE_LIST_BYTES, (polyglue_list_view){(const polyglue_bytes_view*)((const uint8_t*)&item + 1), 1}) == POLYGLUE_INVALID_ARGUMENT);
 
-    const polyglue_bytes_view too_large = {invalid, POLYGLUE_DEFAULT_MAX_VALUE_BYTES};
-    CHECK(polyglue_list_validate(POLYGLUE_LIST_BYTES, (polyglue_list_view){&too_large, 1}) == POLYGLUE_RESOURCE_EXHAUSTED);
-    CHECK(polyglue_list_validate(POLYGLUE_LIST_UTF8, (polyglue_list_view){&too_large, 1}) == POLYGLUE_RESOURCE_EXHAUSTED);
+    const polyglue_bytes_view tooLarge = {invalid, POLYGLUE_DEFAULT_MAX_VALUE_BYTES};
+    CHECK(polyglue_list_validate(POLYGLUE_LIST_BYTES, (polyglue_list_view){&tooLarge, 1}) == POLYGLUE_RESOURCE_EXHAUSTED);
+    CHECK(polyglue_list_validate(POLYGLUE_LIST_UTF8, (polyglue_list_view){&tooLarge, 1}) == POLYGLUE_RESOURCE_EXHAUSTED);
     CHECK(polyglue_list_copy(context, POLYGLUE_LIST_UTF8, view, &owner) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_value_is_empty(owner));
     const uint8_t valid[] = {'x'};
@@ -105,8 +105,8 @@ static void check_invalid_inputs(polyglue_token context) {
     CHECK(polyglue_list_copy(context, POLYGLUE_LIST_UTF8, (polyglue_list_view){partial, 2}, &owner) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_value_is_empty(owner));
     CHECK(polyglue_list_copy(context, POLYGLUE_LIST_BYTES, view, NULL) == POLYGLUE_INVALID_ARGUMENT);
-    const polyglue_bytes_view payload_alias = {(const uint8_t*)&owner, sizeof(owner)};
-    CHECK(polyglue_list_copy(context, POLYGLUE_LIST_BYTES, (polyglue_list_view){&payload_alias, 1}, &owner) == POLYGLUE_INVALID_ARGUMENT);
+    const polyglue_bytes_view payloadAlias = {(const uint8_t*)&owner, sizeof(owner)};
+    CHECK(polyglue_list_copy(context, POLYGLUE_LIST_BYTES, (polyglue_list_view){&payloadAlias, 1}, &owner) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_list_copy(context, POLYGLUE_LIST_BYTES, (polyglue_list_view){(const polyglue_bytes_view*)&owner, 1}, &owner) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_list_get(NULL, 0, NULL) == POLYGLUE_INVALID_ARGUMENT);
 

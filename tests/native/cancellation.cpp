@@ -31,7 +31,7 @@ void POLYGLUE_CALL notify(void* data) {
     ++signal.calls;
 
     if (signal.gate != nullptr) {
-        signal.gate->hold_callback();
+        signal.gate->holdCallback();
     }
 }
 
@@ -53,7 +53,7 @@ bool requested(polyglue_token token) {
     return value != 0;
 }
 
-void verify_authority() {
+void verifyAuthority() {
     polyglue_token context{};
     polyglue_token source{};
     polyglue_token token{};
@@ -82,7 +82,7 @@ void verify_authority() {
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }
 
-void verify_removal_race() {
+void verifyRemovalRace() {
     polyglue_token context{};
     polyglue_token source{};
     polyglue_token token{};
@@ -102,7 +102,7 @@ void verify_removal_race() {
     });
     // clang-format on
 
-    gate.wait_until_entered();
+    gate.waitUntilEntered();
     CHECK(requested(token));
     CHECK(polyglue_cancel_source_request(source) == POLYGLUE_OK);
     CHECK(polyglue_cancel_observer_release(active) == POLYGLUE_DRAIN_PENDING);
@@ -115,7 +115,7 @@ void verify_removal_race() {
     CHECK(polyglue_cancel_source_release(source) == POLYGLUE_OK);
     CHECK(polyglue_cancel_token_release(token) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-    gate.allow_return();
+    gate.allowReturn();
     worker.join();
     CHECK(entered.calls == 1 && entered.destroys == 1);
     CHECK(polyglue_cancel_observer_release(active) == POLYGLUE_OK);
@@ -123,7 +123,7 @@ void verify_removal_race() {
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }
 
-void verify_registration_race() {
+void verifyRegistrationRace() {
     for (unsigned iteration = 0; iteration < 32; ++iteration) {
         polyglue_token context{};
         polyglue_token source{};
@@ -174,7 +174,7 @@ polyglue_token prepare(polyglue_token context, polyglue_async_invocation& invoca
     return prepared;
 }
 
-void verify_shared_operations() {
+void verifySharedOperations() {
     polyglue_token context{};
     polyglue_token source{};
     polyglue_token token{};
@@ -183,7 +183,7 @@ void verify_shared_operations() {
     CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
     polyglue::test::CallbackGate gate;
     Signal signal{&gate};
-    const auto blocking_observer = subscribe(token, signal);
+    const auto blockingObserver = subscribe(token, signal);
 
     std::array<polyglue_async_invocation, 4> calls{};
     std::array<polyglue_token, 4> operations{};
@@ -209,12 +209,12 @@ void verify_shared_operations() {
     });
     // clang-format on
 
-    gate.wait_until_entered();
+    gate.waitUntilEntered();
     CHECK(polyglue_async_delivery_commit(delivery.owner, POLYGLUE_OK) == POLYGLUE_CANCELLED);
     CHECK(polyglue_async_delivery_release(delivery.owner) == POLYGLUE_OK);
     CHECK(polyglue_async_complete(calls[2].completion, contract, POLYGLUE_OK, &empty) == POLYGLUE_CANCELLED);
     CHECK(polyglue_async_complete(calls[3].completion, contract, POLYGLUE_OK, &empty) == POLYGLUE_OK);
-    gate.allow_return();
+    gate.allowReturn();
     worker.join();
 
     for (std::size_t index = 0; index < operations.size(); ++index) {
@@ -240,21 +240,21 @@ void verify_shared_operations() {
     CHECK(polyglue_async_start(prepared, &rejected) == POLYGLUE_INVALID_STATE);
     CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
 
-    polyglue_token other_context{};
-    polyglue_token other_source{};
-    polyglue_token other_token{};
-    CHECK(polyglue_context_open(&other_context) == POLYGLUE_OK);
-    CHECK(polyglue_cancel_source_create(other_context, &other_source) == POLYGLUE_OK);
-    CHECK(polyglue_cancel_source_token(other_source, &other_token) == POLYGLUE_OK);
+    polyglue_token otherContext{};
+    polyglue_token otherSource{};
+    polyglue_token otherToken{};
+    CHECK(polyglue_context_open(&otherContext) == POLYGLUE_OK);
+    CHECK(polyglue_cancel_source_create(otherContext, &otherSource) == POLYGLUE_OK);
+    CHECK(polyglue_cancel_source_token(otherSource, &otherToken) == POLYGLUE_OK);
     const auto foreign = prepare(context, untouched);
-    CHECK(polyglue_async_start_observing(foreign, other_token, &rejected) == POLYGLUE_INVALID_ORIGIN && rejected.ticket == 0 && untouched.execution.ticket == 0);
+    CHECK(polyglue_async_start_observing(foreign, otherToken, &rejected) == POLYGLUE_INVALID_ORIGIN && rejected.ticket == 0 && untouched.execution.ticket == 0);
     CHECK(polyglue_async_prepared_release(foreign) == POLYGLUE_OK);
-    CHECK(polyglue_cancel_token_release(other_token) == POLYGLUE_OK);
-    CHECK(polyglue_cancel_source_release(other_source) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(other_context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(other_context) == POLYGLUE_OK);
+    CHECK(polyglue_cancel_token_release(otherToken) == POLYGLUE_OK);
+    CHECK(polyglue_cancel_source_release(otherSource) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(otherContext) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(otherContext) == POLYGLUE_OK);
 
-    CHECK(polyglue_cancel_observer_release(blocking_observer) == POLYGLUE_OK);
+    CHECK(polyglue_cancel_observer_release(blockingObserver) == POLYGLUE_OK);
     CHECK(polyglue_cancel_token_release(token) == POLYGLUE_OK);
     CHECK(polyglue_cancel_source_release(source) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK);
@@ -264,8 +264,8 @@ void verify_shared_operations() {
 }  // namespace
 
 int main() {
-    verify_authority();
-    verify_removal_race();
-    verify_registration_race();
-    verify_shared_operations();
+    verifyAuthority();
+    verifyRemovalRace();
+    verifyRegistrationRace();
+    verifySharedOperations();
 }

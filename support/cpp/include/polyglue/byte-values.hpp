@@ -42,7 +42,7 @@ class ByteValues {
     }
 
     std::uint64_t size() const noexcept {
-        return stored_size;
+        return storedSize;
     }
 
     polyglue_status borrow(std::uint32_t index, polyglue_bytes_view value) noexcept {
@@ -79,10 +79,10 @@ class ByteValues {
     }
 
     polyglue_status copy(std::uint32_t index, polyglue_value_kind kind, polyglue_token owner) noexcept {
-        return copy_value(index, kind, owner, polyglue_value_read);
+        return copyValue(index, kind, owner, polyglue_value_read);
     }
 
-    polyglue_status pack_list(std::uint32_t index, polyglue_list_kind kind, polyglue_list_view value) noexcept {
+    polyglue_status packList(std::uint32_t index, polyglue_list_kind kind, polyglue_list_view value) noexcept {
         struct Target {
             ByteValues& values;
             std::uint32_t index;
@@ -100,8 +100,8 @@ class ByteValues {
         return polyglue_list_pack(kind, value, allocator, &target);
     }
 
-    polyglue_status copy_list(std::uint32_t index, polyglue_list_kind kind, polyglue_token owner) noexcept {
-        return copy_value(index, kind, owner, polyglue_list_read_packed);
+    polyglue_status copyList(std::uint32_t index, polyglue_list_kind kind, polyglue_token owner) noexcept {
+        return copyValue(index, kind, owner, polyglue_list_read_packed);
     }
 
     template <typename Element>
@@ -121,13 +121,13 @@ class ByteValues {
     }
 
     template <typename Element>
-    polyglue_status borrow_array(std::uint32_t index, polyglue_scalar_kind kind, polyglue_array_view value) noexcept {
+    polyglue_status borrowArray(std::uint32_t index, polyglue_scalar_kind kind, polyglue_array_view value) noexcept {
         const auto status = polyglue_array_validate(kind, value);
-        return status == POLYGLUE_OK ? borrow(index, array_bytes<Element>(value)) : status;
+        return status == POLYGLUE_OK ? borrow(index, arrayBytes<Element>(value)) : status;
     }
 
     template <typename Element>
-    polyglue_status copy_array(std::uint32_t index, polyglue_scalar_kind kind, polyglue_token owner) noexcept {
+    polyglue_status copyArray(std::uint32_t index, polyglue_scalar_kind kind, polyglue_token owner) noexcept {
         struct Target {
             ByteValues& values;
             std::uint32_t index;
@@ -136,7 +136,7 @@ class ByteValues {
         Target target{*this, index};
         const auto reader = [](void* cookie, polyglue_array_view value) noexcept -> polyglue_status {
             const auto& target = *static_cast<const Target*>(cookie);
-            return target.values.copy_bytes(target.index, array_bytes<Element>(value));
+            return target.values.copyBytes(target.index, arrayBytes<Element>(value));
         };
 
         return polyglue_array_read(owner, kind, reader, &target);
@@ -152,11 +152,11 @@ class ByteValues {
     explicit ByteValues(std::uint32_t count) : slots(count) {}
 
     template <typename Element>
-    static polyglue_bytes_view array_bytes(polyglue_array_view value) noexcept {
+    static polyglue_bytes_view arrayBytes(polyglue_array_view value) noexcept {
         return {static_cast<const std::uint8_t*>(value.data), value.count * sizeof(Element)};
     }
 
-    polyglue_status copy_value(std::uint32_t index, polyglue_value_kind kind, polyglue_token owner, decltype(&polyglue_value_read) read) noexcept {
+    polyglue_status copyValue(std::uint32_t index, polyglue_value_kind kind, polyglue_token owner, decltype(&polyglue_value_read) read) noexcept {
         struct Target {
             ByteValues& values;
             std::uint32_t index;
@@ -165,13 +165,13 @@ class ByteValues {
         Target target{*this, index};
         const auto reader = [](void* cookie, polyglue_bytes_view value) noexcept -> polyglue_status {
             const auto& target = *static_cast<const Target*>(cookie);
-            return target.values.copy_bytes(target.index, value);
+            return target.values.copyBytes(target.index, value);
         };
 
         return read(owner, kind, reader, &target);
     }
 
-    polyglue_status copy_bytes(std::uint32_t index, polyglue_bytes_view value) noexcept {
+    polyglue_status copyBytes(std::uint32_t index, polyglue_bytes_view value) noexcept {
         polyglue_bytes_view output{};
         const auto status = allocate(index, value.size, output);
 
@@ -187,7 +187,7 @@ class ByteValues {
             return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
-        if (size > POLYGLUE_DEFAULT_MAX_VALUE_BYTES || size > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - stored_size) {
+        if (size > POLYGLUE_DEFAULT_MAX_VALUE_BYTES || size > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - storedSize) {
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
@@ -197,11 +197,11 @@ class ByteValues {
     void publish(std::uint32_t index, polyglue_bytes_view view) noexcept {
         slots[index].view = view;
         slots[index].present = true;
-        stored_size += view.size;
+        storedSize += view.size;
     }
 
     std::vector<Slot> slots;
-    std::uint64_t stored_size = 0;
+    std::uint64_t storedSize = 0;
 };
 
 }  // namespace polyglue

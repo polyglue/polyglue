@@ -53,7 +53,7 @@ class PreferencesProvider final : public web_preferences::Preferences {
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_bind(std::uint32_t input, std::uint32_t output) {
     polyglue_token control{};
 
-    if (!wasm::valid(output, sizeof(polyglue_token)) || !wasm::read_token(input, control)) {
+    if (!wasm::valid(output, sizeof(polyglue_token)) || !wasm::readToken(input, control)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -62,7 +62,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_bind(std::uint3
     const auto status = web_preferences::Preferences::bind(control, provider, &owner);
 
     if (status == POLYGLUE_OK) {
-        wasm::write_token(output, owner);
+        wasm::writeToken(output, owner);
     }
 
     return status;
@@ -71,7 +71,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_bind(std::uint3
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_check_host(std::uint32_t input) {
     polyglue_token owner{};
 
-    if (!wasm::read_token(input, owner)) {
+    if (!wasm::readToken(input, owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 

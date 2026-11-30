@@ -50,7 +50,7 @@ class Provider {
 
     static void POLYGLUE_CALL destroy(void* cookie) noexcept {
         auto* provider = static_cast<Provider*>(cookie);
-        const Thread thread(provider->stored_vm);
+        const Thread thread(provider->storedVm);
         auto* env = thread.environment();
 
         if (env == nullptr) {
@@ -72,9 +72,9 @@ class Provider {
 
         while (pending != nullptr) {
             auto* provider = pending;
-            pending = provider->stored_next;
+            pending = provider->storedNext;
 
-            if (provider->stored_vm == vm) {
+            if (provider->storedVm == vm) {
                 dispose(env, provider);
             } else {
                 defer(provider);
@@ -85,8 +85,8 @@ class Provider {
     }
 
     template <std::size_t Input, std::size_t Output, typename SendBytes, typename ReceiveBytes>
-    polyglue_status call(jint operation, std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive, const polyglue_token* completion = nullptr, const polyglue_token* execution = nullptr) const noexcept {
-        const Thread thread(stored_vm);
+    polyglue_status call(jint operation, std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize inputWidth, jsize outputWidth, SendBytes send, ReceiveBytes receive, const polyglue_token* completion = nullptr, const polyglue_token* execution = nullptr) const noexcept {
+        const Thread thread(storedVm);
         auto* env = thread.environment();
 
         if (env == nullptr || env->ExceptionCheck()) {
@@ -98,29 +98,29 @@ class Provider {
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
-        const auto status = invoke(env, operation, input, output, input_width, output_width, send, receive, completion, execution);
+        const auto status = invoke(env, operation, input, output, inputWidth, outputWidth, send, receive, completion, execution);
         env->PopLocalFrame(nullptr);
         return status;
     }
 
    private:
-    Provider(JavaVM* vm, jobject callback, jmethodID invoke) noexcept : stored_vm(vm), stored_callback(callback), stored_invoke(invoke) {}
+    Provider(JavaVM* vm, jobject callback, jmethodID invoke) noexcept : storedVm(vm), storedCallback(callback), storedInvoke(invoke) {}
 
     static void defer(Provider* provider) noexcept {
         auto* first = deferred.load(std::memory_order_relaxed);
 
         do {
-            provider->stored_next = first;
+            provider->storedNext = first;
         } while (!deferred.compare_exchange_weak(first, provider, std::memory_order_release, std::memory_order_relaxed));
     }
 
     static void dispose(JNIEnv* env, Provider* provider) noexcept {
-        env->DeleteGlobalRef(provider->stored_callback);
+        env->DeleteGlobalRef(provider->storedCallback);
         delete provider;
     }
 
     template <std::size_t Input, std::size_t Output, typename SendBytes, typename ReceiveBytes>
-    polyglue_status invoke(JNIEnv* env, jint operation, std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize input_width, jsize output_width, SendBytes send, ReceiveBytes receive, const polyglue_token* completion, const polyglue_token* execution) const noexcept {
+    polyglue_status invoke(JNIEnv* env, jint operation, std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize inputWidth, jsize outputWidth, SendBytes send, ReceiveBytes receive, const polyglue_token* completion, const polyglue_token* execution) const noexcept {
         const auto arguments = env->NewLongArray(static_cast<jsize>(Input));
 
         if (arguments == nullptr) {
@@ -135,22 +135,22 @@ class Provider {
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
-        const auto input_bytes = ByteArrays::create(env, input_width);
+        const auto inputBytes = ByteArrays::create(env, inputWidth);
 
-        if (input_width != 0 && input_bytes == nullptr) {
+        if (inputWidth != 0 && inputBytes == nullptr) {
             env->ExceptionClear();
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
-        const auto output_bytes = ByteArrays::create(env, output_width);
+        const auto outputBytes = ByteArrays::create(env, outputWidth);
 
-        if (output_width != 0 && output_bytes == nullptr) {
+        if (outputWidth != 0 && outputBytes == nullptr) {
             env->ExceptionClear();
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
-        ByteArrays input_arrays(env, input_bytes);
-        const auto sent = send(input, input_arrays);
+        ByteArrays inputArrays(env, inputBytes);
+        const auto sent = send(input, inputArrays);
 
         if (sent != POLYGLUE_OK) {
             return sent;
@@ -161,30 +161,30 @@ class Provider {
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
-        jlongArray completion_words = nullptr;
-        jlongArray execution_words = nullptr;
+        jlongArray completionWords = nullptr;
+        jlongArray executionWords = nullptr;
 
         if (completion != nullptr && execution != nullptr) {
-            completion_words = env->NewLongArray(4);
+            completionWords = env->NewLongArray(4);
 
-            if (completion_words != nullptr) {
-                execution_words = env->NewLongArray(4);
+            if (completionWords != nullptr) {
+                executionWords = env->NewLongArray(4);
             }
 
-            if (execution_words == nullptr || !write_token(env, completion_words, *completion) || !write_token(env, execution_words, *execution)) {
+            if (executionWords == nullptr || !writeToken(env, completionWords, *completion) || !writeToken(env, executionWords, *execution)) {
                 env->ExceptionClear();
                 return POLYGLUE_RESOURCE_EXHAUSTED;
             }
         }
 
-        const auto status = std::bit_cast<polyglue_status>(env->CallIntMethod(stored_callback, stored_invoke, operation, arguments, input_bytes, result, output_bytes, completion_words, execution_words));
+        const auto status = std::bit_cast<polyglue_status>(env->CallIntMethod(storedCallback, storedInvoke, operation, arguments, inputBytes, result, outputBytes, completionWords, executionWords));
 
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
             return POLYGLUE_PROVIDER_FAILED;
         }
 
-        if (status != POLYGLUE_OK || completion_words != nullptr) {
+        if (status != POLYGLUE_OK || completionWords != nullptr) {
             return status;
         }
 
@@ -193,14 +193,14 @@ class Provider {
             return POLYGLUE_PROVIDER_FAILED;
         }
 
-        ByteArrays output_arrays(env, output_bytes);
-        return receive(output_arrays);
+        ByteArrays outputArrays(env, outputBytes);
+        return receive(outputArrays);
     }
 
-    JavaVM* stored_vm;
-    jobject stored_callback;
-    jmethodID stored_invoke;
-    Provider* stored_next = nullptr;
+    JavaVM* storedVm;
+    jobject storedCallback;
+    jmethodID storedInvoke;
+    Provider* storedNext = nullptr;
     inline static std::atomic<Provider*> deferred{nullptr};
 };
 

@@ -1402,11 +1402,11 @@ Each category resolves independently: `types`, `records`, `interfaces`, `classes
 
 ### 7.2 Default public names
 
-These are PolyGlue's defaults, not claims that every language enforces them.
+These are PolyGlue's defaults, not claims that every language enforces them. Variables, parameters, fields and members are camelCase in every language except Python, including C struct fields and hand-written C and C++ code. C types, functions and macros keep their prefixed snake_case and SCREAMING_SNAKE_CASE names.
 
 | Target | Types, records, interfaces, enums | Methods, async methods | Fields, parameters, locals | Constants | Enum cases |
 | --- | --- | --- | --- | --- | --- |
-| C | snake_case | snake_case | snake_case | SCREAMING_SNAKE_CASE | SCREAMING_SNAKE_CASE |
+| C | snake_case | snake_case, and camelCase for function table members | camelCase | SCREAMING_SNAKE_CASE | SCREAMING_SNAKE_CASE |
 | C++ | PascalCase | camelCase | camelCase | SCREAMING_SNAKE_CASE | PascalCase |
 | Objective-C | PascalCase with prefix | camelCase | camelCase | PascalCase with prefix | PascalCase with enum prefix |
 | Swift | PascalCase | camelCase | camelCase | camelCase | camelCase |
@@ -2261,8 +2261,8 @@ A generated adapter holds a typed function table, an opaque context and lifetime
 
 ```c
 typedef struct {
-    uint32_t abi_version;
-    uint32_t struct_size;
+    uint32_t abiVersion;
+    uint32_t structSize;
     void *context;
     void (*retain)(void *context);
     void (*release)(void *context);

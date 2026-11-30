@@ -90,12 +90,12 @@ This complete program implements the calculator above in C and calls it from C. 
 static polyglue_status POLYGLUE_CALL sum(void *cookie, polyglue_calculator_value_operands input, polyglue_calculator_value_answer *result) {
     (void)cookie;
 
-    if (input.left_value < 0) {
+    if (input.leftValue < 0) {
         return POLYGLUE_PROVIDER_FAILED;
     }
 
-    result->value = (int64_t)input.left_value + input.right_value;
-    result->nonnegative_right = input.right_value >= 0;
+    result->value = (int64_t)input.leftValue + input.rightValue;
+    result->nonnegativeRight = input.rightValue >= 0;
     result->ratio = 0.0f;
     result->precision = 0.0;
     return POLYGLUE_OK;
@@ -257,7 +257,7 @@ The examples below use a module named `demo`, unless they say otherwise. The var
 
 ### Records and field defaults
 
-A record becomes a C struct with the same fields in the same order, named in snake case.
+A record becomes a C struct with the same fields in the same order, named in camelCase like every PolyGlue variable and field.
 
 ```idl
 record Settings {
@@ -297,9 +297,9 @@ interface Store {
 A provider returns text through the `submit` function it receives. `submit` copies the value right away.
 
 ```c
-static polyglue_status POLYGLUE_CALL echo(void *cookie, polyglue_bytes_view text, polyglue_submit_polyglue_demo_call_store_echo submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL echo(void *cookie, polyglue_bytes_view text, polyglue_submit_polyglue_demo_call_store_echo submit, void *resultCookie) {
     (void)cookie;
-    return submit(result_cookie, text);
+    return submit(resultCookie, text);
 }
 ```
 
@@ -699,15 +699,15 @@ interface Store {
 The provider builds the result with the generated `_success` or `_failure` function.
 
 ```c
-static polyglue_status POLYGLUE_CALL load(void *cookie, int32_t id, polyglue_submit_polyglue_demo_call_store_load submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL load(void *cookie, int32_t id, polyglue_submit_polyglue_demo_call_store_load submit, void *resultCookie) {
     (void)cookie;
 
     if (id != 1) {
-        return submit(result_cookie, polyglue_demo_result_6_string_enum_load_error_failure(POLYGLUE_DEMO_ENUM_LOAD_ERROR_MISSING));
+        return submit(resultCookie, polyglue_demo_result_6_string_enum_load_error_failure(POLYGLUE_DEMO_ENUM_LOAD_ERROR_MISSING));
     }
 
     const polyglue_bytes_view text = {(const uint8_t *)"first", 5};
-    return submit(result_cookie, polyglue_demo_result_6_string_enum_load_error_success(text));
+    return submit(resultCookie, polyglue_demo_result_6_string_enum_load_error_success(text));
 }
 ```
 
@@ -824,11 +824,11 @@ interface Store {
 ```
 
 ```c
-static polyglue_status POLYGLUE_CALL first(void *cookie, polyglue_submit_polyglue_demo_call_store_first submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL first(void *cookie, polyglue_submit_polyglue_demo_call_store_first submit, void *resultCookie) {
     static const int32_t numbers[] = {1, 2, 3};
     (void)cookie;
     const polyglue_demo_value_number_page page = {{numbers, 3}, polyglue_demo_optional_string_none()};
-    return submit(result_cookie, page);
+    return submit(resultCookie, page);
 }
 
 polyglue_owned_polyglue_demo_value_page_int32 page = {0};
@@ -901,7 +901,7 @@ interface Store {
 ```c
 static polyglue_token producer = {{0, 0}, 0, 0};
 
-static polyglue_status POLYGLUE_CALL watch(void *cookie, polyglue_submit_polyglue_demo_call_store_watch submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL watch(void *cookie, polyglue_submit_polyglue_demo_call_store_watch submit, void *resultCookie) {
     const polyglue_token *context = cookie;
     polyglue_token source = {0};
     const polyglue_status status = polyglue_stream_create(*context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source);
@@ -910,7 +910,7 @@ static polyglue_status POLYGLUE_CALL watch(void *cookie, polyglue_submit_polyglu
         return status;
     }
 
-    return submit(result_cookie, source);
+    return submit(resultCookie, source);
 }
 ```
 
@@ -1000,7 +1000,7 @@ Here the provider returns `stored` with `submit(result_cookie, stored)`. Passing
 ```idl
 @c.name("account")
 record UserRecord {
-    @c.name("user_id") id: uint64;
+    @c.name("accountId") id: uint64;
     name: string;
 }
 
@@ -1016,7 +1016,7 @@ const MaxItems: int32 = 4;
 polyglue_owned_polyglue_names_value_account account = {0};
 
 if (polyglue_names_call_store_fetch(store, 9, &account) == POLYGLUE_OK) {
-    printf("%llu\n", (unsigned long long)account.user_id);
+    printf("%llu\n", (unsigned long long)account.accountId);
 }
 
 polyglue_owned_polyglue_names_value_account_clear(&account);

@@ -60,20 +60,20 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_retain_{{ interfac
 {% set output_width = profile.layout.width(operation.result) %}
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_invoke_{{ operation.function }}(std::uint32_t owner, std::uint32_t arguments, std::uint32_t result, std::uint32_t input_handle, std::uint32_t output_handle) {
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_invoke_{{ operation.function }}(std::uint32_t owner, std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle) {
     polyglue_token token{};
     std::array<std::uint64_t, {{ input_width }}> input{};
     std::array<std::uint64_t, {{ output_width }}> output{};
-    const auto input_lease = polyglue_wasm::ByteValueScope::owning(input_handle);
-    const auto output_lease = polyglue_wasm::ByteValueScope::owning(output_handle);
-    const auto* input_values = input_lease.get();
-    auto* output_values = output_lease.get();
+    const auto inputLease = polyglue_wasm::ByteValueScope::owning(inputHandle);
+    const auto outputLease = polyglue_wasm::ByteValueScope::owning(outputHandle);
+    const auto* inputValues = inputLease.get();
+    auto* outputValues = outputLease.get();
 
-    if ((input_handle != 0 && (input_values == nullptr || input_handle == output_handle)) || (output_handle != 0 && output_values == nullptr) || !polyglue::ByteValues::matches(input_values, {{ input_width if input_slots else 0 }}) || !polyglue::ByteValues::matches(output_values, {{ output_width if output_slots else 0 }})) {
+    if ((inputHandle != 0 && (inputValues == nullptr || inputHandle == outputHandle)) || (outputHandle != 0 && outputValues == nullptr) || !polyglue::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    if (!polyglue_wasm::valid(result, output.size() * sizeof(std::uint64_t)) || !polyglue_wasm::read_token(owner, token) || !polyglue_wasm::read(arguments, input)) {
+    if (!polyglue_wasm::valid(result, output.size() * sizeof(std::uint64_t)) || !polyglue_wasm::readToken(owner, token) || !polyglue_wasm::read(arguments, input)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 {% if output_width %}
@@ -92,7 +92,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_invoke_{{ operatio
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
 {% if output_width %}
-{{ write_value(operation.result, "value", "output.data()", 0, "output_values", owned=true, jni=false) | trim | indent(4, first=true) }}
+{{ write_value(operation.result, "value", "output.data()", 0, "outputValues", owned=true, jni=false) | trim | indent(4, first=true) }}
 {% endif %}
     polyglue_wasm::write(result, output);
     return POLYGLUE_OK;

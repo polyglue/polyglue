@@ -10,7 +10,7 @@
 {% set name = profile.prefix ~ interface.cpp_name %}
 {% set proxy = "POLYGLUE_Private_" ~ interface.c_name %}
 {% for operation in interface.operations %}
-static polyglue_status POLYGLUE_CALL provide_{{ operation.function }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void *result_cookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) noexcept {
+static polyglue_status POLYGLUE_CALL provide_{{ operation.function }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void *resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) noexcept {
     @autoreleasepool {
         try {
             @try {
@@ -24,7 +24,7 @@ static polyglue_status POLYGLUE_CALL provide_{{ operation.function }}(void *cook
                 }
 
                 polyglue::ObjcValues capture(POLYGLUE_INVALID_DESCRIPTOR);
-                return submit(result_cookie, {{ from_objc(operation.result, "value") }});
+                return submit(resultCookie, {{ from_objc(operation.result, "value") }});
 {% elif profile.returns_object(operation.result) %}
                 {{ profile.type(operation.result) }}value = {{ send(operation, profile) }};
 
@@ -34,7 +34,7 @@ static polyglue_status POLYGLUE_CALL provide_{{ operation.function }}(void *cook
 
 {% if operation.result.owned_name %}
                 polyglue::ObjcValues capture(POLYGLUE_INVALID_DESCRIPTOR);
-                return submit(result_cookie, {{ from_objc(operation.result, "value") }});
+                return submit(resultCookie, {{ from_objc(operation.result, "value") }});
 {% else %}
                 *result = {{ from_objc(operation.result, "value") }};
 {% endif %}

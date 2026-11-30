@@ -14,16 +14,16 @@
 namespace polyglue {
 
 struct Attachment {
-    Attachment(std::shared_ptr<Context> owner_context, std::shared_ptr<ExecutorBinding> owner_executor) noexcept : context(std::move(owner_context)), owner(std::move(owner_executor)) {}
+    Attachment(std::shared_ptr<Context> ownerContext, std::shared_ptr<ExecutorBinding> ownerExecutor) noexcept : context(std::move(ownerContext)), owner(std::move(ownerExecutor)) {}
 
     bool drained() const noexcept {
-        return live_providers.load(std::memory_order_acquire) == 0 && executions.load(std::memory_order_acquire) == 0;
+        return liveProviders.load(std::memory_order_acquire) == 0 && executions.load(std::memory_order_acquire) == 0;
     }
 
     std::shared_ptr<Context> context;
     const std::shared_ptr<ExecutorBinding> owner;
     std::map<std::string, std::shared_ptr<ExecutorBinding>> named;
-    std::atomic<std::uint64_t> live_providers{0};
+    std::atomic<std::uint64_t> liveProviders{0};
     std::atomic<std::uint64_t> executions{0};
     bool closing = false;
 };

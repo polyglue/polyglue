@@ -31,7 +31,7 @@ class CppChoices final : public Choices::Provider {
     }
 };
 
-void check_cpp_choices(polyglue_token context, polyglue_token owner) {
+void checkCppChoices(polyglue_token context, polyglue_token owner) {
     const auto client = Choices::connect(owner);
     const std::vector<Access> bits{Access::Remote | Access::Write, Access{}};
     const auto defaults = client->echo(Selection{});
@@ -60,15 +60,15 @@ void check_cpp_choices(polyglue_token context, polyglue_token owner) {
 
 int main() {
     polyglue_token context{};
-    polyglue_token c_owner{};
-    polyglue_token cpp_owner{};
+    polyglue_token cOwner{};
+    polyglue_token cppOwner{};
     std::unique_ptr<Choices::Provider> provider = std::make_unique<CppChoices>();
 
-    if (polyglue_context_open(&context) != POLYGLUE_OK || bind_c_choices(context, &c_owner) != POLYGLUE_OK || Choices::bind(context, provider, &cpp_owner) != POLYGLUE_OK) {
+    if (polyglue_context_open(&context) != POLYGLUE_OK || bind_c_choices(context, &cOwner) != POLYGLUE_OK || Choices::bind(context, provider, &cppOwner) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
-    check_cpp_choices(context, c_owner);
-    check_c_choices(context, cpp_owner, nullptr);
-    return polyglue_provider_release(c_owner) == POLYGLUE_OK && polyglue_provider_release(cpp_owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
+    checkCppChoices(context, cOwner);
+    check_c_choices(context, cppOwner, nullptr);
+    return polyglue_provider_release(cOwner) == POLYGLUE_OK && polyglue_provider_release(cppOwner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
 }

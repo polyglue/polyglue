@@ -9,7 +9,7 @@ polyglue_status POLYGLUE_CALL provide_{{ operation.function }}(void* cookie, pol
     return provider->call({{ operation_index }}, input, output, {{ input_refs }}, 0, send, receive, &completion, &execution);
 }
 
-void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, polyglue_token completion, polyglue_status status, jlongArray result, jobjectArray result_bytes) noexcept {
+void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, polyglue_token completion, polyglue_status status, jlongArray result, jobjectArray resultBytes) noexcept {
     if (status != POLYGLUE_OK) {
         const auto terminal = status <= POLYGLUE_STATUS_LAST && status != POLYGLUE_DRAIN_PENDING && status != POLYGLUE_NOT_READY ? status : POLYGLUE_PROVIDER_FAILED;
         (void){{ operation.async_prefix }}_fail(completion, terminal);
@@ -22,12 +22,12 @@ void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, polyglue_toke
     {{ operation.result.c_name }} value{};
 {% endif %}
     const auto validate = [&]() noexcept -> polyglue_status {
-        if (!polyglue_jni::read(env, result, output) || !polyglue_jni::ByteArrays::matches(env, result_bytes, {{ output_refs }})) {
+        if (!polyglue_jni::read(env, result, output) || !polyglue_jni::ByteArrays::matches(env, resultBytes, {{ output_refs }})) {
             return POLYGLUE_INVALID_DESCRIPTOR;
         }
 {% if output_width %}
 
-        [[maybe_unused]] polyglue_jni::ByteArrays references(env, result_bytes);
+        [[maybe_unused]] polyglue_jni::ByteArrays references(env, resultBytes);
 {{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "POLYGLUE_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
 {% endif %}
 

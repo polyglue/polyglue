@@ -77,7 +77,7 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
     }
 
     for (NSUInteger index = 0; index < storedValues.size(); ++index) {
-        if (polyglue::comparable_float(storedValues[index]) != polyglue::comparable_float(other->storedValues[index])) {
+        if (polyglue::comparableFloat(storedValues[index]) != polyglue::comparableFloat(other->storedValues[index])) {
             return NO;
         }
     }
@@ -92,7 +92,7 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
     NSUInteger value = 0;
 
     for (NSUInteger index = 0; index < storedValues.size(); ++index) {
-        value = value * 31 + static_cast<NSUInteger>({% if element.float_width %}polyglue::comparable_float(storedValues[index]){% else %}storedValues[index]{% endif %});
+        value = value * 31 + static_cast<NSUInteger>({% if element.float_width %}polyglue::comparableFloat(storedValues[index]){% else %}storedValues[index]{% endif %});
     }
 
     return value;

@@ -1,13 +1,13 @@
 {% if owned_arguments %}
-    uint64_t input_size = 0;
+    uint64_t inputSize = 0;
 {% endif %}
 {% for arg in operation.arguments %}
 {% if arg.type.cancellation %}
     uint8_t requested{{ loop.index }} = 0;
-    const polyglue_status token_status{{ loop.index }} = polyglue_cancel_token_requested(arg{{ loop.index }}, &requested{{ loop.index }});
+    const polyglue_status tokenStatus{{ loop.index }} = polyglue_cancel_token_requested(arg{{ loop.index }}, &requested{{ loop.index }});
 
-    if (token_status{{ loop.index }} != POLYGLUE_OK) {
-        return token_status{{ loop.index }};
+    if (tokenStatus{{ loop.index }} != POLYGLUE_OK) {
+        return tokenStatus{{ loop.index }};
     }
 
     /* A token cancelled before the call prevents business entry. */
@@ -21,10 +21,10 @@
     }
 
 {% elif arg.type.owned_name %}
-    const polyglue_status arg_status{{ loop.index }} = {{ check(arg.type, "arg" ~ loop.index, "&input_size") }};
+    const polyglue_status argStatus{{ loop.index }} = {{ check(arg.type, "arg" ~ loop.index, "&inputSize") }};
 
-    if (arg_status{{ loop.index }} != POLYGLUE_OK) {
-        return arg_status{{ loop.index }};
+    if (argStatus{{ loop.index }} != POLYGLUE_OK) {
+        return argStatus{{ loop.index }};
     }
 
 {% elif arg.type.boolean or arg.type.c_name in checked_types %}

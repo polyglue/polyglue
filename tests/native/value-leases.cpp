@@ -17,7 +17,7 @@ void check(bool condition) {
 
 polyglue_status POLYGLUE_CALL read(void* cookie, polyglue_bytes_view view) {
     auto& gate = *static_cast<polyglue::test::CallbackGate*>(cookie);
-    gate.hold_callback();
+    gate.holdCallback();
     check(view.size == 2 && view.data[0] == 0 && view.data[1] == 255);
     return POLYGLUE_OK;
 }
@@ -38,12 +38,12 @@ int main() {
     });
     // clang-format on
 
-    gate.wait_until_entered();
+    gate.waitUntilEntered();
     check(polyglue_value_release(owner) == POLYGLUE_OK);
     check(polyglue_value_read(owner, POLYGLUE_VALUE_BYTES, read, &gate) == POLYGLUE_STALE_HANDLE);
     check(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
     check(polyglue_context_release(context) == POLYGLUE_DRAIN_PENDING);
-    gate.allow_return();
+    gate.allowReturn();
     reader.join();
     check(polyglue_context_release(context) == POLYGLUE_OK);
 }

@@ -12,15 +12,15 @@ namespace polyglue {
 
 class ListViews {
    public:
-    explicit ListViews(const ByteValues* values) noexcept : stored_values(values), stored_size(values == nullptr ? 0 : values->size()) {}
+    explicit ListViews(const ByteValues* values) noexcept : storedValues(values), storedSize(values == nullptr ? 0 : values->size()) {}
 
     polyglue_status read(std::uint32_t index, polyglue_list_kind kind, polyglue_list_view& output) noexcept {
-        if (stored_values == nullptr || !stored_values->has(index)) {
+        if (storedValues == nullptr || !storedValues->has(index)) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
         std::vector<polyglue_bytes_view> elements;
-        const auto status = unpack(stored_values->view(index), kind, stored_size, elements);
+        const auto status = unpack(storedValues->view(index), kind, storedSize, elements);
 
         if (status != POLYGLUE_OK || elements.empty()) {
             output = {};
@@ -74,8 +74,8 @@ class ListViews {
     }
 
    private:
-    const ByteValues* stored_values;
-    std::uint64_t stored_size;
+    const ByteValues* storedValues;
+    std::uint64_t storedSize;
     std::vector<std::vector<polyglue_bytes_view>> snapshots;
 };
 

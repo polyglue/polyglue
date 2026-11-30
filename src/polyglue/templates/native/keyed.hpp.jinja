@@ -14,7 +14,7 @@ inline {{ keyed.c_name }} to_native_{{ keyed.c_name }}(const {{ qualified(keyed)
 
 {% for owned in (false, true) %}
 // A duplicate key cannot pass the C boundary check, so a failed insertion means the descriptor changed after it.
-inline {{ qualified(keyed) }} {{ "from_owned" if owned else "from_native" }}(const {{ keyed.owned_name if owned else keyed.c_name }}& value) {
+inline {{ qualified(keyed) }} {{ "fromOwned" if owned else "fromNative" }}(const {{ keyed.owned_name if owned else keyed.c_name }}& value) {
     {{ qualified(keyed) }} result;
 
     for (uint64_t index = 0; index < value.count; ++index) {

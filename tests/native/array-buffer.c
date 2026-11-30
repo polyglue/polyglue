@@ -59,15 +59,15 @@ static void validate_shapes(void) {
     const uint64_t input[] = {UINT64_MAX, 0};
     const uint8_t boolean[] = {0, 1, 2};
     const polyglue_scalar_kind kinds[] = {POLYGLUE_SCALAR_BOOL, POLYGLUE_SCALAR_I8, POLYGLUE_SCALAR_U8, POLYGLUE_SCALAR_I16, POLYGLUE_SCALAR_U16, POLYGLUE_SCALAR_I32, POLYGLUE_SCALAR_U32, POLYGLUE_SCALAR_I64, POLYGLUE_SCALAR_U64, POLYGLUE_SCALAR_F32, POLYGLUE_SCALAR_F64};
-    const polyglue_scalar_kind list_kinds[] = {POLYGLUE_LIST_BOOL, POLYGLUE_LIST_I8, POLYGLUE_LIST_U8, POLYGLUE_LIST_I16, POLYGLUE_LIST_U16, POLYGLUE_LIST_I32, POLYGLUE_LIST_U32, POLYGLUE_LIST_I64, POLYGLUE_LIST_U64, POLYGLUE_LIST_F32, POLYGLUE_LIST_F64};
+    const polyglue_scalar_kind listKinds[] = {POLYGLUE_LIST_BOOL, POLYGLUE_LIST_I8, POLYGLUE_LIST_U8, POLYGLUE_LIST_I16, POLYGLUE_LIST_U16, POLYGLUE_LIST_I32, POLYGLUE_LIST_U32, POLYGLUE_LIST_I64, POLYGLUE_LIST_U64, POLYGLUE_LIST_F32, POLYGLUE_LIST_F64};
     _Alignas(max_align_t) const uint64_t zero = 0;
 
     for (size_t index = 0; index < sizeof(kinds) / sizeof(kinds[0]); ++index) {
         CHECK(polyglue_array_validate(kinds[index], (polyglue_array_view){NULL, 0}) == POLYGLUE_OK);
-        uint64_t array_size = 0;
-        uint64_t list_size = 0;
-        CHECK(polyglue_array_measure(kinds[index], (polyglue_array_view){&zero, 1}, &array_size) == POLYGLUE_OK);
-        CHECK(polyglue_array_measure(list_kinds[index], (polyglue_array_view){&zero, 1}, &list_size) == POLYGLUE_OK && list_size == array_size);
+        uint64_t arraySize = 0;
+        uint64_t listSize = 0;
+        CHECK(polyglue_array_measure(kinds[index], (polyglue_array_view){&zero, 1}, &arraySize) == POLYGLUE_OK);
+        CHECK(polyglue_array_measure(listKinds[index], (polyglue_array_view){&zero, 1}, &listSize) == POLYGLUE_OK && listSize == arraySize);
     }
 
     CHECK(polyglue_array_validate(POLYGLUE_VALUE_BYTES, (polyglue_array_view){NULL, 0}) == POLYGLUE_INVALID_ARGUMENT);

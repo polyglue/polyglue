@@ -8,7 +8,7 @@
 
 namespace {
 
-thread_local int allocations_before_failure = -1;
+thread_local int allocationsBeforeFailure = -1;
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -31,21 +31,21 @@ polyglue_status bind(polyglue_token scope, polyglue_token* owner) {
     return polyglue_provider_create(scope, &descriptor, owner);
 }
 
-uint8_t POLYGLUE_CALL always_current(void*) {
+uint8_t POLYGLUE_CALL alwaysCurrent(void*) {
     return 1;
 }
 
-polyglue_status POLYGLUE_CALL reject_tasks(void*, polyglue_task) {
+polyglue_status POLYGLUE_CALL rejectTasks(void*, polyglue_task) {
     return POLYGLUE_SCHEDULER_REJECTED;
 }
 
-constexpr polyglue_executor owner_executor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, nullptr, always_current, reject_tasks, nullptr};
+constexpr polyglue_executor ownerExecutor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, nullptr, alwaysCurrent, rejectTasks, nullptr};
 
 bool empty(polyglue_token token) {
     return token.origin[0] == 0 && token.origin[1] == 0 && token.context == 0 && token.ticket == 0;
 }
 
-void test_attachment_close_revokes_admission_and_drains_resumably() {
+void testAttachmentCloseRevokesAdmissionAndDrainsResumably() {
     polyglue_token context{};
     polyglue_token attachment{};
     polyglue_token owner{};
@@ -53,7 +53,7 @@ void test_attachment_close_revokes_admission_and_drains_resumably() {
     polyglue_provider_call call{};
     polyglue_provider_call rejected{};
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    CHECK(polyglue_context_attach(context, &owner_executor, &attachment) == POLYGLUE_OK && attachment.context == context.context);
+    CHECK(polyglue_context_attach(context, &ownerExecutor, &attachment) == POLYGLUE_OK && attachment.context == context.context);
     CHECK(polyglue_attachment_await_closed(attachment, 0) == POLYGLUE_INVALID_STATE);
     CHECK(bind(attachment, &owner) == POLYGLUE_OK);
     CHECK(polyglue_context_reference(attachment, &late) == POLYGLUE_OK && late.context == context.context);
@@ -83,7 +83,7 @@ void test_attachment_close_revokes_admission_and_drains_resumably() {
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }
 
-void test_context_shutdown_closes_every_attachment_and_awaits_their_release() {
+void testContextShutdownClosesEveryAttachmentAndAwaitsTheirRelease() {
     polyglue_token context{};
     polyglue_token reference{};
     polyglue_token first{};
@@ -92,13 +92,13 @@ void test_context_shutdown_closes_every_attachment_and_awaits_their_release() {
     polyglue_token late{};
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     CHECK(polyglue_context_reference(context, &reference) == POLYGLUE_OK);
-    CHECK(polyglue_context_attach(context, &owner_executor, &first) == POLYGLUE_OK);
-    CHECK(polyglue_context_attach(reference, &owner_executor, &second) == POLYGLUE_OK);
+    CHECK(polyglue_context_attach(context, &ownerExecutor, &first) == POLYGLUE_OK);
+    CHECK(polyglue_context_attach(reference, &ownerExecutor, &second) == POLYGLUE_OK);
     CHECK(polyglue_context_await_closed(context, 0) == POLYGLUE_INVALID_STATE);
     CHECK(bind(second, &owner) == POLYGLUE_OK);
 
     CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-    CHECK(polyglue_context_attach(reference, &owner_executor, &late) == POLYGLUE_CLOSED_CONTEXT && empty(late));
+    CHECK(polyglue_context_attach(reference, &ownerExecutor, &late) == POLYGLUE_CLOSED_CONTEXT && empty(late));
     CHECK(bind(first, &late) == POLYGLUE_CLOSED_ATTACHMENT);
     CHECK(polyglue_attachment_close(first) == POLYGLUE_OK);
     CHECK(polyglue_attachment_release(first) == POLYGLUE_OK);
@@ -109,20 +109,20 @@ void test_context_shutdown_closes_every_attachment_and_awaits_their_release() {
     CHECK(polyglue_context_reference_release(reference) == POLYGLUE_OK);
     CHECK(polyglue_context_await_closed(context, 0) == POLYGLUE_OK);
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
-    CHECK(polyglue_context_attach(context, &owner_executor, &late) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_context_attach(context, &ownerExecutor, &late) == POLYGLUE_STALE_HANDLE);
     CHECK(polyglue_attachment_close(context) == POLYGLUE_WRONG_HANDLE_KIND);
 }
 
-void test_every_attach_allocation_failure_rolls_back() {
+void testEveryAttachAllocationFailureRollsBack() {
     polyglue_status attached = POLYGLUE_RESOURCE_EXHAUSTED;
 
     for (int failure = 0; attached == POLYGLUE_RESOURCE_EXHAUSTED; ++failure) {
         polyglue_token context{};
         polyglue_token attachment{};
         CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-        allocations_before_failure = failure;
-        attached = polyglue_context_attach(context, &owner_executor, &attachment);
-        allocations_before_failure = -1;
+        allocationsBeforeFailure = failure;
+        attached = polyglue_context_attach(context, &ownerExecutor, &attachment);
+        allocationsBeforeFailure = -1;
 
         if (attached == POLYGLUE_OK) {
             CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
@@ -139,12 +139,12 @@ void test_every_attach_allocation_failure_rolls_back() {
 }  // namespace
 
 void* operator new(std::size_t size) {
-    if (allocations_before_failure == 0) {
+    if (allocationsBeforeFailure == 0) {
         throw std::bad_alloc();
     }
 
-    if (allocations_before_failure > 0) {
-        --allocations_before_failure;
+    if (allocationsBeforeFailure > 0) {
+        --allocationsBeforeFailure;
     }
 
     auto* memory = std::malloc(size == 0 ? 1 : size);
@@ -165,7 +165,7 @@ void operator delete(void* memory, std::size_t) noexcept {
 }
 
 int main() {
-    test_attachment_close_revokes_admission_and_drains_resumably();
-    test_context_shutdown_closes_every_attachment_and_awaits_their_release();
-    test_every_attach_allocation_failure_rolls_back();
+    testAttachmentCloseRevokesAdmissionAndDrainsResumably();
+    testContextShutdownClosesEveryAttachmentAndAwaitsTheirRelease();
+    testEveryAttachAllocationFailureRollsBack();
 }

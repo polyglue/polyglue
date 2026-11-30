@@ -18,7 +18,7 @@ typedef struct polyglue_task {
 typedef struct polyglue_executor {
     polyglue_abi_header header;
     void* cookie;
-    uint8_t(POLYGLUE_CALL* is_current)(void* cookie);
+    uint8_t(POLYGLUE_CALL* isCurrent)(void* cookie);
     polyglue_status(POLYGLUE_CALL* submit)(void* cookie, polyglue_task task);
     void(POLYGLUE_CALL* destroy)(void* cookie);
 } polyglue_executor;

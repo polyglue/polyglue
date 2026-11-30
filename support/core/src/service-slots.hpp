@@ -27,8 +27,8 @@ class ServiceSlots {
     void install(ServiceSlot& slot, std::shared_ptr<Provider> provider, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled);
     void clear(ServiceSlot& slot, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled);
     void signal(const ServiceSlot& slot, std::vector<std::shared_ptr<ServiceObserver>>& signaled);
-    void remove_observer(const std::shared_ptr<ServiceObserver>& observer, Notification& released);
-    void remove_host(const Attachment& host, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled, std::list<Notification>& released);
+    void removeObserver(const std::shared_ptr<ServiceObserver>& observer, Notification& released);
+    void removeHost(const Attachment& host, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled, std::list<Notification>& released);
 
    private:
     static polyglue_status compatible(const ServiceSlot& slot, const ServiceKey& key);

@@ -120,7 +120,7 @@ class AbiInventory:
 
             for field in payloads:
                 payload = (field.type.owned_name if owned else "") or field.type.c_name
-                members.append((field.c_name, payload, payload))
+                members.append((field.c_member, payload, payload))
 
             header: list[tuple[str, str, str]] = [("initialized", "uint32_t", "uint32_t")] if owned else []
             header.append(("tag", "uint32_t", "uint32_t"))

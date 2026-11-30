@@ -1,5 +1,5 @@
 {% set invoke = callback.operations[0] %}
-extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.function }}(void* cookie{% for arg in invoke.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if invoke.result.owned_name %}, polyglue_submit_{{ invoke.function }} submit, void* result_cookie{% elif invoke.result.c_name != "void" %}, {{ invoke.result.c_name }}* result{% endif %}) noexcept {
+extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.function }}(void* cookie{% for arg in invoke.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if invoke.result.owned_name %}, polyglue_submit_{{ invoke.function }} submit, void* resultCookie{% elif invoke.result.c_name != "void" %}, {{ invoke.result.c_name }}* result{% endif %}) noexcept {
     const auto& function = static_cast<{{ callback.c_name }}_holder*>(cookie)->function;
 
     try {
@@ -9,7 +9,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.functi
 {% if invoke.result.c_name != "void" %}
         const auto value = function({% for arg in invoke.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if invoke.result.owned_name %}
-        return submit(result_cookie, {{ to_c(invoke.result, "value") }});
+        return submit(resultCookie, {{ to_c(invoke.result, "value") }});
 {% else %}
         *result = {{ to_c(invoke.result, "value") }};
         return POLYGLUE_OK;

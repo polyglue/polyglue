@@ -1,7 +1,7 @@
-#include "polyglue-native.h"
-
 #include <stdio.h>
 #include <stdlib.h>
+
+#include "polyglue-native.h"
 
 #define CHECK(condition)                                                            \
     do {                                                                            \
@@ -11,54 +11,54 @@
         }                                                                           \
     } while (0)
 
-static polyglue_status POLYGLUE_CALL submit_user(uint64_t id, polyglue_submit_polyglue_overloads_call_directory_find_uint64 submit, void *result_cookie) {
-    const polyglue_overloads_value_user user = {id, {(const uint8_t *)"Ana", 3}};
-    return submit(result_cookie, user);
+static polyglue_status POLYGLUE_CALL submit_user(uint64_t id, polyglue_submit_polyglue_overloads_call_directory_find_uint64 submit, void* resultCookie) {
+    const polyglue_overloads_value_user user = {id, {(const uint8_t*)"Ana", 3}};
+    return submit(resultCookie, user);
 }
 
-static polyglue_status POLYGLUE_CALL find_id(void *cookie, uint64_t id, polyglue_submit_polyglue_overloads_call_directory_find_uint64 submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL find_id(void* cookie, uint64_t id, polyglue_submit_polyglue_overloads_call_directory_find_uint64 submit, void* resultCookie) {
     (void)cookie;
-    return submit_user(id, submit, result_cookie);
+    return submit_user(id, submit, resultCookie);
 }
 
-static polyglue_status POLYGLUE_CALL find_name(void *cookie, polyglue_bytes_view name, polyglue_submit_polyglue_overloads_call_directory_find_string submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL find_name(void* cookie, polyglue_bytes_view name, polyglue_submit_polyglue_overloads_call_directory_find_string submit, void* resultCookie) {
     (void)cookie;
-    return submit_user(name.size, submit, result_cookie);
+    return submit_user(name.size, submit, resultCookie);
 }
 
-static polyglue_status POLYGLUE_CALL find_first(void *cookie, polyglue_submit_polyglue_overloads_call_directory_find_void submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL find_first(void* cookie, polyglue_submit_polyglue_overloads_call_directory_find_void submit, void* resultCookie) {
     (void)cookie;
-    return submit_user(1, submit, result_cookie);
+    return submit_user(1, submit, resultCookie);
 }
 
-static polyglue_status POLYGLUE_CALL count_active(void *cookie, uint8_t active, int32_t *result) {
+static polyglue_status POLYGLUE_CALL count_active(void* cookie, uint8_t active, int32_t* result) {
     (void)cookie;
     *result = active ? 10 : 0;
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL count_limited(void *cookie, uint8_t active, int32_t limit, int32_t *result) {
+static polyglue_status POLYGLUE_CALL count_limited(void* cookie, uint8_t active, int32_t limit, int32_t* result) {
     (void)cookie;
     *result = active ? limit : 0;
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL tag_text(int64_t value, polyglue_submit_polyglue_overloads_call_directory_tag_small submit, void *result_cookie) {
-    const polyglue_bytes_view view = {(const uint8_t *)(value > 100 ? "large" : "small"), 5};
-    return submit(result_cookie, view);
+static polyglue_status POLYGLUE_CALL tag_text(int64_t value, polyglue_submit_polyglue_overloads_call_directory_tag_small submit, void* resultCookie) {
+    const polyglue_bytes_view view = {(const uint8_t*)(value > 100 ? "large" : "small"), 5};
+    return submit(resultCookie, view);
 }
 
-static polyglue_status POLYGLUE_CALL tag_small(void *cookie, int32_t value, polyglue_submit_polyglue_overloads_call_directory_tag_small submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL tag_small(void* cookie, int32_t value, polyglue_submit_polyglue_overloads_call_directory_tag_small submit, void* resultCookie) {
     (void)cookie;
-    return tag_text(value, submit, result_cookie);
+    return tag_text(value, submit, resultCookie);
 }
 
-static polyglue_status POLYGLUE_CALL tag_large(void *cookie, int64_t value, polyglue_submit_polyglue_overloads_call_directory_tag_int64 submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL tag_large(void* cookie, int64_t value, polyglue_submit_polyglue_overloads_call_directory_tag_int64 submit, void* resultCookie) {
     (void)cookie;
-    return tag_text(value, submit, result_cookie);
+    return tag_text(value, submit, resultCookie);
 }
 
-static void POLYGLUE_CALL destroy(void *cookie) {
+static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
@@ -74,7 +74,7 @@ int main(void) {
 
     CHECK(polyglue_overloads_call_directory_find_uint64(owner, 7, &user) == POLYGLUE_OK && user.id == 7);
     polyglue_owned_polyglue_overloads_value_user_clear(&user);
-    const polyglue_bytes_view name = {(const uint8_t *)"Bob", 3};
+    const polyglue_bytes_view name = {(const uint8_t*)"Bob", 3};
     CHECK(polyglue_overloads_call_directory_find_string(owner, name, &user) == POLYGLUE_OK && user.id == 3);
     polyglue_owned_polyglue_overloads_value_user_clear(&user);
     CHECK(polyglue_overloads_call_directory_find_void(owner, &user) == POLYGLUE_OK && user.id == 1);

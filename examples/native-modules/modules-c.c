@@ -14,10 +14,10 @@
 
 static const char name[] = "Ana";
 
-static polyglue_status POLYGLUE_CALL find(void* cookie, uint64_t id, polyglue_submit_polyglue_repository_call_users_find submit, void* result_cookie) {
+static polyglue_status POLYGLUE_CALL find(void* cookie, uint64_t id, polyglue_submit_polyglue_repository_call_users_find submit, void* resultCookie) {
     (void)cookie;
     const dom_value_user user = {id, {(const uint8_t*)name, sizeof(name) - 1}, 1};
-    return submit(result_cookie, user);
+    return submit(resultCookie, user);
 }
 
 static polyglue_status POLYGLUE_CALL save(void* cookie, polyglue_repository_value_account account, dom_enum_role* result) {
@@ -32,20 +32,20 @@ static polyglue_status POLYGLUE_CALL clock_now(void* cookie, int64_t* result) {
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL clock(void* cookie, polyglue_submit_polyglue_repository_call_users_clock submit, void* result_cookie) {
-    return submit(result_cookie, *(const polyglue_token*)cookie);
+static polyglue_status POLYGLUE_CALL clock(void* cookie, polyglue_submit_polyglue_repository_call_users_clock submit, void* resultCookie) {
+    return submit(resultCookie, *(const polyglue_token*)cookie);
 }
 
-static polyglue_token stream_scope = {0};
+static polyglue_token streamScope = {0};
 
 // A stream of the domain module's records ends at once, so the caller receives a source whose stream is complete.
-static polyglue_status POLYGLUE_CALL updates(void* cookie, polyglue_submit_polyglue_repository_call_users_updates submit, void* result_cookie) {
+static polyglue_status POLYGLUE_CALL updates(void* cookie, polyglue_submit_polyglue_repository_call_users_updates submit, void* resultCookie) {
     polyglue_token producer = {0};
     polyglue_token source = {0};
     (void)cookie;
-    CHECK(polyglue_stream_create(stream_scope, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source) == POLYGLUE_OK);
+    CHECK(polyglue_stream_create(streamScope, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source) == POLYGLUE_OK);
     CHECK(polyglue_stream_end(producer, POLYGLUE_OK) == POLYGLUE_OK && polyglue_stream_release(producer) == POLYGLUE_OK);
-    return submit(result_cookie, source);
+    return submit(resultCookie, source);
 }
 
 static void POLYGLUE_CALL destroy(void* cookie) {
@@ -54,15 +54,15 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 // A C caller of the repository module uses the domain module's separately generated types and interface.
 int main(void) {
-    static const polyglue_repository_interface_users_table users_table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_repository_interface_users_table)}, find, save, clock, updates};
-    static const dom_interface_clock_table clock_table = {{POLYGLUE_ABI_VERSION, sizeof(dom_interface_clock_table)}, clock_now};
+    static const polyglue_repository_interface_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_repository_interface_users_table)}, find, save, clock, updates};
+    static const dom_interface_clock_table clockTable = {{POLYGLUE_ABI_VERSION, sizeof(dom_interface_clock_table)}, clock_now};
     polyglue_token context = {0};
-    polyglue_token clock_owner = {0};
+    polyglue_token clockOwner = {0};
     polyglue_token users = {0};
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    stream_scope = context;
-    CHECK(dom_interface_clock_bind(context, &clock_table, NULL, destroy, &clock_owner) == POLYGLUE_OK);
-    CHECK(polyglue_repository_interface_users_bind(context, &users_table, &clock_owner, destroy, &users) == POLYGLUE_OK);
+    streamScope = context;
+    CHECK(dom_interface_clock_bind(context, &clockTable, NULL, destroy, &clockOwner) == POLYGLUE_OK);
+    CHECK(polyglue_repository_interface_users_bind(context, &usersTable, &clockOwner, destroy, &users) == POLYGLUE_OK);
 
     polyglue_owned_dom_value_user found = {0};
     CHECK(polyglue_repository_call_users_find(users, 7, &found) == POLYGLUE_OK && found.id == 7 && found.active == 1);
@@ -88,7 +88,7 @@ int main(void) {
     polyglue_stream_clear(&stream);
 
     CHECK(polyglue_provider_release(users) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(clock_owner) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(clockOwner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK);
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
     puts("C modules passed");

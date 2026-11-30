@@ -5,7 +5,7 @@ namespace {
 
 JavaVM* vm = nullptr;
 jclass host = nullptr;
-jmethodID bind_audio = nullptr;
+jmethodID bindAudio = nullptr;
 
 }  // namespace
 
@@ -37,7 +37,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* java_vm, void*) {
 
     vm = java_vm;
     host = retained;
-    bind_audio = method;
+    bindAudio = method;
     return JNI_VERSION_1_6;
 }
 
@@ -73,13 +73,13 @@ extern "C" JNIEXPORT polyglue_status POLYGLUE_CALL polyglue_flutter_audio_bind(c
     polyglue_status status = POLYGLUE_RESOURCE_EXHAUSTED;
     const auto control = env->NewLongArray(4);
 
-    if (control != nullptr && polyglue::jni::write_token(env, control, *context)) {
+    if (control != nullptr && polyglue::jni::writeToken(env, control, *context)) {
         const auto owner = env->NewLongArray(4);
 
         if (owner != nullptr) {
-            status = static_cast<polyglue_status>(env->CallStaticIntMethod(host, bind_audio, control, owner));
+            status = static_cast<polyglue_status>(env->CallStaticIntMethod(host, bindAudio, control, owner));
 
-            if (env->ExceptionCheck() || (status == POLYGLUE_OK && !polyglue::jni::read_token(env, owner, *output))) {
+            if (env->ExceptionCheck() || (status == POLYGLUE_OK && !polyglue::jni::readToken(env, owner, *output))) {
                 status = POLYGLUE_PROVIDER_FAILED;
             }
         }

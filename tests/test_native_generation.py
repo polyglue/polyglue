@@ -39,7 +39,7 @@ def test_native_bindings_emit_same_c_abi_for_both_targets_and_are_reproducible(t
 
     header = (left / "polyglue-native.h").read_bytes()
     assert header == (right / "polyglue-native.h").read_bytes()
-    assert b"uint64_t account_id;" in header
+    assert b"uint64_t accountId;" in header
     assert header.index(b"struct polyglue_demo_value_inner") < header.index(b"struct polyglue_demo_value_outer")
     assert b"polyglue_demo_value_outer arg1, int16_t arg2" in header
 
@@ -302,11 +302,11 @@ interface Store { load(input: Settings): Settings; }
         assert (tmp_path / target / "polyglue-native.h").read_bytes() == baseline
 
     cpp = (tmp_path / "cpp/polyglue-native.hpp").read_text(encoding="utf-8")
-    assert 'label = ::std::string("\\x00\\xf0\\x9f\\x92\\xa1\\x22\\x24", 7)' in cpp
-    assert "signed_min = INT64_MIN" in cpp
-    assert "maximum = UINT64_C(18446744073709551615)" in cpp
-    assert "negative_zero = -0x0.0p+0f" in cpp
-    assert "attachment = ::std::nullopt" in cpp
+    assert 'initialLabel = ::std::string("\\x00\\xf0\\x9f\\x92\\xa1\\x22\\x24", 7)' in cpp
+    assert "initialSignedMin = INT64_MIN" in cpp
+    assert "initialMaximum = UINT64_C(18446744073709551615)" in cpp
+    assert "initialNegativeZero = -0x0.0p+0f" in cpp
+    assert "initialAttachment = ::std::nullopt" in cpp
 
     swift = (tmp_path / "swift/polyglue-native.swift").read_text(encoding="utf-8")
     assert r'Swift.String? = "\u{0}\u{1f4a1}\u{22}\u{24}"' in swift
@@ -390,7 +390,7 @@ interface Store {
     assert "::std::vector<float>{-0x0.0p+0f, 0x1.8000000000000p+0f}" in cpp
     assert "::polyglue::BoolArray{true, false}" in cpp
     assert "::std::vector<int32_t>{}" in cpp
-    assert "polyglue_exact = ::std::nullopt" in cpp
+    assert "initialExact = ::std::nullopt" in cpp
     assert "::polyglue::ScalarArray::copy<double>" in cpp
     assert "Swift.ContiguousArray<Swift.Float>([Swift.Float(bitPattern: 2147483648), Swift.Float(bitPattern: 1069547520)])" in swift
     assert "Swift.ContiguousArray<Swift.Bool>([true, false])" in swift
@@ -424,7 +424,7 @@ interface Store {
     assert "Result<List<BigInt>, Float64List?> read(Value value);" in interface
     assert "Future<Uint16List> convert(Float64List input);" in interface
     dart_bridge = (tmp_path / "dart/polyglue-dart.cpp").read_text(encoding="utf-8")
-    assert "references->copy_array<double>" in dart_bridge
+    assert "references->copyArray<double>" in dart_bridge
 
 
 def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
@@ -452,7 +452,7 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     assert "::std::vector<bool> choices;" in cpp
     assert "to_native_polyglue_lists_optional_array_float32" in cpp
     assert "to_native_polyglue_lists_optional_list_float32" in cpp
-    assert "to_native((*value), listValues)" in cpp
+    assert "toNative((*value), listValues)" in cpp
 
     swift_output = tmp_path / "swift"
     compiler.generate("swift", swift_output)
@@ -569,7 +569,7 @@ def test_kotlin_lists_use_collection_types_and_jni_byte_transport(tmp_path):
     assert "readScalarArray<uint64_t>(offset + 1, POLYGLUE_LIST_U64" in bridge
     assert "writeScalarArray<double>(0, POLYGLUE_LIST_F64" in bridge
     assert "references.readList(offset + 1, POLYGLUE_LIST_BYTES" in bridge
-    assert "output_values.writeList(0, POLYGLUE_LIST_UTF8" in bridge
+    assert "outputValues.writeList(0, POLYGLUE_LIST_UTF8" in bridge
 
 
 def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
@@ -595,10 +595,10 @@ def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
     assert "outputValues.readValueList(0, false)" in js
     assert 'inputValues.writeScalarList(0, polyglueArg1, "BigUint64Array", (item) => requireInteger(item, 64, false), 1)' in js
     bridge = (output / "polyglue-wasm.cpp").read_text(encoding="utf-8")
-    assert "input_values->array<uint64_t>(0, POLYGLUE_LIST_U64, view)" in bridge
-    assert "output_values->copy_array<uint64_t>(0, POLYGLUE_LIST_U64, value)" in bridge
+    assert "inputValues->array<uint64_t>(0, POLYGLUE_LIST_U64, view)" in bridge
+    assert "outputValues->copyArray<uint64_t>(0, POLYGLUE_LIST_U64, value)" in bridge
     assert "lists.read(0, POLYGLUE_LIST_UTF8, view)" in bridge
-    assert "output_values->copy_list(0, POLYGLUE_LIST_BYTES, value)" in bridge
+    assert "outputValues->copyList(0, POLYGLUE_LIST_BYTES, value)" in bridge
 
 
 def test_dart_lists_use_native_types_in_records_calls_and_results(tmp_path):
@@ -619,9 +619,9 @@ def test_dart_lists_use_native_types_in_records_calls_and_results(tmp_path):
     assert "List<int> numbers(List<int> input);" in api
     assert "Future<Result<ListPacket, List<Uint8List>>> transfer(String label, ListPacket? input);" in api
     source = (output / "polyglue-dart.cpp").read_text(encoding="utf-8")
-    assert "polyglue::ListViews lists(input_values);" in source
-    assert "references->pack_list(offset + 1, POLYGLUE_LIST_BYTES, " in source
-    assert "output_values->copy_array<uint8_t>(0, POLYGLUE_LIST_U8, value)" in source
+    assert "polyglue::ListViews lists(inputValues);" in source
+    assert "references->packList(offset + 1, POLYGLUE_LIST_BYTES, " in source
+    assert "outputValues->copyArray<uint8_t>(0, POLYGLUE_LIST_U8, value)" in source
 
 
 def test_swift_scalar_lists_use_native_arrays_and_preserve_distinct_scalar_kinds(tmp_path):
@@ -912,7 +912,7 @@ def test_recovers_complete_previous_bundle_after_failed_publication(tmp_path, mo
     backup = tmp_path / ".generated.polyglue-previous"
     assert (backup / header_name).read_bytes() == previous
     compiler.generate("c", root)
-    assert b"uint32_t account_id" in (root / header_name).read_bytes()
+    assert b"uint32_t accountId" in (root / header_name).read_bytes()
     assert not backup.exists()
 
 
@@ -1133,7 +1133,7 @@ def test_importing_modules_include_dependency_headers_and_namespaces(tmp_path):
     assert "#include <app/domain/domain.h>\n" in header and "dom_value_user owner;" in header
     assert "typedef struct dom_value_user" not in header and "polyglue_private_check_dom_value_user(value.owner, total)" in header
     assert "#include <app/domain/domain.hpp>\n" in cpp and "::app::domain::User owner;" in cpp
-    assert "::app::domain::detail::to_native(value.owner)" in cpp and "::app::domain::detail::import_dom_interface_clock(" in cpp
+    assert "::app::domain::detail::toNative(value.owner)" in cpp and "::app::domain::detail::import_dom_interface_clock(" in cpp
 
     (root / "domain/module.yaml").write_text("module: {name: domain}\nsources: [main.idl]\ntargets:\n  c: {prefix: identity, include_prefix: core/identity}\n  cpp: {namespace: core::identity, include_prefix: core/identity}\n", encoding="utf-8")
     compiler.generate("cpp", tmp_path / "moved", module=("repository",))
@@ -1457,7 +1457,7 @@ def test_overloads_get_signature_c_names_and_real_cpp_overloads(tmp_path):
     plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
     service = next(interface for interface in plan.interfaces if interface.cpp_name == "Service")
 
-    assert [operation.c_name for operation in service.operations] == ["find_uint64", "find_user_optional_enum_mode", "find_interface_session_dataview", "find_void", "lookup", "other"]
+    assert [operation.c_name for operation in service.operations] == ["findUint64", "findUserOptionalEnumMode", "findInterfaceSessionDataview", "findVoid", "lookup", "other"]
     assert {operation.cpp_name for operation in service.operations} == {"find", "other"} and service.operations[0].function == "polyglue_demo_call_service_find_uint64"
 
 

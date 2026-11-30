@@ -166,7 +166,7 @@ private final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cp
 }
 
 public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in context: polyglue_token) throws -> PolyGlueProvider {
-    let header = polyglue_abi_header(abi_version: POLYGLUE_ABI_VERSION, struct_size: Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride))
+    let header = polyglue_abi_header(abiVersion: POLYGLUE_ABI_VERSION, structSize: Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride))
     let table = {{ interface.c_name }}_table(header: header{% for op in interface.operations %}, {{ op.c_name }}: polyglue_swift_{{ op.function }}{% endfor %})
     let storage = polyglue_swift_{{ interface.c_name }}_Storage(provider: provider, table: table)
     let cookie = Unmanaged.passRetained(storage as AnyObject)

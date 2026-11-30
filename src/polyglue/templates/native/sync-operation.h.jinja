@@ -27,9 +27,9 @@ static inline polyglue_status {{ operation.function }}(polyglue_token owner{% fo
     }
 
 {% if owned_arguments %}
-    uint8_t *snapshot = input_size ? (uint8_t *)malloc((size_t)input_size) : NULL;
+    uint8_t *snapshot = inputSize ? (uint8_t *)malloc((size_t)inputSize) : NULL;
 
-    if (input_size && !snapshot) {
+    if (inputSize && !snapshot) {
         (void)polyglue_provider_leave(call.pin);
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
@@ -67,12 +67,12 @@ static inline polyglue_status {{ operation.function }}(polyglue_token owner{% fo
 {% endif %}
 {% endfor %}
 {% if owned_result %}
-    polyglue_private_{{ operation.function }}_capture result_capture = {{ plan.guard }}_ZERO;
-    result_capture.scope = call.pin;
+    polyglue_private_{{ operation.function }}_capture resultCapture = {{ plan.guard }}_ZERO;
+    resultCapture.scope = call.pin;
 {% if owned_arguments %}
-    result_capture.bytes = input_size;
+    resultCapture.bytes = inputSize;
 {% endif %}
-    result_capture.status = POLYGLUE_INVALID_DESCRIPTOR;
+    resultCapture.status = POLYGLUE_INVALID_DESCRIPTOR;
 {% endif %}
     status = POLYGLUE_INVALID_DESCRIPTOR;
 
@@ -80,7 +80,7 @@ static inline polyglue_status {{ operation.function }}(polyglue_token owner{% fo
         const {{ interface.c_name }}_table *table = (const {{ interface.c_name }}_table *)call.table;
 
         if (table->{{ operation.c_name }}) {
-            status = table->{{ operation.c_name }}(call.cookie{% for arg in operation.arguments %}, {{ "callback" if arg.type.callback and arg.type.lifetime != "retained" else "arg" }}{{ loop.index }}{% endfor %}{% if owned_result %}, polyglue_private_{{ operation.function }}_submit, &result_capture{% elif result_type != "void" %}, &value{% endif %});
+            status = table->{{ operation.c_name }}(call.cookie{% for arg in operation.arguments %}, {{ "callback" if arg.type.callback and arg.type.lifetime != "retained" else "arg" }}{{ loop.index }}{% endfor %}{% if owned_result %}, polyglue_private_{{ operation.function }}_submit, &resultCapture{% elif result_type != "void" %}, &value{% endif %});
         }
     }
 
@@ -97,21 +97,21 @@ static inline polyglue_status {{ operation.function }}(polyglue_token owner{% fo
 {% if owned_arguments %}
     free(snapshot);
 {% endif %}
-    const polyglue_status leave_status = polyglue_provider_leave(call.pin);
+    const polyglue_status leaveStatus = polyglue_provider_leave(call.pin);
 {% if owned_result %}
 
     if (status == POLYGLUE_OK) {
-        status = result_capture.status;
+        status = resultCapture.status;
     }
 
     if (status == POLYGLUE_OK) {
-        status = leave_status;
+        status = leaveStatus;
     }
 
     if (status == POLYGLUE_OK) {
-        *result = result_capture.value;
+        *result = resultCapture.value;
     } else {
-        {{ release(operation.result) }}(&result_capture.value);
+        {{ release(operation.result) }}(&resultCapture.value);
     }
 
     return status;
@@ -122,7 +122,7 @@ static inline polyglue_status {{ operation.function }}(polyglue_token owner{% fo
     }
 {% if result_type != "void" %}
 
-    if (leave_status == POLYGLUE_OK) {
+    if (leaveStatus == POLYGLUE_OK) {
 {% if operation.result.boolean or operation.result.c_name in checked_types %}
         if (!{{ valid_value(operation.result, "value") }}) {
             return POLYGLUE_INVALID_DESCRIPTOR;
@@ -133,6 +133,6 @@ static inline polyglue_status {{ operation.function }}(polyglue_token owner{% fo
     }
 {% endif %}
 
-    return leave_status;
+    return leaveStatus;
 {% endif %}
 }

@@ -1,5 +1,3 @@
-#include "polyglue-native.hpp"
-
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -9,6 +7,8 @@
 #include <thread>
 #include <utility>
 #include <vector>
+
+#include "polyglue-native.hpp"
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -36,7 +36,7 @@ class Feed final : public feed::Feed {
     }
 
     Titles titles() override {
-        auto [producer, source] = polyglue::make_stream<Titles>(storedContext, 4);
+        auto [producer, source] = polyglue::makeStream<Titles>(storedContext, 4);
 
         workers.emplace_back([producer = std::move(producer)]() mutable {
             for (const auto* title : {"first", "", "\xc3\xa9t\xc3\xa9"}) {
@@ -51,7 +51,7 @@ class Feed final : public feed::Feed {
     }
 
     Posts posts(int32_t count) override {
-        auto [producer, source] = polyglue::make_stream<Posts>(storedContext, 2);
+        auto [producer, source] = polyglue::makeStream<Posts>(storedContext, 2);
 
         workers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
@@ -66,7 +66,7 @@ class Feed final : public feed::Feed {
     }
 
     Batches batches() override {
-        auto [producer, source] = polyglue::make_stream<Batches>(storedContext, 2);
+        auto [producer, source] = polyglue::makeStream<Batches>(storedContext, 2);
 
         workers.emplace_back([producer = std::move(producer)]() mutable {
             CHECK(producer.send({1, 2, 3}) == POLYGLUE_OK && producer.send({}) == POLYGLUE_OK && producer.end() == POLYGLUE_OK);
@@ -77,7 +77,7 @@ class Feed final : public feed::Feed {
 
     // Items still queued when the consumer releases the stream are dropped and released by the stream.
     Posts pending() override {
-        auto [producer, source] = polyglue::make_stream<Posts>(storedContext, 4);
+        auto [producer, source] = polyglue::makeStream<Posts>(storedContext, 4);
 
         workers.emplace_back([producer = std::move(producer)]() mutable {
             CHECK(producer.send(feed::Post{"kept", {"one", "two"}, 7}) == POLYGLUE_OK);

@@ -14,10 +14,10 @@
         }                                                                                  \
     } while (0)
 
-static polyglue_token pending_completion;
-static polyglue_token pending_execution;
-static polyglue_bytes_view pending_label;
-static polyglue_lists_list_string pending_values;
+static polyglue_token pendingCompletion;
+static polyglue_token pendingExecution;
+static polyglue_bytes_view pendingLabel;
+static polyglue_lists_list_string pendingValues;
 
 static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_lists_value_envelope input, polyglue_submit_polyglue_lists_call_store_echo submit, void* output) {
     (void)cookie;
@@ -42,11 +42,11 @@ static polyglue_status POLYGLUE_CALL check(void* cookie, polyglue_lists_list_byt
 
 static polyglue_status POLYGLUE_CALL later(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_bytes_view label, polyglue_lists_list_string values) {
     (void)cookie;
-    CHECK(polyglue_value_is_empty(pending_execution));
-    pending_completion = completion;
-    pending_execution = execution;
-    pending_label = label;
-    pending_values = values;
+    CHECK(polyglue_value_is_empty(pendingExecution));
+    pendingCompletion = completion;
+    pendingExecution = execution;
+    pendingLabel = label;
+    pendingValues = values;
     return POLYGLUE_OK;
 }
 
@@ -74,16 +74,16 @@ polyglue_status bind_c_list_store(polyglue_token context, polyglue_token* owner)
 }
 
 void complete_c_list_call(void) {
-    CHECK(pending_label.size == 1 && pending_label.data[0] == 'x');
-    CHECK(pending_values.count == 2 && (uintptr_t)pending_values.elements % _Alignof(polyglue_bytes_view) == 0);
-    CHECK(pending_values.elements[0].size == 3 && memcmp(pending_values.elements[0].data, "a\0b", 3) == 0);
-    CHECK(pending_values.elements[1].size == 0);
-    CHECK(polyglue_lists_async_store_later_complete(pending_completion, pending_values) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_end(pending_execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(pending_execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(pending_completion) == POLYGLUE_OK);
-    pending_completion = (polyglue_token){0};
-    pending_execution = (polyglue_token){0};
+    CHECK(pendingLabel.size == 1 && pendingLabel.data[0] == 'x');
+    CHECK(pendingValues.count == 2 && (uintptr_t)pendingValues.elements % _Alignof(polyglue_bytes_view) == 0);
+    CHECK(pendingValues.elements[0].size == 3 && memcmp(pendingValues.elements[0].data, "a\0b", 3) == 0);
+    CHECK(pendingValues.elements[1].size == 0);
+    CHECK(polyglue_lists_async_store_later_complete(pendingCompletion, pendingValues) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(pendingExecution) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(pendingExecution) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(pendingCompletion) == POLYGLUE_OK);
+    pendingCompletion = (polyglue_token){0};
+    pendingExecution = (polyglue_token){0};
 }
 
 static polyglue_status POLYGLUE_CALL check_items(void* cookie, const polyglue_list_access* list) {

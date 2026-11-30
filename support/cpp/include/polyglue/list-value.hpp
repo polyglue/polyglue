@@ -44,7 +44,7 @@ class ListValue {
         }
 
         reserve(values.size(), 1);
-        auto& bytes = boolean_buffers.emplace_back();
+        auto& bytes = booleanBuffers.emplace_back();
         bytes.reserve(values.size());
 
         for (const bool element : values) {
@@ -75,7 +75,7 @@ class ListValue {
             output[index++] = encode(value);
         }
 
-        nominal_buffers.push_back(std::move(storage));
+        nominalBuffers.push_back(std::move(storage));
         return {output, values.size()};
     }
 
@@ -183,11 +183,11 @@ class ListValue {
     }
 
     void reserve(std::size_t count, std::size_t width) {
-        if (count > POLYGLUE_DEFAULT_MAX_VALUE_BYTES / width || count > (POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - stored_bytes) / width) {
+        if (count > POLYGLUE_DEFAULT_MAX_VALUE_BYTES / width || count > (POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - storedBytes) / width) {
             throw RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
         }
 
-        stored_bytes += count * width;
+        storedBytes += count * width;
     }
 
     template <typename Element>
@@ -209,9 +209,9 @@ class ListValue {
     }
 
     std::vector<std::vector<polyglue_bytes_view>> buffers;
-    std::vector<std::vector<std::uint8_t>> boolean_buffers;
-    std::vector<std::unique_ptr<void, decltype(&std::free)>> nominal_buffers;
-    std::uint64_t stored_bytes{};
+    std::vector<std::vector<std::uint8_t>> booleanBuffers;
+    std::vector<std::unique_ptr<void, decltype(&std::free)>> nominalBuffers;
+    std::uint64_t storedBytes{};
 };
 
 }  // namespace polyglue

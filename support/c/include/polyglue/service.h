@@ -14,7 +14,7 @@ extern "C" {
 typedef struct polyglue_service_key {
     polyglue_bytes_view identity;
     polyglue_contract_id contract;
-    uint32_t table_size;
+    uint32_t tableSize;
 } polyglue_service_key;
 
 /* The process runtime is created by the first call that needs it and lives until the process ends. Its context cannot be closed. */

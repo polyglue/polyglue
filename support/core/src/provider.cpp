@@ -5,49 +5,49 @@
 namespace polyglue {
 
 Provider::Provider(std::shared_ptr<Context> context, std::shared_ptr<Attachment> attachment, polyglue_provider_descriptor descriptor)
-    : stored_context(std::move(context)), stored_attachment(std::move(attachment)), stored_descriptor(descriptor) {
-    if (descriptor.view_count != 0) {
-        stored_views.assign(descriptor.views, descriptor.views + descriptor.view_count);
+    : storedContext(std::move(context)), storedAttachment(std::move(attachment)), storedDescriptor(descriptor) {
+    if (descriptor.viewCount != 0) {
+        storedViews.assign(descriptor.views, descriptor.views + descriptor.viewCount);
     }
 
-    stored_descriptor.view_count = 0;
-    stored_descriptor.views = nullptr;
+    storedDescriptor.viewCount = 0;
+    storedDescriptor.views = nullptr;
 }
 
 Provider::~Provider() {
-    if (!stored_accepted) {
+    if (!storedAccepted) {
         return;
     }
 
-    stored_descriptor.destroy(stored_descriptor.cookie);
+    storedDescriptor.destroy(storedDescriptor.cookie);
 
-    if (stored_attachment) {
-        stored_context->retire(stored_attachment->live_providers);
+    if (storedAttachment) {
+        storedContext->retire(storedAttachment->liveProviders);
     }
 
-    stored_context->retire(stored_context->live_providers);
+    storedContext->retire(storedContext->liveProviders);
 }
 
 void Provider::accept() noexcept {
-    stored_context->live_providers.fetch_add(1, std::memory_order_relaxed);
+    storedContext->liveProviders.fetch_add(1, std::memory_order_relaxed);
 
-    if (stored_attachment) {
-        stored_attachment->live_providers.fetch_add(1, std::memory_order_relaxed);
+    if (storedAttachment) {
+        storedAttachment->liveProviders.fetch_add(1, std::memory_order_relaxed);
     }
 
-    stored_accepted = true;
+    storedAccepted = true;
 }
 
 const polyglue_provider_descriptor& Provider::descriptor() const noexcept {
-    return stored_descriptor;
+    return storedDescriptor;
 }
 
 const std::vector<polyglue_provider_view>& Provider::views() const noexcept {
-    return stored_views;
+    return storedViews;
 }
 
 Attachment* Provider::attachment() const noexcept {
-    return stored_attachment.get();
+    return storedAttachment.get();
 }
 
 }  // namespace polyglue

@@ -21,10 +21,10 @@ typedef struct battery_watcher {
     int destroyed;
 } battery_watcher;
 
-static polyglue_status POLYGLUE_CALL device_name(void* cookie, polyglue_submit_polyglue_devices_call_device_service_device_name submit, void* result_cookie) {
+static polyglue_status POLYGLUE_CALL device_name(void* cookie, polyglue_submit_polyglue_devices_call_device_service_device_name submit, void* resultCookie) {
     static const uint8_t name[] = "c device";
     (void)cookie;
-    return submit(result_cookie, (polyglue_bytes_view){name, sizeof(name) - 1});
+    return submit(resultCookie, (polyglue_bytes_view){name, sizeof(name) - 1});
 }
 
 static polyglue_status POLYGLUE_CALL battery_level(void* cookie, int32_t* result) {

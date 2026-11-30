@@ -22,7 +22,7 @@ std::atomic<int> destroyed{0};
 std::atomic<int> signals{0};
 std::atomic<int> dropped{0};
 
-void POLYGLUE_CALL destroy_item(void* data) {
+void POLYGLUE_CALL destroyItem(void* data) {
     delete static_cast<std::uint64_t*>(data);
     ++destroyed;
 }
@@ -36,10 +36,10 @@ void POLYGLUE_CALL drop(void*) {
 }
 
 polyglue_async_payload item(std::uint64_t value) {
-    return {new std::uint64_t(value), destroy_item};
+    return {new std::uint64_t(value), destroyItem};
 }
 
-std::uint64_t value_of(const polyglue_stream_event& event) {
+std::uint64_t valueOf(const polyglue_stream_event& event) {
     const auto value = *static_cast<std::uint64_t*>(event.item.data);
     event.item.destroy(event.item.data);
     return value;
@@ -67,7 +67,7 @@ struct Stream {
     }
 };
 
-void test_an_empty_stream_completes_before_its_first_item() {
+void testAnEmptyStreamCompletesBeforeItsFirstItem() {
     Stream stream(POLYGLUE_STREAM_DEFAULT_CAPACITY);
     polyglue_token second{};
     polyglue_stream_event event{};
@@ -81,7 +81,7 @@ void test_an_empty_stream_completes_before_its_first_item() {
     stream.finish();
 }
 
-void test_demand_and_capacity_bound_a_lossless_producer() {
+void testDemandAndCapacityBoundALosslessProducer() {
     Stream stream(2);
     auto first = item(1);
     polyglue_stream_event event{};
@@ -102,7 +102,7 @@ void test_demand_and_capacity_bound_a_lossless_producer() {
 
     polyglue_notification producer{&signals, signal, drop};
     CHECK(polyglue_stream_producer_watch(stream.producer, &producer) == POLYGLUE_OK && signals == 1);
-    CHECK(polyglue_stream_take(stream.subscription, &event) == POLYGLUE_OK && event.kind == POLYGLUE_STREAM_ITEM && value_of(event) == 1);
+    CHECK(polyglue_stream_take(stream.subscription, &event) == POLYGLUE_OK && event.kind == POLYGLUE_STREAM_ITEM && valueOf(event) == 1);
     CHECK(signals == 2 && dropped == 2);
     CHECK(polyglue_stream_offer(stream.producer, &third) == POLYGLUE_OK);
     CHECK(polyglue_stream_end(stream.producer, POLYGLUE_OK) == POLYGLUE_OK);
@@ -110,13 +110,13 @@ void test_demand_and_capacity_bound_a_lossless_producer() {
     CHECK(polyglue_stream_offer(stream.producer, &late) == POLYGLUE_INVALID_STATE);
     late.destroy(late.data);
 
-    CHECK(polyglue_stream_take(stream.subscription, &event) == POLYGLUE_OK && value_of(event) == 2);
-    CHECK(polyglue_stream_take(stream.subscription, &event) == POLYGLUE_OK && value_of(event) == 3);
+    CHECK(polyglue_stream_take(stream.subscription, &event) == POLYGLUE_OK && valueOf(event) == 2);
+    CHECK(polyglue_stream_take(stream.subscription, &event) == POLYGLUE_OK && valueOf(event) == 3);
     CHECK(polyglue_stream_take(stream.subscription, &event) == POLYGLUE_OK && event.kind == POLYGLUE_STREAM_END && event.status == POLYGLUE_OK);
     stream.finish();
 }
 
-void test_failure_and_cancellation_release_pending_items() {
+void testFailureAndCancellationReleasePendingItems() {
     destroyed = 0;
     Stream failing(4);
     polyglue_stream_event event{};
@@ -137,7 +137,7 @@ void test_failure_and_cancellation_release_pending_items() {
     CHECK(polyglue_stream_offer(cancelled.producer, &queued) == POLYGLUE_OK);
     polyglue_notification consumer{&signals, signal, drop};
     const auto before = signals.load();
-    CHECK(polyglue_stream_take(cancelled.subscription, &event) == POLYGLUE_OK && value_of(event) == 7);
+    CHECK(polyglue_stream_take(cancelled.subscription, &event) == POLYGLUE_OK && valueOf(event) == 7);
     CHECK(polyglue_stream_watch(cancelled.subscription, &consumer) == POLYGLUE_OK);
     auto pending = item(8);
     destroyed = 0;
@@ -149,7 +149,7 @@ void test_failure_and_cancellation_release_pending_items() {
     cancelled.finish();
 }
 
-void test_released_tickets_abandon_cancel_and_fail_the_stream() {
+void testReleasedTicketsAbandonCancelAndFailTheStream() {
     Stream abandoned(4);
     auto offered = item(1);
     CHECK(polyglue_stream_release(abandoned.source) == POLYGLUE_OK);
@@ -192,10 +192,10 @@ void POLYGLUE_CALL wake(void* data) {
 
 void POLYGLUE_CALL keep(void*) {}
 
-void test_threads_keep_order_under_backpressure() {
+void testThreadsKeepOrderUnderBackpressure() {
     Stream stream(3);
-    Signal producer_signal;
-    Signal consumer_signal;
+    Signal producerSignal;
+    Signal consumerSignal;
     constexpr std::uint64_t count = 1000;
     CHECK(polyglue_stream_subscribe(stream.source, &stream.subscription) == POLYGLUE_OK);
 
@@ -204,9 +204,9 @@ void test_threads_keep_order_under_backpressure() {
             auto next = item(value);
 
             while (polyglue_stream_offer(stream.producer, &next) == POLYGLUE_NOT_READY) {
-                polyglue_notification ready{&producer_signal, wake, keep};
+                polyglue_notification ready{&producerSignal, wake, keep};
                 CHECK(polyglue_stream_producer_watch(stream.producer, &ready) == POLYGLUE_OK);
-                producer_signal.wait();
+                producerSignal.wait();
             }
         }
 
@@ -221,9 +221,9 @@ void test_threads_keep_order_under_backpressure() {
         const auto status = polyglue_stream_take(stream.subscription, &event);
 
         if (status == POLYGLUE_NOT_READY) {
-            polyglue_notification ready{&consumer_signal, wake, keep};
+            polyglue_notification ready{&consumerSignal, wake, keep};
             CHECK(polyglue_stream_watch(stream.subscription, &ready) == POLYGLUE_OK);
-            consumer_signal.wait();
+            consumerSignal.wait();
             continue;
         }
 
@@ -234,7 +234,7 @@ void test_threads_keep_order_under_backpressure() {
             break;
         }
 
-        CHECK(value_of(event) == expected++);
+        CHECK(valueOf(event) == expected++);
 
         if (expected % 7 == 0) {
             CHECK(polyglue_stream_request(stream.subscription, 7) == POLYGLUE_OK);
@@ -249,9 +249,9 @@ void test_threads_keep_order_under_backpressure() {
 }  // namespace
 
 int main() {
-    test_an_empty_stream_completes_before_its_first_item();
-    test_demand_and_capacity_bound_a_lossless_producer();
-    test_failure_and_cancellation_release_pending_items();
-    test_released_tickets_abandon_cancel_and_fail_the_stream();
-    test_threads_keep_order_under_backpressure();
+    testAnEmptyStreamCompletesBeforeItsFirstItem();
+    testDemandAndCapacityBoundALosslessProducer();
+    testFailureAndCancellationReleasePendingItems();
+    testReleasedTicketsAbandonCancelAndFailTheStream();
+    testThreadsKeepOrderUnderBackpressure();
 }

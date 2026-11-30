@@ -26,22 +26,22 @@ using Notify = void(POLYGLUE_CALL*)(std::uint32_t);
 
 class Attachment {
    public:
-    Attachment(Invoke invoke, Notify notify) noexcept : stored_invoke(invoke), stored_notify(notify), stored_owner(std::this_thread::get_id()) {}
+    Attachment(Invoke invoke, Notify notify) noexcept : storedInvoke(invoke), storedNotify(notify), storedOwner(std::this_thread::get_id()) {}
 
-    bool on_owner_thread() const noexcept {
-        return std::this_thread::get_id() == stored_owner;
+    bool onOwnerThread() const noexcept {
+        return std::this_thread::get_id() == storedOwner;
     }
 
-    void add_pending() noexcept {
+    void addPending() noexcept {
         pending.fetch_add(1, std::memory_order_relaxed);
     }
 
-    void notify_and_remove_pending(std::uint32_t key) noexcept {
-        stored_notify(key);
-        discard_pending();
+    void notifyAndRemovePending(std::uint32_t key) noexcept {
+        storedNotify(key);
+        discardPending();
     }
 
-    void discard_pending() noexcept {
+    void discardPending() noexcept {
         pending.fetch_sub(1, std::memory_order_release);
     }
 
@@ -51,20 +51,20 @@ class Attachment {
 
     // The isolate's attachment in the process runtime. Closing it clears the services this isolate set and closes its observations.
     polyglue_token scope() const noexcept {
-        return stored_scope;
+        return storedScope;
     }
 
-    void adopt_scope(polyglue_token scope) noexcept {
-        stored_scope = scope;
+    void adoptScope(polyglue_token scope) noexcept {
+        storedScope = scope;
     }
 
     // Posts a key to the isolate through the listener callable, from any thread.
     void post(std::uint32_t key) const noexcept {
-        stored_notify(key);
+        storedNotify(key);
     }
 
-    static std::uint8_t POLYGLUE_CALL is_current(void* cookie) noexcept {
-        return static_cast<const Attachment*>(cookie)->on_owner_thread() ? 1 : 0;
+    static std::uint8_t POLYGLUE_CALL isCurrent(void* cookie) noexcept {
+        return static_cast<const Attachment*>(cookie)->onOwnerThread() ? 1 : 0;
     }
 
     // Native code never queues work onto a Dart isolate through the executor, so every submission is rejected.
@@ -74,15 +74,15 @@ class Attachment {
 
     static void POLYGLUE_CALL release(void*) noexcept {}
 
-    polyglue_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const ByteValues* input_values, std::uint64_t* output, ByteValues* output_values) const noexcept {
-        return stored_invoke(key, operation, input, input_values, output, output_values);
+    polyglue_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const ByteValues* inputValues, std::uint64_t* output, ByteValues* outputValues) const noexcept {
+        return storedInvoke(key, operation, input, inputValues, output, outputValues);
     }
 
    private:
-    Invoke stored_invoke;
-    Notify stored_notify;
-    std::thread::id stored_owner;
-    polyglue_token stored_scope{};
+    Invoke storedInvoke;
+    Notify storedNotify;
+    std::thread::id storedOwner;
+    polyglue_token storedScope{};
     std::atomic<std::uint32_t> pending{0};
 };
 

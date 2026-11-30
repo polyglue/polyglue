@@ -34,7 +34,7 @@ class Future {
             throw RuntimeError(started);
         }
 
-        future.stored_owned = true;
+        future.storedOwned = true;
         polyglue_notification watch{watched.release(), wake, destroy};
         const auto registered = polyglue_async_watch(future.operation, &watch);
 
@@ -51,16 +51,16 @@ class Future {
         return future;
     }
 
-    Future(Future&& other) noexcept : operation(other.operation), stored_signal(std::move(other.stored_signal)), stored_ready(std::move(other.stored_ready)), stored_take(other.stored_take), stored_owned(other.stored_owned.exchange(false)) {}
+    Future(Future&& other) noexcept : operation(other.operation), storedSignal(std::move(other.storedSignal)), storedReady(std::move(other.storedReady)), storedTake(other.storedTake), storedOwned(other.storedOwned.exchange(false)) {}
 
     Future& operator=(Future&& other) noexcept {
         if (this != &other) {
             reset();
             operation = other.operation;
-            stored_signal = std::move(other.stored_signal);
-            stored_ready = std::move(other.stored_ready);
-            stored_take = other.stored_take;
-            stored_owned = other.stored_owned.exchange(false);
+            storedSignal = std::move(other.storedSignal);
+            storedReady = std::move(other.storedReady);
+            storedTake = other.storedTake;
+            storedOwned = other.storedOwned.exchange(false);
         }
 
         return *this;
@@ -68,7 +68,7 @@ class Future {
 
     ~Future() { reset(); }
 
-    [[nodiscard]] bool valid() const noexcept { return stored_owned.load(); }
+    [[nodiscard]] bool valid() const noexcept { return storedOwned.load(); }
 
     polyglue_status cancel() const noexcept {
         if (!valid()) {
@@ -84,7 +84,7 @@ class Future {
             throw RuntimeError(POLYGLUE_INVALID_STATE);
         }
 
-        stored_ready.wait();
+        storedReady.wait();
     }
 
     bool await_ready() const {
@@ -92,10 +92,10 @@ class Future {
             throw RuntimeError(POLYGLUE_INVALID_STATE);
         }
 
-        return stored_signal->ready();
+        return storedSignal->ready();
     }
 
-    bool await_suspend(std::coroutine_handle<> waiter) { return stored_signal->suspend(waiter); }
+    bool await_suspend(std::coroutine_handle<> waiter) { return storedSignal->suspend(waiter); }
 
     T await_resume() { return get(); }
 
@@ -103,10 +103,10 @@ class Future {
         wait();
 
         if constexpr (std::is_void_v<T>) {
-            finish(stored_take(operation, nullptr));
+            finish(storedTake(operation, nullptr));
         } else {
             Output result;
-            finish(stored_take(operation, &result));
+            finish(storedTake(operation, &result));
 
             if (!result) {
                 throw RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
@@ -119,22 +119,22 @@ class Future {
    private:
     class Signal {
        public:
-        std::future<void> future() { return stored_promise.get_future(); }
+        std::future<void> future() { return storedPromise.get_future(); }
 
         bool ready() {
-            const std::lock_guard lock(stored_mutex);
-            return stored_ready;
+            const std::lock_guard lock(storedMutex);
+            return storedReady;
         }
 
         // Suspension is refused when completion already happened, so the coroutine continues without a race.
         bool suspend(std::coroutine_handle<> waiter) {
-            const std::lock_guard lock(stored_mutex);
+            const std::lock_guard lock(storedMutex);
 
-            if (stored_ready) {
+            if (storedReady) {
                 return false;
             }
 
-            stored_waiter = waiter;
+            storedWaiter = waiter;
             return true;
         }
 
@@ -142,12 +142,12 @@ class Future {
             std::coroutine_handle<> waiter;
 
             {
-                const std::lock_guard lock(stored_mutex);
-                stored_ready = true;
-                waiter = std::exchange(stored_waiter, {});
+                const std::lock_guard lock(storedMutex);
+                storedReady = true;
+                waiter = std::exchange(storedWaiter, {});
             }
 
-            stored_promise.set_value();
+            storedPromise.set_value();
 
             if (waiter) {
                 waiter.resume();
@@ -155,13 +155,13 @@ class Future {
         }
 
        private:
-        std::mutex stored_mutex;
-        bool stored_ready = false;
-        std::coroutine_handle<> stored_waiter;
-        std::promise<void> stored_promise;
+        std::mutex storedMutex;
+        bool storedReady = false;
+        std::coroutine_handle<> storedWaiter;
+        std::promise<void> storedPromise;
     };
 
-    Future(std::shared_ptr<Signal> signal, Take take) : stored_signal(std::move(signal)), stored_ready(stored_signal->future()), stored_take(take) {}
+    Future(std::shared_ptr<Signal> signal, Take take) : storedSignal(std::move(signal)), storedReady(storedSignal->future()), storedTake(take) {}
 
     static void POLYGLUE_CALL wake(void* signal) noexcept {
         (*static_cast<std::shared_ptr<Signal>*>(signal))->notify();
@@ -172,11 +172,11 @@ class Future {
     }
 
     void reset() noexcept {
-        if (stored_owned.exchange(false)) {
+        if (storedOwned.exchange(false)) {
             polyglue_async_operation_release(operation);
         }
 
-        stored_ready = {};
+        storedReady = {};
     }
 
     void finish(polyglue_status status) {
@@ -188,10 +188,10 @@ class Future {
     }
 
     polyglue_token operation{};
-    std::shared_ptr<Signal> stored_signal;
-    std::future<void> stored_ready;
-    Take stored_take;
-    std::atomic<bool> stored_owned = false;
+    std::shared_ptr<Signal> storedSignal;
+    std::future<void> storedReady;
+    Take storedTake;
+    std::atomic<bool> storedOwned = false;
 };
 
 }  // namespace polyglue

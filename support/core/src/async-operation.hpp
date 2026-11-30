@@ -29,20 +29,20 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     const polyglue_contract_id contract;
     std::shared_ptr<AsyncWork> work;
     std::shared_ptr<CancellationState> cancellation;
-    std::shared_ptr<CancellationObserver> cancellation_observer;
+    std::shared_ptr<CancellationObserver> cancellationObserver;
     AsyncPayload payload;
     Notification notification;
     AsyncPhase phase = AsyncPhase::prepared;
     std::optional<polyglue_status> canonical;
     std::optional<polyglue_status> terminal;
     polyglue_token delivery{};
-    bool execution_ended = false;
+    bool executionEnded = false;
     bool claimed = false;
     bool watched = false;
 
    private:
     AsyncOperation** link = nullptr;
-    AsyncOperation* stored_next = nullptr;
+    AsyncOperation* storedNext = nullptr;
 };
 
 }  // namespace polyglue

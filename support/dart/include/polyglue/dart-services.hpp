@@ -12,37 +12,37 @@ namespace polyglue::dart {
 // Posts the change signals of one service slot to the isolate that observes it.
 class ServiceSignal {
    public:
-    ServiceSignal(Attachment* attachment, std::uint32_t key) noexcept : stored_attachment(attachment), stored_key(key) {}
+    ServiceSignal(Attachment* attachment, std::uint32_t key) noexcept : storedAttachment(attachment), storedKey(key) {}
 
     static void POLYGLUE_CALL dispatch(void* data) noexcept {
         const auto* signal = static_cast<const ServiceSignal*>(data);
-        signal->stored_attachment->post(signal->stored_key);
+        signal->storedAttachment->post(signal->storedKey);
     }
 
     static void POLYGLUE_CALL destroy(void* data) noexcept {
         auto* signal = static_cast<ServiceSignal*>(data);
-        auto* attachment = signal->stored_attachment;
+        auto* attachment = signal->storedAttachment;
         delete signal;
-        attachment->discard_pending();
+        attachment->discardPending();
     }
 
    private:
-    Attachment* stored_attachment;
-    std::uint32_t stored_key;
+    Attachment* storedAttachment;
+    std::uint32_t storedKey;
 };
 
 // The native side of the generated Dart service functions. Dart implementations and observations belong to the isolate's attachment.
 class Services {
    public:
     template <typename Table, typename Bind>
-    static polyglue_status set(Attachment* attachment, std::uint32_t key, const Table& table, Bind bind_native, polyglue_service_key service) noexcept {
+    static polyglue_status set(Attachment* attachment, std::uint32_t key, const Table& table, Bind bindNative, polyglue_service_key service) noexcept {
         if (attachment == nullptr) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
         const auto scope = attachment->scope();
         polyglue_token owner{};
-        const auto bound = bind(attachment, &scope, key, &owner, table, bind_native);
+        const auto bound = bind(attachment, &scope, key, &owner, table, bindNative);
 
         if (bound != POLYGLUE_OK) {
             return bound;
@@ -58,7 +58,7 @@ class Services {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
-        if (!attachment->on_owner_thread()) {
+        if (!attachment->onOwnerThread()) {
             return POLYGLUE_INVALID_STATE;
         }
 
@@ -68,14 +68,14 @@ class Services {
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
-        attachment->add_pending();
+        attachment->addPending();
         polyglue_notification notification{signal, ServiceSignal::dispatch, ServiceSignal::destroy};
         *observation = {};
         const auto status = polyglue_service_observe(attachment->scope(), service, &notification, observation);
 
         if (status != POLYGLUE_OK) {
             delete signal;
-            attachment->discard_pending();
+            attachment->discardPending();
         }
 
         return status;

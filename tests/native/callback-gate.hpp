@@ -6,14 +6,14 @@ namespace polyglue::test {
 
 class CallbackGate {
    public:
-    void hold_callback() {
+    void holdCallback() {
         entered.release();
         resume.acquire();
     }
 
-    void wait_until_entered() { entered.acquire(); }
+    void waitUntilEntered() { entered.acquire(); }
 
-    void allow_return() { resume.release(); }
+    void allowReturn() { resume.release(); }
 
    private:
     std::binary_semaphore entered{0};

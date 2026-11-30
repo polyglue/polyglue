@@ -11,11 +11,11 @@
         }                                                                                        \
     } while (0)
 
-static const polyglue_nominal_lists_enum_mode expected_modes[] = {POLYGLUE_NOMINAL_LISTS_ENUM_MODE_PENDING, POLYGLUE_NOMINAL_LISTS_ENUM_MODE_ACTIVE, POLYGLUE_NOMINAL_LISTS_ENUM_MODE_PENDING};
-static const polyglue_nominal_lists_flags_access high_mask = POLYGLUE_NOMINAL_LISTS_FLAGS_ACCESS_REMOTE | POLYGLUE_NOMINAL_LISTS_FLAGS_ACCESS_WRITE;
-static polyglue_token pending_completion;
-static polyglue_token pending_execution;
-static polyglue_nominal_lists_list_enum_mode pending_modes;
+static const polyglue_nominal_lists_enum_mode expectedModes[] = {POLYGLUE_NOMINAL_LISTS_ENUM_MODE_PENDING, POLYGLUE_NOMINAL_LISTS_ENUM_MODE_ACTIVE, POLYGLUE_NOMINAL_LISTS_ENUM_MODE_PENDING};
+static const polyglue_nominal_lists_flags_access highMask = POLYGLUE_NOMINAL_LISTS_FLAGS_ACCESS_REMOTE | POLYGLUE_NOMINAL_LISTS_FLAGS_ACCESS_WRITE;
+static polyglue_token pendingCompletion;
+static polyglue_token pendingExecution;
+static polyglue_nominal_lists_list_enum_mode pendingModes;
 
 static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_nominal_lists_value_selection input, polyglue_submit_polyglue_nominal_lists_call_choices_echo submit, void* output) {
     (void)cookie;
@@ -26,7 +26,7 @@ static polyglue_status POLYGLUE_CALL report(void* cookie, polyglue_nominal_lists
     (void)cookie;
 
     if (input.count == 0) {
-        const polyglue_nominal_lists_list_enum_mode result = {expected_modes, 3};
+        const polyglue_nominal_lists_list_enum_mode result = {expectedModes, 3};
         return submit(output, polyglue_nominal_lists_result_14_list_enum_mode_list_flags_access_success(result));
     }
 
@@ -38,10 +38,10 @@ static polyglue_status POLYGLUE_CALL report(void* cookie, polyglue_nominal_lists
 
 static polyglue_status POLYGLUE_CALL confirm(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_nominal_lists_list_enum_mode input) {
     (void)cookie;
-    CHECK(polyglue_value_is_empty(pending_execution));
-    pending_completion = completion;
-    pending_execution = execution;
-    pending_modes = input;
+    CHECK(polyglue_value_is_empty(pendingExecution));
+    pendingCompletion = completion;
+    pendingExecution = execution;
+    pendingModes = input;
     return POLYGLUE_OK;
 }
 
@@ -58,39 +58,39 @@ void finish_c_choices(void) {
     polyglue_status expected = POLYGLUE_OK;
     polyglue_nominal_lists_enum_mode invalid = 0;
 
-    if (pending_modes.count == 0) {
-        pending_modes = (polyglue_nominal_lists_list_enum_mode){&invalid, 1};
+    if (pendingModes.count == 0) {
+        pendingModes = (polyglue_nominal_lists_list_enum_mode){&invalid, 1};
         expected = POLYGLUE_INVALID_DESCRIPTOR;
     }
 
-    CHECK(polyglue_nominal_lists_async_choices_confirm_complete(pending_completion, pending_modes) == expected);
-    CHECK(polyglue_async_execution_end(pending_execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_execution_release(pending_execution) == POLYGLUE_OK);
-    CHECK(polyglue_async_completion_release(pending_completion) == POLYGLUE_OK);
-    pending_execution = (polyglue_token){0};
+    CHECK(polyglue_nominal_lists_async_choices_confirm_complete(pendingCompletion, pendingModes) == expected);
+    CHECK(polyglue_async_execution_end(pendingExecution) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(pendingExecution) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(pendingCompletion) == POLYGLUE_OK);
+    pendingExecution = (polyglue_token){0};
 }
 
 static polyglue_status POLYGLUE_CALL check_modes(void* cookie, polyglue_array_view view) {
     (void)cookie;
     const polyglue_nominal_lists_enum_mode* data = view.data;
     CHECK(view.count == 3);
-    CHECK(data[0] == expected_modes[0] && data[1] == expected_modes[1] && data[2] == expected_modes[2]);
+    CHECK(data[0] == expectedModes[0] && data[1] == expectedModes[1] && data[2] == expectedModes[2]);
     return POLYGLUE_OK;
 }
 
 static polyglue_status POLYGLUE_CALL check_grants(void* cookie, polyglue_array_view view) {
     (void)cookie;
     const polyglue_nominal_lists_flags_access* data = view.data;
-    CHECK(view.count == 2 && data[0] == high_mask && data[1] == 0);
+    CHECK(view.count == 2 && data[0] == highMask && data[1] == 0);
     return POLYGLUE_OK;
 }
 
 void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish)(void)) {
-    polyglue_nominal_lists_enum_mode modes[] = {expected_modes[0], expected_modes[1], expected_modes[2]};
-    polyglue_nominal_lists_flags_access grants[] = {high_mask, 0};
-    const polyglue_nominal_lists_list_enum_mode mode_view = {modes, 3};
-    const polyglue_nominal_lists_list_flags_access grant_view = {grants, 2};
-    polyglue_nominal_lists_value_selection input = {mode_view, polyglue_nominal_lists_optional_list_flags_access_some(grant_view)};
+    polyglue_nominal_lists_enum_mode modes[] = {expectedModes[0], expectedModes[1], expectedModes[2]};
+    polyglue_nominal_lists_flags_access grants[] = {highMask, 0};
+    const polyglue_nominal_lists_list_enum_mode modeView = {modes, 3};
+    const polyglue_nominal_lists_list_flags_access grantView = {grants, 2};
+    polyglue_nominal_lists_value_selection input = {modeView, polyglue_nominal_lists_optional_list_flags_access_some(grantView)};
     polyglue_owned_polyglue_nominal_lists_value_selection selection = {0};
     CHECK(polyglue_nominal_lists_call_choices_echo(owner, input, &selection) == POLYGLUE_OK);
     grants[0] = 4;
@@ -107,13 +107,13 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
     CHECK(polyglue_nominal_lists_call_choices_report(owner, empty, &outcome) == POLYGLUE_OK && outcome.tag == 0);
     CHECK(polyglue_array_read(outcome.payload.success, POLYGLUE_LIST_I32, check_modes, NULL) == POLYGLUE_OK);
     polyglue_owned_polyglue_nominal_lists_result_14_list_enum_mode_list_flags_access_clear(&outcome);
-    grants[0] = high_mask;
-    CHECK(polyglue_nominal_lists_call_choices_report(owner, grant_view, &outcome) == POLYGLUE_OK && outcome.tag == 1);
+    grants[0] = highMask;
+    CHECK(polyglue_nominal_lists_call_choices_report(owner, grantView, &outcome) == POLYGLUE_OK && outcome.tag == 1);
     CHECK(polyglue_array_read(outcome.payload.failure, POLYGLUE_LIST_U32, check_grants, NULL) == POLYGLUE_OK);
     polyglue_owned_polyglue_nominal_lists_result_14_list_enum_mode_list_flags_access_clear(&outcome);
 
     polyglue_token operation = {0};
-    CHECK(polyglue_nominal_lists_call_choices_confirm(context, owner, mode_view, &operation) == POLYGLUE_OK);
+    CHECK(polyglue_nominal_lists_call_choices_confirm(context, owner, modeView, &operation) == POLYGLUE_OK);
     modes[0] = 0;
 
     if (finish != NULL) {
@@ -126,12 +126,12 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
     CHECK(polyglue_array_read(result, POLYGLUE_LIST_I32, check_modes, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&result);
     operation = (polyglue_token){0};
-    CHECK(polyglue_nominal_lists_call_choices_confirm(context, owner, mode_view, &operation) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_nominal_lists_call_choices_confirm(context, owner, modeView, &operation) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_value_is_empty(operation));
 
     if (finish != NULL) {
         grants[0] = POLYGLUE_NOMINAL_LISTS_FLAGS_ACCESS_READ;
-        CHECK(polyglue_nominal_lists_call_choices_report(owner, grant_view, &outcome) == POLYGLUE_INVALID_DESCRIPTOR);
+        CHECK(polyglue_nominal_lists_call_choices_report(owner, grantView, &outcome) == POLYGLUE_INVALID_DESCRIPTOR);
         CHECK(outcome.initialized == 0);
         CHECK(polyglue_nominal_lists_call_choices_confirm(context, owner, (polyglue_nominal_lists_list_enum_mode){0}, &operation) == POLYGLUE_OK);
         finish();

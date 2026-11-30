@@ -28,9 +28,9 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_r
     const std::uint64_t arguments = 0;
     std::uint64_t result = 0;
     const auto missing = polyglue_dart_invoke_polyglue_messages_call_store_text(attachment, owner, &arguments, input.get(), &result, output.get());
-    const std::array<std::uint8_t, 2> invalid_utf8{0xc0, 0x80};
+    const std::array<std::uint8_t, 2> invalidUtf8{0xc0, 0x80};
 
-    if (input->borrow(0, {invalid_utf8.data(), invalid_utf8.size()}) != POLYGLUE_OK) {
+    if (input->borrow(0, {invalidUtf8.data(), invalidUtf8.size()}) != POLYGLUE_OK) {
         return POLYGLUE_INTERNAL_ERROR;
     }
 

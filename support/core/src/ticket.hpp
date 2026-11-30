@@ -11,7 +11,7 @@ namespace polyglue {
 struct Ticket {
     std::uint64_t context;
     std::shared_ptr<Provider> provider;
-    bool one_shot = false;
+    bool oneShot = false;
     bool consumed = false;
 };
 

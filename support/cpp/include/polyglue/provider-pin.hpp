@@ -20,10 +20,10 @@ class ProviderPin {
 
    public:
     ProviderPin(polyglue_token owner, polyglue_contract_id contract) noexcept
-        : stored_status(polyglue_provider_enter(owner, contract, sizeof(Table), &stored_call)) {}
+        : storedStatus(polyglue_provider_enter(owner, contract, sizeof(Table), &storedCall)) {}
 
     ~ProviderPin() {
-        if (stored_status == POLYGLUE_OK && polyglue_provider_leave(stored_call.pin) != POLYGLUE_OK) {
+        if (storedStatus == POLYGLUE_OK && polyglue_provider_leave(storedCall.pin) != POLYGLUE_OK) {
             std::terminate();
         }
     }
@@ -31,13 +31,13 @@ class ProviderPin {
     ProviderPin(const ProviderPin&) = delete;
     ProviderPin& operator=(const ProviderPin&) = delete;
 
-    polyglue_status status() const noexcept { return stored_status; }
-    const Table* table() const noexcept { return reinterpret_cast<const Table*>(stored_call.table); }
-    void* cookie() const noexcept { return stored_call.cookie; }
+    polyglue_status status() const noexcept { return storedStatus; }
+    const Table* table() const noexcept { return reinterpret_cast<const Table*>(storedCall.table); }
+    void* cookie() const noexcept { return storedCall.cookie; }
 
    private:
-    polyglue_provider_call stored_call{};
-    polyglue_status stored_status;
+    polyglue_provider_call storedCall{};
+    polyglue_status storedStatus;
 };
 
 }  // namespace polyglue

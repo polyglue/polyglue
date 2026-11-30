@@ -10,7 +10,7 @@
 
 namespace {
 
-thread_local int allocations_before_failure = -1;
+thread_local int allocationsBeforeFailure = -1;
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -54,7 +54,7 @@ polyglue_token bind(polyglue_token context, Fixture& fixture) {
     return provider;
 }
 
-void test_rejected_capture_and_start() {
+void testRejectedCaptureAndStart() {
     Fixture fixture;
     polyglue_token context{};
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
@@ -62,9 +62,9 @@ void test_rejected_capture_and_start() {
     polyglue_async_payload arguments{&fixture, destroy};
     polyglue_token prepared{};
 
-    allocations_before_failure = 0;
+    allocationsBeforeFailure = 0;
     const auto captured = polyglue_async_prepare(context, provider, contract, sizeof(table), contract, enter, &arguments, &prepared);
-    allocations_before_failure = -1;
+    allocationsBeforeFailure = -1;
     CHECK(captured == POLYGLUE_RESOURCE_EXHAUSTED && arguments.data == &fixture && prepared.ticket == 0);
     CHECK(fixture.destroys == 0);
 
@@ -72,9 +72,9 @@ void test_rejected_capture_and_start() {
     CHECK(polyglue_provider_release(provider) == POLYGLUE_OK);
     polyglue_token operation{};
 
-    allocations_before_failure = 1;
+    allocationsBeforeFailure = 1;
     const auto started = polyglue_async_start(prepared, &operation);
-    allocations_before_failure = -1;
+    allocationsBeforeFailure = -1;
     CHECK(started == POLYGLUE_RESOURCE_EXHAUSTED && operation.ticket == 0 && fixture.entries == 0);
     CHECK(fixture.destroys == 1);
     CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_INVALID_STATE);
@@ -83,7 +83,7 @@ void test_rejected_capture_and_start() {
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }
 
-void test_no_allocations_after_admission() {
+void testNoAllocationsAfterAdmission() {
     Fixture fixture;
     polyglue_token context{};
     polyglue_token source{};
@@ -102,7 +102,7 @@ void test_no_allocations_after_admission() {
     polyglue_async_delivery delivery{};
     polyglue_notification notification{&fixture, notify, destroy};
 
-    allocations_before_failure = 0;
+    allocationsBeforeFailure = 0;
     CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK);
     CHECK(polyglue_async_complete(fixture.invocation.completion, contract, POLYGLUE_OK, &result) == POLYGLUE_OK);
     CHECK(polyglue_async_delivery_claim(operation, contract, &delivery) == POLYGLUE_OK);
@@ -117,11 +117,11 @@ void test_no_allocations_after_admission() {
     CHECK(polyglue_cancel_source_release(source) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK);
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
-    allocations_before_failure = -1;
+    allocationsBeforeFailure = -1;
     CHECK(fixture.destroys == 3 && fixture.signals == 1);
 }
 
-void test_observer_allocation_rollback() {
+void testObserverAllocationRollback() {
     Fixture fixture;
     polyglue_token context{};
     polyglue_token source{};
@@ -132,9 +132,9 @@ void test_observer_allocation_rollback() {
     CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
     polyglue_notification notification{&fixture, notify, destroy};
 
-    allocations_before_failure = 2;
+    allocationsBeforeFailure = 2;
     const auto subscribed = polyglue_cancel_token_subscribe(token, &notification, &observer);
-    allocations_before_failure = -1;
+    allocationsBeforeFailure = -1;
     CHECK(subscribed == POLYGLUE_RESOURCE_EXHAUSTED && notification.data == &fixture && observer.ticket == 0);
     CHECK(polyglue_cancel_source_request(source) == POLYGLUE_OK);
     CHECK(fixture.signals == 0 && fixture.destroys == 0);
@@ -144,7 +144,7 @@ void test_observer_allocation_rollback() {
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }
 
-void test_value_allocation_rollback() {
+void testValueAllocationRollback() {
     const std::uint8_t input[] = {0, 255};
 
     for (int remaining = 0; remaining < 3; ++remaining) {
@@ -152,9 +152,9 @@ void test_value_allocation_rollback() {
         polyglue_token owner{};
         CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
 
-        allocations_before_failure = remaining;
+        allocationsBeforeFailure = remaining;
         const auto copied = polyglue_value_copy(context, POLYGLUE_VALUE_BYTES, {input, sizeof(input)}, &owner);
-        allocations_before_failure = -1;
+        allocationsBeforeFailure = -1;
 
         CHECK(copied == POLYGLUE_RESOURCE_EXHAUSTED && owner.ticket == 0);
         CHECK(polyglue_context_close(context) == POLYGLUE_OK);
@@ -166,22 +166,22 @@ void test_value_allocation_rollback() {
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     CHECK(polyglue_value_copy(context, POLYGLUE_VALUE_BYTES, {input, sizeof(input)}, &owner) == POLYGLUE_OK);
 
-    allocations_before_failure = 0;
+    allocationsBeforeFailure = 0;
     CHECK(polyglue_value_release(owner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK);
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
-    allocations_before_failure = -1;
+    allocationsBeforeFailure = -1;
 }
 
 }  // namespace
 
 void* operator new(std::size_t size) {
-    if (allocations_before_failure == 0) {
+    if (allocationsBeforeFailure == 0) {
         throw std::bad_alloc();
     }
 
-    if (allocations_before_failure > 0) {
-        --allocations_before_failure;
+    if (allocationsBeforeFailure > 0) {
+        --allocationsBeforeFailure;
     }
 
     auto* memory = std::malloc(size == 0 ? 1 : size);
@@ -202,8 +202,8 @@ void operator delete(void* memory, std::size_t) noexcept {
 }
 
 int main() {
-    test_rejected_capture_and_start();
-    test_no_allocations_after_admission();
-    test_observer_allocation_rollback();
-    test_value_allocation_rollback();
+    testRejectedCaptureAndStart();
+    testNoAllocationsAfterAdmission();
+    testObserverAllocationRollback();
+    testValueAllocationRollback();
 }

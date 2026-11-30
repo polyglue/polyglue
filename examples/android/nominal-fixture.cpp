@@ -10,23 +10,23 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_modes_1bindings_Configur
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_CalculatorInstrumentation_bindCppConfiguration(JNIEnv* env, jobject, jlongArray input, jlongArray output) {
     polyglue_token context{};
 
-    if (!polyglue_jni::read_token(env, input, context)) {
+    if (!polyglue_jni::readToken(env, input, context)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
     polyglue_token owner{};
     const auto status = bind_cpp_configuration(context, &owner);
-    return polyglue_jni::status_word(status == POLYGLUE_OK ? polyglue_jni::publish_owner(env, output, owner) : status);
+    return polyglue_jni::statusWord(status == POLYGLUE_OK ? polyglue_jni::publishOwner(env, output, owner) : status);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_CalculatorInstrumentation_verifyKotlinConfiguration(JNIEnv* env, jobject, jlongArray input) {
     polyglue_token owner{};
 
-    if (!polyglue_jni::read_token(env, input, owner)) {
+    if (!polyglue_jni::readToken(env, input, owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return polyglue_jni::status_word(verify_foreign_configuration(owner));
+    return polyglue_jni::statusWord(verify_foreign_configuration(owner));
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_CalculatorInstrumentation_verifyRejectedNominalWords(JNIEnv* env, jobject, jlongArray owner) {
@@ -42,8 +42,8 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_CalculatorInstrumentatio
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
-    const std::array<jlong, 2> malformed_enum{0x100000007ll, 0};
-    if (!polyglue_jni::write(env, input, malformed_enum)) {
+    const std::array<jlong, 2> malformedEnum{0x100000007ll, 0};
+    if (!polyglue_jni::write(env, input, malformedEnum)) {
         return POLYGLUE_INTERNAL_ERROR;
     }
 
@@ -51,8 +51,8 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_CalculatorInstrumentatio
         return POLYGLUE_INTERNAL_ERROR;
     }
 
-    const std::array<jlong, 2> malformed_flags{7, 0x100000001ll};
-    if (!polyglue_jni::write(env, input, malformed_flags)) {
+    const std::array<jlong, 2> malformedFlags{7, 0x100000001ll};
+    if (!polyglue_jni::write(env, input, malformedFlags)) {
         return POLYGLUE_INTERNAL_ERROR;
     }
 

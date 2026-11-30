@@ -31,8 +31,8 @@ typedef struct polyglue_async_delivery {
     const void* data;
 } polyglue_async_delivery;
 
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_binding_validate(polyglue_token control, polyglue_token provider, polyglue_contract_id contract, uint32_t table_size);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_prepare(polyglue_token control, polyglue_token provider, polyglue_contract_id contract, uint32_t table_size, polyglue_contract_id operation_contract, polyglue_async_entry entry, polyglue_async_payload* arguments, polyglue_token* prepared);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_binding_validate(polyglue_token control, polyglue_token provider, polyglue_contract_id contract, uint32_t tableSize);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_prepare(polyglue_token control, polyglue_token provider, polyglue_contract_id contract, uint32_t tableSize, polyglue_contract_id operationContract, polyglue_async_entry entry, polyglue_async_payload* arguments, polyglue_token* prepared);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_start(polyglue_token prepared, polyglue_token* operation);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_start_observing(polyglue_token prepared, polyglue_token cancellation, polyglue_token* operation);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_prepared_release(polyglue_token prepared);
@@ -42,7 +42,7 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_observe(polyglue_token
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_watch(polyglue_token operation, polyglue_notification* notification);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_operation_release(polyglue_token operation);
 
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_complete(polyglue_token completion, polyglue_contract_id operation_contract, polyglue_status status, polyglue_async_payload* payload);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_complete(polyglue_token completion, polyglue_contract_id operationContract, polyglue_status status, polyglue_async_payload* payload);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_completion_retain(polyglue_token completion, polyglue_token* retained);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_completion_release(polyglue_token completion);
 
@@ -50,7 +50,7 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_execution_cancelled(po
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_execution_end(polyglue_token execution);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_execution_release(polyglue_token execution);
 
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_delivery_claim(polyglue_token operation, polyglue_contract_id operation_contract, polyglue_async_delivery* delivery);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_delivery_claim(polyglue_token operation, polyglue_contract_id operationContract, polyglue_async_delivery* delivery);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_delivery_commit(polyglue_token delivery, polyglue_status materialized);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_delivery_release(polyglue_token delivery);
 

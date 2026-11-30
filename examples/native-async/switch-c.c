@@ -13,7 +13,7 @@
 
 typedef struct Fixture {
     unsigned calls;
-    uint8_t raw_result;
+    uint8_t rawResult;
 } Fixture;
 
 static void POLYGLUE_CALL destroy(void* cookie) {
@@ -38,8 +38,8 @@ static polyglue_status POLYGLUE_CALL apply(void* cookie, polyglue_token completi
     Fixture* fixture = cookie;
     ++fixture->calls;
 
-    if (fixture->raw_result) {
-        polyglue_async_payload payload = {&fixture->raw_result, destroy};
+    if (fixture->rawResult) {
+        polyglue_async_payload payload = {&fixture->rawResult, destroy};
         CHECK(polyglue_async_complete(completion, polyglue_async_example_async_toggle_apply_contract(), POLYGLUE_OK, &payload) == POLYGLUE_OK);
     } else if (enabled) {
         CHECK(polyglue_async_example_async_toggle_apply_complete(completion, 2) == POLYGLUE_INVALID_DESCRIPTOR);
@@ -87,13 +87,13 @@ int main(void) {
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
-    fixture.raw_result = 255;
+    fixture.rawResult = 255;
     CHECK(polyglue_async_example_call_toggle_apply(context, owner, 1, &operation) == POLYGLUE_OK);
     CHECK(polyglue_async_example_async_toggle_apply_take(operation, &value) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
-    fixture.raw_result = 0;
+    fixture.rawResult = 0;
     CHECK(polyglue_async_example_call_toggle_apply(context, owner, 0, &operation) == POLYGLUE_OK);
     CHECK(polyglue_async_example_async_toggle_apply_take(operation, &value) == POLYGLUE_OK && value == 0);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);

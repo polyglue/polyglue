@@ -22,11 +22,11 @@ class ScalarArray {
         return {input.data(), input.size()};
     }
 
-    static polyglue_array_view view(const BoolArray& input) noexcept { return view(input.stored_bytes); }
+    static polyglue_array_view view(const BoolArray& input) noexcept { return view(input.storedBytes); }
 
     template <typename Element, bool List = false>
     static Value<Element, List> copy(polyglue_array_view source) {
-        const auto status = polyglue_array_validate(sequence_kind<Element, List>(), source);
+        const auto status = polyglue_array_validate(sequenceKind<Element, List>(), source);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
@@ -48,7 +48,7 @@ class ScalarArray {
                 return POLYGLUE_INVALID_DESCRIPTOR;
             }
         };
-        const auto status = polyglue_array_read(owner, sequence_kind<Element, List>(), reader, &result);
+        const auto status = polyglue_array_read(owner, sequenceKind<Element, List>(), reader, &result);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
@@ -59,7 +59,7 @@ class ScalarArray {
 
    private:
     template <typename Element, bool List>
-    static consteval polyglue_scalar_kind sequence_kind() {
+    static consteval polyglue_scalar_kind sequenceKind() {
         return kind<Element>() + (List ? POLYGLUE_LIST_BOOL - POLYGLUE_SCALAR_BOOL : 0);
     }
 
@@ -103,7 +103,7 @@ class ScalarArray {
                 return std::vector<bool>(data, data + source.count);
             } else {
                 BoolArray value;
-                value.stored_bytes.assign(data, data + source.count);
+                value.storedBytes.assign(data, data + source.count);
                 return value;
             }
         } else {

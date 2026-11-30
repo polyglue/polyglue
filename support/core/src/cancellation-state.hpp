@@ -12,11 +12,11 @@ namespace polyglue {
 class CancellationState {
    public:
     explicit CancellationState(std::shared_ptr<Context> context) noexcept : context(std::move(context)) {
-        this->context->live_cancellations.fetch_add(1, std::memory_order_relaxed);
+        this->context->liveCancellations.fetch_add(1, std::memory_order_relaxed);
     }
 
     ~CancellationState() {
-        context->retire(context->live_cancellations);
+        context->retire(context->liveCancellations);
     }
 
     CancellationState(const CancellationState&) = delete;

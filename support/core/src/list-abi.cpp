@@ -20,11 +20,11 @@ namespace {
 
 constexpr std::size_t word = sizeof(std::uint64_t);
 
-std::uint64_t payload_limit(std::uint64_t count) noexcept {
+std::uint64_t payloadLimit(std::uint64_t count) noexcept {
     return count <= POLYGLUE_DEFAULT_MAX_VALUE_BYTES / sizeof(polyglue_bytes_view) ? POLYGLUE_DEFAULT_MAX_VALUE_BYTES - (count + 1) * word : 0;
 }
 
-polyglue_value_kind element_kind(polyglue_list_kind kind) noexcept {
+polyglue_value_kind elementKind(polyglue_list_kind kind) noexcept {
     switch (kind) {
         case POLYGLUE_LIST_UTF8:
             return POLYGLUE_VALUE_UTF8;
@@ -35,7 +35,7 @@ polyglue_value_kind element_kind(polyglue_list_kind kind) noexcept {
     }
 }
 
-std::uint64_t read_word(const std::uint8_t* source) noexcept {
+std::uint64_t readWord(const std::uint8_t* source) noexcept {
     std::uint64_t value = 0;
 
     if constexpr (std::endian::native == std::endian::little) {
@@ -50,7 +50,7 @@ std::uint64_t read_word(const std::uint8_t* source) noexcept {
     return value;
 }
 
-void write_word(std::uint8_t* destination, std::uint64_t value) noexcept {
+void writeWord(std::uint8_t* destination, std::uint64_t value) noexcept {
     if constexpr (std::endian::native == std::endian::little) {
         std::memcpy(destination, &value, word);
         return;
@@ -62,7 +62,7 @@ void write_word(std::uint8_t* destination, std::uint64_t value) noexcept {
 }
 
 polyglue_status measure(polyglue_list_view view, polyglue_value_kind kind, const polyglue_token* owner, std::uint64_t& size) noexcept {
-    if (payload_limit(view.count) == 0) {
+    if (payloadLimit(view.count) == 0) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
@@ -96,7 +96,7 @@ polyglue_status measure(polyglue_list_view view, polyglue_value_kind kind, const
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
-        if (kind == POLYGLUE_VALUE_UTF8 && polyglue::validate_value_payload(kind, item) != POLYGLUE_OK) {
+        if (kind == POLYGLUE_VALUE_UTF8 && polyglue::validateValuePayload(kind, item) != POLYGLUE_OK) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
@@ -107,10 +107,10 @@ polyglue_status measure(polyglue_list_view view, polyglue_value_kind kind, const
 }
 
 polyglue_status pack(polyglue_list_view view, polyglue_value_kind element, std::span<std::uint8_t> output) noexcept {
-    const auto table_size = (view.count + 1) * word;
-    const auto payload = output.subspan(table_size);
+    const auto tableSize = (view.count + 1) * word;
+    const auto payload = output.subspan(tableSize);
     std::uint64_t end = 0;
-    write_word(output.data(), view.count);
+    writeWord(output.data(), view.count);
 
     for (std::uint64_t index = 0; index < view.count; ++index) {
         const auto item = view.elements[index];
@@ -122,7 +122,7 @@ polyglue_status pack(polyglue_list_view view, polyglue_value_kind element, std::
         if (item.size != 0) {
             auto* const data = payload.data() + end;
             std::memcpy(data, item.data, static_cast<std::size_t>(item.size));
-            const auto status = polyglue::validate_value_payload(element, {data, item.size});
+            const auto status = polyglue::validateValuePayload(element, {data, item.size});
 
             if (status != POLYGLUE_OK) {
                 return status;
@@ -130,7 +130,7 @@ polyglue_status pack(polyglue_list_view view, polyglue_value_kind element, std::
         }
 
         end += item.size;
-        write_word(output.data() + (index + 1) * word, end);
+        writeWord(output.data() + (index + 1) * word, end);
     }
 
     return end == payload.size() ? POLYGLUE_OK : POLYGLUE_INVALID_ARGUMENT;
@@ -143,7 +143,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_payload_limit(std::uint64
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    const auto available = payload_limit(count);
+    const auto available = payloadLimit(count);
 
     if (available == 0) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
@@ -154,15 +154,15 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_payload_limit(std::uint64
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_validate(polyglue_list_kind kind, polyglue_list_view view) {
-    const auto element = element_kind(kind);
+    const auto element = elementKind(kind);
     std::uint64_t size = 0;
     return element == 0 ? POLYGLUE_INVALID_ARGUMENT : measure(view, element, nullptr, size);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_copy(polyglue_token scope, polyglue_list_kind kind, polyglue_list_view view, polyglue_token* owner) {
-    const auto element = element_kind(kind);
+    const auto element = elementKind(kind);
 
-    if (element == 0 || !polyglue::abi::empty_token_output(owner)) {
+    if (element == 0 || !polyglue::abi::emptyTokenOutput(owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -184,7 +184,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_copy(polyglue_token scope
         return pack(view, element, output);
     };
 
-    return polyglue::abi::call_runtime(&polyglue::Runtime::capture_value, scope, kind, size, capture, &input, *owner);
+    return polyglue::abi::callRuntime(&polyglue::Runtime::captureValue, scope, kind, size, capture, &input, *owner);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_read(polyglue_token owner, polyglue_list_kind kind, polyglue_list_reader reader, void* cookie) {
@@ -197,26 +197,26 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_read(polyglue_token owner
         void* cookie;
     };
 
-    Reader reader_state{reader, cookie};
+    Reader readerState{reader, cookie};
     const auto scoped = [](void* opaque, polyglue_bytes_view bytes) -> polyglue_status {
         const auto& [read, cookie] = *static_cast<const Reader*>(opaque);
-        const polyglue_list_access access{bytes, read_word(bytes.data)};
+        const polyglue_list_access access{bytes, readWord(bytes.data)};
         return read(cookie, &access);
     };
 
-    return polyglue_list_read_packed(owner, kind, scoped, &reader_state);
+    return polyglue_list_read_packed(owner, kind, scoped, &readerState);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_read_packed(polyglue_token owner, polyglue_list_kind kind, polyglue_value_reader reader, void* cookie) {
-    if (reader == nullptr || element_kind(kind) == 0) {
+    if (reader == nullptr || elementKind(kind) == 0) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return polyglue::abi::call_runtime(&polyglue::Runtime::read_value, owner, kind, reader, cookie);
+    return polyglue::abi::callRuntime(&polyglue::Runtime::readValue, owner, kind, reader, cookie);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_pack(polyglue_list_kind kind, polyglue_list_view view, polyglue_list_packed_allocator allocate, void* cookie) {
-    const auto element = element_kind(kind);
+    const auto element = elementKind(kind);
 
     if (element == 0 || allocate == nullptr) {
         return POLYGLUE_INVALID_ARGUMENT;
@@ -240,38 +240,38 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_pack(polyglue_list_kind k
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_unpack(polyglue_list_kind kind, polyglue_bytes_view bytes, polyglue_list_reader reader, void* cookie) {
-    const auto element = element_kind(kind);
+    const auto element = elementKind(kind);
 
     if (reader == nullptr || element == 0 || bytes.size < word || polyglue_value_validate(POLYGLUE_VALUE_BYTES, bytes) != POLYGLUE_OK) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    const auto count = read_word(bytes.data);
+    const auto count = readWord(bytes.data);
 
-    if (payload_limit(count) == 0) {
+    if (payloadLimit(count) == 0) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    const auto table_size = (count + 1) * word;
+    const auto tableSize = (count + 1) * word;
 
-    if (table_size > bytes.size) {
+    if (tableSize > bytes.size) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    const auto payload_size = bytes.size - table_size;
+    const auto payloadSize = bytes.size - tableSize;
     std::uint64_t start = 0;
 
     for (std::uint64_t index = 0; index < count; ++index) {
-        const auto end = read_word(bytes.data + (index + 1) * word);
+        const auto end = readWord(bytes.data + (index + 1) * word);
 
-        if (end < start || end > payload_size || polyglue::validate_value_payload(element, {bytes.data + table_size + start, end - start}) != POLYGLUE_OK) {
+        if (end < start || end > payloadSize || polyglue::validateValuePayload(element, {bytes.data + tableSize + start, end - start}) != POLYGLUE_OK) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
         start = end;
     }
 
-    if (start != payload_size) {
+    if (start != payloadSize) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -294,15 +294,15 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_get(const polyglue_list_a
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    const auto start = index == 0 ? 0 : read_word(packed.data + index * word);
-    const auto end = read_word(packed.data + (index + 1) * word);
-    const auto table_size = (access->count + 1) * word;
-    *item = {start == end ? nullptr : packed.data + table_size + start, end - start};
+    const auto start = index == 0 ? 0 : readWord(packed.data + index * word);
+    const auto end = readWord(packed.data + (index + 1) * word);
+    const auto tableSize = (access->count + 1) * word;
+    *item = {start == end ? nullptr : packed.data + tableSize + start, end - start};
     return POLYGLUE_OK;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_measure(polyglue_list_kind kind, polyglue_list_view view, std::uint64_t* total) {
-    const auto element = element_kind(kind);
+    const auto element = elementKind(kind);
 
     if (element == 0) {
         return POLYGLUE_INVALID_ARGUMENT;

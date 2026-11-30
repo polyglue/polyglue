@@ -13,22 +13,22 @@ class BoolArray {
     BoolArray() = default;
 
     BoolArray(std::initializer_list<bool> values) {
-        stored_bytes.reserve(values.size());
+        storedBytes.reserve(values.size());
 
         for (const bool value : values) {
             push_back(value);
         }
     }
 
-    void push_back(bool value) { stored_bytes.push_back(value ? 1 : 0); }
-    bool operator[](std::size_t index) const noexcept { return stored_bytes[index] != 0; }
-    std::size_t size() const noexcept { return stored_bytes.size(); }
-    bool empty() const noexcept { return stored_bytes.empty(); }
+    void push_back(bool value) { storedBytes.push_back(value ? 1 : 0); }
+    bool operator[](std::size_t index) const noexcept { return storedBytes[index] != 0; }
+    std::size_t size() const noexcept { return storedBytes.size(); }
+    bool empty() const noexcept { return storedBytes.empty(); }
     friend bool operator==(const BoolArray&, const BoolArray&) = default;
 
    private:
     friend class ScalarArray;
-    std::vector<std::uint8_t> stored_bytes;
+    std::vector<std::uint8_t> storedBytes;
 };
 
 }  // namespace polyglue

@@ -1,5 +1,3 @@
-#include "polyglue-native.hpp"
-
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -7,6 +5,8 @@
 #include <thread>
 #include <utility>
 #include <vector>
+
+#include "polyglue-native.hpp"
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -18,7 +18,7 @@
 
 namespace {
 
-std::atomic<bool> producer_cancelled{false};
+std::atomic<bool> producerCancelled{false};
 
 using Readings = decltype(std::declval<telemetry::Sensor&>().readings(0));
 using Ticks = decltype(std::declval<telemetry::Sensor&>().ticks());
@@ -35,14 +35,14 @@ class Sensor final : public telemetry::Sensor {
     }
 
     Readings readings(int32_t count) override {
-        auto [producer, source] = polyglue::make_stream<Readings>(storedContext, 2);
+        auto [producer, source] = polyglue::makeStream<Readings>(storedContext, 2);
 
         workers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
                 const auto status = producer.send({static_cast<uint32_t>(index), index * 0.5, telemetry::Unit::Celsius, index % 2 == 0});
 
                 if (status != POLYGLUE_OK) {
-                    producer_cancelled = status == POLYGLUE_CANCELLED;
+                    producerCancelled = status == POLYGLUE_CANCELLED;
                     return;
                 }
             }
@@ -54,13 +54,13 @@ class Sensor final : public telemetry::Sensor {
     }
 
     Ticks ticks() override {
-        auto [producer, source] = polyglue::make_stream<Ticks>(storedContext);
+        auto [producer, source] = polyglue::makeStream<Ticks>(storedContext);
         CHECK(producer.end() == POLYGLUE_OK);
         return std::move(source);
     }
 
     Units broken() override {
-        auto [producer, source] = polyglue::make_stream<Units>(storedContext);
+        auto [producer, source] = polyglue::makeStream<Units>(storedContext);
         CHECK(producer.end(POLYGLUE_PROVIDER_FAILED) == POLYGLUE_OK);
         return std::move(source);
     }
@@ -135,7 +135,7 @@ int main() {
     CHECK(polyglue_stream_release(producer) == POLYGLUE_OK && polyglue_stream_release(source) == POLYGLUE_OK);
 
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(producer_cancelled);
+    CHECK(producerCancelled);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("Streams passed");
 }

@@ -13,24 +13,24 @@
 struct fixture {
     polyglue_token operation;
     unsigned entries;
-    unsigned argument_destroys;
-    unsigned payload_destroys;
-    unsigned provider_destroys;
+    unsigned argumentDestroys;
+    unsigned payloadDestroys;
+    unsigned providerDestroys;
 };
 
 static const polyglue_abi_header table = {POLYGLUE_ABI_VERSION, sizeof(polyglue_abi_header)};
 static const polyglue_contract_id contract = {{11}};
 
 static void POLYGLUE_CALL destroy_arguments(void* data) {
-    ++((struct fixture*)data)->argument_destroys;
+    ++((struct fixture*)data)->argumentDestroys;
 }
 
 static void POLYGLUE_CALL destroy_result(void* data) {
-    ++((struct fixture*)data)->payload_destroys;
+    ++((struct fixture*)data)->payloadDestroys;
 }
 
 static void POLYGLUE_CALL destroy_provider(void* data) {
-    ++((struct fixture*)data)->provider_destroys;
+    ++((struct fixture*)data)->providerDestroys;
 }
 
 static polyglue_status POLYGLUE_CALL inline_entry(const polyglue_async_invocation* invocation) {
@@ -40,7 +40,7 @@ static polyglue_status POLYGLUE_CALL inline_entry(const polyglue_async_invocatio
     CHECK(invocation->table == &table);
     CHECK(invocation->arguments == fixture);
     CHECK(fixture->operation.ticket != 0);
-    CHECK(fixture->argument_destroys == 0);
+    CHECK(fixture->argumentDestroys == 0);
     CHECK(polyglue_async_execution_release(invocation->execution) == POLYGLUE_INVALID_STATE);
 
     polyglue_status observed = 90;
@@ -48,7 +48,7 @@ static polyglue_status POLYGLUE_CALL inline_entry(const polyglue_async_invocatio
 
     polyglue_async_payload payload = {fixture, destroy_result};
     CHECK(polyglue_async_complete(fixture->operation, contract, POLYGLUE_OK, &payload) == POLYGLUE_WRONG_HANDLE_KIND);
-    CHECK(payload.data == fixture && fixture->payload_destroys == 0);
+    CHECK(payload.data == fixture && fixture->payloadDestroys == 0);
 
     polyglue_async_payload invalid = {fixture, NULL};
     CHECK(polyglue_async_complete(invocation->completion, contract, POLYGLUE_OK, &invalid) == POLYGLUE_INVALID_DESCRIPTOR);
@@ -66,7 +66,7 @@ static polyglue_status POLYGLUE_CALL inline_entry(const polyglue_async_invocatio
 
     polyglue_async_payload duplicate = {fixture, destroy_result};
     CHECK(polyglue_async_complete(retained, contract, POLYGLUE_OK, &duplicate) == POLYGLUE_INVALID_STATE);
-    CHECK(duplicate.data == NULL && fixture->payload_destroys == 1);
+    CHECK(duplicate.data == NULL && fixture->payloadDestroys == 1);
     CHECK(polyglue_async_completion_release(retained) == POLYGLUE_OK);
 
     polyglue_async_delivery delivery = {0};
@@ -78,12 +78,12 @@ static polyglue_status POLYGLUE_CALL inline_entry(const polyglue_async_invocatio
     CHECK(polyglue_async_cancel(fixture->operation) == POLYGLUE_OK);
     CHECK(polyglue_async_observe(fixture->operation, &observed) == POLYGLUE_OK && observed == POLYGLUE_OK);
     CHECK(polyglue_async_delivery_release(delivery.owner) == POLYGLUE_OK);
-    CHECK(fixture->payload_destroys == 2);
+    CHECK(fixture->payloadDestroys == 2);
 
     CHECK(polyglue_async_execution_end(invocation->execution) == POLYGLUE_OK);
     CHECK(polyglue_async_execution_end(invocation->execution) == POLYGLUE_OK);
     CHECK(polyglue_async_execution_release(invocation->execution) == POLYGLUE_OK);
-    CHECK(fixture->argument_destroys == 0 && fixture->provider_destroys == 0);
+    CHECK(fixture->argumentDestroys == 0 && fixture->providerDestroys == 0);
     return POLYGLUE_OK;
 }
 
@@ -123,11 +123,11 @@ static void check_inline(void) {
     CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, inline_entry, &args, &prepared) == POLYGLUE_OK);
     CHECK(args.data == NULL && args.destroy == NULL);
     CHECK(polyglue_provider_release(provider) == POLYGLUE_OK);
-    CHECK(fixture.provider_destroys == 0 && fixture.argument_destroys == 0);
+    CHECK(fixture.providerDestroys == 0 && fixture.argumentDestroys == 0);
 
     CHECK(polyglue_async_start(prepared, &fixture.operation) == POLYGLUE_OK);
     CHECK(fixture.operation.ticket != 0 && fixture.entries == 1);
-    CHECK(fixture.argument_destroys == 1 && fixture.provider_destroys == 1);
+    CHECK(fixture.argumentDestroys == 1 && fixture.providerDestroys == 1);
     polyglue_token duplicate = {0};
     CHECK(polyglue_async_start(prepared, &duplicate) == POLYGLUE_INVALID_STATE && duplicate.ticket == 0);
     CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
@@ -166,7 +166,7 @@ static void check_failures(void) {
     CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, reject_entry, &args, &unstarted) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(provider) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-    CHECK(fixture.argument_destroys == 3 && fixture.provider_destroys == 1 && fixture.entries == 2);
+    CHECK(fixture.argumentDestroys == 3 && fixture.providerDestroys == 1 && fixture.entries == 2);
     polyglue_token revoked = {0};
     CHECK(polyglue_async_start(unstarted, &revoked) == POLYGLUE_CLOSED_CONTEXT && revoked.ticket == 0);
     CHECK(polyglue_async_start(unstarted, &revoked) == POLYGLUE_INVALID_STATE);

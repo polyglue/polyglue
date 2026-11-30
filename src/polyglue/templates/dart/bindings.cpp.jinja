@@ -88,8 +88,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
 {% if operation.async_contract %}
 {% include "dart/async.cpp.jinja" %}
 {% else %}
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue_dart::Attachment* attachment, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::ByteValues* input_values, std::uint64_t* result, polyglue::ByteValues* output_values) {
-    if (owner == nullptr{% if input_width %} || arguments == nullptr{% endif %}{% if output_width %} || result == nullptr{% endif %} || !polyglue::ByteValues::matches(input_values, {{ input_width if input_slots else 0 }}) || !polyglue::ByteValues::matches(output_values, {{ output_width if output_slots else 0 }})) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue_dart::Attachment* attachment, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::ByteValues* inputValues, std::uint64_t* result, polyglue::ByteValues* outputValues) {
+    if (owner == nullptr{% if input_width %} || arguments == nullptr{% endif %}{% if output_width %} || result == nullptr{% endif %} || !polyglue::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -111,7 +111,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
-{{ write_value(operation.result, "value", "result", 0, "output_values", owned=true, jni=false) | trim | indent(4, first=true) }}
+{{ write_value(operation.result, "value", "result", 0, "outputValues", owned=true, jni=false) | trim | indent(4, first=true) }}
 {% endif %}
     return status;
 }

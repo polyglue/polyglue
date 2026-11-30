@@ -22,17 +22,17 @@ namespace polyglue {
 
 class ObjcValues {
    public:
-    explicit ObjcValues(polyglue_status invalid) : stored_invalid(invalid) {}
+    explicit ObjcValues(polyglue_status invalid) : storedInvalid(invalid) {}
 
     void requireObject(id value, Class type) const {
         if (![value isKindOfClass:type]) {
-            throw RuntimeError(stored_invalid);
+            throw RuntimeError(storedInvalid);
         }
     }
 
     void requireExactObject(id value, Class type) const {
         if (object_getClass(value) != type) {
-            throw RuntimeError(stored_invalid);
+            throw RuntimeError(storedInvalid);
         }
     }
 
@@ -40,7 +40,7 @@ class ObjcValues {
         requireObject(number, [NSNumber class]);
 
         if (CFGetTypeID((__bridge CFTypeRef)number) != CFBooleanGetTypeID()) {
-            throw RuntimeError(stored_invalid);
+            throw RuntimeError(storedInvalid);
         }
 
         return number.boolValue ? 1 : 0;
@@ -51,21 +51,21 @@ class ObjcValues {
         requireObject(number, [NSNumber class]);
 
         if (CFGetTypeID((__bridge CFTypeRef)number) == CFBooleanGetTypeID() || [number isKindOfClass:[NSDecimalNumber class]]) {
-            throw RuntimeError(stored_invalid);
+            throw RuntimeError(storedInvalid);
         }
 
         const char kind = number.objCType[0];
 
         if constexpr (std::is_floating_point_v<Value>) {
             if (kind != 'f' && kind != 'd') {
-                throw RuntimeError(stored_invalid);
+                throw RuntimeError(storedInvalid);
             }
 
             const auto value = number.doubleValue;
             const auto maximum = std::numeric_limits<Value>::max();
 
             if (std::isfinite(value) && (value > maximum || value < -maximum)) {
-                throw RuntimeError(stored_invalid);
+                throw RuntimeError(storedInvalid);
             }
 
             return static_cast<Value>(value);
@@ -84,14 +84,14 @@ class ObjcValues {
                 case 'Q':
                     return narrowInteger<Value>(number.unsignedLongLongValue);
                 default:
-                    throw RuntimeError(stored_invalid);
+                    throw RuntimeError(storedInvalid);
             }
         }
     }
 
     polyglue_bytes_view capture(NSString *text, uint64_t limit = POLYGLUE_DEFAULT_MAX_VALUE_BYTES) {
         if (![text isKindOfClass:[NSString class]]) {
-            throw RuntimeError(stored_invalid);
+            throw RuntimeError(storedInvalid);
         }
 
         __attribute__((objc_precise_lifetime)) NSString *stable = [text copy];
@@ -101,7 +101,7 @@ class ObjcValues {
         const auto measured = CFStringGetBytes(value, range, kCFStringEncodingUTF8, 0, false, nullptr, 0, &length);
 
         if (measured != range.length) {
-            throw RuntimeError(stored_invalid);
+            throw RuntimeError(storedInvalid);
         }
 
         if (static_cast<uint64_t>(length) > limit) {
@@ -120,7 +120,7 @@ class ObjcValues {
             const auto converted = CFStringGetBytes(value, range, kCFStringEncodingUTF8, 0, false, static_cast<UInt8 *>(data.mutableBytes), length, &used);
 
             if (converted != range.length || used != length) {
-                throw RuntimeError(stored_invalid);
+                throw RuntimeError(storedInvalid);
             }
         }
 
@@ -129,7 +129,7 @@ class ObjcValues {
 
     polyglue_bytes_view capture(NSData *data, uint64_t limit = POLYGLUE_DEFAULT_MAX_VALUE_BYTES) {
         if (![data isKindOfClass:[NSData class]]) {
-            throw RuntimeError(stored_invalid);
+            throw RuntimeError(storedInvalid);
         }
 
         const auto length = data.length;
@@ -159,7 +159,7 @@ class ObjcValues {
 
         for (id element in values) {
             if (items.size() == count) {
-                throw RuntimeError(stored_invalid);
+                throw RuntimeError(storedInvalid);
             }
 
             Element *value = element;
@@ -174,7 +174,7 @@ class ObjcValues {
         }
 
         if (items.size() != count) {
-            throw RuntimeError(stored_invalid);
+            throw RuntimeError(storedInvalid);
         }
 
         lists.push_back(std::move(items));
@@ -196,7 +196,7 @@ class ObjcValues {
 
         for (NSNumber *number in values) {
             if (index == count) {
-                throw RuntimeError(stored_invalid);
+                throw RuntimeError(storedInvalid);
             }
 
             if constexpr (Boolean) {
@@ -207,7 +207,7 @@ class ObjcValues {
         }
 
         if (index != count) {
-            throw RuntimeError(stored_invalid);
+            throw RuntimeError(storedInvalid);
         }
 
         return {items, count};
@@ -357,7 +357,7 @@ class ObjcValues {
     template <typename Value, typename Source>
     Value narrowInteger(Source value) const {
         if (!std::in_range<Value>(value)) {
-            throw RuntimeError(stored_invalid);
+            throw RuntimeError(storedInvalid);
         }
 
         return static_cast<Value>(value);
@@ -431,20 +431,20 @@ class ObjcValues {
             throw RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
         }
 
-        if (stored_storage == nil) {
-            stored_storage = [[NSMutableArray alloc] init];
+        if (storedStorage == nil) {
+            storedStorage = [[NSMutableArray alloc] init];
 
-            if (stored_storage == nil) {
+            if (storedStorage == nil) {
                 throw RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
             }
         }
 
-        [stored_storage addObject:data];
+        [storedStorage addObject:data];
     }
 
-    const polyglue_status stored_invalid;
+    const polyglue_status storedInvalid;
     uint64_t captured = 0;
-    NSMutableArray *stored_storage = nil;
+    NSMutableArray *storedStorage = nil;
     std::vector<std::vector<polyglue_bytes_view>> lists;
     std::vector<std::unique_ptr<void, decltype(&std::free)>> scalars;
 };

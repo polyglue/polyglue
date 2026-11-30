@@ -1,20 +1,20 @@
-#include "polyglue-native.hpp"
-#include "values-interop.h"
-#include "values-fixture.h"
-
 #include <cstdint>
 #include <string>
 #include <vector>
 
+#include "polyglue-native.hpp"
+#include "values-fixture.h"
+#include "values-interop.h"
+
 int main() {
     polyglue_token context{};
-    polyglue_token c_owner{};
-    polyglue_token cpp_owner{};
+    polyglue_token cOwner{};
+    polyglue_token cppOwner{};
     value_fixture fixture{};
     REQUIRE(polyglue_context_open(&context) == POLYGLUE_OK);
-    REQUIRE(bind_c_store(context, &fixture, &c_owner) == POLYGLUE_OK);
+    REQUIRE(bind_c_store(context, &fixture, &cOwner) == POLYGLUE_OK);
 
-    auto consumer = messages::Store::connect(c_owner);
+    auto consumer = messages::Store::connect(cOwner);
     const std::string text("\xc3\xa9\x00\xf0\x9f\x92\xa1", 7);
     const std::vector<std::uint8_t> bytes{0xff, 0, 0x80};
     const messages::Packet packet{bytes, {text, true}};
@@ -35,22 +35,22 @@ int main() {
         REQUIRE(error.status() == POLYGLUE_INVALID_ARGUMENT);
     }
 
-    REQUIRE(bind_cpp_value_store(context, &cpp_owner) == POLYGLUE_OK);
-    check_c_values(cpp_owner);
+    REQUIRE(bind_cpp_value_store(context, &cppOwner) == POLYGLUE_OK);
+    check_c_values(cppOwner);
 
-    auto cpp_consumer = messages::Store::connect(cpp_owner);
+    auto cppConsumer = messages::Store::connect(cppOwner);
 
     try {
-        (void)cpp_consumer->text("bad result");
+        (void)cppConsumer->text("bad result");
         abort();
     } catch (const polyglue::RuntimeError& error) {
         REQUIRE(error.status() == POLYGLUE_INVALID_DESCRIPTOR);
     }
 
-    REQUIRE(polyglue_provider_release(c_owner) == POLYGLUE_OK);
-    REQUIRE(polyglue_provider_release(cpp_owner) == POLYGLUE_OK);
+    REQUIRE(polyglue_provider_release(cOwner) == POLYGLUE_OK);
+    REQUIRE(polyglue_provider_release(cppOwner) == POLYGLUE_OK);
     consumer.reset();
-    cpp_consumer.reset();
+    cppConsumer.reset();
     REQUIRE(fixture.destructions == 1);
     REQUIRE(polyglue_context_close(context) == POLYGLUE_OK);
     REQUIRE(polyglue_context_release(context) == POLYGLUE_OK);

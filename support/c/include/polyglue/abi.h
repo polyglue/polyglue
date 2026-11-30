@@ -61,8 +61,8 @@ extern "C" {
 typedef uint32_t polyglue_status;
 
 typedef struct polyglue_abi_header {
-    uint32_t abi_version;
-    uint32_t struct_size;
+    uint32_t abiVersion;
+    uint32_t structSize;
 } polyglue_abi_header;
 
 typedef struct polyglue_token {
@@ -92,7 +92,7 @@ typedef struct polyglue_provider_descriptor {
     const polyglue_abi_header* table;
     void* cookie;
     polyglue_destroy_provider destroy;
-    uint32_t view_count;
+    uint32_t viewCount;
     const polyglue_provider_view* views;
 } polyglue_provider_descriptor;
 
@@ -108,9 +108,9 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_open(polyglue_token*
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_close(polyglue_token control);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_release(polyglue_token control);
 
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_await_closed(polyglue_token control, uint64_t timeout_milliseconds);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_await_closed(polyglue_token control, uint64_t timeoutMilliseconds);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_close(polyglue_token attachment);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_await_closed(polyglue_token attachment, uint64_t timeout_milliseconds);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_await_closed(polyglue_token attachment, uint64_t timeoutMilliseconds);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_release(polyglue_token attachment);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_reference(polyglue_token ticket, polyglue_token* reference);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_reference_release(polyglue_token reference);
@@ -120,9 +120,9 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_retain(polyglue_tok
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_release(polyglue_token owner);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_lease(polyglue_token owner, uint32_t flags, polyglue_token* lease);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_revoke(polyglue_token lease);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_enter(polyglue_token owner, polyglue_contract_id contract, uint32_t table_size, polyglue_provider_call* call);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_enter(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize, polyglue_provider_call* call);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_leave(polyglue_token pin);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_supports(polyglue_token owner, polyglue_contract_id contract, uint32_t table_size);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_supports(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize);
 
 static inline int polyglue_provider_is_empty(polyglue_token owner) {
     return !owner.origin[0] && !owner.origin[1] && !owner.context && !owner.ticket;

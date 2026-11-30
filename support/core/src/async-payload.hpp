@@ -18,15 +18,15 @@ class AsyncPayload {
     }
 
     void accept(polyglue_async_payload& payload) noexcept {
-        stored_value = std::exchange(payload, {});
+        storedValue = std::exchange(payload, {});
     }
 
     void swap(AsyncPayload& other) noexcept {
-        std::swap(stored_value, other.stored_value);
+        std::swap(storedValue, other.storedValue);
     }
 
     void reset() noexcept {
-        const auto value = std::exchange(stored_value, {});
+        const auto value = std::exchange(storedValue, {});
 
         if (value.destroy != nullptr) {
             value.destroy(value.data);
@@ -34,11 +34,11 @@ class AsyncPayload {
     }
 
     const void* data() const noexcept {
-        return stored_value.data;
+        return storedValue.data;
     }
 
    private:
-    polyglue_async_payload stored_value{};
+    polyglue_async_payload storedValue{};
 };
 
 }  // namespace polyglue
