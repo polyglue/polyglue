@@ -1,0 +1,14 @@
+callback Progress(done: int64, total: int64): bool;
+
+callback Label(value: string): string;
+
+interface Downloader {
+    run(size: int64, progress: Progress): int64;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int64): bool;
+    forget(): void;
+    once(@ownership("one-shot") label: Label, text: string): string;
+    escape(progress: Progress): void;
+    late(): int32;
+    elsewhere(progress: Progress): int32;
+}

@@ -54,6 +54,20 @@ C++ uses `std::shared_ptr<Interface>`. When a ticket refers back to a C++ provid
 
 Optional, list and `Result` interface references, interface references in interfaces with async operations and references on other targets are not generated yet.
 
+## Callbacks
+
+A synchronous `callback` declaration such as `callback Progress(done: int64, total: int64): bool;` can be a parameter of a synchronous operation. C generates a one-entry table `pg_<module>_callback_progress_table`, a bind function and the call function `pg_<module>_call_progress_invoke`, and passes the callback as a `pg_token` provider owner. C++ maps it to `using Progress = std::function<bool(int64_t, int64_t)>`.
+
+`@ownership` on the parameter selects the lifetime:
+
+| Annotation | Lifetime |
+| --- | --- |
+| `@ownership("scoped")` or none | The generated C call leases the callback for the call and revokes the lease when the call returns. Later invocations fail with `PG_STALE_HANDLE`, and copies cannot extend the lease |
+| `@ownership("retained")` | The provider receives the owner ticket and may retain it. A C++ `std::function` keeps one shared reference and releases it once when the last copy is destroyed |
+| `@ownership("one-shot")` | The lease admits exactly one invocation. Another fails with `PG_INVALID_STATE` |
+
+A callback runs inline in the calling context. A callback bound in an attachment checks that attachment's owner executor, so an invocation from another domain fails with `PG_WRONG_EXECUTOR` before entry and never queues or blocks, whatever the affinity of the provider that invokes it. See `examples/native-callbacks`. Async callbacks, callbacks in records, results, optionals and lists, callback signatures that carry interface references or callbacks, and callbacks on other targets are not generated yet.
+
 ## C async operations
 
 The [sensor IDL](../examples/native-async/operations.idl) contains async record, text and void operations alongside synchronous operations. Generate and run the C11 fixture with the companion support library.

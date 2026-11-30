@@ -18,6 +18,8 @@ class NativeType:
     captures_list: bool = False
     interface: str = ""
     captures_providers: bool = False
+    callback: bool = False
+    lifetime: str = ""
 
     @property
     def record(self) -> bool:

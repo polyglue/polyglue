@@ -39,6 +39,7 @@ class Runtime {
     pg_status release_attachment(pg_token attachment);
     pg_status await_context(pg_token control, std::uint64_t timeout_milliseconds);
     pg_status retain(pg_token owner, pg_token& retained);
+    pg_status lease(pg_token owner, std::uint32_t flags, pg_token& lease);
     pg_status enter(pg_token owner, pg_contract_id contract, std::uint32_t table_size, pg_provider_call& call);
     pg_status retire(pg_token ticket, TicketKind kind);
 

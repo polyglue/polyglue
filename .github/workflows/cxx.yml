@@ -46,6 +46,14 @@ jobs:
           cmake --build build/interface-consumer --parallel
           ctest --test-dir build/interface-consumer --output-on-failure
 
+      - name: Callbacks
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-callbacks/module.yaml --target cpp --output build/generated-callbacks
+          cmake -S examples/native-callbacks -B build/callback-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-callbacks" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/callback-consumer --parallel
+          ctest --test-dir build/callback-consumer --output-on-failure
+
       - name: Values
         run: |
           uv run --locked polyglue generate --config examples/native-values/module.yaml --target cpp --output build/generated-values

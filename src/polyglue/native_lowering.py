@@ -2,6 +2,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 from graphlib import TopologicalSorter
 
+from polyglue.callable_signature import CallableSignature
 from polyglue.constant_body import ConstantBody
 from polyglue.contract_graph import ContractGraph
 from polyglue.declaration import Declaration
@@ -33,6 +34,7 @@ from polyglue.type_expression import TypeExpression
 _ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _REFERENCE_TARGETS = {"c", "cpp"}
+_LIFETIMES = {'"scoped"': "scoped", '"retained"': "retained", '"one-shot"': "one-shot"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
@@ -132,8 +134,8 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
                 if element.name in (_VALUE_TYPES.keys() | _SCALAR_SEQUENCES) or (not element.builtin and scope.symbols[scope.resolve(element.name, element.span)].kind in _NOMINAL_KINDS):
                     continue
 
-        if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody, EnumBody)):
-            raise _unsupported("Expected a public record, interface, enum or flags declaration", declaration.span)
+        if not declaration.public or not isinstance(declaration.body, (RecordBody, InterfaceBody, EnumBody, CallableSignature)):
+            raise _unsupported("Expected a public record, interface, callback, enum or flags declaration", declaration.span)
 
         c_name, cpp_name = lower_names(declaration.name, declaration.span, type_name=True)
         _reserve(c_name, c_names, declaration.span)
@@ -141,6 +143,12 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
 
         if isinstance(declaration.body, RecordBody):
             types[identity] = NativeType(identity, f"{prefix}_value_{c_name}", cpp_name)
+
+        if isinstance(declaration.body, CallableSignature):
+            if declaration.body.asynchronous:
+                raise _unsupported("Async callbacks are not implemented", declaration.span)
+
+            types[identity] = NativeType(identity, "pg_token", cpp_name, owned_name="pg_token", interface=f"{prefix}_callback_{c_name}", captures_providers=True, callback=True)
 
         # Version 1 passes references only to interfaces without async operations.
         if isinstance(declaration.body, InterfaceBody) and not any(method.asynchronous for method in declaration.body.methods):
@@ -236,6 +244,20 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
         if isinstance(declaration.body, InterfaceBody):
             lowered_interfaces.append((identity, declaration, _lower_interface(declaration, declaration.body, identity, scope, types, prefix, graph, results, target)))
 
+        # A callback lowers to a one-operation interface whose single operation is invoke.
+        if isinstance(declaration.body, CallableSignature):
+            if target not in _REFERENCE_TARGETS:
+                raise _unsupported("Callbacks currently require the C or C++ target", declaration.span)
+
+            body = InterfaceBody(None, (replace(declaration.body, name="invoke"),))
+            lowered = _lower_interface(declaration, body, identity, scope, types, prefix, graph, results, target, callback=True)
+            invoke = lowered.operations[0]
+
+            if any(item.captures_providers for item in (invoke.result, *(argument.type for argument in invoke.arguments))):
+                raise _unsupported("Callback signatures with interface references or callbacks are not implemented", declaration.span)
+
+            lowered_interfaces.append((identity, declaration, lowered))
+
     # Contracts are sealed after every interface node exists, so interfaces may refer to each other.
     interfaces = []
     interface_identities = set()
@@ -302,13 +324,13 @@ def _lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants:
     return NativeEnum(native_type, tuple(members), flags, known_mask)
 
 
-def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], target: str) -> NativeInterface:
+def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], target: str, *, callback: bool = False) -> NativeInterface:
 
     if body.base is not None:
         raise _unsupported("Native interface inheritance is not implemented", declaration.span)
 
     c_name, cpp_name = lower_names(declaration.name, declaration.span, type_name=True)
-    c_interface = f"{prefix}_interface_{c_name}"
+    c_interface = f"{prefix}_{'callback' if callback else 'interface'}_{c_name}"
     c_members = {"header"}
     cpp_members = {"bind", "connect", cpp_name}
     operations = []
@@ -325,7 +347,7 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         c_method, cpp_method = lower_names(method.name, method.metadata.span)
         _reserve(c_method, c_members, method.metadata.span)
         _reserve(cpp_method, cpp_members, method.metadata.span)
-        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix)
+        arguments = _fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, parameters=True)
         result = _lower_return_type(method.return_type, scope, types, prefix, results, allow_result=target in _RESULT_TARGETS)
         function = f"{prefix}_call_{c_name}_{c_method}"
         async_prefix = f"{prefix}_async_{c_name}_{c_method}" if method.asynchronous else ""
@@ -340,8 +362,8 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
     if asynchronous and any(item.captures_providers for operation in operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
         raise _unsupported("Interface references in an interface with async operations are not implemented", declaration.span)
 
-    graph.add(interface_node(identity, c_interface, cpp_name, operations))
-    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous)
+    graph.add(interface_node(identity, c_interface, cpp_name, operations, "callback" if callback else "interface"))
+    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback)
 
 
 def _seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph) -> NativeInterface:
@@ -350,24 +372,53 @@ def _seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph
     return replace(interface, operations=operations, contract=contract)
 
 
-def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> tuple[NativeField, ...]:
+def _fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, parameters: bool = False) -> tuple[NativeField, ...]:
     lowered = []
     c_names: set[str] = set()
     cpp_names: set[str] = set()
 
     for name, node, metadata in fields:
-        _check_metadata(metadata)
         c_name, cpp_name = lower_names(name, node.span)
         _reserve(c_name, c_names, node.span)
         _reserve(cpp_name, cpp_names, node.span)
-        lowered.append(NativeField(name, c_name, cpp_name, _lower_type(node, scope, types, prefix)))
+        native_type = _lower_type(node, scope, types, prefix)
+
+        if native_type.callback and not parameters:
+            raise _unsupported("Callbacks are only implemented as operation parameters", node.span)
+
+        if native_type.callback:
+            native_type = replace(native_type, lifetime=_callback_lifetime(metadata))
+        else:
+            _check_metadata(metadata)
+
+        lowered.append(NativeField(name, c_name, cpp_name, native_type))
 
     return tuple(lowered)
 
 
+def _callback_lifetime(metadata: SyntaxMetadata) -> str:
+    lifetime = "scoped"
+
+    for annotation in metadata.annotations:
+        argument = annotation.arguments[0].value if len(annotation.arguments) == 1 and annotation.arguments[0].name is None else None
+        value = _LIFETIMES.get(argument.token) if argument is not None and argument.token is not None else None
+
+        if annotation.name != ("ownership",) or value is None or len(metadata.annotations) > 1:
+            raise _unsupported('Expected one @ownership("scoped"), @ownership("retained") or @ownership("one-shot") annotation on a callback parameter', annotation.span)
+
+        lifetime = value
+
+    return lifetime
+
+
 def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, results: dict[str, NativeType], *, allow_result: bool) -> NativeType:
     if node.name != ("Result",):
-        return _lower_type(node, scope, types, prefix, result=True)
+        lowered = _lower_type(node, scope, types, prefix, result=True)
+
+        if lowered.callback:
+            raise _unsupported("Callbacks are only implemented as operation parameters", node.span)
+
+        return lowered
 
     if not allow_result:
         raise _unsupported("Result operations currently require the C, C++, Dart, Kotlin or Swift target", node.span)

@@ -20,6 +20,7 @@ enum class TicketKind : std::uint64_t {
     value = 12,
     context_reference = 13,
     attachment = 14,
+    lease = 15,
 };
 
 }  // namespace polyglue

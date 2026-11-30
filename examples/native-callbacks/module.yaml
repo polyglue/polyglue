@@ -1,0 +1,3 @@
+module:
+  name: transfers
+sources: [progress.idl]

@@ -10,3 +10,4 @@ class NativeInterface:
     operations: tuple[NativeOperation, ...]
     contract: bytes
     has_async: bool
+    callback: bool = False

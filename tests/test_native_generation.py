@@ -221,6 +221,15 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("interface Session { async load(): int32; share(other: Service): int32; } interface Service { id(): int32; }", "NATIVE_UNSUPPORTED"),
         ("interface Session { async load(): int32; } interface Service { open(): Session; }", "NATIVE_UNSUPPORTED"),
         ("interface Service { load(): list<Service>; }", "NATIVE_UNSUPPORTED"),
+        ("async callback Done(): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
+        ("callback Done(): void; record Holder { done: Done; }", "NATIVE_UNSUPPORTED"),
+        ("callback Done(): void; interface Service { make(): Done; }", "NATIVE_UNSUPPORTED"),
+        ("callback Done(service: Service): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
+        ('callback Done(): void; interface Service { run(@ownership("borrowed") done: Done): void; }', "NATIVE_UNSUPPORTED"),
+        ("callback Done(): void; interface Service { run(@ownership(1) done: Done): void; }", "NATIVE_UNSUPPORTED"),
+        ('callback Done(): void; interface Service { run(@thread("main") done: Done): void; }', "NATIVE_UNSUPPORTED"),
+        ('callback Done(): void; interface Service { run(@ownership("retained") @ownership("retained") done: Done): void; }', "NATIVE_UNSUPPORTED"),
+        ('interface Service { run(@ownership("retained") count: int32): void; }', "NATIVE_UNSUPPORTED"),
         ("interface Service { static load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
         ("interface Parent { id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
         ("record Value { new: int32; }", "NATIVE_NAME"),
@@ -503,11 +512,11 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
         Compiler.from_file(project(tmp_path / "record", record_source)).validate("c")
 
     constant_source = "private const Pairs: list<list<int32>> = [[1]]; interface Service { run(): void; }"
-    with pytest.raises(SemanticError, match="Expected a public record, interface, enum or flags declaration"):
+    with pytest.raises(SemanticError, match="Expected a public record, interface, callback, enum or flags declaration"):
         Compiler.from_file(project(tmp_path / "nested", constant_source)).validate("c")
 
     set_source = "private const Numbers: set<int32> = [1]; interface Service { run(): void; }"
-    with pytest.raises(SemanticError, match="Expected a public record, interface, enum or flags declaration"):
+    with pytest.raises(SemanticError, match="Expected a public record, interface, callback, enum or flags declaration"):
         Compiler.from_file(project(tmp_path / "set", set_source)).validate("c")
 
 
@@ -1005,3 +1014,20 @@ def test_interface_references_lower_to_owned_provider_tickets_with_mutual_contra
     assert badge.type.captures_providers and badge.type.owned_name == "polyglue_owned_pg_demo_value_badge"
     assert {item.identity for item in plan.fingerprints} == {("demo", "Badge"), ("demo", "Greeter"), ("demo", "Registry")}
     assert plan.interfaces[0].contract != plan.interfaces[1].contract
+
+
+def test_callbacks_lower_to_invoke_tables_with_parameter_lifetimes(tmp_path):
+    source = 'callback Progress(done: int64): bool; interface Downloader { run(progress: Progress): void; keep(@ownership("retained") progress: Progress): void; once(@ownership("one-shot") progress: Progress): void; }'
+    compiler = Compiler.from_file(project(tmp_path, source))
+    plan = compiler.validate("cpp")
+    downloader, progress = plan.interfaces
+
+    assert (progress.c_name, progress.callback, [operation.function for operation in progress.operations]) == ("pg_demo_callback_progress", True, ["pg_demo_call_progress_invoke"])
+    assert [operation.arguments[0].type.lifetime for operation in downloader.operations] == ["scoped", "retained", "one-shot"]
+    assert len({item.semantic for item in plan.fingerprints}) == 2
+
+    with pytest.raises(SemanticError, match="Interface references currently require the C or C\\+\\+ target"):
+        compiler.validate("kotlin")
+
+    with pytest.raises(SemanticError, match="Callbacks currently require the C or C\\+\\+ target"):
+        Compiler.from_file(project(tmp_path / "declared", "callback Progress(done: int64): bool; record Item { id: int32; }")).validate("kotlin")

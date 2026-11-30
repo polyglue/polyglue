@@ -101,9 +101,18 @@ pg_status Runtime::reference_context(pg_token ticket, pg_token& reference) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<Context> context;
     std::shared_ptr<Provider> provider;
+    std::shared_ptr<Attachment> attachment;
     auto status = find_admission(ticket, context);
 
-    if (status == PG_WRONG_HANDLE_KIND) {
+    if (status == PG_WRONG_HANDLE_KIND && check(ticket, TicketKind::attachment) == PG_OK) {
+        status = find_attachment(ticket, attachment);
+
+        if (status == PG_OK && attachment->closing) {
+            return PG_CLOSED_ATTACHMENT;
+        }
+
+        context = status == PG_OK ? attachment->context : nullptr;
+    } else if (status == PG_WRONG_HANDLE_KIND) {
         status = find_provider(ticket, TicketKind::provider, provider);
         context = status == PG_OK ? contexts_.at(ticket.context) : nullptr;
     }
@@ -308,6 +317,30 @@ pg_status Runtime::await_context(pg_token control, std::uint64_t timeout_millise
     return drained ? PG_OK : PG_DRAIN_PENDING;
 }
 
+pg_status Runtime::lease(pg_token owner, std::uint32_t flags, pg_token& lease) {
+    const std::lock_guard lock(mutex_);
+    std::shared_ptr<Provider> provider;
+    const auto status = find_provider(owner, TicketKind::provider, provider);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    if (contexts_.at(owner.context)->closing) {
+        return PG_CLOSED_CONTEXT;
+    }
+
+    const auto token = issue(owner.context, TicketKind::lease);
+
+    if (token.ticket == 0) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    tickets_.emplace(token.ticket, Ticket{token.context, provider, flags == PG_LEASE_ONE_SHOT});
+    lease = token;
+    return PG_OK;
+}
+
 pg_status Runtime::retain(pg_token owner, pg_token& retained) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<Provider> provider;
@@ -337,7 +370,8 @@ pg_status Runtime::enter(pg_token owner, pg_contract_id contract, std::uint32_t 
 
     {
         const std::lock_guard lock(mutex_);
-        const auto status = find_provider(owner, TicketKind::provider, provider);
+        const auto kind = check(owner, TicketKind::lease) == PG_OK ? TicketKind::lease : TicketKind::provider;
+        const auto status = find_provider(owner, kind, provider);
 
         if (status != PG_OK) {
             return status;
@@ -352,7 +386,8 @@ pg_status Runtime::enter(pg_token owner, pg_contract_id contract, std::uint32_t 
     }
 
     const std::lock_guard lock(mutex_);
-    const auto status = find_provider(owner, TicketKind::provider, provider);
+    const auto kind = check(owner, TicketKind::lease) == PG_OK ? TicketKind::lease : TicketKind::provider;
+    const auto status = find_provider(owner, kind, provider);
 
     if (status != PG_OK) {
         return status;
@@ -360,6 +395,12 @@ pg_status Runtime::enter(pg_token owner, pg_contract_id contract, std::uint32_t 
 
     if (contexts_.at(owner.context)->closing) {
         return PG_CLOSED_CONTEXT;
+    }
+
+    auto& entry = tickets_.at(owner.ticket);
+
+    if (entry.one_shot && entry.consumed) {
+        return PG_INVALID_STATE;
     }
 
     auto* attachment = provider->attachment();
@@ -383,6 +424,7 @@ pg_status Runtime::enter(pg_token owner, pg_contract_id contract, std::uint32_t 
     }
 
     tickets_.emplace(pin.ticket, Ticket{pin.context, provider});
+    entry.consumed = true;
 
     if (attachment != nullptr) {
         attachment->executions.fetch_add(1, std::memory_order_relaxed);

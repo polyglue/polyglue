@@ -210,6 +210,19 @@ extern "C" pg_status PG_CALL pg_provider_release(pg_token owner) {
     return call_runtime(&Runtime::retire, owner, TicketKind::provider);
 }
 
+extern "C" pg_status PG_CALL pg_provider_lease(pg_token owner, uint32_t flags, pg_token* lease) {
+    if (!aligned(lease) || flags > PG_LEASE_ONE_SHOT) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    *lease = {};
+    return call_runtime(&Runtime::lease, owner, flags, *lease);
+}
+
+extern "C" pg_status PG_CALL pg_provider_revoke(pg_token lease) {
+    return call_runtime(&Runtime::retire, lease, TicketKind::lease);
+}
+
 extern "C" pg_status PG_CALL pg_provider_enter(pg_token owner, pg_contract_id contract, uint32_t table_size, pg_provider_call* call) {
     if (!aligned(call)) {
         return PG_INVALID_ARGUMENT;

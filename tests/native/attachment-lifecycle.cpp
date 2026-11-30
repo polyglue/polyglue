@@ -56,12 +56,16 @@ void test_attachment_close_revokes_admission_and_drains_resumably() {
     CHECK(pg_context_attach(context, &owner_executor, &attachment) == PG_OK && attachment.context == context.context);
     CHECK(pg_attachment_await_closed(attachment, 0) == PG_INVALID_STATE);
     CHECK(bind(attachment, &owner) == PG_OK);
+    CHECK(pg_context_reference(attachment, &late) == PG_OK && late.context == context.context);
+    CHECK(pg_context_reference_release(late) == PG_OK);
+    late = {};
     CHECK(pg_provider_enter(owner, contract, sizeof(table), &call) == PG_OK);
 
     CHECK(pg_attachment_close(attachment) == PG_DRAIN_PENDING);
     CHECK(pg_attachment_close(attachment) == PG_DRAIN_PENDING);
     CHECK(pg_provider_enter(owner, contract, sizeof(table), &rejected) == PG_CLOSED_ATTACHMENT);
     CHECK(bind(attachment, &late) == PG_CLOSED_ATTACHMENT && empty(late));
+    CHECK(pg_context_reference(attachment, &late) == PG_CLOSED_ATTACHMENT && empty(late));
     CHECK(pg_attachment_await_closed(attachment, 0) == PG_DRAIN_PENDING);
     CHECK(pg_attachment_release(attachment) == PG_DRAIN_PENDING);
 

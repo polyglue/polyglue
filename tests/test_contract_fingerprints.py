@@ -40,7 +40,7 @@ def test_golden_digests_ignore_declaration_order_files_and_generated_names(tmp_p
     expected = digests(original)
 
     assert list(expected) == ["demo.Item", "demo.State", "demo.Store"]
-    assert expected["demo.Store"][2] == "87e5d5d42759dc827012279e12cf24115c9b5f72033517c14975324e5c90c377"
+    assert expected["demo.Store"][2] == "cccfce8cc0ad995458d46c12b016f56d6fa8119e425fd4e901944a26c20736c6"
     assert len({value for values in expected.values() for value in values}) == 12
     assert digests(reordered) == expected
     assert contract_words(reordered) == contract_words(original)

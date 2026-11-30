@@ -76,3 +76,8 @@ add_executable(executor-affinity executor-affinity.cpp)
 set_target_properties(executor-affinity PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(executor-affinity PRIVATE PolyGlue::runtime Threads::Threads)
 add_test(NAME executor-affinity COMMAND executor-affinity)
+
+add_executable(provider-lease provider-lease.c)
+set_target_properties(provider-lease PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_link_libraries(provider-lease PRIVATE PolyGlue::runtime)
+add_test(NAME provider-lease COMMAND provider-lease)

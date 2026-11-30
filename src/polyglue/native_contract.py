@@ -36,13 +36,13 @@ def enum_node(definition: NativeEnum) -> ContractNode:
     return ContractNode(definition.type.identity, definition.type.nominal, semantic, abi, public, frozenset())
 
 
-def interface_node(identity: tuple[str, ...], c_name: str, cpp_name: str, operations: Iterable[NativeOperation]) -> ContractNode:
+def interface_node(identity: tuple[str, ...], c_name: str, cpp_name: str, operations: Iterable[NativeOperation], kind: str) -> ContractNode:
     operations = tuple(operation for operation in operations)
-    semantic = tuple((operation.logical_name, bool(operation.async_prefix), tuple(_semantic_type(argument.type) for argument in operation.arguments), _semantic_type(operation.result)) for operation in operations)
+    semantic = tuple((operation.logical_name, bool(operation.async_prefix), tuple((_semantic_type(argument.type), argument.type.lifetime) for argument in operation.arguments), _semantic_type(operation.result)) for operation in operations)
     abi = tuple((bool(operation.async_prefix), tuple(_abi_type(argument.type) for argument in operation.arguments), _abi_type(operation.result)) for operation in operations)
     public = (c_name, cpp_name, tuple((operation.c_name, operation.cpp_name, operation.function, operation.async_prefix, tuple(_public_type(argument.type) for argument in operation.arguments), _public_type(operation.result)) for operation in operations))
     types = [operation.result for operation in operations] + [argument.type for operation in operations for argument in operation.arguments]
-    return ContractNode(identity, "interface", semantic, abi, public, _references(types))
+    return ContractNode(identity, kind, semantic, abi, public, _references(types))
 
 
 def _semantic_type(native_type: NativeType) -> CanonicalValue:
