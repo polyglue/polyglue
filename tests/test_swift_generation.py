@@ -14,7 +14,7 @@ def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
     swift = tmp_path / "swift"
     native = tmp_path / "native"
 
-    assert compiler.generate("swift", swift) == ("polyglue-native.h", "polyglue-native.swift", "native-abi/module.modulemap")
+    assert compiler.generate("swift", swift) == ("polyglue-native.h", "polyglue-abi.json", "polyglue-native.swift", "native-abi/module.modulemap")
     compiler.generate("c", native)
 
     assert (swift / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()

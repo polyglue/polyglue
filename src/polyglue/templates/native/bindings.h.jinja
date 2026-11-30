@@ -27,10 +27,12 @@
 
 #ifdef __cplusplus
 #define {{ plan.guard }}_ALIGNOF alignof
+#define {{ plan.guard }}_STATIC_ASSERT static_assert
 #define {{ plan.guard }}_ZERO {}
 extern "C" {
 #else
 #define {{ plan.guard }}_ALIGNOF _Alignof
+#define {{ plan.guard }}_STATIC_ASSERT _Static_assert
 #define {{ plan.guard }}_ZERO {0}
 #endif
 
@@ -154,10 +156,13 @@ static inline pg_status {{ interface.c_name }}_bind(pg_token context, const {{ i
 {% endfor %}
 
 {% endfor %}
+{% include "native/layout-assertions.h.jinja" %}
+
 #ifdef __cplusplus
 }
 #endif
 #undef {{ plan.guard }}_ALIGNOF
+#undef {{ plan.guard }}_STATIC_ASSERT
 #undef {{ plan.guard }}_ZERO
 
 #endif

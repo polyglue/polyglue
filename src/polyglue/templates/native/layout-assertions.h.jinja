@@ -1,0 +1,15 @@
+{% for profile in abi.profiles %}
+{% set profile_index = loop.index0 %}
+#{{ "if" if loop.first else "elif" }} {{ profile.condition }}
+{% for type in abi.types %}
+{% set layout = type.layouts[profile_index] %}
+{{ plan.guard }}_STATIC_ASSERT(sizeof({{ type.name }}) == {{ layout.size }}u, "{{ type.name }} size");
+{{ plan.guard }}_STATIC_ASSERT({{ plan.guard }}_ALIGNOF({{ type.name }}) == {{ layout.alignment }}u, "{{ type.name }} alignment");
+{% for field in layout.fields %}
+{{ plan.guard }}_STATIC_ASSERT(offsetof({{ type.name }}, {{ field.name }}) == {{ field.offset }}u, "{{ type.name }}.{{ field.name }} offset");
+{% endfor %}
+{% endfor %}
+{% endfor %}
+#else
+#error "PolyGlue generated bindings require a 32-bit or 64-bit pointer profile"
+#endif

@@ -16,6 +16,8 @@ ctest --test-dir build/consumer --output-on-failure
 
 The C target emits `polyglue-native.h` with record layouts, typed provider tables and calls. The C++ target includes that header and adds `polyglue-native.hpp` with native records, abstract provider classes and consumers. By default, it derives the C++ namespace from the IDL module in snake case. Set `targets.cpp.namespace` in `module.yaml` to use a public namespace such as `app::async_example`. The IDL name and C contract stay the same. [Async example manifest](../examples/native-async/module.yaml)
 
+Every target also writes `polyglue-abi.json`, a planned ABI inventory with the size, alignment, field offsets, ownership and legal tags of each generated C type for the `p64` and `p32` pointer profiles. The `p32` profile assumes 8-byte `uint64_t` alignment, as on WASM32 and arm64_32. The C header asserts the same values with static assertions, so a compiler with a different layout, such as 32-bit x86 with 4-byte `uint64_t` alignment, rejects the header. The inventory stays planned until the ABI freeze.
+
 C++ providers implement the declared abstract class. `bind` transfers the provider on success. `connect` retains an independent ticket for the returned proxy. C wrappers return `pg_status`. C++ proxies translate unsuccessful invocation statuses to `polyglue::RuntimeError`.
 
 The output bundle includes the native [support sources](native-support.md) from the installed generator and a manifest with SHA-256 hashes. Use the bundled `support/CMakeLists.txt` from your native project and link `PolyGlue::runtime` for C or `PolyGlue::cpp` for C++. Native compilation can run independently of the generator.

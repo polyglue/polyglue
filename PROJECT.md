@@ -2467,6 +2467,8 @@ There is one versioned C11-compatible profile per architecture and calling conve
 
 The freeze gate is a checked-in header, a layout inventory, compiled C and C++ and a real foreign FFI round trip. Other targets use the frozen or a separately proven profile.
 
+Status: every generated bundle writes `polyglue-abi.json` with the planned `p64` and `p32` layouts of each generated C type, and the C header asserts each size, alignment and field offset at compile time. A Python `ctypes` test checks the inventory against the host C ABI. Literal frozen values, the checked-in header and the version 1 freeze remain open.
+
 ### 11.10 Operational ABI inventory
 
 All adapters share one typed operational contract. The table lists semantic operations, not final symbols.

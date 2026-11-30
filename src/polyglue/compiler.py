@@ -4,6 +4,7 @@ from pathlib import Path
 
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
+from polyglue.abi_inventory import AbiInventory
 from polyglue.dart_profile import DartProfile
 from polyglue.generated_output import publish_native
 from polyglue.kotlin_profile import KotlinProfile
@@ -117,7 +118,8 @@ class Compiler:
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False) -> tuple[str, ...]:
         plan, span, profile = self._prepare(target, module)
         environment = Environment(loader=PackageLoader("polyglue", "templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
-        files = {"polyglue-native.h": environment.get_template("native/bindings.h.jinja").render(plan=plan).encode("utf-8")}
+        abi = AbiInventory(plan)
+        files = {"polyglue-native.h": environment.get_template("native/bindings.h.jinja").render(plan=plan, abi=abi).encode("utf-8"), "polyglue-abi.json": abi.document()}
 
         if target == "cpp":
             environment.filters["cpp_default"] = cpp_default

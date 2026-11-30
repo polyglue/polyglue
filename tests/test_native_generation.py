@@ -33,8 +33,8 @@ def test_native_bindings_emit_same_c_abi_for_both_targets_and_are_reproducible(t
     left = tmp_path / "c"
     right = tmp_path / "cpp"
 
-    assert compiler.generate("c", left) == ("polyglue-native.h",)
-    assert compiler.generate("cpp", right) == ("polyglue-native.h", "polyglue-native.hpp")
+    assert compiler.generate("c", left) == ("polyglue-native.h", "polyglue-abi.json")
+    assert compiler.generate("cpp", right) == ("polyglue-native.h", "polyglue-abi.json", "polyglue-native.hpp")
 
     header = (left / "polyglue-native.h").read_bytes()
     assert header == (right / "polyglue-native.h").read_bytes()
@@ -175,7 +175,7 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
     assert json.loads(capsys.readouterr().out) == {"modules": [{"module": "demo", "targets": ["c"]}]}
     assert set(tmp_path.iterdir()) == initial
     assert main(["generate", *arguments, "--output", str(destination)]) == 0
-    assert json.loads(capsys.readouterr().out) == {"outputs": [{"module": "demo", "target": "c", "output": str(destination), "files": ["polyglue-native.h"]}]}
+    assert json.loads(capsys.readouterr().out) == {"outputs": [{"module": "demo", "target": "c", "output": str(destination), "files": ["polyglue-native.h", "polyglue-abi.json"]}]}
 
 
 def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path, capsys):
@@ -192,7 +192,7 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
     assert main(["generate", *no_targets, "--output", str(tmp_path / "out")]) == 1
     assert "Choose --target when --output is used" in capsys.readouterr().err
     assert main(["generate", *no_targets]) == 0
-    assert capsys.readouterr().out == f"Generated 1 c files for demo in {tmp_path / 'build/native/c'}.\nGenerated 2 cpp files for demo in {tmp_path / 'generated/cpp'}.\n"
+    assert capsys.readouterr().out == f"Generated 2 c files for demo in {tmp_path / 'build/native/c'}.\nGenerated 3 cpp files for demo in {tmp_path / 'generated/cpp'}.\n"
     assert "struct app_demo_value_outer" in (tmp_path / "build/native/c/polyglue-native.h").read_text(encoding="utf-8")
     assert (tmp_path / "generated/cpp/polyglue-native.hpp").is_file()
 
@@ -715,7 +715,7 @@ def test_project_generates_every_module_like_separate_generation(tmp_path, capsy
 
     assert main(["generate", "--config", str(together)]) == 0
     output = capsys.readouterr().out.splitlines()
-    assert output[0] == f"Generated 1 c files for domain in {tmp_path / 'together/domain/generated/c'}."
+    assert output[0] == f"Generated 2 c files for domain in {tmp_path / 'together/domain/generated/c'}."
     assert len(output) == 4
     assert main(["generate", "--config", str(together), "--target", "c", "--output", str(tmp_path / "out")]) == 1
     assert "MODULE_REQUIRED: Use a module YAML when --output is used" in capsys.readouterr().err

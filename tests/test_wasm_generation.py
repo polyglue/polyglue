@@ -16,7 +16,7 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
     native = tmp_path / "native"
 
     assert compiler.validate("wasm").module == ("demo",)
-    assert compiler.generate("wasm", bundle) == ("polyglue-native.h", "polyglue-wasm.cpp", "polyglue-wasm.mjs", "polyglue-wasm.d.mts")
+    assert compiler.generate("wasm", bundle) == ("polyglue-native.h", "polyglue-abi.json", "polyglue-wasm.cpp", "polyglue-wasm.mjs", "polyglue-wasm.d.mts")
     compiler.generate("c", native)
 
     assert (bundle / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
