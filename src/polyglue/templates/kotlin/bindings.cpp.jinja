@@ -11,7 +11,7 @@
 #include <polyglue/jni-async-consumer.hpp>
 {% endif %}
 
-namespace pg_jni = polyglue::jni;
+namespace polyglue_jni = polyglue::jni;
 
 namespace {
 
@@ -38,37 +38,37 @@ namespace {
 {% include "kotlin/async-consumer.cpp.jinja" %}
 
 {% else %}
-pg_status PG_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+polyglue_status POLYGLUE_CALL provide_{{ operation.function }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* result_cookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, {{ output_width }}> output{};
-    const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
-{{ send_arguments(fields) }}        return PG_OK;
+    const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] polyglue_jni::ByteArrays& references) noexcept -> polyglue_status {
+{{ send_arguments(fields) }}        return POLYGLUE_OK;
     };
-    const auto receive = [&]([[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
+    const auto receive = [&]([[maybe_unused]] polyglue_jni::ByteArrays& references) noexcept -> polyglue_status {
 {% if output_width %}
-        [[maybe_unused]] std::array<pg_jni::ByteArrays::Snapshot, {{ output_width if output_slots else 0 }}> buffers{};
+        [[maybe_unused]] std::array<polyglue_jni::ByteArrays::Snapshot, {{ output_width if output_slots else 0 }}> buffers{};
 {% if operation.result.owned_name %}
         {{ operation.result.c_name }} value{};
-{{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "PG_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
+{{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "POLYGLUE_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
         return submit(result_cookie, value);
 {% else %}
-{{ read_value(operation.result, "*result", "output.data()", 0, "references", "buffers.data()", "PG_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
-        return PG_OK;
+{{ read_value(operation.result, "*result", "output.data()", 0, "references", "buffers.data()", "POLYGLUE_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
+        return POLYGLUE_OK;
 {% endif %}
 {% else %}
-        return PG_OK;
+        return POLYGLUE_OK;
 {% endif %}
     };
-    const auto* provider = static_cast<const pg_jni::Provider*>(cookie);
+    const auto* provider = static_cast<const polyglue_jni::Provider*>(cookie);
     return provider->call({{ operation_index }}, input, output, {{ input_refs }}, {{ output_refs }}, send, receive);
 }
 
-pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArray arguments, jobjectArray argument_bytes, jlongArray result, jobjectArray result_bytes) noexcept {
+polyglue_status consume_{{ operation.function }}(JNIEnv* env, polyglue_token owner, jlongArray arguments, jobjectArray argument_bytes, jlongArray result, jobjectArray result_bytes) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, {{ output_width }}> output{};
 
-    if (!pg_jni::matches<{{ output_width }}>(env, result) || !pg_jni::read(env, arguments, input) || !pg_jni::ByteArrays::matches(env, argument_bytes, {{ input_refs }}) || !pg_jni::ByteArrays::matches(env, result_bytes, {{ output_refs }})) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::matches<{{ output_width }}>(env, result) || !polyglue_jni::read(env, arguments, input) || !polyglue_jni::ByteArrays::matches(env, argument_bytes, {{ input_refs }}) || !polyglue_jni::ByteArrays::matches(env, result_bytes, {{ output_refs }})) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
 {{ decode_arguments(fields, input_slots, input_width) }}{% if output_width %}
@@ -76,26 +76,26 @@ pg_status consume_{{ operation.function }}(JNIEnv* env, pg_token owner, jlongArr
 {% endif %}
     const auto status = {{ operation.function }}(owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}{% if output_width %}, &native_result{% endif %});
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
 {% if operation.result.owned_name %}
-{% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+{% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&native_result, {{ release }});
 {% endif %}
 {% if output_width %}
-    [[maybe_unused]] pg_jni::ByteArrays output_values(env, result_bytes);
+    [[maybe_unused]] polyglue_jni::ByteArrays output_values(env, result_bytes);
 {{ write_value(operation.result, "native_result", "output.data()", 0, "output_values", owned=true) | trim | indent(4, first=true) }}
 
 {% endif %}
-    return pg_jni::write(env, result, output) ? PG_OK : PG_INVALID_ARGUMENT;
+    return polyglue_jni::write(env, result, output) ? POLYGLUE_OK : POLYGLUE_INVALID_ARGUMENT;
 }
 
 {% endif %}
 {% endfor %}
 const {{ interface.c_name }}_table {{ interface.c_name }}_jvm_table = {
-    {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+    {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
 {% for operation in interface.operations %}
     provide_{{ operation.function }},
 {% endfor %}
@@ -106,36 +106,36 @@ const {{ interface.c_name }}_table {{ interface.c_name }}_jvm_table = {
 
 {% for interface in plan.interfaces %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeBind(JNIEnv* env, jobject, jlongArray context, jobject callback, jlongArray output) {
-    pg_token control{};
+    polyglue_token control{};
 
-    if (!pg_jni::matches<4>(env, output) || !pg_jni::read_token(env, context, control)) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::matches<4>(env, output) || !polyglue_jni::read_token(env, context, control)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    pg_jni::Provider* provider = nullptr;
-    const auto created = pg_jni::Provider::create(env, callback, provider);
+    polyglue_jni::Provider* provider = nullptr;
+    const auto created = polyglue_jni::Provider::create(env, callback, provider);
 
-    if (created != PG_OK) {
-        return pg_jni::status_word(created);
+    if (created != POLYGLUE_OK) {
+        return polyglue_jni::status_word(created);
     }
 
-    pg_token owner{};
-    const auto status = {{ interface.c_name }}_bind(control, &{{ interface.c_name }}_jvm_table, provider, pg_jni::Provider::destroy, &owner);
+    polyglue_token owner{};
+    const auto status = {{ interface.c_name }}_bind(control, &{{ interface.c_name }}_jvm_table, provider, polyglue_jni::Provider::destroy, &owner);
 
-    if (status != PG_OK) {
-        pg_jni::Provider::destroy(provider);
-        return pg_jni::status_word(status);
+    if (status != POLYGLUE_OK) {
+        polyglue_jni::Provider::destroy(provider);
+        return polyglue_jni::status_word(status);
     }
 
-    return pg_jni::status_word(pg_jni::publish_owner(env, output, owner));
+    return polyglue_jni::status_word(polyglue_jni::publish_owner(env, output, owner));
 }
 
 {% if interface.has_async %}
 extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeFinish(JNIEnv* env, jobject, jint operation, jlongArray completion_words, jlongArray execution_words, jint status, jlongArray result, jobjectArray result_bytes) {
-    pg_token completion{};
-    pg_token execution{};
+    polyglue_token completion{};
+    polyglue_token execution{};
 
-    if (!pg_jni::read_token(env, completion_words, completion) || !pg_jni::read_token(env, execution_words, execution)) {
+    if (!polyglue_jni::read_token(env, completion_words, completion) || !polyglue_jni::read_token(env, execution_words, execution)) {
         return;
     }
 
@@ -143,7 +143,7 @@ extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
 {% for operation in interface.operations %}
 {% if operation.async_contract %}
         case {{ loop.index0 }}:
-            finish_{{ operation.function }}(env, completion, static_cast<pg_status>(status), result, result_bytes);
+            finish_{{ operation.function }}(env, completion, static_cast<polyglue_status>(status), result, result_bytes);
             break;
 {% endif %}
 {% endfor %}
@@ -151,98 +151,98 @@ extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
             break;
     }
 
-    (void)pg_async_execution_end(execution);
-    (void)pg_async_execution_release(execution);
-    (void)pg_async_completion_release(completion);
+    (void)polyglue_async_execution_end(execution);
+    (void)polyglue_async_execution_release(execution);
+    (void)polyglue_async_completion_release(completion);
 }
 
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeStart(JNIEnv* env, jobject, jlongArray context, jlongArray owner, jlongArray cancellation, jint operation, jlongArray arguments, jobjectArray argument_bytes, jobject consumer) {
-    pg_token control{};
-    pg_token provider{};
-    pg_token token{};
+    polyglue_token control{};
+    polyglue_token provider{};
+    polyglue_token token{};
 
-    if (!pg_jni::read_token(env, context, control) || !pg_jni::read_token(env, owner, provider) || !pg_jni::read_token(env, cancellation, token)) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::read_token(env, context, control) || !polyglue_jni::read_token(env, owner, provider) || !polyglue_jni::read_token(env, cancellation, token)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     switch (operation) {
 {% for operation in interface.operations %}
 {% if operation.async_contract %}
         case {{ loop.index0 }}:
-            return pg_jni::status_word(start_{{ operation.function }}(env, control, provider, token, arguments, argument_bytes, consumer));
+            return polyglue_jni::status_word(start_{{ operation.function }}(env, control, provider, token, arguments, argument_bytes, consumer));
 {% endif %}
 {% endfor %}
         default:
-            return PG_INVALID_ARGUMENT;
+            return POLYGLUE_INVALID_ARGUMENT;
     }
 }
 
 {% endif %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeConnect(JNIEnv* env, jobject, jlongArray owner, {% if interface.has_async %}jlongArray context, {% endif %}jlongArray output) {
-    pg_token token{};
+    polyglue_token token{};
 
-    if (!pg_jni::matches<4>(env, output) || !pg_jni::read_token(env, owner, token)) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::matches<4>(env, output) || !polyglue_jni::read_token(env, owner, token)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
 {% if interface.has_async %}
-    pg_token control{};
+    polyglue_token control{};
 
-    if (!pg_jni::read_token(env, context, control)) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::read_token(env, context, control)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    const auto validated = pg_async_binding_validate(control, token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+    const auto validated = polyglue_async_binding_validate(control, token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
 
-    if (validated != PG_OK) {
-        return pg_jni::status_word(validated);
+    if (validated != POLYGLUE_OK) {
+        return polyglue_jni::status_word(validated);
     }
 {% else %}
-    pg_provider_call call{};
-    const auto entered = pg_provider_enter(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
+    polyglue_provider_call call{};
+    const auto entered = polyglue_provider_enter(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
 
-    if (entered != PG_OK) {
-        return pg_jni::status_word(entered);
+    if (entered != POLYGLUE_OK) {
+        return polyglue_jni::status_word(entered);
     }
 {% endif %}
 
-    pg_token retained{};
-    const auto status = pg_provider_retain(token, &retained);
+    polyglue_token retained{};
+    const auto status = polyglue_provider_retain(token, &retained);
 {% if not interface.has_async %}
-    const auto left = pg_provider_leave(call.pin);
+    const auto left = polyglue_provider_leave(call.pin);
 {% endif %}
 
-    if (status != PG_OK) {
-        return pg_jni::status_word(status);
+    if (status != POLYGLUE_OK) {
+        return polyglue_jni::status_word(status);
     }
 
 {% if not interface.has_async %}
-    if (left != PG_OK) {
-        pg_provider_release(retained);
-        return pg_jni::status_word(left);
+    if (left != POLYGLUE_OK) {
+        polyglue_provider_release(retained);
+        return polyglue_jni::status_word(left);
     }
 {% endif %}
 
-    return pg_jni::status_word(pg_jni::publish_owner(env, output, retained));
+    return polyglue_jni::status_word(polyglue_jni::publish_owner(env, output, retained));
 }
 
 {% if interface.operations | rejectattr("async_contract") | list %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeInvoke(JNIEnv* env, jobject, jlongArray owner, jint operation, jlongArray arguments, jobjectArray argument_bytes, jlongArray result, jobjectArray result_bytes) {
-    pg_token token{};
+    polyglue_token token{};
 
-    if (!pg_jni::read_token(env, owner, token)) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::read_token(env, owner, token)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     switch (operation) {
 {% for operation in interface.operations %}
 {% if not operation.async_contract %}
         case {{ loop.index0 }}:
-            return pg_jni::status_word(consume_{{ operation.function }}(env, token, arguments, argument_bytes, result, result_bytes));
+            return polyglue_jni::status_word(consume_{{ operation.function }}(env, token, arguments, argument_bytes, result, result_bytes));
 {% endif %}
 {% endfor %}
         default:
-            return PG_INVALID_ARGUMENT;
+            return POLYGLUE_INVALID_ARGUMENT;
     }
 }
 

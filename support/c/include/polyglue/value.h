@@ -7,36 +7,36 @@
 extern "C" {
 #endif
 
-#define PG_VALUE_BYTES 1u
-#define PG_VALUE_UTF8 2u
-#define PG_DEFAULT_MAX_VALUE_BYTES UINT64_C(67108864)
+#define POLYGLUE_VALUE_BYTES 1u
+#define POLYGLUE_VALUE_UTF8 2u
+#define POLYGLUE_DEFAULT_MAX_VALUE_BYTES UINT64_C(67108864)
 
-typedef uint32_t pg_value_kind;
+typedef uint32_t polyglue_value_kind;
 
-typedef struct pg_bytes_view {
+typedef struct polyglue_bytes_view {
     const uint8_t* data;
     uint64_t size;
-} pg_bytes_view;
+} polyglue_bytes_view;
 
-typedef pg_status(PG_CALL* pg_value_reader)(void* cookie, pg_bytes_view view);
+typedef polyglue_status(POLYGLUE_CALL* polyglue_value_reader)(void* cookie, polyglue_bytes_view view);
 
-static inline uint64_t pg_value_default_limit(void) {
-    return PG_DEFAULT_MAX_VALUE_BYTES;
+static inline uint64_t polyglue_value_default_limit(void) {
+    return POLYGLUE_DEFAULT_MAX_VALUE_BYTES;
 }
 
-PG_API pg_status PG_CALL pg_value_validate(pg_value_kind kind, pg_bytes_view view);
-PG_API pg_status PG_CALL pg_value_copy(pg_token scope, pg_value_kind kind, pg_bytes_view view, pg_token* owner);
-PG_API pg_status PG_CALL pg_value_read(pg_token owner, pg_value_kind kind, pg_value_reader reader, void* cookie);
-PG_API pg_status PG_CALL pg_value_release(pg_token owner);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_validate(polyglue_value_kind kind, polyglue_bytes_view view);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_copy(polyglue_token scope, polyglue_value_kind kind, polyglue_bytes_view view, polyglue_token* owner);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_read(polyglue_token owner, polyglue_value_kind kind, polyglue_value_reader reader, void* cookie);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_value_release(polyglue_token owner);
 
-static inline int pg_value_is_empty(pg_token owner) {
+static inline int polyglue_value_is_empty(polyglue_token owner) {
     return !owner.origin[0] && !owner.origin[1] && !owner.context && !owner.ticket;
 }
 
-static inline void pg_value_clear(pg_token* owner) {
-    if (!pg_value_is_empty(*owner)) {
-        const pg_token empty = {{0, 0}, 0, 0};
-        (void)pg_value_release(*owner);
+static inline void polyglue_value_clear(polyglue_token* owner) {
+    if (!polyglue_value_is_empty(*owner)) {
+        const polyglue_token empty = {{0, 0}, 0, 0};
+        (void)polyglue_value_release(*owner);
         *owner = empty;
     }
 }

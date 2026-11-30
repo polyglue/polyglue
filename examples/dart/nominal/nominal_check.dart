@@ -29,9 +29,9 @@ void rejects(int status, void Function() operation) {
 
 Future<void> main(List<String> args) async {
   final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
-  final nativeBind = library.lookupFunction<_BindNative, _Bind>('pg_fixture_bind');
-  final nativeVerify = library.lookupFunction<_OwnerNative, _OwnerCall>('pg_fixture_verify');
-  final nativeRejectWords = library.lookupFunction<_OwnerNative, _OwnerCall>('pg_fixture_reject_words');
+  final nativeBind = library.lookupFunction<_BindNative, _Bind>('polyglue_fixture_bind');
+  final nativeVerify = library.lookupFunction<_OwnerNative, _OwnerCall>('polyglue_fixture_verify');
+  final nativeRejectWords = library.lookupFunction<_OwnerNative, _OwnerCall>('polyglue_fixture_reject_words');
   final bindings = NativeBindings.attach(library);
   final context = bindings.openContext();
 

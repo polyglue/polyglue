@@ -15,10 +15,10 @@ import '{{ name }}.dart';
 import '{{ interface.c_name }}.dart';
 import 'support/dart_bridge.dart';
 {% if profile.uses_arrays(profile.operation_types(interface)) %}
-import 'support/scalar_arrays.dart' as _pgArray;
+import 'support/scalar_arrays.dart' as _polyglueArray;
 {% endif %}
 {% if profile.uses_value_lists(profile.operation_types(interface)) %}
-import 'support/value_lists.dart' as _pgList;
+import 'support/value_lists.dart' as _polyglueList;
 {% endif %}
 {% if profile.needs_scalar_codec(profile.operation_types(interface)) %}
 import 'support/scalar_values.dart';
@@ -64,9 +64,9 @@ final class _Proxy implements {{ interface.cpp_name }} {
     @override
     {% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {% if operation.async_contract %}
-        return _bridge.invokeAsync(_owner, 'pg_dart_start_{{ operation.function }}', 'pg_dart_take_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, (input, inputValues) {
+        return _bridge.invokeAsync(_owner, 'polyglue_dart_start_{{ operation.function }}', 'polyglue_dart_take_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, (input, inputValues) {
 {% else %}
-        return _bridge.invoke(_owner, 'pg_dart_invoke_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, (input, inputValues) {
+        return _bridge.invoke(_owner, 'polyglue_dart_invoke_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, (input, inputValues) {
 {% endif %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
             {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "1") }}

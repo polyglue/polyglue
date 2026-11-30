@@ -15,7 +15,7 @@ def test_catalog_annotations_pass_on_their_positions_for_every_target():
         @deprecated("Use Account") @swift.name("Person") @kotlin.name("Person") @platform.apple(ios: "17.0", macos: "14")
         record User { @c.name("user_id") @cpp.name("userId") id: int64; }
         @javascript.name("Mode") enum Mode { @dart.name("ready") Ready = 1 }
-        variant Reply { @objc.name("PGText") Text: string; }
+        variant Reply { @objc.name("PolyGlueText") Text: string; }
         @thread("main") @swift.main_actor
         interface Service { @objc.selector("runWith:") @platform.apple(visionos: "1.0.1") run(@swift.label("_") @ownership("retained") done: Done): void; }
         callback Done(@python.name("value") @csharp.name("Value") @java.name("value") @typescript.name("value") value: int32): void;

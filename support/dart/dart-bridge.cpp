@@ -7,75 +7,75 @@
 
 namespace dart = polyglue::dart;
 
-extern "C" PG_DART_EXPORT std::uint32_t PG_CALL pg_dart_abi() {
+extern "C" POLYGLUE_DART_EXPORT std::uint32_t POLYGLUE_CALL polyglue_dart_abi() {
     return 3;
 }
 
-extern "C" PG_DART_EXPORT dart::Attachment* PG_CALL pg_dart_attach(dart::Invoke invoke, dart::Notify notify) {
+extern "C" POLYGLUE_DART_EXPORT dart::Attachment* POLYGLUE_CALL polyglue_dart_attach(dart::Invoke invoke, dart::Notify notify) {
     return invoke == nullptr || notify == nullptr ? nullptr : new (std::nothrow) dart::Attachment(invoke, notify);
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_detach(dart::Attachment* attachment) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_detach(dart::Attachment* attachment) {
     if (attachment == nullptr) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     if (!attachment->drained()) {
-        return PG_DRAIN_PENDING;
+        return POLYGLUE_DRAIN_PENDING;
     }
 
     delete attachment;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-extern "C" PG_DART_EXPORT void* PG_CALL pg_dart_allocate(std::size_t bytes) {
+extern "C" POLYGLUE_DART_EXPORT void* POLYGLUE_CALL polyglue_dart_allocate(std::size_t bytes) {
     return std::calloc(1, bytes);
 }
 
-extern "C" PG_DART_EXPORT void PG_CALL pg_dart_free(void* storage) {
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_free(void* storage) {
     std::free(storage);
 }
 
-extern "C" PG_DART_EXPORT std::size_t PG_CALL pg_dart_token_size() {
-    return sizeof(pg_token);
+extern "C" POLYGLUE_DART_EXPORT std::size_t POLYGLUE_CALL polyglue_dart_token_size() {
+    return sizeof(polyglue_token);
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_context_open(pg_token* output) {
-    return pg_context_open(output);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_context_open(polyglue_token* output) {
+    return polyglue_context_open(output);
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_context_close(const pg_token* control) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_context_close(const polyglue_token* control) {
     if (control == nullptr) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    const auto status = pg_context_close(*control);
-    return status == PG_OK ? pg_context_release(*control) : status;
+    const auto status = polyglue_context_close(*control);
+    return status == POLYGLUE_OK ? polyglue_context_release(*control) : status;
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_provider_release(const pg_token* owner) {
-    return owner == nullptr ? PG_INVALID_ARGUMENT : pg_provider_release(*owner);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_provider_release(const polyglue_token* owner) {
+    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_release(*owner);
 }
 
-extern "C" PG_DART_EXPORT polyglue::ByteValues* PG_CALL pg_dart_values_create(std::uint32_t count) {
+extern "C" POLYGLUE_DART_EXPORT polyglue::ByteValues* POLYGLUE_CALL polyglue_dart_values_create(std::uint32_t count) {
     return polyglue::ByteValues::create(count).release();
 }
 
-extern "C" PG_DART_EXPORT void PG_CALL pg_dart_values_release(polyglue::ByteValues* values) {
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_values_release(polyglue::ByteValues* values) {
     delete values;
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_values_allocate(polyglue::ByteValues* values, std::uint32_t index, std::uint64_t size, pg_bytes_view* output) {
-    return values == nullptr || output == nullptr ? PG_INVALID_ARGUMENT : values->allocate(index, size, *output);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_values_allocate(polyglue::ByteValues* values, std::uint32_t index, std::uint64_t size, polyglue_bytes_view* output) {
+    return values == nullptr || output == nullptr ? POLYGLUE_INVALID_ARGUMENT : values->allocate(index, size, *output);
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_values_read(const polyglue::ByteValues* values, std::uint32_t index, pg_bytes_view* output) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_values_read(const polyglue::ByteValues* values, std::uint32_t index, polyglue_bytes_view* output) {
     if (values == nullptr || output == nullptr || !values->has(index)) {
-        return PG_INVALID_DESCRIPTOR;
+        return POLYGLUE_INVALID_DESCRIPTOR;
     }
 
     *output = values->view(index);
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
 namespace {
@@ -84,9 +84,9 @@ struct AsyncNotification {
     dart::Attachment* attachment;
     std::uint32_t key;
 
-    static void PG_CALL notify(void*) noexcept {}
+    static void POLYGLUE_CALL notify(void*) noexcept {}
 
-    static void PG_CALL destroy(void* data) noexcept {
+    static void POLYGLUE_CALL destroy(void* data) noexcept {
         // Post readiness as the native notification retires.
         const auto* notification = static_cast<AsyncNotification*>(data);
         auto* attachment = notification->attachment;
@@ -98,26 +98,26 @@ struct AsyncNotification {
 
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_async_watch(dart::Attachment* attachment, const pg_token* operation, std::uint32_t key) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_async_watch(dart::Attachment* attachment, const polyglue_token* operation, std::uint32_t key) {
     if (attachment == nullptr || operation == nullptr || key == 0) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     if (!attachment->on_owner_thread()) {
-        return PG_INVALID_STATE;
+        return POLYGLUE_INVALID_STATE;
     }
 
     auto* watch = new (std::nothrow) AsyncNotification{attachment, key};
 
     if (watch == nullptr) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     attachment->add_pending();
-    pg_notification notification{watch, AsyncNotification::notify, AsyncNotification::destroy};
-    const auto status = pg_async_watch(*operation, &notification);
+    polyglue_notification notification{watch, AsyncNotification::notify, AsyncNotification::destroy};
+    const auto status = polyglue_async_watch(*operation, &notification);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         delete watch;
         attachment->discard_pending();
     }
@@ -125,6 +125,6 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_async_watch(dart::Attachment
     return status;
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_async_release(const pg_token* operation) {
-    return operation == nullptr ? PG_INVALID_ARGUMENT : pg_async_operation_release(*operation);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_async_release(const polyglue_token* operation) {
+    return operation == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_async_operation_release(*operation);
 }

@@ -11,7 +11,7 @@ class {{ name }} {
 
     static constexpr {{ name }} fromBits(uint32_t bits) {
         if ((bits & ~UINT32_C({{ definition.known_mask }})) != 0) {
-            throw ::polyglue::RuntimeError(PG_INVALID_ARGUMENT);
+            throw ::polyglue::RuntimeError(POLYGLUE_INVALID_ARGUMENT);
         }
 
         return {{ name }}(bits);

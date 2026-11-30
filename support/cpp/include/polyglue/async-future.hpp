@@ -21,7 +21,7 @@ template <typename T>
 class Future {
    public:
     using Output = std::conditional_t<std::is_void_v<T>, void, std::optional<T>>;
-    using Take = pg_status (*)(pg_token, Output*) noexcept;
+    using Take = polyglue_status (*)(polyglue_token, Output*) noexcept;
 
     template <typename Start>
     static Future start(Start&& start, Take take) {
@@ -30,18 +30,18 @@ class Future {
         Future future(signal, take);
         const auto started = start(&future.operation_);
 
-        if (started != PG_OK) {
+        if (started != POLYGLUE_OK) {
             throw RuntimeError(started);
         }
 
         future.owned_ = true;
-        pg_notification watch{watched.release(), wake, destroy};
-        const auto registered = pg_async_watch(future.operation_, &watch);
+        polyglue_notification watch{watched.release(), wake, destroy};
+        const auto registered = polyglue_async_watch(future.operation_, &watch);
 
-        if (registered != PG_OK) {
+        if (registered != POLYGLUE_OK) {
             watched.reset(static_cast<std::shared_ptr<Signal>*>(watch.data));
 
-            if (registered != PG_CLOSED_CONTEXT) {
+            if (registered != POLYGLUE_CLOSED_CONTEXT) {
                 throw RuntimeError(registered);
             }
 
@@ -70,18 +70,18 @@ class Future {
 
     [[nodiscard]] bool valid() const noexcept { return owned_.load(); }
 
-    pg_status cancel() const noexcept {
+    polyglue_status cancel() const noexcept {
         if (!valid()) {
-            return PG_INVALID_STATE;
+            return POLYGLUE_INVALID_STATE;
         }
 
-        const auto status = pg_async_cancel(operation_);
-        return status == PG_STALE_HANDLE ? PG_INVALID_STATE : status;
+        const auto status = polyglue_async_cancel(operation_);
+        return status == POLYGLUE_STALE_HANDLE ? POLYGLUE_INVALID_STATE : status;
     }
 
     void wait() const {
         if (!valid()) {
-            throw RuntimeError(PG_INVALID_STATE);
+            throw RuntimeError(POLYGLUE_INVALID_STATE);
         }
 
         ready_.wait();
@@ -89,7 +89,7 @@ class Future {
 
     bool await_ready() const {
         if (!valid()) {
-            throw RuntimeError(PG_INVALID_STATE);
+            throw RuntimeError(POLYGLUE_INVALID_STATE);
         }
 
         return signal_->ready();
@@ -109,7 +109,7 @@ class Future {
             finish(take_(operation_, &result));
 
             if (!result) {
-                throw RuntimeError(PG_INVALID_DESCRIPTOR);
+                throw RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
             }
 
             return std::move(*result);
@@ -163,31 +163,31 @@ class Future {
 
     Future(std::shared_ptr<Signal> signal, Take take) : signal_(std::move(signal)), ready_(signal_->future()), take_(take) {}
 
-    static void PG_CALL wake(void* signal) noexcept {
+    static void POLYGLUE_CALL wake(void* signal) noexcept {
         (*static_cast<std::shared_ptr<Signal>*>(signal))->notify();
     }
 
-    static void PG_CALL destroy(void* signal) noexcept {
+    static void POLYGLUE_CALL destroy(void* signal) noexcept {
         const std::unique_ptr<std::shared_ptr<Signal>> owned(static_cast<std::shared_ptr<Signal>*>(signal));
     }
 
     void reset() noexcept {
         if (owned_.exchange(false)) {
-            pg_async_operation_release(operation_);
+            polyglue_async_operation_release(operation_);
         }
 
         ready_ = {};
     }
 
-    void finish(pg_status status) {
+    void finish(polyglue_status status) {
         reset();
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
         }
     }
 
-    pg_token operation_{};
+    polyglue_token operation_{};
     std::shared_ptr<Signal> signal_;
     std::future<void> ready_;
     Take take_;

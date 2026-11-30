@@ -8,25 +8,25 @@ namespace polyglue {
 class ObjcScalarLists {
    public:
     template <typename Element, bool Boolean>
-    static NSArray<NSNumber *> *decode(pg_array_view view, pg_scalar_kind kind) {
-        const auto status = pg_array_validate(kind, view);
+    static NSArray<NSNumber *> *decode(polyglue_array_view view, polyglue_scalar_kind kind) {
+        const auto status = polyglue_array_validate(kind, view);
 
-        if (status != PG_OK) {
-            throw RuntimeError(status == PG_INVALID_ARGUMENT ? PG_INVALID_DESCRIPTOR : status);
+        if (status != POLYGLUE_OK) {
+            throw RuntimeError(status == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : status);
         }
 
         return boxList<Element, Boolean>(view);
     }
 
     template <typename Element, bool Boolean>
-    static NSArray<NSNumber *> *read(pg_token owner, pg_scalar_kind kind) {
+    static NSArray<NSNumber *> *read(polyglue_token owner, polyglue_scalar_kind kind) {
         return ObjcValues::readArray<NSArray<NSNumber *>, boxList<Element, Boolean>>(owner, kind);
     }
 
     template <typename Element, bool Boolean>
     static NSArray<NSNumber *> *snapshot(NSArray<NSNumber *> *values) {
         return ObjcValues::snapshotCollection([&] {
-            ObjcValues capture(PG_INVALID_ARGUMENT);
+            ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
             return boxList<Element, Boolean>(capture.captureScalarList<Element, Boolean>(values));
         });
     }
@@ -63,18 +63,18 @@ class ObjcScalarLists {
 
    private:
     template <typename Element, bool Boolean>
-    static NSArray<NSNumber *> *boxList(pg_array_view view) {
+    static NSArray<NSNumber *> *boxList(polyglue_array_view view) {
         constexpr auto bytesPerElement = sizeof(Element) + 2 * sizeof(NSNumber *);
 
-        if (view.count > PG_DEFAULT_MAX_CONVERSION_BYTES / bytesPerElement) {
-            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+        if (view.count > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES / bytesPerElement) {
+            throw RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
         }
 
         const auto *values = static_cast<const Element *>(view.data);
         NSMutableArray<NSNumber *> *items = [[NSMutableArray alloc] initWithCapacity:view.count];
 
         if (items == nil) {
-            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+            throw RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
         }
 
         for (uint64_t index = 0; index < view.count; ++index) {
@@ -87,7 +87,7 @@ class ObjcScalarLists {
             }
 
             if (item == nil) {
-                throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+                throw RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
             }
 
             [items addObject:item];
@@ -96,7 +96,7 @@ class ObjcScalarLists {
         NSArray<NSNumber *> *result = [items copy];
 
         if (result == nil) {
-            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+            throw RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
         }
 
         return result;

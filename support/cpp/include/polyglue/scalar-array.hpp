@@ -18,17 +18,17 @@ class ScalarArray {
     using Value = std::conditional_t<std::is_same_v<Element, bool> && !List, BoolArray, std::vector<Element>>;
 
     template <typename Element>
-    static pg_array_view view(const std::vector<Element>& input) noexcept {
+    static polyglue_array_view view(const std::vector<Element>& input) noexcept {
         return {input.data(), input.size()};
     }
 
-    static pg_array_view view(const BoolArray& input) noexcept { return view(input.bytes_); }
+    static polyglue_array_view view(const BoolArray& input) noexcept { return view(input.bytes_); }
 
     template <typename Element, bool List = false>
-    static Value<Element, List> copy(pg_array_view source) {
-        const auto status = pg_array_validate(sequence_kind<Element, List>(), source);
+    static Value<Element, List> copy(polyglue_array_view source) {
+        const auto status = polyglue_array_validate(sequence_kind<Element, List>(), source);
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
         }
 
@@ -36,21 +36,21 @@ class ScalarArray {
     }
 
     template <typename Element, bool List = false>
-    static Value<Element, List> copy(pg_token owner) {
+    static Value<Element, List> copy(polyglue_token owner) {
         Value<Element, List> result;
-        const auto reader = [](void* cookie, pg_array_view source) noexcept -> pg_status {
+        const auto reader = [](void* cookie, polyglue_array_view source) noexcept -> polyglue_status {
             try {
                 *static_cast<Value<Element, List>*>(cookie) = materialize<Element, List>(source);
-                return PG_OK;
+                return POLYGLUE_OK;
             } catch (const std::bad_alloc&) {
-                return PG_RESOURCE_EXHAUSTED;
+                return POLYGLUE_RESOURCE_EXHAUSTED;
             } catch (...) {
-                return PG_INVALID_DESCRIPTOR;
+                return POLYGLUE_INVALID_DESCRIPTOR;
             }
         };
-        const auto status = pg_array_read(owner, sequence_kind<Element, List>(), reader, &result);
+        const auto status = polyglue_array_read(owner, sequence_kind<Element, List>(), reader, &result);
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
         }
 
@@ -59,40 +59,40 @@ class ScalarArray {
 
    private:
     template <typename Element, bool List>
-    static consteval pg_scalar_kind sequence_kind() {
-        return kind<Element>() + (List ? PG_LIST_BOOL - PG_SCALAR_BOOL : 0);
+    static consteval polyglue_scalar_kind sequence_kind() {
+        return kind<Element>() + (List ? POLYGLUE_LIST_BOOL - POLYGLUE_SCALAR_BOOL : 0);
     }
 
     template <typename Element>
-    static consteval pg_scalar_kind kind() {
+    static consteval polyglue_scalar_kind kind() {
         if constexpr (std::is_same_v<Element, bool>) {
-            return PG_SCALAR_BOOL;
+            return POLYGLUE_SCALAR_BOOL;
         } else if constexpr (std::is_same_v<Element, std::int8_t>) {
-            return PG_SCALAR_I8;
+            return POLYGLUE_SCALAR_I8;
         } else if constexpr (std::is_same_v<Element, std::uint8_t>) {
-            return PG_SCALAR_U8;
+            return POLYGLUE_SCALAR_U8;
         } else if constexpr (std::is_same_v<Element, std::int16_t>) {
-            return PG_SCALAR_I16;
+            return POLYGLUE_SCALAR_I16;
         } else if constexpr (std::is_same_v<Element, std::uint16_t>) {
-            return PG_SCALAR_U16;
+            return POLYGLUE_SCALAR_U16;
         } else if constexpr (std::is_same_v<Element, std::int32_t>) {
-            return PG_SCALAR_I32;
+            return POLYGLUE_SCALAR_I32;
         } else if constexpr (std::is_same_v<Element, std::uint32_t>) {
-            return PG_SCALAR_U32;
+            return POLYGLUE_SCALAR_U32;
         } else if constexpr (std::is_same_v<Element, std::int64_t>) {
-            return PG_SCALAR_I64;
+            return POLYGLUE_SCALAR_I64;
         } else if constexpr (std::is_same_v<Element, std::uint64_t>) {
-            return PG_SCALAR_U64;
+            return POLYGLUE_SCALAR_U64;
         } else if constexpr (std::is_same_v<Element, float>) {
-            return PG_SCALAR_F32;
+            return POLYGLUE_SCALAR_F32;
         } else {
             static_assert(std::is_same_v<Element, double>);
-            return PG_SCALAR_F64;
+            return POLYGLUE_SCALAR_F64;
         }
     }
 
     template <typename Element, bool List>
-    static Value<Element, List> materialize(pg_array_view source) {
+    static Value<Element, List> materialize(polyglue_array_view source) {
         if (source.count == 0) {
             return {};
         }

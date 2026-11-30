@@ -8,7 +8,7 @@ final class SwiftPreferences: Preferences {
 
     func lookup(query: String?) async throws -> String? {
         if query == "fail" {
-            throw PolyGlueRuntimeError(status: PG_PROVIDER_FAILED)
+            throw PolyGlueRuntimeError(status: POLYGLUE_PROVIDER_FAILED)
         }
 
         return query

@@ -25,13 +25,13 @@ class CppChoices final : public Choices::Provider {
     }
 
     void confirm(std::vector<Mode> modes, polyglue::Completion<std::vector<Mode>> completion) override {
-        if (completion.complete(modes) != PG_OK) {
+        if (completion.complete(modes) != POLYGLUE_OK) {
             std::abort();
         }
     }
 };
 
-void check_cpp_choices(pg_token context, pg_token owner) {
+void check_cpp_choices(polyglue_token context, polyglue_token owner) {
     const auto client = Choices::connect(context, owner);
     const std::vector<Access> bits{Access::Remote | Access::Write, Access{}};
     const auto defaults = client->echo(Selection{});
@@ -50,7 +50,7 @@ void check_cpp_choices(pg_token context, pg_token owner) {
         (void)client->echo(Selection{{static_cast<Mode>(0)}});
         std::abort();
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != PG_INVALID_ARGUMENT) {
+        if (error.status() != POLYGLUE_INVALID_ARGUMENT) {
             std::abort();
         }
     }
@@ -59,16 +59,16 @@ void check_cpp_choices(pg_token context, pg_token owner) {
 }  // namespace
 
 int main() {
-    pg_token context{};
-    pg_token c_owner{};
-    pg_token cpp_owner{};
+    polyglue_token context{};
+    polyglue_token c_owner{};
+    polyglue_token cpp_owner{};
     std::unique_ptr<Choices::Provider> provider = std::make_unique<CppChoices>();
 
-    if (pg_context_open(&context) != PG_OK || bind_c_choices(context, &c_owner) != PG_OK || Choices::bind(context, provider, &cpp_owner) != PG_OK) {
+    if (polyglue_context_open(&context) != POLYGLUE_OK || bind_c_choices(context, &c_owner) != POLYGLUE_OK || Choices::bind(context, provider, &cpp_owner) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
     check_cpp_choices(context, c_owner);
     check_c_choices(context, cpp_owner, nullptr);
-    return pg_provider_release(c_owner) == PG_OK && pg_provider_release(cpp_owner) == PG_OK && pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK ? EXIT_SUCCESS : EXIT_FAILURE;
+    return polyglue_provider_release(c_owner) == POLYGLUE_OK && polyglue_provider_release(cpp_owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
 }

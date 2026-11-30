@@ -20,8 +20,8 @@ void check(bool condition, String message) {
 
 Future<void> main(List<String> args) async {
   final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
-  final bind = library.lookupFunction<_BindNative, _BindDart>('pg_fixture_bind_preferences');
-  final verify = library.lookupFunction<_VerifyNative, _VerifyDart>('pg_fixture_verify_selection');
+  final bind = library.lookupFunction<_BindNative, _BindDart>('polyglue_fixture_bind_preferences');
+  final verify = library.lookupFunction<_VerifyNative, _VerifyDart>('polyglue_fixture_verify_selection');
   final bindings = NativeBindings.attach(library);
   final context = bindings.openContext();
   final nativeOwner = bindings.bindNative(context, bind);
@@ -74,8 +74,8 @@ Future<void> main(List<String> args) async {
 }
 
 void verifySettings(DynamicLibrary library, NativeBindings bindings, NativeContext context) {
-  final bind = library.lookupFunction<_BindNative, _BindDart>('pg_fixture_bind_settings');
-  final verify = library.lookupFunction<_VerifyNative, _VerifyDart>('pg_fixture_verify_settings');
+  final bind = library.lookupFunction<_BindNative, _BindDart>('polyglue_fixture_bind_settings');
+  final verify = library.lookupFunction<_VerifyNative, _VerifyDart>('polyglue_fixture_verify_settings');
   final nativeOwner = bindings.bindNative(context, bind);
 
   try {

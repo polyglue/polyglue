@@ -7,52 +7,52 @@
 
 namespace polyglue {
 
-pg_status Runtime::validate_async_binding(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size) {
+polyglue_status Runtime::validate_async_binding(polyglue_token control, polyglue_token owner, polyglue_contract_id contract, std::uint32_t table_size) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<Context> context;
     std::shared_ptr<Provider> provider;
     return find_async_binding(control, owner, contract, table_size, context, provider);
 }
 
-pg_status Runtime::find_async_binding(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const {
+polyglue_status Runtime::find_async_binding(polyglue_token control, polyglue_token owner, polyglue_contract_id contract, std::uint32_t table_size, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const {
     const auto found_context = find_context(control, context);
 
-    if (found_context != PG_OK) {
+    if (found_context != POLYGLUE_OK) {
         return found_context;
     }
 
     const auto found_provider = find_provider(owner, TicketKind::provider, provider);
 
-    if (found_provider != PG_OK) {
+    if (found_provider != POLYGLUE_OK) {
         return found_provider;
     }
 
     if (control.context != owner.context) {
-        return PG_INVALID_ORIGIN;
+        return POLYGLUE_INVALID_ORIGIN;
     }
 
     if (context->closing) {
-        return PG_CLOSED_CONTEXT;
+        return POLYGLUE_CLOSED_CONTEXT;
     }
 
     return validate_contract(*provider, contract, table_size);
 }
 
-pg_status Runtime::prepare(pg_token control, pg_token owner, pg_contract_id contract, std::uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload& arguments, pg_token& prepared) {
+polyglue_status Runtime::prepare(polyglue_token control, polyglue_token owner, polyglue_contract_id contract, std::uint32_t table_size, polyglue_contract_id operation_contract, polyglue_async_entry entry, polyglue_async_payload& arguments, polyglue_token& prepared) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<Provider> provider;
     const std::lock_guard lock(mutex_);
     std::shared_ptr<Context> context;
     const auto compatible = find_async_binding(control, owner, contract, table_size, context, provider);
 
-    if (compatible != PG_OK) {
+    if (compatible != POLYGLUE_OK) {
         return compatible;
     }
 
     const auto token = issue(control.context, TicketKind::prepared);
 
     if (token.ticket == 0) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     state = std::make_shared<AsyncOperation>(context, operation_contract);
@@ -61,29 +61,29 @@ pg_status Runtime::prepare(pg_token control, pg_token owner, pg_contract_id cont
     state->work->arguments.accept(arguments);
     state->track();
     prepared = token;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::start(pg_token prepared, const pg_token* token, pg_token& operation) {
+polyglue_status Runtime::start(polyglue_token prepared, const polyglue_token* token, polyglue_token& operation) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
-    pg_async_invocation invocation{};
+    polyglue_async_invocation invocation{};
 
     {
         const std::lock_guard lock(mutex_);
         const auto found = find_async(prepared, TicketKind::prepared, state);
 
-        if (found != PG_OK) {
+        if (found != POLYGLUE_OK) {
             return found;
         }
 
         if (state->phase == AsyncPhase::revoked) {
             state->phase = AsyncPhase::used;
-            return PG_CLOSED_CONTEXT;
+            return POLYGLUE_CLOSED_CONTEXT;
         }
 
         if (state->phase != AsyncPhase::prepared) {
-            return PG_INVALID_STATE;
+            return POLYGLUE_INVALID_STATE;
         }
 
         state->phase = AsyncPhase::used;
@@ -91,7 +91,7 @@ pg_status Runtime::start(pg_token prepared, const pg_token* token, pg_token& ope
         work = std::move(state->work);
 
         if (state->context->closing) {
-            return PG_CLOSED_CONTEXT;
+            return POLYGLUE_CLOSED_CONTEXT;
         }
 
         std::shared_ptr<CancellationState> cancellation;
@@ -100,29 +100,29 @@ pg_status Runtime::start(pg_token prepared, const pg_token* token, pg_token& ope
             const CancellationTicket* ticket = nullptr;
             const auto found_token = find_cancellation(*token, TicketKind::cancel_token, ticket);
 
-            if (found_token != PG_OK) {
+            if (found_token != POLYGLUE_OK) {
                 return found_token;
             }
 
             if (token->context != prepared.context) {
-                return PG_INVALID_ORIGIN;
+                return POLYGLUE_INVALID_ORIGIN;
             }
 
             cancellation = ticket->state;
 
             if (cancellation->requested) {
-                return PG_CANCELLED;
+                return POLYGLUE_CANCELLED;
             }
         }
 
         constexpr std::array kinds{TicketKind::operation, TicketKind::completion, TicketKind::execution, TicketKind::delivery};
-        std::array<pg_token, kinds.size()> owners{};
+        std::array<polyglue_token, kinds.size()> owners{};
 
         for (std::size_t index = 0; index < kinds.size(); ++index) {
             owners[index] = issue(prepared.context, kinds[index]);
 
             if (owners[index].ticket == 0) {
-                return PG_RESOURCE_EXHAUSTED;
+                return POLYGLUE_RESOURCE_EXHAUSTED;
             }
         }
 
@@ -157,34 +157,34 @@ pg_status Runtime::start(pg_token prepared, const pg_token* token, pg_token& ope
         operation = owners[0];
     }
 
-    pg_status launched = PG_PROVIDER_FAILED;
+    polyglue_status launched = POLYGLUE_PROVIDER_FAILED;
 
     try {
         launched = work->entry(&invocation);
     } catch (...) {
-        launched = PG_PROVIDER_FAILED;
+        launched = POLYGLUE_PROVIDER_FAILED;
     }
 
-    if (launched != PG_OK) {
-        pg_async_payload empty{};
-        const auto failure = valid_async_outcome(launched) ? launched : PG_PROVIDER_FAILED;
+    if (launched != POLYGLUE_OK) {
+        polyglue_async_payload empty{};
+        const auto failure = valid_async_outcome(launched) ? launched : POLYGLUE_PROVIDER_FAILED;
         complete(invocation.completion, state->contract, failure, empty);
         execution_end(invocation.execution);
         async_release(invocation.execution, TicketKind::execution);
         async_release(invocation.completion, TicketKind::completion);
     }
 
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::close(pg_token control) {
+polyglue_status Runtime::close(polyglue_token control) {
     std::shared_ptr<Context> context;
 
     {
         const std::lock_guard lock(mutex_);
         const auto status = find_context(control, context);
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             return status;
         }
 
@@ -207,7 +207,7 @@ pg_status Runtime::close(pg_token control) {
             const std::lock_guard lock(mutex_);
 
             if (context->pending_operations == nullptr) {
-                return context->drained() ? PG_OK : PG_DRAIN_PENDING;
+                return context->drained() ? POLYGLUE_OK : POLYGLUE_DRAIN_PENDING;
             }
 
             state = context->pending_operations->shared_from_this();
@@ -217,7 +217,7 @@ pg_status Runtime::close(pg_token control) {
                 state->phase = AsyncPhase::revoked;
                 work = std::move(state->work);
             } else {
-                state->settle(PG_CANCELLED);
+                state->settle(POLYGLUE_CANCELLED);
                 discard_unclaimed(*state, discarded);
                 state->notification.swap(ready);
             }
@@ -227,7 +227,7 @@ pg_status Runtime::close(pg_token control) {
     }
 }
 
-pg_status Runtime::async_release(pg_token token, TicketKind kind) {
+polyglue_status Runtime::async_release(polyglue_token token, TicketKind kind) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
     AsyncPayload discarded;
@@ -235,7 +235,7 @@ pg_status Runtime::async_release(pg_token token, TicketKind kind) {
     const std::lock_guard lock(mutex_);
     const auto found = find_async(token, kind, state);
 
-    if (found != PG_OK) {
+    if (found != POLYGLUE_OK) {
         return found;
     }
 
@@ -250,18 +250,18 @@ pg_status Runtime::async_release(pg_token token, TicketKind kind) {
             state->notification.swap(revoked);
 
             if (!state->terminal) {
-                state->settle(state->stop_requested() ? PG_CANCELLED : PG_HOST_LOST);
+                state->settle(state->stop_requested() ? POLYGLUE_CANCELLED : POLYGLUE_HOST_LOST);
                 discard_unclaimed(*state, discarded);
             }
             break;
         case TicketKind::execution:
             if (!state->execution_ended) {
-                return PG_INVALID_STATE;
+                return POLYGLUE_INVALID_STATE;
             }
             break;
         case TicketKind::delivery:
             if (!state->terminal) {
-                state->settle(state->stop_requested() ? PG_CANCELLED : PG_HOST_LOST);
+                state->settle(state->stop_requested() ? POLYGLUE_CANCELLED : POLYGLUE_HOST_LOST);
             }
             state->payload.swap(discarded);
             state->delivery = {};
@@ -271,64 +271,64 @@ pg_status Runtime::async_release(pg_token token, TicketKind kind) {
     }
 
     async_tickets_.erase(token.ticket);
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::cancel(pg_token operation) {
+polyglue_status Runtime::cancel(polyglue_token operation) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload discarded;
     Notification ready;
     std::unique_lock lock(mutex_);
     const auto found = find_async(operation, TicketKind::operation, state);
 
-    if (found != PG_OK) {
+    if (found != POLYGLUE_OK) {
         return found;
     }
 
     if (!state->terminal) {
-        state->settle(PG_CANCELLED);
+        state->settle(POLYGLUE_CANCELLED);
         discard_unclaimed(*state, discarded);
         state->notification.swap(ready);
     }
 
     lock.unlock();
     ready.dispatch();
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::observe(pg_token operation, pg_status& terminal) {
+polyglue_status Runtime::observe(polyglue_token operation, polyglue_status& terminal) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<AsyncOperation> state;
     const auto found = find_async(operation, TicketKind::operation, state);
 
-    if (found != PG_OK) {
+    if (found != POLYGLUE_OK) {
         return found;
     }
 
     if (!state->terminal && !state->stop_requested()) {
-        return PG_NOT_READY;
+        return POLYGLUE_NOT_READY;
     }
 
-    terminal = state->terminal.value_or(PG_CANCELLED);
-    return PG_OK;
+    terminal = state->terminal.value_or(POLYGLUE_CANCELLED);
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::watch(pg_token operation, pg_notification& notification) {
+polyglue_status Runtime::watch(polyglue_token operation, polyglue_notification& notification) {
     std::shared_ptr<AsyncOperation> state;
     Notification ready;
     std::unique_lock lock(mutex_);
     const auto found = find_async(operation, TicketKind::operation, state);
 
-    if (found != PG_OK) {
+    if (found != POLYGLUE_OK) {
         return found;
     }
 
     if (state->context->closing) {
-        return PG_CLOSED_CONTEXT;
+        return POLYGLUE_CLOSED_CONTEXT;
     }
 
     if (state->watched || state->claimed) {
-        return PG_INVALID_STATE;
+        return POLYGLUE_INVALID_STATE;
     }
 
     state->watched = true;
@@ -340,36 +340,36 @@ pg_status Runtime::watch(pg_token operation, pg_notification& notification) {
 
     lock.unlock();
     ready.dispatch();
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::complete(pg_token completion, pg_contract_id operation_contract, pg_status status, pg_async_payload& payload) {
+polyglue_status Runtime::complete(polyglue_token completion, polyglue_contract_id operation_contract, polyglue_status status, polyglue_async_payload& payload) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload incoming;
     Notification ready;
     std::unique_lock lock(mutex_);
     const auto found = find_async(completion, TicketKind::completion, state);
 
-    if (found != PG_OK) {
+    if (found != POLYGLUE_OK) {
         return found;
     }
 
     if (std::memcmp(operation_contract.digest, state->contract.digest, sizeof(operation_contract.digest)) != 0) {
-        return PG_INCOMPATIBLE_CONTRACT;
+        return POLYGLUE_INCOMPATIBLE_CONTRACT;
     }
 
     incoming.accept(payload);
 
-    if (state->terminal == PG_CANCELLED || (!state->terminal && state->stop_requested())) {
-        return PG_CANCELLED;
+    if (state->terminal == POLYGLUE_CANCELLED || (!state->terminal && state->stop_requested())) {
+        return POLYGLUE_CANCELLED;
     }
 
-    if (state->terminal == PG_HOST_LOST) {
-        return PG_HOST_LOST;
+    if (state->terminal == POLYGLUE_HOST_LOST) {
+        return POLYGLUE_HOST_LOST;
     }
 
     if (state->canonical) {
-        return PG_INVALID_STATE;
+        return POLYGLUE_INVALID_STATE;
     }
 
     state->canonical = status;
@@ -377,50 +377,50 @@ pg_status Runtime::complete(pg_token completion, pg_contract_id operation_contra
     state->notification.swap(ready);
     lock.unlock();
     ready.dispatch();
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::retain_completion(pg_token completion, pg_token& retained) {
+polyglue_status Runtime::retain_completion(polyglue_token completion, polyglue_token& retained) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<AsyncOperation> state;
     const auto found = find_async(completion, TicketKind::completion, state);
 
-    if (found != PG_OK) {
+    if (found != POLYGLUE_OK) {
         return found;
     }
 
     const auto token = issue(completion.context, TicketKind::completion);
 
     if (token.ticket == 0) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     async_tickets_.emplace(token.ticket, AsyncTicket{token.context, state});
     retained = token;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::execution_cancelled(pg_token execution, std::uint8_t& cancelled) {
+polyglue_status Runtime::execution_cancelled(polyglue_token execution, std::uint8_t& cancelled) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<AsyncOperation> state;
     const auto found = find_async(execution, TicketKind::execution, state);
 
-    if (found != PG_OK) {
+    if (found != POLYGLUE_OK) {
         return found;
     }
 
     cancelled = state->stop_requested();
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::execution_end(pg_token execution) {
+polyglue_status Runtime::execution_end(polyglue_token execution) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
     Notification ready;
     std::unique_lock lock(mutex_);
     const auto found = find_async(execution, TicketKind::execution, state);
 
-    if (found != PG_OK) {
+    if (found != POLYGLUE_OK) {
         return found;
     }
 
@@ -428,83 +428,83 @@ pg_status Runtime::execution_end(pg_token execution) {
     work = std::move(state->work);
 
     if (!state->canonical && !state->terminal) {
-        state->canonical = PG_PROVIDER_FAILED;
+        state->canonical = POLYGLUE_PROVIDER_FAILED;
         state->notification.swap(ready);
     }
 
     lock.unlock();
     ready.dispatch();
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::claim_delivery(pg_token operation, pg_contract_id operation_contract, pg_async_delivery& delivery) {
+polyglue_status Runtime::claim_delivery(polyglue_token operation, polyglue_contract_id operation_contract, polyglue_async_delivery& delivery) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<AsyncOperation> state;
     const auto found = find_async(operation, TicketKind::operation, state);
 
-    if (found != PG_OK) {
+    if (found != POLYGLUE_OK) {
         return found;
     }
 
     if (std::memcmp(operation_contract.digest, state->contract.digest, sizeof(operation_contract.digest)) != 0) {
-        return PG_INCOMPATIBLE_CONTRACT;
+        return POLYGLUE_INCOMPATIBLE_CONTRACT;
     }
 
     if (state->terminal || state->claimed) {
-        return state->terminal == PG_CANCELLED ? PG_CANCELLED : PG_INVALID_STATE;
+        return state->terminal == POLYGLUE_CANCELLED ? POLYGLUE_CANCELLED : POLYGLUE_INVALID_STATE;
     }
 
     if (state->stop_requested()) {
-        return PG_CANCELLED;
+        return POLYGLUE_CANCELLED;
     }
 
     if (!state->canonical) {
-        return PG_NOT_READY;
+        return POLYGLUE_NOT_READY;
     }
 
     auto& ticket = async_tickets_.at(state->delivery.ticket);
     ticket.reserved = false;
     state->claimed = true;
     delivery = {state->delivery, *state->canonical, state->payload.data()};
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::commit_delivery(pg_token delivery, pg_status materialized) {
+polyglue_status Runtime::commit_delivery(polyglue_token delivery, polyglue_status materialized) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<AsyncOperation> state;
     const auto found = find_async(delivery, TicketKind::delivery, state);
 
-    if (found != PG_OK) {
+    if (found != POLYGLUE_OK) {
         return found;
     }
 
     if (state->terminal) {
-        return state->terminal == PG_CANCELLED || state->terminal == PG_HOST_LOST ? *state->terminal : PG_INVALID_STATE;
+        return state->terminal == POLYGLUE_CANCELLED || state->terminal == POLYGLUE_HOST_LOST ? *state->terminal : POLYGLUE_INVALID_STATE;
     }
 
     if (state->stop_requested()) {
-        return PG_CANCELLED;
+        return POLYGLUE_CANCELLED;
     }
 
-    state->settle(materialized == PG_OK ? *state->canonical : materialized);
-    return PG_OK;
+    state->settle(materialized == POLYGLUE_OK ? *state->canonical : materialized);
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::find_async(pg_token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const {
+polyglue_status Runtime::find_async(polyglue_token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const {
     const auto status = check(token, kind);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
     const auto entry = async_tickets_.find(token.ticket);
 
     if (entry == async_tickets_.end() || entry->second.context != token.context || entry->second.reserved) {
-        return PG_STALE_HANDLE;
+        return POLYGLUE_STALE_HANDLE;
     }
 
     operation = entry->second.operation;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
 void Runtime::discard_unclaimed(AsyncOperation& operation, AsyncPayload& discarded) {

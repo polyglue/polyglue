@@ -43,20 +43,20 @@ export async function verifyInterop(createModule, { Integers, Sample, PolyGlueEr
         return other;
     });
 
-    check(wasm._pg_wasm_context_open(0) === 1, "A null offset must fail");
-    check(wasm._pg_wasm_check_contract(0n, 0n, 0n, 0n) === 6, "The compiled adapter must reject a foreign descriptor");
-    check(wasm._pg_wasm_context_open(3) === 1, "An unaligned offset must fail");
-    check(wasm._pg_wasm_context_open(wasm.HEAPU8.length - 8) === 1, "An incomplete output span must fail");
+    check(wasm._polyglue_wasm_context_open(0) === 1, "A null offset must fail");
+    check(wasm._polyglue_wasm_check_contract(0n, 0n, 0n, 0n) === 6, "The compiled adapter must reject a foreign descriptor");
+    check(wasm._polyglue_wasm_context_open(3) === 1, "An unaligned offset must fail");
+    check(wasm._polyglue_wasm_context_open(wasm.HEAPU8.length - 8) === 1, "An incomplete output span must fail");
 
     const context = bindings.openContext();
-    const nativeOwner = bindings.bindNative(context, wasm._pg_fixture_bind);
+    const nativeOwner = bindings.bindNative(context, wasm._polyglue_fixture_bind);
     const native = bindings.connectProbe(nativeOwner);
     rejects(() => independentBindings.connectProbe(nativeOwner), hasStatus(3));
     rejects(() => bindings.connectProbe(context), hasStatus(5));
     nativeOwner.withNativeOwner((address) => {
         const view = new DataView(wasm.HEAPU8.buffer, address, 32);
         const words = [0, 8, 16, 24].map((offset) => view.getBigUint64(offset, true));
-        check(other._pg_wasm_provider_release(...words) === 3, "The core must reject a ticket from another WASM instance");
+        check(other._polyglue_wasm_provider_release(...words) === 3, "The core must reject a ticket from another WASM instance");
 
         const scratch = wasm._malloc(96);
         check(scratch !== 0, "The boolean boundary check needs a word buffer");
@@ -67,11 +67,11 @@ export async function verifyInterop(createModule, { Integers, Sample, PolyGlueEr
             input.setBigUint64(8, 0n, true);
             input.setBigUint64(16, 17n, true);
             input.setBigUint64(24, 256n, true);
-            check(wasm._pg_wasm_invoke_pg_arithmetic_call_probe_echo(address, scratch, scratch + 48, 0, 0) === 1, "A noncanonical boolean must fail before narrowing");
+            check(wasm._polyglue_wasm_invoke_polyglue_arithmetic_call_probe_echo(address, scratch, scratch + 48, 0, 0) === 1, "A noncanonical boolean must fail before narrowing");
             input.setBigUint64(24, 1n, true);
             input.setBigUint64(32, 1n << 32n, true);
             input.setBigUint64(40, 0n, true);
-            check(wasm._pg_wasm_invoke_pg_arithmetic_call_probe_echo(address, scratch, scratch + 48, 0, 0) === 1, "A float32 carrier with high bits must fail");
+            check(wasm._polyglue_wasm_invoke_polyglue_arithmetic_call_probe_echo(address, scratch, scratch + 48, 0, 0) === 1, "A float32 carrier with high bits must fail");
         } finally {
             wasm._free(scratch);
         }
@@ -104,7 +104,7 @@ export async function verifyInterop(createModule, { Integers, Sample, PolyGlueEr
         echo(value) {
             check(value.values.signedValue === signedMin && value.values.unsignedValue === unsignedMax, "The host provider lost exact values");
             const memory = wasm.HEAPU8.buffer;
-            check(wasm._pg_fixture_grow() === 1 && wasm.HEAPU8.buffer !== memory, "The provider must grow linear memory during the call");
+            check(wasm._polyglue_fixture_grow() === 1 && wasm.HEAPU8.buffer !== memory, "The provider must grow linear memory during the call");
             check(Object.is(value.ratio, -0) && value.precision === Infinity, "The host provider lost floating-point classification");
             return new Sample(new Integers(signedMax, value.values.unsignedValue), value.index, !value.enabled, 2 ** -149, NaN);
         },
@@ -116,7 +116,7 @@ export async function verifyInterop(createModule, { Integers, Sample, PolyGlueEr
             resets += 1;
         },
     });
-    check(javascript.withNativeOwner(wasm._pg_fixture_check_host) === 0 && resets === 1, "The native consumer must call all host operations");
+    check(javascript.withNativeOwner(wasm._polyglue_fixture_check_host) === 0 && resets === 1, "The native consumer must call all host operations");
     const retained = bindings.connectProbe(javascript);
     javascript.close();
     check(destroyed === 0, "The proxy must own an independent ticket");

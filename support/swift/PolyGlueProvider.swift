@@ -1,48 +1,48 @@
 import PolyGlueNativeABI
 
 public final class PolyGlueProvider {
-    private var owner: pg_token?
+    private var owner: polyglue_token?
 
-    public init(retaining token: pg_token) throws {
-        var retained = pg_token()
-        try Self.check(pg_provider_retain(token, &retained))
+    public init(retaining token: polyglue_token) throws {
+        var retained = polyglue_token()
+        try Self.check(polyglue_provider_retain(token, &retained))
         owner = retained
     }
 
-    init(taking token: pg_token) {
+    init(taking token: polyglue_token) {
         owner = token
     }
 
     deinit {
         if let owner {
-            precondition(pg_provider_release(owner) == PG_OK)
+            precondition(polyglue_provider_release(owner) == POLYGLUE_OK)
         }
     }
 
     public func close() throws {
         if let owner {
             self.owner = nil
-            try Self.check(pg_provider_release(owner))
+            try Self.check(polyglue_provider_release(owner))
         }
     }
 
-    public func retainNativeOwner() throws -> pg_token {
+    public func retainNativeOwner() throws -> polyglue_token {
         let token = try borrow()
-        var retained = pg_token()
-        try Self.check(pg_provider_retain(token, &retained))
+        var retained = polyglue_token()
+        try Self.check(polyglue_provider_retain(token, &retained))
         return retained
     }
 
-    func borrow() throws -> pg_token {
+    func borrow() throws -> polyglue_token {
         guard let owner else {
-            throw PolyGlueRuntimeError(status: PG_STALE_HANDLE)
+            throw PolyGlueRuntimeError(status: POLYGLUE_STALE_HANDLE)
         }
 
         return owner
     }
 
-    static func check(_ status: pg_status) throws {
-        if status != PG_OK {
+    static func check(_ status: polyglue_status) throws {
+        if status != POLYGLUE_OK {
             throw PolyGlueRuntimeError(status: status)
         }
     }

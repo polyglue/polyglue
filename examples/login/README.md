@@ -28,4 +28,4 @@ dart compile exe bin/login_check.dart -o login-check
 ./login-check "$library"
 ```
 
-The test checks HTTP 200 with a session, 401 and 503 as typed business failures, and a closed server as a transport failure. The worker holds one active request and at most one queued request. A third concurrent request returns `PG_SCHEDULER_REJECTED`. The app waits for its futures and joins the worker before releasing the provider and context. [Shared IDL](login.idl) · [Layer integration guide](../../docs/cross-layer-calls.md)
+The test checks HTTP 200 with a session, 401 and 503 as typed business failures, and a closed server as a transport failure. The worker holds one active request and at most one queued request. A third concurrent request returns `POLYGLUE_SCHEDULER_REJECTED`. The app waits for its futures and joins the worker before releasing the provider and context. [Shared IDL](login.idl) · [Layer integration guide](../../docs/cross-layer-calls.md)

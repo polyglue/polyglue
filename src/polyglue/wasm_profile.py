@@ -53,7 +53,7 @@ class WasmProfile:
             return f"ReadonlyArray<{WasmProfile.js_type(native_type.list_element)}>"
 
         if native_type.value_kind:
-            return "string" if native_type.value_kind == "PG_VALUE_UTF8" else "Uint8Array"
+            return "string" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Uint8Array"
 
         if native_type.record or native_type.nominal:
             return native_type.cpp_name
@@ -86,29 +86,29 @@ class WasmProfile:
             return f"snapshotValueList({value}, {WasmProfile.is_text_list(native_type)})"
 
         if native_type.value_kind:
-            helper = "requireText" if native_type.value_kind == "PG_VALUE_UTF8" else "snapshotBytes"
+            helper = "requireText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "snapshotBytes"
             return f"{helper}({value})"
 
         if native_type.record:
-            return f'requireRecord({value}, _pg{native_type.cpp_name}Instances, "{native_type.cpp_name}")'
+            return f'requireRecord({value}, polyglue{native_type.cpp_name}Instances, "{native_type.cpp_name}")'
 
         if native_type.nominal:
-            return f"_pgRequire{native_type.cpp_name}({value})"
+            return f"polyglueRequire{native_type.cpp_name}({value})"
 
         width, signed = _TYPES[native_type.c_name]
         return f"requireInteger({value}, {width}, {signed})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
         if native_type.optional_payload is not None:
-            payload = self._encode_value(native_type.optional_payload, "_pgPayload", words, f"{offset} + 1", references, invalid)
-            return f"{{ const _pgPayload = {value}; if (_pgPayload === null) {{ {words}[{offset}] = 0n; }} else {{ {words}[{offset}] = 1n; {payload}; }} }}"
+            payload = self._encode_value(native_type.optional_payload, "polygluePayload", words, f"{offset} + 1", references, invalid)
+            return f"{{ const polygluePayload = {value}; if (polygluePayload === null) {{ {words}[{offset}] = 0n; }} else {{ {words}[{offset}] = 1n; {payload}; }} }}"
 
         return self._encode_value(native_type, value, words, offset, references, invalid) + ";"
 
     def _encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
         if native_type.record:
             payload = f", {references}, {invalid}" if native_type.owned_name else ""
-            return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
+            return f"polyglueWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
 
         if native_type.array_element is not None:
             if native_type.identity[0] == "list":
@@ -121,7 +121,7 @@ class WasmProfile:
             return f"{references}.writeValueList({offset}, {value}, {self.is_text_list(native_type)}, {invalid})"
 
         if native_type.value_kind:
-            writer = "writeText" if native_type.value_kind == "PG_VALUE_UTF8" else "writeBytes"
+            writer = "writeText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "writeBytes"
             return f"{references}.{writer}({offset}, {value}, {invalid})"
 
         if native_type.float_width:
@@ -146,7 +146,7 @@ class WasmProfile:
 
         if native_type.record:
             payload = f", {references}" if native_type.owned_name else ""
-            return f"_pgRead{native_type.cpp_name}({words}, {offset}{payload})"
+            return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload})"
 
         if native_type.array_element is not None:
             reader = "readScalarList" if native_type.identity[0] == "list" else "readArray"
@@ -156,12 +156,12 @@ class WasmProfile:
             return f"{references}.readValueList({offset}, {WasmProfile.is_text_list(native_type)})"
 
         if native_type.value_kind:
-            reader = "readText" if native_type.value_kind == "PG_VALUE_UTF8" else "readBytes"
+            reader = "readText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "readBytes"
             return f"{references}.{reader}({offset})"
 
         if native_type.nominal:
             signed = "true" if native_type.nominal == "enum" else "false"
-            return f"_pgRequire{native_type.cpp_name}(decodeInteger({words}[{offset}], 32, {signed}))"
+            return f"polyglueRequire{native_type.cpp_name}(decodeInteger({words}[{offset}], 32, {signed}))"
 
         width, signed = _TYPES[native_type.c_name]
         return f"decodeInteger({words}[{offset}], {width}, {signed})"
@@ -182,7 +182,7 @@ class WasmProfile:
     def copy_expression(native_type: NativeType, value: str) -> str:
         payload = native_type.optional_payload or native_type
 
-        if payload.value_kind == "PG_LIST_BYTES":
+        if payload.value_kind == "POLYGLUE_LIST_BYTES":
             return f"{value}.map((item) => new Uint8Array(item))"
 
         if payload.identity[0] == "list":
@@ -192,9 +192,9 @@ class WasmProfile:
 
     @staticmethod
     def is_text_list(native_type: NativeType) -> str:
-        return "true" if native_type.value_kind == "PG_LIST_UTF8" else "false"
+        return "true" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "false"
 
     @staticmethod
     def copies_member(native_type: NativeType) -> bool:
         payload = native_type.optional_payload or native_type
-        return payload.value_kind == "PG_VALUE_BYTES" or payload.array_element is not None or payload.list_element is not None
+        return payload.value_kind == "POLYGLUE_VALUE_BYTES" or payload.array_element is not None or payload.list_element is not None

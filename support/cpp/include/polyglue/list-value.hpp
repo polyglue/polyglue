@@ -20,14 +20,14 @@ namespace polyglue {
 class ListValue {
    public:
     template <typename Element>
-    pg_list_view view(const std::vector<Element>& values) {
+    polyglue_list_view view(const std::vector<Element>& values) {
         static_assert(supported<Element>);
 
         if (values.empty()) {
             return {};
         }
 
-        reserve(values.size(), sizeof(pg_bytes_view));
+        reserve(values.size(), sizeof(polyglue_bytes_view));
         auto& descriptors = buffers_.emplace_back();
         descriptors.reserve(values.size());
 
@@ -38,7 +38,7 @@ class ListValue {
         return {descriptors.data(), descriptors.size()};
     }
 
-    pg_array_view view(const std::vector<bool>& values) {
+    polyglue_array_view view(const std::vector<bool>& values) {
         if (values.empty()) {
             return {};
         }
@@ -56,7 +56,7 @@ class ListValue {
 
     // Encodes any sized range, such as a vector, a set or a map, into one owned element array.
     template <typename Storage, typename Values, typename Encode>
-    pg_array_view viewNominal(const Values& values, Encode encode) {
+    polyglue_array_view viewNominal(const Values& values, Encode encode) {
         if (values.empty()) {
             return {};
         }
@@ -65,7 +65,7 @@ class ListValue {
         std::unique_ptr<void, decltype(&std::free)> storage(std::malloc(values.size() * sizeof(Storage)), std::free);
 
         if (!storage) {
-            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+            throw RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
         }
 
         auto* output = static_cast<Storage*>(storage.get());
@@ -80,10 +80,10 @@ class ListValue {
     }
 
     template <typename Storage, typename Element, auto Decode>
-    static std::vector<Element> copyNominal(pg_array_view view, pg_scalar_kind kind) {
-        const auto status = pg_array_validate(kind, view);
+    static std::vector<Element> copyNominal(polyglue_array_view view, polyglue_scalar_kind kind) {
+        const auto status = polyglue_array_validate(kind, view);
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
         }
 
@@ -91,23 +91,23 @@ class ListValue {
     }
 
     template <typename Storage, typename Element, auto Decode>
-    static std::vector<Element> copyNominal(pg_token owner, pg_scalar_kind kind) {
+    static std::vector<Element> copyNominal(polyglue_token owner, polyglue_scalar_kind kind) {
         std::vector<Element> result;
-        const auto reader = [](void* cookie, pg_array_view view) noexcept -> pg_status {
+        const auto reader = [](void* cookie, polyglue_array_view view) noexcept -> polyglue_status {
             try {
                 *static_cast<std::vector<Element>*>(cookie) = materializeNominal<Storage, Element, Decode>(view);
-                return PG_OK;
+                return POLYGLUE_OK;
             } catch (const RuntimeError& error) {
                 return error.status();
             } catch (const std::bad_alloc&) {
-                return PG_RESOURCE_EXHAUSTED;
+                return POLYGLUE_RESOURCE_EXHAUSTED;
             } catch (...) {
-                return PG_INTERNAL_ERROR;
+                return POLYGLUE_INTERNAL_ERROR;
             }
         };
-        const auto status = pg_array_read(owner, kind, reader, &result);
+        const auto status = polyglue_array_read(owner, kind, reader, &result);
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
         }
 
@@ -115,10 +115,10 @@ class ListValue {
     }
 
     template <typename Element>
-    static std::vector<Element> copy(pg_list_view view) {
-        const auto status = pg_list_validate(kind<Element>(), view);
+    static std::vector<Element> copy(polyglue_list_view view) {
+        const auto status = polyglue_list_validate(kind<Element>(), view);
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
         }
 
@@ -133,35 +133,35 @@ class ListValue {
     }
 
     template <typename Element>
-    static std::vector<Element> copy(pg_token owner) {
+    static std::vector<Element> copy(polyglue_token owner) {
         std::vector<Element> result;
-        const auto read = [](void* cookie, const pg_list_access* access) noexcept -> pg_status {
+        const auto read = [](void* cookie, const polyglue_list_access* access) noexcept -> polyglue_status {
             try {
                 auto& output = *static_cast<std::vector<Element>*>(cookie);
-                const auto count = pg_list_count(access);
+                const auto count = polyglue_list_count(access);
                 output.reserve(static_cast<std::size_t>(count));
 
                 for (std::uint64_t index = 0; index < count; ++index) {
-                    pg_bytes_view item{};
-                    const auto status = pg_list_get(access, index, &item);
+                    polyglue_bytes_view item{};
+                    const auto status = polyglue_list_get(access, index, &item);
 
-                    if (status != PG_OK) {
+                    if (status != POLYGLUE_OK) {
                         return status;
                     }
 
                     output.push_back(element<Element>(item));
                 }
 
-                return PG_OK;
+                return POLYGLUE_OK;
             } catch (const std::bad_alloc&) {
-                return PG_RESOURCE_EXHAUSTED;
+                return POLYGLUE_RESOURCE_EXHAUSTED;
             } catch (...) {
-                return PG_INVALID_DESCRIPTOR;
+                return POLYGLUE_INVALID_DESCRIPTOR;
             }
         };
-        const auto status = pg_list_read(owner, kind<Element>(), read, &result);
+        const auto status = polyglue_list_read(owner, kind<Element>(), read, &result);
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
         }
 
@@ -170,7 +170,7 @@ class ListValue {
 
    private:
     template <typename Storage, typename Element, auto Decode>
-    static std::vector<Element> materializeNominal(pg_array_view view) {
+    static std::vector<Element> materializeNominal(polyglue_array_view view) {
         const auto* input = static_cast<const Storage*>(view.data);
         std::vector<Element> output;
         output.reserve(static_cast<std::size_t>(view.count));
@@ -183,8 +183,8 @@ class ListValue {
     }
 
     void reserve(std::size_t count, std::size_t width) {
-        if (count > PG_DEFAULT_MAX_VALUE_BYTES / width || count > (PG_DEFAULT_MAX_CONVERSION_BYTES - bytes_) / width) {
-            throw RuntimeError(PG_RESOURCE_EXHAUSTED);
+        if (count > POLYGLUE_DEFAULT_MAX_VALUE_BYTES / width || count > (POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - bytes_) / width) {
+            throw RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
         }
 
         bytes_ += count * width;
@@ -194,13 +194,13 @@ class ListValue {
     static constexpr bool supported = std::is_same_v<Element, std::string> || std::is_same_v<Element, std::vector<std::uint8_t>>;
 
     template <typename Element>
-    static consteval pg_list_kind kind() {
+    static consteval polyglue_list_kind kind() {
         static_assert(supported<Element>);
-        return std::is_same_v<Element, std::string> ? PG_LIST_UTF8 : PG_LIST_BYTES;
+        return std::is_same_v<Element, std::string> ? POLYGLUE_LIST_UTF8 : POLYGLUE_LIST_BYTES;
     }
 
     template <typename Element>
-    static Element element(pg_bytes_view item) {
+    static Element element(polyglue_bytes_view item) {
         if constexpr (std::is_same_v<Element, std::string>) {
             return Value::text(item);
         } else {
@@ -208,7 +208,7 @@ class ListValue {
         }
     }
 
-    std::vector<std::vector<pg_bytes_view>> buffers_;
+    std::vector<std::vector<polyglue_bytes_view>> buffers_;
     std::vector<std::vector<std::uint8_t>> boolean_buffers_;
     std::vector<std::unique_ptr<void, decltype(&std::free)>> nominal_buffers_;
     std::uint64_t bytes_{};

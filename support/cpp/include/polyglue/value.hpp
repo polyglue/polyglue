@@ -14,47 +14,47 @@ namespace polyglue {
 
 class Value {
    public:
-    static pg_bytes_view view(const std::string& text) noexcept {
+    static polyglue_bytes_view view(const std::string& text) noexcept {
         return {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
     }
 
-    static pg_bytes_view view(const std::vector<std::uint8_t>& bytes) noexcept {
+    static polyglue_bytes_view view(const std::vector<std::uint8_t>& bytes) noexcept {
         return {bytes.data(), bytes.size()};
     }
 
-    static std::string text(pg_bytes_view source) {
+    static std::string text(polyglue_bytes_view source) {
         return source.size ? std::string(reinterpret_cast<const char*>(source.data), static_cast<std::size_t>(source.size)) : std::string{};
     }
 
-    static std::vector<std::uint8_t> bytes(pg_bytes_view source) {
+    static std::vector<std::uint8_t> bytes(polyglue_bytes_view source) {
         return source.size ? std::vector<std::uint8_t>(source.data, source.data + source.size) : std::vector<std::uint8_t>{};
     }
 
-    static std::string text(pg_token owner) {
-        return read<PG_VALUE_UTF8, std::string>(owner, [](pg_bytes_view source) { return text(source); });
+    static std::string text(polyglue_token owner) {
+        return read<POLYGLUE_VALUE_UTF8, std::string>(owner, [](polyglue_bytes_view source) { return text(source); });
     }
 
-    static std::vector<std::uint8_t> bytes(pg_token owner) {
-        return read<PG_VALUE_BYTES, std::vector<std::uint8_t>>(owner, [](pg_bytes_view source) { return bytes(source); });
+    static std::vector<std::uint8_t> bytes(polyglue_token owner) {
+        return read<POLYGLUE_VALUE_BYTES, std::vector<std::uint8_t>>(owner, [](polyglue_bytes_view source) { return bytes(source); });
     }
 
    private:
-    template <pg_value_kind Kind, typename Type, typename Copy>
-    static Type read(pg_token owner, Copy) {
+    template <polyglue_value_kind Kind, typename Type, typename Copy>
+    static Type read(polyglue_token owner, Copy) {
         Type result;
-        const auto reader = [](void* cookie, pg_bytes_view source) noexcept -> pg_status {
+        const auto reader = [](void* cookie, polyglue_bytes_view source) noexcept -> polyglue_status {
             try {
                 *static_cast<Type*>(cookie) = Copy{}(source);
-                return PG_OK;
+                return POLYGLUE_OK;
             } catch (const std::bad_alloc&) {
-                return PG_RESOURCE_EXHAUSTED;
+                return POLYGLUE_RESOURCE_EXHAUSTED;
             } catch (...) {
-                return PG_INVALID_DESCRIPTOR;
+                return POLYGLUE_INVALID_DESCRIPTOR;
             }
         };
-        const auto status = pg_value_read(owner, Kind, reader, &result);
+        const auto status = polyglue_value_read(owner, Kind, reader, &result);
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
         }
 

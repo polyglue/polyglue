@@ -1,18 +1,18 @@
 import PolyGlueNativeABI
 
 final class PolyGlueAsyncCancellation: Swift.Sendable {
-    let token: pg_token
-    private let source: pg_token
+    let token: polyglue_token
+    private let source: polyglue_token
 
-    init(in context: pg_token) throws {
-        var source = pg_token()
-        try PolyGlueProvider.check(pg_cancel_source_create(context, &source))
+    init(in context: polyglue_token) throws {
+        var source = polyglue_token()
+        try PolyGlueProvider.check(polyglue_cancel_source_create(context, &source))
 
-        var token = pg_token()
-        let status = pg_cancel_source_token(source, &token)
+        var token = polyglue_token()
+        let status = polyglue_cancel_source_token(source, &token)
 
-        guard status == PG_OK else {
-            _ = pg_cancel_source_release(source)
+        guard status == POLYGLUE_OK else {
+            _ = polyglue_cancel_source_release(source)
             throw PolyGlueRuntimeError(status: status)
         }
 
@@ -21,11 +21,11 @@ final class PolyGlueAsyncCancellation: Swift.Sendable {
     }
 
     deinit {
-        precondition(pg_cancel_token_release(token) == PG_OK)
-        precondition(pg_cancel_source_release(source) == PG_OK)
+        precondition(polyglue_cancel_token_release(token) == POLYGLUE_OK)
+        precondition(polyglue_cancel_source_release(source) == POLYGLUE_OK)
     }
 
     func request() {
-        _ = pg_cancel_source_request(source)
+        _ = polyglue_cancel_source_request(source)
     }
 }

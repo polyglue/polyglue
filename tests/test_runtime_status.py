@@ -6,9 +6,9 @@ _SUPPORT = Path(__file__).resolve().parents[1] / "support"
 
 def _defined_statuses() -> list[str]:
     header = (_SUPPORT / "c/include/polyglue/abi.h").read_text(encoding="utf-8")
-    block = header[header.index("#define PG_OK") : header.index("#define PG_STATUS_LAST")]
-    values = {int(value): name for name, value in re.findall(r"#define PG_([A-Z_]+) (\d+)u", block)}
-    last = int(re.search(r"#define PG_STATUS_LAST (\d+)u", header).group(1))
+    block = header[header.index("#define POLYGLUE_OK") : header.index("#define POLYGLUE_STATUS_LAST")]
+    values = {int(value): name for name, value in re.findall(r"#define POLYGLUE_([A-Z_]+) (\d+)u", block)}
+    last = int(re.search(r"#define POLYGLUE_STATUS_LAST (\d+)u", header).group(1))
     assert sorted(values) == list(range(last + 1))
     return [values[index] for index in range(last + 1)]
 

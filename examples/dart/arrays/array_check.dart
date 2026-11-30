@@ -12,9 +12,9 @@ void check(bool condition, String message) {
 
 Future<void> main(List<String> args) async {
   final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
-  final bind = library.lookupFunction<Uint32 Function(Pointer<PgToken>, Pointer<PgToken>), int Function(Pointer<PgToken>, Pointer<PgToken>)>('pg_fixture_bind_arrays');
-  final bindLists = library.lookupFunction<Uint32 Function(Pointer<PgToken>, Pointer<PgToken>), int Function(Pointer<PgToken>, Pointer<PgToken>)>('pg_fixture_bind_lists');
-  final verify = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>), int Function(Pointer<DartAttachment>, Pointer<PgToken>)>('pg_fixture_verify_arrays');
+  final bind = library.lookupFunction<Uint32 Function(Pointer<PgToken>, Pointer<PgToken>), int Function(Pointer<PgToken>, Pointer<PgToken>)>('polyglue_fixture_bind_arrays');
+  final bindLists = library.lookupFunction<Uint32 Function(Pointer<PgToken>, Pointer<PgToken>), int Function(Pointer<PgToken>, Pointer<PgToken>)>('polyglue_fixture_bind_lists');
+  final verify = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>), int Function(Pointer<DartAttachment>, Pointer<PgToken>)>('polyglue_fixture_verify_arrays');
   final bindings = NativeBindings.attach(library);
   final context = bindings.openContext();
   final owner = bindings.bindNative(context, bind);

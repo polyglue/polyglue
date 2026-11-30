@@ -47,7 +47,7 @@ Physical Android devices, Android XR, desktop JVM packaging and minified builds 
 
 ## Text and bytes
 
-Use `String` for `string` and `ByteArray` for `bytes`. Strings cross JNI as strict UTF-8. Supplementary characters, decomposed Unicode and embedded NUL are preserved. An unpaired surrogate in an argument is rejected with `PG_INVALID_ARGUMENT`. The same defect in a provider result is reported as `PG_INVALID_DESCRIPTOR`.
+Use `String` for `string` and `ByteArray` for `bytes`. Strings cross JNI as strict UTF-8. Supplementary characters, decomposed Unicode and embedded NUL are preserved. An unpaired surrogate in an argument is rejected with `POLYGLUE_INVALID_ARGUMENT`. The same defect in a provider result is reported as `POLYGLUE_INVALID_DESCRIPTOR`.
 
 A record copies a binary field when it is constructed and when the field is read. Pass a stable `ByteArray` to an operation until the call returns. A returned array owns its own data. [Shared IDL](../examples/native-values/messages.idl) · [Android interop test](../examples/android/src/androidTest/kotlin/polyglue/example/ValueChecks.kt)
 

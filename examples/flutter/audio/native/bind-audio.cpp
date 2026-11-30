@@ -49,38 +49,38 @@ extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM* java_vm, void*) {
     }
 }
 
-extern "C" JNIEXPORT pg_status PG_CALL pg_flutter_audio_bind(const pg_token* context, pg_token* output) {
+extern "C" JNIEXPORT polyglue_status POLYGLUE_CALL polyglue_flutter_audio_bind(const polyglue_token* context, polyglue_token* output) {
     if (context == nullptr || output == nullptr) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     if (vm == nullptr) {
-        return PG_INVALID_STATE;
+        return POLYGLUE_INVALID_STATE;
     }
 
     const polyglue::jni::Thread thread(vm);
     auto* env = thread.environment();
 
     if (env == nullptr) {
-        return PG_PROVIDER_FAILED;
+        return POLYGLUE_PROVIDER_FAILED;
     }
 
     if (env->PushLocalFrame(2) != JNI_OK) {
         env->ExceptionClear();
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
-    pg_status status = PG_RESOURCE_EXHAUSTED;
+    polyglue_status status = POLYGLUE_RESOURCE_EXHAUSTED;
     const auto control = env->NewLongArray(4);
 
     if (control != nullptr && polyglue::jni::write_token(env, control, *context)) {
         const auto owner = env->NewLongArray(4);
 
         if (owner != nullptr) {
-            status = static_cast<pg_status>(env->CallStaticIntMethod(host, bind_audio, control, owner));
+            status = static_cast<polyglue_status>(env->CallStaticIntMethod(host, bind_audio, control, owner));
 
-            if (env->ExceptionCheck() || (status == PG_OK && !polyglue::jni::read_token(env, owner, *output))) {
-                status = PG_PROVIDER_FAILED;
+            if (env->ExceptionCheck() || (status == POLYGLUE_OK && !polyglue::jni::read_token(env, owner, *output))) {
+                status = POLYGLUE_PROVIDER_FAILED;
             }
         }
     }

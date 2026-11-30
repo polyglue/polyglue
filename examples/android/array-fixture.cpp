@@ -5,7 +5,7 @@
 #include "../native-arrays/array-provider.h"
 #include "kotlin-list-provider.h"
 
-namespace pg_jni = polyglue::jni;
+namespace polyglue_jni = polyglue::jni;
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_generated_arrays_StoreBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_generated_arrays_ListStoreBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
@@ -19,60 +19,60 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativePacked
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativeBind(JNIEnv* env, jobject, jlongArray input, jlongArray output) {
-    pg_token context{};
+    polyglue_token context{};
 
-    if (!pg_jni::read_token(env, input, context)) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::read_token(env, input, context)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    pg_token owner{};
-    const auto status = pg_fixture_array_bind_cpp(context, &owner);
-    return pg_jni::status_word(status == PG_OK ? pg_jni::publish_owner(env, output, owner) : status);
+    polyglue_token owner{};
+    const auto status = polyglue_fixture_array_bind_cpp(context, &owner);
+    return polyglue_jni::status_word(status == POLYGLUE_OK ? polyglue_jni::publish_owner(env, output, owner) : status);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativeBindLists(JNIEnv* env, jobject, jlongArray input, jlongArray output) {
-    pg_token context{};
+    polyglue_token context{};
 
-    if (!pg_jni::read_token(env, input, context)) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::read_token(env, input, context)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     try {
         std::unique_ptr<arrays::ListStore::Provider> provider = std::make_unique<KotlinListProvider>();
-        pg_token owner{};
+        polyglue_token owner{};
         const auto status = arrays::ListStore::bind(context, provider, &owner);
-        return pg_jni::status_word(status == PG_OK ? pg_jni::publish_owner(env, output, owner) : status);
+        return polyglue_jni::status_word(status == POLYGLUE_OK ? polyglue_jni::publish_owner(env, output, owner) : status);
     } catch (const std::bad_alloc&) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativeRelease(JNIEnv* env, jobject, jlongArray input) {
-    pg_token owner{};
+    polyglue_token owner{};
 
-    if (!pg_jni::read_token(env, input, owner)) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::read_token(env, input, owner)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return pg_jni::status_word(pg_provider_release(owner));
+    return polyglue_jni::status_word(polyglue_provider_release(owner));
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_example_ArrayChecks_nativeVerify(JNIEnv* env, jobject, jlongArray context_words, jlongArray owner_words) {
-    pg_token context{};
-    pg_token owner{};
+    polyglue_token context{};
+    polyglue_token owner{};
 
-    if (!pg_jni::read_token(env, context_words, context) || !pg_jni::read_token(env, owner_words, owner)) {
+    if (!polyglue_jni::read_token(env, context_words, context) || !polyglue_jni::read_token(env, owner_words, owner)) {
         return JNI_FALSE;
     }
 
-    return pg_fixture_array_check_cpp(context, owner) ? JNI_TRUE : JNI_FALSE;
+    return polyglue_fixture_array_check_cpp(context, owner) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_example_ArrayChecks_nativeVerifyLists(JNIEnv* env, jobject, jlongArray context_words, jlongArray owner_words) {
-    pg_token context{};
-    pg_token owner{};
+    polyglue_token context{};
+    polyglue_token owner{};
 
-    if (!pg_jni::read_token(env, context_words, context) || !pg_jni::read_token(env, owner_words, owner)) {
+    if (!polyglue_jni::read_token(env, context_words, context) || !polyglue_jni::read_token(env, owner_words, owner)) {
         return JNI_FALSE;
     }
 

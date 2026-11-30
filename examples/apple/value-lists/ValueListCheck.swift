@@ -7,31 +7,31 @@ import ValueListFixture
 @main
 enum ValueListCheck {
     static func main() async throws {
-        var context = pg_token()
-        try check(pg_context_open(&context))
+        var context = polyglue_token()
+        try check(polyglue_context_open(&context))
         let control = context
-        defer { precondition(pg_context_release(control) == PG_OK) }
+        defer { precondition(polyglue_context_release(control) == POLYGLUE_OK) }
 
         try await verifyNativeProvider(control)
         try await verifySwiftProvider(control)
 
         let clock = ContinuousClock()
         let deadline = clock.now + .seconds(5)
-        var status = pg_context_close(control)
+        var status = polyglue_context_close(control)
 
-        while status == PG_DRAIN_PENDING && clock.now < deadline {
+        while status == POLYGLUE_DRAIN_PENDING && clock.now < deadline {
             try await clock.sleep(for: .milliseconds(1))
-            status = pg_context_close(control)
+            status = polyglue_context_close(control)
         }
 
         try check(status)
         print("Swift lists of text and bytes passed")
     }
 
-    private static func verifyNativeProvider(_ context: pg_token) async throws {
-        var token = pg_token()
-        try check(pg_fixture_bind_value_list_store(context, &token))
-        defer { precondition(pg_provider_release(token) == PG_OK) }
+    private static func verifyNativeProvider(_ context: polyglue_token) async throws {
+        var token = polyglue_token()
+        try check(polyglue_fixture_bind_value_list_store(context, &token))
+        defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
         let owner = try PolyGlueProvider(retaining: token)
         let store = try connect(Store.self, using: owner, in: context)
 
@@ -52,7 +52,7 @@ enum ValueListCheck {
         let success = try store.check(input: [])
         let failure = try store.check(input: blobs)
         guard case .success(["ok"]) = success, case .failure(let rejected) = failure, rejected == blobs else {
-            throw PolyGlueRuntimeError(status: PG_INVALID_DESCRIPTOR)
+            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
         }
 
         let text = String(repeating: "x", count: 32 * 1024 * 1024)
@@ -60,24 +60,24 @@ enum ValueListCheck {
             _ = try await store.later(label: "x", values: [text, text])
             preconditionFailure("Expected the list payload limit to reject the call")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == PG_RESOURCE_EXHAUSTED)
+            precondition(error.status == POLYGLUE_RESOURCE_EXHAUSTED)
         }
     }
 
-    private static func verifySwiftProvider(_ context: pg_token) async throws {
+    private static func verifySwiftProvider(_ context: polyglue_token) async throws {
         let owner = try bind(SwiftValueListStore(), in: context)
         let token = try owner.retainNativeOwner()
-        defer { precondition(pg_provider_release(token) == PG_OK) }
+        defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
         let passed = await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
-                continuation.resume(returning: pg_fixture_check_value_list_store(context, token) == 1)
+                continuation.resume(returning: polyglue_fixture_check_value_list_store(context, token) == 1)
             }
         }
         precondition(passed)
     }
 
-    private static func check(_ status: pg_status) throws {
-        guard status == PG_OK else {
+    private static func check(_ status: polyglue_status) throws {
+        guard status == POLYGLUE_OK else {
             throw PolyGlueRuntimeError(status: status)
         }
     }

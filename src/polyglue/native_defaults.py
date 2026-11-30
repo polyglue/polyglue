@@ -214,7 +214,7 @@ def objc_default(field: NativeField, prefix: str) -> str:
             return f"@[{', '.join(items)}]"
 
         items = ", ".join(cpp_default(replace(field, type=element, default=value)) for value in payload)
-        return f"pg_to_objc_{native_type.c_name}({native_type.c_name}{{std::array<{element.c_name}, {len(payload)}>{{{items}}}.data(), {len(payload)}}})"
+        return f"polyglue_to_objc_{native_type.c_name}({native_type.c_name}{{std::array<{element.c_name}, {len(payload)}>{{{items}}}.data(), {len(payload)}}})"
 
     if isinstance(payload, bytes):
         escaped = "".join(f"\\x{byte:02x}" for byte in payload)

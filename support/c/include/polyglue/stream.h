@@ -8,38 +8,38 @@
 extern "C" {
 #endif
 
-#define PG_STREAM_DEFAULT_CAPACITY 16u
-#define PG_STREAM_MAX_CAPACITY 65536u
-#define PG_STREAM_ITEM 1u
-#define PG_STREAM_END 2u
+#define POLYGLUE_STREAM_DEFAULT_CAPACITY 16u
+#define POLYGLUE_STREAM_MAX_CAPACITY 65536u
+#define POLYGLUE_STREAM_ITEM 1u
+#define POLYGLUE_STREAM_END 2u
 
-typedef struct pg_stream_event {
+typedef struct polyglue_stream_event {
     uint32_t kind;
-    pg_status status;
-    pg_async_payload item;
-} pg_stream_event;
+    polyglue_status status;
+    polyglue_async_payload item;
+} polyglue_stream_event;
 
-PG_API pg_status PG_CALL pg_stream_create(pg_token scope, uint32_t capacity, pg_token* producer, pg_token* source);
-PG_API pg_status PG_CALL pg_stream_subscribe(pg_token source, pg_token* subscription);
-PG_API pg_status PG_CALL pg_stream_request(pg_token subscription, uint64_t count);
-PG_API pg_status PG_CALL pg_stream_watch(pg_token subscription, pg_notification* notification);
-PG_API pg_status PG_CALL pg_stream_take(pg_token subscription, pg_stream_event* event);
-PG_API pg_status PG_CALL pg_stream_cancel(pg_token subscription);
-PG_API pg_status PG_CALL pg_stream_offer(pg_token producer, pg_async_payload* item);
-PG_API pg_status PG_CALL pg_stream_producer_watch(pg_token producer, pg_notification* notification);
-PG_API pg_status PG_CALL pg_stream_end(pg_token producer, pg_status status);
-PG_API pg_status PG_CALL pg_stream_release(pg_token ticket);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_create(polyglue_token scope, uint32_t capacity, polyglue_token* producer, polyglue_token* source);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_subscribe(polyglue_token source, polyglue_token* subscription);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_request(polyglue_token subscription, uint64_t count);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_watch(polyglue_token subscription, polyglue_notification* notification);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_take(polyglue_token subscription, polyglue_stream_event* event);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_cancel(polyglue_token subscription);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_offer(polyglue_token producer, polyglue_async_payload* item);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_producer_watch(polyglue_token producer, polyglue_notification* notification);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_end(polyglue_token producer, polyglue_status status);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_release(polyglue_token ticket);
 
 /* A stream source returned by a call moves to the caller, because a source ticket cannot be retained. */
-static inline pg_status pg_stream_adopt(pg_token source, pg_token* owner) {
+static inline polyglue_status polyglue_stream_adopt(polyglue_token source, polyglue_token* owner) {
     *owner = source;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-static inline void pg_stream_clear(pg_token* ticket) {
-    if (!pg_provider_is_empty(*ticket)) {
-        const pg_token empty = {{0, 0}, 0, 0};
-        (void)pg_stream_release(*ticket);
+static inline void polyglue_stream_clear(polyglue_token* ticket) {
+    if (!polyglue_provider_is_empty(*ticket)) {
+        const polyglue_token empty = {{0, 0}, 0, 0};
+        (void)polyglue_stream_release(*ticket);
         *ticket = empty;
     }
 }

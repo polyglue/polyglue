@@ -14,18 +14,18 @@ static void require(BOOL condition) {
     }
 }
 
-static void verifyCppProvider(pg_token context) {
-    pg_token native = {0};
-    require(bind_cpp_calculator(context, &native) == PG_OK);
+static void verifyCppProvider(polyglue_token context) {
+    polyglue_token native = {0};
+    require(bind_cpp_calculator(context, &native) == POLYGLUE_OK);
     NSError *error = nil;
-    PGObjcProvider *owner = [PGObjcProvider retainingNativeOwner:native error:&error];
+    PolyGlueObjcProvider *owner = [PolyGlueObjcProvider retainingNativeOwner:native error:&error];
     require(owner != nil && error == nil);
-    require(pg_provider_release(native) == PG_OK);
+    require(polyglue_provider_release(native) == POLYGLUE_OK);
 
     id<CalcCalculator> calculator = CalcCalculatorConnect(owner, &error);
     require(calculator != nil && error == nil);
     require([owner closeWithError:&error]);
-    require(CalcCalculatorConnect(owner, &error) == nil && error.code == PG_STALE_HANDLE);
+    require(CalcCalculatorConnect(owner, &error) == nil && error.code == POLYGLUE_STALE_HANDLE);
 
     CalcOperands *operands = [[CalcOperands alloc] initWithLeftValue:INT32_MAX rightValue:23];
 
@@ -48,25 +48,25 @@ static void verifyCppProvider(pg_token context) {
 
     CalcOperands *invalid = [[CalcOperands alloc] initWithLeftValue:-1 rightValue:0];
     require([calculator sum:invalid error:&error] == nil);
-    require([error.domain isEqualToString:PGObjcErrorDomain] && error.code == PG_PROVIDER_FAILED);
+    require([error.domain isEqualToString:PolyGlueObjcErrorDomain] && error.code == POLYGLUE_PROVIDER_FAILED);
 }
 
-static void verifyObjcProvider(pg_token context) {
+static void verifyObjcProvider(polyglue_token context) {
     __weak ObjcCalculator *weakProvider;
-    pg_token native = {0};
+    polyglue_token native = {0};
     @autoreleasepool {
         ObjcCalculator *provider = [[ObjcCalculator alloc] initWithRegistrationThread:pthread_self()];
         weakProvider = provider;
         NSError *error = nil;
-        PGObjcProvider *bound = CalcCalculatorBind(provider, context, &error);
+        PolyGlueObjcProvider *bound = CalcCalculatorBind(provider, context, &error);
         require(bound != nil && error == nil);
         require([bound retainNativeOwner:&native error:&error]);
         require([bound closeWithError:&error]);
     }
 
     require(weakProvider != nil);
-    require(verify_foreign_calculator(native) == PG_OK);
-    require(pg_context_close(context) == PG_DRAIN_PENDING);
+    require(verify_foreign_calculator(native) == POLYGLUE_OK);
+    require(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
 
     __weak ObjcCalculator *weakRejected;
     @autoreleasepool {
@@ -74,24 +74,24 @@ static void verifyObjcProvider(pg_token context) {
         weakRejected = provider;
         NSError *error = nil;
         require(CalcCalculatorBind(provider, context, &error) == nil);
-        require(error.code == PG_CLOSED_CONTEXT);
+        require(error.code == POLYGLUE_CLOSED_CONTEXT);
     }
 
     require(weakRejected == nil);
-    require(pg_provider_release(native) == PG_OK);
+    require(polyglue_provider_release(native) == POLYGLUE_OK);
     require(weakProvider == nil);
 }
 
 int main(void) {
     @autoreleasepool {
-        pg_token context = {0};
-        require(pg_context_open(&context) == PG_OK);
+        polyglue_token context = {0};
+        require(polyglue_context_open(&context) == POLYGLUE_OK);
         @autoreleasepool {
             verifyCppProvider(context);
         }
         verifyObjcProvider(context);
-        require(pg_context_close(context) == PG_OK);
-        require(pg_context_release(context) == PG_OK);
+        require(polyglue_context_close(context) == POLYGLUE_OK);
+        require(polyglue_context_release(context) == POLYGLUE_OK);
         puts("Objective-C calculator interop passed");
     }
 }

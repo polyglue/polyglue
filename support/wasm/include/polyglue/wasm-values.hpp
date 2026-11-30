@@ -13,14 +13,14 @@
 namespace polyglue::wasm {
 
 static_assert(sizeof(void*) == 4 && std::endian::native == std::endian::little);
-static_assert(sizeof(pg_token) == 32 && offsetof(pg_token, context) == 16 && offsetof(pg_token, ticket) == 24);
+static_assert(sizeof(polyglue_token) == 32 && offsetof(polyglue_token, context) == 16 && offsetof(polyglue_token, ticket) == 24);
 
 inline bool valid(std::uint32_t offset, std::size_t size) noexcept {
     const auto memory = emscripten_get_heap_size();
     return offset != 0 && offset % alignof(std::uint64_t) == 0 && offset <= memory && size <= memory - offset;
 }
 
-inline bool read_token(std::uint32_t offset, pg_token& result) noexcept {
+inline bool read_token(std::uint32_t offset, polyglue_token& result) noexcept {
     if (!valid(offset, sizeof(result))) {
         return false;
     }
@@ -29,7 +29,7 @@ inline bool read_token(std::uint32_t offset, pg_token& result) noexcept {
     return true;
 }
 
-inline void write_token(std::uint32_t offset, const pg_token& value) noexcept {
+inline void write_token(std::uint32_t offset, const polyglue_token& value) noexcept {
     std::memcpy(reinterpret_cast<void*>(offset), &value, sizeof(value));
 }
 

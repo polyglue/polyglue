@@ -31,7 +31,7 @@ class Broker final : public agents::Broker::Provider {
    public:
     void hire(std::string name, polyglue::Completion<std::shared_ptr<agents::Agent>> completion) override {
         hired = std::make_shared<Agent>(std::move(name));
-        CHECK(completion.complete(hired) == PG_OK);
+        CHECK(completion.complete(hired) == POLYGLUE_OK);
     }
 
     void introduce(std::shared_ptr<agents::Agent> agent, std::string greeting, polyglue::Completion<std::string> completion) override {
@@ -50,13 +50,13 @@ class Broker final : public agents::Broker::Provider {
 
 // References cross async calls in both directions, are retained until execution ends and keep their identity.
 int main() {
-    pg_token context{};
-    pg_token owner{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    polyglue_token owner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     auto implementation = std::make_unique<Broker>();
     auto* broker = implementation.get();
     std::unique_ptr<agents::Broker::Provider> bound = std::move(implementation);
-    CHECK(agents::Broker::bind(context, bound, &owner) == PG_OK);
+    CHECK(agents::Broker::bind(context, bound, &owner) == POLYGLUE_OK);
 
     {
         const auto client = agents::Broker::connect(context, owner);
@@ -71,14 +71,14 @@ int main() {
         }();
 
         CHECK(broker->introduced->name() == "Bo");
-        CHECK(broker->pending->complete(broker->pendingGreeting + " " + broker->introduced->name()) == PG_OK);
+        CHECK(broker->pending->complete(broker->pendingGreeting + " " + broker->introduced->name()) == POLYGLUE_OK);
         broker->pending.reset();
         broker->introduced.reset();
         CHECK(introduced.get() == "Hello Bo");
     }
 
     broker->hired.reset();
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("C++ async references passed");
 }

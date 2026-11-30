@@ -12,17 +12,17 @@ class Adder final : public calculator::Calculator {
 };
 
 int main() {
-    pg_token context{};
-    pg_token owner{};
+    polyglue_token context{};
+    polyglue_token owner{};
     std::unique_ptr<calculator::Calculator> provider = std::make_unique<Adder>();
 
-    if (pg_context_open(&context) != PG_OK || calculator::Calculator::bind(context, provider, &owner) != PG_OK) {
+    if (polyglue_context_open(&context) != POLYGLUE_OK || calculator::Calculator::bind(context, provider, &owner) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
     const auto answer = calculator::Calculator::connect(owner)->sum({20, 22});
     const auto passed = answer.value == 42 && answer.nonnegativeRight;
-    const auto closed = pg_provider_release(owner) == PG_OK && pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK;
+    const auto closed = polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK;
     std::puts(passed && closed ? "Umbrella header passed" : "Umbrella header failed");
     return passed && closed ? EXIT_SUCCESS : EXIT_FAILURE;
 }

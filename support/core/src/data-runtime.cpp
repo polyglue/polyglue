@@ -2,34 +2,34 @@
 
 namespace polyglue {
 
-pg_status Runtime::admit_data(pg_token scope, std::shared_ptr<Context>& context) {
+polyglue_status Runtime::admit_data(polyglue_token scope, std::shared_ptr<Context>& context) {
     const std::lock_guard lock(mutex_);
     const auto status = find_admission(scope, context);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
-    return context->closing ? PG_CLOSED_CONTEXT : PG_OK;
+    return context->closing ? POLYGLUE_CLOSED_CONTEXT : POLYGLUE_OK;
 }
 
-pg_status Runtime::create_data(pg_token scope, std::shared_ptr<DataStorage> storage, pg_token& owner) {
+polyglue_status Runtime::create_data(polyglue_token scope, std::shared_ptr<DataStorage> storage, polyglue_token& owner) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<Context> context;
     const auto status = find_admission(scope, context);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
     if (context->closing) {
-        return PG_CLOSED_CONTEXT;
+        return POLYGLUE_CLOSED_CONTEXT;
     }
 
     const auto token = issue(scope.context, TicketKind::data);
 
     if (token.ticket == 0) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     const auto size = storage->size();
@@ -38,73 +38,73 @@ pg_status Runtime::create_data(pg_token scope, std::shared_ptr<DataStorage> stor
     published->owners.fetch_add(1, std::memory_order_relaxed);
     published->accept();
     owner = token;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::derive_data(pg_token owner, std::uint64_t offset, std::uint64_t length, bool whole, pg_token& derived) {
+polyglue_status Runtime::derive_data(polyglue_token owner, std::uint64_t offset, std::uint64_t length, bool whole, polyglue_token& derived) {
     const std::lock_guard lock(mutex_);
     DataTicket source;
     const auto status = find_data_locked(owner, source);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
     if (contexts_.at(owner.context)->closing) {
-        return PG_CLOSED_CONTEXT;
+        return POLYGLUE_CLOSED_CONTEXT;
     }
 
     // A mutable borrow is exclusive, so no new owner appears while it is active.
     if (source.storage->writing) {
-        return PG_INVALID_STATE;
+        return POLYGLUE_INVALID_STATE;
     }
 
     if (!whole && (offset > source.length || length > source.length - offset)) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     const auto token = issue(owner.context, TicketKind::data);
 
     if (token.ticket == 0) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     auto* storage = source.storage.get();
     data_.emplace(token.ticket, DataTicket{std::move(source.storage), whole ? source.offset : source.offset + offset, whole ? source.length : length, false});
     storage->owners.fetch_add(1, std::memory_order_relaxed);
     derived = token;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::find_data(pg_token owner, DataTicket& ticket) {
+polyglue_status Runtime::find_data(polyglue_token owner, DataTicket& ticket) {
     const std::lock_guard lock(mutex_);
     return find_data_locked(owner, ticket);
 }
 
-pg_status Runtime::begin_data_access(pg_token owner, bool write, DataTicket& ticket) {
+polyglue_status Runtime::begin_data_access(polyglue_token owner, bool write, DataTicket& ticket) {
     const std::lock_guard lock(mutex_);
     const auto status = find_data_locked(owner, ticket);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
     auto& storage = *ticket.storage;
 
     if (storage.writing) {
-        return PG_INVALID_STATE;
+        return POLYGLUE_INVALID_STATE;
     }
 
     if (write) {
         if (!ticket.writable || storage.owners.load(std::memory_order_acquire) != 1 || storage.leases.load(std::memory_order_acquire) != 0) {
-            return PG_INVALID_STATE;
+            return POLYGLUE_INVALID_STATE;
         }
 
         storage.writing = true;
     }
 
     storage.leases.fetch_add(1, std::memory_order_acq_rel);
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
 void Runtime::end_data_access(const DataTicket& ticket, bool write) {
@@ -117,19 +117,19 @@ void Runtime::end_data_access(const DataTicket& ticket, bool write) {
     ticket.storage->leases.fetch_sub(1, std::memory_order_acq_rel);
 }
 
-pg_status Runtime::release_data(pg_token owner) {
+polyglue_status Runtime::release_data(polyglue_token owner) {
     DataTicket released;
 
     {
         const std::lock_guard lock(mutex_);
         const auto status = find_data_locked(owner, released);
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             return status;
         }
 
         if (released.storage->writing) {
-            return PG_INVALID_STATE;
+            return POLYGLUE_INVALID_STATE;
         }
 
         data_.erase(owner.ticket);
@@ -138,24 +138,24 @@ pg_status Runtime::release_data(pg_token owner) {
 
     // The last reference ends here, outside the runtime lock, so the deleter may call back into the runtime.
     released.storage.reset();
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-pg_status Runtime::find_data_locked(pg_token owner, DataTicket& ticket) const {
+polyglue_status Runtime::find_data_locked(polyglue_token owner, DataTicket& ticket) const {
     const auto status = check(owner, TicketKind::data);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
     const auto entry = data_.find(owner.ticket);
 
     if (entry == data_.end() || contexts_.find(owner.context) == contexts_.end()) {
-        return PG_STALE_HANDLE;
+        return POLYGLUE_STALE_HANDLE;
     }
 
     ticket = entry->second;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
 }  // namespace polyglue

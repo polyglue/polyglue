@@ -144,7 +144,7 @@ def swift_type(native_type: NativeType) -> str:
         return f"Swift.Array<{swift_type(native_type.list_element)}>"
 
     if native_type.value_kind:
-        return "Swift.String" if native_type.value_kind == "PG_VALUE_UTF8" else "Foundation.Data"
+        return "Swift.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Foundation.Data"
 
     if native_type.record or native_type.nominal:
         return native_type.cpp_name

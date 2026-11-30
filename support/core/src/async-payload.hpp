@@ -17,7 +17,7 @@ class AsyncPayload {
         reset();
     }
 
-    void accept(pg_async_payload& payload) noexcept {
+    void accept(polyglue_async_payload& payload) noexcept {
         value_ = std::exchange(payload, {});
     }
 
@@ -38,7 +38,7 @@ class AsyncPayload {
     }
 
    private:
-    pg_async_payload value_{};
+    polyglue_async_payload value_{};
 };
 
 }  // namespace polyglue

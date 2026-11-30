@@ -7,32 +7,32 @@
 extern "C" {
 #endif
 
-#define PG_MAX_OWNED_BUFFER_BYTES UINT64_C(268435456)
+#define POLYGLUE_MAX_OWNED_BUFFER_BYTES UINT64_C(268435456)
 
-typedef struct pg_mutable_bytes_view {
+typedef struct polyglue_mutable_bytes_view {
     uint8_t* data;
     uint64_t size;
-} pg_mutable_bytes_view;
+} polyglue_mutable_bytes_view;
 
-typedef void(PG_CALL* pg_data_deleter)(void* cookie, uint8_t* data, uint64_t size);
-typedef pg_status(PG_CALL* pg_data_reader)(void* cookie, pg_bytes_view view);
-typedef pg_status(PG_CALL* pg_data_writer)(void* cookie, pg_mutable_bytes_view view);
+typedef void(POLYGLUE_CALL* polyglue_data_deleter)(void* cookie, uint8_t* data, uint64_t size);
+typedef polyglue_status(POLYGLUE_CALL* polyglue_data_reader)(void* cookie, polyglue_bytes_view view);
+typedef polyglue_status(POLYGLUE_CALL* polyglue_data_writer)(void* cookie, polyglue_mutable_bytes_view view);
 
-PG_API pg_status PG_CALL pg_data_allocate(pg_token scope, uint64_t size, pg_token* owner);
-PG_API pg_status PG_CALL pg_data_copy(pg_token scope, pg_bytes_view bytes, pg_token* owner);
-PG_API pg_status PG_CALL pg_data_adopt(pg_token scope, uint8_t* data, uint64_t size, pg_data_deleter deleter, void* cookie, pg_token* owner);
-PG_API pg_status PG_CALL pg_data_slice(pg_token owner, uint64_t offset, uint64_t length, pg_token* slice);
-PG_API pg_status PG_CALL pg_data_retain(pg_token owner, pg_token* retained);
-PG_API pg_status PG_CALL pg_data_release(pg_token owner);
-PG_API pg_status PG_CALL pg_data_size(pg_token owner, uint64_t* size);
-PG_API pg_status PG_CALL pg_data_read(pg_token owner, pg_data_reader reader, void* cookie);
-PG_API pg_status PG_CALL pg_data_write(pg_token owner, pg_data_writer writer, void* cookie);
-PG_API void PG_CALL pg_data_copy_count(uint64_t* copies, uint64_t* bytes);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_allocate(polyglue_token scope, uint64_t size, polyglue_token* owner);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_copy(polyglue_token scope, polyglue_bytes_view bytes, polyglue_token* owner);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_adopt(polyglue_token scope, uint8_t* data, uint64_t size, polyglue_data_deleter deleter, void* cookie, polyglue_token* owner);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_slice(polyglue_token owner, uint64_t offset, uint64_t length, polyglue_token* slice);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_retain(polyglue_token owner, polyglue_token* retained);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_release(polyglue_token owner);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_size(polyglue_token owner, uint64_t* size);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_read(polyglue_token owner, polyglue_data_reader reader, void* cookie);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_write(polyglue_token owner, polyglue_data_writer writer, void* cookie);
+POLYGLUE_API void POLYGLUE_CALL polyglue_data_copy_count(uint64_t* copies, uint64_t* bytes);
 
-static inline void pg_data_clear(pg_token* owner) {
-    if (!pg_provider_is_empty(*owner)) {
-        const pg_token empty = {{0, 0}, 0, 0};
-        (void)pg_data_release(*owner);
+static inline void polyglue_data_clear(polyglue_token* owner) {
+    if (!polyglue_provider_is_empty(*owner)) {
+        const polyglue_token empty = {{0, 0}, 0, 0};
+        (void)polyglue_data_release(*owner);
         *owner = empty;
     }
 }

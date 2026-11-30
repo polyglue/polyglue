@@ -1,8 +1,8 @@
-extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* cookie, pg_token completion, pg_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
+extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.function }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
     auto& provider = *static_cast<::{{ plan.namespace }}::{{ implementation(interface) }}*>(cookie);
-    const auto submit = [](pg_token ticket, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
+    const auto submit = [](polyglue_token ticket, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
 {% if operation.result.captures_list or operation.result.captures_providers %}
-        pg_status failure;
+        polyglue_status failure;
 
         try {
 {% if operation.result.captures_list %}
@@ -17,13 +17,13 @@ extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* coo
         } catch (const ::polyglue::RuntimeError& error) {
             failure = error.status();
         } catch (const ::std::bad_alloc&) {
-            failure = PG_RESOURCE_EXHAUSTED;
+            failure = POLYGLUE_RESOURCE_EXHAUSTED;
         } catch (...) {
-            failure = PG_INTERNAL_ERROR;
+            failure = POLYGLUE_INTERNAL_ERROR;
         }
 
         const auto status = {{ operation.async_prefix }}_fail(ticket, failure);
-        return status == PG_OK ? failure : status;
+        return status == POLYGLUE_OK ? failure : status;
 {% else %}
         return {{ operation.async_prefix }}_complete(ticket{% if operation.result.c_name != "void" %}, {{ to_c(operation.result, "*value") }}{% endif %});
 {% endif %}
@@ -37,11 +37,11 @@ extern "C" inline pg_status PG_CALL pg_bridge_{{ operation.function }}(void* coo
         provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}::std::move(copied{{ loop.index }}), {% endfor %}::std::move(completionOwner));
     } catch (const ::std::bad_alloc&) {
         if (completionOwner.valid()) {
-            (void)completionOwner.fail(PG_RESOURCE_EXHAUSTED);
+            (void)completionOwner.fail(POLYGLUE_RESOURCE_EXHAUSTED);
         }
     } catch (...) {
         // The completion owner reports an unfinished provider call when execution ends.
     }
 
-    return PG_OK;
+    return POLYGLUE_OK;
 }

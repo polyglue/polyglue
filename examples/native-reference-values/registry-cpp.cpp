@@ -70,13 +70,13 @@ class Registry final : public registry::Registry {
 
 // Optional, Result and record-field references keep the provider, so a local object comes back as itself.
 int main() {
-    pg_token context{};
-    pg_token owner{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    polyglue_token owner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     auto implementation = std::make_unique<Registry>();
     auto* state = implementation.get();
     auto bound = std::unique_ptr<registry::Registry>(std::move(implementation));
-    CHECK(registry::Registry::bind(context, bound, &owner) == PG_OK);
+    CHECK(registry::Registry::bind(context, bound, &owner) == POLYGLUE_OK);
 
     {
         const auto client = registry::Registry::connect(owner);
@@ -108,7 +108,7 @@ int main() {
     }
 
     state->hello.reset();
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("C++ reference values passed");
 }

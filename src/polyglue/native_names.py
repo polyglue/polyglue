@@ -107,6 +107,85 @@ _CPP_IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 _CLANG_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
+# Runtime and helper names use these segments after polyglue_. Generated names always add segments after the prefix, so only a prefix of exactly polyglue and one of these segments can reproduce a runtime name, such as POLYGLUE_INVALID_ARGUMENT from module invalid and constant argument.
+RESERVED_C_SEGMENTS = frozenset(
+    {
+        "abi",
+        "array",
+        "async",
+        "attachment",
+        "bool",
+        "bridge",
+        "building",
+        "byte",
+        "bytes",
+        "cancel",
+        "cancellation",
+        "closed",
+        "context",
+        "contract",
+        "conversion",
+        "cpp",
+        "dart",
+        "data",
+        "date",
+        "deadline",
+        "default",
+        "destroy",
+        "drain",
+        "duplicate",
+        "error",
+        "executor",
+        "float",
+        "from",
+        "generated",
+        "host",
+        "incompatible",
+        "internal",
+        "invalid",
+        "jni",
+        "lease",
+        "list",
+        "materialize",
+        "max",
+        "missing",
+        "mutable",
+        "not",
+        "notification",
+        "ok",
+        "owned",
+        "precision",
+        "private",
+        "provider",
+        "reentrant",
+        "resource",
+        "result",
+        "runtime",
+        "scalar",
+        "scheduler",
+        "stale",
+        "status",
+        "stream",
+        "submit",
+        "task",
+        "ticket",
+        "time",
+        "to",
+        "token",
+        "unavailable",
+        "unsupported",
+        "value",
+        "wasm",
+        "wrong",
+    }
+)
+
+
+def reserved_c_prefix(prefix: str) -> bool:
+    parts = prefix.split("_")
+    return parts[0] == "polyglue" and (len(parts) == 1 or (len(parts) == 2 and parts[1] in RESERVED_C_SEGMENTS))
+
+
 def valid_cpp_namespace(name: str) -> bool:
     parts = name.split("::")
     return parts[0] not in {"std", "polyglue"} and all(_NAMESPACE_SEGMENT.fullmatch(part) and "__" not in part and part not in _KEYWORDS for part in parts)

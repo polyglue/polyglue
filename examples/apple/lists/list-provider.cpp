@@ -19,22 +19,22 @@ class ListStore final : public scalar_lists::Store::Provider {
     }
 
     void measure(std::vector<double> input, polyglue::Completion<std::vector<double>> completion) override {
-        if (completion.complete(input) != PG_OK) {
+        if (completion.complete(input) != POLYGLUE_OK) {
             std::abort();
         }
     }
 };
 
-extern "C" pg_status pg_fixture_bind_list_store(pg_token context, pg_token* owner) {
+extern "C" polyglue_status polyglue_fixture_bind_list_store(polyglue_token context, polyglue_token* owner) {
     try {
         std::unique_ptr<scalar_lists::Store::Provider> provider = std::make_unique<ListStore>();
         return scalar_lists::Store::bind(context, provider, owner);
     } catch (const std::bad_alloc&) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 }
 
-extern "C" int pg_fixture_check_list_store(pg_token context, pg_token owner) {
+extern "C" int polyglue_fixture_check_list_store(polyglue_token context, polyglue_token owner) {
     try {
         const auto client = scalar_lists::Store::connect(context, owner);
         const auto sample = client->echo(scalar_lists::Sample{});

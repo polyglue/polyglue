@@ -22,7 +22,7 @@ final class NativeBindings {
 {% for interface in plan.interfaces %}
 {% if interface.has_async %}
     Future<R> connect{{ interface.cpp_name }}<R>(ProviderOwner owner, FutureOr<R> Function({{ interface.cpp_name }}) use) async {
-        final retained = _bridge.retain(owner, 'pg_dart_retain_{{ interface.c_name }}');
+        final retained = _bridge.retain(owner, 'polyglue_dart_retain_{{ interface.c_name }}');
         try {
             return await use(make{{ interface.cpp_name }}Proxy(_bridge, retained));
         } finally {
@@ -30,10 +30,10 @@ final class NativeBindings {
         }
     }
 {% else %}
-    ProviderOwner bind{{ interface.cpp_name }}(NativeContext context, {{ interface.cpp_name }} provider) => _bridge.bind(context, 'pg_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(provider));
+    ProviderOwner bind{{ interface.cpp_name }}(NativeContext context, {{ interface.cpp_name }} provider) => _bridge.bind(context, 'polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(provider));
 
     R connect{{ interface.cpp_name }}<R>(ProviderOwner owner, R Function({{ interface.cpp_name }}) use) {
-        final retained = _bridge.retain(owner, 'pg_dart_retain_{{ interface.c_name }}');
+        final retained = _bridge.retain(owner, 'polyglue_dart_retain_{{ interface.c_name }}');
         try {
             final result = use(make{{ interface.cpp_name }}Proxy(_bridge, retained));
             if (result is Future) {

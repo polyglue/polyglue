@@ -1,47 +1,47 @@
-static inline pg_status {{ operation.async_prefix }}_complete(pg_token completion, {{ operation.result.c_name }} result) {
+static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_token completion, {{ operation.result.c_name }} result) {
     uint64_t size = 0;
-    pg_status status = {{ check(operation.result, "result", "&size") }};
+    polyglue_status status = {{ check(operation.result, "result", "&size") }};
 
-    if (status == PG_OK && size > SIZE_MAX - sizeof(result)) {
-        status = PG_RESOURCE_EXHAUSTED;
+    if (status == POLYGLUE_OK && size > SIZE_MAX - sizeof(result)) {
+        status = POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
-    if (status != PG_OK) {
-        const pg_status failure = status == PG_INVALID_ARGUMENT ? PG_INVALID_DESCRIPTOR : status;
+    if (status != POLYGLUE_OK) {
+        const polyglue_status failure = status == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : status;
         status = {{ operation.async_prefix }}_fail(completion, failure);
-        return status == PG_OK ? failure : status;
+        return status == POLYGLUE_OK ? failure : status;
     }
 
     {{ operation.result.c_name }} *data = ({{ operation.result.c_name }} *)malloc(sizeof(*data) + (size_t)size);
 
     if (!data) {
-        status = {{ operation.async_prefix }}_fail(completion, PG_RESOURCE_EXHAUSTED);
-        return status == PG_OK ? PG_RESOURCE_EXHAUSTED : status;
+        status = {{ operation.async_prefix }}_fail(completion, POLYGLUE_RESOURCE_EXHAUSTED);
+        return status == POLYGLUE_OK ? POLYGLUE_RESOURCE_EXHAUSTED : status;
     }
 
 {% if operation.result.stream %}
     /* The completion takes the stream source, which a source ticket cannot share. */
     *data = result;
-    pg_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
 {% elif operation.result.buffer == "reference" or operation.result.interface %}
-    pg_token retained = {{ plan.guard }}_ZERO;
+    polyglue_token retained = {{ plan.guard }}_ZERO;
     status = {{ copy(operation.result, "completion", "result", "retained") }};
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         free(data);
-        const pg_status failure = status;
+        const polyglue_status failure = status;
         status = {{ operation.async_prefix }}_fail(completion, failure);
-        return status == PG_OK ? failure : status;
+        return status == POLYGLUE_OK ? failure : status;
     }
 
     *data = retained;
-    pg_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
 {% else %}
     uint8_t *cursor = (uint8_t *)(data + 1);
     *data = {{ capture(operation.result, "result", "&cursor") }};
-    pg_async_payload payload = {data, {{ operation.async_prefix }}_destroy};
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_destroy};
 {% endif %}
-    status = pg_async_complete(completion, {{ operation.async_prefix }}_contract(), PG_OK, &payload);
+    status = polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), POLYGLUE_OK, &payload);
 
     /* A completion that the runtime did not accept still releases what the payload owns. */
     if (payload.data) {

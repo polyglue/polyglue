@@ -58,47 +58,47 @@ typedef struct {{ array.c_name }} {
     uint64_t count;
 } {{ array.c_name }};
 
-static inline pg_array_view polyglue_private_view_{{ array.c_name }}({{ array.c_name }} value) {
-    const pg_array_view view = {value.data, value.count};
+static inline polyglue_array_view polyglue_private_view_{{ array.c_name }}({{ array.c_name }} value) {
+    const polyglue_array_view view = {value.data, value.count};
     return view;
 }
 
-static inline {{ array.c_name }} polyglue_private_array_{{ array.c_name }}(pg_array_view view) {
+static inline {{ array.c_name }} polyglue_private_array_{{ array.c_name }}(polyglue_array_view view) {
     const {{ array.c_name }} value = {(const {{ array.array_element.c_name }} *)view.data, view.count};
     return value;
 }
 
 {% if array.array_element.nominal %}
-static inline pg_status polyglue_private_check_{{ array.c_name }}({{ array.c_name }} value, uint64_t *total) {
-    const pg_status status = pg_array_measure({{ array.value_kind }}, polyglue_private_view_{{ array.c_name }}(value), total);
+static inline polyglue_status polyglue_private_check_{{ array.c_name }}({{ array.c_name }} value, uint64_t *total) {
+    const polyglue_status status = polyglue_array_measure({{ array.value_kind }}, polyglue_private_view_{{ array.c_name }}(value), total);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
     for (uint64_t index = 0; index < value.count; ++index) {
         if (!{{ valid_value(array.array_element, "value.data[index]") }}) {
-            return PG_INVALID_ARGUMENT;
+            return POLYGLUE_INVALID_ARGUMENT;
         }
     }
 
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
 {% endif %}
 {% endfor %}
 {% for list in plan.lists %}
 typedef struct {{ list.c_name }} {
-    const pg_bytes_view *elements;
+    const polyglue_bytes_view *elements;
     uint64_t count;
 } {{ list.c_name }};
 
-static inline pg_list_view polyglue_private_view_{{ list.c_name }}({{ list.c_name }} value) {
-    const pg_list_view view = {value.elements, value.count};
+static inline polyglue_list_view polyglue_private_view_{{ list.c_name }}({{ list.c_name }} value) {
+    const polyglue_list_view view = {value.elements, value.count};
     return view;
 }
 
-static inline {{ list.c_name }} polyglue_private_list_{{ list.c_name }}(pg_list_view view) {
+static inline {{ list.c_name }} polyglue_private_list_{{ list.c_name }}(polyglue_list_view view) {
     const {{ list.c_name }} value = {view.elements, view.count};
     return value;
 }
@@ -158,45 +158,45 @@ typedef {{ alias.type.c_name }} {{ alias.c_name }};
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations if operation.result.owned_name %}
-typedef pg_status (PG_CALL *polyglue_submit_{{ operation.function }})(void *cookie, {{ operation.result.c_name }} value);
+typedef polyglue_status (POLYGLUE_CALL *polyglue_submit_{{ operation.function }})(void *cookie, {{ operation.result.c_name }} value);
 {% endfor %}
 typedef struct {{ interface.c_name }}_table {
-    pg_abi_header header;
+    polyglue_abi_header header;
 {% if interface.ancestors %}
     {{ interface.ancestors[0].c_name }}_table base;
 {% endif %}
 {% for operation in interface.operations %}
 {% if operation.async_contract %}
-    pg_status (PG_CALL *{{ operation.c_name }})(void *cookie, pg_token completion, pg_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %});
+    polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %});
 {% elif operation.result.owned_name %}
-    pg_status (PG_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_submit_{{ operation.function }} submit, void *result_cookie);
+    polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_submit_{{ operation.function }} submit, void *result_cookie);
 {% else %}
-    pg_status (PG_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %});
+    polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %});
 {% endif %}
 {% endfor %}
 } {{ interface.c_name }}_table;
 
-static inline pg_contract_id {{ interface.c_name }}_contract(void) {
-    const pg_contract_id contract = {{'{{'}}{{ interface.contract | join(", ") }}{{'}}'}};
+static inline polyglue_contract_id {{ interface.c_name }}_contract(void) {
+    const polyglue_contract_id contract = {{'{{'}}{{ interface.contract | join(", ") }}{{'}}'}};
     return contract;
 }
 
 {% if interface.ancestors %}
 /* The provider advertises each inherited interface as a view over the base table embedded in its own table. */
 {% endif %}
-static inline pg_status {{ interface.c_name }}_bind(pg_token context, const {{ interface.c_name }}_table *table, void *cookie, pg_destroy_provider destroy, pg_token *owner) {
+static inline polyglue_status {{ interface.c_name }}_bind(polyglue_token context, const {{ interface.c_name }}_table *table, void *cookie, polyglue_destroy_provider destroy, polyglue_token *owner) {
 {% if interface.ancestors %}
-    const pg_provider_view views[{{ interface.ancestors | length }}] = {
+    const polyglue_provider_view views[{{ interface.ancestors | length }}] = {
 {% for ancestor in interface.ancestors %}
         { {{ ancestor.c_name }}_contract(), table ? &table->{{ "base." * loop.index }}header : NULL },
 {% endfor %}
     };
 {% endif %}
-    const pg_provider_descriptor descriptor = {
-        {PG_ABI_VERSION, (uint32_t)sizeof(pg_provider_descriptor)}, {{ interface.c_name }}_contract(),
-        (const pg_abi_header *)table, cookie, destroy, {{ interface.ancestors | length }}u, {% if interface.ancestors %}views{% else %}NULL{% endif %},
+    const polyglue_provider_descriptor descriptor = {
+        {POLYGLUE_ABI_VERSION, (uint32_t)sizeof(polyglue_provider_descriptor)}, {{ interface.c_name }}_contract(),
+        (const polyglue_abi_header *)table, cookie, destroy, {{ interface.ancestors | length }}u, {% if interface.ancestors %}views{% else %}NULL{% endif %},
     };
-    return pg_provider_create(context, &descriptor, owner);
+    return polyglue_provider_create(context, &descriptor, owner);
 }
 {% for operation in interface.operations %}
 

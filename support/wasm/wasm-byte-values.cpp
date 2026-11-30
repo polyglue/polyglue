@@ -40,7 +40,7 @@ std::uint32_t lend(const ByteValues* data, ByteValues* writable) noexcept {
     return data == nullptr ? 0 : publish({data, writable, nullptr});
 }
 
-void write_view(std::uint32_t output, pg_bytes_view view) noexcept {
+void write_view(std::uint32_t output, polyglue_bytes_view view) noexcept {
     const std::uint32_t descriptor[] = {static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(view.data)), static_cast<std::uint32_t>(view.size)};
     std::memcpy(reinterpret_cast<void*>(output), descriptor, sizeof(descriptor));
 }
@@ -65,15 +65,15 @@ std::uint32_t ByteValueScope::create(std::uint32_t count) noexcept {
     }
 }
 
-pg_status ByteValueScope::release(std::uint32_t handle) noexcept {
+polyglue_status ByteValueScope::release(std::uint32_t handle) noexcept {
     const auto found = slots.find(handle);
 
     if (found == slots.end() || !found->second.owned) {
-        return PG_STALE_HANDLE;
+        return POLYGLUE_STALE_HANDLE;
     }
 
     slots.erase(found);
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
 std::shared_ptr<ByteValues> ByteValueScope::owning(std::uint32_t handle) noexcept {
@@ -95,38 +95,38 @@ ByteValues* ByteValueScope::writable(std::uint32_t handle) noexcept {
 
 namespace wasm = polyglue::wasm;
 
-extern "C" EMSCRIPTEN_KEEPALIVE std::uint32_t pg_wasm_values_create(std::uint32_t count) {
+extern "C" EMSCRIPTEN_KEEPALIVE std::uint32_t polyglue_wasm_values_create(std::uint32_t count) {
     return wasm::ByteValueScope::create(count);
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_values_release(std::uint32_t handle) {
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_release(std::uint32_t handle) {
     return wasm::ByteValueScope::release(handle);
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_values_allocate(std::uint32_t handle, std::uint32_t index, std::uint32_t size, std::uint32_t output) {
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_allocate(std::uint32_t handle, std::uint32_t index, std::uint32_t size, std::uint32_t output) {
     auto* values = wasm::ByteValueScope::writable(handle);
 
     if (values == nullptr || !wasm::valid(output, 8)) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    pg_bytes_view view{};
+    polyglue_bytes_view view{};
     const auto status = values->allocate(index, size, view);
 
-    if (status == PG_OK) {
+    if (status == POLYGLUE_OK) {
         wasm::write_view(output, view);
     }
 
     return status;
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_values_read(std::uint32_t handle, std::uint32_t index, std::uint32_t output) {
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_read(std::uint32_t handle, std::uint32_t index, std::uint32_t output) {
     const auto* values = wasm::ByteValueScope::readable(handle);
 
     if (values == nullptr || !values->has(index) || !wasm::valid(output, 8)) {
-        return PG_INVALID_DESCRIPTOR;
+        return POLYGLUE_INVALID_DESCRIPTOR;
     }
 
     wasm::write_view(output, values->view(index));
-    return PG_OK;
+    return POLYGLUE_OK;
 }

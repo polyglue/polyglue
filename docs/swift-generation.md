@@ -25,7 +25,7 @@ The initial profile exercises direct calls in one native image. A combined Objec
 
 ## Text and bytes
 
-Use `String` for `string` and `Data` for `bytes`, including inside a record. The binding preserves UTF-8 bytes without Unicode normalization, including embedded NUL, and copies binary data into independent values. A native provider that returns malformed UTF-8 causes the Swift call to throw `PolyGlueRuntimeError` with `PG_INVALID_DESCRIPTOR`. [Shared IDL](../examples/native-values/messages.idl) · [Swift and C++ example](../examples/apple/values/ValuesCheck.swift) · [Build commands](../.github/workflows/swift.yml)
+Use `String` for `string` and `Data` for `bytes`, including inside a record. The binding preserves UTF-8 bytes without Unicode normalization, including embedded NUL, and copies binary data into independent values. A native provider that returns malformed UTF-8 causes the Swift call to throw `PolyGlueRuntimeError` with `POLYGLUE_INVALID_DESCRIPTOR`. [Shared IDL](../examples/native-values/messages.idl) · [Swift and C++ example](../examples/apple/values/ValuesCheck.swift) · [Build commands](../.github/workflows/swift.yml)
 
 ## Asynchronous Swift providers
 
@@ -101,4 +101,4 @@ let names = try await store.later(label: "x", values: ["first", "a\0b", ""])
 let result = try store.check(input: [Data([0xff, 0]), Data()])
 ```
 
-Swift receives owning copies. The bridge checks the native list capacity before allocating its input or provider-result snapshot. An oversized list reports `PG_RESOURCE_EXHAUSTED`. [List IDL](../examples/native-lists/lists.idl) · [Swift fixture](../examples/apple/value-lists/ValueListCheck.swift)
+Swift receives owning copies. The bridge checks the native list capacity before allocating its input or provider-result snapshot. An oversized list reports `POLYGLUE_RESOURCE_EXHAUSTED`. [List IDL](../examples/native-lists/lists.idl) · [Swift fixture](../examples/apple/value-lists/ValueListCheck.swift)

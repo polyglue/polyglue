@@ -11,99 +11,99 @@
     } while (0)
 
 typedef struct {
-    pg_token context;
+    polyglue_token context;
     int calls;
     int destructions;
 } provider_state;
 
 typedef struct {
-    pg_abi_header header;
-    pg_status(PG_CALL* read)(void* cookie, int32_t argument, int32_t* out);
+    polyglue_abi_header header;
+    polyglue_status(POLYGLUE_CALL* read)(void* cookie, int32_t argument, int32_t* out);
 } number_provider;
 
-_Static_assert(sizeof(pg_status) == 4, "Status must have a fixed width");
-_Static_assert(sizeof(pg_token) == 32, "Token must consist of four uint64_t fields");
+_Static_assert(sizeof(polyglue_status) == 4, "Status must have a fixed width");
+_Static_assert(sizeof(polyglue_token) == 32, "Token must consist of four uint64_t fields");
 _Static_assert(offsetof(number_provider, header) == 0, "The header must be the first member");
 
-static pg_status PG_CALL read_number(void* cookie, int32_t argument, int32_t* out) {
+static polyglue_status POLYGLUE_CALL read_number(void* cookie, int32_t argument, int32_t* out) {
     provider_state* state = cookie;
     ++state->calls;
     *out = 0;
 
     if (argument < 0) {
-        return PG_PROVIDER_FAILED;
+        return POLYGLUE_PROVIDER_FAILED;
     }
 
     *out = argument;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-static void PG_CALL destroy_provider(void* cookie) {
+static void POLYGLUE_CALL destroy_provider(void* cookie) {
     provider_state* state = cookie;
-    CHECK(pg_context_close(state->context) == PG_DRAIN_PENDING);
+    CHECK(polyglue_context_close(state->context) == POLYGLUE_DRAIN_PENDING);
     ++state->destructions;
 }
 
 int main(void) {
     provider_state state = {0};
-    pg_token owner = {0};
-    pg_token second = {0};
-    const number_provider table = {{PG_ABI_VERSION, sizeof(number_provider)}, read_number};
-    const pg_contract_id contract = {{42}};
-    const pg_contract_id wrong_contract = {{9}};
+    polyglue_token owner = {0};
+    polyglue_token second = {0};
+    const number_provider table = {{POLYGLUE_ABI_VERSION, sizeof(number_provider)}, read_number};
+    const polyglue_contract_id contract = {{42}};
+    const polyglue_contract_id wrong_contract = {{9}};
     int32_t result = 0;
 
-    CHECK(pg_context_open(NULL) == PG_INVALID_ARGUMENT);
-    CHECK(pg_context_open(&state.context) == PG_OK);
-    CHECK(pg_context_release(state.context) == PG_INVALID_STATE);
+    CHECK(polyglue_context_open(NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_context_open(&state.context) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(state.context) == POLYGLUE_INVALID_STATE);
 
-    pg_provider_descriptor descriptor = {{PG_ABI_VERSION, sizeof(pg_provider_descriptor)}, contract, &table.header, &state, destroy_provider};
+    polyglue_provider_descriptor descriptor = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table.header, &state, destroy_provider};
 
-    CHECK(pg_provider_create(state.context, NULL, &owner) == PG_INVALID_DESCRIPTOR);
+    CHECK(polyglue_provider_create(state.context, NULL, &owner) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(owner.ticket == 0);
     descriptor.header.abi_version += 1;
-    CHECK(pg_provider_create(state.context, &descriptor, &owner) == PG_INCOMPATIBLE_ABI);
+    CHECK(polyglue_provider_create(state.context, &descriptor, &owner) == POLYGLUE_INCOMPATIBLE_ABI);
     CHECK(state.destructions == 0);
-    descriptor.header.abi_version = PG_ABI_VERSION;
+    descriptor.header.abi_version = POLYGLUE_ABI_VERSION;
 
-    CHECK(pg_provider_create(state.context, &descriptor, &owner) == PG_OK);
-    CHECK(pg_provider_retain(owner, &second) == PG_OK);
+    CHECK(polyglue_provider_create(state.context, &descriptor, &owner) == POLYGLUE_OK);
+    CHECK(polyglue_provider_retain(owner, &second) == POLYGLUE_OK);
     CHECK(owner.ticket != second.ticket);
 
-    pg_token wrong_origin = owner;
+    polyglue_token wrong_origin = owner;
     wrong_origin.origin[0] ^= UINT64_C(1);
-    CHECK(pg_provider_release(wrong_origin) == PG_INVALID_ORIGIN);
+    CHECK(polyglue_provider_release(wrong_origin) == POLYGLUE_INVALID_ORIGIN);
 
-    pg_token other_context = {0};
-    CHECK(pg_context_open(&other_context) == PG_OK);
-    pg_token wrong_context = owner;
+    polyglue_token other_context = {0};
+    CHECK(polyglue_context_open(&other_context) == POLYGLUE_OK);
+    polyglue_token wrong_context = owner;
     wrong_context.context = other_context.context;
-    CHECK(pg_provider_release(wrong_context) == PG_STALE_HANDLE);
-    CHECK(pg_context_close(other_context) == PG_OK);
-    CHECK(pg_context_release(other_context) == PG_OK);
+    CHECK(polyglue_provider_release(wrong_context) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_context_close(other_context) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(other_context) == POLYGLUE_OK);
 
-    pg_provider_call call = {0};
-    CHECK(pg_provider_enter(owner, wrong_contract, sizeof(table), &call) == PG_INCOMPATIBLE_CONTRACT);
+    polyglue_provider_call call = {0};
+    CHECK(polyglue_provider_enter(owner, wrong_contract, sizeof(table), &call) == POLYGLUE_INCOMPATIBLE_CONTRACT);
     CHECK(call.pin.ticket == 0 && call.table == NULL);
-    CHECK(pg_provider_enter(owner, contract, sizeof(pg_abi_header), &call) == PG_INCOMPATIBLE_ABI);
-    CHECK(pg_provider_enter(owner, contract, sizeof(table), &call) == PG_OK);
+    CHECK(polyglue_provider_enter(owner, contract, sizeof(polyglue_abi_header), &call) == POLYGLUE_INCOMPATIBLE_ABI);
+    CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call) == POLYGLUE_OK);
     const number_provider* typed = (const number_provider*)call.table;
-    CHECK(typed->read(call.cookie, -1, &result) == PG_PROVIDER_FAILED && result == 0);
-    CHECK(pg_provider_release(call.pin) == PG_WRONG_HANDLE_KIND);
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_provider_release(owner) == PG_STALE_HANDLE);
+    CHECK(typed->read(call.cookie, -1, &result) == POLYGLUE_PROVIDER_FAILED && result == 0);
+    CHECK(polyglue_provider_release(call.pin) == POLYGLUE_WRONG_HANDLE_KIND);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_STALE_HANDLE);
 
-    CHECK(pg_context_close(state.context) == PG_DRAIN_PENDING);
-    CHECK(pg_provider_release(second) == PG_OK);
+    CHECK(polyglue_context_close(state.context) == POLYGLUE_DRAIN_PENDING);
+    CHECK(polyglue_provider_release(second) == POLYGLUE_OK);
     CHECK(state.destructions == 0);
-    pg_provider_call rejected = {0};
-    CHECK(pg_provider_enter(second, contract, sizeof(table), &rejected) == PG_STALE_HANDLE);
-    CHECK(typed->read(call.cookie, 17, &result) == PG_OK && result == 17);
-    CHECK(pg_provider_leave(call.pin) == PG_OK);
-    CHECK(pg_provider_leave(call.pin) == PG_STALE_HANDLE);
+    polyglue_provider_call rejected = {0};
+    CHECK(polyglue_provider_enter(second, contract, sizeof(table), &rejected) == POLYGLUE_STALE_HANDLE);
+    CHECK(typed->read(call.cookie, 17, &result) == POLYGLUE_OK && result == 17);
+    CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
+    CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_STALE_HANDLE);
     CHECK(state.calls == 2 && state.destructions == 1);
-    CHECK(pg_context_close(state.context) == PG_OK);
-    CHECK(pg_context_release(state.context) == PG_OK);
-    CHECK(pg_context_close(state.context) == PG_STALE_HANDLE);
+    CHECK(polyglue_context_close(state.context) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(state.context) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(state.context) == POLYGLUE_STALE_HANDLE);
     return 0;
 }

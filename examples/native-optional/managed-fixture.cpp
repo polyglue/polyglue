@@ -23,9 +23,9 @@ class PreferencesProvider final : public Preferences::Provider {
     }
 
     void lookup(std::optional<std::string> query, polyglue::Completion<std::optional<std::string>> completion) override {
-        const auto status = query == "fail" ? completion.fail(PG_PROVIDER_FAILED) : completion.complete(query);
+        const auto status = query == "fail" ? completion.fail(POLYGLUE_PROVIDER_FAILED) : completion.complete(query);
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             std::abort();
         }
     }
@@ -41,12 +41,12 @@ class PreferencesProvider final : public Preferences::Provider {
 
 }
 
-extern "C" pg_status pg_optional_fixture_bind(pg_token context, pg_token* owner) {
+extern "C" polyglue_status polyglue_optional_fixture_bind(polyglue_token context, polyglue_token* owner) {
     std::unique_ptr<Preferences::Provider> provider = std::make_unique<PreferencesProvider>();
     return Preferences::bind(context, provider, owner);
 }
 
-extern "C" pg_status pg_optional_fixture_verify(pg_token context, pg_token owner) {
+extern "C" polyglue_status polyglue_optional_fixture_verify(polyglue_token context, polyglue_token owner) {
     try {
         auto service = Preferences::connect(context, owner);
         const auto absent = service->select(Search{});
@@ -54,27 +54,27 @@ extern "C" pg_status pg_optional_fixture_verify(pg_token context, pg_token owner
         const auto present = service->select(Search{Selection{std::string{}, false, 0, bytes}});
 
         if (absent || !present || present->label != "" || present->enabled != false || present->limit != 0 || present->attachment != bytes) {
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
         const auto missing = service->probe(std::nullopt);
         const auto rejected = service->probe(-1);
 
         if (!missing.isSuccess() || missing.value() || rejected.isSuccess() || rejected.error()) {
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
         if (service->lookup(std::nullopt).get() || service->lookup("").get() != "") {
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
         try {
             (void)service->lookup("fail").get();
         } catch (const polyglue::RuntimeError& error) {
-            return error.status() == PG_PROVIDER_FAILED ? PG_OK : error.status();
+            return error.status() == POLYGLUE_PROVIDER_FAILED ? POLYGLUE_OK : error.status();
         }
 
-        return PG_INVALID_DESCRIPTOR;
+        return POLYGLUE_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();
     }

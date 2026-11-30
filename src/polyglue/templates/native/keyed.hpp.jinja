@@ -25,7 +25,7 @@ inline {{ qualified(keyed) }} {{ "from_owned" if owned else "from_native" }}(con
 {% endif %}
 
         if (!inserted) {
-            throw ::polyglue::RuntimeError(PG_INVALID_DESCRIPTOR);
+            throw ::polyglue::RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
         }
     }
 

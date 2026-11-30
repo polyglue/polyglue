@@ -14,7 +14,7 @@ class Selector final : public app::async_example::ModeSelector::Provider {
     }
 
     void update(app::async_example::Mode mode, app::async_example::Access access, polyglue::Completion<app::async_example::Access> completion) override {
-        if (mode != app::async_example::Mode::Current || completion.complete(access) != PG_OK) {
+        if (mode != app::async_example::Mode::Current || completion.complete(access) != POLYGLUE_OK) {
             std::abort();
         }
     }
@@ -34,16 +34,16 @@ int main() {
         (void)Access::fromBits(2);
         return 1;
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != PG_INVALID_ARGUMENT) {
+        if (error.status() != POLYGLUE_INVALID_ARGUMENT) {
             return 1;
         }
     }
 
-    pg_token context{};
-    pg_token owner{};
+    polyglue_token context{};
+    polyglue_token owner{};
     std::unique_ptr<ModeSelector::Provider> provider = std::make_unique<Selector>();
 
-    if (pg_context_open(&context) != PG_OK || ModeSelector::bind(context, provider, &owner) != PG_OK) {
+    if (polyglue_context_open(&context) != POLYGLUE_OK || ModeSelector::bind(context, provider, &owner) != POLYGLUE_OK) {
         return 1;
     }
 
@@ -58,11 +58,11 @@ int main() {
         (void)client->update(static_cast<Mode>(0), Access::Read);
         return 1;
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != PG_INVALID_ARGUMENT) {
+        if (error.status() != POLYGLUE_INVALID_ARGUMENT) {
             return 1;
         }
     }
 
     client.reset();
-    return pg_provider_release(owner) == PG_OK && pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK ? 0 : 1;
+    return polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? 0 : 1;
 }

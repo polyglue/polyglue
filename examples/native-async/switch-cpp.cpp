@@ -12,24 +12,24 @@ class ToggleProvider final : public app::async_example::Toggle::Provider {
     app::async_example::SwitchReading inspect(app::async_example::SwitchReading reading) override { return reading; }
 
     void apply(bool enabled, polyglue::Completion<bool> completion) override {
-        if (completion.complete(!enabled) != PG_OK) {
+        if (completion.complete(!enabled) != POLYGLUE_OK) {
             std::abort();
         }
     }
 
     void widen(float value, polyglue::Completion<double> completion) override {
-        if (completion.complete(static_cast<double>(value)) != PG_OK) {
+        if (completion.complete(static_cast<double>(value)) != POLYGLUE_OK) {
             std::abort();
         }
     }
 };
 
 int main() {
-    pg_token context{};
-    pg_token owner{};
+    polyglue_token context{};
+    polyglue_token owner{};
     std::unique_ptr<app::async_example::Toggle::Provider> provider = std::make_unique<ToggleProvider>();
 
-    if (pg_context_open(&context) != PG_OK || app::async_example::Toggle::bind(context, provider, &owner) != PG_OK) {
+    if (polyglue_context_open(&context) != POLYGLUE_OK || app::async_example::Toggle::bind(context, provider, &owner) != POLYGLUE_OK) {
         return 1;
     }
 
@@ -50,7 +50,7 @@ int main() {
 
     client.reset();
 
-    if (pg_provider_release(owner) != PG_OK || pg_context_close(context) != PG_OK || pg_context_release(context) != PG_OK) {
+    if (polyglue_provider_release(owner) != POLYGLUE_OK || polyglue_context_close(context) != POLYGLUE_OK || polyglue_context_release(context) != POLYGLUE_OK) {
         return 1;
     }
 

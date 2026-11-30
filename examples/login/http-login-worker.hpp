@@ -14,7 +14,7 @@ class HttpLoginWorker {
     explicit HttpLoginWorker(std::uint16_t port);
     ~HttpLoginWorker();
 
-    pg_status submit(LoginRequest&& request);
+    polyglue_status submit(LoginRequest&& request);
     void drain();
 
    private:

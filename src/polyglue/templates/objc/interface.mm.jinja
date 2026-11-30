@@ -7,9 +7,9 @@
 #include <memory>
 
 {% set name = profile.prefix ~ interface.cpp_name %}
-{% set proxy = "PG_Private_" ~ interface.c_name %}
+{% set proxy = "POLYGLUE_Private_" ~ interface.c_name %}
 {% for operation in interface.operations %}
-static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void *result_cookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) noexcept {
+static polyglue_status POLYGLUE_CALL provide_{{ operation.function }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void *result_cookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) noexcept {
     @autoreleasepool {
         try {
             @try {
@@ -19,20 +19,20 @@ static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg
                 {{ profile.type(operation.result) }}value = nil;
 
                 if (!{{ send(operation, profile) }}) {
-                    return PGObjcProviderFailure(error);
+                    return PolyGlueObjcProviderFailure(error);
                 }
 
-                polyglue::ObjcValues capture(PG_INVALID_DESCRIPTOR);
+                polyglue::ObjcValues capture(POLYGLUE_INVALID_DESCRIPTOR);
                 return submit(result_cookie, {{ from_objc(operation.result, "value") }});
 {% elif profile.returns_object(operation.result) %}
                 {{ profile.type(operation.result) }}value = {{ send(operation, profile) }};
 
                 if (value == nil) {
-                    return PGObjcProviderFailure(error);
+                    return PolyGlueObjcProviderFailure(error);
                 }
 
 {% if operation.result.owned_name %}
-                polyglue::ObjcValues capture(PG_INVALID_DESCRIPTOR);
+                polyglue::ObjcValues capture(POLYGLUE_INVALID_DESCRIPTOR);
                 return submit(result_cookie, {{ from_objc(operation.result, "value") }});
 {% else %}
                 *result = {{ from_objc(operation.result, "value") }};
@@ -43,7 +43,7 @@ static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg
 {% endif %}
 
                 if (!{{ send(operation, profile) }}) {
-                    return PGObjcProviderFailure(error);
+                    return PolyGlueObjcProviderFailure(error);
                 }
 {% if operation.result.c_name != "void" %}
 
@@ -52,40 +52,40 @@ static pg_status PG_CALL provide_{{ operation.function }}(void *cookie{% for arg
 {% endif %}
 
 {% if not operation.result.owned_name %}
-                return PG_OK;
+                return POLYGLUE_OK;
 {% endif %}
             } @catch (id) {
-                return PG_PROVIDER_FAILED;
+                return POLYGLUE_PROVIDER_FAILED;
             }
 {% if operation.result.owned_name or operation.arguments | selectattr("type.owned_name") | list %}
         } catch (const polyglue::RuntimeError& error) {
             return error.status();
         } catch (const std::bad_alloc&) {
-            return PG_RESOURCE_EXHAUSTED;
+            return POLYGLUE_RESOURCE_EXHAUSTED;
 {% endif %}
         } catch (...) {
-            return PG_PROVIDER_FAILED;
+            return POLYGLUE_PROVIDER_FAILED;
         }
     }
 }
 
 {% endfor %}
 static const {{ interface.c_name }}_table {{ interface.c_name }}_objc_table = {
-    {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+    {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
 {% for operation in interface.operations %}
     provide_{{ operation.function }},
 {% endfor %}
 };
 
 @interface {{ proxy }} : NSObject <{{ name }}>
-- (instancetype)initWithOwner:(PGObjcProvider *)owner;
+- (instancetype)initWithOwner:(PolyGlueObjcProvider *)owner;
 @end
 
 @implementation {{ proxy }} {
-    PGObjcProvider *_owner;
+    PolyGlueObjcProvider *_owner;
 }
 
-- (instancetype)initWithOwner:(PGObjcProvider *)owner {
+- (instancetype)initWithOwner:(PolyGlueObjcProvider *)owner {
     self = [super init];
     if (self != nil) {
         _owner = owner;
@@ -100,15 +100,15 @@ static const {{ interface.c_name }}_table {{ interface.c_name }}_objc_table = {
 {% set object_arguments = operation.arguments | map(attribute="type") | selectattr("record") | list %}
 {% if object_arguments or captured_args or (not object_result and operation.result.c_name != "void") %}
 if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) and not arg.type.optional_payload %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}{{ "result == nullptr" if not object_result and operation.result.c_name != "void" else "false" }}) {
-    PGObjcCheck(PG_INVALID_ARGUMENT, error);
+    PolyGlueObjcCheck(POLYGLUE_INVALID_ARGUMENT, error);
     return {{ failure }};
 }
 
 {% endif %}
-pg_token owner{};
+polyglue_token owner{};
 const auto status = [_owner readOwner:&owner];
 
-if (!PGObjcCheck(status, error)) {
+if (!PolyGlueObjcCheck(status, error)) {
     return {{ failure }};
 }
 {% if operation.result.optional_payload %}
@@ -122,13 +122,13 @@ if (!PGObjcCheck(status, error)) {
 {{ operation.result.c_name }} nativeResult{};
 {% endif %}
 {% if captured_args %}
-polyglue::ObjcValues capture(PG_INVALID_ARGUMENT);
+polyglue::ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
 {% endif %}
 const auto invoked = {{ operation.function }}(owner{% for arg in operation.arguments %}, {{ from_objc(arg.type, "arg" ~ loop.index) }}{% endfor %}{% if object_result %}, &result{% elif operation.result.optional_payload or operation.result.boolean or operation.result.nominal %}, &nativeResult{% elif operation.result.c_name != "void" %}, result{% endif %});
 {% if operation.result.owned_name %}
-{% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+{% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
 
-if (!PGObjcCheck(invoked, error)) {
+if (!PolyGlueObjcCheck(invoked, error)) {
     return {{ failure }};
 }
 
@@ -141,17 +141,17 @@ return YES;
 return {{ to_objc(operation.result, native, profile) }};
 {% endif %}
 {% elif object_result %}
-return PGObjcCheck(invoked, error) ? {{ to_objc(operation.result, "result", profile) }} : nil;
+return PolyGlueObjcCheck(invoked, error) ? {{ to_objc(operation.result, "result", profile) }} : nil;
 {% elif operation.result.boolean or operation.result.nominal %}
 
-if (!PGObjcCheck(invoked, error)) {
+if (!PolyGlueObjcCheck(invoked, error)) {
     return NO;
 }
 
 *result = {% if operation.result.boolean %}nativeResult != 0{% else %}{{ nominal_cast(operation.result, "nativeResult", profile.type(operation.result)) }}{% endif %};
 return YES;
 {% else %}
-return PGObjcCheck(invoked, error);
+return PolyGlueObjcCheck(invoked, error);
 {% endif %}
 {% endmacro %}
 {% for operation in interface.operations %}
@@ -162,12 +162,12 @@ return PGObjcCheck(invoked, error);
         @try {
 {{ invoke(operation, profile, captured_args) | trim | indent(12, first=true) }}
         } @catch (id) {
-            PGObjcCheck(PG_PROVIDER_FAILED, error);
+            PolyGlueObjcCheck(POLYGLUE_PROVIDER_FAILED, error);
         }
     } catch (const polyglue::RuntimeError& failure) {
-        PGObjcCheck(failure.status(), error);
+        PolyGlueObjcCheck(failure.status(), error);
     } catch (const std::bad_alloc&) {
-        PGObjcCheck(PG_RESOURCE_EXHAUSTED, error);
+        PolyGlueObjcCheck(POLYGLUE_RESOURCE_EXHAUSTED, error);
     }
 
     return {{ "nil" if profile.returns_object(operation.result) else "NO" }};
@@ -179,51 +179,51 @@ return PGObjcCheck(invoked, error);
 {% endfor %}
 @end
 
-PGObjcProvider *{{ name }}Bind(id<{{ name }}> provider, pg_token context, NSError **error) {
+PolyGlueObjcProvider *{{ name }}Bind(id<{{ name }}> provider, polyglue_token context, NSError **error) {
     if (provider == nil) {
-        PGObjcCheck(PG_INVALID_ARGUMENT, error);
+        PolyGlueObjcCheck(POLYGLUE_INVALID_ARGUMENT, error);
         return nil;
     }
 
-    PGObjcProvider *wrapper = [PGObjcProvider alloc];
+    PolyGlueObjcProvider *wrapper = [PolyGlueObjcProvider alloc];
     auto *cookie = (__bridge_retained void *)provider;
-    pg_token owner{};
-    const auto status = {{ interface.c_name }}_bind(context, &{{ interface.c_name }}_objc_table, cookie, PGObjcDestroyProvider, &owner);
+    polyglue_token owner{};
+    const auto status = {{ interface.c_name }}_bind(context, &{{ interface.c_name }}_objc_table, cookie, PolyGlueObjcDestroyProvider, &owner);
 
-    if (!PGObjcCheck(status, error)) {
-        PGObjcDestroyProvider(cookie);
+    if (!PolyGlueObjcCheck(status, error)) {
+        PolyGlueObjcDestroyProvider(cookie);
         return nil;
     }
 
     return [wrapper initTakingOwner:owner];
 }
 
-id<{{ name }}> {{ name }}Connect(PGObjcProvider *owner, NSError **error) {
-    pg_token token{};
+id<{{ name }}> {{ name }}Connect(PolyGlueObjcProvider *owner, NSError **error) {
+    polyglue_token token{};
 
     if (owner == nil) {
-        PGObjcCheck(PG_INVALID_ARGUMENT, error);
+        PolyGlueObjcCheck(POLYGLUE_INVALID_ARGUMENT, error);
         return nil;
     }
 
-    if (!PGObjcCheck([owner readOwner:&token], error)) {
+    if (!PolyGlueObjcCheck([owner readOwner:&token], error)) {
         return nil;
     }
 
-    PGObjcProvider *retained = [PGObjcProvider retainingNativeOwner:token error:error];
+    PolyGlueObjcProvider *retained = [PolyGlueObjcProvider retainingNativeOwner:token error:error];
 
     if (retained == nil) {
         return nil;
     }
 
-    if (!PGObjcCheck([retained readOwner:&token], error)) {
+    if (!PolyGlueObjcCheck([retained readOwner:&token], error)) {
         return nil;
     }
 
-    pg_provider_call call{};
-    const auto entered = pg_provider_enter(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
+    polyglue_provider_call call{};
+    const auto entered = polyglue_provider_enter(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
 
-    if (!PGObjcCheck(entered, error) || !PGObjcCheck(pg_provider_leave(call.pin), error)) {
+    if (!PolyGlueObjcCheck(entered, error) || !PolyGlueObjcCheck(polyglue_provider_leave(call.pin), error)) {
         return nil;
     }
 

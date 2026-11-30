@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from polyglue.compiler import Compiler
 from polyglue.config_yaml import read_config_yaml
 from polyglue.semantic_error import SemanticError
 from polyglue.source_config import analyze_source_config, load_source_config
@@ -57,7 +58,7 @@ def test_loads_project_module_paths_through_bounded_yaml_alias(tmp_path):
         ("module: {name: sample}\ntargets: {objc: {prefix: AC__}}", "must be an Objective-C identifier prefix"),
         ("module: {name: sample}\ntargets: {swift: {prefix: App}}", "unsupported targets.swift keys: prefix"),
         ("module: {name: sample}\ntargets: {c: {prefix: App}}", "Invalid targets.c.prefix"),
-        ("module: {name: sample}\ntargets: {c: {prefix: pg}}", "Invalid targets.c.prefix"),
+        ("module: {name: sample}\ntargets: {c: {prefix: polyglue}}", "Invalid targets.c.prefix"),
         ("module: {name: sample}\ntargets: {dart: {package: Sample}}", "Invalid targets.dart.package"),
         ("module: {name: sample}\ntargets: {wasm: {output: ../outside}}", "targets.wasm.output must be a relative path"),
         ("module: {name: sample}\ntargets: {wasm: {output: /tmp/out}}", "targets.wasm.output must be a relative path"),
@@ -263,3 +264,18 @@ def test_specialization_limits_report_the_expansion_chain(tmp_path):
 
     with pytest.raises(SemanticError, match="Specialization count exceeds the limit of 2"):
         analyze_source_config(module)
+
+
+def test_c_prefixes_reject_runtime_segments(tmp_path):
+    root = tmp_path / "module"
+    root.mkdir()
+    (root / "main.idl").write_text("record Item { id: int32; }", encoding="utf-8")
+    (root / "module.yaml").write_text("module: {name: invalid}\nsources: [main.idl]\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="Module invalid derives the C prefix polyglue_invalid, which collides with PolyGlue runtime names"):
+        Compiler.from_file(root / "module.yaml").validate("c")
+
+    (root / "module.yaml").write_text("module: {name: invalid}\nsources: [main.idl]\ntargets: {c: {prefix: polyglue_invalid}}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="Invalid targets.c.prefix"):
+        Compiler.from_file(root / "module.yaml").validate("c")

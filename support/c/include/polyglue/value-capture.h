@@ -5,26 +5,26 @@
 
 #include <string.h>
 
-#define PG_DEFAULT_MAX_CONVERSION_BYTES UINT64_C(268435456)
+#define POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES UINT64_C(268435456)
 
-static inline pg_status pg_value_measure(pg_value_kind kind, pg_bytes_view view, uint64_t* total) {
-    const pg_status status = pg_value_validate(kind, view);
+static inline polyglue_status polyglue_value_measure(polyglue_value_kind kind, polyglue_bytes_view view, uint64_t* total) {
+    const polyglue_status status = polyglue_value_validate(kind, view);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
-    if (*total > PG_DEFAULT_MAX_CONVERSION_BYTES || view.size > PG_DEFAULT_MAX_CONVERSION_BYTES - *total) {
-        return PG_RESOURCE_EXHAUSTED;
+    if (*total > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES || view.size > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - *total) {
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     *total += view.size;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-static inline pg_bytes_view pg_value_capture(pg_bytes_view view, uint8_t** cursor) {
+static inline polyglue_bytes_view polyglue_value_capture(polyglue_bytes_view view, uint8_t** cursor) {
     if (view.size == 0) {
-        const pg_bytes_view empty = {NULL, 0};
+        const polyglue_bytes_view empty = {NULL, 0};
         return empty;
     }
 
@@ -32,7 +32,7 @@ static inline pg_bytes_view pg_value_capture(pg_bytes_view view, uint8_t** curso
     memcpy(begin, view.data, (size_t)view.size);
     *cursor += (size_t)view.size;
 
-    const pg_bytes_view captured = {begin, view.size};
+    const polyglue_bytes_view captured = {begin, view.size};
     return captured;
 }
 

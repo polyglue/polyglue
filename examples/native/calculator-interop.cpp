@@ -30,18 +30,18 @@ class NativeCalculator final : public Calculator {
 
 }  // namespace calculator
 
-extern "C" pg_status bind_cpp_calculator(pg_token context, pg_token* owner) {
+extern "C" polyglue_status bind_cpp_calculator(polyglue_token context, polyglue_token* owner) {
     try {
         std::unique_ptr<calculator::Calculator> provider = std::make_unique<calculator::NativeCalculator>();
         return calculator::Calculator::bind(context, provider, owner);
     } catch (...) {
-        return PG_INTERNAL_ERROR;
+        return POLYGLUE_INTERNAL_ERROR;
     }
 }
 
 namespace {
 
-pg_status verify_calculator(pg_token owner) {
+polyglue_status verify_calculator(polyglue_token owner) {
     try {
         const auto calculator = calculator::Calculator::connect(owner);
         const auto response = calculator->sum({INT32_MAX, 23});
@@ -49,7 +49,7 @@ pg_status verify_calculator(pg_token owner) {
         const auto special = calculator->sum({10, -1});
 
         if (response.value != INT64_C(2147483670) || !response.nonnegativeRight || !std::signbit(response.ratio) || response.precision != std::numeric_limits<double>::denorm_min() || special.nonnegativeRight || !std::isinf(special.ratio) || !std::isnan(special.precision)) {
-            return PG_INTERNAL_ERROR;
+            return POLYGLUE_INTERNAL_ERROR;
         }
 
         calculator->reset();
@@ -57,22 +57,22 @@ pg_status verify_calculator(pg_token owner) {
         try {
             (void)calculator->sum({-1, 0});
         } catch (const polyglue::RuntimeError& error) {
-            return error.status() == PG_PROVIDER_FAILED ? PG_OK : PG_INTERNAL_ERROR;
+            return error.status() == POLYGLUE_PROVIDER_FAILED ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
         }
 
-        return PG_INTERNAL_ERROR;
+        return POLYGLUE_INTERNAL_ERROR;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();
     } catch (...) {
-        return PG_INTERNAL_ERROR;
+        return POLYGLUE_INTERNAL_ERROR;
     }
 }
 
 }  // namespace
 
-extern "C" pg_status verify_foreign_calculator(pg_token owner) {
+extern "C" polyglue_status verify_foreign_calculator(polyglue_token owner) {
     try {
-        pg_status result = PG_INTERNAL_ERROR;
+        polyglue_status result = POLYGLUE_INTERNAL_ERROR;
         // clang-format off
         std::thread caller([&] {
             result = verify_calculator(owner);
@@ -81,6 +81,6 @@ extern "C" pg_status verify_foreign_calculator(pg_token owner) {
         caller.join();
         return result;
     } catch (...) {
-        return PG_INTERNAL_ERROR;
+        return POLYGLUE_INTERNAL_ERROR;
     }
 }

@@ -27,32 +27,32 @@ static inline void {{ list.owned_name }}_clear({{ list.owned_name }} *value) {
 }
 
 /* A snapshot reserves the aligned element array as well as the bytes owned by each element. */
-static inline pg_status polyglue_private_check_{{ list.c_name }}({{ list.c_name }} value, uint64_t *total) {
+static inline polyglue_status polyglue_private_check_{{ list.c_name }}({{ list.c_name }} value, uint64_t *total) {
     const uint64_t alignment = {{ plan.guard }}_ALIGNOF({{ element.c_name }});
 
     if ((value.count != 0 && !value.items) || value.count > (UINT64_MAX - alignment) / sizeof({{ element.c_name }})) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     const uint64_t bytes = value.count * sizeof({{ element.c_name }}) + alignment;
 
     if (*total > UINT64_MAX - bytes) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     *total += bytes;
 {% if element.owned_name or element.c_name in checked_types %}
 
     for (uint64_t index = 0; index < value.count; ++index) {
-        const pg_status status = {{ check(element, "value.items[index]", "total") }};
+        const polyglue_status status = {{ check(element, "value.items[index]", "total") }};
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             return status;
         }
     }
 {% endif %}
 
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
 static inline {{ list.c_name }} polyglue_private_capture_{{ list.c_name }}({{ list.c_name }} value, uint8_t **cursor) {
@@ -68,26 +68,26 @@ static inline {{ list.c_name }} polyglue_private_capture_{{ list.c_name }}({{ li
     return value;
 }
 
-static inline pg_status polyglue_private_copy_{{ list.owned_name }}(pg_token scope, {{ list.c_name }} value, {{ list.owned_name }} *result) {
+static inline polyglue_status polyglue_private_copy_{{ list.owned_name }}(polyglue_token scope, {{ list.c_name }} value, {{ list.owned_name }} *result) {
     (void)scope;
 
     if (value.count == 0) {
-        return PG_OK;
+        return POLYGLUE_OK;
     }
 
     {{ owned_element }} *items = ({{ owned_element }} *)calloc((size_t)value.count, sizeof(*items));
 
     if (!items) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     result->items = items;
 
     for (uint64_t index = 0; index < value.count; ++index) {
 {% if element.owned_name %}
-        const pg_status status = {{ copy(element, "scope", "value.items[index]", "items[index]") }};
+        const polyglue_status status = {{ copy(element, "scope", "value.items[index]", "items[index]") }};
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             {{ release(element) }}(&items[index]);
             {{ list.owned_name }}_clear(result);
             return status;
@@ -99,5 +99,5 @@ static inline pg_status polyglue_private_copy_{{ list.owned_name }}(pg_token sco
         result->count = index + 1;
     }
 
-    return PG_OK;
+    return POLYGLUE_OK;
 }

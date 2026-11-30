@@ -14,12 +14,12 @@
 #include <polyglue/list-views.hpp>
 {% endif %}
 
-namespace pg_dart = polyglue::dart;
+namespace polyglue_dart = polyglue::dart;
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_check_contract(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_check_contract(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
     const auto supplied = std::array{first, second, third, fourth};
     const std::array<std::uint64_t, 4> expected = { {% for word in profile.contract %}{{ word }}ull{% if not loop.last %}, {% endif %}{% endfor %} };
-    return supplied == expected ? PG_OK : PG_INCOMPATIBLE_CONTRACT;
+    return supplied == expected ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_CONTRACT;
 }
 
 namespace {
@@ -30,10 +30,10 @@ namespace {
 {% endfor %}
 {% for interface in plan.interfaces if not interface.has_async %}
 {% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile, "pg_dart", packed_lists=plan.lists) -}}
+{{ provide(operation, loop.index0, profile, "polyglue_dart", packed_lists=plan.lists) -}}
 {% endfor %}
 const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
-    {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+    {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
 {% for operation in interface.operations %}
     provide_{{ operation.function }},
 {% endfor %}
@@ -44,13 +44,13 @@ const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
 
 {% for interface in plan.interfaces %}
 {% if not interface.has_async %}
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_bind_{{ interface.c_name }}(pg_dart::Attachment* attachment, const pg_token* control, std::uint32_t key, pg_token* owner) {
-    return pg_dart::bind(attachment, control, key, owner, {{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, const polyglue_token* control, std::uint32_t key, polyglue_token* owner) {
+    return polyglue_dart::bind(attachment, control, key, owner, {{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind);
 }
 
 {% endif %}
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_retain_{{ interface.c_name }}(const pg_token* owner, pg_token* retained) {
-    return pg_dart::retain(owner, retained, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_retain_{{ interface.c_name }}(const polyglue_token* owner, polyglue_token* retained) {
+    return polyglue_dart::retain(owner, retained, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
 }
 
 {% for operation in interface.operations %}
@@ -61,9 +61,9 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_retain_{{ interface.c_name }
 {% if operation.async_contract %}
 {% include "dart/async.cpp.jinja" %}
 {% else %}
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_{{ operation.function }}(pg_dart::Attachment* attachment, const pg_token* owner, const std::uint64_t* arguments, const polyglue::ByteValues* input_values, std::uint64_t* result, polyglue::ByteValues* output_values) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue_dart::Attachment* attachment, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::ByteValues* input_values, std::uint64_t* result, polyglue::ByteValues* output_values) {
     if (owner == nullptr{% if input_width %} || arguments == nullptr{% endif %}{% if output_width %} || result == nullptr{% endif %} || !polyglue::ByteValues::matches(input_values, {{ input_width if input_slots else 0 }}) || !polyglue::ByteValues::matches(output_values, {{ output_width if output_slots else 0 }})) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
 {{ decode_arguments(operation, profile, packed_lists=plan.lists) }}
@@ -72,16 +72,16 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_invoke_{{ operation.function
 {% else %}
     (void)result;
 {% endif %}
-    const pg_dart::Entry entry(attachment);
+    const polyglue_dart::Entry entry(attachment);
     const auto status = {{ operation.function }}(*owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}{% if output_width %}, &value{% endif %});
 {% if output_width %}
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
 {% if operation.result.owned_name %}
-{% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+{% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
 {{ write_value(operation.result, "value", "result", 0, "output_values", owned=true, jni=false) | trim | indent(4, first=true) }}

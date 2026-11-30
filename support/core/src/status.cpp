@@ -4,7 +4,7 @@
 
 namespace {
 
-constexpr std::array<const char*, PG_STATUS_LAST + 1> names{
+constexpr std::array<const char*, POLYGLUE_STATUS_LAST + 1> names{
     "OK",
     "INVALID_ARGUMENT",
     "INVALID_DESCRIPTOR",
@@ -43,6 +43,6 @@ constexpr std::array<const char*, PG_STATUS_LAST + 1> names{
 
 }  // namespace
 
-extern "C" const char* PG_CALL pg_status_name(pg_status status) {
-    return status <= PG_STATUS_LAST ? names[status] : nullptr;
+extern "C" const char* POLYGLUE_CALL polyglue_status_name(polyglue_status status) {
+    return status <= POLYGLUE_STATUS_LAST ? names[status] : nullptr;
 }

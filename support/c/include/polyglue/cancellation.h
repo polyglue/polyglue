@@ -8,17 +8,17 @@
 extern "C" {
 #endif
 
-PG_API pg_status PG_CALL pg_cancel_source_create(pg_token context, pg_token* source);
-PG_API pg_status PG_CALL pg_cancel_source_token(pg_token source, pg_token* token);
-PG_API pg_status PG_CALL pg_cancel_source_request(pg_token source);
-PG_API pg_status PG_CALL pg_cancel_source_release(pg_token source);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_cancel_source_create(polyglue_token context, polyglue_token* source);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_cancel_source_token(polyglue_token source, polyglue_token* token);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_cancel_source_request(polyglue_token source);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_cancel_source_release(polyglue_token source);
 
-PG_API pg_status PG_CALL pg_cancel_token_retain(pg_token token, pg_token* retained);
-PG_API pg_status PG_CALL pg_cancel_token_requested(pg_token token, uint8_t* requested);
-PG_API pg_status PG_CALL pg_cancel_token_subscribe(pg_token token, pg_notification* notification, pg_token* observer);
-PG_API pg_status PG_CALL pg_cancel_token_release(pg_token token);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_cancel_token_retain(polyglue_token token, polyglue_token* retained);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_cancel_token_requested(polyglue_token token, uint8_t* requested);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_cancel_token_subscribe(polyglue_token token, polyglue_notification* notification, polyglue_token* observer);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_cancel_token_release(polyglue_token token);
 
-PG_API pg_status PG_CALL pg_cancel_observer_release(pg_token observer);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_cancel_observer_release(polyglue_token observer);
 
 #ifdef __cplusplus
 }

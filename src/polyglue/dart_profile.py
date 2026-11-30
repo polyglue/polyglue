@@ -80,7 +80,7 @@ class DartProfile:
     @staticmethod
     def uses_binary(types: Iterable[NativeType]) -> bool:
         payloads = (native_type.optional_payload or native_type for native_type in types)
-        return any(payload.value_kind in {"PG_VALUE_BYTES", "PG_LIST_BYTES"} or (payload.array_element is not None and DartProfile.type(payload).endswith("List")) for payload in payloads)
+        return any(payload.value_kind in {"POLYGLUE_VALUE_BYTES", "POLYGLUE_LIST_BYTES"} or (payload.array_element is not None and DartProfile.type(payload).endswith("List")) for payload in payloads)
 
     @staticmethod
     def uses_value_lists(types: Iterable[NativeType]) -> bool:
@@ -94,12 +94,12 @@ class DartProfile:
     def array_codec(native_type: NativeType) -> str:
         payload = native_type.optional_payload or native_type
         suffix = "List" if payload.identity[0] == "list" else "Array"
-        return f"_pgArray.{payload.identity[1]}{suffix}"
+        return f"_polyglueArray.{payload.identity[1]}{suffix}"
 
     @staticmethod
     def list_codec(native_type: NativeType) -> str:
-        name = "textList" if native_type.value_kind == "PG_LIST_UTF8" else "byteList"
-        return f"_pgList.{name}"
+        name = "textList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "byteList"
+        return f"_polyglueList.{name}"
 
     @staticmethod
     def wraps_default(field: NativeField) -> bool:
@@ -135,7 +135,7 @@ class DartProfile:
             return DART_ARRAY_TYPES[native_type.identity[1]]
 
         if native_type.value_kind:
-            return "String" if native_type.value_kind == "PG_VALUE_UTF8" else "Uint8List"
+            return "String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Uint8List"
 
         if native_type.record or native_type.nominal:
             return native_type.cpp_name
@@ -171,8 +171,8 @@ class DartProfile:
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
         if native_type.optional_payload is not None:
-            payload = self._encode_value(native_type.optional_payload, "_pgPayload", words, f"{offset} + 1", references, invalid)
-            return f"if ({value} case final _pgPayload?) {{ {words}[{offset}] = 1; {payload}; }} else {{ {words}[{offset}] = 0; }}"
+            payload = self._encode_value(native_type.optional_payload, "_polygluePayload", words, f"{offset} + 1", references, invalid)
+            return f"if ({value} case final _polygluePayload?) {{ {words}[{offset}] = 1; {payload}; }} else {{ {words}[{offset}] = 0; }}"
 
         return self._encode_value(native_type, value, words, offset, references, invalid) + ";"
 
@@ -190,7 +190,7 @@ class DartProfile:
             return f"{references}.writeList({offset}, {DartProfile.list_codec(native_type)}, {value}, {invalid})"
 
         if native_type.value_kind:
-            if native_type.value_kind == "PG_VALUE_UTF8":
+            if native_type.value_kind == "POLYGLUE_VALUE_UTF8":
                 return f"{references}.writeText({offset}, {value}, {invalid})"
 
             return f"{references}.writeBytes({offset}, {value})"
@@ -226,7 +226,7 @@ class DartProfile:
             return f"{references}.readList({offset}, {DartProfile.list_codec(native_type)})"
 
         if native_type.value_kind:
-            reader = "readText" if native_type.value_kind == "PG_VALUE_UTF8" else "readBytes"
+            reader = "readText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "readBytes"
             return f"{references}.{reader}({offset})"
 
         if native_type.record:

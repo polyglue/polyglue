@@ -21,7 +21,7 @@ class ByteValueScope {
     std::uint32_t output() const noexcept { return output_; }
 
     static std::uint32_t create(std::uint32_t count) noexcept;
-    static pg_status release(std::uint32_t handle) noexcept;
+    static polyglue_status release(std::uint32_t handle) noexcept;
     static std::shared_ptr<ByteValues> owning(std::uint32_t handle) noexcept;
     static const ByteValues* readable(std::uint32_t handle) noexcept;
     static ByteValues* writable(std::uint32_t handle) noexcept;

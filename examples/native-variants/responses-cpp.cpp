@@ -54,11 +54,11 @@ class Service final : public replies::Service {
 
 // Variant cases cross by tag, so repeated payload types and several payload-free cases stay distinct.
 int main() {
-    pg_token context{};
-    pg_token owner{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    polyglue_token owner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     auto implementation = std::unique_ptr<replies::Service>(std::make_unique<Service>());
-    CHECK(replies::Service::bind(context, implementation, &owner) == PG_OK);
+    CHECK(replies::Service::bind(context, implementation, &owner) == POLYGLUE_OK);
 
     {
         const auto service = replies::Service::connect(owner);
@@ -80,12 +80,12 @@ int main() {
         CHECK(copy.history.size() == 2 && std::get<Flag::Level>(copy.history[1].flag.value).value == 9);
     }
 
-    pg_replies_variant_flag invalid{};
+    polyglue_replies_variant_flag invalid{};
     invalid.tag = 9;
-    pg_replies_variant_flag result{};
-    CHECK(pg_replies_call_service_toggle(owner, invalid, &result) == PG_INVALID_ARGUMENT);
+    polyglue_replies_variant_flag result{};
+    CHECK(polyglue_replies_call_service_toggle(owner, invalid, &result) == POLYGLUE_INVALID_ARGUMENT);
 
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("Variants passed");
 }

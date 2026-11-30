@@ -4,13 +4,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface PGObjcProvider ()
-- (instancetype)initTakingOwner:(pg_token)owner;
-- (pg_status)readOwner:(pg_token *)owner;
+@interface PolyGlueObjcProvider ()
+- (instancetype)initTakingOwner:(polyglue_token)owner;
+- (polyglue_status)readOwner:(polyglue_token *)owner;
 @end
 
-FOUNDATION_EXPORT BOOL PGObjcCheck(pg_status status, NSError *_Nullable *_Nullable error);
-FOUNDATION_EXPORT pg_status PGObjcProviderFailure(NSError *_Nullable error);
-FOUNDATION_EXPORT void PG_CALL PGObjcDestroyProvider(void *cookie);
+FOUNDATION_EXPORT BOOL PolyGlueObjcCheck(polyglue_status status, NSError *_Nullable *_Nullable error);
+FOUNDATION_EXPORT polyglue_status PolyGlueObjcProviderFailure(NSError *_Nullable error);
+FOUNDATION_EXPORT void POLYGLUE_CALL PolyGlueObjcDestroyProvider(void *cookie);
 
 NS_ASSUME_NONNULL_END

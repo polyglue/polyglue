@@ -10,16 +10,16 @@ namespace polyglue {
 
 class ProviderReference {
    public:
-    explicit ProviderReference(pg_token owner) {
-        const auto status = pg_provider_retain(owner, &owned_);
+    explicit ProviderReference(polyglue_token owner) {
+        const auto status = polyglue_provider_retain(owner, &owned_);
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             throw RuntimeError(status);
         }
     }
 
     ~ProviderReference() {
-        if (pg_provider_release(owned_) != PG_OK) {
+        if (polyglue_provider_release(owned_) != POLYGLUE_OK) {
             std::terminate();
         }
     }
@@ -27,10 +27,10 @@ class ProviderReference {
     ProviderReference(const ProviderReference&) = delete;
     ProviderReference& operator=(const ProviderReference&) = delete;
 
-    pg_token token() const noexcept { return owned_; }
+    polyglue_token token() const noexcept { return owned_; }
 
    private:
-    pg_token owned_{};
+    polyglue_token owned_{};
 };
 
 }  // namespace polyglue

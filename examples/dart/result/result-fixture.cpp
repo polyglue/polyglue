@@ -2,13 +2,13 @@
 
 #include "polyglue-native.hpp"
 
-pg_status bind_login_provider(pg_token context, pg_token* owner);
+polyglue_status bind_login_provider(polyglue_token context, polyglue_token* owner);
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_bind_login(const pg_token* context, pg_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_login(const polyglue_token* context, polyglue_token* owner) {
     return bind_login_provider(*context, owner);
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify_proof(polyglue::dart::Attachment* attachment, const pg_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_proof(polyglue::dart::Attachment* attachment, const polyglue_token* owner) {
     const polyglue::dart::Entry entry(attachment);
 
     try {
@@ -18,13 +18,13 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify_proof(polyglue::da
         const auto failure = proof->verify({});
 
         if (!success.isSuccess() || success.value() != original || failure.isSuccess() || failure.error() != auth::LoginError::InvalidCredentials) {
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
-        return PG_OK;
+        return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();
     } catch (...) {
-        return PG_INTERNAL_ERROR;
+        return POLYGLUE_INTERNAL_ERROR;
     }
 }

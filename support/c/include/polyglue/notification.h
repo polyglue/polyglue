@@ -7,13 +7,13 @@
 extern "C" {
 #endif
 
-typedef void(PG_CALL* pg_notify)(void* data);
+typedef void(POLYGLUE_CALL* polyglue_notify)(void* data);
 
-typedef struct pg_notification {
+typedef struct polyglue_notification {
     void* data;
-    pg_notify notify;
-    pg_notify destroy;
-} pg_notification;
+    polyglue_notify notify;
+    polyglue_notify destroy;
+} polyglue_notification;
 
 #ifdef __cplusplus
 }

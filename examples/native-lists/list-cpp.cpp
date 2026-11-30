@@ -25,28 +25,28 @@ class ListStore final : public lists::Store::Provider {
     lists::Scalars scalars(lists::Scalars input) override { return input; }
 
     void bits(std::vector<bool> input, polyglue::Completion<std::vector<bool>> completion) override {
-        CHECK(completion.complete(input) == PG_OK);
+        CHECK(completion.complete(input) == POLYGLUE_OK);
     }
 
     void later(std::string label, Names values, polyglue::Completion<Names> completion) override {
         if (label == "invalid") {
-            CHECK(completion.complete({std::string("\xff", 1)}) == PG_INVALID_DESCRIPTOR);
+            CHECK(completion.complete({std::string("\xff", 1)}) == POLYGLUE_INVALID_DESCRIPTOR);
             return;
         }
 
         CHECK(label == "x");
-        CHECK(completion.complete(values) == PG_OK);
+        CHECK(completion.complete(values) == POLYGLUE_OK);
     }
 };
 
 int main() {
-    pg_token context{};
-    pg_token cOwner{};
-    pg_token cppOwner{};
-    CHECK(pg_context_open(&context) == PG_OK);
-    CHECK(bind_c_list_store(context, &cOwner) == PG_OK);
+    polyglue_token context{};
+    polyglue_token cOwner{};
+    polyglue_token cppOwner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(bind_c_list_store(context, &cOwner) == POLYGLUE_OK);
     std::unique_ptr<lists::Store::Provider> provider = std::make_unique<ListStore>();
-    CHECK(lists::Store::bind(context, provider, &cppOwner) == PG_OK);
+    CHECK(lists::Store::bind(context, provider, &cppOwner) == POLYGLUE_OK);
 
     check_c_list_consumer(cOwner);
     check_c_list_consumer(cppOwner);
@@ -94,13 +94,13 @@ int main() {
         try {
             (void)store->later("invalid", names).get();
         } catch (const polyglue::RuntimeError& error) {
-            failed = error.status() == PG_INVALID_DESCRIPTOR;
+            failed = error.status() == POLYGLUE_INVALID_DESCRIPTOR;
         }
         CHECK(failed);
     }
 
-    CHECK(pg_provider_release(cOwner) == PG_OK);
-    CHECK(pg_provider_release(cppOwner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK);
-    CHECK(pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(cOwner) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(cppOwner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }

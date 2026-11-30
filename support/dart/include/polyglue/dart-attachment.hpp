@@ -8,9 +8,9 @@
 #include <thread>
 
 #if defined(_WIN32)
-#define PG_DART_EXPORT __declspec(dllexport)
+#define POLYGLUE_DART_EXPORT __declspec(dllexport)
 #else
-#define PG_DART_EXPORT __attribute__((visibility("default")))
+#define POLYGLUE_DART_EXPORT __attribute__((visibility("default")))
 #endif
 
 namespace polyglue {
@@ -19,9 +19,9 @@ class ByteValues;
 
 namespace polyglue::dart {
 
-using Invoke = pg_status(PG_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const ByteValues*, std::uint64_t*, ByteValues*);
-using Materialize = pg_status(PG_CALL*)(const std::uint64_t*, const ByteValues*);
-using Notify = void(PG_CALL*)(std::uint32_t);
+using Invoke = polyglue_status(POLYGLUE_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const ByteValues*, std::uint64_t*, ByteValues*);
+using Materialize = polyglue_status(POLYGLUE_CALL*)(const std::uint64_t*, const ByteValues*);
+using Notify = void(POLYGLUE_CALL*)(std::uint32_t);
 
 class Attachment {
    public:
@@ -48,7 +48,7 @@ class Attachment {
         return pending_.load(std::memory_order_acquire) == 0;
     }
 
-    pg_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const ByteValues* input_values, std::uint64_t* output, ByteValues* output_values) const noexcept {
+    polyglue_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const ByteValues* input_values, std::uint64_t* output, ByteValues* output_values) const noexcept {
         return invoke_(key, operation, input, input_values, output, output_values);
     }
 

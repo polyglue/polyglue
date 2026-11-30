@@ -31,7 +31,7 @@ const std::uint8_t* storage(const polyglue::DataRef& data) {
 
 uint64_t copies() {
     uint64_t count = 0;
-    pg_data_copy_count(&count, nullptr);
+    polyglue_data_copy_count(&count, nullptr);
     return count;
 }
 
@@ -75,11 +75,11 @@ class Archive final : public archive::Archive {
 
 class Loader final : public archive::Loader::Provider {
    public:
-    explicit Loader(pg_token context) : context_(context) {}
+    explicit Loader(polyglue_token context) : context_(context) {}
 
     void fetch(int32_t size, polyglue::Completion<polyglue::DataRef> completion) override {
         auto data = polyglue::DataRef::allocate(context_, static_cast<std::uint64_t>(size));
-        CHECK(completion.complete(data) == PG_OK);
+        CHECK(completion.complete(data) == POLYGLUE_OK);
     }
 
     // The provider keeps the arguments until it completes later, after the caller released its own owners.
@@ -93,20 +93,20 @@ class Loader final : public archive::Loader::Provider {
     std::optional<polyglue::Completion<uint64_t>> pending;
 
    private:
-    pg_token context_;
+    polyglue_token context_;
 };
 
 }  // namespace
 
 // Optional, Result and list owners share the stored bytes, so no position copies a buffer.
 int main() {
-    pg_token context{};
-    pg_token owner{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    polyglue_token owner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     const std::vector<std::uint8_t> bytes{1, 2, 3, 4};
     auto stored = polyglue::DataRef::copy(context, bytes);
     auto implementation = std::unique_ptr<archive::Archive>(std::make_unique<Archive>(stored));
-    CHECK(archive::Archive::bind(context, implementation, &owner) == PG_OK);
+    CHECK(archive::Archive::bind(context, implementation, &owner) == POLYGLUE_OK);
 
     {
         const auto client = archive::Archive::connect(owner);
@@ -129,11 +129,11 @@ int main() {
         CHECK(copies() == before);
     }
 
-    pg_token loaderOwner{};
+    polyglue_token loaderOwner{};
     auto loaderImplementation = std::make_unique<Loader>(context);
     auto* loader = loaderImplementation.get();
     std::unique_ptr<archive::Loader::Provider> boundLoader = std::move(loaderImplementation);
-    CHECK(archive::Loader::bind(context, boundLoader, &loaderOwner) == PG_OK);
+    CHECK(archive::Loader::bind(context, boundLoader, &loaderOwner) == POLYGLUE_OK);
 
     {
         const auto client = archive::Loader::connect(context, loaderOwner);
@@ -152,15 +152,15 @@ int main() {
             total += item.size();
         }
 
-        CHECK(loader->pending->complete(total) == PG_OK);
+        CHECK(loader->pending->complete(total) == POLYGLUE_OK);
         loader->pending.reset();
         loader->held.clear();
         CHECK(measured.get() == 6);
     }
 
     stored = polyglue::DataRef();
-    CHECK(pg_provider_release(loaderOwner) == PG_OK);
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(loaderOwner) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("C++ data values passed");
 }

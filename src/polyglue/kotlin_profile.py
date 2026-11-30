@@ -60,15 +60,15 @@ class KotlinProfile:
 
         if plan.optionals:
             template = environment.get_template("kotlin/optionals.kt.jinja")
-            files[f"{directory}/_pg-optionals.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+            files[f"{directory}/_polyglue-optionals.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
 
         if plan.arrays:
             template = environment.get_template("kotlin/arrays.kt.jinja")
-            files[f"{directory}/_pg-arrays.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+            files[f"{directory}/_polyglue-arrays.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
 
         if plan.results:
             template = environment.get_template("kotlin/results.kt.jinja")
-            files[f"{directory}/_pg-results.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+            files[f"{directory}/_polyglue-results.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
 
         for interface in plan.interfaces:
             files[f"{directory}/{interface.cpp_name}.kt"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
@@ -114,7 +114,7 @@ class KotlinProfile:
             return f"kotlin.{KOTLIN_ARRAY_ELEMENTS[native_type.identity[1]]}Array"
 
         if native_type.value_kind:
-            return "kotlin.String" if native_type.value_kind == "PG_VALUE_UTF8" else "kotlin.ByteArray"
+            return "kotlin.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "kotlin.ByteArray"
 
         if native_type.record or native_type.nominal:
             return native_type.cpp_name
@@ -124,10 +124,10 @@ class KotlinProfile:
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
         if native_type.optional_payload is not None:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
-            return f"_pgRead_{native_type.c_name}({words}, {offset}{payload})"
+            return f"polyglueRead_{native_type.c_name}({words}, {offset}{payload})"
 
         if native_type.result_arguments:
-            return f"_pgRead_{native_type.c_name}({words}, {references})"
+            return f"polyglueRead_{native_type.c_name}({words}, {references})"
 
         if native_type.boolean:
             return f"polyglue.support.decodeBoolean({words}[{offset}])"
@@ -137,19 +137,19 @@ class KotlinProfile:
             return f"kotlin.Float.fromBits({word}.toInt())" if native_type.float_width == 32 else f"kotlin.Double.fromBits({word})"
 
         if native_type.array_element is not None:
-            return f"_pgRead_{native_type.c_name}({references}?.get({offset}))"
+            return f"polyglueRead_{native_type.c_name}({references}?.get({offset}))"
 
         if native_type.list_element is not None:
-            reader = "decodeTextList" if native_type.value_kind == "PG_LIST_UTF8" else "decodeByteList"
+            reader = "decodeTextList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "decodeByteList"
             return f"polyglue.support.{reader}({references}?.get({offset}))"
 
         if native_type.value_kind:
-            decoder = "decodeText" if native_type.value_kind == "PG_VALUE_UTF8" else "decodeBytes"
+            decoder = "decodeText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "decodeBytes"
             return f"polyglue.support.{decoder}({references}?.get({offset}))"
 
         if native_type.record:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
-            return f"_pgRead{native_type.cpp_name}({words}, {offset}{payload})"
+            return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload})"
 
         if native_type.nominal:
             conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
@@ -159,7 +159,7 @@ class KotlinProfile:
         return f"{words}[{offset}].to{self.type(native_type).removeprefix('kotlin.')}()"
 
     def needs_failure_status(self, native_type: NativeType) -> bool:
-        return any(kind == "PG_VALUE_UTF8" or kind.startswith("PG_LIST_") for _, _, kind in self.layout.byte_slots(native_type))
+        return any(kind == "POLYGLUE_VALUE_UTF8" or kind.startswith("POLYGLUE_LIST_") for _, _, kind in self.layout.byte_slots(native_type))
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str) -> str:
         if native_type.optional_payload is not None:
@@ -168,10 +168,10 @@ class KotlinProfile:
             if self.needs_failure_status(native_type):
                 payload += f", {failure}"
 
-            return f"_pgWrite_{native_type.c_name}({value}, {words}, {offset}{payload})"
+            return f"polyglueWrite_{native_type.c_name}({value}, {words}, {offset}{payload})"
 
         if native_type.result_arguments:
-            return f"_pgWrite_{native_type.c_name}({value}, {words}, {references})"
+            return f"polyglueWrite_{native_type.c_name}({value}, {words}, {references})"
 
         if native_type.boolean:
             return f"{words}[{offset}] = if ({value}) 1L else 0L"
@@ -182,16 +182,16 @@ class KotlinProfile:
 
         if native_type.array_element is not None:
             if native_type.identity[0] == "list":
-                return f"{references}[{offset}] = _pgWrite_{native_type.c_name}({value}, {failure})"
+                return f"{references}[{offset}] = polyglueWrite_{native_type.c_name}({value}, {failure})"
 
-            return f"{references}[{offset}] = _pgWrite_{native_type.c_name}({value})"
+            return f"{references}[{offset}] = polyglueWrite_{native_type.c_name}({value})"
 
         if native_type.list_element is not None:
-            writer = "encodeTextList" if native_type.value_kind == "PG_LIST_UTF8" else "encodeByteList"
+            writer = "encodeTextList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "encodeByteList"
             return f"{references}[{offset}] = polyglue.support.{writer}({value}, {failure})"
 
         if native_type.value_kind:
-            encoded = f"polyglue.support.encodeText({value}, {failure})" if native_type.value_kind == "PG_VALUE_UTF8" else value
+            encoded = f"polyglue.support.encodeText({value}, {failure})" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else value
             return f"{references}[{offset}] = {encoded}"
 
         if native_type.record:
@@ -200,7 +200,7 @@ class KotlinProfile:
             if self.needs_failure_status(native_type):
                 payload += f", {failure}"
 
-            return f"_pgWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
+            return f"polyglueWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
 
         if native_type.nominal:
             return f"{words}[{offset}] = {value}.rawValue.toUInt().toLong()"

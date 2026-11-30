@@ -8,51 +8,51 @@
 extern "C" {
 #endif
 
-typedef void(PG_CALL* pg_async_destroy)(void* data);
+typedef void(POLYGLUE_CALL* polyglue_async_destroy)(void* data);
 
-typedef struct pg_async_payload {
+typedef struct polyglue_async_payload {
     void* data;
-    pg_async_destroy destroy;
-} pg_async_payload;
+    polyglue_async_destroy destroy;
+} polyglue_async_payload;
 
-typedef struct pg_async_invocation {
-    pg_token completion;
-    pg_token execution;
-    const pg_abi_header* table;
+typedef struct polyglue_async_invocation {
+    polyglue_token completion;
+    polyglue_token execution;
+    const polyglue_abi_header* table;
     void* cookie;
     const void* arguments;
-} pg_async_invocation;
+} polyglue_async_invocation;
 
-typedef pg_status(PG_CALL* pg_async_entry)(const pg_async_invocation* invocation);
+typedef polyglue_status(POLYGLUE_CALL* polyglue_async_entry)(const polyglue_async_invocation* invocation);
 
-typedef struct pg_async_delivery {
-    pg_token owner;
-    pg_status status;
+typedef struct polyglue_async_delivery {
+    polyglue_token owner;
+    polyglue_status status;
     const void* data;
-} pg_async_delivery;
+} polyglue_async_delivery;
 
-PG_API pg_status PG_CALL pg_async_binding_validate(pg_token control, pg_token provider, pg_contract_id contract, uint32_t table_size);
-PG_API pg_status PG_CALL pg_async_prepare(pg_token control, pg_token provider, pg_contract_id contract, uint32_t table_size, pg_contract_id operation_contract, pg_async_entry entry, pg_async_payload* arguments, pg_token* prepared);
-PG_API pg_status PG_CALL pg_async_start(pg_token prepared, pg_token* operation);
-PG_API pg_status PG_CALL pg_async_start_observing(pg_token prepared, pg_token cancellation, pg_token* operation);
-PG_API pg_status PG_CALL pg_async_prepared_release(pg_token prepared);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_binding_validate(polyglue_token control, polyglue_token provider, polyglue_contract_id contract, uint32_t table_size);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_prepare(polyglue_token control, polyglue_token provider, polyglue_contract_id contract, uint32_t table_size, polyglue_contract_id operation_contract, polyglue_async_entry entry, polyglue_async_payload* arguments, polyglue_token* prepared);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_start(polyglue_token prepared, polyglue_token* operation);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_start_observing(polyglue_token prepared, polyglue_token cancellation, polyglue_token* operation);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_prepared_release(polyglue_token prepared);
 
-PG_API pg_status PG_CALL pg_async_cancel(pg_token operation);
-PG_API pg_status PG_CALL pg_async_observe(pg_token operation, pg_status* terminal);
-PG_API pg_status PG_CALL pg_async_watch(pg_token operation, pg_notification* notification);
-PG_API pg_status PG_CALL pg_async_operation_release(pg_token operation);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_cancel(polyglue_token operation);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_observe(polyglue_token operation, polyglue_status* terminal);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_watch(polyglue_token operation, polyglue_notification* notification);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_operation_release(polyglue_token operation);
 
-PG_API pg_status PG_CALL pg_async_complete(pg_token completion, pg_contract_id operation_contract, pg_status status, pg_async_payload* payload);
-PG_API pg_status PG_CALL pg_async_completion_retain(pg_token completion, pg_token* retained);
-PG_API pg_status PG_CALL pg_async_completion_release(pg_token completion);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_complete(polyglue_token completion, polyglue_contract_id operation_contract, polyglue_status status, polyglue_async_payload* payload);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_completion_retain(polyglue_token completion, polyglue_token* retained);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_completion_release(polyglue_token completion);
 
-PG_API pg_status PG_CALL pg_async_execution_cancelled(pg_token execution, uint8_t* cancelled);
-PG_API pg_status PG_CALL pg_async_execution_end(pg_token execution);
-PG_API pg_status PG_CALL pg_async_execution_release(pg_token execution);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_execution_cancelled(polyglue_token execution, uint8_t* cancelled);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_execution_end(polyglue_token execution);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_execution_release(polyglue_token execution);
 
-PG_API pg_status PG_CALL pg_async_delivery_claim(pg_token operation, pg_contract_id operation_contract, pg_async_delivery* delivery);
-PG_API pg_status PG_CALL pg_async_delivery_commit(pg_token delivery, pg_status materialized);
-PG_API pg_status PG_CALL pg_async_delivery_release(pg_token delivery);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_delivery_claim(polyglue_token operation, polyglue_contract_id operation_contract, polyglue_async_delivery* delivery);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_delivery_commit(polyglue_token delivery, polyglue_status materialized);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_delivery_release(polyglue_token delivery);
 
 #ifdef __cplusplus
 }

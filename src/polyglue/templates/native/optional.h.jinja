@@ -35,11 +35,11 @@ static inline void {{ optional.owned_name }}_clear({{ optional.owned_name }} *va
     *value = empty;
 }
 
-static inline pg_status polyglue_private_check_{{ optional.c_name }}({{ optional.c_name }} value, uint64_t *total) {
+static inline polyglue_status polyglue_private_check_{{ optional.c_name }}({{ optional.c_name }} value, uint64_t *total) {
     (void)total;
 
     if (value.present > 1) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 {% if payload.owned_name or payload.boolean or payload.c_name in checked_types %}
 
@@ -48,7 +48,7 @@ static inline pg_status polyglue_private_check_{{ optional.c_name }}({{ optional
     }
 {% endif %}
 
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
 static inline {{ optional.c_name }} polyglue_private_capture_{{ optional.c_name }}({{ optional.c_name }} value, uint8_t **cursor) {
@@ -64,14 +64,14 @@ static inline {{ optional.c_name }} polyglue_private_capture_{{ optional.c_name 
     return value;
 }
 
-static inline pg_status polyglue_private_copy_{{ optional.owned_name }}(pg_token scope, {{ optional.c_name }} value, {{ optional.owned_name }} *result) {
+static inline polyglue_status polyglue_private_copy_{{ optional.owned_name }}(polyglue_token scope, {{ optional.c_name }} value, {{ optional.owned_name }} *result) {
     (void)scope;
 
     if (value.present == 1) {
 {% if payload.owned_name %}
-        const pg_status status = {{ copy(payload, "scope", "value.value", "result->value") }};
+        const polyglue_status status = {{ copy(payload, "scope", "value.value", "result->value") }};
 
-        if (status != PG_OK) {
+        if (status != POLYGLUE_OK) {
             {{ release(payload) }}(&result->value);
             return status;
         }
@@ -82,5 +82,5 @@ static inline pg_status polyglue_private_copy_{{ optional.owned_name }}(pg_token
 
     result->present = value.present;
     result->initialized = 1;
-    return PG_OK;
+    return POLYGLUE_OK;
 }

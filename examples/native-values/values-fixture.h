@@ -19,9 +19,9 @@ typedef struct value_fixture {
     int mode;
 } value_fixture;
 
-pg_status bind_c_store(pg_token context, value_fixture* fixture, pg_token* owner);
-void check_c_values(pg_token owner);
-void check_bytes(pg_token owner, pg_value_kind kind, pg_bytes_view expected);
+polyglue_status bind_c_store(polyglue_token context, value_fixture* fixture, polyglue_token* owner);
+void check_c_values(polyglue_token owner);
+void check_bytes(polyglue_token owner, polyglue_value_kind kind, polyglue_bytes_view expected);
 
 #ifdef __cplusplus
 }

@@ -18,7 +18,7 @@ class Login final : public LoginService::Provider {
    public:
     void login(std::string email, std::string password, polyglue::Completion<LoginResult> completion) override {
         if (email.empty()) {
-            check(completion.fail(PG_PROVIDER_FAILED));
+            check(completion.fail(POLYGLUE_PROVIDER_FAILED));
             return;
         }
 
@@ -39,8 +39,8 @@ class Login final : public LoginService::Provider {
     }
 
    private:
-    static void check(pg_status status) {
-        if (status != PG_OK) {
+    static void check(polyglue_status status) {
+        if (status != POLYGLUE_OK) {
             std::abort();
         }
     }
@@ -48,7 +48,7 @@ class Login final : public LoginService::Provider {
 
 }
 
-pg_status bind_login_provider(pg_token context, pg_token* owner) {
+polyglue_status bind_login_provider(polyglue_token context, polyglue_token* owner) {
     std::unique_ptr<auth::LoginService::Provider> provider = std::make_unique<Login>();
     return auth::LoginService::bind(context, provider, owner);
 }

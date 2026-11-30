@@ -55,11 +55,11 @@ class Canvas final : public drawing::Canvas {
 
 // Lists of records cross the C ABI in both directions, and a failed element copy releases what was copied.
 int main() {
-    pg_token context{};
-    pg_token owner{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    polyglue_token owner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     auto implementation = std::unique_ptr<drawing::Canvas>(std::make_unique<Canvas>());
-    CHECK(drawing::Canvas::bind(context, implementation, &owner) == PG_OK);
+    CHECK(drawing::Canvas::bind(context, implementation, &owner) == POLYGLUE_OK);
 
     {
         const auto canvas = drawing::Canvas::connect(owner);
@@ -74,7 +74,7 @@ int main() {
             (void)canvas->relabel({{"ok", 1}, {"fine", 2}, {"bad", 3}, {"later", 4}});
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == PG_INVALID_DESCRIPTOR);
+            CHECK(error.status() == POLYGLUE_INVALID_DESCRIPTOR);
         }
 
         const auto shapes = canvas->shapes(3);
@@ -85,12 +85,12 @@ int main() {
         CHECK(copy.name == "star" && copy.points.size() == 2 && copy.points[1].y == 3 && copy.tags[1].label == "big");
     }
 
-    pg_drawing_value_point points[2] = {{1, 1}, {2, 2}};
+    polyglue_drawing_value_point points[2] = {{1, 1}, {2, 2}};
     int64_t total = 0;
-    CHECK(pg_drawing_call_canvas_total(owner, pg_drawing_list_value_point{points, 2}, &total) == PG_OK && total == 6);
-    CHECK(pg_drawing_call_canvas_total(owner, pg_drawing_list_value_point{nullptr, 1}, &total) == PG_INVALID_ARGUMENT);
+    CHECK(polyglue_drawing_call_canvas_total(owner, polyglue_drawing_list_value_point{points, 2}, &total) == POLYGLUE_OK && total == 6);
+    CHECK(polyglue_drawing_call_canvas_total(owner, polyglue_drawing_list_value_point{nullptr, 1}, &total) == POLYGLUE_INVALID_ARGUMENT);
 
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("Record lists passed");
 }

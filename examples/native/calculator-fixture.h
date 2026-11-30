@@ -7,8 +7,8 @@
 extern "C" {
 #endif
 
-pg_status bind_c_fixture(pg_token context, unsigned* destructions, pg_token* owner);
-void check_c_consumer(pg_token owner);
+polyglue_status bind_c_fixture(polyglue_token context, unsigned* destructions, polyglue_token* owner);
+void check_c_consumer(polyglue_token owner);
 
 #ifdef __cplusplus
 }

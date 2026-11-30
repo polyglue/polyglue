@@ -33,7 +33,7 @@ NS_SWIFT_NAME({{ interface.cpp_name }})
 {% endfor %}
 @end
 
-FOUNDATION_EXPORT PGObjcProvider * _Nullable {{ profile.prefix }}{{ interface.cpp_name }}Bind(id<{{ profile.prefix }}{{ interface.cpp_name }}> provider, pg_token context, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(bind{{ interface.cpp_name }}(_:context:error:));
-FOUNDATION_EXPORT id<{{ profile.prefix }}{{ interface.cpp_name }}> _Nullable {{ profile.prefix }}{{ interface.cpp_name }}Connect(PGObjcProvider *owner, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(connect{{ interface.cpp_name }}(_:error:));
+FOUNDATION_EXPORT PolyGlueObjcProvider * _Nullable {{ profile.prefix }}{{ interface.cpp_name }}Bind(id<{{ profile.prefix }}{{ interface.cpp_name }}> provider, polyglue_token context, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(bind{{ interface.cpp_name }}(_:context:error:));
+FOUNDATION_EXPORT id<{{ profile.prefix }}{{ interface.cpp_name }}> _Nullable {{ profile.prefix }}{{ interface.cpp_name }}Connect(PolyGlueObjcProvider *owner, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(connect{{ interface.cpp_name }}(_:error:));
 
 NS_ASSUME_NONNULL_END

@@ -22,7 +22,7 @@ export async function verifyInterop(createModule, api) {
         return wasm;
     });
     const context = bindings.openContext();
-    const nativeOwner = bindings.bindNative(context, wasm._pg_fixture_bind);
+    const nativeOwner = bindings.bindNative(context, wasm._polyglue_fixture_bind);
     const native = bindings.connectPreferences(nativeOwner);
     let managedOwner;
 
@@ -116,29 +116,29 @@ export async function verifyInterop(createModule, api) {
 
         nativeOwner.withNativeOwner((owner) => {
             const scratch = wasm._malloc(32) >>> 0;
-            const bytesIn = wasm._pg_wasm_values_create(2);
-            const bytesOut = wasm._pg_wasm_values_create(2);
-            const packedIn = wasm._pg_wasm_values_create(1);
-            const packedOut = wasm._pg_wasm_values_create(1);
+            const bytesIn = wasm._polyglue_wasm_values_create(2);
+            const bytesOut = wasm._polyglue_wasm_values_create(2);
+            const packedIn = wasm._polyglue_wasm_values_create(1);
+            const packedOut = wasm._polyglue_wasm_values_create(1);
 
             try {
                 const words = new DataView(wasm.HEAPU8.buffer);
-                const call = () => wasm._pg_wasm_invoke_pg_web_preferences_call_preferences_lookup(owner, scratch, scratch + 16, bytesIn, bytesOut);
+                const call = () => wasm._polyglue_wasm_invoke_polyglue_web_preferences_call_preferences_lookup(owner, scratch, scratch + 16, bytesIn, bytesOut);
                 words.setBigUint64(scratch, 2n, true);
                 check(call() === 1, "Invalid presence tags are rejected");
                 words.setBigUint64(scratch, 1n, true);
                 check(call() === 1, "A present string requires an active byte slot");
                 words.setBigUint64(scratch, 0n, true);
                 check(call() === 0 && words.getBigUint64(scratch + 16, true) === 0n, "An absent string needs no byte slot");
-                check(wasm._pg_wasm_values_allocate(bytesIn, 0, 3, scratch + 24) === 0, "Allocate a malformed array slot");
-                const malformed = wasm._pg_wasm_invoke_pg_web_preferences_call_preferences_wide(owner, scratch, scratch + 16, bytesIn, bytesOut);
+                check(wasm._polyglue_wasm_values_allocate(bytesIn, 0, 3, scratch + 24) === 0, "Allocate a malformed array slot");
+                const malformed = wasm._polyglue_wasm_invoke_polyglue_web_preferences_call_preferences_wide(owner, scratch, scratch + 16, bytesIn, bytesOut);
                 check(malformed === 1, "The native adapter rejects a uint64 array with a partial element");
-                const malformedList = wasm._pg_wasm_invoke_pg_web_preferences_call_preferences_sequence(owner, scratch, scratch + 16, bytesIn, bytesOut);
+                const malformedList = wasm._polyglue_wasm_invoke_polyglue_web_preferences_call_preferences_sequence(owner, scratch, scratch + 16, bytesIn, bytesOut);
                 check(malformedList === 1, "The native adapter rejects a uint64 list with a partial element");
-                check(wasm._pg_wasm_values_allocate(packedIn, 0, 17, scratch + 24) === 0, "Allocate a single-element packed list");
+                check(wasm._polyglue_wasm_values_allocate(packedIn, 0, 17, scratch + 24) === 0, "Allocate a single-element packed list");
                 const heap = new DataView(wasm.HEAPU8.buffer);
                 const packed = heap.getUint32(scratch + 24, true);
-                const invokeText = () => wasm._pg_wasm_invoke_pg_web_preferences_call_preferences_texts(owner, scratch, scratch + 16, packedIn, packedOut);
+                const invokeText = () => wasm._polyglue_wasm_invoke_polyglue_web_preferences_call_preferences_texts(owner, scratch, scratch + 16, packedIn, packedOut);
                 heap.setBigUint64(packed, 0xffffffffffffffffn, true);
                 check(invokeText() === 1, "The native adapter bounds the packed list count");
                 heap.setBigUint64(packed, 1n, true);
@@ -150,10 +150,10 @@ export async function verifyInterop(createModule, api) {
                 heap.setUint8(packed + 16, 255);
                 check(invokeText() === 1, "The native adapter rejects malformed packed UTF-8");
             } finally {
-                wasm._pg_wasm_values_release(packedIn);
-                wasm._pg_wasm_values_release(packedOut);
-                wasm._pg_wasm_values_release(bytesIn);
-                wasm._pg_wasm_values_release(bytesOut);
+                wasm._polyglue_wasm_values_release(packedIn);
+                wasm._polyglue_wasm_values_release(packedOut);
+                wasm._polyglue_wasm_values_release(bytesIn);
+                wasm._polyglue_wasm_values_release(bytesOut);
                 wasm._free(scratch);
             }
         });
@@ -167,7 +167,7 @@ export async function verifyInterop(createModule, api) {
             texts: (input) => input,
             binary: (input) => input,
         });
-        check(managedOwner.withNativeOwner((owner) => wasm._pg_fixture_check_host(owner)) === 0, "C++ invokes the JavaScript provider with nullable values and scalar arrays");
+        check(managedOwner.withNativeOwner((owner) => wasm._polyglue_fixture_check_host(owner)) === 0, "C++ invokes the JavaScript provider with nullable values and scalar arrays");
     } finally {
         managedOwner?.close();
         native.close();

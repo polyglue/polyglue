@@ -22,7 +22,7 @@ export async function verifyInterop(createModule, api) {
         return wasm;
     });
     const context = bindings.openContext();
-    const nativeOwner = bindings.bindNative(context, wasm._pg_fixture_bind);
+    const nativeOwner = bindings.bindNative(context, wasm._polyglue_fixture_bind);
     const native = bindings.connectStore(nativeOwner);
     const text = "\uFEFF\uFEFFe\u0301\0\u{1f4a1}";
     const bytes = new Uint8Array([0xff, 0, 0x80]);
@@ -58,20 +58,20 @@ export async function verifyInterop(createModule, api) {
 
         nativeOwner.withNativeOwner((owner) => {
             const scratch = wasm._malloc(24) >>> 0;
-            const input = wasm._pg_wasm_values_create(1) >>> 0;
-            const output = wasm._pg_wasm_values_create(1) >>> 0;
-            const call = () => wasm._pg_wasm_invoke_pg_messages_call_store_text(owner, scratch, scratch + 8, input, output);
+            const input = wasm._polyglue_wasm_values_create(1) >>> 0;
+            const output = wasm._polyglue_wasm_values_create(1) >>> 0;
+            const call = () => wasm._polyglue_wasm_invoke_polyglue_messages_call_store_text(owner, scratch, scratch + 8, input, output);
 
             try {
                 check(call() === 1, "An empty byte holder cannot supply a declared text argument");
-                check(wasm._pg_wasm_values_allocate(input, 0, 2, scratch + 16) === 0, "The fixture can prepare a raw UTF-8 argument");
+                check(wasm._polyglue_wasm_values_allocate(input, 0, 2, scratch + 16) === 0, "The fixture can prepare a raw UTF-8 argument");
                 const address = new DataView(wasm.HEAPU8.buffer).getUint32(scratch + 16, true);
                 wasm.HEAPU8.set([0xc0, 0x80], address);
                 check(call() === 1, "Native validation rejects malformed UTF-8");
-                check(wasm._pg_wasm_values_release(input) === 0 && call() === 1, "Consumed temporary handles cannot be reused");
+                check(wasm._polyglue_wasm_values_release(input) === 0 && call() === 1, "Consumed temporary handles cannot be reused");
             } finally {
-                wasm._pg_wasm_values_release(input);
-                wasm._pg_wasm_values_release(output);
+                wasm._polyglue_wasm_values_release(input);
+                wasm._polyglue_wasm_values_release(output);
                 wasm._free(scratch);
             }
         });
@@ -97,7 +97,7 @@ export async function verifyInterop(createModule, api) {
             length: (input) => BigInt(new TextEncoder().encode(input).length),
         });
 
-        check(managedOwner.withNativeOwner((address) => wasm._pg_fixture_check_host(address)) === 0, "C++ invokes the JS provider with direct and nested values");
+        check(managedOwner.withNativeOwner((address) => wasm._polyglue_fixture_check_host(address)) === 0, "C++ invokes the JS provider with direct and nested values");
         check(grew, "A reentrant provider call survives WebAssembly memory growth");
         managed = bindings.connectStore(managedOwner);
         rejects(2, () => managed.text("invalid JS result"));

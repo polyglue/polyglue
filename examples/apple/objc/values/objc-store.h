@@ -2,5 +2,5 @@
 
 #import "polyglue-objc.h"
 
-@interface ObjcStore : NSObject <PGMessagesStore>
+@interface ObjcStore : NSObject <PolyGlueMessagesStore>
 @end

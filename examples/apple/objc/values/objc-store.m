@@ -1,7 +1,7 @@
 #import "objc-store.h"
 
 @implementation ObjcStore
-- (PGMessagesPacket *)echo:(PGMessagesPacket *)input error:(NSError **)error {
+- (PolyGlueMessagesPacket *)echo:(PolyGlueMessagesPacket *)input error:(NSError **)error {
     (void)error;
     return input;
 }
@@ -9,7 +9,7 @@
 - (NSString *)text:(NSString *)input error:(NSError **)error {
     if ([input isEqualToString:@"provider error"]) {
         if (error != NULL) {
-            *error = [NSError errorWithDomain:PGObjcErrorDomain code:PG_PROVIDER_FAILED userInfo:nil];
+            *error = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:POLYGLUE_PROVIDER_FAILED userInfo:nil];
         }
 
         return nil;

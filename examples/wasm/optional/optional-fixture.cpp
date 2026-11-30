@@ -21,7 +21,7 @@ class PreferencesProvider final : public web_preferences::Preferences {
 
     std::optional<std::string> lookup(std::optional<std::string> query) override {
         if (query == "fail") {
-            throw polyglue::RuntimeError(PG_PROVIDER_FAILED);
+            throw polyglue::RuntimeError(POLYGLUE_PROVIDER_FAILED);
         }
 
         return query;
@@ -50,29 +50,29 @@ class PreferencesProvider final : public web_preferences::Preferences {
 
 }  // namespace
 
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_bind(std::uint32_t input, std::uint32_t output) {
-    pg_token control{};
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_bind(std::uint32_t input, std::uint32_t output) {
+    polyglue_token control{};
 
-    if (!wasm::valid(output, sizeof(pg_token)) || !wasm::read_token(input, control)) {
-        return PG_INVALID_ARGUMENT;
+    if (!wasm::valid(output, sizeof(polyglue_token)) || !wasm::read_token(input, control)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     std::unique_ptr<web_preferences::Preferences> provider = std::make_unique<PreferencesProvider>();
-    pg_token owner{};
+    polyglue_token owner{};
     const auto status = web_preferences::Preferences::bind(control, provider, &owner);
 
-    if (status == PG_OK) {
+    if (status == POLYGLUE_OK) {
         wasm::write_token(output, owner);
     }
 
     return status;
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_check_host(std::uint32_t input) {
-    pg_token owner{};
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_check_host(std::uint32_t input) {
+    polyglue_token owner{};
 
     if (!wasm::read_token(input, owner)) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     try {
@@ -85,25 +85,25 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_check_host(std::uint32_t in
         const std::vector<std::uint64_t> wide{UINT64_MAX, UINT64_C(9007199254740993)};
 
         if (provider->select(std::nullopt) || provider->lookup(std::nullopt) || provider->lookup("") != "" || provider->limit(std::nullopt) || provider->limit(0) != 0 || provider->wide(wide) != wide) {
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
         if (provider->sequence(wide) != wide || !provider->sequence({}).empty()) {
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
         const std::string greeting{"New user\0💡", 13};
         const std::vector<std::string> names{greeting, "", greeting};
 
         if (provider->texts(names) != names || provider->binary(blobs) != blobs || !provider->binary({}).empty()) {
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
         try {
             provider->sequence({42});
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         } catch (const polyglue::RuntimeError& error) {
-            if (error.status() != PG_INVALID_DESCRIPTOR) {
+            if (error.status() != POLYGLUE_INVALID_DESCRIPTOR) {
                 return error.status();
             }
         }
@@ -113,7 +113,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_check_host(std::uint32_t in
                              selection->switches == polyglue::BoolArray{true, false} && !selection->samples && selection->maxima == std::vector<std::uint64_t>{UINT64_MAX} &&
                              selection->digits == wide && selection->decisions == std::vector<bool>{true, false, true} && !selection->rates &&
                              selection->names == names && selection->blobs == blobs;
-        return correct ? PG_OK : PG_INVALID_DESCRIPTOR;
+        return correct ? POLYGLUE_OK : POLYGLUE_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();
     }

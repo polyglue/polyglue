@@ -11,7 +11,7 @@ using app::async_example::Messages;
 class Repository final : public Messages::Provider {
    public:
     void echo(Message input, polyglue::Completion<Message> completion) override {
-        if (completion.complete(input) != PG_OK) {
+        if (completion.complete(input) != POLYGLUE_OK) {
             std::abort();
         }
     }
@@ -20,25 +20,25 @@ class Repository final : public Messages::Provider {
         if (input == "bad result") {
             input.assign(1, static_cast<char>(0xff));
 
-            if (completion.complete(input) != PG_INVALID_DESCRIPTOR) {
+            if (completion.complete(input) != POLYGLUE_INVALID_DESCRIPTOR) {
                 std::abort();
             }
 
             return;
         }
 
-        if (completion.complete(input) != PG_OK) {
+        if (completion.complete(input) != POLYGLUE_OK) {
             std::abort();
         }
     }
 };
 
 int main() {
-    pg_token context{};
-    pg_token owner{};
+    polyglue_token context{};
+    polyglue_token owner{};
     std::unique_ptr<Messages::Provider> provider = std::make_unique<Repository>();
 
-    if (pg_context_open(&context) != PG_OK || Messages::bind(context, provider, &owner) != PG_OK) {
+    if (polyglue_context_open(&context) != POLYGLUE_OK || Messages::bind(context, provider, &owner) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
@@ -57,11 +57,11 @@ int main() {
         (void)rejected.get();
         return EXIT_FAILURE;
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != PG_INVALID_DESCRIPTOR) {
+        if (error.status() != POLYGLUE_INVALID_DESCRIPTOR) {
             return EXIT_FAILURE;
         }
     }
 
     client.reset();
-    return pg_provider_release(owner) == PG_OK && pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK ? EXIT_SUCCESS : EXIT_FAILURE;
+    return polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -330,7 +330,7 @@ export class ByteValues {
     }
 
     #allocate(index, size) {
-        const status = this.#module._pg_wasm_values_allocate(this.#handle, index, size, this.#descriptor);
+        const status = this.#module._polyglue_wasm_values_allocate(this.#handle, index, size, this.#descriptor);
 
         if (status !== 0) {
             throw new PolyGlueError(status);
@@ -340,7 +340,7 @@ export class ByteValues {
     }
 
     #read(index) {
-        const status = this.#module._pg_wasm_values_read(this.#handle, index, this.#descriptor);
+        const status = this.#module._polyglue_wasm_values_read(this.#handle, index, this.#descriptor);
 
         if (status !== 0) {
             throw new PolyGlueError(status);

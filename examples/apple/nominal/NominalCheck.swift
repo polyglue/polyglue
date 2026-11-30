@@ -5,20 +5,20 @@ import PolyGlueNominalFixture
 @main
 struct NominalCheck {
     static func main() throws {
-        var context = pg_token()
-        try check(pg_context_open(&context))
+        var context = polyglue_token()
+        try check(polyglue_context_open(&context))
         try verifyCppProvider(context: context)
         try verifySwiftProvider(context: context)
-        try check(pg_context_close(context))
-        try check(pg_context_release(context))
+        try check(polyglue_context_close(context))
+        try check(polyglue_context_release(context))
         print("Apple enum and flags interop passed")
     }
 
-    static func verifyCppProvider(context: pg_token) throws {
-        var token = pg_token()
+    static func verifyCppProvider(context: polyglue_token) throws {
+        var token = polyglue_token()
         try check(bind_cpp_configuration(context, &token))
         let owner = try PolyGlueProvider(retaining: token)
-        try check(pg_provider_release(token))
+        try check(polyglue_provider_release(token))
 
         let api = try connect(Configuration.self, using: owner)
         try owner.close()
@@ -31,18 +31,18 @@ struct NominalCheck {
             _ = try api.configure(input: Envelope(settings: Settings(mode: .Current, access: Access(rawValue: 2))))
             preconditionFailure("Native call accepted an unknown flag bit")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == PG_INVALID_ARGUMENT)
+            precondition(error.status == POLYGLUE_INVALID_ARGUMENT)
         }
 
         do {
             _ = try api.invalidResult()
             preconditionFailure("Native call returned an unknown enum value")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == PG_INVALID_DESCRIPTOR)
+            precondition(error.status == POLYGLUE_INVALID_DESCRIPTOR)
         }
     }
 
-    static func verifySwiftProvider(context: pg_token) throws {
+    static func verifySwiftProvider(context: polyglue_token) throws {
         let owner = try bind(SwiftConfiguration(), in: context)
         let api = try connect(Configuration.self, using: owner)
 
@@ -50,17 +50,17 @@ struct NominalCheck {
             _ = try api.invalidFlags()
             preconditionFailure("Swift provider returned an unknown flag bit")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == PG_INVALID_DESCRIPTOR)
+            precondition(error.status == POLYGLUE_INVALID_DESCRIPTOR)
         }
 
         let token = try owner.retainNativeOwner()
         try owner.close()
         try check(verify_foreign_configuration(token))
-        try check(pg_provider_release(token))
+        try check(polyglue_provider_release(token))
     }
 
-    static func check(_ status: pg_status) throws {
-        guard status == PG_OK else {
+    static func check(_ status: polyglue_status) throws {
+        guard status == POLYGLUE_OK else {
             throw PolyGlueRuntimeError(status: status)
         }
     }

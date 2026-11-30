@@ -7,8 +7,8 @@
 
 #include "utf8.hpp"
 
-struct pg_error_details {
-    pg_status code;
+struct polyglue_error_details {
+    polyglue_status code;
     std::string operation;
     std::string phase;
     std::string message;
@@ -16,8 +16,8 @@ struct pg_error_details {
 
 namespace {
 
-bool valid_text(pg_bytes_view view) noexcept {
-    if (view.size > PG_MAX_ERROR_DETAIL_BYTES || (view.size != 0 && view.data == nullptr)) {
+bool valid_text(polyglue_bytes_view view) noexcept {
+    if (view.size > POLYGLUE_MAX_ERROR_DETAIL_BYTES || (view.size != 0 && view.data == nullptr)) {
         return false;
     }
 
@@ -25,50 +25,50 @@ bool valid_text(pg_bytes_view view) noexcept {
     return polyglue::valid_utf8(bytes);
 }
 
-pg_bytes_view view_of(const std::string& text) noexcept {
-    return pg_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
+polyglue_bytes_view view_of(const std::string& text) noexcept {
+    return polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
 }
 
-std::string text_of(pg_bytes_view view) {
+std::string text_of(polyglue_bytes_view view) {
     return std::string(reinterpret_cast<const char*>(view.data), static_cast<std::size_t>(view.size));
 }
 
 }  // namespace
 
-extern "C" pg_status PG_CALL pg_error_details_create(pg_status code, pg_bytes_view operation, pg_bytes_view phase, pg_bytes_view message, pg_error_details** details) {
-    if (details == nullptr || *details != nullptr || code == PG_OK || code > PG_STATUS_LAST) {
-        return PG_INVALID_ARGUMENT;
+extern "C" polyglue_status POLYGLUE_CALL polyglue_error_details_create(polyglue_status code, polyglue_bytes_view operation, polyglue_bytes_view phase, polyglue_bytes_view message, polyglue_error_details** details) {
+    if (details == nullptr || *details != nullptr || code == POLYGLUE_OK || code > POLYGLUE_STATUS_LAST) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     if (!valid_text(operation) || !valid_text(phase) || !valid_text(message)) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     try {
-        *details = new pg_error_details{code, text_of(operation), text_of(phase), text_of(message)};
+        *details = new polyglue_error_details{code, text_of(operation), text_of(phase), text_of(message)};
     } catch (const std::bad_alloc&) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-extern "C" pg_status PG_CALL pg_error_details_code(const pg_error_details* details) {
+extern "C" polyglue_status POLYGLUE_CALL polyglue_error_details_code(const polyglue_error_details* details) {
     return details->code;
 }
 
-extern "C" pg_bytes_view PG_CALL pg_error_details_operation(const pg_error_details* details) {
+extern "C" polyglue_bytes_view POLYGLUE_CALL polyglue_error_details_operation(const polyglue_error_details* details) {
     return view_of(details->operation);
 }
 
-extern "C" pg_bytes_view PG_CALL pg_error_details_phase(const pg_error_details* details) {
+extern "C" polyglue_bytes_view POLYGLUE_CALL polyglue_error_details_phase(const polyglue_error_details* details) {
     return view_of(details->phase);
 }
 
-extern "C" pg_bytes_view PG_CALL pg_error_details_message(const pg_error_details* details) {
+extern "C" polyglue_bytes_view POLYGLUE_CALL polyglue_error_details_message(const polyglue_error_details* details) {
     return view_of(details->message);
 }
 
-extern "C" void PG_CALL pg_error_details_destroy(pg_error_details* details) {
+extern "C" void POLYGLUE_CALL polyglue_error_details_destroy(polyglue_error_details* details) {
     delete details;
 }

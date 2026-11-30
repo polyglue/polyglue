@@ -17,28 +17,28 @@ class ValueListStore final : public lists::Store::Provider {
     lists::Scalars scalars(lists::Scalars input) override { return input; }
 
     void later(std::string, Names input, polyglue::Completion<Names> completion) override {
-        if (completion.complete(input) != PG_OK) {
+        if (completion.complete(input) != POLYGLUE_OK) {
             std::abort();
         }
     }
 
     void bits(std::vector<bool> input, polyglue::Completion<std::vector<bool>> completion) override {
-        if (completion.complete(input) != PG_OK) {
+        if (completion.complete(input) != POLYGLUE_OK) {
             std::abort();
         }
     }
 };
 
-extern "C" pg_status pg_fixture_bind_value_list_store(pg_token context, pg_token* owner) {
+extern "C" polyglue_status polyglue_fixture_bind_value_list_store(polyglue_token context, polyglue_token* owner) {
     try {
         std::unique_ptr<lists::Store::Provider> provider = std::make_unique<ValueListStore>();
         return lists::Store::bind(context, provider, owner);
     } catch (const std::bad_alloc&) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 }
 
-extern "C" int pg_fixture_check_value_list_store(pg_token context, pg_token owner) {
+extern "C" int polyglue_fixture_check_value_list_store(polyglue_token context, polyglue_token owner) {
     try {
         const auto store = lists::Store::connect(context, owner);
         const ValueListStore::Names names{"é", std::string("a\0b", 3), "", "é"};
@@ -56,7 +56,7 @@ extern "C" int pg_fixture_check_value_list_store(pg_token context, pg_token owne
         try {
             (void)store->later("limit", {}).get();
         } catch (const polyglue::RuntimeError& error) {
-            return error.status() == PG_RESOURCE_EXHAUSTED;
+            return error.status() == POLYGLUE_RESOURCE_EXHAUSTED;
         }
     } catch (...) {
         return 0;

@@ -9,54 +9,54 @@
     } while (0)
 
 static int destructions = 0;
-static const pg_abi_header table = {PG_ABI_VERSION, sizeof(pg_abi_header)};
-static const pg_contract_id contract = {{51}};
+static const polyglue_abi_header table = {POLYGLUE_ABI_VERSION, sizeof(polyglue_abi_header)};
+static const polyglue_contract_id contract = {{51}};
 
-static void PG_CALL destroy_provider(void* cookie) {
+static void POLYGLUE_CALL destroy_provider(void* cookie) {
     (void)cookie;
     ++destructions;
 }
 
-static pg_status enter_and_leave(pg_token ticket) {
-    pg_provider_call call = {0};
-    const pg_status status = pg_provider_enter(ticket, contract, sizeof(table), &call);
+static polyglue_status enter_and_leave(polyglue_token ticket) {
+    polyglue_provider_call call = {0};
+    const polyglue_status status = polyglue_provider_enter(ticket, contract, sizeof(table), &call);
 
-    if (status == PG_OK) {
-        CHECK(pg_provider_leave(call.pin) == PG_OK);
+    if (status == POLYGLUE_OK) {
+        CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
     }
 
     return status;
 }
 
 int main(void) {
-    pg_token context = {0};
-    pg_token owner = {0};
-    pg_token scoped = {0};
-    pg_token once = {0};
-    pg_token copy = {0};
-    const pg_provider_descriptor descriptor = {{PG_ABI_VERSION, sizeof(pg_provider_descriptor)}, contract, &table, NULL, destroy_provider};
+    polyglue_token context = {0};
+    polyglue_token owner = {0};
+    polyglue_token scoped = {0};
+    polyglue_token once = {0};
+    polyglue_token copy = {0};
+    const polyglue_provider_descriptor descriptor = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table, NULL, destroy_provider};
 
-    CHECK(pg_context_open(&context) == PG_OK);
-    CHECK(pg_provider_create(context, &descriptor, &owner) == PG_OK);
-    CHECK(pg_provider_lease(owner, PG_LEASE_SCOPED, &scoped) == PG_OK);
-    CHECK(pg_provider_lease(owner, PG_LEASE_ONE_SHOT, &once) == PG_OK);
-    CHECK(pg_provider_lease(owner, 2u, &copy) == PG_INVALID_ARGUMENT);
-    CHECK(pg_provider_lease(scoped, PG_LEASE_SCOPED, &copy) == PG_WRONG_HANDLE_KIND);
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_provider_create(context, &descriptor, &owner) == POLYGLUE_OK);
+    CHECK(polyglue_provider_lease(owner, POLYGLUE_LEASE_SCOPED, &scoped) == POLYGLUE_OK);
+    CHECK(polyglue_provider_lease(owner, POLYGLUE_LEASE_ONE_SHOT, &once) == POLYGLUE_OK);
+    CHECK(polyglue_provider_lease(owner, 2u, &copy) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_provider_lease(scoped, POLYGLUE_LEASE_SCOPED, &copy) == POLYGLUE_WRONG_HANDLE_KIND);
 
-    CHECK(enter_and_leave(scoped) == PG_OK);
-    CHECK(enter_and_leave(scoped) == PG_OK);
-    CHECK(pg_provider_retain(scoped, &copy) == PG_WRONG_HANDLE_KIND);
-    CHECK(pg_provider_release(scoped) == PG_WRONG_HANDLE_KIND);
-    CHECK(enter_and_leave(once) == PG_OK);
-    CHECK(enter_and_leave(once) == PG_INVALID_STATE);
+    CHECK(enter_and_leave(scoped) == POLYGLUE_OK);
+    CHECK(enter_and_leave(scoped) == POLYGLUE_OK);
+    CHECK(polyglue_provider_retain(scoped, &copy) == POLYGLUE_WRONG_HANDLE_KIND);
+    CHECK(polyglue_provider_release(scoped) == POLYGLUE_WRONG_HANDLE_KIND);
+    CHECK(enter_and_leave(once) == POLYGLUE_OK);
+    CHECK(enter_and_leave(once) == POLYGLUE_INVALID_STATE);
 
-    CHECK(pg_provider_release(owner) == PG_OK && destructions == 0);
-    CHECK(pg_provider_revoke(once) == PG_OK);
-    CHECK(enter_and_leave(scoped) == PG_OK && destructions == 0);
-    CHECK(pg_provider_revoke(scoped) == PG_OK && destructions == 1);
-    CHECK(enter_and_leave(scoped) == PG_STALE_HANDLE);
-    CHECK(pg_provider_revoke(scoped) == PG_STALE_HANDLE);
-    CHECK(pg_context_close(context) == PG_OK);
-    CHECK(pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK && destructions == 0);
+    CHECK(polyglue_provider_revoke(once) == POLYGLUE_OK);
+    CHECK(enter_and_leave(scoped) == POLYGLUE_OK && destructions == 0);
+    CHECK(polyglue_provider_revoke(scoped) == POLYGLUE_OK && destructions == 1);
+    CHECK(enter_and_leave(scoped) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_provider_revoke(scoped) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
     return 0;
 }

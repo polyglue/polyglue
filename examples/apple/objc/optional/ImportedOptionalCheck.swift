@@ -5,14 +5,14 @@ import OptionsBindings
 @main
 struct ImportedOptionalCheck {
     static func main() throws {
-        var context = pg_token()
-        precondition(pg_context_open(&context) == PG_OK)
+        var context = polyglue_token()
+        precondition(polyglue_context_open(&context) == POLYGLUE_OK)
 
         try autoreleasepool {
-            var token = pg_token()
-            precondition(pg_fixture_bind_options(context, &token) == PG_OK)
+            var token = polyglue_token()
+            precondition(polyglue_fixture_bind_options(context, &token) == POLYGLUE_OK)
             let owner = try ObjcProvider(retainingNativeOwner: token)
-            precondition(pg_provider_release(token) == PG_OK)
+            precondition(polyglue_provider_release(token) == POLYGLUE_OK)
 
             var error: NSError?
             guard let api = connectOptionsStore(owner, error: &error) else {
@@ -75,13 +75,13 @@ struct ImportedOptionalCheck {
                 try api.text("fail", result: &text)
                 preconditionFailure("Runtime failure must throw")
             } catch let error as NSError {
-                precondition(error.domain == PGObjcErrorDomain && error.code == Int(PG_PROVIDER_FAILED))
+                precondition(error.domain == PolyGlueObjcErrorDomain && error.code == Int(POLYGLUE_PROVIDER_FAILED))
             }
 
             try owner.close()
         }
 
-        precondition(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK)
+        precondition(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK)
         print("Swift imported Objective-C optional values passed")
     }
 }

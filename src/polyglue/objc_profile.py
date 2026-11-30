@@ -18,7 +18,7 @@ class ObjcProfile:
     def __init__(self, plan: NativePlan, span: SourceSpan, *, module: str | None, prefix: str | None) -> None:
         default_scope = "".join(word.capitalize() for word in plan.namespace.replace("::", "_").split("_"))
         self.module = module if module is not None else default_scope
-        self.prefix = prefix if prefix is not None else f"PG{default_scope}"
+        self.prefix = prefix if prefix is not None else f"PolyGlue{default_scope}"
 
         if self.module in _SYSTEM_MODULES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
@@ -68,7 +68,7 @@ class ObjcProfile:
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C operation conflicts with an ARC method family: {operation.cpp_name}", span)
 
     def validate_type(self, name: str, span: SourceSpan) -> None:
-        if name in _IMPORT_TYPES or f"{self.prefix}{name}" in {"NSData", "NSNumber", "NSObject", "NSString", "PGObjcProvider"}:
+        if name in _IMPORT_TYPES or f"{self.prefix}{name}" in {"NSData", "NSNumber", "NSObject", "NSString", "PolyGlueObjcProvider"}:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C type conflicts with a Swift importer name or Foundation declaration: {name}", span)
 
     def type(self, native_type: NativeType) -> str:
@@ -87,7 +87,7 @@ class ObjcProfile:
             return "NSArray<NSNumber *> *" if self.is_scalar_list(native_type) else f"{self.prefix}{self.array_name(native_type)} *"
 
         if native_type.value_kind:
-            return "NSString *" if native_type.value_kind == "PG_VALUE_UTF8" else "NSData *"
+            return "NSString *" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "NSData *"
 
         if native_type.record:
             return f"{self.prefix}{native_type.cpp_name} *"
@@ -109,7 +109,7 @@ class ObjcProfile:
     @staticmethod
     def copies_field(native_type: NativeType) -> bool:
         payload = native_type.optional_payload or native_type
-        return payload.identity[0] == "list" or payload.value_kind in {"PG_VALUE_BYTES", "PG_VALUE_UTF8"}
+        return payload.identity[0] == "list" or payload.value_kind in {"POLYGLUE_VALUE_BYTES", "POLYGLUE_VALUE_UTF8"}
 
     @staticmethod
     def is_scalar_list(native_type: NativeType) -> bool:

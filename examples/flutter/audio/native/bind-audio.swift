@@ -1,9 +1,9 @@
 import PolyGlueNativeABI
 
-@_cdecl("pg_flutter_audio_bind")
-public func bindFlutterAudio(_ context: UnsafePointer<pg_token>?, _ output: UnsafeMutablePointer<pg_token>?) -> pg_status {
+@_cdecl("polyglue_flutter_audio_bind")
+public func bindFlutterAudio(_ context: UnsafePointer<polyglue_token>?, _ output: UnsafeMutablePointer<polyglue_token>?) -> polyglue_status {
     guard let context, let output else {
-        return PG_INVALID_ARGUMENT
+        return POLYGLUE_INVALID_ARGUMENT
     }
 
     do {
@@ -12,14 +12,14 @@ public func bindFlutterAudio(_ context: UnsafePointer<pg_token>?, _ output: Unsa
         do {
             try provider.close()
         } catch {
-            _ = pg_provider_release(owner)
+            _ = polyglue_provider_release(owner)
             throw error
         }
         output.pointee = owner
-        return PG_OK
+        return POLYGLUE_OK
     } catch let error as PolyGlueRuntimeError {
         return error.status
     } catch {
-        return PG_PROVIDER_FAILED
+        return POLYGLUE_PROVIDER_FAILED
     }
 }

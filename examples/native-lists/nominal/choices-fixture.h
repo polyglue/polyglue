@@ -7,9 +7,9 @@
 extern "C" {
 #endif
 
-pg_status bind_c_choices(pg_token context, pg_token* owner);
+polyglue_status bind_c_choices(polyglue_token context, polyglue_token* owner);
 void finish_c_choices(void);
-void check_c_choices(pg_token context, pg_token owner, void (*finish)(void));
+void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish)(void));
 
 #ifdef __cplusplus
 }

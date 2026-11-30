@@ -25,7 +25,7 @@ export async function verifyInterop(createModule, { Access, Envelope, Mode, Poly
         return wasm;
     });
     const context = bindings.openContext();
-    const owner = bindings.bindNative(context, wasm._pg_fixture_bind);
+    const owner = bindings.bindNative(context, wasm._polyglue_fixture_bind);
     const api = bindings.connectConfiguration(owner);
     const isRangeError = (error) => error instanceof RangeError;
     const access = Access.combine(Access.Read, Access.Remote);
@@ -53,10 +53,10 @@ export async function verifyInterop(createModule, { Access, Envelope, Mode, Poly
                 words.setBigUint64(0, 0x100000007n, true);
                 words.setBigUint64(8, 1n, true);
                 words.setBigUint64(16, 99n, true);
-                check(wasm._pg_wasm_invoke_pg_modes_call_configuration_select(address, scratch, scratch + 16, 0, 0) === 1, "A wide enum word is rejected before narrowing");
+                check(wasm._polyglue_wasm_invoke_polyglue_modes_call_configuration_select(address, scratch, scratch + 16, 0, 0) === 1, "A wide enum word is rejected before narrowing");
                 words.setBigUint64(0, 7n, true);
                 words.setBigUint64(8, 0x100000001n, true);
-                check(wasm._pg_wasm_invoke_pg_modes_call_configuration_select(address, scratch, scratch + 16, 0, 0) === 1, "A wide flags word is rejected before narrowing");
+                check(wasm._polyglue_wasm_invoke_polyglue_modes_call_configuration_select(address, scratch, scratch + 16, 0, 0) === 1, "A wide flags word is rejected before narrowing");
                 check(words.getBigUint64(16, true) === 99n, "Rejected calls leave the result untouched");
             } finally {
                 wasm._free(scratch);
@@ -75,7 +75,7 @@ export async function verifyInterop(createModule, { Access, Envelope, Mode, Poly
     });
 
     try {
-        check(host.withNativeOwner(wasm._pg_fixture_check_host) === 0, "C++ calls JavaScript with direct and nested nominal values");
+        check(host.withNativeOwner(wasm._polyglue_fixture_check_host) === 0, "C++ calls JavaScript with direct and nested nominal values");
     } finally {
         host.close();
         context.close();

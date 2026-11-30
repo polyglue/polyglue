@@ -22,16 +22,16 @@ def test_objc_emits_importable_record_headers_and_uses_the_c_abi(tmp_path):
     assert (objc / "polyglue-native.h").read_bytes() == (c / "polyglue-native.h").read_bytes()
     assert "objc/module.modulemap" in paths
     umbrella = (objc / "objc/polyglue-objc.h").read_text(encoding="utf-8")
-    assert '"pg-device-tools-value-item.h"' in umbrella
-    model = (objc / "objc/pg-device-tools-value-box.h").read_text(encoding="utf-8")
+    assert '"polyglue-device-tools-value-item.h"' in umbrella
+    model = (objc / "objc/polyglue-device-tools-value-box.h").read_text(encoding="utf-8")
     assert "NS_SWIFT_NAME(Box)" in model
-    assert "@property (nonatomic, readonly, strong) PGDeviceToolsItem *item;" in model
+    assert "@property (nonatomic, readonly, strong) PolyGlueDeviceToolsItem *item;" in model
     assert "NS_SWIFT_NAME(init(count:item:))" in model
-    implementation = (objc / "objc/pg-device-tools-value-box.mm").read_text(encoding="utf-8")
+    implementation = (objc / "objc/polyglue-device-tools-value-box.mm").read_text(encoding="utf-8")
     assert "if (field2 == nil)" in implementation
-    assert "pg_from_objc_pg_device_tools_value_item(value.item)" in implementation
-    interface = (objc / "objc/pg-device-tools-interface-reader.h").read_text(encoding="utf-8")
-    assert "- (nullable PGDeviceToolsBox *)load:(PGDeviceToolsBox *)arg1 error:" in interface
+    assert "polyglue_from_objc_polyglue_device_tools_value_item(value.item)" in implementation
+    interface = (objc / "objc/polyglue-device-tools-interface-reader.h").read_text(encoding="utf-8")
+    assert "- (nullable PolyGlueDeviceToolsBox *)load:(PolyGlueDeviceToolsBox *)arg1 error:" in interface
     assert "- (BOOL)offsetWithResult:(int64_t *)result error:" in interface
     assert "NS_SWIFT_NAME(reset())" in interface
 
@@ -53,18 +53,18 @@ def test_objc_emits_typed_nominal_declarations_and_boundary_conversions(tmp_path
 
     assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "native/polyglue-native.h").read_bytes()
     objc = output / "objc"
-    assert "NS_CLOSED_ENUM(int32_t, PGDemoMode)" in (objc / "pg-demo-enum-mode.h").read_text(encoding="utf-8")
-    assert "PGDemoAccessHigh NS_SWIFT_NAME(High) = 2147483648u" in (objc / "pg-demo-flags-access.h").read_text(encoding="utf-8")
-    record = (objc / "pg-demo-value-settings.h").read_text(encoding="utf-8")
-    assert '#import "pg-demo-enum-mode.h"' in record
-    assert "PGDemoAccess access;" in record
-    interface = (objc / "pg-demo-interface-store.mm").read_text(encoding="utf-8")
-    assert "static_cast<PGDemoMode>(arg1)" in interface
-    assert "static_cast<pg_demo_flags_access>(arg2)" in interface
-    assert "*result = static_cast<PGDemoMode>(nativeResult);" in interface
+    assert "NS_CLOSED_ENUM(int32_t, PolyGlueDemoMode)" in (objc / "polyglue-demo-enum-mode.h").read_text(encoding="utf-8")
+    assert "PolyGlueDemoAccessHigh NS_SWIFT_NAME(High) = 2147483648u" in (objc / "polyglue-demo-flags-access.h").read_text(encoding="utf-8")
+    record = (objc / "polyglue-demo-value-settings.h").read_text(encoding="utf-8")
+    assert '#import "polyglue-demo-enum-mode.h"' in record
+    assert "PolyGlueDemoAccess access;" in record
+    interface = (objc / "polyglue-demo-interface-store.mm").read_text(encoding="utf-8")
+    assert "static_cast<PolyGlueDemoMode>(arg1)" in interface
+    assert "static_cast<polyglue_demo_flags_access>(arg2)" in interface
+    assert "*result = static_cast<PolyGlueDemoMode>(nativeResult);" in interface
 
 
-@pytest.mark.parametrize(("option", "expected_module", "expected_prefix"), [("module: AppDemo", "AppDemo", "PGDemo"), ("prefix: Example", "Demo", "Example"), ('module: AppDemo, prefix: ""', "AppDemo", "")])
+@pytest.mark.parametrize(("option", "expected_module", "expected_prefix"), [("module: AppDemo", "AppDemo", "PolyGlueDemo"), ("prefix: Example", "Demo", "Example"), ('module: AppDemo, prefix: ""', "AppDemo", "")])
 def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_module, expected_prefix):
     config = tmp_path / "module.yaml"
     manifest = "module: {name: demo}\nsources: [service.idl]\n"
@@ -77,8 +77,8 @@ def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_modul
 
     assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "native/polyglue-native.h").read_bytes()
     assert (output / "objc/module.modulemap").read_text(encoding="utf-8").startswith(f"module {expected_module} {{")
-    assert f"@interface {expected_prefix}Item : NSObject" in (output / "objc/pg-demo-value-item.h").read_text(encoding="utf-8")
-    assert f"{expected_prefix}ReaderConnect" in (output / "objc/pg-demo-interface-reader.h").read_text(encoding="utf-8")
+    assert f"@interface {expected_prefix}Item : NSObject" in (output / "objc/polyglue-demo-value-item.h").read_text(encoding="utf-8")
+    assert f"{expected_prefix}ReaderConnect" in (output / "objc/polyglue-demo-interface-reader.h").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(
@@ -121,15 +121,15 @@ def test_objc_values_use_foundation_types_and_own_their_results(tmp_path):
     compiler.generate("c", native)
 
     assert (bundle / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
-    model = (bundle / "objc/pg-demo-value-packet.h").read_text(encoding="utf-8")
-    implementation = (bundle / "objc/pg-demo-interface-reader.mm").read_text(encoding="utf-8")
-    interface = (bundle / "objc/pg-demo-interface-reader.h").read_text(encoding="utf-8")
+    model = (bundle / "objc/polyglue-demo-value-packet.h").read_text(encoding="utf-8")
+    implementation = (bundle / "objc/polyglue-demo-interface-reader.mm").read_text(encoding="utf-8")
+    interface = (bundle / "objc/polyglue-demo-interface-reader.h").read_text(encoding="utf-8")
     assert "@property (nonatomic, readonly, copy) NSData *payload;" in model
     assert "@property (nonatomic, readonly, copy) NSString *text;" in model
     assert "(nullable NSString *)label:(NSString *)arg1 error:" in interface
     assert "capture.capture(arg1)" in implementation
-    assert "polyglue_owned_pg_demo_value_packet_clear" in implementation
-    assert "pg_value_clear" in implementation
+    assert "polyglue_owned_polyglue_demo_value_packet_clear" in implementation
+    assert "polyglue_value_clear" in implementation
 
 
 def test_objc_rejects_a_prefix_that_shadows_a_foundation_value_type(tmp_path):
@@ -154,17 +154,17 @@ def test_objc_optionals_use_nullable_objects_and_distinct_status_outputs(tmp_pat
 
     assert (output / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     objc = output / "objc"
-    interface = (objc / "pg-demo-interface-store.h").read_text(encoding="utf-8")
+    interface = (objc / "polyglue-demo-interface-store.h").read_text(encoding="utf-8")
     assert "- (BOOL)echo:(NSString * _Nullable)arg1 result:(NSString * _Nullable * _Nonnull)result" in interface
-    assert "- (BOOL)readWithResult:(PGDemoOptions * _Nullable * _Nonnull)result" in interface
-    record = (objc / "pg-demo-value-options.h").read_text(encoding="utf-8")
+    assert "- (BOOL)readWithResult:(PolyGlueDemoOptions * _Nullable * _Nonnull)result" in interface
+    record = (objc / "polyglue-demo-value-options.h").read_text(encoding="utf-8")
     assert "@property (nonatomic, readonly, nullable, copy) NSData *payload;" in record
     codecs = (objc / "records-private.h").read_text(encoding="utf-8")
     assert "capture.captureBoolean(value)" in codecs
     assert "capture.captureNumber<uint64_t>(value)" in codecs
-    assert "pg_demo_optional_string_none()" in codecs
-    bridge = (objc / "pg-demo-interface-store.mm").read_text(encoding="utf-8")
-    assert "*result = pg_to_objc_pg_demo_optional_string(nativeResult);" in bridge
+    assert "polyglue_demo_optional_string_none()" in codecs
+    bridge = (objc / "polyglue-demo-interface-store.mm").read_text(encoding="utf-8")
+    assert "*result = polyglue_to_objc_polyglue_demo_optional_string(nativeResult);" in bridge
 
 
 def test_objc_arrays_use_immutable_typed_owners_and_the_same_c_abi(tmp_path):
@@ -180,17 +180,17 @@ def test_objc_arrays_use_immutable_typed_owners_and_the_same_c_abi(tmp_path):
 
     assert (output / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     objc = output / "objc"
-    header = (objc / "pg-demo-array-uint64.h").read_text(encoding="utf-8")
+    header = (objc / "polyglue-demo-array-uint64.h").read_text(encoding="utf-8")
     assert "NS_SWIFT_NAME(UInt64Array)" in header
     assert "initWithValues:(const uint64_t * _Nullable)" in header
     assert "- (uint64_t)valueAtIndex:" in header
-    assert "- (BOOL)valueAtIndex:" in (objc / "pg-demo-array-bool.h").read_text(encoding="utf-8")
-    float_impl = (objc / "pg-demo-array-float32.mm").read_text(encoding="utf-8")
+    assert "- (BOOL)valueAtIndex:" in (objc / "polyglue-demo-array-bool.h").read_text(encoding="utf-8")
+    float_impl = (objc / "polyglue-demo-array-float32.mm").read_text(encoding="utf-8")
     assert "polyglue::comparable_float(_storage[index])" in float_impl
-    assert "readArray<PGDemoFloat32Array, materialize>(owner, PG_SCALAR_F32)" in float_impl
-    record = (objc / "pg-demo-value-values.mm").read_text(encoding="utf-8")
+    assert "readArray<PolyGlueDemoFloat32Array, materialize>(owner, POLYGLUE_SCALAR_F32)" in float_impl
+    record = (objc / "polyglue-demo-value-values.mm").read_text(encoding="utf-8")
     assert "std::array<uint8_t, 0>{}.data(), 0" in record
     assert "std::array<float, 1>{-0x0.0p+0f}.data(), 1" in record
-    interface = (objc / "pg-demo-interface-store.h").read_text(encoding="utf-8")
-    assert "- (nullable PGDemoUInt64Array *)wide:(PGDemoUInt64Array *)arg1" in interface
-    assert "- (BOOL)readWithResult:(PGDemoFloat32Array * _Nullable * _Nonnull)result" in interface
+    interface = (objc / "polyglue-demo-interface-store.h").read_text(encoding="utf-8")
+    assert "- (nullable PolyGlueDemoUInt64Array *)wide:(PolyGlueDemoUInt64Array *)arg1" in interface
+    assert "- (BOOL)readWithResult:(PolyGlueDemoFloat32Array * _Nullable * _Nonnull)result" in interface

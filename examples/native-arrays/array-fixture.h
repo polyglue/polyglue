@@ -7,9 +7,9 @@
 extern "C" {
 #endif
 
-pg_status pg_fixture_array_bind(pg_token context, pg_token* owner);
-int pg_fixture_array_check(pg_token context, pg_token owner);
-int pg_fixture_array_check_deferred(pg_token context);
+polyglue_status polyglue_fixture_array_bind(polyglue_token context, polyglue_token* owner);
+int polyglue_fixture_array_check(polyglue_token context, polyglue_token owner);
+int polyglue_fixture_array_check_deferred(polyglue_token context);
 
 #ifdef __cplusplus
 }

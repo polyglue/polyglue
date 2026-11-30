@@ -24,7 +24,7 @@ from polyglue.native_enum_member import NativeEnumMember
 from polyglue.native_field import NativeField
 from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
-from polyglue.native_names import lower_names
+from polyglue.native_names import lower_names, reserved_c_prefix
 from polyglue.native_naming import NativeNaming, explicit_name
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
@@ -46,23 +46,23 @@ _RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 _REFERENCE_TARGETS = {"c", "cpp"}
 _NAMES = frozenset({("c", "name"), ("cpp", "name")})
 _VOID = NativeType(("void",), "void", "void")
-_CANCELLATION = NativeType(("CancellationToken",), "pg_token", "::polyglue::CancellationToken", cancellation=True)
+_CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
 _KEY_INTEGERS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t"}
 _CONSTANT_SCALARS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "float", "double"}
 _INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 _FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 _ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
-_VALUE_TYPES = {("string",): NativeType(("string",), "pg_bytes_view", "::std::string", value_kind="PG_VALUE_UTF8", owned_name="pg_token"), ("bytes",): NativeType(("bytes",), "pg_bytes_view", "::std::vector<::std::uint8_t>", value_kind="PG_VALUE_BYTES", owned_name="pg_token")}
+_VALUE_TYPES = {("string",): NativeType(("string",), "polyglue_bytes_view", "::std::string", value_kind="POLYGLUE_VALUE_UTF8", owned_name="polyglue_token"), ("bytes",): NativeType(("bytes",), "polyglue_bytes_view", "::std::vector<::std::uint8_t>", value_kind="POLYGLUE_VALUE_BYTES", owned_name="polyglue_token")}
 _SCALAR_SEQUENCES = {(kind,) for kind in _ARRAY_KINDS}
 _TEMPORAL_TYPES = {
-    ("date",): NativeType(("date",), "pg_date", "::std::chrono::year_month_day", temporal="date"),
-    ("timestamp",): NativeType(("timestamp",), "pg_timestamp", "::polyglue::Timestamp", temporal="timestamp"),
-    ("duration",): NativeType(("duration",), "pg_duration", "::std::chrono::nanoseconds", temporal="duration"),
+    ("date",): NativeType(("date",), "polyglue_date", "::std::chrono::year_month_day", temporal="date"),
+    ("timestamp",): NativeType(("timestamp",), "polyglue_timestamp", "::polyglue::Timestamp", temporal="timestamp"),
+    ("duration",): NativeType(("duration",), "polyglue_duration", "::std::chrono::nanoseconds", temporal="duration"),
 }
 _BUFFER_TYPES = {
-    ("DataView",): NativeType(("DataView",), "pg_bytes_view", "::std::span<const ::std::uint8_t>", buffer="view"),
-    ("MutableDataView",): NativeType(("MutableDataView",), "pg_mutable_bytes_view", "::std::span<::std::uint8_t>", buffer="mutable"),
-    ("DataRef",): NativeType(("DataRef",), "pg_token", "::polyglue::DataRef", owned_name="pg_token", buffer="reference", captures_buffers=True),
+    ("DataView",): NativeType(("DataView",), "polyglue_bytes_view", "::std::span<const ::std::uint8_t>", buffer="view"),
+    ("MutableDataView",): NativeType(("MutableDataView",), "polyglue_mutable_bytes_view", "::std::span<::std::uint8_t>", buffer="mutable"),
+    ("DataRef",): NativeType(("DataRef",), "polyglue_token", "::polyglue::DataRef", owned_name="polyglue_token", buffer="reference", captures_buffers=True),
 }
 _NOMINAL_KINDS = {DeclarationKind.ENUM, DeclarationKind.FLAGS}
 
@@ -105,7 +105,12 @@ def _module_prefix(module: tuple[str, ...], c_prefix: str | None, source_span: S
     if c_prefix is not None:
         return c_prefix
 
-    return "pg_" + "_".join(_module_c_parts(module, source_span))
+    prefix = "polyglue_" + "_".join(_module_c_parts(module, source_span))
+
+    if reserved_c_prefix(prefix):
+        raise SemanticError("NATIVE_NAME", f"Module {'.'.join(module)} derives the C prefix {prefix}, which collides with PolyGlue runtime names. Set targets.c.prefix.", source_span)
+
+    return prefix
 
 
 def _module_c_parts(module: tuple[str, ...], source_span: SourceSpan) -> tuple[str, ...]:
@@ -199,11 +204,11 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             if declaration.body.asynchronous:
                 raise _unsupported("Async callbacks are not implemented", declaration.span)
 
-            types[identity] = NativeType(identity, "pg_token", cpp_name, owned_name="pg_token", interface=f"{prefix}_callback_{c_name}", captures_providers=True, callback=True)
+            types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_callback_{c_name}", captures_providers=True, callback=True)
 
         # Version 1 passes references only to interfaces without async operations.
         if isinstance(declaration.body, InterfaceBody) and not any(method.asynchronous for method in declaration.body.methods):
-            types[identity] = NativeType(identity, "pg_token", cpp_name, owned_name="pg_token", interface=f"{prefix}_interface_{c_name}", captures_providers=True)
+            types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_interface_{c_name}", captures_providers=True)
 
         if isinstance(declaration.body, EnumBody):
             flags = declaration.kind == DeclarationKind.FLAGS
@@ -383,7 +388,7 @@ def _lower_constant(analysis: SourceAnalysis, declaration: Declaration, scope: S
 
 def _constant_element(native_type: NativeType) -> bool:
     plain = native_type.optional_payload is None and native_type.array_element is None and native_type.list_element is None
-    return plain and (native_type.value_kind == "PG_VALUE_UTF8" or native_type.nominal in {"enum", "flags"} or native_type.boolean or native_type.c_name in _CONSTANT_SCALARS)
+    return plain and (native_type.value_kind == "POLYGLUE_VALUE_UTF8" or native_type.nominal in {"enum", "flags"} or native_type.boolean or native_type.c_name in _CONSTANT_SCALARS)
 
 
 def _with_defaults(analysis: SourceAnalysis, fields: tuple[NativeField, ...], body: RecordBody) -> tuple[NativeField, ...]:
@@ -666,7 +671,7 @@ def _seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph
     return replace(interface, operations=operations, contract=contract, ancestors=ancestors)
 
 
-# Every interface reference crosses as pg_token, so a wrapper of one is named after the interface.
+# Every interface reference crosses as polyglue_token, so a wrapper of one is named after the interface.
 def _payload_name(native_type: NativeType, prefix: str) -> str:
     if native_type.interface:
         return native_type.interface.removeprefix(f"{prefix}_")
@@ -806,7 +811,7 @@ def _lower_stream(node: TypeExpression, scope: SourceScope, types: dict[tuple[st
         raise _unsupported("Stream elements with nested references, callbacks, views or streams are not implemented", node.arguments[0].span)
 
     stream = f"{prefix}_stream_{_payload_name(element, prefix)}"
-    return NativeType(("Stream", *element.identity), "pg_token", "", owned_name="pg_token", stream=stream, stream_element=element)
+    return NativeType(("Stream", *element.identity), "polyglue_token", "", owned_name="polyglue_token", stream=stream, stream_element=element)
 
 
 def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, result: bool = False) -> NativeType:
@@ -833,15 +838,15 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
             name = element.identity[0]
             scalar_list = sequence == "list"
             cpp_name = "::polyglue::BoolArray" if element.boolean and not scalar_list else f"::std::vector<{element.cpp_name}>"
-            kind = f"PG_{'LIST' if scalar_list else 'SCALAR'}_{_ARRAY_KINDS[name]}"
-            return NativeType((sequence, name), f"{prefix}_{sequence}_{name}", cpp_name, value_kind=kind, owned_name="pg_token", array_element=element, captures_list=scalar_list and element.boolean)
+            kind = f"POLYGLUE_{'LIST' if scalar_list else 'SCALAR'}_{_ARRAY_KINDS[name]}"
+            return NativeType((sequence, name), f"{prefix}_{sequence}_{name}", cpp_name, value_kind=kind, owned_name="polyglue_token", array_element=element, captures_list=scalar_list and element.boolean)
 
         if node.name == ("list",) and node.arguments[0].name in _VALUE_TYPES:
             element = _VALUE_TYPES[node.arguments[0].name]
             name = element.identity[0]
-            kind = element.value_kind.replace("PG_VALUE_", "PG_LIST_")
+            kind = element.value_kind.replace("POLYGLUE_VALUE_", "POLYGLUE_LIST_")
             cpp_name = f"::std::vector<{element.cpp_name}>"
-            return NativeType(("list", name), f"{prefix}_list_{name}", cpp_name, value_kind=kind, owned_name="pg_token", list_element=element, captures_list=True)
+            return NativeType(("list", name), f"{prefix}_list_{name}", cpp_name, value_kind=kind, owned_name="polyglue_token", list_element=element, captures_list=True)
 
         if node.name == ("list",) and not node.arguments[0].builtin:
             argument = node.arguments[0]
@@ -849,9 +854,9 @@ def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
 
             if element is not None and element.nominal:
                 name = element.c_name.removeprefix(f"{prefix}_")
-                kind = "PG_LIST_I32" if element.nominal == "enum" else "PG_LIST_U32"
+                kind = "POLYGLUE_LIST_I32" if element.nominal == "enum" else "POLYGLUE_LIST_U32"
                 cpp_name = f"::std::vector<{element.cpp_name}>"
-                return NativeType(("list", *element.identity), f"{prefix}_list_{name}", cpp_name, value_kind=kind, owned_name="pg_token", array_element=element, captures_list=True)
+                return NativeType(("list", *element.identity), f"{prefix}_list_{name}", cpp_name, value_kind=kind, owned_name="polyglue_token", array_element=element, captures_list=True)
 
         owner = _owner_element(node.arguments[0], scope, types, prefix) if node.name == ("list",) else None
 
@@ -910,7 +915,7 @@ def _lower_keyed(node: TypeExpression, scope: SourceScope, types: dict[tuple[str
     key = _lower_type(node.arguments[0], scope, types, prefix)
 
     # Source analysis admits only portable key types, and uuid keys fail earlier because uuid is not lowered yet.
-    assert key.boolean or key.c_name in _KEY_INTEGERS or key.value_kind == "PG_VALUE_UTF8" or key.nominal == "enum"
+    assert key.boolean or key.c_name in _KEY_INTEGERS or key.value_kind == "POLYGLUE_VALUE_UTF8" or key.nominal == "enum"
 
     key_name = _payload_name(key, prefix)
 

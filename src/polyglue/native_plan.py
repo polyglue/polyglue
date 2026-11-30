@@ -72,7 +72,7 @@ class NativePlan:
     def checked_types(self, imported: frozenset[str] = frozenset()) -> frozenset[str]:
         checked = set(imported)
         checked.update(enum.type.c_name for enum in self.enums)
-        checked.add("pg_date")
+        checked.add("polyglue_date")
         checked.update(value.c_name for value in self.optionals)
 
         for record in self.records:

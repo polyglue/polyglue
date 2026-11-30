@@ -17,7 +17,7 @@ class ListProvider final : public arrays::ListStore::Provider {
         using Outcome = polyglue::Result<arrays::ListPacket, std::vector<std::vector<std::uint8_t>>>;
 
         if (label != "x") {
-            completion.fail(PG_INVALID_ARGUMENT);
+            completion.fail(POLYGLUE_INVALID_ARGUMENT);
             return;
         }
 

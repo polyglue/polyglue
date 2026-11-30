@@ -9,17 +9,17 @@
 {% set decode = "PolyGlueArray.copyList" if scalar_list else "PolyGlueArray.copy" %}
 {% set arguments = ", kind: " ~ array.value_kind ~ ", as: " ~ element ~ ".self" %}
 {% endif %}
-private func _pgWithNative<Output>(_ value: {{ swift }}, _ body: ({{ array.c_name }}) throws -> Output) {{ "throws" if array.captures_list else "rethrows" }} -> Output {
+private func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ array.c_name }}) throws -> Output) {{ "throws" if array.captures_list else "rethrows" }} -> Output {
     try PolyGlueArray.withView(value) { view in
         try body(polyglue_private_array_{{ array.c_name }}(view))
     }
 }
 
-private func _pgFromNative_{{ array.c_name }}(_ value: {{ array.c_name }}) throws -> {{ swift }} {
+private func polyglueFromNative_{{ array.c_name }}(_ value: {{ array.c_name }}) throws -> {{ swift }} {
     try {{ decode }}(polyglue_private_view_{{ array.c_name }}(value){{ arguments }})
 }
 
-private func _pgFromNative_{{ array.c_name }}(_ owner: pg_token) throws -> {{ swift }} {
+private func polyglueFromNative_{{ array.c_name }}(_ owner: polyglue_token) throws -> {{ swift }} {
     try PolyGlueArray.read(owner, kind: {{ array.value_kind }}) { cookie, view in
         PolyGlueArray.write(cookie, reading: view) { try {{ decode }}($0{{ arguments }}) }
     }

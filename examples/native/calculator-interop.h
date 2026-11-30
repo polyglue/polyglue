@@ -7,8 +7,8 @@
 extern "C" {
 #endif
 
-pg_status bind_cpp_calculator(pg_token context, pg_token* owner);
-pg_status verify_foreign_calculator(pg_token owner);
+polyglue_status bind_cpp_calculator(polyglue_token context, polyglue_token* owner);
+polyglue_status verify_foreign_calculator(polyglue_token owner);
 
 #ifdef __cplusplus
 }

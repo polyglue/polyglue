@@ -1,23 +1,23 @@
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_start_{{ operation.function }}(pg_dart::Attachment* attachment, const pg_token* context, const pg_token* owner, const std::uint64_t* arguments, const polyglue::ByteValues* input_values, pg_token* pending) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_start_{{ operation.function }}(polyglue_dart::Attachment* attachment, const polyglue_token* context, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::ByteValues* input_values, polyglue_token* pending) {
     if (attachment == nullptr || context == nullptr || owner == nullptr{% if input_width %} || arguments == nullptr{% endif %} || !polyglue::ByteValues::matches(input_values, {{ input_width if input_slots else 0 }})) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     if (!attachment->on_owner_thread()) {
-        return PG_INVALID_STATE;
+        return POLYGLUE_INVALID_STATE;
     }
 {{ decode_arguments(operation, profile, packed_lists=plan.lists) }}
-    const pg_dart::Entry entry(attachment);
+    const polyglue_dart::Entry entry(attachment);
     return {{ operation.function }}(*context, *owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, pending);
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_take_{{ operation.function }}(const pg_token* pending, pg_dart::Materialize decode) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ operation.function }}(const polyglue_token* pending, polyglue_dart::Materialize decode) {
     if (pending == nullptr || decode == nullptr) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    const auto materialize = [](void* cookie, pg_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> pg_status {
-        const auto deliver = *static_cast<pg_dart::Materialize*>(cookie);
+    const auto materialize = [](void* cookie, polyglue_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> polyglue_status {
+        const auto deliver = *static_cast<polyglue_dart::Materialize*>(cookie);
 {% if output_width %}
         std::array<std::uint64_t, {{ output_width }}> words{};
 {% endif %}
@@ -25,7 +25,7 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_dart_take_{{ operation.function }
         const auto values = polyglue::ByteValues::create({{ output_width }});
 
         if (!values) {
-            return PG_RESOURCE_EXHAUSTED;
+            return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
 {% endif %}

@@ -2,5 +2,5 @@
 
 #import "polyglue-objc.h"
 
-@interface ObjcConfiguration : NSObject <PGModesConfiguration>
+@interface ObjcConfiguration : NSObject <PolyGlueModesConfiguration>
 @end

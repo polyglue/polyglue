@@ -6,7 +6,7 @@
 
 #include "polyglue-native.hpp"
 
-extern "C" pg_status bind_inline_sensor(pg_token context, pg_token* owner);
+extern "C" polyglue_status bind_inline_sensor(polyglue_token context, polyglue_token* owner);
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -31,7 +31,7 @@ class SensorProvider final : public Sensor::Provider {
 
     void calibrate(Reading input, int16_t offset, Completion<Reading> completion) override {
         if (offset < 0) {
-            throw RuntimeError(PG_PROVIDER_FAILED);
+            throw RuntimeError(POLYGLUE_PROVIDER_FAILED);
         }
 
         CHECK(input.sensor == 1024);
@@ -39,7 +39,7 @@ class SensorProvider final : public Sensor::Provider {
         const auto adjusted = static_cast<int64_t>(input.value) + offset;
 
         if (adjusted < INT32_MIN || adjusted > INT32_MAX) {
-            CHECK(completion.fail(PG_INVALID_ARGUMENT) == PG_OK);
+            CHECK(completion.fail(POLYGLUE_INVALID_ARGUMENT) == POLYGLUE_OK);
             return;
         }
 
@@ -49,7 +49,7 @@ class SensorProvider final : public Sensor::Provider {
     }
 
     void reset(Completion<void> completion) override {
-        CHECK(completion.complete() == PG_OK);
+        CHECK(completion.complete() == POLYGLUE_OK);
     }
 
     uint32_t count() override { return starts_; }
@@ -65,18 +65,18 @@ std::thread complete_on_worker(std::optional<Completion<Reading>>& pending, Read
     CHECK(pending.has_value());
     // clang-format off
     std::thread producer([completion = std::move(*pending), value] {
-        CHECK(completion.complete(value) == PG_OK);
+        CHECK(completion.complete(value) == POLYGLUE_OK);
     });
     // clang-format on
     pending.reset();
     return producer;
 }
 
-void verify_c_provider(pg_token context) {
-    pg_token owner{};
-    CHECK(bind_inline_sensor(context, &owner) == PG_OK);
+void verify_c_provider(polyglue_token context) {
+    polyglue_token owner{};
+    CHECK(bind_inline_sensor(context, &owner) == POLYGLUE_OK);
     const auto consumer = Sensor::connect(context, owner);
-    CHECK(pg_provider_release(owner) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     auto future = consumer->calibrate(Reading{UINT64_MAX - 1, 800}, 47);
     auto moved = std::move(future);
     CHECK(!future.valid() && moved.valid());
@@ -88,18 +88,18 @@ void verify_c_provider(pg_token context) {
 }
 
 void verify_close_before_watch() {
-    pg_token context{};
-    pg_token owner{};
-    CHECK(pg_context_open(&context) == PG_OK);
-    CHECK(bind_inline_sensor(context, &owner) == PG_OK);
+    polyglue_token context{};
+    polyglue_token owner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(bind_inline_sensor(context, &owner) == POLYGLUE_OK);
     // clang-format off
-    const auto start = [&](pg_token* operation) {
-        CHECK(pg_async_example_call_sensor_reset(context, owner, operation) == PG_OK);
-        CHECK(pg_context_close(context) == PG_DRAIN_PENDING);
-        return PG_OK;
+    const auto start = [&](polyglue_token* operation) {
+        CHECK(polyglue_async_example_call_sensor_reset(context, owner, operation) == POLYGLUE_OK);
+        CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
+        return POLYGLUE_OK;
     };
-    const auto take = [](pg_token operation, void*) noexcept {
-        return pg_async_example_async_sensor_reset_take(operation);
+    const auto take = [](polyglue_token operation, void*) noexcept {
+        return polyglue_async_example_async_sensor_reset_take(operation);
     };
     // clang-format on
     auto future = polyglue::Future<void>::start(start, take);
@@ -108,33 +108,33 @@ void verify_close_before_watch() {
         future.get();
         CHECK(false);
     } catch (const RuntimeError& error) {
-        CHECK(error.status() == PG_CANCELLED);
+        CHECK(error.status() == POLYGLUE_CANCELLED);
     }
 
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }
 
-void verify_cpp_provider(pg_token context) {
+void verify_cpp_provider(polyglue_token context) {
     std::optional<Completion<Reading>> pending;
     Reading output{};
     std::atomic<bool> destroyed{false};
     std::unique_ptr<Sensor::Provider> provider = std::make_unique<SensorProvider>(pending, output, destroyed);
-    pg_token owner{};
-    CHECK(Sensor::bind(context, provider, &owner) == PG_OK && !provider);
+    polyglue_token owner{};
+    CHECK(Sensor::bind(context, provider, &owner) == POLYGLUE_OK && !provider);
 
-    pg_token other{};
-    CHECK(pg_context_open(&other) == PG_OK);
+    polyglue_token other{};
+    CHECK(polyglue_context_open(&other) == POLYGLUE_OK);
 
     try {
         Sensor::connect(other, owner);
         CHECK(false);
     } catch (const RuntimeError& error) {
-        CHECK(error.status() == PG_INVALID_ORIGIN);
+        CHECK(error.status() == POLYGLUE_INVALID_ORIGIN);
     }
 
-    CHECK(pg_context_close(other) == PG_OK);
-    CHECK(pg_context_release(other) == PG_OK);
+    CHECK(polyglue_context_close(other) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(other) == POLYGLUE_OK);
 
     auto consumer = Sensor::connect(context, owner);
     consumer->reset().get();
@@ -144,7 +144,7 @@ void verify_cpp_provider(pg_token context) {
         failed.get();
         CHECK(false);
     } catch (const RuntimeError& error) {
-        CHECK(error.status() == PG_PROVIDER_FAILED);
+        CHECK(error.status() == POLYGLUE_PROVIDER_FAILED);
     }
 
     auto overflow = consumer->calibrate({1024, INT32_MAX}, 1);
@@ -153,18 +153,18 @@ void verify_cpp_provider(pg_token context) {
         overflow.get();
         CHECK(false);
     } catch (const RuntimeError& error) {
-        CHECK(error.status() == PG_INVALID_ARGUMENT);
+        CHECK(error.status() == POLYGLUE_INVALID_ARGUMENT);
     }
 
-    pg_token operation{};
-    CHECK(pg_async_example_call_sensor_calibrate(context, owner, {1024, 800}, 10, &operation) == PG_OK);
+    polyglue_token operation{};
+    CHECK(polyglue_async_example_call_sensor_calibrate(context, owner, {1024, 800}, 10, &operation) == POLYGLUE_OK);
     auto worker = complete_on_worker(pending, output);
     worker.join();
-    pg_async_example_value_reading value{};
-    CHECK(pg_async_example_async_sensor_calibrate_take(operation, &value) == PG_OK);
+    polyglue_async_example_value_reading value{};
+    CHECK(polyglue_async_example_async_sensor_calibrate_take(operation, &value) == POLYGLUE_OK);
     CHECK(value.sensor == 1024 && value.value == 810);
-    CHECK(pg_async_operation_release(operation) == PG_OK);
-    CHECK(pg_provider_release(owner) == PG_OK);
+    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
 
     auto deferred = consumer->calibrate({1024, 850}, 22);
     auto producer = complete_on_worker(pending, output);
@@ -177,7 +177,7 @@ void verify_cpp_provider(pg_token context) {
     consumer.reset();
     // clang-format off
     std::thread canceller([&cancelled] {
-        CHECK(cancelled.cancel() == PG_OK);
+        CHECK(cancelled.cancel() == POLYGLUE_OK);
     });
     // clang-format on
 
@@ -185,13 +185,13 @@ void verify_cpp_provider(pg_token context) {
         cancelled.get();
         CHECK(false);
     } catch (const RuntimeError& error) {
-        CHECK(error.status() == PG_CANCELLED);
+        CHECK(error.status() == POLYGLUE_CANCELLED);
     }
 
     canceller.join();
     CHECK(pending->cancelled());
-    CHECK(pg_context_close(context) == PG_DRAIN_PENDING && !destroyed);
-    CHECK(pending->complete(output) == PG_CANCELLED);
+    CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING && !destroyed);
+    CHECK(pending->complete(output) == POLYGLUE_CANCELLED);
     pending.reset();
     CHECK(destroyed);
 }
@@ -200,10 +200,10 @@ void verify_cpp_provider(pg_token context) {
 
 int main() {
     verify_close_before_watch();
-    pg_token context{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     verify_c_provider(context);
     verify_cpp_provider(context);
-    CHECK(pg_context_close(context) == PG_OK);
-    CHECK(pg_context_release(context) == PG_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }

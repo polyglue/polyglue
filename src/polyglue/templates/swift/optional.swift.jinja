@@ -1,11 +1,11 @@
 {% set payload = optional.optional_payload %}
-private func _pgWithNative<Output>(_ value: {{ optional | swift_type }}, _ body: ({{ optional.c_name }}) throws -> Output) {{ "throws" if optional.captures_list else "rethrows" }} -> Output {
+private func polyglueWithNative<Output>(_ value: {{ optional | swift_type }}, _ body: ({{ optional.c_name }}) throws -> Output) {{ "throws" if optional.captures_list else "rethrows" }} -> Output {
     guard let payload = value else {
         return try body({{ optional.c_name }}_none())
     }
 
 {% if payload.owned_name %}
-    return try {{ with_view(payload, "payload") }} { _pgView1 in
+    return try {{ with_view(payload, "payload") }} { polyglueView1 in
         try body({{ optional.c_name }}_some({{ to_c(payload, "payload", 1) }}))
     }
 {% else %}
@@ -14,10 +14,10 @@ private func _pgWithNative<Output>(_ value: {{ optional | swift_type }}, _ body:
 }
 
 {% for native in (optional.c_name, optional.owned_name) %}
-private func _pgFromNative(_ value: {{ native }}) throws -> {{ optional | swift_type }} {
+private func polyglueFromNative(_ value: {{ native }}) throws -> {{ optional | swift_type }} {
 {% if native == optional.owned_name %}
     guard value.initialized == 1 else {
-        throw PolyGlueRuntimeError(status: PG_INVALID_DESCRIPTOR)
+        throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
     }
 
 {% endif %}
@@ -27,7 +27,7 @@ private func _pgFromNative(_ value: {{ native }}) throws -> {{ optional | swift_
     case 1:
         return {{ from_c(payload, "value.value") }}
     default:
-        throw PolyGlueRuntimeError(status: PG_INVALID_DESCRIPTOR)
+        throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
     }
 }
 

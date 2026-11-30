@@ -1,46 +1,46 @@
 
-pg_status deliver_{{ operation.function }}(pg_jni::AsyncConsumer& consumer, JNIEnv* env, pg_token operation) noexcept {
+polyglue_status deliver_{{ operation.function }}(polyglue_jni::AsyncConsumer& consumer, JNIEnv* env, polyglue_token operation) noexcept {
     struct Materializer {
-        pg_jni::AsyncConsumer& consumer;
+        polyglue_jni::AsyncConsumer& consumer;
         JNIEnv* env;
     };
 
     Materializer materializer{consumer, env};
-    const auto decode = [](void* cookie, pg_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> pg_status {
+    const auto decode = [](void* cookie, polyglue_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> polyglue_status {
         const auto& target = *static_cast<Materializer*>(cookie);
         std::array<jlong, {{ output_width }}> words{};
-        const auto copy = [&]([[maybe_unused]] pg_jni::ByteArrays& bytes) noexcept -> pg_status {
+        const auto copy = [&]([[maybe_unused]] polyglue_jni::ByteArrays& bytes) noexcept -> polyglue_status {
 {% if output_width %}
 {{ write_value(operation.result, "value", "words.data()", 0, "bytes") | trim | indent(12, first=true) }}
 {% endif %}
-            return PG_OK;
+            return POLYGLUE_OK;
         };
         return target.consumer.materialize(target.env, words, {{ output_refs }}, copy);
     };
     return polyglue_private_{{ operation.async_prefix }}_deliver(operation, decode, &materializer);
 }
 
-pg_status start_{{ operation.function }}(JNIEnv* env, pg_token context, pg_token owner, pg_token cancellation, jlongArray arguments, jobjectArray argument_bytes, jobject callback) noexcept {
+polyglue_status start_{{ operation.function }}(JNIEnv* env, polyglue_token context, polyglue_token owner, polyglue_token cancellation, jlongArray arguments, jobjectArray argument_bytes, jobject callback) noexcept {
     std::array<jlong, {{ input_width }}> input{};
 
-    if (!pg_jni::read(env, arguments, input) || !pg_jni::ByteArrays::matches(env, argument_bytes, {{ input_refs }})) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::read(env, arguments, input) || !polyglue_jni::ByteArrays::matches(env, argument_bytes, {{ input_refs }})) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-{{ decode_arguments(fields, input_slots, input_width) }}    pg_jni::AsyncConsumer* consumer = nullptr;
-    const auto created = pg_jni::AsyncConsumer::create(env, callback, deliver_{{ operation.function }}, consumer);
+{{ decode_arguments(fields, input_slots, input_width) }}    polyglue_jni::AsyncConsumer* consumer = nullptr;
+    const auto created = polyglue_jni::AsyncConsumer::create(env, callback, deliver_{{ operation.function }}, consumer);
 
-    if (created != PG_OK) {
+    if (created != POLYGLUE_OK) {
         return created;
     }
 
-    pg_token operation{};
+    polyglue_token operation{};
     const auto started = {{ operation.async_prefix }}_observing(context, owner, cancellation{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
 
-    if (started != PG_OK) {
-        pg_jni::AsyncConsumer::discard(env, consumer);
+    if (started != POLYGLUE_OK) {
+        polyglue_jni::AsyncConsumer::discard(env, consumer);
         return started;
     }
 
-    return pg_jni::AsyncConsumer::watch(env, consumer, operation);
+    return polyglue_jni::AsyncConsumer::watch(env, consumer, operation);
 }

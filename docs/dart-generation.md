@@ -35,7 +35,7 @@ The [cross-layer calls guide](cross-layer-calls.md) uses a login service and an 
 
 ## Text and bytes
 
-Use `String` for `string` and `Uint8List` for `bytes`. Text preserves the exact Unicode scalar sequence, including leading U+FEFF, decomposed characters and embedded NUL. An unpaired surrogate in an argument reports `PG_INVALID_ARGUMENT`. A malformed text result reports `PG_INVALID_DESCRIPTOR`.
+Use `String` for `string` and `Uint8List` for `bytes`. Text preserves the exact Unicode scalar sequence, including leading U+FEFF, decomposed characters and embedded NUL. An unpaired surrogate in an argument reports `POLYGLUE_INVALID_ARGUMENT`. A malformed text result reports `POLYGLUE_INVALID_DESCRIPTOR`.
 
 Records copy byte arrays on construction and on field access. Binary call results own independent data. Keep the generated Dart package and its native library from the same bundle so the attachment can verify the FFI contract before calling providers. [Shared IDL](../examples/native-values/messages.idl) · [Dart and C++ example](../examples/dart/values/values_check.dart) · [Build commands](../.github/workflows/dart.yml)
 

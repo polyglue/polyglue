@@ -13,22 +13,22 @@ namespace polyglue {
 
 class Provider {
    public:
-    Provider(std::shared_ptr<Context> context, std::shared_ptr<Attachment> attachment, pg_provider_descriptor descriptor);
+    Provider(std::shared_ptr<Context> context, std::shared_ptr<Attachment> attachment, polyglue_provider_descriptor descriptor);
     ~Provider();
 
     Provider(const Provider&) = delete;
     Provider& operator=(const Provider&) = delete;
 
     void accept() noexcept;
-    const pg_provider_descriptor& descriptor() const noexcept;
+    const polyglue_provider_descriptor& descriptor() const noexcept;
     Attachment* attachment() const noexcept;
-    const std::vector<pg_provider_view>& views() const noexcept;
+    const std::vector<polyglue_provider_view>& views() const noexcept;
 
    private:
     std::shared_ptr<Context> context_;
     std::shared_ptr<Attachment> attachment_;
-    pg_provider_descriptor descriptor_;
-    std::vector<pg_provider_view> views_;
+    polyglue_provider_descriptor descriptor_;
+    std::vector<polyglue_provider_view> views_;
     bool accepted_ = false;
 };
 

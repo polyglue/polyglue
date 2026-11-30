@@ -49,7 +49,7 @@ static inline void {{ owned }}_clear({{ owned }} *value) {
     *value = empty;
 }
 
-static inline pg_status polyglue_private_check_{{ variant.type.c_name }}({{ variant.type.c_name }} value, uint64_t *total) {
+static inline polyglue_status polyglue_private_check_{{ variant.type.c_name }}({{ variant.type.c_name }} value, uint64_t *total) {
     (void)total;
 
     switch (value.tag) {
@@ -58,11 +58,11 @@ static inline pg_status polyglue_private_check_{{ variant.type.c_name }}({{ vari
 {% if case.type.c_name != "void" and (case.type.owned_name or case.type.boolean or case.type.c_name in checked_types) %}
         return {{ check(case.type, "value.payload." ~ case.c_name, "total") }};
 {% else %}
-        return PG_OK;
+        return POLYGLUE_OK;
 {% endif %}
 {% endfor %}
     default:
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 }
 
@@ -83,7 +83,7 @@ static inline {{ variant.type.c_name }} polyglue_private_capture_{{ variant.type
 }
 
 /* The tag and the initialized flag are published first, so a failed payload copy is still released by _clear. */
-static inline pg_status polyglue_private_copy_{{ owned }}(pg_token scope, {{ variant.type.c_name }} value, {{ owned }} *result) {
+static inline polyglue_status polyglue_private_copy_{{ owned }}(polyglue_token scope, {{ variant.type.c_name }} value, {{ owned }} *result) {
     (void)scope;
     result->initialized = 1;
     result->tag = value.tag;
@@ -95,14 +95,14 @@ static inline pg_status polyglue_private_copy_{{ owned }}(pg_token scope, {{ var
         return {{ copy(case.type, "scope", "value.payload." ~ case.c_name, "result->payload." ~ case.c_name) }};
 {% elif case.type.c_name != "void" %}
         result->payload.{{ case.c_name }} = value.payload.{{ case.c_name }};
-        return PG_OK;
+        return POLYGLUE_OK;
 {% else %}
-        return PG_OK;
+        return POLYGLUE_OK;
 {% endif %}
 {% endfor %}
     default:
         result->initialized = 0;
-        return PG_INVALID_DESCRIPTOR;
+        return POLYGLUE_INVALID_DESCRIPTOR;
     }
 }
 {% else %}

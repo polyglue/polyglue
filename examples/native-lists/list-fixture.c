@@ -14,135 +14,135 @@
         }                                                                                  \
     } while (0)
 
-static pg_token pending_completion;
-static pg_token pending_execution;
-static pg_bytes_view pending_label;
-static pg_lists_list_string pending_values;
+static polyglue_token pending_completion;
+static polyglue_token pending_execution;
+static polyglue_bytes_view pending_label;
+static polyglue_lists_list_string pending_values;
 
-static pg_status PG_CALL echo(void* cookie, pg_lists_value_envelope input, polyglue_submit_pg_lists_call_store_echo submit, void* output) {
+static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_lists_value_envelope input, polyglue_submit_polyglue_lists_call_store_echo submit, void* output) {
     (void)cookie;
     return submit(output, input);
 }
 
-static pg_status PG_CALL names(void* cookie, pg_lists_list_string input, polyglue_submit_pg_lists_call_store_names submit, void* output) {
+static polyglue_status POLYGLUE_CALL names(void* cookie, polyglue_lists_list_string input, polyglue_submit_polyglue_lists_call_store_names submit, void* output) {
     (void)cookie;
     return submit(output, input);
 }
 
-static pg_status PG_CALL check(void* cookie, pg_lists_list_bytes input, polyglue_submit_pg_lists_call_store_check submit, void* output) {
+static polyglue_status POLYGLUE_CALL check(void* cookie, polyglue_lists_list_bytes input, polyglue_submit_polyglue_lists_call_store_check submit, void* output) {
     (void)cookie;
 
     if (input.count != 0) {
-        return submit(output, pg_lists_result_11_list_string_list_bytes_failure(input));
+        return submit(output, polyglue_lists_result_11_list_string_list_bytes_failure(input));
     }
 
-    const pg_bytes_view accepted = {(const uint8_t*)"ok", 2};
-    return submit(output, pg_lists_result_11_list_string_list_bytes_success((pg_lists_list_string){&accepted, 1}));
+    const polyglue_bytes_view accepted = {(const uint8_t*)"ok", 2};
+    return submit(output, polyglue_lists_result_11_list_string_list_bytes_success((polyglue_lists_list_string){&accepted, 1}));
 }
 
-static pg_status PG_CALL later(void* cookie, pg_token completion, pg_token execution, pg_bytes_view label, pg_lists_list_string values) {
+static polyglue_status POLYGLUE_CALL later(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_bytes_view label, polyglue_lists_list_string values) {
     (void)cookie;
-    CHECK(pg_value_is_empty(pending_execution));
+    CHECK(polyglue_value_is_empty(pending_execution));
     pending_completion = completion;
     pending_execution = execution;
     pending_label = label;
     pending_values = values;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-static void PG_CALL destroy(void* cookie) {
+static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
-static pg_status PG_CALL scalars(void* cookie, pg_lists_value_scalars input, polyglue_submit_pg_lists_call_store_scalars submit, void* output) {
+static polyglue_status POLYGLUE_CALL scalars(void* cookie, polyglue_lists_value_scalars input, polyglue_submit_polyglue_lists_call_store_scalars submit, void* output) {
     (void)cookie;
     return submit(output, input);
 }
 
-static pg_status PG_CALL bits(void* cookie, pg_token completion, pg_token execution, pg_lists_list_bool input) {
+static polyglue_status POLYGLUE_CALL bits(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_lists_list_bool input) {
     (void)cookie;
-    CHECK(pg_lists_async_store_bits_complete(completion, input) == PG_OK);
-    CHECK(pg_async_execution_end(execution) == PG_OK);
-    CHECK(pg_async_execution_release(execution) == PG_OK);
-    CHECK(pg_async_completion_release(completion) == PG_OK);
-    return PG_OK;
+    CHECK(polyglue_lists_async_store_bits_complete(completion, input) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(completion) == POLYGLUE_OK);
+    return POLYGLUE_OK;
 }
 
-pg_status bind_c_list_store(pg_token context, pg_token* owner) {
-    static const pg_lists_interface_store_table table = {{PG_ABI_VERSION, sizeof(table)}, echo, names, check, later, scalars, bits};
-    return pg_lists_interface_store_bind(context, &table, NULL, destroy, owner);
+polyglue_status bind_c_list_store(polyglue_token context, polyglue_token* owner) {
+    static const polyglue_lists_interface_store_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, echo, names, check, later, scalars, bits};
+    return polyglue_lists_interface_store_bind(context, &table, NULL, destroy, owner);
 }
 
 void complete_c_list_call(void) {
     CHECK(pending_label.size == 1 && pending_label.data[0] == 'x');
-    CHECK(pending_values.count == 2 && (uintptr_t)pending_values.elements % _Alignof(pg_bytes_view) == 0);
+    CHECK(pending_values.count == 2 && (uintptr_t)pending_values.elements % _Alignof(polyglue_bytes_view) == 0);
     CHECK(pending_values.elements[0].size == 3 && memcmp(pending_values.elements[0].data, "a\0b", 3) == 0);
     CHECK(pending_values.elements[1].size == 0);
-    CHECK(pg_lists_async_store_later_complete(pending_completion, pending_values) == PG_OK);
-    CHECK(pg_async_execution_end(pending_execution) == PG_OK);
-    CHECK(pg_async_execution_release(pending_execution) == PG_OK);
-    CHECK(pg_async_completion_release(pending_completion) == PG_OK);
-    pending_completion = (pg_token){0};
-    pending_execution = (pg_token){0};
+    CHECK(polyglue_lists_async_store_later_complete(pending_completion, pending_values) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(pending_execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(pending_execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(pending_completion) == POLYGLUE_OK);
+    pending_completion = (polyglue_token){0};
+    pending_execution = (polyglue_token){0};
 }
 
-static pg_status PG_CALL check_items(void* cookie, const pg_list_access* list) {
+static polyglue_status POLYGLUE_CALL check_items(void* cookie, const polyglue_list_access* list) {
     (void)cookie;
-    CHECK(pg_list_count(list) == 2);
-    pg_bytes_view item = {0};
-    CHECK(pg_list_get(list, 0, &item) == PG_OK && item.size == 3 && memcmp(item.data, "a\0b", 3) == 0);
-    CHECK(pg_list_get(list, 1, &item) == PG_OK && item.size == 0);
-    return PG_OK;
+    CHECK(polyglue_list_count(list) == 2);
+    polyglue_bytes_view item = {0};
+    CHECK(polyglue_list_get(list, 0, &item) == POLYGLUE_OK && item.size == 3 && memcmp(item.data, "a\0b", 3) == 0);
+    CHECK(polyglue_list_get(list, 1, &item) == POLYGLUE_OK && item.size == 0);
+    return POLYGLUE_OK;
 }
 
-void check_c_list_consumer(pg_token owner) {
+void check_c_list_consumer(polyglue_token owner) {
     uint8_t data[] = {'a', 0, 'b'};
-    pg_bytes_view items[] = {{data, 3}, {NULL, 0}};
-    pg_token result = {0};
-    CHECK(pg_lists_call_store_names(owner, (pg_lists_list_string){items, 2}, &result) == PG_OK);
+    polyglue_bytes_view items[] = {{data, 3}, {NULL, 0}};
+    polyglue_token result = {0};
+    CHECK(polyglue_lists_call_store_names(owner, (polyglue_lists_list_string){items, 2}, &result) == POLYGLUE_OK);
     data[0] = 0xff;
-    CHECK(pg_list_read(result, PG_LIST_UTF8, check_items, NULL) == PG_OK);
-    pg_value_clear(&result);
-    CHECK(pg_lists_call_store_names(owner, (pg_lists_list_string){items, 2}, &result) == PG_INVALID_ARGUMENT);
-    CHECK(pg_value_is_empty(result));
+    CHECK(polyglue_list_read(result, POLYGLUE_LIST_UTF8, check_items, NULL) == POLYGLUE_OK);
+    polyglue_value_clear(&result);
+    CHECK(polyglue_lists_call_store_names(owner, (polyglue_lists_list_string){items, 2}, &result) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_value_is_empty(result));
 }
 
-void check_c_list_capture(pg_token context, pg_token owner) {
+void check_c_list_capture(polyglue_token context, polyglue_token owner) {
     uint8_t label = 'x';
     uint8_t text[] = {'a', 0, 'b'};
-    pg_bytes_view items[] = {{text, 3}, {NULL, 0}};
-    pg_token operation = {0};
-    CHECK(pg_lists_call_store_later(context, owner, (pg_bytes_view){&label, 1}, (pg_lists_list_string){items, 2}, &operation) == PG_OK);
+    polyglue_bytes_view items[] = {{text, 3}, {NULL, 0}};
+    polyglue_token operation = {0};
+    CHECK(polyglue_lists_call_store_later(context, owner, (polyglue_bytes_view){&label, 1}, (polyglue_lists_list_string){items, 2}, &operation) == POLYGLUE_OK);
     label = 0;
     text[0] = 'q';
-    items[0] = (pg_bytes_view){0};
+    items[0] = (polyglue_bytes_view){0};
     complete_c_list_call();
-    pg_token result = {0};
-    CHECK(pg_lists_async_store_later_take(operation, &result) == PG_OK);
-    CHECK(pg_async_operation_release(operation) == PG_OK);
-    CHECK(pg_list_read(result, PG_LIST_UTF8, check_items, NULL) == PG_OK);
-    pg_value_clear(&result);
+    polyglue_token result = {0};
+    CHECK(polyglue_lists_async_store_later_take(operation, &result) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_list_read(result, POLYGLUE_LIST_UTF8, check_items, NULL) == POLYGLUE_OK);
+    polyglue_value_clear(&result);
 }
 
-static pg_status PG_CALL check_bits(void* cookie, pg_array_view view) {
+static polyglue_status POLYGLUE_CALL check_bits(void* cookie, polyglue_array_view view) {
     (void)cookie;
     const uint8_t* values = view.data;
     CHECK(view.count == 3 && values[0] == 1 && values[1] == 0 && values[2] == 1);
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-void check_c_scalar_lists(pg_token context, pg_token owner) {
+void check_c_scalar_lists(polyglue_token context, polyglue_token owner) {
     uint8_t values[] = {1, 0, 1};
-    pg_token operation = {0};
-    CHECK(pg_lists_call_store_bits(context, owner, (pg_lists_list_bool){values, 3}, &operation) == PG_OK);
+    polyglue_token operation = {0};
+    CHECK(polyglue_lists_call_store_bits(context, owner, (polyglue_lists_list_bool){values, 3}, &operation) == POLYGLUE_OK);
     values[0] = 2;
-    pg_token output = {0};
-    CHECK(pg_lists_async_store_bits_take(operation, &output) == PG_OK);
-    CHECK(pg_async_operation_release(operation) == PG_OK);
-    CHECK(pg_array_read(output, PG_LIST_BOOL, check_bits, NULL) == PG_OK);
-    CHECK(pg_array_read(output, PG_SCALAR_BOOL, check_bits, NULL) == PG_INVALID_DESCRIPTOR);
-    pg_value_clear(&output);
-    operation = (pg_token){0};
-    CHECK(pg_lists_call_store_bits(context, owner, (pg_lists_list_bool){values, 3}, &operation) == PG_INVALID_ARGUMENT);
-    CHECK(pg_value_is_empty(operation));
+    polyglue_token output = {0};
+    CHECK(polyglue_lists_async_store_bits_take(operation, &output) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(output, POLYGLUE_LIST_BOOL, check_bits, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_BOOL, check_bits, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
+    polyglue_value_clear(&output);
+    operation = (polyglue_token){0};
+    CHECK(polyglue_lists_call_store_bits(context, owner, (polyglue_lists_list_bool){values, 3}, &operation) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_value_is_empty(operation));
 }

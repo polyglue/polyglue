@@ -46,10 +46,10 @@ class Keeper final : public zoo::Keeper {
 };
 
 template <typename Interface, typename Implementation>
-pg_token bind(pg_token context, std::unique_ptr<Implementation> implementation) {
-    pg_token owner{};
+polyglue_token bind(polyglue_token context, std::unique_ptr<Implementation> implementation) {
+    polyglue_token owner{};
     auto provider = std::unique_ptr<Interface>(std::move(implementation));
-    CHECK(Interface::bind(context, provider, &owner) == PG_OK);
+    CHECK(Interface::bind(context, provider, &owner) == POLYGLUE_OK);
     return owner;
 }
 
@@ -57,8 +57,8 @@ pg_token bind(pg_token context, std::unique_ptr<Implementation> implementation) 
 
 // A derived provider is reached through every inherited interface without a second registration, and a downcast succeeds only for an advertised view.
 int main() {
-    pg_token context{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     auto dogImplementation = std::make_unique<Dog>();
     const auto* original = dogImplementation.get();
     auto keeperImplementation = std::make_unique<Keeper>();
@@ -86,7 +86,7 @@ int main() {
         CHECK(zoo::Dog::cast(std::make_shared<Cat>()) == nullptr);
     }
 
-    CHECK(pg_provider_release(keeperOwner) == PG_OK && pg_provider_release(cat) == PG_OK && pg_provider_release(dog) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(keeperOwner) == POLYGLUE_OK && polyglue_provider_release(cat) == POLYGLUE_OK && polyglue_provider_release(dog) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("C++ inheritance passed");
 }

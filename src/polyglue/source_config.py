@@ -6,7 +6,7 @@ from polyglue.compiler_limits import LIMIT_KEYS, CompilerLimits
 from polyglue.config_yaml import ConfigValue, config_error, read_config_yaml
 from polyglue.naming_policy import CASES, CATEGORIES, NamingPolicy
 from polyglue.naming_rule import NamingRule
-from polyglue.native_names import valid_clang_module, valid_cpp_namespace
+from polyglue.native_names import reserved_c_prefix, valid_clang_module, valid_cpp_namespace
 from polyglue.parser import valid_identifier
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_frontend import analyze_sources
@@ -211,7 +211,7 @@ def _output(path: Path, value: ConfigValue, target: str) -> str:
 
 
 def _valid_c_prefix(prefix: str) -> bool:
-    return _C_PREFIX.fullmatch(prefix) is not None and prefix not in {"pg", "polyglue"}
+    return _C_PREFIX.fullmatch(prefix) is not None and not reserved_c_prefix(prefix)
 
 
 def _valid_include_prefix(prefix: str) -> bool:

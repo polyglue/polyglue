@@ -53,11 +53,11 @@ class League final : public league::League {
 
 // Absent elements, inner lists and lists of record lists keep their shape in both directions.
 int main() {
-    pg_token context{};
-    pg_token owner{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    polyglue_token owner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     auto implementation = std::unique_ptr<league::League>(std::make_unique<League>());
-    CHECK(league::League::bind(context, implementation, &owner) == PG_OK);
+    CHECK(league::League::bind(context, implementation, &owner) == POLYGLUE_OK);
 
     {
         const auto client = league::League::connect(owner);
@@ -79,7 +79,7 @@ int main() {
             (void)client->labels(false);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() != PG_OK);
+            CHECK(error.status() != POLYGLUE_OK);
         }
 
         league::Board invalid{{}, {}, {std::string("ok"), std::string("\xff")}, {}, {}};
@@ -88,11 +88,11 @@ int main() {
             (void)client->echo(invalid);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == PG_INVALID_ARGUMENT);
+            CHECK(error.status() == POLYGLUE_INVALID_ARGUMENT);
         }
     }
 
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("C++ nested collections passed");
 }

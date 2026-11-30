@@ -53,14 +53,14 @@ struct Task {
 class Echo final : public Messages::Provider {
    public:
     void echo(app::async_example::Message input, polyglue::Completion<app::async_example::Message> completion) override {
-        if (completion.complete(input) != PG_OK) {
+        if (completion.complete(input) != POLYGLUE_OK) {
             std::abort();
         }
     }
 
     void text(std::string input, polyglue::Completion<std::string> completion) override {
         if (input == "inline") {
-            CHECK(completion.complete(input) == PG_OK);
+            CHECK(completion.complete(input) == POLYGLUE_OK);
             return;
         }
 
@@ -80,12 +80,12 @@ Task relay(Messages& client, std::string text) {
 }  // namespace
 
 int main() {
-    pg_token context{};
-    pg_token owner{};
+    polyglue_token context{};
+    polyglue_token owner{};
     auto implementation = std::make_unique<Echo>();
     auto* echo = implementation.get();
     std::unique_ptr<Messages::Provider> provider = std::move(implementation);
-    CHECK(pg_context_open(&context) == PG_OK && Messages::bind(context, provider, &owner) == PG_OK);
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK && Messages::bind(context, provider, &owner) == POLYGLUE_OK);
     auto client = Messages::connect(context, owner);
 
     auto ready = relay(*client, "inline");
@@ -93,7 +93,7 @@ int main() {
 
     auto delayed = relay(*client, "later");
     CHECK(!delayed.handle.done() && echo->pending);
-    std::thread provider_thread([echo] { CHECK(echo->pending->complete(echo->value) == PG_OK); });
+    std::thread provider_thread([echo] { CHECK(echo->pending->complete(echo->value) == POLYGLUE_OK); });
     const auto provider_id = provider_thread.get_id();
     provider_thread.join();
     CHECK(delayed.handle.done() && !delayed.handle.promise().error);
@@ -101,6 +101,6 @@ int main() {
 
     echo->pending.reset();
     client.reset();
-    CHECK(pg_provider_release(owner) == PG_OK && pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("Coroutines passed");
 }

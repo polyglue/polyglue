@@ -5,7 +5,7 @@
 
 #include "polyglue-native.hpp"
 
-pg_status bind_login_provider(pg_token context, pg_token* owner);
+polyglue_status bind_login_provider(polyglue_token context, polyglue_token* owner);
 
 namespace {
 
@@ -20,10 +20,10 @@ static_assert(!std::is_default_constructible_v<LogoutResult>);
 }
 
 int main() {
-    pg_token context{};
-    pg_token owner{};
+    polyglue_token context{};
+    polyglue_token owner{};
 
-    if (pg_context_open(&context) != PG_OK || bind_login_provider(context, &owner) != PG_OK) {
+    if (polyglue_context_open(&context) != POLYGLUE_OK || bind_login_provider(context, &owner) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
@@ -46,11 +46,11 @@ int main() {
         (void)client->login("", "test").get();
         return EXIT_FAILURE;
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != PG_PROVIDER_FAILED) {
+        if (error.status() != POLYGLUE_PROVIDER_FAILED) {
             return EXIT_FAILURE;
         }
     }
 
     client.reset();
-    return pg_provider_release(owner) == PG_OK && pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK ? EXIT_SUCCESS : EXIT_FAILURE;
+    return polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
 }

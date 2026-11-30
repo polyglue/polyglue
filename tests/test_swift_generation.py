@@ -22,7 +22,7 @@ def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
     assert "public protocol Store: AnyObject" in source
     assert "func load(input: Widget, count: Swift.Int32) throws -> Widget" in source
     assert "public let `let`: Swift.Int16" in source
-    assert "public init(part _pgField1: Part, `let` _pgField2: Swift.Int16)" in source
+    assert "public init(part polyglueField1: Part, `let` polyglueField2: Swift.Int16)" in source
     assert "public let id: Swift.UInt64" in source
     assert "provider: any Store & Swift.Sendable" in source
     assert "struct Part" in source and source.index("struct Part") < source.index("struct Widget")
@@ -64,7 +64,7 @@ def test_swift_lowers_nominal_values_in_nested_records(tmp_path):
     assert "public struct Access: Swift.OptionSet, Swift.Sendable" in source
     assert "public static let None: Self = []" in source
     assert "public static let Remote: Self = Self(rawValue: 2147483648)" in source
-    assert "private func _pgFromNative(_ value: pg_modes_value_envelope) throws -> Envelope" in source
+    assert "private func polyglueFromNative(_ value: polyglue_modes_value_envelope) throws -> Envelope" in source
     assert "func configure(input: Envelope) throws -> Envelope" in source
 
 
@@ -83,8 +83,8 @@ def test_swift_values_use_scoped_inputs_and_own_the_public_result(tmp_path):
     assert (swift / "support/swift/PolyGlueValue.swift").is_file()
     rendered = (swift / "polyglue-native.swift").read_text(encoding="utf-8")
     assert "func combine(text: Swift.String, payload: Foundation.Data, model: Model) throws -> Model" in rendered
-    assert "PolyGlueValue.withView(_pgArg1) { _pgView1 in\n            PolyGlueValue.withView(_pgArg2) { _pgView2 in\n                _pgWithNative(_pgArg3) { _pgView3 in" in rendered
-    assert "defer { polyglue_owned_pg_texts_value_model_clear(&result) }" in rendered
+    assert "PolyGlueValue.withView(polyglueArg1) { polyglueView1 in\n            PolyGlueValue.withView(polyglueArg2) { polyglueView2 in\n                polyglueWithNative(polyglueArg3) { polyglueView3 in" in rendered
+    assert "defer { polyglue_owned_polyglue_texts_value_model_clear(&result) }" in rendered
 
 
 def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp_path):
@@ -106,12 +106,12 @@ def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp
     assert "func count() throws -> Swift.Int32" in output
     assert "let input1 = try PolyGlueValue.text(arg1)" in output
     assert "try await provider.play(url: input1)" in output
-    assert "pg_demo_async_player_echo_complete(completion, native)" in output
-    assert "pg_async_execution_end(execution)" in output
+    assert "polyglue_demo_async_player_echo_complete(completion, native)" in output
+    assert "polyglue_async_execution_end(execution)" in output
     assert "public protocol Player: AnyObject, Swift.Sendable" in output
-    assert "using owner: PolyGlueProvider, in context: pg_token" in output
-    assert "pg_demo_async_player_echo_observing(context, owner, cancellation.token, _pgView1, &operation)" in output
-    assert "polyglue_private_pg_demo_async_player_echo_deliver(operation, { cookie, _, value in" in output
+    assert "using owner: PolyGlueProvider, in context: polyglue_token" in output
+    assert "polyglue_demo_async_player_echo_observing(context, owner, cancellation.token, polyglueView1, &operation)" in output
+    assert "polyglue_private_polyglue_demo_async_player_echo_deliver(operation, { cookie, _, value in" in output
     assert (swift / "support/swift/PolyGlueAsyncNotification.swift").is_file()
     assert (swift / "support/swift/PolyGlueAsyncCancellation.swift").is_file()
 

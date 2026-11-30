@@ -47,7 +47,7 @@ class Processor final : public imaging::Processor {
 
 uint64_t copies() {
     uint64_t count = 0;
-    pg_data_copy_count(&count, nullptr);
+    polyglue_data_copy_count(&count, nullptr);
     return count;
 }
 
@@ -55,11 +55,11 @@ uint64_t copies() {
 
 // Buffers cross the C ABI as borrowed views or shared references, and only the explicit copy copies bytes.
 int main() {
-    pg_token context{};
-    pg_token owner{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    polyglue_token owner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     auto implementation = std::unique_ptr<imaging::Processor>(std::make_unique<Processor>());
-    CHECK(imaging::Processor::bind(context, implementation, &owner) == PG_OK);
+    CHECK(imaging::Processor::bind(context, implementation, &owner) == POLYGLUE_OK);
 
     {
         const auto processor = imaging::Processor::connect(owner);
@@ -88,7 +88,7 @@ int main() {
             writable.write([](std::span<std::uint8_t>) {});
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == PG_INVALID_STATE);
+            CHECK(error.status() == POLYGLUE_INVALID_STATE);
         }
 
         CHECK(shared.bytes() == std::vector<std::uint8_t>({0, 9, 0}));
@@ -97,11 +97,11 @@ int main() {
             processor->keep(polyglue::DataRef());
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == PG_INVALID_ARGUMENT);
+            CHECK(error.status() == POLYGLUE_INVALID_ARGUMENT);
         }
     }
 
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("Buffers passed");
 }

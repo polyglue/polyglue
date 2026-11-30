@@ -12,29 +12,29 @@ enum AudioCheck {
         let player = try AppleAudioPlayer(source: source, data: wave())
         defer { player.stop() }
 
-        var context = pg_token()
-        try check(pg_context_open(&context))
+        var context = polyglue_token()
+        try check(polyglue_context_open(&context))
         let control = context
-        defer { _ = pg_context_release(control) }
+        defer { _ = polyglue_context_release(control) }
 
         let owner = try bind(player, in: control)
         defer { try? owner.close() }
 
         do {
             let token = try owner.retainNativeOwner()
-            defer { precondition(pg_provider_release(token) == PG_OK) }
+            defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
 
             let url = source.absoluteString
             let status = await onWorker {
-                url.withCString { pg_audio_play(control, token, $0) }
+                url.withCString { polyglue_audio_play(control, token, $0) }
             }
             try check(status)
-            try check(await onWorker { pg_audio_pause(control, token) })
+            try check(await onWorker { polyglue_audio_pause(control, token) })
 
             let invalid = await onWorker {
-                "".withCString { pg_audio_play(control, token, $0) }
+                "".withCString { polyglue_audio_play(control, token, $0) }
             }
-            precondition(invalid == PG_INVALID_ARGUMENT)
+            precondition(invalid == POLYGLUE_INVALID_ARGUMENT)
         }
 
         try owner.close()
@@ -42,13 +42,13 @@ enum AudioCheck {
         print("Swift async playback passed")
     }
 
-    private static func check(_ status: pg_status) throws {
-        guard status == PG_OK else {
+    private static func check(_ status: polyglue_status) throws {
+        guard status == POLYGLUE_OK else {
             throw PolyGlueRuntimeError(status: status)
         }
     }
 
-    private static func onWorker(_ invoke: @escaping @Sendable () -> pg_status) async -> pg_status {
+    private static func onWorker(_ invoke: @escaping @Sendable () -> polyglue_status) async -> polyglue_status {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 continuation.resume(returning: invoke())
@@ -56,14 +56,14 @@ enum AudioCheck {
         }
     }
 
-    private static func closeContext(_ token: pg_token) async throws {
+    private static func closeContext(_ token: polyglue_token) async throws {
         let clock = ContinuousClock()
         let deadline = clock.now + .seconds(2)
 
         while clock.now < deadline {
-            let status = pg_context_close(token)
+            let status = polyglue_context_close(token)
 
-            if status != PG_DRAIN_PENDING {
+            if status != POLYGLUE_DRAIN_PENDING {
                 try check(status)
                 return
             }
@@ -71,7 +71,7 @@ enum AudioCheck {
             try await clock.sleep(for: .milliseconds(1))
         }
 
-        throw PolyGlueRuntimeError(status: PG_DRAIN_PENDING)
+        throw PolyGlueRuntimeError(status: POLYGLUE_DRAIN_PENDING)
     }
 
     private static func wave() -> Data {

@@ -41,11 +41,11 @@ static inline void {{ result.owned_name }}_clear({{ result.owned_name }} *value)
     *value = empty;
 }
 
-static inline pg_status polyglue_private_check_{{ result.c_name }}({{ result.c_name }} value, uint64_t *total) {
+static inline polyglue_status polyglue_private_check_{{ result.c_name }}({{ result.c_name }} value, uint64_t *total) {
     (void)total;
 
     if (value.initialized != 1 || value.tag > 1) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
 {% for label, type in branches %}
@@ -56,10 +56,10 @@ static inline pg_status polyglue_private_check_{{ result.c_name }}({{ result.c_n
 
 {% endif %}
 {% endfor %}
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-static inline pg_status polyglue_private_copy_{{ result.owned_name }}(pg_token scope, {{ result.c_name }} value, {{ result.owned_name }} *output) {
+static inline polyglue_status polyglue_private_copy_{{ result.owned_name }}(polyglue_token scope, {{ result.c_name }} value, {{ result.owned_name }} *output) {
     (void)scope;
 
     switch (value.tag) {
@@ -67,9 +67,9 @@ static inline pg_status polyglue_private_copy_{{ result.owned_name }}(pg_token s
         case {{ loop.index0 }}: {
 {% if type.owned_name %}
             {{ type.owned_name }} owned = {{ plan.guard }}_ZERO;
-            const pg_status status = {{ copy(type, "scope", "value.payload." ~ label, "owned") }};
+            const polyglue_status status = {{ copy(type, "scope", "value.payload." ~ label, "owned") }};
 
-            if (status != PG_OK) {
+            if (status != POLYGLUE_OK) {
                 {{ release(type) }}(&owned);
                 return status;
             }
@@ -82,12 +82,12 @@ static inline pg_status polyglue_private_copy_{{ result.owned_name }}(pg_token s
         }
 {% endfor %}
         default:
-            return PG_INVALID_ARGUMENT;
+            return POLYGLUE_INVALID_ARGUMENT;
     }
 
     output->tag = value.tag;
     output->initialized = 1;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
 static inline {{ result.c_name }} polyglue_private_capture_{{ result.c_name }}({{ result.c_name }} value, uint8_t **cursor) {

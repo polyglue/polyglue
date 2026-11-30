@@ -2,21 +2,21 @@
 {% if type.record or type.nominal or type.value_kind or type.optional_payload %}{{ type.c_name }}{% elif type.boolean %}Swift.UInt8{% else %}{{ type | swift_type }}{% endif %}
 {%- endmacro %}
 {% macro to_c(type, value, index=0) -%}
-{% if type.owned_name %}_pgView{{ index }}{% elif type.record %}_pgToNative({{ value }}){% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
+{% if type.owned_name %}polyglueView{{ index }}{% elif type.record %}polyglueToNative({{ value }}){% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro from_c(type, value) -%}
 {% if type.c_name in throwing_types or type.value_kind %}try {% endif -%}
-{% if type.array_element or type.list_element %}_pgFromNative_{{ type.c_name }}({{ value }}){% elif type.value_kind %}PolyGlueValue.{{ "text" if type.value_kind == "PG_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record or type.nominal or type.result_arguments or type.optional_payload %}_pgFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
+{% if type.array_element or type.list_element %}polyglueFromNative_{{ type.c_name }}({{ value }}){% elif type.value_kind %}PolyGlueValue.{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record or type.nominal or type.result_arguments or type.optional_payload %}polyglueFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro with_view(type, value) -%}
-{{ "_pgWithNative" if type.record or type.result_arguments or type.optional_payload or type.array_element or type.list_element else "PolyGlueValue.withView" }}({{ value }})
+{{ "polyglueWithNative" if type.record or type.result_arguments or type.optional_payload or type.array_element or type.list_element else "PolyGlueValue.withView" }}({{ value }})
 {%- endmacro %}
 {% macro with_views(fields, prefix, indentation, members=false, throwing_body=false) -%}
 {% set scope = namespace(depth=0) %}
 {% for field in fields %}
 {% if field.type.owned_name %}
 {% set value = prefix ~ (field.cpp_name | swift_id if members else loop.index) %}
-{% if scope.depth %}{{ " " * (indentation + scope.depth * 4) }}{% endif %}{% if throwing_body or fields[loop.index0:] | selectattr("type.captures_list") | list %}try {% endif %}{{ with_view(field.type, value) }} { _pgView{{ loop.index }} in
+{% if scope.depth %}{{ " " * (indentation + scope.depth * 4) }}{% endif %}{% if throwing_body or fields[loop.index0:] | selectattr("type.captures_list") | list %}try {% endif %}{{ with_view(field.type, value) }} { polyglueView{{ loop.index }} in
 {% set scope.depth = scope.depth + 1 %}
 {% endif %}
 {% endfor %}
@@ -39,28 +39,28 @@ public struct {{ record.type.cpp_name }}{% if plan.has_async or plan.results %}:
     public let {{ field.cpp_name | swift_id }}: {{ field.type | swift_type }}
 {% endfor %}
 
-    public init({% for field in record.fields %}{{ field.cpp_name | swift_id }} _pgField{{ loop.index }}: {{ field.type | swift_type }}{% if field.default is not none %} = {{ field | swift_default(members) }}{% elif field.type.optional_payload %} = nil{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}) {
+    public init({% for field in record.fields %}{{ field.cpp_name | swift_id }} polyglueField{{ loop.index }}: {{ field.type | swift_type }}{% if field.default is not none %} = {{ field | swift_default(members) }}{% elif field.type.optional_payload %} = nil{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {% for field in record.fields %}
-        self.{{ field.cpp_name | swift_id }} = _pgField{{ loop.index }}
+        self.{{ field.cpp_name | swift_id }} = polyglueField{{ loop.index }}
 {% endfor %}
     }
 }
 
 {% if record.type.owned_name %}
-private func _pgWithNative<Result>(_ value: {{ record.type.cpp_name }}, _ body: ({{ record.type.c_name }}) throws -> Result) {{ "throws" if record.type.captures_list else "rethrows" }} -> Result {
+private func polyglueWithNative<Result>(_ value: {{ record.type.cpp_name }}, _ body: ({{ record.type.c_name }}) throws -> Result) {{ "throws" if record.type.captures_list else "rethrows" }} -> Result {
 {{ "    " }}{% call with_views(record.fields, "value.", 4, members=true, throwing_body=true) %}try body({{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name }}: {{ to_c(field.type, "value." ~ (field.cpp_name | swift_id), loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %})){% endcall +%}
 }
 
-private func _pgFromNative(_ value: {{ record.type.owned_name }}) throws -> {{ record.type.cpp_name }} {
+private func polyglueFromNative(_ value: {{ record.type.owned_name }}) throws -> {{ record.type.cpp_name }} {
     {{ record.type.cpp_name }}({% for field in record.fields %}{{ field.cpp_name }}: {{ from_c(field.type, "value." ~ (field.c_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 {% else %}
-private func _pgToNative(_ value: {{ record.type.cpp_name }}) -> {{ record.type.c_name }} {
+private func polyglueToNative(_ value: {{ record.type.cpp_name }}) -> {{ record.type.c_name }} {
     {{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name }}: {{ to_c(field.type, "value." ~ (field.cpp_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 {% endif %}
 
-private func _pgFromNative(_ value: {{ record.type.c_name }}){% if record.type.c_name in throwing_types %} throws{% endif %} -> {{ record.type.cpp_name }} {
+private func polyglueFromNative(_ value: {{ record.type.c_name }}){% if record.type.c_name in throwing_types %} throws{% endif %} -> {{ record.type.cpp_name }} {
     {{ record.type.cpp_name }}({% for field in record.fields %}{{ field.cpp_name }}: {{ from_c(field.type, "value." ~ (field.c_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 
@@ -76,19 +76,19 @@ public protocol {{ interface.cpp_name }}: AnyObject{% if interface.has_async %},
 {% endfor %}
 }
 
-private typealias _pg_{{ interface.c_name }}_Storage = PolyGlueProviderStorage<any {{ interface.cpp_name }} & Swift.Sendable, {{ interface.c_name }}_table>
+private typealias _polyglue_{{ interface.c_name }}_Storage = PolyGlueProviderStorage<any {{ interface.cpp_name }} & Swift.Sendable, {{ interface.c_name }}_table>
 
 {% for op in interface.operations %}
 {% if op.async_contract %}
 {% include "swift/async-provider.swift.jinja" %}
 
 {% else %}
-private func _pg_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if op.result.owned_name %}, _ submit: polyglue_submit_{{ op.function }}?, _ resultCookie: UnsafeMutableRawPointer?{% elif op.result.c_name != "void" %}, _ result: UnsafeMutablePointer<{{ c_type(op.result) }}>?{% endif %}) -> pg_status {
+private func _polyglue_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if op.result.owned_name %}, _ submit: polyglue_submit_{{ op.function }}?, _ resultCookie: UnsafeMutableRawPointer?{% elif op.result.c_name != "void" %}, _ result: UnsafeMutablePointer<{{ c_type(op.result) }}>?{% endif %}) -> polyglue_status {
     guard let cookie{% if op.result.owned_name %}, let submit, let resultCookie{% elif op.result.c_name != "void" %}, let result{% endif %} else {
-        return PG_INVALID_ARGUMENT
+        return POLYGLUE_INVALID_ARGUMENT
     }
 
-    let provider = _pg_{{ interface.c_name }}_Storage.fromCookie(cookie)
+    let provider = _polyglue_{{ interface.c_name }}_Storage.fromCookie(cookie)
 
     do {
 {% if op.result.c_name != "void" %}
@@ -99,33 +99,33 @@ private func _pg_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?{% for arg 
         }
 {% else %}
         result.pointee = {{ to_c(op.result, "value") }}
-        return PG_OK
+        return POLYGLUE_OK
 {% endif %}
 {% else %}
         try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name }}: {{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %})
-        return PG_OK
+        return POLYGLUE_OK
 {% endif %}
     } catch let error as PolyGlueRuntimeError {
-        return error.status == PG_OK ? PG_PROVIDER_FAILED : error.status
+        return error.status == POLYGLUE_OK ? POLYGLUE_PROVIDER_FAILED : error.status
     } catch {
-        return PG_PROVIDER_FAILED
+        return POLYGLUE_PROVIDER_FAILED
     }
 }
 
 {% endif %}
 {% endfor %}
-private final class _pg_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
+private final class _polyglue_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
 {% if interface.has_async %}
-    private let owner: pg_token
-    private let context: pg_token
+    private let owner: polyglue_token
+    private let context: polyglue_token
 
-    init(taking owner: pg_token, context: pg_token) {
+    init(taking owner: polyglue_token, context: polyglue_token) {
         self.owner = owner
         self.context = context
     }
 
     deinit {
-        precondition(pg_provider_release(owner) == PG_OK)
+        precondition(polyglue_provider_release(owner) == POLYGLUE_OK)
     }
 {% else %}
     private let provider: PolyGlueProvider
@@ -139,21 +139,21 @@ private final class _pg_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
 {% if op.async_contract %}
 {% include "swift/async-consumer.swift.jinja" %}
 {% else %}
-    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }} _pgArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
 {% if not interface.has_async %}
         let owner = try provider.borrow()
 {% endif %}
 {% if op.result.owned_name %}
         var result = {{ op.result.owned_name }}()
-        defer { {{ "pg_value_clear" if op.result.value_kind else (op.result.owned_name ~ "_clear") }}(&result) }
+        defer { {{ "polyglue_value_clear" if op.result.value_kind else (op.result.owned_name ~ "_clear") }}(&result) }
 {% elif op.result.c_name != "void" %}
         var result = {% if op.result.record %}{{ op.result.c_name }}(){% else %}{{ c_type(op.result) }}(0){% endif +%}
 {% endif %}
 {% if op.arguments | selectattr("type.owned_name") | list %}
-        let status = {% call with_views(op.arguments, "_pgArg", 8) %}{{ op.function }}(owner{% for arg in op.arguments %}, {{ to_c(arg.type, "_pgArg" ~ loop.index, loop.index) }}{% endfor %}{% if op.result.c_name != "void" %}, &result{% endif %}){% endcall +%}
+        let status = {% call with_views(op.arguments, "polyglueArg", 8) %}{{ op.function }}(owner{% for arg in op.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index, loop.index) }}{% endfor %}{% if op.result.c_name != "void" %}, &result{% endif %}){% endcall +%}
         try PolyGlueProvider.check(status)
 {% else %}
-        try PolyGlueProvider.check({{ op.function }}(owner{% for arg in op.arguments %}, {{ to_c(arg.type, "_pgArg" ~ loop.index) }}{% endfor %}{% if op.result.c_name != "void" %}, &result{% endif %}))
+        try PolyGlueProvider.check({{ op.function }}(owner{% for arg in op.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if op.result.c_name != "void" %}, &result{% endif %}))
 {% endif %}
 {% if op.result.c_name != "void" %}
 
@@ -165,15 +165,15 @@ private final class _pg_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
 {% endfor %}
 }
 
-public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in context: pg_token) throws -> PolyGlueProvider {
-    let header = pg_abi_header(abi_version: PG_ABI_VERSION, struct_size: Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride))
-    let table = {{ interface.c_name }}_table(header: header{% for op in interface.operations %}, {{ op.c_name }}: _pg_{{ op.function }}{% endfor %})
-    let storage = _pg_{{ interface.c_name }}_Storage(provider: provider, table: table)
+public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in context: polyglue_token) throws -> PolyGlueProvider {
+    let header = polyglue_abi_header(abi_version: POLYGLUE_ABI_VERSION, struct_size: Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride))
+    let table = {{ interface.c_name }}_table(header: header{% for op in interface.operations %}, {{ op.c_name }}: _polyglue_{{ op.function }}{% endfor %})
+    let storage = _polyglue_{{ interface.c_name }}_Storage(provider: provider, table: table)
     let cookie = Unmanaged.passRetained(storage as AnyObject)
-    var owner = pg_token()
+    var owner = polyglue_token()
     let status = {{ interface.c_name }}_bind(context, storage.table, cookie.toOpaque(), polyglueDestroySwiftProvider, &owner)
 
-    guard status == PG_OK else {
+    guard status == POLYGLUE_OK else {
         cookie.release()
         throw PolyGlueRuntimeError(status: status)
     }
@@ -181,26 +181,26 @@ public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in c
     return PolyGlueProvider(taking: owner)
 }
 
-public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: PolyGlueProvider{% if interface.has_async %}, in context: pg_token{% endif %}) throws -> any {{ interface.cpp_name }} {
+public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: PolyGlueProvider{% if interface.has_async %}, in context: polyglue_token{% endif %}) throws -> any {{ interface.cpp_name }} {
 {% if interface.has_async %}
     let token = try owner.retainNativeOwner()
     let size = Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride)
-    let status = pg_async_binding_validate(context, token, {{ interface.c_name }}_contract(), size)
+    let status = polyglue_async_binding_validate(context, token, {{ interface.c_name }}_contract(), size)
 
-    guard status == PG_OK else {
-        _ = pg_provider_release(token)
+    guard status == POLYGLUE_OK else {
+        _ = polyglue_provider_release(token)
         throw PolyGlueRuntimeError(status: status)
     }
 
-    return _pg_{{ interface.c_name }}_Proxy(taking: token, context: context)
+    return _polyglue_{{ interface.c_name }}_Proxy(taking: token, context: context)
 {% else %}
     let provider = try PolyGlueProvider(retaining: owner.borrow())
     let token = try provider.borrow()
     let size = Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride)
-    var call = pg_provider_call()
-    try PolyGlueProvider.check(pg_provider_enter(token, {{ interface.c_name }}_contract(), size, &call))
-    try PolyGlueProvider.check(pg_provider_leave(call.pin))
-    return _pg_{{ interface.c_name }}_Proxy(provider: provider)
+    var call = polyglue_provider_call()
+    try PolyGlueProvider.check(polyglue_provider_enter(token, {{ interface.c_name }}_contract(), size, &call))
+    try PolyGlueProvider.check(polyglue_provider_leave(call.pin))
+    return _polyglue_{{ interface.c_name }}_Proxy(provider: provider)
 {% endif %}
 }
 {% endfor %}

@@ -28,7 +28,7 @@ void authenticate(const std::string& endpoint, const LoginRequest& request) {
     const std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
 
     if (!curl) {
-        (void)request.completion.fail(PG_RESOURCE_EXHAUSTED);
+        (void)request.completion.fail(POLYGLUE_RESOURCE_EXHAUSTED);
         return;
     }
 
@@ -39,7 +39,7 @@ void authenticate(const std::string& endpoint, const LoginRequest& request) {
     const auto password = escape(request.password);
 
     if (!email || !password) {
-        (void)request.completion.fail(PG_RESOURCE_EXHAUSTED);
+        (void)request.completion.fail(POLYGLUE_RESOURCE_EXHAUSTED);
         return;
     }
 
@@ -50,21 +50,21 @@ void authenticate(const std::string& endpoint, const LoginRequest& request) {
     };
 
     if (!configure(CURLOPT_URL, endpoint.c_str()) || !configure(CURLOPT_NOPROXY, "*") || !configure(CURLOPT_NOSIGNAL, 1L) || !configure(CURLOPT_TIMEOUT_MS, 5000L) || !configure(CURLOPT_POSTFIELDS, body.c_str()) || !configure(CURLOPT_WRITEFUNCTION, write_response) || !configure(CURLOPT_WRITEDATA, &response)) {
-        (void)request.completion.fail(PG_INTERNAL_ERROR);
+        (void)request.completion.fail(POLYGLUE_INTERNAL_ERROR);
         return;
     }
 
     long status = 0;
 
     if (curl_easy_perform(curl.get()) != CURLE_OK || curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status) != CURLE_OK) {
-        (void)request.completion.fail(PG_PROVIDER_FAILED);
+        (void)request.completion.fail(POLYGLUE_PROVIDER_FAILED);
         return;
     }
 
     switch (status) {
         case 200:
             if (response.empty()) {
-                (void)request.completion.fail(PG_INVALID_DESCRIPTOR);
+                (void)request.completion.fail(POLYGLUE_INVALID_DESCRIPTOR);
                 return;
             }
 
@@ -77,7 +77,7 @@ void authenticate(const std::string& endpoint, const LoginRequest& request) {
             (void)request.completion.complete(LoginResult::failure(auth::LoginError::Unavailable));
             return;
         default:
-            (void)request.completion.fail(PG_PROVIDER_FAILED);
+            (void)request.completion.fail(POLYGLUE_PROVIDER_FAILED);
     }
 }
 
@@ -89,27 +89,27 @@ HttpLoginWorker::~HttpLoginWorker() {
     drain();
 }
 
-pg_status HttpLoginWorker::submit(LoginRequest&& request) {
+polyglue_status HttpLoginWorker::submit(LoginRequest&& request) {
     {
         const std::lock_guard lock(mutex_);
 
         if (closing_) {
-            return PG_INVALID_STATE;
+            return POLYGLUE_INVALID_STATE;
         }
 
         if (pending_) {
-            return PG_SCHEDULER_REJECTED;
+            return POLYGLUE_SCHEDULER_REJECTED;
         }
 
         if (request.email.size() > max_field_size || request.password.size() > max_field_size) {
-            return PG_INVALID_ARGUMENT;
+            return POLYGLUE_INVALID_ARGUMENT;
         }
 
         pending_.emplace(std::move(request));
     }
 
     ready_.notify_one();
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
 void HttpLoginWorker::drain() {
@@ -146,9 +146,9 @@ void HttpLoginWorker::run() noexcept {
                 authenticate(endpoint_, *request);
             }
         } catch (const std::bad_alloc&) {
-            (void)request->completion.fail(PG_RESOURCE_EXHAUSTED);
+            (void)request->completion.fail(POLYGLUE_RESOURCE_EXHAUSTED);
         } catch (...) {
-            (void)request->completion.fail(PG_PROVIDER_FAILED);
+            (void)request->completion.fail(POLYGLUE_PROVIDER_FAILED);
         }
     }
 }

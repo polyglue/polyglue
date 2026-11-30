@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'pg_bytes_view.dart';
+import 'polyglue_bytes_view.dart';
 import 'polyglue_error.dart';
 import 'scalar_values.dart';
 

@@ -2,5 +2,5 @@
 
 #import "polyglue-objc.h"
 
-@interface ObjcOptionsStore : NSObject <PGOptionsOptionsStore>
+@interface ObjcOptionsStore : NSObject <PolyGlueOptionsOptionsStore>
 @end

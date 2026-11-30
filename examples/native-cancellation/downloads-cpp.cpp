@@ -30,7 +30,7 @@ class Provider final : public Downloader::Provider {
         ++entries;
 
         if (size > 0) {
-            CHECK(completion.complete(size) == PG_OK);
+            CHECK(completion.complete(size) == POLYGLUE_OK);
             return;
         }
 
@@ -58,13 +58,13 @@ polyglue::RuntimeError failure(auto&& action) {
 
 // A declared token reaches the provider without cancel authority, a cancelled token prevents entry, and the async start observes it.
 int main() {
-    pg_token context{};
-    pg_token owner{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    polyglue_token owner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     auto implementation = std::make_unique<Provider>();
     auto* provider = implementation.get();
     std::unique_ptr<Downloader::Provider> bound = std::move(implementation);
-    CHECK(Downloader::bind(context, bound, &owner) == PG_OK);
+    CHECK(Downloader::bind(context, bound, &owner) == POLYGLUE_OK);
 
     {
         const auto client = Downloader::connect(context, owner);
@@ -76,14 +76,14 @@ int main() {
         CHECK(provider->token && !provider->token->requested());
         source.cancel();
         CHECK(provider->token->requested() && token.requested());
-        CHECK(failure([&] { (void)pending.get(); }).status() == PG_CANCELLED);
+        CHECK(failure([&] { (void)pending.get(); }).status() == POLYGLUE_CANCELLED);
         (void)provider->pending->complete(1);
         provider->pending.reset();
         provider->token.reset();
 
         const auto entries = provider->entries;
-        CHECK(failure([&] { (void)client->probe(5, token); }).status() == PG_CANCELLED);
-        CHECK(failure([&] { (void)client->download(5, token).get(); }).status() == PG_CANCELLED);
+        CHECK(failure([&] { (void)client->probe(5, token); }).status() == POLYGLUE_CANCELLED);
+        CHECK(failure([&] { (void)client->download(5, token).get(); }).status() == POLYGLUE_CANCELLED);
         CHECK(provider->entries == entries);
 
         polyglue::CancellationSource released(context);
@@ -95,7 +95,7 @@ int main() {
         CHECK(client->probe(3, survivor) == 3 && !survivor.requested());
     }
 
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("C++ cancellation passed");
 }

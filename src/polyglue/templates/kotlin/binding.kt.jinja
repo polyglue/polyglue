@@ -71,25 +71,25 @@ public object {{ interface.cpp_name }}Binding {
             val proxy = object : {{ interface.cpp_name }} {
 {% for operation in interface.operations %}
                 override {% if operation.async_contract %}suspend {% endif %}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
-                    val _pgInput = kotlin.LongArray({{ profile.layout.field_width(operation.arguments) }})
+                    val polyglueInput = kotlin.LongArray({{ profile.layout.field_width(operation.arguments) }})
 {% if not operation.async_contract %}
-                    val _pgResult = kotlin.LongArray({{ profile.layout.width(operation.result) }})
+                    val polyglueResult = kotlin.LongArray({{ profile.layout.width(operation.result) }})
 {% endif %}
-                    val _pgInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
+                    val polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
 {% if not operation.async_contract %}
-                    val _pgResultBytes = {% if profile.layout.byte_slots(operation.result) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
+                    val polyglueResultBytes = {% if profile.layout.byte_slots(operation.result) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
 {% endif %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-                    {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "_pgInput", offset, "_pgInputBytes", "1") }}
+                    {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "polyglueInput", offset, "polyglueInputBytes", "1") }}
 {% endfor %}
 {% if operation.async_contract %}
-                    return AsyncConsumer.await(context, { {{ "_pgResult" if operation.result.c_name != "void" else "_" }}, {{ "_pgResultBytes" if profile.layout.byte_slots(operation.result) or operation.result.result_arguments else "_" }} -> {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.decode(operation.result, "_pgResult", 0, "_pgResultBytes") }} }) { token, consumer ->
-                        nativeStart(context.token, retained.borrow(), token, {{ loop.index0 }}, _pgInput, _pgInputBytes, consumer)
+                    return AsyncConsumer.await(context, { {{ "polyglueResult" if operation.result.c_name != "void" else "_" }}, {{ "polyglueResultBytes" if profile.layout.byte_slots(operation.result) or operation.result.result_arguments else "_" }} -> {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }} }) { token, consumer ->
+                        nativeStart(context.token, retained.borrow(), token, {{ loop.index0 }}, polyglueInput, polyglueInputBytes, consumer)
                     }
 {% else %}
-                    PolyGlueRuntimeError.check(nativeInvoke(retained.borrow(), {{ loop.index0 }}, _pgInput, _pgInputBytes, _pgResult, _pgResultBytes))
+                    PolyGlueRuntimeError.check(nativeInvoke(retained.borrow(), {{ loop.index0 }}, polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes))
 {% if operation.result.c_name != "void" %}
-                    return {{ profile.decode(operation.result, "_pgResult", 0, "_pgResultBytes") }}
+                    return {{ profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }}
 {% endif %}
 {% endif %}
                 }

@@ -6,28 +6,28 @@
 
 namespace wasm = polyglue::wasm;
 
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_bind(std::uint32_t input, std::uint32_t output) {
-    pg_token control{};
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_bind(std::uint32_t input, std::uint32_t output) {
+    polyglue_token control{};
 
-    if (!wasm::valid(output, sizeof(pg_token)) || !wasm::read_token(input, control)) {
-        return PG_INVALID_ARGUMENT;
+    if (!wasm::valid(output, sizeof(polyglue_token)) || !wasm::read_token(input, control)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    pg_token owner{};
+    polyglue_token owner{};
     const auto status = bind_cpp_configuration(control, &owner);
 
-    if (status == PG_OK) {
+    if (status == POLYGLUE_OK) {
         wasm::write_token(output, owner);
     }
 
     return status;
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_fixture_check_host(std::uint32_t input) {
-    pg_token owner{};
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_check_host(std::uint32_t input) {
+    polyglue_token owner{};
 
     if (!wasm::read_token(input, owner)) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     return verify_foreign_configuration(owner);

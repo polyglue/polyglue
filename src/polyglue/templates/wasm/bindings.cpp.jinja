@@ -14,16 +14,16 @@
 {% endif %}
 #include <polyglue/wasm-provider.hpp>
 
-namespace pg_wasm = polyglue::wasm;
+namespace polyglue_wasm = polyglue::wasm;
 {% if plan.lists %}
 
-static_assert(sizeof(pg_bytes_view) == 16);
+static_assert(sizeof(polyglue_bytes_view) == 16);
 {% endif %}
 
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_check_contract(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_check_contract(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
     const auto supplied = std::array{first, second, third, fourth};
     const std::array<std::uint64_t, 4> expected = { {% for word in profile.contract %}{{ word }}ull{% if not loop.last %}, {% endif %}{% endfor %} };
-    return supplied == expected ? PG_OK : PG_INCOMPATIBLE_CONTRACT;
+    return supplied == expected ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_CONTRACT;
 }
 
 namespace {
@@ -34,10 +34,10 @@ namespace {
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile, "pg_wasm", packed_lists=plan.lists) -}}
+{{ provide(operation, loop.index0, profile, "polyglue_wasm", packed_lists=plan.lists) -}}
 {% endfor %}
 const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_table = {
-    {PG_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+    {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
 {% for operation in interface.operations %}
     provide_{{ operation.function }},
 {% endfor %}
@@ -47,12 +47,12 @@ const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_table = {
 }
 
 {% for interface in plan.interfaces %}
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_bind_{{ interface.c_name }}(std::uint32_t context, std::uint32_t key, std::uint32_t owner) {
-    return pg_wasm::bind(context, key, owner, {{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind);
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_bind_{{ interface.c_name }}(std::uint32_t context, std::uint32_t key, std::uint32_t owner) {
+    return polyglue_wasm::bind(context, key, owner, {{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind);
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_retain_{{ interface.c_name }}(std::uint32_t owner, std::uint32_t retained) {
-    return pg_wasm::retain(owner, retained, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_retain_{{ interface.c_name }}(std::uint32_t owner, std::uint32_t retained) {
+    return polyglue_wasm::retain(owner, retained, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
 }
 
 {% for operation in interface.operations %}
@@ -60,21 +60,21 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_retain_{{ interface.c_name }}(
 {% set output_width = profile.layout.width(operation.result) %}
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
-extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_invoke_{{ operation.function }}(std::uint32_t owner, std::uint32_t arguments, std::uint32_t result, std::uint32_t input_handle, std::uint32_t output_handle) {
-    pg_token token{};
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_invoke_{{ operation.function }}(std::uint32_t owner, std::uint32_t arguments, std::uint32_t result, std::uint32_t input_handle, std::uint32_t output_handle) {
+    polyglue_token token{};
     std::array<std::uint64_t, {{ input_width }}> input{};
     std::array<std::uint64_t, {{ output_width }}> output{};
-    const auto input_lease = pg_wasm::ByteValueScope::owning(input_handle);
-    const auto output_lease = pg_wasm::ByteValueScope::owning(output_handle);
+    const auto input_lease = polyglue_wasm::ByteValueScope::owning(input_handle);
+    const auto output_lease = polyglue_wasm::ByteValueScope::owning(output_handle);
     const auto* input_values = input_lease.get();
     auto* output_values = output_lease.get();
 
     if ((input_handle != 0 && (input_values == nullptr || input_handle == output_handle)) || (output_handle != 0 && output_values == nullptr) || !polyglue::ByteValues::matches(input_values, {{ input_width if input_slots else 0 }}) || !polyglue::ByteValues::matches(output_values, {{ output_width if output_slots else 0 }})) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    if (!pg_wasm::valid(result, output.size() * sizeof(std::uint64_t)) || !pg_wasm::read_token(owner, token) || !pg_wasm::read(arguments, input)) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_wasm::valid(result, output.size() * sizeof(std::uint64_t)) || !polyglue_wasm::read_token(owner, token) || !polyglue_wasm::read(arguments, input)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 {% if output_width %}
 
@@ -84,18 +84,18 @@ extern "C" EMSCRIPTEN_KEEPALIVE pg_status pg_wasm_invoke_{{ operation.function }
 {{ decode_arguments(operation, profile, "input.data()", packed_lists=plan.lists) }}
     const auto status = {{ operation.function }}(token{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}{% if output_width %}, &value{% endif %});
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 {% if operation.result.owned_name %}
-{% set release = "pg_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+{% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
 {% if output_width %}
 {{ write_value(operation.result, "value", "output.data()", 0, "output_values", owned=true, jni=false) | trim | indent(4, first=true) }}
 {% endif %}
-    pg_wasm::write(result, output);
-    return PG_OK;
+    polyglue_wasm::write(result, output);
+    return POLYGLUE_OK;
 }
 
 {% endfor %}

@@ -12,9 +12,9 @@
     } while (0)
 
 typedef struct Sensor {
-    pg_token completion;
-    pg_token execution;
-    pg_async_example_value_reading reading;
+    polyglue_token completion;
+    polyglue_token execution;
+    polyglue_async_example_value_reading reading;
     uint32_t starts;
     uint32_t destroys;
 } Sensor;
@@ -24,142 +24,142 @@ typedef struct Wakeup {
     unsigned destroys;
 } Wakeup;
 
-static void PG_CALL signal_ready(void* data) {
+static void POLYGLUE_CALL signal_ready(void* data) {
     Wakeup* wakeup = data;
     wakeup->signals += 1;
 }
 
-static void PG_CALL destroy_wakeup(void* data) {
+static void POLYGLUE_CALL destroy_wakeup(void* data) {
     Wakeup* wakeup = data;
     wakeup->destroys += 1;
 }
 
-static pg_status PG_CALL begin_calibration(void* cookie, pg_token completion, pg_token execution, pg_async_example_value_reading input, int16_t offset) {
+static polyglue_status POLYGLUE_CALL begin_calibration(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_async_example_value_reading input, int16_t offset) {
     Sensor* sensor = cookie;
     sensor->starts += 1;
 
     if (offset < 0) {
-        return PG_SCHEDULER_REJECTED;
+        return POLYGLUE_SCHEDULER_REJECTED;
     }
 
     sensor->completion = completion;
     sensor->execution = execution;
-    sensor->reading = (pg_async_example_value_reading){input.sensor, input.value - offset};
-    return PG_OK;
+    sensor->reading = (polyglue_async_example_value_reading){input.sensor, input.value - offset};
+    return POLYGLUE_OK;
 }
 
-static pg_status PG_CALL reset(void* cookie, pg_token completion, pg_token execution) {
+static polyglue_status POLYGLUE_CALL reset(void* cookie, polyglue_token completion, polyglue_token execution) {
     Sensor* sensor = cookie;
     sensor->starts += 1;
-    const pg_async_example_value_reading wrong_result = {0};
-    CHECK(pg_async_example_async_sensor_calibrate_complete(completion, wrong_result) == PG_INCOMPATIBLE_CONTRACT);
-    CHECK(pg_async_example_async_sensor_reset_fail(completion, PG_OK) == PG_INVALID_ARGUMENT);
-    CHECK(pg_async_example_async_sensor_reset_complete(completion) == PG_OK);
-    CHECK(pg_async_execution_end(execution) == PG_OK);
-    CHECK(pg_async_execution_release(execution) == PG_OK);
-    CHECK(pg_async_completion_release(completion) == PG_OK);
-    return PG_OK;
+    const polyglue_async_example_value_reading wrong_result = {0};
+    CHECK(polyglue_async_example_async_sensor_calibrate_complete(completion, wrong_result) == POLYGLUE_INCOMPATIBLE_CONTRACT);
+    CHECK(polyglue_async_example_async_sensor_reset_fail(completion, POLYGLUE_OK) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_async_example_async_sensor_reset_complete(completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(completion) == POLYGLUE_OK);
+    return POLYGLUE_OK;
 }
 
-static pg_status PG_CALL count(void* cookie, uint32_t* result) {
+static polyglue_status POLYGLUE_CALL count(void* cookie, uint32_t* result) {
     Sensor* sensor = cookie;
     *result = sensor->starts;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-static void PG_CALL destroy_sensor(void* cookie) {
+static void POLYGLUE_CALL destroy_sensor(void* cookie) {
     Sensor* sensor = cookie;
     sensor->destroys += 1;
 }
 
-static void finish_calibration(const Sensor* sensor, pg_status expected) {
-    CHECK(pg_async_example_async_sensor_reset_complete(sensor->completion) == PG_INCOMPATIBLE_CONTRACT);
-    CHECK(pg_async_example_async_sensor_calibrate_complete(sensor->completion, sensor->reading) == expected);
-    CHECK(pg_async_execution_end(sensor->execution) == PG_OK);
-    CHECK(pg_async_execution_release(sensor->execution) == PG_OK);
-    CHECK(pg_async_completion_release(sensor->completion) == PG_OK);
+static void finish_calibration(const Sensor* sensor, polyglue_status expected) {
+    CHECK(polyglue_async_example_async_sensor_reset_complete(sensor->completion) == POLYGLUE_INCOMPATIBLE_CONTRACT);
+    CHECK(polyglue_async_example_async_sensor_calibrate_complete(sensor->completion, sensor->reading) == expected);
+    CHECK(polyglue_async_execution_end(sensor->execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(sensor->execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(sensor->completion) == POLYGLUE_OK);
 }
 
 int main(void) {
-    const pg_async_example_interface_sensor_table table = {{PG_ABI_VERSION, sizeof(table)}, begin_calibration, reset, count};
+    const polyglue_async_example_interface_sensor_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, begin_calibration, reset, count};
     Sensor sensor = {0};
-    pg_token context = {0};
-    pg_token owner = {0};
-    pg_token operation = {0};
-    pg_async_example_value_reading result = {0};
-    pg_async_example_value_reading reading = {UINT64_MAX - 2, 781};
-    CHECK(pg_context_open(&context) == PG_OK);
-    CHECK(pg_async_example_interface_sensor_bind(context, &table, &sensor, destroy_sensor, &owner) == PG_OK);
+    polyglue_token context = {0};
+    polyglue_token owner = {0};
+    polyglue_token operation = {0};
+    polyglue_async_example_value_reading result = {0};
+    polyglue_async_example_value_reading reading = {UINT64_MAX - 2, 781};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_async_example_interface_sensor_bind(context, &table, &sensor, destroy_sensor, &owner) == POLYGLUE_OK);
 
-    CHECK(pg_async_example_call_sensor_calibrate(context, owner, reading, 58, &operation) == PG_OK);
+    CHECK(polyglue_async_example_call_sensor_calibrate(context, owner, reading, 58, &operation) == POLYGLUE_OK);
     reading.value = 0;
-    CHECK(pg_async_example_call_sensor_calibrate(context, owner, reading, 0, &operation) == PG_INVALID_ARGUMENT);
-    CHECK(pg_async_example_async_sensor_reset_take(operation) == PG_INCOMPATIBLE_CONTRACT);
-    CHECK(pg_async_example_async_sensor_calibrate_take(operation, &result) == PG_NOT_READY);
+    CHECK(polyglue_async_example_call_sensor_calibrate(context, owner, reading, 0, &operation) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_async_example_async_sensor_reset_take(operation) == POLYGLUE_INCOMPATIBLE_CONTRACT);
+    CHECK(polyglue_async_example_async_sensor_calibrate_take(operation, &result) == POLYGLUE_NOT_READY);
     Wakeup deferred = {0};
-    pg_notification notification = {&deferred, signal_ready, destroy_wakeup};
-    CHECK(pg_async_watch(operation, &notification) == PG_OK && notification.data == NULL);
+    polyglue_notification notification = {&deferred, signal_ready, destroy_wakeup};
+    CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK && notification.data == NULL);
     CHECK(deferred.signals == 0 && deferred.destroys == 0);
-    finish_calibration(&sensor, PG_OK);
+    finish_calibration(&sensor, POLYGLUE_OK);
     CHECK(deferred.signals == 1 && deferred.destroys == 1);
-    CHECK(pg_async_example_async_sensor_calibrate_take(operation, NULL) == PG_INVALID_ARGUMENT);
-    CHECK(pg_async_example_async_sensor_calibrate_take(operation, &result) == PG_OK);
+    CHECK(polyglue_async_example_async_sensor_calibrate_take(operation, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_async_example_async_sensor_calibrate_take(operation, &result) == POLYGLUE_OK);
     CHECK(result.sensor == UINT64_MAX - 2 && result.value == 723);
-    CHECK(pg_async_example_async_sensor_calibrate_take(operation, &result) == PG_INVALID_STATE);
-    CHECK(pg_async_operation_release(operation) == PG_OK);
+    CHECK(polyglue_async_example_async_sensor_calibrate_take(operation, &result) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
-    operation = (pg_token){0};
-    CHECK(pg_async_example_call_sensor_reset(context, owner, &operation) == PG_OK);
+    operation = (polyglue_token){0};
+    CHECK(polyglue_async_example_call_sensor_reset(context, owner, &operation) == POLYGLUE_OK);
     Wakeup immediate = {0};
-    notification = (pg_notification){&immediate, signal_ready, destroy_wakeup};
-    CHECK(pg_async_watch(operation, &notification) == PG_OK);
+    notification = (polyglue_notification){&immediate, signal_ready, destroy_wakeup};
+    CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK);
     CHECK(immediate.signals == 1 && immediate.destroys == 1);
-    CHECK(pg_async_example_async_sensor_reset_take(operation) == PG_OK);
-    CHECK(pg_async_operation_release(operation) == PG_OK);
+    CHECK(polyglue_async_example_async_sensor_reset_take(operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
-    operation = (pg_token){0};
-    CHECK(pg_async_example_call_sensor_calibrate(context, owner, reading, 0, &operation) == PG_OK);
-    CHECK(pg_async_example_async_sensor_calibrate_fail(sensor.completion, PG_PROVIDER_FAILED) == PG_OK);
-    CHECK(pg_async_execution_end(sensor.execution) == PG_OK);
-    CHECK(pg_async_execution_release(sensor.execution) == PG_OK);
-    CHECK(pg_async_completion_release(sensor.completion) == PG_OK);
-    CHECK(pg_async_example_async_sensor_calibrate_take(operation, &result) == PG_PROVIDER_FAILED);
+    operation = (polyglue_token){0};
+    CHECK(polyglue_async_example_call_sensor_calibrate(context, owner, reading, 0, &operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_example_async_sensor_calibrate_fail(sensor.completion, POLYGLUE_PROVIDER_FAILED) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(sensor.execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(sensor.execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(sensor.completion) == POLYGLUE_OK);
+    CHECK(polyglue_async_example_async_sensor_calibrate_take(operation, &result) == POLYGLUE_PROVIDER_FAILED);
     CHECK(result.value == 723);
-    CHECK(pg_async_operation_release(operation) == PG_OK);
+    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
-    operation = (pg_token){0};
-    CHECK(pg_async_example_call_sensor_calibrate(context, owner, reading, -1, &operation) == PG_OK);
-    CHECK(pg_async_example_async_sensor_calibrate_take(operation, &result) == PG_SCHEDULER_REJECTED);
+    operation = (polyglue_token){0};
+    CHECK(polyglue_async_example_call_sensor_calibrate(context, owner, reading, -1, &operation) == POLYGLUE_OK);
+    CHECK(polyglue_async_example_async_sensor_calibrate_take(operation, &result) == POLYGLUE_SCHEDULER_REJECTED);
     CHECK(result.value == 723);
-    CHECK(pg_async_operation_release(operation) == PG_OK);
+    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
-    operation = (pg_token){0};
-    pg_token source = {0};
-    pg_token token = {0};
-    CHECK(pg_cancel_source_create(context, &source) == PG_OK);
-    CHECK(pg_cancel_source_token(source, &token) == PG_OK);
-    CHECK(pg_async_example_async_sensor_calibrate_observing(context, owner, token, reading, 0, &operation) == PG_OK);
+    operation = (polyglue_token){0};
+    polyglue_token source = {0};
+    polyglue_token token = {0};
+    CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK);
+    CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
+    CHECK(polyglue_async_example_async_sensor_calibrate_observing(context, owner, token, reading, 0, &operation) == POLYGLUE_OK);
     Wakeup cancelled_wakeup = {0};
-    notification = (pg_notification){&cancelled_wakeup, signal_ready, destroy_wakeup};
-    CHECK(pg_async_watch(operation, &notification) == PG_OK);
-    CHECK(pg_cancel_source_request(source) == PG_OK);
+    notification = (polyglue_notification){&cancelled_wakeup, signal_ready, destroy_wakeup};
+    CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK);
+    CHECK(polyglue_cancel_source_request(source) == POLYGLUE_OK);
     CHECK(cancelled_wakeup.signals == 1 && cancelled_wakeup.destroys == 1);
     uint8_t cancelled = 0;
-    CHECK(pg_async_execution_cancelled(sensor.execution, &cancelled) == PG_OK && cancelled);
-    CHECK(pg_async_example_async_sensor_calibrate_take(operation, &result) == PG_CANCELLED);
-    pg_token rejected = {0};
-    CHECK(pg_async_example_async_sensor_reset_observing(context, owner, token, &rejected) == PG_CANCELLED && rejected.ticket == 0);
+    CHECK(polyglue_async_execution_cancelled(sensor.execution, &cancelled) == POLYGLUE_OK && cancelled);
+    CHECK(polyglue_async_example_async_sensor_calibrate_take(operation, &result) == POLYGLUE_CANCELLED);
+    polyglue_token rejected = {0};
+    CHECK(polyglue_async_example_async_sensor_reset_observing(context, owner, token, &rejected) == POLYGLUE_CANCELLED && rejected.ticket == 0);
     uint32_t started = 0;
-    CHECK(pg_async_example_call_sensor_count(owner, &started) == PG_OK && started == 5);
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_DRAIN_PENDING && sensor.destroys == 0);
-    finish_calibration(&sensor, PG_CANCELLED);
+    CHECK(polyglue_async_example_call_sensor_count(owner, &started) == POLYGLUE_OK && started == 5);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING && sensor.destroys == 0);
+    finish_calibration(&sensor, POLYGLUE_CANCELLED);
     CHECK(sensor.destroys == 1);
     CHECK(cancelled_wakeup.signals == 1 && cancelled_wakeup.destroys == 1);
-    CHECK(pg_async_operation_release(operation) == PG_OK);
-    CHECK(pg_cancel_source_release(source) == PG_OK);
-    CHECK(pg_cancel_token_release(token) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK);
-    CHECK(pg_context_release(context) == PG_OK);
+    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_cancel_source_release(source) == POLYGLUE_OK);
+    CHECK(polyglue_cancel_token_release(token) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
+    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
     return 0;
 }

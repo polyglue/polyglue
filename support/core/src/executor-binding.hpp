@@ -8,7 +8,7 @@ namespace polyglue {
 // A binding owns its executor only after publication, so a failed attach or bind leaves the executor with its caller.
 class ExecutorBinding {
    public:
-    explicit ExecutorBinding(pg_executor descriptor) noexcept : descriptor_(descriptor) {}
+    explicit ExecutorBinding(polyglue_executor descriptor) noexcept : descriptor_(descriptor) {}
 
     ~ExecutorBinding() {
         if (accepted_ && descriptor_.destroy != nullptr) {
@@ -21,10 +21,10 @@ class ExecutorBinding {
 
     void accept() noexcept { accepted_ = true; }
     bool is_current() const noexcept { return descriptor_.is_current(descriptor_.cookie) != 0; }
-    pg_status submit(pg_task task) const noexcept { return descriptor_.submit(descriptor_.cookie, task); }
+    polyglue_status submit(polyglue_task task) const noexcept { return descriptor_.submit(descriptor_.cookie, task); }
 
    private:
-    pg_executor descriptor_;
+    polyglue_executor descriptor_;
     bool accepted_ = false;
 };
 

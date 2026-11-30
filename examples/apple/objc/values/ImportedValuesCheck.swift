@@ -5,14 +5,14 @@ import PolyGlueValuesFixture
 @main
 struct ImportedValuesCheck {
     static func main() throws {
-        var context = pg_token()
-        precondition(pg_context_open(&context) == PG_OK)
+        var context = polyglue_token()
+        precondition(polyglue_context_open(&context) == POLYGLUE_OK)
 
         try autoreleasepool {
-            var token = pg_token()
-            precondition(bind_cpp_value_store(context, &token) == PG_OK)
+            var token = polyglue_token()
+            precondition(bind_cpp_value_store(context, &token) == POLYGLUE_OK)
             let owner = try ObjcProvider(retainingNativeOwner: token)
-            precondition(pg_provider_release(token) == PG_OK)
+            precondition(polyglue_provider_release(token) == POLYGLUE_OK)
 
             var error: NSError?
             guard let api = connectStore(owner, error: &error) else {
@@ -31,13 +31,13 @@ struct ImportedValuesCheck {
                 _ = try api.text("bad result")
                 preconditionFailure("Native provider returned invalid UTF-8 without an error")
             } catch let error as NSError {
-                precondition(error.domain == PGObjcErrorDomain && error.code == Int(PG_INVALID_DESCRIPTOR))
+                precondition(error.domain == PolyGlueObjcErrorDomain && error.code == Int(POLYGLUE_INVALID_DESCRIPTOR))
             }
 
             try owner.close()
         }
 
-        precondition(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK)
+        precondition(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK)
         print("Swift imported Objective-C text and bytes interop passed")
     }
 }

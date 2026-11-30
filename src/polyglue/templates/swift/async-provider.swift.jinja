@@ -1,9 +1,9 @@
-private func _pg_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?, _ completion: pg_token, _ execution: pg_token{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}) -> pg_status {
+private func _polyglue_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?, _ completion: polyglue_token, _ execution: polyglue_token{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}) -> polyglue_status {
     guard let cookie else {
-        return PG_INVALID_ARGUMENT
+        return POLYGLUE_INVALID_ARGUMENT
     }
 
-    let provider = _pg_{{ interface.c_name }}_Storage.fromCookie(cookie)
+    let provider = _polyglue_{{ interface.c_name }}_Storage.fromCookie(cookie)
 {% set throwing_input = op.arguments | selectattr("type.owned_name") | list or op.arguments | map(attribute="type.c_name") | select("in", throwing_types) | list %}
 {% if throwing_input %}
 
@@ -16,16 +16,16 @@ let input{{ loop.index }} = {{ from_c(arg.type, "arg" ~ loop.index) }}
 {% endfor %}
 Swift.Task {
     defer {
-        _ = pg_async_execution_end(execution)
-        _ = pg_async_execution_release(execution)
-        _ = pg_async_completion_release(completion)
+        _ = polyglue_async_execution_end(execution)
+        _ = polyglue_async_execution_release(execution)
+        _ = polyglue_async_completion_release(completion)
     }
 
     var cancelled: Swift.UInt8 = 0
-    let status = pg_async_execution_cancelled(execution, &cancelled)
+    let status = polyglue_async_execution_cancelled(execution, &cancelled)
 
-    guard status == PG_OK && cancelled == 0 else {
-        _ = {{ op.async_prefix }}_fail(completion, status == PG_OK ? PG_CANCELLED : status)
+    guard status == POLYGLUE_OK && cancelled == 0 else {
+        _ = {{ op.async_prefix }}_fail(completion, status == POLYGLUE_OK ? POLYGLUE_CANCELLED : status)
         return
     }
 
@@ -39,21 +39,21 @@ Swift.Task {
         _ = {{ op.async_prefix }}_complete(completion{% if op.result.c_name != "void" %}, {{ to_c(op.result, "value") }}{% endif %})
 {% endif %}
     } catch let error as PolyGlueRuntimeError {
-        let valid = error.status > PG_OK && error.status <= PG_STATUS_LAST && error.status != PG_DRAIN_PENDING && error.status != PG_NOT_READY
-        _ = {{ op.async_prefix }}_fail(completion, valid ? error.status : PG_PROVIDER_FAILED)
+        let valid = error.status > POLYGLUE_OK && error.status <= POLYGLUE_STATUS_LAST && error.status != POLYGLUE_DRAIN_PENDING && error.status != POLYGLUE_NOT_READY
+        _ = {{ op.async_prefix }}_fail(completion, valid ? error.status : POLYGLUE_PROVIDER_FAILED)
     } catch is Swift.CancellationError {
-        _ = {{ op.async_prefix }}_fail(completion, PG_CANCELLED)
+        _ = {{ op.async_prefix }}_fail(completion, POLYGLUE_CANCELLED)
     } catch {
-        _ = {{ op.async_prefix }}_fail(completion, PG_PROVIDER_FAILED)
+        _ = {{ op.async_prefix }}_fail(completion, POLYGLUE_PROVIDER_FAILED)
     }
 }
-return PG_OK
+return POLYGLUE_OK
 {% endfilter %}
 {% if throwing_input %}
     } catch let error as PolyGlueRuntimeError {
-        return error.status == PG_OK ? PG_PROVIDER_FAILED : error.status
+        return error.status == POLYGLUE_OK ? POLYGLUE_PROVIDER_FAILED : error.status
     } catch {
-        return PG_PROVIDER_FAILED
+        return POLYGLUE_PROVIDER_FAILED
     }
 {% endif %}
 }

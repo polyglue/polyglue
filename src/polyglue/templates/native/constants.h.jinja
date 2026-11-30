@@ -8,7 +8,7 @@ static const {{ constant.type.c_name }} {{ constant.c_name }} = { polyglue_priva
 static const {{ constant.type.c_name }} {{ constant.c_name }} = { NULL, UINT64_C(0) };
 {% endif %}
 {% elif constant.type.value_kind %}
-static const pg_bytes_view {{ constant.c_name }} = {{ c_scalar(constant.type, constant.default, members) }};
+static const polyglue_bytes_view {{ constant.c_name }} = {{ c_scalar(constant.type, constant.default, members) }};
 {% else %}
 #define {{ constant.c_name }} {{ c_scalar(constant.type, constant.default, members) }}
 {% endif %}

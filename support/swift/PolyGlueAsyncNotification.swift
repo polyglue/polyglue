@@ -7,60 +7,60 @@ final class PolyGlueAsyncNotification: Swift.Sendable {
         self.ready = ready
     }
 
-    static func wait<Output: Swift.Sendable>(for operation: pg_token, read: @escaping @Sendable (pg_token) throws -> Output) async throws -> Output {
+    static func wait<Output: Swift.Sendable>(for operation: polyglue_token, read: @escaping @Sendable (polyglue_token) throws -> Output) async throws -> Output {
         try await Swift.withCheckedThrowingContinuation { continuation in
             let root = Unmanaged.passRetained(PolyGlueAsyncNotification {
                 let result = Swift.Result { try read(operation) }
-                let released = pg_async_operation_release(operation)
+                let released = polyglue_async_operation_release(operation)
 
                 // A cancellation handler can notify inline while holding Swift task locks.
                 Swift.Task {
-                    if released == PG_OK {
+                    if released == POLYGLUE_OK {
                         continuation.resume(with: result)
                     } else {
                         continuation.resume(throwing: PolyGlueRuntimeError(status: released))
                     }
                 }
             })
-            let notify: pg_notify = { cookie in
+            let notify: polyglue_notify = { cookie in
                 if let cookie {
                     Unmanaged<PolyGlueAsyncNotification>.fromOpaque(cookie).takeUnretainedValue().ready()
                 }
             }
-            let destroy: pg_notify = { cookie in
+            let destroy: polyglue_notify = { cookie in
                 if let cookie {
                     Unmanaged<PolyGlueAsyncNotification>.fromOpaque(cookie).release()
                 }
             }
-            var notification = pg_notification(data: root.toOpaque(), notify: notify, destroy: destroy)
-            let status = pg_async_watch(operation, &notification)
+            var notification = polyglue_notification(data: root.toOpaque(), notify: notify, destroy: destroy)
+            let status = polyglue_async_watch(operation, &notification)
 
-            if status != PG_OK {
+            if status != POLYGLUE_OK {
                 root.release()
-                _ = pg_async_operation_release(operation)
+                _ = polyglue_async_operation_release(operation)
                 continuation.resume(throwing: PolyGlueRuntimeError(status: status))
             }
         }
     }
 
-    static func materialize<Output>(_ cookie: Swift.UnsafeMutableRawPointer?, read: () throws -> Output) -> pg_status {
+    static func materialize<Output>(_ cookie: Swift.UnsafeMutableRawPointer?, read: () throws -> Output) -> polyglue_status {
         guard let cookie else {
-            return PG_INVALID_ARGUMENT
+            return POLYGLUE_INVALID_ARGUMENT
         }
 
         do {
             let value = try read()
             cookie.assumingMemoryBound(to: Swift.Optional<Output>.self).pointee = value
-            return PG_OK
+            return POLYGLUE_OK
         } catch let error as PolyGlueRuntimeError {
             return error.status
         } catch {
-            return PG_INVALID_DESCRIPTOR
+            return POLYGLUE_INVALID_DESCRIPTOR
         }
     }
 
-    static func check(_ status: pg_status) throws {
-        if status == PG_CANCELLED {
+    static func check(_ status: polyglue_status) throws {
+        if status == POLYGLUE_CANCELLED {
             throw Swift.CancellationError()
         }
 

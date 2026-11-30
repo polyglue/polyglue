@@ -7,26 +7,26 @@
 extern "C" {
 #endif
 
-#define PG_MAX_EXECUTOR_NAME_BYTES UINT64_C(64)
+#define POLYGLUE_MAX_EXECUTOR_NAME_BYTES UINT64_C(64)
 
-typedef struct pg_task {
+typedef struct polyglue_task {
     void* data;
-    void(PG_CALL* run)(void* data);
-    void(PG_CALL* abandon)(void* data);
-} pg_task;
+    void(POLYGLUE_CALL* run)(void* data);
+    void(POLYGLUE_CALL* abandon)(void* data);
+} polyglue_task;
 
-typedef struct pg_executor {
-    pg_abi_header header;
+typedef struct polyglue_executor {
+    polyglue_abi_header header;
     void* cookie;
-    uint8_t(PG_CALL* is_current)(void* cookie);
-    pg_status(PG_CALL* submit)(void* cookie, pg_task task);
-    void(PG_CALL* destroy)(void* cookie);
-} pg_executor;
+    uint8_t(POLYGLUE_CALL* is_current)(void* cookie);
+    polyglue_status(POLYGLUE_CALL* submit)(void* cookie, polyglue_task task);
+    void(POLYGLUE_CALL* destroy)(void* cookie);
+} polyglue_executor;
 
-PG_API pg_status PG_CALL pg_context_attach(pg_token scope, const pg_executor* owner, pg_token* attachment);
-PG_API pg_status PG_CALL pg_attachment_bind_executor(pg_token attachment, pg_bytes_view name, const pg_executor* executor);
-PG_API pg_status PG_CALL pg_attachment_is_current(pg_token attachment, pg_bytes_view name, uint8_t* current);
-PG_API pg_status PG_CALL pg_attachment_submit(pg_token attachment, pg_bytes_view name, pg_task task);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_attach(polyglue_token scope, const polyglue_executor* owner, polyglue_token* attachment);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_bind_executor(polyglue_token attachment, polyglue_bytes_view name, const polyglue_executor* executor);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_is_current(polyglue_token attachment, polyglue_bytes_view name, uint8_t* current);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_submit(polyglue_token attachment, polyglue_bytes_view name, polyglue_task task);
 
 #ifdef __cplusplus
 }

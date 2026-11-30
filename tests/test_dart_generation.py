@@ -27,18 +27,18 @@ def test_dart_emits_native_package_with_exact_types_and_shared_abi(tmp_path):
     compiler.generate("dart", tmp_path / "named-bundle")
     assert "name: sample_bindings" in (tmp_path / "named-bundle/dart/pubspec.yaml").read_text(encoding="utf-8")
     src = dart / "dart/lib/src"
-    record = (src / "pg_sample_tools_value_value.dart").read_text(encoding="utf-8")
+    record = (src / "polyglue_sample_tools_value_value.dart").read_text(encoding="utf-8")
     assert "final BigInt upper;" in record
     assert "final int index;" in record
     assert "checkedBigInt(value.upper, false).toSigned(64).toInt()" in record
     assert "decodeInt(words[offset + 2], 16, true)" in record
-    interface = (src / "pg_sample_tools_interface_probe.dart").read_text(encoding="utf-8")
+    interface = (src / "polyglue_sample_tools_interface_probe.dart").read_text(encoding="utf-8")
     assert "Nest read(Nest value);" in interface
     assert "BigInt add(BigInt value, int count);" in interface
     assert "void reset();" in interface
     bridge = (dart / "polyglue-dart.cpp").read_text(encoding="utf-8")
-    assert "pg_dart_check_contract(std::uint64_t first" in bridge
-    assert "const pg_dart::Entry entry(attachment);" in bridge
+    assert "polyglue_dart_check_contract(std::uint64_t first" in bridge
+    assert "const polyglue_dart::Entry entry(attachment);" in bridge
 
     manifest = json.loads((dart / "polyglue-manifest.json").read_text(encoding="utf-8"))
     assert "support/dart/dart-target.cmake" in manifest["files"]
@@ -60,10 +60,10 @@ def test_dart_generates_nominal_values_and_canonical_ffi_words(tmp_path):
 
     assert (dart / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     paths = dart / "dart/lib/src"
-    assert "Low(-2147483648)" in (paths / "pg_demo_enum_mode.dart").read_text(encoding="utf-8")
-    assert "Access._(2147483648)" in (paths / "pg_demo_flags_access.dart").read_text(encoding="utf-8")
-    record = (paths / "pg_demo_value_sample.dart").read_text(encoding="utf-8")
-    assert "import 'pg_demo_enum_mode.dart';" in record
+    assert "Low(-2147483648)" in (paths / "polyglue_demo_enum_mode.dart").read_text(encoding="utf-8")
+    assert "Access._(2147483648)" in (paths / "polyglue_demo_flags_access.dart").read_text(encoding="utf-8")
+    record = (paths / "polyglue_demo_value_sample.dart").read_text(encoding="utf-8")
+    assert "import 'polyglue_demo_enum_mode.dart';" in record
     assert "Mode.fromRawValue(words[offset + 0].toSigned(32))" in record
     assert "Access.fromBits(words[offset + 1])" in record
     assert "words[offset + 0] = value.mode.rawValue.toUnsigned(32);" in record
@@ -114,16 +114,16 @@ def test_dart_values_share_the_c_abi_and_keep_binary_fields_independent(tmp_path
 
     assert (result / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     src = result / "dart/lib/src"
-    record = (src / "pg_demo_value_blob.dart").read_text(encoding="utf-8")
-    interface = (src / "pg_demo_interface_store.dart").read_text(encoding="utf-8")
+    record = (src / "polyglue_demo_value_blob.dart").read_text(encoding="utf-8")
+    interface = (src / "polyglue_demo_interface_store.dart").read_text(encoding="utf-8")
     shim = (result / "polyglue-dart.cpp").read_text(encoding="utf-8")
 
     assert "_value = Uint8List.fromList(value)" in record
     assert "Uint8List get value => Uint8List.fromList(_value)" in record
     assert "String text(String value)" in interface
     assert "Uint8List raw(Uint8List value)" in interface
-    assert "references->copy(offset + 0, PG_VALUE_BYTES, value.value)" in shim
-    assert "references->copy(offset + 1, PG_VALUE_UTF8, value.label)" in shim
+    assert "references->copy(offset + 0, POLYGLUE_VALUE_BYTES, value.value)" in shim
+    assert "references->copy(offset + 1, POLYGLUE_VALUE_UTF8, value.label)" in shim
 
 
 def test_dart_async_consumers_use_the_shared_native_contract(tmp_path):
@@ -139,17 +139,17 @@ def test_dart_async_consumers_use_the_shared_native_contract(tmp_path):
 
     assert (dart / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     bindings = dart / "dart/lib/src"
-    interface = (bindings / "pg_demo_interface_probe.dart").read_text(encoding="utf-8")
+    interface = (bindings / "polyglue_demo_interface_probe.dart").read_text(encoding="utf-8")
     library = (bindings / "native_bindings.dart").read_text(encoding="utf-8")
-    adapter = (bindings / "pg_demo_interface_probe_adapter.dart").read_text(encoding="utf-8")
+    adapter = (bindings / "polyglue_demo_interface_probe_adapter.dart").read_text(encoding="utf-8")
     bridge = (dart / "polyglue-dart.cpp").read_text(encoding="utf-8")
     assert "Future<Payload> send(Payload payload);" in interface
     assert "Future<void> reset();" in interface
     assert "Future<R> connectProbe<R>" in library
     assert "return _bridge.invokeAsync" in adapter
-    assert "pg_dart_start_pg_demo_call_probe_send" in bridge
-    assert "pg_dart_take_pg_demo_call_probe_send" in bridge
-    assert "polyglue_private_pg_demo_async_probe_send_deliver" in bridge
+    assert "polyglue_dart_start_polyglue_demo_call_probe_send" in bridge
+    assert "polyglue_dart_take_polyglue_demo_call_probe_send" in bridge
+    assert "polyglue_private_polyglue_demo_async_probe_send_deliver" in bridge
 
 
 def test_dart_result_preserves_native_tags_for_both_binding_directions(tmp_path):
@@ -165,16 +165,16 @@ def test_dart_result_preserves_native_tags_for_both_binding_directions(tmp_path)
 
     assert (dart / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     src = dart / "dart/lib/src"
-    interface = (src / "pg_demo_interface_login.dart").read_text(encoding="utf-8")
-    adapter = (src / "pg_demo_interface_proof_adapter.dart").read_text(encoding="utf-8")
+    interface = (src / "polyglue_demo_interface_login.dart").read_text(encoding="utf-8")
+    adapter = (src / "polyglue_demo_interface_proof_adapter.dart").read_text(encoding="utf-8")
     bridge = (dart / "polyglue-dart.cpp").read_text(encoding="utf-8")
     assert "Future<Result<Session, Fault>> start()" in interface
     assert "Future<VoidResult<String>> end()" in interface
     assert "outputValues.writeBytes(1, value.value)" in adapter
     assert "output[0] = 1" in adapter
     assert "switch (output[0])" in adapter
-    assert "write_pg_demo_value_session(value.payload.success, words, offset + 1, references)" in bridge
-    assert "references->copy(offset + 1, PG_VALUE_BYTES, value.payload.success)" in bridge
+    assert "write_polyglue_demo_value_session(value.payload.success, words, offset + 1, references)" in bridge
+    assert "references->copy(offset + 1, POLYGLUE_VALUE_BYTES, value.payload.success)" in bridge
 
 
 def test_dart_result_tag_counts_against_the_bridge_limit(tmp_path):
@@ -203,15 +203,15 @@ def test_dart_optional_values_use_nullable_types_and_validate_active_payloads(tm
 
     assert (output / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     paths = output / "dart/lib/src"
-    record = (paths / "pg_demo_value_filter.dart").read_text(encoding="utf-8")
+    record = (paths / "polyglue_demo_value_filter.dart").read_text(encoding="utf-8")
     assert "Filter(String name, {Uint8List? payload, Mode? mode, double? score})" in record
     assert "payload == null ? null : Uint8List.fromList(payload)" in record
     assert "sameResultValue(score, other.score)" in record
     assert "name: switch" not in record
-    assert "Future<Filter?> find(String? query);" in (paths / "pg_demo_interface_probe.dart").read_text(encoding="utf-8")
-    assert "Result<int?, Uint8List?> select(Filter? input);" in (paths / "pg_demo_interface_selector.dart").read_text(encoding="utf-8")
+    assert "Future<Filter?> find(String? query);" in (paths / "polyglue_demo_interface_probe.dart").read_text(encoding="utf-8")
+    assert "Result<int?, Uint8List?> select(Filter? input);" in (paths / "polyglue_demo_interface_selector.dart").read_text(encoding="utf-8")
     bridge = (output / "polyglue-dart.cpp").read_text(encoding="utf-8")
-    assert "value = pg_demo_optional_bytes_none();" in bridge
+    assert "value = polyglue_demo_optional_bytes_none();" in bridge
     assert "if (!references->has(offset + 1))" in bridge
     assert "std::uint32_t offset, [[maybe_unused]] polyglue::ByteValues* references" in bridge
-    assert "value = pg_demo_optional_bytes_some(payload);" in bridge
+    assert "value = polyglue_demo_optional_bytes_some(payload);" in bridge

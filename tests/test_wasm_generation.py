@@ -31,8 +31,8 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
     assert "echo(_arg1: Sample): Sample;" in types
     assert "reset(): void;" in types
     wasm = (bundle / "polyglue-wasm.cpp").read_text(encoding="utf-8")
-    assert "pg_wasm_invoke_pg_demo_call_probe_echo" in wasm
-    assert "pg_wasm_check_contract(std::uint64_t first" in wasm
+    assert "polyglue_wasm_invoke_polyglue_demo_call_probe_echo" in wasm
+    assert "polyglue_wasm_check_contract(std::uint64_t first" in wasm
     assert "const contract = [" in js
     assert "provider->call(2, input, output)" in wasm
     assert "std::array<std::uint64_t, 2> input" in wasm
@@ -58,11 +58,11 @@ def test_wasm_generates_checked_nominal_values_and_type_brands(tmp_path):
     assert "export const Mode = Object.freeze" in js
     assert "Low: -2147483648" in js
     assert "Remote: 2147483648" in js
-    assert "_pgRequireMode(decodeInteger(words[offset + 0], 32, true))" in js
-    assert "BigInt.asUintN(32, BigInt(_pgRequireAccess(_arg2)))" in js
+    assert "polyglueRequireMode(decodeInteger(words[offset + 0], 32, true))" in js
+    assert "BigInt.asUintN(32, BigInt(polyglueRequireAccess(_arg2)))" in js
     types = (wasm / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
-    assert "export type Mode = (-2147483648 | 7) & { readonly [_pgModeBrand]: void };" in types
-    assert "export type Access = number & { readonly [_pgAccessBrand]: void };" in types
+    assert "export type Mode = (-2147483648 | 7) & { readonly [polyglueModeBrand]: void };" in types
+    assert "export type Access = number & { readonly [polyglueAccessBrand]: void };" in types
     bridge = (wasm / "polyglue-wasm.cpp").read_text(encoding="utf-8")
     assert "static_cast<std::uint64_t>(input.data()[1]) > 4294967295ULL" in bridge
 
@@ -100,8 +100,8 @@ def test_wasm_values_use_typed_accessors_and_shared_c_descriptors(tmp_path):
     assert "return new Uint8Array(this.#content)" in js
 
     bridge = (wasm / "polyglue-wasm.cpp").read_text(encoding="utf-8")
-    assert "references->copy(offset + 0, PG_VALUE_BYTES, value.content)" in bridge
-    assert "references->copy(offset + 1, PG_VALUE_UTF8, value.label)" in bridge
+    assert "references->copy(offset + 0, POLYGLUE_VALUE_BYTES, value.content)" in bridge
+    assert "references->copy(offset + 1, POLYGLUE_VALUE_UTF8, value.label)" in bridge
 
 
 def test_wasm_optional_values_distinguish_null_omission_and_undefined(tmp_path):
@@ -123,7 +123,7 @@ def test_wasm_optional_values_distinguish_null_omission_and_undefined(tmp_path):
     js = (output / "polyglue-wasm.mjs").read_text(encoding="utf-8")
     assert 'Object.hasOwn(options, "attachment") ? options.attachment : null' in js
     assert "decodeOptional(words[offset + 0], () => values.readBytes(offset + 0 + 1))" in js
-    assert 'invoke(retained, "_pg_wasm_invoke_pg_demo_call_store_limit", 2, 2, false, false,' in js
+    assert 'invoke(retained, "_polyglue_wasm_invoke_polyglue_demo_call_store_limit", 2, 2, false, false,' in js
 
 
 def test_wasm_generates_scalar_arrays_with_typed_defaults_and_shared_c_descriptors(tmp_path):

@@ -11,20 +11,20 @@
 
 namespace dart = polyglue::dart;
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_bind_arrays(const pg_token* context, pg_token* owner) {
-    return pg_fixture_array_bind_cpp(*context, owner);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_arrays(const polyglue_token* context, polyglue_token* owner) {
+    return polyglue_fixture_array_bind_cpp(*context, owner);
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_bind_lists(const pg_token* context, pg_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_lists(const polyglue_token* context, polyglue_token* owner) {
     try {
         std::unique_ptr<arrays::ListStore::Provider> provider = std::make_unique<ListProvider>();
         return arrays::ListStore::bind(*context, provider, owner);
     } catch (const std::bad_alloc&) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify_arrays(dart::Attachment* attachment, const pg_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_arrays(dart::Attachment* attachment, const polyglue_token* owner) {
     try {
         const dart::Entry entry(attachment);
         const auto store = arrays::SyncStore::connect(*owner);
@@ -39,14 +39,14 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify_arrays(dart::Attac
         const auto lists = store->lists(input);
 
         if (lists.blobs != blobs || lists.names != input.names || lists.selected != input.selected || lists.exact != values || lists.narrow != input.narrow || store->numbers({0, 255, 0}) != input.narrow) {
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
         try {
             store->numbers({7});
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         } catch (const polyglue::RuntimeError& error) {
-            if (error.status() != PG_INVALID_DESCRIPTOR) {
+            if (error.status() != POLYGLUE_INVALID_DESCRIPTOR) {
                 return error.status();
             }
         }
@@ -54,10 +54,10 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify_arrays(dart::Attac
         const bool matches = packet.label == "x" && packet.enabled == polyglue::BoolArray{true, false} && !packet.samples && store->wide(values) == values &&
                              success.isSuccess() && success.value() == std::vector<float>{1.5f} && !failure.isSuccess() && failure.error() == polyglue::BoolArray{true, false} &&
                              defaults.signedValues == std::vector<std::int64_t>{INT64_MIN, INT64_MAX} && defaults.unsignedValues == std::vector<std::uint64_t>{UINT64_MAX};
-        return matches ? PG_OK : PG_INVALID_DESCRIPTOR;
+        return matches ? POLYGLUE_OK : POLYGLUE_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();
     } catch (...) {
-        return PG_INTERNAL_ERROR;
+        return POLYGLUE_INTERNAL_ERROR;
     }
 }

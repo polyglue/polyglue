@@ -1,7 +1,7 @@
 {% for definition in plan.enums %}
 {% set name = definition.type.cpp_name %}
-declare const _pg{{ name }}Brand: unique symbol;
-export type {{ name }} = {% if definition.flags %}number{% else %}({% for member in definition.members %}{{ member.value }}{% if not loop.last %} | {% endif %}{% endfor %}){% endif %} & { readonly [_pg{{ name }}Brand]: void };
+declare const polyglue{{ name }}Brand: unique symbol;
+export type {{ name }} = {% if definition.flags %}number{% else %}({% for member in definition.members %}{{ member.value }}{% if not loop.last %} | {% endif %}{% endfor %}){% endif %} & { readonly [polyglue{{ name }}Brand]: void };
 export const {{ name }}: {
 {% for member in definition.members %}
     readonly {{ member.cpp_name }}: {{ member.value }} & {{ name }};

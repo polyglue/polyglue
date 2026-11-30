@@ -3,12 +3,12 @@
 {% set has_success = success.c_name != "void" %}
 {% set swift_void = not has_success and failure.nominal == "enum" %}
 {% set branches = (("success", success), ("failure", failure)) %}
-private func _pgWithNative<Output>(_ value: {{ result | swift_type }}, _ body: ({{ result.c_name }}) throws -> Output) {{ "throws" if result.captures_list else "rethrows" }} -> Output {
+private func polyglueWithNative<Output>(_ value: {{ result | swift_type }}, _ body: ({{ result.c_name }}) throws -> Output) {{ "throws" if result.captures_list else "rethrows" }} -> Output {
     switch value {
 {% for label, type in branches %}
     case .{{ label }}{% if type.c_name != "void" %}(let payload){% endif %}:
 {% if type.owned_name %}
-        try {{ with_view(type, "payload") }} { _pgView1 in
+        try {{ with_view(type, "payload") }} { polyglueView1 in
             try body({{ result.c_name }}_{{ label }}({{ to_c(type, "payload", 1) }}))
         }
 {% else %}
@@ -19,9 +19,9 @@ private func _pgWithNative<Output>(_ value: {{ result | swift_type }}, _ body: (
 }
 
 {% for native in (result.c_name, result.owned_name) %}
-private func _pgFromNative(_ value: {{ native }}) throws -> {{ result | swift_type }} {
+private func polyglueFromNative(_ value: {{ native }}) throws -> {{ result | swift_type }} {
     guard value.initialized == 1 else {
-        throw PolyGlueRuntimeError(status: PG_INVALID_DESCRIPTOR)
+        throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
     }
 
     switch value.tag {
@@ -30,7 +30,7 @@ private func _pgFromNative(_ value: {{ native }}) throws -> {{ result | swift_ty
         return .{{ label }}{% if type.c_name != "void" %}({{ from_c(type, "value.payload." ~ label) }}){% elif swift_void %}(()){% endif +%}
 {% endfor %}
     default:
-        throw PolyGlueRuntimeError(status: PG_INVALID_DESCRIPTOR)
+        throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
     }
 }
 

@@ -2,7 +2,7 @@
 
 The Objective-C backend emits immutable Foundation records, typed protocols and ARC adapters for synchronous boolean, integer, floating-point, enum, flags, text, bytes, scalar array and record contracts. It uses the same C ABI and support runtime as [C and C++](native-generation.md).
 
-Set `targets.objc.module` for the Clang module name and `targets.objc.prefix` for the Objective-C public symbol prefix. The defaults derive independently from the IDL name. For `calculator` they are `Calculator` and `PGCalculator`. An explicit empty prefix emits unprefixed names. The [calculator manifest](../examples/native/module.yaml) specifies `AppCalculator` and `Calc`. Objective-C imports `AppCalculator` and uses `CalcOperands`. Swift imports the same `AppCalculator` module and uses `Operands`.
+Set `targets.objc.module` for the Clang module name and `targets.objc.prefix` for the Objective-C public symbol prefix. The defaults derive independently from the IDL name. For `calculator` they are `Calculator` and `PolyGlueCalculator`. An explicit empty prefix emits unprefixed names. The [calculator manifest](../examples/native/module.yaml) specifies `AppCalculator` and `Calc`. Objective-C imports `AppCalculator` and uses `CalcOperands`. Swift imports the same `AppCalculator` module and uses `Operands`.
 
 ```bash
 uv sync --locked
@@ -19,19 +19,19 @@ swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I 
 
 The Objective-C test imports the generated module and calls a C++ provider. An application-owned C++ thread calls the registered Objective-C provider. The Swift executable uses the same module and registers a Swift implementation of its imported protocol. Both executables have run on macOS arm64 and the iOS arm64 simulator.
 
-IDL enums become `NS_CLOSED_ENUM` with an `int32_t` raw value. Flags become `NS_OPTIONS` with a `uint32_t` mask. Swift imports the same public types as a closed enum and an `OptionSet`. Unknown values and bits fail at the call boundary, including in nested records. For example, Objective-C combines `PGModesAccessRead | PGModesAccessRemote`, and Swift forms `let access: Access = [.Read, .Remote]`. [Shared IDL](../examples/nominal/modes.idl) · [Objective-C and Swift fixtures](../examples/apple/objc/nominal) · [CI build commands](../.github/workflows/objective-c.yml)
+IDL enums become `NS_CLOSED_ENUM` with an `int32_t` raw value. Flags become `NS_OPTIONS` with a `uint32_t` mask. Swift imports the same public types as a closed enum and an `OptionSet`. Unknown values and bits fail at the call boundary, including in nested records. For example, Objective-C combines `PolyGlueModesAccessRead | PolyGlueModesAccessRemote`, and Swift forms `let access: Access = [.Read, .Remote]`. [Shared IDL](../examples/nominal/modes.idl) · [Objective-C and Swift fixtures](../examples/apple/objc/nominal) · [CI build commands](../.github/workflows/objective-c.yml)
 
 The Swift compiler owns the raw-value initializer of an imported Objective-C enum. PolyGlue checks the actual value at the generated call boundary on every toolchain.
 
 In your native project, enable Objective-C and Objective-C++, include the generated support CMake project and its `support/objc/objc-target.cmake`, and link `PolyGlue::objc`. Compile the generated `.mm` files with ARC and add the generated `objc/` directory to the module search path.
 
-Binding requires an explicit native context. The returned `PGObjcProvider` owns a ticket and can explicitly close it. Connecting returns an ARC-managed proxy with a separate ticket. A ticket obtained with `retainNativeOwner:error:` requires one explicit native release. Providers must permit invocation and final release on the admitted native thread. Generated callbacks open a local autorelease pool and translate provider failures to PolyGlue status codes. The Objective-C proxy exposes those statuses as NSError.
+Binding requires an explicit native context. The returned `PolyGlueObjcProvider` owns a ticket and can explicitly close it. Connecting returns an ARC-managed proxy with a separate ticket. A ticket obtained with `retainNativeOwner:error:` requires one explicit native release. Providers must permit invocation and final release on the admitted native thread. Generated callbacks open a local autorelease pool and translate provider failures to PolyGlue status codes. The Objective-C proxy exposes those statuses as NSError.
 
 This initial profile supports standalone Objective-C generation and its Swift importer surface. A combined product with the separate [native Swift backend](swift-generation.md), async and stream operations, and physical-device coverage remain open.
 
 ## Text and bytes
 
-Use `NSString *` for `string` and `NSData *` for `bytes`. Swift imports them as `String` and `Data`. Text preserves the exact Unicode scalar sequence, including leading U+FEFF, decomposed characters and embedded NUL. Malformed UTF-16 in an argument reports `PG_INVALID_ARGUMENT`. Invalid text returned by a provider reports `PG_INVALID_DESCRIPTOR`.
+Use `NSString *` for `string` and `NSData *` for `bytes`. Swift imports them as `String` and `Data`. Text preserves the exact Unicode scalar sequence, including leading U+FEFF, decomposed characters and embedded NUL. Malformed UTF-16 in an argument reports `POLYGLUE_INVALID_ARGUMENT`. Invalid text returned by a provider reports `POLYGLUE_INVALID_DESCRIPTOR`.
 
 Generated records snapshot mutable Foundation inputs. A payload copied from `NSData` also stays independent of the caller's original buffer. [Shared IDL](../examples/native-values/messages.idl) · [Objective-C and Swift examples](../examples/apple/objc/values) · [CI build commands](../.github/workflows/objective-c.yml)
 
@@ -52,8 +52,8 @@ A `YES` status permits a `nil` result. A `NO` status reports a runtime error thr
 The generated factory takes required fields without defaults as arguments. Its configuration block exposes typed properties for the remaining fields. Leaving a property alone keeps its declared default. Assigning `nil` clears an optional field.
 
 ```objective-c
-PGOptionsSettings *settings = [PGOptionsSettings makeWithAccountId:7 configure:nil];
-PGOptionsOptions *options = [PGOptionsOptions makeWithConfiguration:^(PGOptionsOptionsOptions *fields) {
+PolyGlueOptionsSettings *settings = [PolyGlueOptionsSettings makeWithAccountId:7 configure:nil];
+PolyGlueOptionsOptions *options = [PolyGlueOptionsOptions makeWithConfiguration:^(PolyGlueOptionsOptionsOptions *fields) {
     fields.label = nil;
 }];
 ```
@@ -62,13 +62,13 @@ The block runs synchronously during construction. Swift imports the factory as `
 
 ## Scalar arrays
 
-The generator provides an immutable class for each scalar array in the contract. For example, `array<uint64>` becomes `PGOptionsUInt64Array` with the fixture's configured prefix. Initialization copies the typed buffer. The wrapper exposes an element count and indexed values.
+The generator provides an immutable class for each scalar array in the contract. For example, `array<uint64>` becomes `PolyGlueOptionsUInt64Array` with the fixture's configured prefix. Initialization copies the typed buffer. The wrapper exposes an element count and indexed values.
 
 ```objective-c
 const uint64_t values[] = {UINT64_MAX, UINT64_C(9007199254740993)};
 NSError *error = nil;
-PGOptionsUInt64Array *input = [[PGOptionsUInt64Array alloc] initWithValues:values count:2 error:&error];
-PGOptionsUInt64Array *output = input != nil ? [store exact:input error:&error] : nil;
+PolyGlueOptionsUInt64Array *input = [[PolyGlueOptionsUInt64Array alloc] initWithValues:values count:2 error:&error];
+PolyGlueOptionsUInt64Array *output = input != nil ? [store exact:input error:&error] : nil;
 if (output.count != 0) {
     uint64_t first = [output valueAtIndex:0];
     NSLog(@"%llu", (unsigned long long)first);
@@ -86,8 +86,8 @@ Use `nil` for an absent optional array and pass `NULL` with count zero to constr
 ```objective-c
 NSError *error = nil;
 NSArray<NSString *> *names = [store texts:@[@"first", @"", @"first"] error:&error];
-PGOptionsBatch *batch = [[PGOptionsBatch alloc] initWithNames:names blobs:@[[NSData data]]];
-PGOptionsBatch *echoed = [store batch:batch error:&error];
+PolyGlueOptionsBatch *batch = [[PolyGlueOptionsBatch alloc] initWithNames:names blobs:@[[NSData data]]];
+PolyGlueOptionsBatch *echoed = [store batch:batch error:&error];
 ```
 
 Synchronous calls preserve order, duplicates, Unicode and empty elements. Record fields hold immutable copies of the list and each element. Optional lists distinguish `nil` from an empty list. Omit a field in the configuration block to keep its declared default. [IDL](../examples/apple/objc/optional/options.idl) · [Objective-C fixture](../examples/apple/objc/optional/optional-check.m) · [Swift importer](../examples/apple/objc/optional/ImportedOptionalCheck.swift)

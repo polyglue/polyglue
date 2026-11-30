@@ -9,7 +9,7 @@ final class ImportedCalculator: NSObject, Calculator {
         precondition(pthread_equal(registrationThread, pthread_self()) == 0)
 
         if input.leftValue < 0 {
-            throw NSError(domain: PGObjcErrorDomain, code: Int(PG_PROVIDER_FAILED))
+            throw NSError(domain: PolyGlueObjcErrorDomain, code: Int(POLYGLUE_PROVIDER_FAILED))
         }
 
         let nonnegative = input.rightValue >= 0

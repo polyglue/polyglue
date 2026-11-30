@@ -13,36 +13,36 @@
         }                                                                           \
     } while (0)
 
-static pg_status PG_CALL fetch(void *cookie, uint64_t id, polyglue_submit_pg_names_call_store_fetch submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL fetch(void *cookie, uint64_t id, polyglue_submit_polyglue_names_call_store_fetch submit, void *result_cookie) {
     (void)cookie;
-    const pg_names_value_account account = {id, {(const uint8_t *)"Ana", 3}};
+    const polyglue_names_value_account account = {id, {(const uint8_t *)"Ana", 3}};
     return submit(result_cookie, account);
 }
 
-static pg_status PG_CALL mode(void *cookie, pg_names_enum_mode *result) {
+static polyglue_status POLYGLUE_CALL mode(void *cookie, polyglue_names_enum_mode *result) {
     (void)cookie;
-    *result = PG_NAMES_ENUM_MODE_ON;
-    return PG_OK;
+    *result = POLYGLUE_NAMES_ENUM_MODE_ON;
+    return POLYGLUE_OK;
 }
 
-static void PG_CALL destroy(void *cookie) {
+static void POLYGLUE_CALL destroy(void *cookie) {
     (void)cookie;
 }
 
 /* An explicit C name replaces the derived stem of a type, field, enum value, operation or constant. */
 int main(void) {
-    static const pg_names_interface_store_table table = {{PG_ABI_VERSION, sizeof(pg_names_interface_store_table)}, fetch, mode};
-    pg_token context = {{0, 0}, 0, 0};
-    pg_token owner = {{0, 0}, 0, 0};
-    polyglue_owned_pg_names_value_account account = {0, {{0, 0}, 0, 0}};
-    pg_names_enum_mode current = PG_NAMES_ENUM_MODE_PAUSED;
-    CHECK(pg_context_open(&context) == PG_OK);
-    CHECK(pg_names_interface_store_bind(context, &table, NULL, destroy, &owner) == PG_OK);
-    CHECK(pg_names_call_store_fetch(owner, 9, &account) == PG_OK && account.user_id == 9);
-    polyglue_owned_pg_names_value_account_clear(&account);
-    CHECK(pg_names_call_store_mode(owner, &current) == PG_OK && current == PG_NAMES_ENUM_MODE_ON && PG_NAMES_LIMIT == 4);
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    static const polyglue_names_interface_store_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_names_interface_store_table)}, fetch, mode};
+    polyglue_token context = {{0, 0}, 0, 0};
+    polyglue_token owner = {{0, 0}, 0, 0};
+    polyglue_owned_polyglue_names_value_account account = {0, {{0, 0}, 0, 0}};
+    polyglue_names_enum_mode current = POLYGLUE_NAMES_ENUM_MODE_PAUSED;
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_names_interface_store_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
+    CHECK(polyglue_names_call_store_fetch(owner, 9, &account) == POLYGLUE_OK && account.user_id == 9);
+    polyglue_owned_polyglue_names_value_account_clear(&account);
+    CHECK(polyglue_names_call_store_mode(owner, &current) == POLYGLUE_OK && current == POLYGLUE_NAMES_ENUM_MODE_ON && POLYGLUE_NAMES_LIMIT == 4);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     puts("C names passed");
     return 0;
 }

@@ -7,13 +7,13 @@
 extern "C" {
 #endif
 
-PG_API pg_status PG_CALL pg_list_measure(pg_list_kind kind, pg_list_view view, uint64_t* total);
-PG_API pg_list_view PG_CALL pg_list_capture(pg_list_view view, uint8_t** cursor);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_measure(polyglue_list_kind kind, polyglue_list_view view, uint64_t* total);
+POLYGLUE_API polyglue_list_view POLYGLUE_CALL polyglue_list_capture(polyglue_list_view view, uint8_t** cursor);
 
-typedef pg_status(PG_CALL* pg_list_packed_allocator)(void* cookie, uint64_t size, uint8_t** output);
-PG_API pg_status PG_CALL pg_list_pack(pg_list_kind kind, pg_list_view view, pg_list_packed_allocator allocate, void* cookie);
-PG_API pg_status PG_CALL pg_list_unpack(pg_list_kind kind, pg_bytes_view bytes, pg_list_reader reader, void* cookie);
-PG_API pg_status PG_CALL pg_list_read_packed(pg_token owner, pg_list_kind kind, pg_value_reader reader, void* cookie);
+typedef polyglue_status(POLYGLUE_CALL* polyglue_list_packed_allocator)(void* cookie, uint64_t size, uint8_t** output);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_pack(polyglue_list_kind kind, polyglue_list_view view, polyglue_list_packed_allocator allocate, void* cookie);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_unpack(polyglue_list_kind kind, polyglue_bytes_view bytes, polyglue_list_reader reader, void* cookie);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_read_packed(polyglue_token owner, polyglue_list_kind kind, polyglue_value_reader reader, void* cookie);
 
 #ifdef __cplusplus
 }

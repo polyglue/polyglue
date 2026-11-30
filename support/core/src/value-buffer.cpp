@@ -6,7 +6,7 @@
 
 namespace polyglue {
 
-ValueBuffer::ValueBuffer(std::shared_ptr<Context> context, pg_value_kind kind) : context_(std::move(context)), kind_(kind) {
+ValueBuffer::ValueBuffer(std::shared_ptr<Context> context, polyglue_value_kind kind) : context_(std::move(context)), kind_(kind) {
     context_->live_values.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -30,7 +30,7 @@ std::span<std::uint8_t> ValueBuffer::allocate(std::uint64_t size) {
     return {static_cast<std::uint8_t*>(storage_.get()), static_cast<std::size_t>(size)};
 }
 
-pg_bytes_view ValueBuffer::view() const noexcept {
+polyglue_bytes_view ValueBuffer::view() const noexcept {
     return {static_cast<const std::uint8_t*>(storage_.get()), size_};
 }
 

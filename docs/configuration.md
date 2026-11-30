@@ -63,12 +63,12 @@ A block under `targets` declares that target and holds its settings. An empty bl
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `targets.<target>.output` | `generated/<target>` | Output directory relative to the manifest. It must use plain directory names inside the module directory. The command line `--output` overrides it. |
-| `targets.c.prefix` | `pg_` followed by the module name in snake case | Prefix of every generated C ABI symbol. Every target uses the same C ABI, so this prefix applies to all targets of the module. It must be lowercase snake case and cannot be `pg` or `polyglue`. |
+| `targets.c.prefix` | `polyglue_` followed by the module name in snake case | Prefix of every generated C ABI symbol. Every target uses the same C ABI, so this prefix applies to all targets of the module. It must be lowercase snake case and cannot be `polyglue`. |
 | `targets.cpp.namespace` | The module name segments joined by `::` | Public C++ namespace. See [native generation](native-generation.md). |
 | `targets.cpp.naming.<category>` | See below | Case and affixes of public C++ names. |
 | `targets.c.include_prefix`, `targets.cpp.include_prefix` | None, files at the output root | Publishes the umbrella headers as `include/<prefix>/<module>.h` and, for C++, `include/<prefix>/<module>.hpp`, where `<module>` is the last module segment in kebab-case. The prefix uses lowercase path segments of letters, digits, `_` and `-`, at most eight deep. Consumers add `<output>/include` to their include path and include `<app/store/store.hpp>`. |
 | `targets.objc.module` | The module name in PascalCase | Clang module name. See [Objective-C generation](objc-generation.md). |
-| `targets.objc.prefix` | `PG` followed by the module name in PascalCase | Objective-C class prefix. An empty string emits unprefixed names. |
+| `targets.objc.prefix` | `PolyGlue` followed by the module name in PascalCase | Objective-C class prefix. An empty string emits unprefixed names. |
 | `targets.kotlin.package` | `polyglue.generated.<module>` | Kotlin package. It cannot start with `java` or `kotlin`. See [Kotlin generation](kotlin-generation.md). |
 | `targets.dart.package` | `polyglue_generated_<module>` | Dart package name written to the generated `pubspec.yaml`. See [Dart generation](dart-generation.md). |
 

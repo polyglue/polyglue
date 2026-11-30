@@ -22,22 +22,22 @@ class ArrayProvider final : public arrays::Store::Provider {
     }
 
     void measure(std::string label, std::vector<double> readings, polyglue::Completion<std::vector<double>> completion) override {
-        if (label != "x" || completion.complete(readings) != PG_OK) {
+        if (label != "x" || completion.complete(readings) != POLYGLUE_OK) {
             std::abort();
         }
     }
 };
 
-extern "C" pg_status pg_fixture_array_bind_cpp(pg_token context, pg_token* owner) {
+extern "C" polyglue_status polyglue_fixture_array_bind_cpp(polyglue_token context, polyglue_token* owner) {
     try {
         std::unique_ptr<arrays::Store::Provider> provider = std::make_unique<ArrayProvider>();
         return arrays::Store::bind(context, provider, owner);
     } catch (const std::bad_alloc&) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 }
 
-extern "C" int pg_fixture_array_check_cpp(pg_token context, pg_token owner) {
+extern "C" int polyglue_fixture_array_check_cpp(polyglue_token context, polyglue_token owner) {
     try {
         const auto client = arrays::Store::connect(context, owner);
         const auto response = client->echo(arrays::Packet{"x"});

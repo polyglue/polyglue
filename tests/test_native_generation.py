@@ -40,8 +40,8 @@ def test_native_bindings_emit_same_c_abi_for_both_targets_and_are_reproducible(t
     header = (left / "polyglue-native.h").read_bytes()
     assert header == (right / "polyglue-native.h").read_bytes()
     assert b"uint64_t account_id;" in header
-    assert header.index(b"struct pg_demo_value_inner") < header.index(b"struct pg_demo_value_outer")
-    assert b"pg_demo_value_outer arg1, int16_t arg2" in header
+    assert header.index(b"struct polyglue_demo_value_inner") < header.index(b"struct polyglue_demo_value_outer")
+    assert b"polyglue_demo_value_outer arg1, int16_t arg2" in header
 
     cpp = (right / "polyglue-native.hpp").read_bytes()
     assert b"uint64_t accountId;" in cpp
@@ -95,18 +95,18 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     output = tmp_path / "generated"
     compiler.generate("c", output)
     header = (output / "polyglue-native.h").read_text(encoding="utf-8")
-    assert "pg_demo_async_store_load_take(pg_token operation, pg_demo_value_value *result)" in header
-    assert "pg_demo_async_store_load_observing(pg_token context, pg_token owner, pg_token cancellation, pg_demo_value_value arg1, pg_token *operation)" in header
-    assert "pg_demo_async_store_reset_complete(pg_token completion)" in header
-    assert "pg_demo_call_store_load_complete(pg_token owner, int32_t *result)" in header
-    assert "pg_demo_async_store_reset_destroy" not in header
+    assert "polyglue_demo_async_store_load_take(polyglue_token operation, polyglue_demo_value_value *result)" in header
+    assert "polyglue_demo_async_store_load_observing(polyglue_token context, polyglue_token owner, polyglue_token cancellation, polyglue_demo_value_value arg1, polyglue_token *operation)" in header
+    assert "polyglue_demo_async_store_reset_complete(polyglue_token completion)" in header
+    assert "polyglue_demo_call_store_load_complete(polyglue_token owner, int32_t *result)" in header
+    assert "polyglue_demo_async_store_reset_destroy" not in header
     cpp_output = tmp_path / "generated-cpp"
     compiler.generate("cpp", cpp_output)
     assert (cpp_output / "polyglue-native.h").read_text(encoding="utf-8") == header
     cpp_header = (cpp_output / "polyglue-native.hpp").read_text(encoding="utf-8")
     assert "::polyglue::Future<::demo::Value> load(::demo::Value input)" in cpp_header
     assert "virtual void load(::demo::Value input, ::polyglue::Completion<::demo::Value>)" in cpp_header
-    assert "connect(pg_token context, pg_token owner)" in cpp_header
+    assert "connect(polyglue_token context, polyglue_token owner)" in cpp_header
 
     for target in ("objc", "wasm"):
         with pytest.raises(SemanticError, match="Async operations"):
@@ -158,9 +158,9 @@ def test_nominal_members_are_emitted_and_part_of_the_contract(tmp_path):
     destination = tmp_path / "generated"
     compiler.generate("cpp", destination)
     header = (destination / "polyglue-native.h").read_text(encoding="utf-8")
-    assert "typedef int32_t pg_demo_enum_state;" in header
-    assert "typedef uint32_t pg_demo_flags_rights;" in header
-    assert "PG_DEMO_ENUM_STATE_DEFAULT ((pg_demo_enum_state)-2147483648LL)" in header
+    assert "typedef int32_t polyglue_demo_enum_state;" in header
+    assert "typedef uint32_t polyglue_demo_flags_rights;" in header
+    assert "POLYGLUE_DEMO_ENUM_STATE_DEFAULT ((polyglue_demo_enum_state)-2147483648LL)" in header
     cpp = (destination / "polyglue-native.hpp").read_text(encoding="utf-8")
     assert "enum class State : int32_t" in cpp
     assert "fromBits(uint32_t bits)" in cpp
@@ -332,9 +332,9 @@ interface Store { load(input: Settings): Settings; }
     assert "options.mode : 4" in wasm
     assert "options.rights : 2147483648" in wasm
 
-    dart = (tmp_path / "dart/dart/lib/src/pg_demo_value_settings.dart").read_text(encoding="utf-8")
+    dart = (tmp_path / "dart/dart/lib/src/polyglue_demo_value_settings.dart").read_text(encoding="utf-8")
     assert r'String? label = "\u0000\ud83d\udca1\"\$"' in dart
-    assert "FieldValue<BigInt> maximum = _pgFields.omittedFieldValue" in dart
+    assert "FieldValue<BigInt> maximum = _polyglueFields.omittedFieldValue" in dart
     assert "BigInt.parse('18446744073709551615')" in dart
     assert "double negativeZero = -0.0" in dart
     assert "this.mode = Mode.Ready" in dart
@@ -342,13 +342,13 @@ interface Store { load(input: Settings): Settings; }
     assert "Uint8List? attachment = null" in dart
     assert "show FieldValue" in (tmp_path / "dart/dart/lib/polyglue.dart").read_text(encoding="utf-8")
 
-    objc = (tmp_path / "objc/objc/pg-demo-value-settings.mm").read_text(encoding="utf-8")
+    objc = (tmp_path / "objc/objc/polyglue-demo-value-settings.mm").read_text(encoding="utf-8")
     assert 'initWithBytes:"\\x00\\xf0\\x9f\\x92\\xa1\\x22\\x24" length:7' in objc
     assert "options.enabled = NO;" in objc
     assert "options.debugEnabled = @(YES);" in objc
     assert "options.maximum = UINT64_C(18446744073709551615);" in objc
     assert "options.negativeZero = -0x0.0p+0f;" in objc
-    assert "options.mode = static_cast<PGDemoMode>(4);" in objc
+    assert "options.mode = static_cast<PolyGlueDemoMode>(4);" in objc
     assert "options.rights = @(2147483648);" in objc
     assert "options.attachment = nil;" in objc
 
@@ -383,27 +383,27 @@ interface Store {
     assert header == (tmp_path / "swift/polyglue-native.h").read_text(encoding="utf-8")
     assert header == (tmp_path / "kotlin/polyglue-native.h").read_text(encoding="utf-8")
     assert header == (tmp_path / "dart/polyglue-native.h").read_text(encoding="utf-8")
-    assert "typedef struct pg_demo_array_float64 {\n    const double *data;" in header
-    assert "typedef struct pg_demo_array_uint16 {\n    const uint16_t *data;" in header
-    assert "pg_array_capture(PG_SCALAR_F64" in header
-    assert "pg_array_copy(scope, PG_SCALAR_BOOL" in header
+    assert "typedef struct polyglue_demo_array_float64 {\n    const double *data;" in header
+    assert "typedef struct polyglue_demo_array_uint16 {\n    const uint16_t *data;" in header
+    assert "polyglue_array_capture(POLYGLUE_SCALAR_F64" in header
+    assert "polyglue_array_copy(scope, POLYGLUE_SCALAR_BOOL" in header
     assert "::std::vector<float>{-0x0.0p+0f, 0x1.8000000000000p+0f}" in cpp
     assert "::polyglue::BoolArray{true, false}" in cpp
     assert "::std::vector<int32_t>{}" in cpp
-    assert "pg_exact = ::std::nullopt" in cpp
+    assert "polyglue_exact = ::std::nullopt" in cpp
     assert "::polyglue::ScalarArray::copy<double>" in cpp
     assert "Swift.ContiguousArray<Swift.Float>([Swift.Float(bitPattern: 2147483648), Swift.Float(bitPattern: 1069547520)])" in swift
     assert "Swift.ContiguousArray<Swift.Bool>([true, false])" in swift
     assert "Swift.ContiguousArray<Swift.Int32>([])" in swift
-    assert "PolyGlueArray.read(owner, kind: PG_SCALAR_F64)" in swift
+    assert "PolyGlueArray.read(owner, kind: POLYGLUE_SCALAR_F64)" in swift
     model = (kotlin / "Value.kt").read_text(encoding="utf-8")
     assert "@file:kotlin.OptIn(kotlin.ExperimentalUnsignedTypes::class)" in model
     assert "samples`: kotlin.FloatArray = kotlin.floatArrayOf(kotlin.Float.fromBits(0x80000000u.toInt())" in model
     assert "kotlin.booleanArrayOf(true, false)" in model
     assert "kotlin.intArrayOf()" in model
     assert "kotlin.ULongArray? = null" in model
-    assert "get() = _pgBytes3?.copyOf()" in model
-    codecs = (kotlin / "_pg-arrays.kt").read_text(encoding="utf-8")
+    assert "get() = polyglueBytes3?.copyOf()" in model
+    codecs = (kotlin / "_polyglue-arrays.kt").read_text(encoding="utf-8")
     assert "buffer.asShortBuffer().put(value.asShortArray())" in codecs
     assert "return result.asULongArray()" in codecs
     assert "return kotlin.BooleanArray(buffer.remaining())" in codecs
@@ -414,13 +414,13 @@ interface Store {
     assert "writeScalarArray<uint16_t>" in bridge
 
     dart = tmp_path / "dart/dart/lib/src"
-    model = (dart / "pg_demo_value_value.dart").read_text(encoding="utf-8")
+    model = (dart / "polyglue_demo_value_value.dart").read_text(encoding="utf-8")
     assert "Float32List.fromList([-0.0, 1.5])" in model
     assert "List<bool>.of([true, false])" in model
     assert "List<BigInt>.of([BigInt.parse('18446744073709551615')])" in model
     assert "sameResultValue(samples, other.samples)" in model
-    assert "_pgArray.uint64Array.snapshot(_pgValue)" in model
-    interface = (dart / "pg_demo_interface_store.dart").read_text(encoding="utf-8")
+    assert "_polyglueArray.uint64Array.snapshot(_polyglueValue)" in model
+    interface = (dart / "polyglue_demo_interface_store.dart").read_text(encoding="utf-8")
     assert "Result<List<BigInt>, Float64List?> read(Value value);" in interface
     assert "Future<Uint16List> convert(Float64List input);" in interface
     dart_bridge = (tmp_path / "dart/polyglue-dart.cpp").read_text(encoding="utf-8")
@@ -436,22 +436,22 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     cpp = (tmp_path / "cpp/polyglue-native.hpp").read_text(encoding="utf-8")
 
     assert c == (tmp_path / "cpp/polyglue-native.h").read_text(encoding="utf-8")
-    assert "typedef struct pg_lists_list_string" in c
-    assert "typedef struct pg_lists_list_bytes" in c
-    assert "pg_list_measure(PG_LIST_UTF8," in c
-    assert "pg_list_capture(polyglue_private_view_pg_lists_list_string" in c
-    assert "pg_list_copy(scope, PG_LIST_BYTES," in c
-    assert "pg_array_measure(PG_LIST_BOOL," in c
-    assert "pg_array_copy(scope, PG_LIST_U64," in c
-    assert "typedef struct pg_lists_list_float32" in c
-    assert "typedef struct pg_lists_array_float32" in c
+    assert "typedef struct polyglue_lists_list_string" in c
+    assert "typedef struct polyglue_lists_list_bytes" in c
+    assert "polyglue_list_measure(POLYGLUE_LIST_UTF8," in c
+    assert "polyglue_list_capture(polyglue_private_view_polyglue_lists_list_string" in c
+    assert "polyglue_list_copy(scope, POLYGLUE_LIST_BYTES," in c
+    assert "polyglue_array_measure(POLYGLUE_LIST_BOOL," in c
+    assert "polyglue_array_copy(scope, POLYGLUE_LIST_U64," in c
+    assert "typedef struct polyglue_lists_list_float32" in c
+    assert "typedef struct polyglue_lists_array_float32" in c
     assert "virtual ::std::vector<::std::string> names(::std::vector<::std::string> input)" in cpp
     assert "::std::vector<::std::string>{::std::string" in cpp
     assert "::polyglue::ListValue::copy<::std::vector<::std::uint8_t>>" in cpp
     assert "::polyglue::ScalarArray::copy<bool, true>" in cpp
     assert "::std::vector<bool> choices;" in cpp
-    assert "to_native_pg_lists_optional_array_float32" in cpp
-    assert "to_native_pg_lists_optional_list_float32" in cpp
+    assert "to_native_polyglue_lists_optional_array_float32" in cpp
+    assert "to_native_polyglue_lists_optional_list_float32" in cpp
     assert "to_native((*value), listValues)" in cpp
 
     swift_output = tmp_path / "swift"
@@ -461,10 +461,10 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     swift = (swift_output / "polyglue-native.swift").read_text(encoding="utf-8")
     assert "Swift.Array<Swift.String>" in swift
     assert "Swift.Array<Foundation.Data>?" in swift
-    assert "PolyGlueList.copy(polyglue_private_view_pg_lists_list_string(value), kind: PG_LIST_UTF8" in swift
-    assert "PolyGlueList.read(owner, kind: PG_LIST_BYTES)" in swift
-    assert "let status = try PolyGlueValue.withView(_pgArg1)" in swift
-    assert "try _pgWithNative(_pgArg2)" in swift
+    assert "PolyGlueList.copy(polyglue_private_view_polyglue_lists_list_string(value), kind: POLYGLUE_LIST_UTF8" in swift
+    assert "PolyGlueList.read(owner, kind: POLYGLUE_LIST_BYTES)" in swift
+    assert "let status = try PolyGlueValue.withView(polyglueArg1)" in swift
+    assert "try polyglueWithNative(polyglueArg2)" in swift
 
 
 def test_scalar_only_lists_preserve_boolean_capture_and_foundation_boxing(tmp_path):
@@ -478,9 +478,9 @@ def test_scalar_only_lists_preserve_boolean_capture_and_foundation_boxing(tmp_pa
     objc = tmp_path / "objc"
     compiler.generate("objc", objc)
     assert (objc / "polyglue-native.h").read_bytes() == (output / "polyglue-native.h").read_bytes()
-    header = (objc / "objc/pg-demo-interface-probe.h").read_text(encoding="utf-8")
+    header = (objc / "objc/polyglue-demo-interface-probe.h").read_text(encoding="utf-8")
     assert "NSArray<NSNumber *> *)bits:(NSArray<NSNumber *> *)" in header
-    assert not (objc / "objc/pg-demo-list-bool.h").exists()
+    assert not (objc / "objc/polyglue-demo-list-bool.h").exists()
 
 
 def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_path):
@@ -491,13 +491,13 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
 
     native = (tmp_path / "c/polyglue-native.h").read_text(encoding="utf-8")
     assert native == (tmp_path / "cpp/polyglue-native.h").read_text(encoding="utf-8")
-    assert "const pg_nominal_lists_enum_mode *data;" in native
-    assert "polyglue_private_valid_pg_nominal_lists_flags_access(value.data[index])" in native
+    assert "const polyglue_nominal_lists_enum_mode *data;" in native
+    assert "polyglue_private_valid_polyglue_nominal_lists_flags_access(value.data[index])" in native
     cpp = (tmp_path / "cpp/polyglue-native.hpp").read_text(encoding="utf-8")
     assert "::std::vector<Mode> modes;" in cpp
     assert "::std::optional<::std::vector<Access>> grants;" in cpp
     assert "::std::vector<Mode>{static_cast<Mode>(-7), static_cast<Mode>(5), static_cast<Mode>(-7)}" in cpp
-    assert "listValues.viewNominal<pg_nominal_lists_flags_access>" in cpp
+    assert "listValues.viewNominal<polyglue_nominal_lists_flags_access>" in cpp
 
     with pytest.raises(SemanticError, match=r"Enum and flags lists currently require the C or C\+\+ target"):
         compiler.validate("swift")
@@ -529,20 +529,20 @@ def test_objc_value_lists_use_foundation_types_and_scoped_native_storage(tmp_pat
 
     assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "cpp/polyglue-native.h").read_bytes()
     sources = output / "objc"
-    header = (sources / "pg-objc-options-value-batch.h").read_text(encoding="utf-8")
+    header = (sources / "polyglue-objc-options-value-batch.h").read_text(encoding="utf-8")
     assert "NSArray<NSString *> *names" in header
     assert "NSArray<NSData *> *blobs" in header
-    model = (sources / "pg-objc-options-value-batch.mm").read_text(encoding="utf-8")
+    model = (sources / "polyglue-objc-options-value-batch.mm").read_text(encoding="utf-8")
     assert "snapshotList<NSData, polyglue::ObjcValues::bytes>" in model
     assert "options.names = @[" in model
     internal = (sources / "records-private.h").read_text(encoding="utf-8")
     assert "decodeList<NSString, polyglue::ObjcValues::text>" in internal
     assert "capture.captureList<NSData>(value)" in internal
-    numeric = (sources / "pg-objc-options-value-numeric-lists.mm").read_text(encoding="utf-8")
+    numeric = (sources / "polyglue-objc-options-value-numeric-lists.mm").read_text(encoding="utf-8")
     assert "options.switches = @[@YES, @NO, @YES];" in numeric
     assert "polyglue::ObjcScalarLists::equalFloats<float>" in numeric
     assert "polyglue::ObjcScalarLists::hashFloats<double>" in numeric
-    assert "read<uint64_t, false>(owner, PG_LIST_U64)" in internal
+    assert "read<uint64_t, false>(owner, POLYGLUE_LIST_U64)" in internal
 
 
 def test_kotlin_lists_use_collection_types_and_jni_byte_transport(tmp_path):
@@ -562,14 +562,14 @@ def test_kotlin_lists_use_collection_types_and_jni_byte_transport(tmp_path):
     api = (package / "ListStore.kt").read_text(encoding="utf-8")
     assert "`readings`: kotlin.collections.List<kotlin.Double>" in api
     assert "`input`: kotlin.collections.List<kotlin.String>" in api
-    codecs = (package / "_pg-arrays.kt").read_text(encoding="utf-8")
+    codecs = (package / "_polyglue-arrays.kt").read_text(encoding="utf-8")
     assert "buffer.putLong(item.toLong())" in codecs
     assert "buffer.getLong().toULong()" in codecs
     bridge = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
-    assert "readScalarArray<uint64_t>(offset + 1, PG_LIST_U64" in bridge
-    assert "writeScalarArray<double>(0, PG_LIST_F64" in bridge
-    assert "references.readList(offset + 1, PG_LIST_BYTES" in bridge
-    assert "output_values.writeList(0, PG_LIST_UTF8" in bridge
+    assert "readScalarArray<uint64_t>(offset + 1, POLYGLUE_LIST_U64" in bridge
+    assert "writeScalarArray<double>(0, POLYGLUE_LIST_F64" in bridge
+    assert "references.readList(offset + 1, POLYGLUE_LIST_BYTES" in bridge
+    assert "output_values.writeList(0, POLYGLUE_LIST_UTF8" in bridge
 
 
 def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
@@ -595,10 +595,10 @@ def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
     assert "outputValues.readValueList(0, false)" in js
     assert 'inputValues.writeScalarList(0, _arg1, "BigUint64Array", (item) => requireInteger(item, 64, false), 1)' in js
     bridge = (output / "polyglue-wasm.cpp").read_text(encoding="utf-8")
-    assert "input_values->array<uint64_t>(0, PG_LIST_U64, view)" in bridge
-    assert "output_values->copy_array<uint64_t>(0, PG_LIST_U64, value)" in bridge
-    assert "lists.read(0, PG_LIST_UTF8, view)" in bridge
-    assert "output_values->copy_list(0, PG_LIST_BYTES, value)" in bridge
+    assert "input_values->array<uint64_t>(0, POLYGLUE_LIST_U64, view)" in bridge
+    assert "output_values->copy_array<uint64_t>(0, POLYGLUE_LIST_U64, value)" in bridge
+    assert "lists.read(0, POLYGLUE_LIST_UTF8, view)" in bridge
+    assert "output_values->copy_list(0, POLYGLUE_LIST_BYTES, value)" in bridge
 
 
 def test_dart_lists_use_native_types_in_records_calls_and_results(tmp_path):
@@ -610,18 +610,18 @@ def test_dart_lists_use_native_types_in_records_calls_and_results(tmp_path):
 
     assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "cpp/polyglue-native.h").read_bytes()
     sources = output / "dart/lib/src"
-    model = (sources / "pg_arrays_value_list_packet.dart").read_text(encoding="utf-8")
-    assert 'static final List<String> _pgDefaultNames = ["first", "", "first"];' in model
+    model = (sources / "polyglue_arrays_value_list_packet.dart").read_text(encoding="utf-8")
+    assert 'static final List<String> _polyglueDefaultNames = ["first", "", "first"];' in model
     assert "final List<Uint8List>? blobs;" in model
-    assert "_pgArray.uint64List.snapshot(_pgValue)" in model
-    assert "_pgList.byteList.snapshot(blobs)" in model
-    api = (sources / "pg_arrays_interface_list_store.dart").read_text(encoding="utf-8")
+    assert "_polyglueArray.uint64List.snapshot(_polyglueValue)" in model
+    assert "_polyglueList.byteList.snapshot(blobs)" in model
+    api = (sources / "polyglue_arrays_interface_list_store.dart").read_text(encoding="utf-8")
     assert "List<int> numbers(List<int> input);" in api
     assert "Future<Result<ListPacket, List<Uint8List>>> transfer(String label, ListPacket? input);" in api
     source = (output / "polyglue-dart.cpp").read_text(encoding="utf-8")
     assert "polyglue::ListViews lists(input_values);" in source
-    assert "references->pack_list(offset + 1, PG_LIST_BYTES, " in source
-    assert "output_values->copy_array<uint8_t>(0, PG_LIST_U8, value)" in source
+    assert "references->pack_list(offset + 1, POLYGLUE_LIST_BYTES, " in source
+    assert "output_values->copy_array<uint8_t>(0, POLYGLUE_LIST_U8, value)" in source
 
 
 def test_swift_scalar_lists_use_native_arrays_and_preserve_distinct_scalar_kinds(tmp_path):
@@ -637,9 +637,9 @@ def test_swift_scalar_lists_use_native_arrays_and_preserve_distinct_scalar_kinds
     assert "Swift.Array<Swift.Bool>([true, false, true])" in swift
     assert "public let readings: Swift.Array<Swift.Float>?" in swift
     assert "public let reference: Swift.ContiguousArray<Swift.Float>?" in swift
-    assert "PolyGlueArray.copyList(polyglue_private_view_pg_scalar_lists_list_float32(value), kind: PG_LIST_F32" in swift
-    assert "PolyGlueArray.booleanList(polyglue_private_view_pg_scalar_lists_list_bool(value))" in swift
-    assert "PolyGlueArray.read(owner, kind: PG_LIST_BOOL)" in swift
+    assert "PolyGlueArray.copyList(polyglue_private_view_polyglue_scalar_lists_list_float32(value), kind: POLYGLUE_LIST_F32" in swift
+    assert "PolyGlueArray.booleanList(polyglue_private_view_polyglue_scalar_lists_list_bool(value))" in swift
+    assert "PolyGlueArray.read(owner, kind: POLYGLUE_LIST_BOOL)" in swift
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])
@@ -651,9 +651,9 @@ def test_async_value_generation_captures_arguments_and_materializes_results(tmp_
     header = (tmp_path / "generated" / "polyglue-native.h").read_text(encoding="utf-8")
 
     if method.startswith("read"):
-        assert "_take(pg_token operation, pg_token *result)" in header
+        assert "_take(polyglue_token operation, polyglue_token *result)" in header
     else:
-        assert "polyglue_private_capture_pg_demo_value_outer(arg1, &cursor)" in header
+        assert "polyglue_private_capture_polyglue_demo_value_outer(arg1, &cursor)" in header
 
 
 def test_rejects_wrong_targets_empty_selection_and_ambiguous_module_choice(tmp_path):
@@ -704,16 +704,16 @@ def test_dependency_references_keep_the_defining_module_identity(tmp_path):
 
     plan = lower_native(analysis, span, "cpp", ("repository",), c_prefixes)
     assert selected == (("domain",), ("repository",))
-    assert [(item.module, item.prefix, [(native_type.identity[-1], native_type.c_name) for native_type in item.types]) for item in plan.imports] == [(("domain",), "dom", [("Clock", "pg_token"), ("Role", "dom_enum_role"), ("User", "dom_value_user")])]
+    assert [(item.module, item.prefix, [(native_type.identity[-1], native_type.c_name) for native_type in item.types]) for item in plan.imports] == [(("domain",), "dom", [("Clock", "polyglue_token"), ("Role", "dom_enum_role"), ("User", "dom_value_user")])]
     assert plan.imports[0].types[0].interface == "dom_interface_clock"
-    assert [record.type.c_name for record in plan.records] == ["pg_repository_value_account"]
+    assert [record.type.c_name for record in plan.records] == ["polyglue_repository_value_account"]
     assert not lower_native(analysis, span, "cpp", ("domain",), c_prefixes).imports
 
     renamed = _layered_project(tmp_path / "renamed", repository, "identity")
     analysis, manifests, _ = load_source_config(renamed)
     c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
     renamed_plan = lower_native(analysis, span, "cpp", ("repository",), c_prefixes)
-    assert [native_type.c_name for native_type in renamed_plan.imports[0].types] == ["pg_token", "identity_enum_role", "identity_value_user"]
+    assert [native_type.c_name for native_type in renamed_plan.imports[0].types] == ["polyglue_token", "identity_enum_role", "identity_value_user"]
     assert renamed_plan.interfaces[0].contract == plan.interfaces[0].contract
 
     compiler = Compiler.from_file(config)
@@ -948,7 +948,7 @@ def test_result_specializations_share_one_c_type_and_track_payload_shape(tmp_pat
     header = (cpp / "polyglue-native.hpp").read_text(encoding="utf-8")
     assert "::polyglue::Future<::polyglue::Result<::demo::Session, ::demo::Fault>> start()" in header
     assert "::polyglue::Result<void, ::demo::Fault> end()" in header
-    assert "typedef struct pg_demo_result_13_value_session_enum_fault" in (cpp / "polyglue-native.h").read_text(encoding="utf-8")
+    assert "typedef struct polyglue_demo_result_13_value_session_enum_fault" in (cpp / "polyglue-native.h").read_text(encoding="utf-8")
 
     unsupported = Compiler.from_file(project(tmp_path / "managed", source.replace("async ", "")))
 
@@ -975,13 +975,13 @@ def test_optional_layout_orders_dependencies_and_shares_native_abi(tmp_path):
     compiler.generate("swift", swift)
 
     options = {option.c_name: option.optional_payload for option in plan.optionals}
-    assert options["pg_demo_optional_value_reading"] == next(record.type for record in plan.records if record.type.cpp_name == "Reading")
+    assert options["polyglue_demo_optional_value_reading"] == next(record.type for record in plan.records if record.type.cpp_name == "Reading")
     header = (c / "polyglue-native.h").read_bytes()
     assert header == (cpp / "polyglue-native.h").read_bytes() == (swift / "polyglue-native.h").read_bytes()
-    assert header.index(b"typedef struct pg_demo_optional_string") < header.index(b"typedef struct pg_demo_value_reading")
-    assert header.index(b"typedef struct pg_demo_value_reading") < header.index(b"typedef struct pg_demo_optional_value_reading")
-    assert header.index(b"typedef struct pg_demo_optional_value_reading") < header.index(b"typedef struct pg_demo_value_filter")
-    assert "public init(value _pgField1: Reading? = nil)" in (swift / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert header.index(b"typedef struct polyglue_demo_optional_string") < header.index(b"typedef struct polyglue_demo_value_reading")
+    assert header.index(b"typedef struct polyglue_demo_value_reading") < header.index(b"typedef struct polyglue_demo_optional_value_reading")
+    assert header.index(b"typedef struct polyglue_demo_optional_value_reading") < header.index(b"typedef struct polyglue_demo_value_filter")
+    assert "public init(value polyglueField1: Reading? = nil)" in (swift / "polyglue-native.swift").read_text(encoding="utf-8")
     assert "::std::optional<Reading> value;" in (cpp / "polyglue-native.hpp").read_text(encoding="utf-8")
 
     with pytest.raises(SemanticError, match="Async operations currently require"):
@@ -1014,8 +1014,8 @@ def test_interface_references_lower_to_owned_provider_tickets_with_mutual_contra
     greeter = plan.interfaces[0].operations[1].result
     badge = plan.records[0]
 
-    assert (greeter.c_name, greeter.owned_name, greeter.interface) == ("pg_token", "pg_token", "pg_demo_interface_registry")
-    assert badge.type.captures_providers and badge.type.owned_name == "polyglue_owned_pg_demo_value_badge"
+    assert (greeter.c_name, greeter.owned_name, greeter.interface) == ("polyglue_token", "polyglue_token", "polyglue_demo_interface_registry")
+    assert badge.type.captures_providers and badge.type.owned_name == "polyglue_owned_polyglue_demo_value_badge"
     assert {item.identity for item in plan.fingerprints} == {("demo", "Badge"), ("demo", "Greeter"), ("demo", "Registry")}
     assert plan.interfaces[0].contract != plan.interfaces[1].contract
 
@@ -1026,7 +1026,7 @@ def test_callbacks_lower_to_invoke_tables_with_parameter_lifetimes(tmp_path):
     plan = compiler.validate("cpp")
     downloader, progress = plan.interfaces
 
-    assert (progress.c_name, progress.callback, [operation.function for operation in progress.operations]) == ("pg_demo_callback_progress", True, ["pg_demo_call_progress_invoke"])
+    assert (progress.c_name, progress.callback, [operation.function for operation in progress.operations]) == ("polyglue_demo_callback_progress", True, ["polyglue_demo_call_progress_invoke"])
     assert [operation.arguments[0].type.lifetime for operation in downloader.operations] == ["scoped", "retained", "one-shot"]
     assert len({item.semantic for item in plan.fingerprints}) == 2
 
@@ -1052,7 +1052,7 @@ def test_cpp_naming_changes_public_names_and_keeps_the_c_abi(tmp_path):
     assert (plan.records[0].type.cpp_name, plan.records[0].fields[0].cpp_name) == ("UserProfileModel", "display_name")
     assert (plan.enums[0].type.cpp_name, plan.enums[0].members[0].cpp_name) == ("StateModel", "NOT_READY")
     assert (plan.interfaces[0].cpp_name, find.cpp_name, find.arguments[0].cpp_name, load.cpp_name) == ("IStore", "find_user", "user_id", "LoadAllAsync")
-    assert named.validate("c").records[0].type.cpp_name == "UserProfile" and (plan.constants[0].c_name, plan.constants[0].cpp_name) == ("PG_DEMO_MAX_USERS", "kMaxUsers")
+    assert named.validate("c").records[0].type.cpp_name == "UserProfile" and (plan.constants[0].c_name, plan.constants[0].cpp_name) == ("POLYGLUE_DEMO_MAX_USERS", "kMaxUsers")
     assert [item.abi for item in plan.fingerprints] == [item.abi for item in plain.validate("cpp").fingerprints]
     assert all(left.public != right.public for left, right in zip(plan.fingerprints, plain.validate("cpp").fingerprints, strict=True))
 
@@ -1155,16 +1155,16 @@ def test_diamond_dependencies_are_lowered_once_and_included_through_each_path(tm
     header = (tmp_path / "out/include/app/top/top.h").read_text(encoding="utf-8")
 
     assert "#include <app/left/left.h>\n#include <app/right/right.h>\n" in header
-    assert "pg_left_value_left arg1, pg_right_value_right arg2" in header
+    assert "polyglue_left_value_left arg1, polyglue_right_value_right arg2" in header
 
 
 def test_streams_lower_to_typed_helpers_for_supported_elements(tmp_path):
     source = "enum Unit { Celsius = 1 } record Reading { value: float64; unit: Unit; } interface Sensor { readings(): Stream<Reading>; ticks(): Stream<int64>; units(): Stream<Unit>; more(): Stream<int64>; }"
     plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
 
-    assert [stream.stream for stream in plan.streams] == ["pg_demo_stream_value_reading", "pg_demo_stream_int64", "pg_demo_stream_enum_unit"]
-    assert plan.interfaces[0].operations[0].result.owned_name == "pg_token"
-    assert any(item.name == "pg_demo_stream_int64_event" for item in AbiInventory(plan).types)
+    assert [stream.stream for stream in plan.streams] == ["polyglue_demo_stream_value_reading", "polyglue_demo_stream_int64", "polyglue_demo_stream_enum_unit"]
+    assert plan.interfaces[0].operations[0].result.owned_name == "polyglue_token"
+    assert any(item.name == "polyglue_demo_stream_int64_event" for item in AbiInventory(plan).types)
 
 
 @pytest.mark.parametrize(
@@ -1185,8 +1185,8 @@ def test_buffers_lower_to_views_and_shared_references(tmp_path):
     plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
     checksum, invert, frame = plan.interfaces[0].operations
 
-    assert [checksum.arguments[0].type.c_name, invert.arguments[0].type.c_name, frame.arguments[0].type.c_name] == ["pg_bytes_view", "pg_mutable_bytes_view", "pg_token"]
-    assert plan.uses_buffers and plan.records[0].type.captures_buffers and "pg_demo_value_frame" in plan.checked_types()
+    assert [checksum.arguments[0].type.c_name, invert.arguments[0].type.c_name, frame.arguments[0].type.c_name] == ["polyglue_bytes_view", "polyglue_mutable_bytes_view", "polyglue_token"]
+    assert plan.uses_buffers and plan.records[0].type.captures_buffers and "polyglue_demo_value_frame" in plan.checked_types()
 
 
 @pytest.mark.parametrize(
@@ -1207,10 +1207,10 @@ def test_record_lists_order_layouts_and_reject_recursion_and_managed_targets(tmp
     source = "record Point { x: int32; } record Shape { points: list<Point>; } interface Canvas { shapes(): list<Shape>; }"
     plan = Compiler.from_file(project(tmp_path / "plain", source)).validate("cpp")
 
-    assert [layout.c_name if hasattr(layout, "c_name") else layout.type.c_name for layout in plan.value_layouts] == ["pg_demo_value_point", "pg_demo_list_value_point", "pg_demo_value_shape", "pg_demo_list_value_shape"]
-    assert [item.c_name for item in plan.record_lists] == ["pg_demo_list_value_point", "pg_demo_list_value_shape"] and not plan.optionals
+    assert [layout.c_name if hasattr(layout, "c_name") else layout.type.c_name for layout in plan.value_layouts] == ["polyglue_demo_value_point", "polyglue_demo_list_value_point", "polyglue_demo_value_shape", "polyglue_demo_list_value_shape"]
+    assert [item.c_name for item in plan.record_lists] == ["polyglue_demo_list_value_point", "polyglue_demo_list_value_shape"] and not plan.optionals
     inventory = {item.name: item for item in AbiInventory(plan).types}
-    assert inventory["pg_demo_list_value_point"].layouts[0].size == 16 and inventory["polyglue_owned_pg_demo_list_value_shape"].ownership == "owned"
+    assert inventory["polyglue_demo_list_value_point"].layouts[0].size == 16 and inventory["polyglue_owned_polyglue_demo_list_value_shape"].ownership == "owned"
 
     with pytest.raises(SemanticError, match="Recursive lists of records are not implemented"):
         Compiler.from_file(project(tmp_path / "recursive", "record Node { children: list<Node>; }")).validate("cpp")
@@ -1223,13 +1223,13 @@ def test_record_lists_order_layouts_and_reject_recursion_and_managed_targets(tmp
 def test_variants_lower_tagged_cases_with_owned_and_plain_layouts(tmp_path):
     source = "variant Reply { Text: string; Count: int32; Other: int32; Nothing; } variant Toggle { On; Off; } interface Service { reply(toggle: Toggle): Reply; }"
     plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
-    reply = next(record for record in plan.records if record.type.c_name == "pg_demo_variant_reply")
+    reply = next(record for record in plan.records if record.type.c_name == "polyglue_demo_variant_reply")
     inventory = {item.name: item for item in AbiInventory(plan).types}
 
-    assert [(case.logical_name, case.type.c_name) for case in reply.fields] == [("Text", "pg_bytes_view"), ("Count", "int32_t"), ("Other", "int32_t"), ("Nothing", "void")]
-    assert reply.type.owned_name == "polyglue_owned_pg_demo_variant_reply" and {"pg_demo_variant_reply", "pg_demo_variant_toggle"} <= plan.checked_types()
-    assert inventory["polyglue_owned_pg_demo_variant_reply"].tags == (0, 1, 2, 3) and [field.name for field in inventory["polyglue_owned_pg_demo_variant_reply"].layouts[0].fields] == ["initialized", "tag", "payload"]
-    assert [field.name for field in inventory["pg_demo_variant_toggle"].layouts[0].fields] == ["tag"] and inventory["pg_demo_variant_toggle"].ownership == "value"
+    assert [(case.logical_name, case.type.c_name) for case in reply.fields] == [("Text", "polyglue_bytes_view"), ("Count", "int32_t"), ("Other", "int32_t"), ("Nothing", "void")]
+    assert reply.type.owned_name == "polyglue_owned_polyglue_demo_variant_reply" and {"polyglue_demo_variant_reply", "polyglue_demo_variant_toggle"} <= plan.checked_types()
+    assert inventory["polyglue_owned_polyglue_demo_variant_reply"].tags == (0, 1, 2, 3) and [field.name for field in inventory["polyglue_owned_polyglue_demo_variant_reply"].layouts[0].fields] == ["initialized", "tag", "payload"]
+    assert [field.name for field in inventory["polyglue_demo_variant_toggle"].layouts[0].fields] == ["tag"] and inventory["polyglue_demo_variant_toggle"].ownership == "value"
     assert next(node for node in plan.fingerprints if node.identity == ("demo", "Reply")).semantic != next(node for node in plan.fingerprints if node.identity == ("demo", "Toggle")).semantic
 
 
@@ -1251,8 +1251,8 @@ def test_temporal_types_lower_to_checked_epoch_values(tmp_path):
     source = "record Event { day: date; at: timestamp; length: duration; } interface Calendar { next(day: date): date; }"
     plan = Compiler.from_file(project(tmp_path / "plain", source)).validate("cpp")
 
-    assert [(field.type.c_name, field.type.temporal) for field in plan.records[0].fields] == [("pg_date", "date"), ("pg_timestamp", "timestamp"), ("pg_duration", "duration")]
-    assert "pg_demo_value_event" in plan.checked_types()
+    assert [(field.type.c_name, field.type.temporal) for field in plan.records[0].fields] == [("polyglue_date", "date"), ("polyglue_timestamp", "timestamp"), ("polyglue_duration", "duration")]
+    assert "polyglue_demo_value_event" in plan.checked_types()
 
     for name, declarations in (("field", "record Event { day: date; }"), ("operation", "interface Calendar { shift(by: duration): optional<timestamp>; }")):
         with pytest.raises(SemanticError, match="Dates, timestamps and durations currently require the C or C\\+\\+ target"):
@@ -1282,13 +1282,13 @@ def test_public_constants_render_exact_c_and_cpp_values(tmp_path):
     header = (output / "polyglue-native.h").read_text(encoding="utf-8")
     cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    assert "#define PG_DEMO_LOW INT64_MIN\n" in header
-    assert "#define PG_DEMO_HIGH UINT64_C(18446744073709551615)\n" in header and "#define PG_DEMO_COUNT INT16_C(-3)\n" in header and "#define PG_DEMO_ENABLED UINT8_C(0)\n" in header
-    assert "#define PG_DEMO_RATIO 0x1.0000000000000p-1f\n" in header and "#define PG_DEMO_ZERO (-0x0.0p+0)\n" in header
-    assert 'static const pg_bytes_view PG_DEMO_NAME = { (const uint8_t *)"a\\042\\077\\303\\251", UINT64_C(5) };' in header
-    assert "#define PG_DEMO_INITIAL PG_DEMO_ENUM_MODE_READY\n" in header and "#define PG_DEMO_GRANTED ((pg_demo_flags_access)UINT32_C(2))\n" in header
-    assert "static const pg_demo_array_int32 PG_DEMO_PRIMES = { polyglue_private_constant_pg_demo_primes, UINT64_C(2) };" in header
-    assert "static const pg_demo_list_enum_mode PG_DEMO_NOTHING = { NULL, UINT64_C(0) };" in header
+    assert "#define POLYGLUE_DEMO_LOW INT64_MIN\n" in header
+    assert "#define POLYGLUE_DEMO_HIGH UINT64_C(18446744073709551615)\n" in header and "#define POLYGLUE_DEMO_COUNT INT16_C(-3)\n" in header and "#define POLYGLUE_DEMO_ENABLED UINT8_C(0)\n" in header
+    assert "#define POLYGLUE_DEMO_RATIO 0x1.0000000000000p-1f\n" in header and "#define POLYGLUE_DEMO_ZERO (-0x0.0p+0)\n" in header
+    assert 'static const polyglue_bytes_view POLYGLUE_DEMO_NAME = { (const uint8_t *)"a\\042\\077\\303\\251", UINT64_C(5) };' in header
+    assert "#define POLYGLUE_DEMO_INITIAL POLYGLUE_DEMO_ENUM_MODE_READY\n" in header and "#define POLYGLUE_DEMO_GRANTED ((polyglue_demo_flags_access)UINT32_C(2))\n" in header
+    assert "static const polyglue_demo_array_int32 POLYGLUE_DEMO_PRIMES = { polyglue_private_constant_polyglue_demo_primes, UINT64_C(2) };" in header
+    assert "static const polyglue_demo_list_enum_mode POLYGLUE_DEMO_NOTHING = { NULL, UINT64_C(0) };" in header
     assert "inline constexpr int64_t LOW = INT64_MIN;" in cpp and "inline constexpr bool ENABLED = false;" in cpp and "inline constexpr Mode INITIAL = static_cast<Mode>(7);" in cpp
     assert "inline constexpr Access GRANTED = Access::fromBits(UINT32_C(2));" in cpp and 'inline constexpr ::std::string_view NAME{ "a\\042\\077\\303\\251", 5 };' in cpp
     assert 'inline const ::std::vector<::std::string> LABELS{ ::std::string("x", 1) };' in cpp and "inline const ::std::vector<Mode> NOTHING{};" in cpp and "#include <string_view>" in cpp
@@ -1300,14 +1300,14 @@ def test_public_constants_join_the_contract_and_reject_unsupported_forms(tmp_pat
     updated = Compiler.from_file(project(tmp_path / "updated", base.replace("= 1", "= 2"))).validate("cpp")
     fingerprint = {node.identity: node for node in previous.fingerprints}[("demo", "Limit")]
 
-    assert [(constant.c_name, constant.cpp_name) for constant in previous.constants] == [("PG_DEMO_LIMIT", "LIMIT")]
+    assert [(constant.c_name, constant.cpp_name) for constant in previous.constants] == [("POLYGLUE_DEMO_LIMIT", "LIMIT")]
     assert fingerprint.semantic != {node.identity: node for node in updated.fingerprints}[("demo", "Limit")].semantic
 
     cases = (
         ("swift", base, "Public constants currently require the C or C\\+\\+ target"),
         ("cpp", "const Maybe: optional<int32> = null; interface Service { run(): void; }", "Public constants of this type are not implemented"),
         ("cpp", "record Entry { id: int32; } const Entries: list<Entry> = []; interface Service { run(): void; }", "Public constants of this type are not implemented"),
-        ("c", "enum Mode { Ready = 1 } const EnumModeReady: int32 = 1; interface Service { run(): void; }", "Native identifier collision: PG_DEMO_ENUM_MODE_READY"),
+        ("c", "enum Mode { Ready = 1 } const EnumModeReady: int32 = 1; interface Service { run(): void; }", "Native identifier collision: POLYGLUE_DEMO_ENUM_MODE_READY"),
     )
 
     for index, (target, source, message) in enumerate(cases):
@@ -1325,16 +1325,16 @@ def test_interface_inheritance_orders_bases_and_advertises_views(tmp_path):
 
     assert names.index("Named") < names.index("Animal") < names.index("Dog")
     assert [operation.cpp_name for operation in interfaces["Dog"].operations] == ["bark"] and [ancestor.cpp_name for ancestor in interfaces["Dog"].ancestors] == ["Animal", "Named"]
-    assert [field.name for field in inventory["pg_demo_interface_dog_table"].layouts[0].fields] == ["header", "base", "bark"]
+    assert [field.name for field in inventory["polyglue_demo_interface_dog_table"].layouts[0].fields] == ["header", "base", "bark"]
     assert nodes[("demo", "Dog")].abi != nodes[("demo", "Other")].abi and interfaces["Other"].ancestors == ()
 
     output = tmp_path / "out"
     Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
     header = (output / "polyglue-native.h").read_text(encoding="utf-8")
     cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
-    assert "{ pg_demo_interface_named_contract(), table ? &table->base.base.header : NULL }," in header and "destroy, 0u, NULL," in header
+    assert "{ polyglue_demo_interface_named_contract(), table ? &table->base.base.header : NULL }," in header and "destroy, 0u, NULL," in header
     assert "class Dog : public Animal {" in cpp and "static ::std::shared_ptr<Dog> cast(const ::std::shared_ptr<Named>& value);" in cpp
-    assert "if (call.table == &pg_demo_interface_dog_bridge_table().base.base.header) {" in cpp
+    assert "if (call.table == &polyglue_demo_interface_dog_bridge_table().base.base.header) {" in cpp
 
 
 @pytest.mark.parametrize(
@@ -1371,19 +1371,19 @@ def test_generic_records_lower_concrete_instances_and_aliases(tmp_path):
     """
     plan = Compiler.from_file(project(tmp_path / "input", source)).validate("cpp")
     records = {record.type.c_name: record for record in plan.records}
-    holder = records["pg_demo_value_holder"]
+    holder = records["polyglue_demo_value_holder"]
 
-    assert {"pg_demo_value_page_user", "pg_demo_value_page_page_int32", "pg_demo_value_page_int32", "pg_demo_value_pair_user_int32", "pg_demo_value_pair_int32_user", "pg_demo_value_page_string"} <= records.keys()
-    assert [field.type.c_name for field in holder.fields[:2]] == ["pg_demo_value_page_user", "pg_demo_value_page_page_int32"] and holder.fields[2].type.record_element.cpp_name == "Pair<User, int32_t>"
-    assert holder.fields[4].type.cpp_name == "Page<Page<User>>" and records["pg_demo_value_page_page_int32"].type.cpp_name == "Page<Page<int32_t>>" and records["pg_demo_value_page_user"].fields[1].default.payload == 0
-    assert plan.templates == (("Page", ("T",)), ("Pair", ("A", "B"))) and [(alias.c_name, alias.cpp_name, alias.type.cpp_name) for alias in plan.aliases] == [("pg_demo_value_user_page", "UserPage", "Page<User>")]
+    assert {"polyglue_demo_value_page_user", "polyglue_demo_value_page_page_int32", "polyglue_demo_value_page_int32", "polyglue_demo_value_pair_user_int32", "polyglue_demo_value_pair_int32_user", "polyglue_demo_value_page_string"} <= records.keys()
+    assert [field.type.c_name for field in holder.fields[:2]] == ["polyglue_demo_value_page_user", "polyglue_demo_value_page_page_int32"] and holder.fields[2].type.record_element.cpp_name == "Pair<User, int32_t>"
+    assert holder.fields[4].type.cpp_name == "Page<Page<User>>" and records["polyglue_demo_value_page_page_int32"].type.cpp_name == "Page<Page<int32_t>>" and records["polyglue_demo_value_page_user"].fields[1].default.payload == 0
+    assert plan.templates == (("Page", ("T",)), ("Pair", ("A", "B"))) and [(alias.c_name, alias.cpp_name, alias.type.cpp_name) for alias in plan.aliases] == [("polyglue_demo_value_user_page", "UserPage", "Page<User>")]
     assert ("demo", "demo.Page<demo.User>") in {node.identity for node in plan.fingerprints} and ("demo", "UserPage") not in {node.identity for node in plan.fingerprints}
 
     output = tmp_path / "out"
     Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
     header = (output / "polyglue-native.h").read_text(encoding="utf-8")
     cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
-    assert "typedef pg_demo_value_page_user pg_demo_value_user_page;" in header and "pg_demo_value_hidden" not in header
+    assert "typedef polyglue_demo_value_page_user polyglue_demo_value_user_page;" in header and "polyglue_demo_value_hidden" not in header
     assert "template <typename A, typename B>\nstruct Pair;" in cpp and "template <>\nstruct Page<User> {" in cpp and "using UserPage = Page<User>;" in cpp and "    explicit Page(" in cpp
 
 
@@ -1427,11 +1427,11 @@ def test_explicit_names_apply_to_their_own_target_only(tmp_path):
     reply = next(item for item in cpp.records if item.type.variant)
     worker = next(item for item in cpp.interfaces if item.cpp_name == "Worker")
 
-    assert (record.type.c_name, record.type.cpp_name, record.fields[0].c_name, record.fields[0].cpp_name) == ("pg_demo_value_account", "Account", "user_id", "userId")
+    assert (record.type.c_name, record.type.cpp_name, record.fields[0].c_name, record.fields[0].cpp_name) == ("polyglue_demo_value_account", "Account", "user_id", "userId")
     assert [(case.c_name, case.cpp_name) for case in reply.fields] == [("plain", "Text"), ("total", "Count")]
     assert (worker.operations[0].arguments[0].c_name, worker.operations[0].arguments[0].type.lifetime) == ("handler", "retained")
-    assert [(item.type.c_name, item.type.cpp_name) for item in c.records if not item.type.variant] == [("pg_demo_value_account", "UserRecord")]
-    assert [(item.type.c_name, item.type.cpp_name) for item in swift.records] == [("pg_demo_value_account", "UserRecord")]
+    assert [(item.type.c_name, item.type.cpp_name) for item in c.records if not item.type.variant] == [("polyglue_demo_value_account", "UserRecord")]
+    assert [(item.type.c_name, item.type.cpp_name) for item in swift.records] == [("polyglue_demo_value_account", "UserRecord")]
 
 
 @pytest.mark.parametrize(
@@ -1458,7 +1458,7 @@ def test_overloads_get_signature_c_names_and_real_cpp_overloads(tmp_path):
     service = next(interface for interface in plan.interfaces if interface.cpp_name == "Service")
 
     assert [operation.c_name for operation in service.operations] == ["find_uint64", "find_user_optional_enum_mode", "find_interface_session_dataview", "find_void", "lookup", "other"]
-    assert {operation.cpp_name for operation in service.operations} == {"find", "other"} and service.operations[0].function == "pg_demo_call_service_find_uint64"
+    assert {operation.cpp_name for operation in service.operations} == {"find", "other"} and service.operations[0].function == "polyglue_demo_call_service_find_uint64"
 
 
 @pytest.mark.parametrize(
@@ -1486,9 +1486,9 @@ def test_cancellation_tokens_are_checked_retained_and_observed(tmp_path):
     cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
     assert plan.uses_cancellation and [argument.type.cpp_name for argument in plan.interfaces[0].operations[1].arguments] == ["int32_t", "::polyglue::CancellationToken"]
-    assert "#include <polyglue/cancellation.h>" in header and "    if (requested1) {\n        return PG_CANCELLED;" in header
-    assert "pg_cancel_token_retain(arg2, &retained2)" in header and "pg_demo_async_downloader_download_arguments_destroy(arguments);" in header
-    assert "pg_async_start_observing(prepared, cancellation ? *cancellation : arg2, operation)" in header
+    assert "#include <polyglue/cancellation.h>" in header and "    if (requested1) {\n        return POLYGLUE_CANCELLED;" in header
+    assert "polyglue_cancel_token_retain(arg2, &retained2)" in header and "polyglue_demo_async_downloader_download_arguments_destroy(arguments);" in header
+    assert "polyglue_async_start_observing(prepared, cancellation ? *cancellation : arg2, operation)" in header
     assert "#include <polyglue/cancellation.hpp>" in cpp and "::polyglue::CancellationToken::retain(arg1)" in cpp
 
 
@@ -1517,9 +1517,9 @@ def test_interface_references_cross_optionals_results_and_lists(tmp_path):
     registry = next(interface for interface in plan.interfaces if interface.cpp_name == "Registry")
     find, load, all_greeters = registry.operations
 
-    assert (find.result.c_name, find.result.captures_providers) == ("pg_demo_optional_interface_greeter", True)
-    assert (load.result.c_name, load.result.captures_providers) == ("pg_demo_result_17_interface_greeter_enum_failure", True)
-    assert (all_greeters.result.c_name, all_greeters.result.record_element.interface, all_greeters.result.captures_providers) == ("pg_demo_list_interface_greeter", "pg_demo_interface_greeter", True)
+    assert (find.result.c_name, find.result.captures_providers) == ("polyglue_demo_optional_interface_greeter", True)
+    assert (load.result.c_name, load.result.captures_providers) == ("polyglue_demo_result_17_interface_greeter_enum_failure", True)
+    assert (all_greeters.result.c_name, all_greeters.result.record_element.interface, all_greeters.result.captures_providers) == ("polyglue_demo_list_interface_greeter", "polyglue_demo_interface_greeter", True)
     assert plan.records[0].type.captures_providers
 
 
@@ -1532,21 +1532,21 @@ def test_data_refs_cross_optionals_results_lists_and_async_operations(tmp_path):
     header = (output / "polyglue-native.h").read_text(encoding="utf-8")
     archive = next(interface for interface in plan.interfaces if interface.cpp_name == "Archive")
 
-    assert [operation.result.c_name for operation in archive.operations] == ["pg_demo_optional_data_ref", "pg_demo_result_8_data_ref_enum_failure", "pg_demo_list_data_ref"]
+    assert [operation.result.c_name for operation in archive.operations] == ["polyglue_demo_optional_data_ref", "polyglue_demo_result_8_data_ref_enum_failure", "polyglue_demo_list_data_ref"]
     assert all(operation.result.captures_buffers for operation in archive.operations) and plan.uses_buffers
-    assert "pg_data_retain(arg1, &retained1)" in header and "pg_data_clear(&arguments->arg1);" in header
-    assert "pg_demo_async_loader_fetch_result_destroy" in header and "(void)cursor;" in header
+    assert "polyglue_data_retain(arg1, &retained1)" in header and "polyglue_data_clear(&arguments->arg1);" in header
+    assert "polyglue_demo_async_loader_fetch_result_destroy" in header and "(void)cursor;" in header
 
 
 def test_nested_collections_and_optional_elements_order_their_element_layouts(tmp_path):
     source = "record Board { scores: list<optional<int32>>; rounds: list<list<int32>>; teams: list<list<Player>>; best: optional<Player>; } record Player { name: string; } interface League { grid(): list<list<int32>>; }"
     plan = Compiler.from_file(project(tmp_path / "cpp", source)).validate("cpp")
     names = [layout.type.c_name if hasattr(layout, "fields") else layout.c_name for layout in plan.value_layouts]
-    board = next(record for record in plan.records if record.type.c_name == "pg_demo_value_board")
+    board = next(record for record in plan.records if record.type.c_name == "polyglue_demo_value_board")
 
-    assert [field.type.c_name for field in board.fields] == ["pg_demo_list_optional_int32", "pg_demo_list_list_int32", "pg_demo_list_list_value_player", "pg_demo_optional_value_player"]
-    assert names.index("pg_demo_optional_int32") < names.index("pg_demo_list_optional_int32") and names.index("pg_demo_value_player") < names.index("pg_demo_list_value_player") < names.index("pg_demo_list_list_value_player") < names.index("pg_demo_value_board")
-    assert board.fields[2].type.record_element.record_element.owned_name == "polyglue_owned_pg_demo_value_player" and board.fields[3].type.optional_payload.owned_name == "polyglue_owned_pg_demo_value_player"
+    assert [field.type.c_name for field in board.fields] == ["polyglue_demo_list_optional_int32", "polyglue_demo_list_list_int32", "polyglue_demo_list_list_value_player", "polyglue_demo_optional_value_player"]
+    assert names.index("polyglue_demo_optional_int32") < names.index("polyglue_demo_list_optional_int32") and names.index("polyglue_demo_value_player") < names.index("polyglue_demo_list_value_player") < names.index("polyglue_demo_list_list_value_player") < names.index("polyglue_demo_value_board")
+    assert board.fields[2].type.record_element.record_element.owned_name == "polyglue_owned_polyglue_demo_value_player" and board.fields[3].type.optional_payload.owned_name == "polyglue_owned_polyglue_demo_value_player"
 
     with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
         Compiler.from_file(project(tmp_path / "kotlin", "interface League { grid(): list<list<int32>>; }")).validate("kotlin")
@@ -1555,13 +1555,13 @@ def test_nested_collections_and_optional_elements_order_their_element_layouts(tm
 def test_sets_and_maps_lower_distinct_key_arrays(tmp_path):
     source = "enum Mode { On = 1 } record Item { tags: set<string>; } record Stock { counts: map<string, int32>; items: map<uint64, Item>; modes: set<Mode>; } interface Inventory { group(names: set<bool>): map<Mode, list<string>>; }"
     plan = Compiler.from_file(project(tmp_path / "input", source)).validate("cpp")
-    stock = next(record for record in plan.records if record.type.c_name == "pg_demo_value_stock")
+    stock = next(record for record in plan.records if record.type.c_name == "polyglue_demo_value_stock")
     inventory = {item.name: item for item in AbiInventory(plan).types}
 
-    assert [field.type.c_name for field in stock.fields] == ["pg_demo_map_6_string_int32", "pg_demo_map_6_uint64_value_item", "pg_demo_set_enum_mode"]
-    assert stock.fields[1].type.map_value.owned_name == "polyglue_owned_pg_demo_value_item" and not stock.fields[2].type.record
-    assert [field.name for field in inventory["pg_demo_map_6_string_int32_owned_entry"].layouts[0].fields] == ["key", "value"] and inventory["pg_demo_set_bool"].kind == "set"
-    assert {layout.c_name for layout in plan.keyed} == {"pg_demo_set_string", "pg_demo_map_6_string_int32", "pg_demo_map_6_uint64_value_item", "pg_demo_set_enum_mode", "pg_demo_set_bool", "pg_demo_map_9_enum_mode_list_string"}
+    assert [field.type.c_name for field in stock.fields] == ["polyglue_demo_map_6_string_int32", "polyglue_demo_map_6_uint64_value_item", "polyglue_demo_set_enum_mode"]
+    assert stock.fields[1].type.map_value.owned_name == "polyglue_owned_polyglue_demo_value_item" and not stock.fields[2].type.record
+    assert [field.name for field in inventory["polyglue_demo_map_6_string_int32_owned_entry"].layouts[0].fields] == ["key", "value"] and inventory["polyglue_demo_set_bool"].kind == "set"
+    assert {layout.c_name for layout in plan.keyed} == {"polyglue_demo_set_string", "polyglue_demo_map_6_string_int32", "polyglue_demo_map_6_uint64_value_item", "polyglue_demo_set_enum_mode", "polyglue_demo_set_bool", "polyglue_demo_map_9_enum_mode_list_string"}
 
 
 @pytest.mark.parametrize(
@@ -1583,9 +1583,9 @@ def test_streams_carry_owned_elements_as_snapshots(tmp_path):
     plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
     inventory = {item.name: item for item in AbiInventory(plan).types}
 
-    assert [stream.stream for stream in plan.streams] == ["pg_demo_stream_string", "pg_demo_stream_value_post", "pg_demo_stream_list_int32"]
-    assert [field.name for field in inventory["pg_demo_stream_value_post_event"].layouts[0].fields] == ["kind", "status", "value", "item"] and inventory["pg_demo_stream_value_post_event"].ownership == "owned"
-    assert "pg_demo_list_int32" in {item.c_name for item in plan.arrays}
+    assert [stream.stream for stream in plan.streams] == ["polyglue_demo_stream_string", "polyglue_demo_stream_value_post", "polyglue_demo_stream_list_int32"]
+    assert [field.name for field in inventory["polyglue_demo_stream_value_post_event"].layouts[0].fields] == ["kind", "status", "value", "item"] and inventory["polyglue_demo_stream_value_post_event"].ownership == "owned"
+    assert "polyglue_demo_list_int32" in {item.c_name for item in plan.arrays}
 
 
 def test_async_operations_retain_direct_interface_references(tmp_path):
@@ -1596,8 +1596,8 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
     header = (output / "polyglue-native.h").read_text(encoding="utf-8")
     cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    assert "pg_provider_retain(arg1, &retained1)" in header and "pg_provider_clear(&arguments->arg1);" in header
-    assert "pg_demo_async_broker_hire_result_destroy" in header and "status = pg_provider_retain(result, &retained);" in header
+    assert "polyglue_provider_retain(arg1, &retained1)" in header and "polyglue_provider_clear(&arguments->arg1);" in header
+    assert "polyglue_demo_async_broker_hire_result_destroy" in header and "status = polyglue_provider_retain(result, &retained);" in header
     assert "const ::polyglue::ContextReference scope(ticket);" in cpp and "::polyglue::ProviderScope providers(context_);" in cpp
 
     for source in ("interface Agent { name(): int32; } interface Broker { async hire(): optional<Agent>; }", "callback Done(): void; interface Broker { async run(done: Done): void; }"):
@@ -1614,6 +1614,6 @@ def test_async_streams_move_sources_and_retain_reference_items(tmp_path):
     header = (output / "polyglue-native.h").read_text(encoding="utf-8")
     cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
 
-    assert plan.uses_buffers and "pg_demo_async_ticker_quotes_result_destroy" in header and "*(pg_token *)(uintptr_t)delivery.data = moved;" in header
-    assert "pg_data_retain(value, &*data)" in header and "pg_provider_retain(value, &*data)" in header
+    assert plan.uses_buffers and "polyglue_demo_async_ticker_quotes_result_destroy" in header and "*(polyglue_token *)(uintptr_t)delivery.data = moved;" in header
+    assert "polyglue_data_retain(value, &*data)" in header and "polyglue_provider_retain(value, &*data)" in header
     assert "const ::polyglue::ContextReference scope(producer);" in cpp

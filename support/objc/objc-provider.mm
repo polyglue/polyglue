@@ -2,38 +2,38 @@
 
 #include <cstdlib>
 
-NSErrorDomain const PGObjcErrorDomain = @"PolyGlue";
+NSErrorDomain const PolyGlueObjcErrorDomain = @"PolyGlue";
 
-BOOL PGObjcCheck(pg_status status, NSError **error) {
+BOOL PolyGlueObjcCheck(polyglue_status status, NSError **error) {
     if (error != nullptr) {
-        const char *name = pg_status_name(status);
+        const char *name = polyglue_status_name(status);
         NSString *description = [NSString stringWithFormat:@"PolyGlue status %s (%u)", name != nullptr ? name : "UNKNOWN_STATUS", status];
-        *error = status == PG_OK ? nil : [NSError errorWithDomain:PGObjcErrorDomain code:status userInfo:@{NSLocalizedDescriptionKey : description}];
+        *error = status == POLYGLUE_OK ? nil : [NSError errorWithDomain:PolyGlueObjcErrorDomain code:status userInfo:@{NSLocalizedDescriptionKey : description}];
     }
 
-    return status == PG_OK ? YES : NO;
+    return status == POLYGLUE_OK ? YES : NO;
 }
 
-pg_status PGObjcProviderFailure(NSError *error) {
-    if ([error.domain isEqualToString:PGObjcErrorDomain] && error.code > PG_OK && error.code <= PG_PROVIDER_FAILED) {
-        return static_cast<pg_status>(error.code);
+polyglue_status PolyGlueObjcProviderFailure(NSError *error) {
+    if ([error.domain isEqualToString:PolyGlueObjcErrorDomain] && error.code > POLYGLUE_OK && error.code <= POLYGLUE_PROVIDER_FAILED) {
+        return static_cast<polyglue_status>(error.code);
     }
 
-    return PG_PROVIDER_FAILED;
+    return POLYGLUE_PROVIDER_FAILED;
 }
 
-void PG_CALL PGObjcDestroyProvider(void *cookie) {
+void POLYGLUE_CALL PolyGlueObjcDestroyProvider(void *cookie) {
     @autoreleasepool {
         id provider = (__bridge_transfer id)cookie;
         (void)provider;
     }
 }
 
-@implementation PGObjcProvider {
-    pg_token _owner;
+@implementation PolyGlueObjcProvider {
+    polyglue_token _owner;
 }
 
-- (instancetype)initTakingOwner:(pg_token)owner {
+- (instancetype)initTakingOwner:(polyglue_token)owner {
     self = [super init];
     if (self != nil) {
         _owner = owner;
@@ -42,53 +42,53 @@ void PG_CALL PGObjcDestroyProvider(void *cookie) {
     return self;
 }
 
-+ (instancetype)retainingNativeOwner:(pg_token)owner error:(NSError **)error {
-    PGObjcProvider *provider = [self alloc];
-    pg_token retained{};
++ (instancetype)retainingNativeOwner:(polyglue_token)owner error:(NSError **)error {
+    PolyGlueObjcProvider *provider = [self alloc];
+    polyglue_token retained{};
 
-    if (!PGObjcCheck(pg_provider_retain(owner, &retained), error)) {
+    if (!PolyGlueObjcCheck(polyglue_provider_retain(owner, &retained), error)) {
         return nil;
     }
 
     return [provider initTakingOwner:retained];
 }
 
-- (pg_status)readOwner:(pg_token *)owner {
+- (polyglue_status)readOwner:(polyglue_token *)owner {
     @synchronized(self) {
         *owner = _owner;
     }
 
-    return owner->ticket == 0 ? PG_STALE_HANDLE : PG_OK;
+    return owner->ticket == 0 ? POLYGLUE_STALE_HANDLE : POLYGLUE_OK;
 }
 
-- (BOOL)retainNativeOwner:(pg_token *)owner error:(NSError **)error {
+- (BOOL)retainNativeOwner:(polyglue_token *)owner error:(NSError **)error {
     if (owner == nullptr) {
-        return PGObjcCheck(PG_INVALID_ARGUMENT, error);
+        return PolyGlueObjcCheck(POLYGLUE_INVALID_ARGUMENT, error);
     }
 
-    pg_token current{};
+    polyglue_token current{};
     const auto status = [self readOwner:&current];
-    return PGObjcCheck(status == PG_OK ? pg_provider_retain(current, owner) : status, error);
+    return PolyGlueObjcCheck(status == POLYGLUE_OK ? polyglue_provider_retain(current, owner) : status, error);
 }
 
-- (pg_status)releaseOwner {
-    pg_token owner{};
+- (polyglue_status)releaseOwner {
+    polyglue_token owner{};
     @synchronized(self) {
         owner = _owner;
         _owner = {};
     }
 
-    return owner.ticket == 0 ? PG_OK : pg_provider_release(owner);
+    return owner.ticket == 0 ? POLYGLUE_OK : polyglue_provider_release(owner);
 }
 
 - (BOOL)closeWithError:(NSError **)error {
-    return PGObjcCheck([self releaseOwner], error);
+    return PolyGlueObjcCheck([self releaseOwner], error);
 }
 
 - (void)dealloc {
     const auto status = [self releaseOwner];
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         std::abort();
     }
 }

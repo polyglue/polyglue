@@ -16,12 +16,12 @@ final class LoginSession implements LoginService {
 
   factory LoginSession.open(DynamicLibrary library, int port) {
     RangeError.checkValueInInterval(port, 1, 65535, 'port');
-    final allocate = library.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('pg_dart_allocate');
-    final free = library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('pg_dart_free');
-    final start = library.lookupFunction<_StartNative, _StartDart>('pg_login_start_worker');
-    final bind = library.lookupFunction<_BindNative, _BindDart>('pg_login_bind');
-    final drain = library.lookupFunction<_ControlNative, _ControlDart>('pg_login_drain');
-    final release = library.lookupFunction<_ControlNative, _ControlDart>('pg_login_release_worker');
+    final allocate = library.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('polyglue_dart_allocate');
+    final free = library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('polyglue_dart_free');
+    final start = library.lookupFunction<_StartNative, _StartDart>('polyglue_login_start_worker');
+    final bind = library.lookupFunction<_BindNative, _BindDart>('polyglue_login_bind');
+    final drain = library.lookupFunction<_ControlNative, _ControlDart>('polyglue_login_drain');
+    final release = library.lookupFunction<_ControlNative, _ControlDart>('polyglue_login_release_worker');
     final slot = allocate(sizeOf<IntPtr>()).cast<Pointer<_Worker>>();
     if (slot == nullptr) {
       throw const PolyGlueError(10);

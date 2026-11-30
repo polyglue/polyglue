@@ -8,7 +8,7 @@ public struct PolyGlueRuntimeError: Swift.Error, Swift.CustomStringConvertible {
     }
 
     public var name: Swift.String {
-        guard let name = pg_status_name(status) else {
+        guard let name = polyglue_status_name(status) else {
             return "UNKNOWN_STATUS"
         }
 

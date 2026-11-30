@@ -7,10 +7,10 @@ import PolyGlueNativeABI
 @main
 enum AsyncCheck {
     static func main() async throws {
-        var context = pg_token()
-        try check(pg_context_open(&context))
+        var context = polyglue_token()
+        try check(polyglue_context_open(&context))
         let control = context
-        defer { precondition(pg_context_release(control) == PG_OK) }
+        defer { precondition(polyglue_context_release(control) == POLYGLUE_OK) }
 
         try await verifySensor(in: control)
         try await verifyMessages(in: control)
@@ -18,22 +18,22 @@ enum AsyncCheck {
         print("Swift async C++ consumer passed")
     }
 
-    private static func verifySensor(in context: pg_token) async throws {
-        var token = pg_token()
-        try check(pg_async_fixture_bind_sensor(context, &token))
+    private static func verifySensor(in context: polyglue_token) async throws {
+        var token = polyglue_token()
+        try check(polyglue_async_fixture_bind_sensor(context, &token))
         let owner = try PolyGlueProvider(retaining: token)
-        try check(pg_provider_release(token))
+        try check(polyglue_provider_release(token))
 
-        var alternate = pg_token()
-        try check(pg_context_open(&alternate))
-        defer { precondition(pg_context_release(alternate) == PG_OK) }
+        var alternate = polyglue_token()
+        try check(polyglue_context_open(&alternate))
+        defer { precondition(polyglue_context_release(alternate) == POLYGLUE_OK) }
         do {
             _ = try connect(Sensor.self, using: owner, in: alternate)
             preconditionFailure("Expected invalid origin")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == PG_INVALID_ORIGIN)
+            precondition(error.status == POLYGLUE_INVALID_ORIGIN)
         }
-        try check(pg_context_close(alternate))
+        try check(polyglue_context_close(alternate))
 
         let sensor = try connect(Sensor.self, using: owner, in: context)
         try owner.close()
@@ -45,11 +45,11 @@ enum AsyncCheck {
         try await sensor.reset()
     }
 
-    private static func verifyMessages(in context: pg_token) async throws {
-        var token = pg_token()
-        try check(pg_async_fixture_bind_messages(context, &token))
+    private static func verifyMessages(in context: polyglue_token) async throws {
+        var token = polyglue_token()
+        try check(polyglue_async_fixture_bind_messages(context, &token))
         let owner = try PolyGlueProvider(retaining: token)
-        try check(pg_provider_release(token))
+        try check(polyglue_provider_release(token))
         let service = try connect(Messages.self, using: owner, in: context)
         try owner.close()
 
@@ -63,7 +63,7 @@ enum AsyncCheck {
             _ = try await service.text(input: "reject")
             preconditionFailure("Expected native failure")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == PG_PROVIDER_FAILED)
+            precondition(error.status == POLYGLUE_PROVIDER_FAILED)
         }
 
         let deferred = Task { try await service.echo(input: message) }
@@ -80,7 +80,7 @@ enum AsyncCheck {
             preconditionFailure("Expected task cancellation")
         } catch is CancellationError {
             let late = await finishFromWorker()
-            precondition(late == PG_CANCELLED)
+            precondition(late == POLYGLUE_CANCELLED)
         }
 
         let beforeEntry = Task {
@@ -94,7 +94,7 @@ enum AsyncCheck {
             _ = try await beforeEntry.value
             preconditionFailure("Expected cancellation before entry")
         } catch is CancellationError {
-            precondition(pg_async_fixture_echo_pending() == 0)
+            precondition(polyglue_async_fixture_echo_pending() == 0)
         }
     }
 
@@ -102,39 +102,39 @@ enum AsyncCheck {
         let clock = ContinuousClock()
         let deadline = clock.now + .seconds(5)
 
-        while pg_async_fixture_echo_pending() == 0 {
+        while polyglue_async_fixture_echo_pending() == 0 {
             guard clock.now < deadline else {
-                throw PolyGlueRuntimeError(status: PG_NOT_READY)
+                throw PolyGlueRuntimeError(status: POLYGLUE_NOT_READY)
             }
             try await clock.sleep(for: .milliseconds(1))
         }
     }
 
-    private static func finishFromWorker() async -> pg_status {
+    private static func finishFromWorker() async -> polyglue_status {
         await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
-                continuation.resume(returning: pg_async_fixture_finish_echo())
+                continuation.resume(returning: polyglue_async_fixture_finish_echo())
             }
         }
     }
 
-    private static func closeContext(_ context: pg_token) async throws {
+    private static func closeContext(_ context: polyglue_token) async throws {
         let clock = ContinuousClock()
         let deadline = clock.now + .seconds(5)
 
         while clock.now < deadline {
-            let status = pg_context_close(context)
-            if status != PG_DRAIN_PENDING {
+            let status = polyglue_context_close(context)
+            if status != POLYGLUE_DRAIN_PENDING {
                 return try check(status)
             }
             try await clock.sleep(for: .milliseconds(1))
         }
 
-        throw PolyGlueRuntimeError(status: PG_DRAIN_PENDING)
+        throw PolyGlueRuntimeError(status: POLYGLUE_DRAIN_PENDING)
     }
 
-    private static func check(_ status: pg_status) throws {
-        guard status == PG_OK else {
+    private static func check(_ status: polyglue_status) throws {
+        guard status == POLYGLUE_OK else {
             throw PolyGlueRuntimeError(status: status)
         }
     }

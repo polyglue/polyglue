@@ -1,41 +1,41 @@
-pg_status PG_CALL provide_{{ operation.function }}(void* cookie, pg_token completion, pg_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
+polyglue_status POLYGLUE_CALL provide_{{ operation.function }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, 0> output{};
-    const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] pg_jni::ByteArrays& references) noexcept -> pg_status {
-{{ send_arguments(fields) }}        return PG_OK;
+    const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] polyglue_jni::ByteArrays& references) noexcept -> polyglue_status {
+{{ send_arguments(fields) }}        return POLYGLUE_OK;
     };
-    const auto receive = [](pg_jni::ByteArrays&) noexcept -> pg_status { return PG_OK; };
-    const auto* provider = static_cast<const pg_jni::Provider*>(cookie);
+    const auto receive = [](polyglue_jni::ByteArrays&) noexcept -> polyglue_status { return POLYGLUE_OK; };
+    const auto* provider = static_cast<const polyglue_jni::Provider*>(cookie);
     return provider->call({{ operation_index }}, input, output, {{ input_refs }}, 0, send, receive, &completion, &execution);
 }
 
-void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, pg_token completion, pg_status status, jlongArray result, jobjectArray result_bytes) noexcept {
-    if (status != PG_OK) {
-        const auto terminal = status <= PG_STATUS_LAST && status != PG_DRAIN_PENDING && status != PG_NOT_READY ? status : PG_PROVIDER_FAILED;
+void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, polyglue_token completion, polyglue_status status, jlongArray result, jobjectArray result_bytes) noexcept {
+    if (status != POLYGLUE_OK) {
+        const auto terminal = status <= POLYGLUE_STATUS_LAST && status != POLYGLUE_DRAIN_PENDING && status != POLYGLUE_NOT_READY ? status : POLYGLUE_PROVIDER_FAILED;
         (void){{ operation.async_prefix }}_fail(completion, terminal);
         return;
     }
 
     std::array<jlong, {{ output_width }}> output{};
 {% if output_width %}
-    [[maybe_unused]] std::array<pg_jni::ByteArrays::Snapshot, {{ output_width if output_slots else 0 }}> buffers{};
+    [[maybe_unused]] std::array<polyglue_jni::ByteArrays::Snapshot, {{ output_width if output_slots else 0 }}> buffers{};
     {{ operation.result.c_name }} value{};
 {% endif %}
-    const auto validate = [&]() noexcept -> pg_status {
-        if (!pg_jni::read(env, result, output) || !pg_jni::ByteArrays::matches(env, result_bytes, {{ output_refs }})) {
-            return PG_INVALID_DESCRIPTOR;
+    const auto validate = [&]() noexcept -> polyglue_status {
+        if (!polyglue_jni::read(env, result, output) || !polyglue_jni::ByteArrays::matches(env, result_bytes, {{ output_refs }})) {
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 {% if output_width %}
 
-        [[maybe_unused]] pg_jni::ByteArrays references(env, result_bytes);
-{{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "PG_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
+        [[maybe_unused]] polyglue_jni::ByteArrays references(env, result_bytes);
+{{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "POLYGLUE_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
 {% endif %}
 
-        return PG_OK;
+        return POLYGLUE_OK;
     };
     const auto valid = validate();
 
-    if (valid == PG_OK) {
+    if (valid == POLYGLUE_OK) {
         (void){{ operation.async_prefix }}_complete(completion{% if output_width %}, value{% endif %});
     } else {
         (void){{ operation.async_prefix }}_fail(completion, valid);

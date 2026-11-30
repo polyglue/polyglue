@@ -12,7 +12,7 @@ export { PolyGlueError };
 {% set all_fields = profile.layout.fields(record.fields) %}
 {% set required_fields = all_fields | rejectattr("0.omittable") | list %}
 {% set option_fields = all_fields | selectattr("0.omittable") | list %}
-const _pg{{ record.type.cpp_name }}Instances = new WeakSet();
+const polyglue{{ record.type.cpp_name }}Instances = new WeakSet();
 
 export class {{ record.type.cpp_name }} {
 {% for field in record.fields if profile.copies_member(field.type) %}
@@ -39,16 +39,16 @@ export class {{ record.type.cpp_name }} {
         const _option{{ loop.index }} = Object.hasOwn(options, "{{ field.cpp_name }}") ? options.{{ field.cpp_name }} : {{ field | wasm_default }};
         this.{% if profile.copies_member(field.type) %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "_option" ~ loop.index) }};
 {% endfor %}
-        _pg{{ record.type.cpp_name }}Instances.add(this);
+        polyglue{{ record.type.cpp_name }}Instances.add(this);
         Object.freeze(this);
     }
 }
 
-function _pgRead{{ record.type.cpp_name }}(words, offset{% if record.type.owned_name %}, values{% endif %}) {
+function polyglueRead{{ record.type.cpp_name }}(words, offset{% if record.type.owned_name %}, values{% endif %}) {
     return new {{ record.type.cpp_name }}({% for field, offset in required_fields %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %}{% if option_fields %}{{ ", " if required_fields }}{ {% for field, offset in option_fields %}{{ field.cpp_name }}: {{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endif %});
 }
 
-function _pgWrite{{ record.type.cpp_name }}(input, words, offset{% if record.type.owned_name %}, values, invalid{% endif %}) {
+function polyglueWrite{{ record.type.cpp_name }}(input, words, offset{% if record.type.owned_name %}, values, invalid{% endif %}) {
     const value = {{ profile.validate(record.type, "input") }};
 {% for field, offset in profile.layout.fields(record.fields) %}
     {{ profile.encode(field.type, "value." ~ field.cpp_name, "words", "offset + " ~ offset, "values", "invalid") }}
@@ -57,7 +57,7 @@ function _pgWrite{{ record.type.cpp_name }}(input, words, offset{% if record.typ
 
 {% endfor %}
 {% for interface in plan.interfaces %}
-function _pgDispatch{{ interface.cpp_name }}(provider) {
+function polyglueDispatch{{ interface.cpp_name }}(provider) {
 {% for operation in interface.operations %}
     if (typeof provider?.{{ operation.cpp_name }} !== "function") {
         throw new TypeError("Provider must implement {{ operation.cpp_name }}");
@@ -88,12 +88,12 @@ function _pgDispatch{{ interface.cpp_name }}(provider) {
     };
 }
 
-function _pgConnect{{ interface.cpp_name }}(bridge, owner) {
-    const retained = bridge.retain(owner, "_pg_wasm_retain_{{ interface.c_name }}");
+function polyglueConnect{{ interface.cpp_name }}(bridge, owner) {
+    const retained = bridge.retain(owner, "_polyglue_wasm_retain_{{ interface.c_name }}");
     return Object.freeze({
 {% for operation in interface.operations %}
         {{ operation.cpp_name }}({% for arg in operation.arguments %}_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
-            return bridge.invoke(retained, "_pg_wasm_invoke_{{ operation.function }}", {{ profile.layout.field_width(operation.arguments) }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, (input, inputValues) => {
+            return bridge.invoke(retained, "_polyglue_wasm_invoke_{{ operation.function }}", {{ profile.layout.field_width(operation.arguments) }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, (input, inputValues) => {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
                 {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "1") }}
 {% endfor %}
@@ -113,8 +113,8 @@ export async function loadBindings(createModule, options) {
         openContext: () => bridge.openContext(),
         bindNative: (context, nativeBinding) => bridge.bindNative(context, nativeBinding),
 {% for interface in plan.interfaces %}
-        bind{{ interface.cpp_name }}: (context, provider) => bridge.bind(context, "_pg_wasm_bind_{{ interface.c_name }}", _pgDispatch{{ interface.cpp_name }}(provider)),
-        connect{{ interface.cpp_name }}: (owner) => _pgConnect{{ interface.cpp_name }}(bridge, owner),
+        bind{{ interface.cpp_name }}: (context, provider) => bridge.bind(context, "_polyglue_wasm_bind_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(provider)),
+        connect{{ interface.cpp_name }}: (owner) => polyglueConnect{{ interface.cpp_name }}(bridge, owner),
 {% endfor %}
     });
 }

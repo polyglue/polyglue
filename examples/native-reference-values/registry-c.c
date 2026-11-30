@@ -13,104 +13,104 @@
         }                                                                           \
     } while (0)
 
-static pg_token greeter = {{0, 0}, 0, 0};
+static polyglue_token greeter = {{0, 0}, 0, 0};
 static int greeters_destroyed = 0;
 
-static pg_status PG_CALL greet(void *cookie, pg_bytes_view name, polyglue_submit_pg_registry_call_greeter_greet submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL greet(void *cookie, polyglue_bytes_view name, polyglue_submit_polyglue_registry_call_greeter_greet submit, void *result_cookie) {
     (void)cookie;
     return submit(result_cookie, name);
 }
 
-static pg_status PG_CALL find(void *cookie, pg_bytes_view name, polyglue_submit_pg_registry_call_registry_find submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL find(void *cookie, polyglue_bytes_view name, polyglue_submit_polyglue_registry_call_registry_find submit, void *result_cookie) {
     (void)cookie;
-    return submit(result_cookie, name.size == 5 ? pg_registry_optional_interface_greeter_some(greeter) : pg_registry_optional_interface_greeter_none());
+    return submit(result_cookie, name.size == 5 ? polyglue_registry_optional_interface_greeter_some(greeter) : polyglue_registry_optional_interface_greeter_none());
 }
 
-static pg_status PG_CALL load(void *cookie, pg_bytes_view name, polyglue_submit_pg_registry_call_registry_load submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL load(void *cookie, polyglue_bytes_view name, polyglue_submit_polyglue_registry_call_registry_load submit, void *result_cookie) {
     (void)cookie;
-    return submit(result_cookie, name.size == 5 ? pg_registry_result_17_interface_greeter_enum_failure_success(greeter) : pg_registry_result_17_interface_greeter_enum_failure_failure(PG_REGISTRY_ENUM_FAILURE_MISSING));
+    return submit(result_cookie, name.size == 5 ? polyglue_registry_result_17_interface_greeter_enum_failure_success(greeter) : polyglue_registry_result_17_interface_greeter_enum_failure_failure(POLYGLUE_REGISTRY_ENUM_FAILURE_MISSING));
 }
 
-static pg_status PG_CALL keep(void *cookie, pg_registry_optional_interface_greeter value, uint8_t *result) {
+static polyglue_status POLYGLUE_CALL keep(void *cookie, polyglue_registry_optional_interface_greeter value, uint8_t *result) {
     (void)cookie;
     *result = (uint8_t)value.present;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-static pg_status PG_CALL echo(void *cookie, pg_registry_value_slot slot, polyglue_submit_pg_registry_call_registry_echo submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL echo(void *cookie, polyglue_registry_value_slot slot, polyglue_submit_polyglue_registry_call_registry_echo submit, void *result_cookie) {
     (void)cookie;
     return submit(result_cookie, slot);
 }
 
-static pg_status PG_CALL all(void *cookie, polyglue_submit_pg_registry_call_registry_all submit, void *result_cookie) {
-    const pg_token items[2] = {greeter, greeter};
-    const pg_registry_list_interface_greeter list = {items, 2};
+static polyglue_status POLYGLUE_CALL all(void *cookie, polyglue_submit_polyglue_registry_call_registry_all submit, void *result_cookie) {
+    const polyglue_token items[2] = {greeter, greeter};
+    const polyglue_registry_list_interface_greeter list = {items, 2};
     (void)cookie;
     return submit(result_cookie, list);
 }
 
-static pg_status PG_CALL wrap(void *cookie, pg_registry_optional_value_slot slot, polyglue_submit_pg_registry_call_registry_wrap submit, void *result_cookie) {
+static polyglue_status POLYGLUE_CALL wrap(void *cookie, polyglue_registry_optional_value_slot slot, polyglue_submit_polyglue_registry_call_registry_wrap submit, void *result_cookie) {
     (void)cookie;
     return submit(result_cookie, slot);
 }
 
-static pg_status PG_CALL count(void *cookie, pg_registry_list_interface_greeter greeters, int32_t *result) {
+static polyglue_status POLYGLUE_CALL count(void *cookie, polyglue_registry_list_interface_greeter greeters, int32_t *result) {
     (void)cookie;
     *result = (int32_t)greeters.count;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-static void PG_CALL destroy_greeter(void *cookie) {
+static void POLYGLUE_CALL destroy_greeter(void *cookie) {
     (void)cookie;
     ++greeters_destroyed;
 }
 
-static void PG_CALL destroy(void *cookie) {
+static void POLYGLUE_CALL destroy(void *cookie) {
     (void)cookie;
 }
 
 /* Optional, Result and list wrappers retain each returned reference, so the caller releases every owner it receives. */
 int main(void) {
-    static const pg_registry_interface_greeter_table greeter_table = {{PG_ABI_VERSION, sizeof(pg_registry_interface_greeter_table)}, greet};
-    static const pg_registry_interface_registry_table table = {{PG_ABI_VERSION, sizeof(pg_registry_interface_registry_table)}, find, load, keep, echo, all, count, wrap};
-    pg_token context = {{0, 0}, 0, 0};
-    pg_token owner = {{0, 0}, 0, 0};
-    const pg_bytes_view hello = {(const uint8_t *)"hello", 5};
-    const pg_bytes_view other = {(const uint8_t *)"x", 1};
-    CHECK(pg_context_open(&context) == PG_OK);
-    CHECK(pg_registry_interface_greeter_bind(context, &greeter_table, NULL, destroy_greeter, &greeter) == PG_OK);
-    CHECK(pg_registry_interface_registry_bind(context, &table, NULL, destroy, &owner) == PG_OK);
+    static const polyglue_registry_interface_greeter_table greeter_table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_registry_interface_greeter_table)}, greet};
+    static const polyglue_registry_interface_registry_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_registry_interface_registry_table)}, find, load, keep, echo, all, count, wrap};
+    polyglue_token context = {{0, 0}, 0, 0};
+    polyglue_token owner = {{0, 0}, 0, 0};
+    const polyglue_bytes_view hello = {(const uint8_t *)"hello", 5};
+    const polyglue_bytes_view other = {(const uint8_t *)"x", 1};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_registry_interface_greeter_bind(context, &greeter_table, NULL, destroy_greeter, &greeter) == POLYGLUE_OK);
+    CHECK(polyglue_registry_interface_registry_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
-    polyglue_owned_pg_registry_optional_interface_greeter found = {0, 0, {{0, 0}, 0, 0}};
-    CHECK(pg_registry_call_registry_find(owner, hello, &found) == PG_OK && found.present == 1);
-    pg_token text = {{0, 0}, 0, 0};
-    CHECK(pg_registry_call_greeter_greet(found.value, hello, &text) == PG_OK);
-    pg_value_clear(&text);
-    polyglue_owned_pg_registry_optional_interface_greeter_clear(&found);
-    CHECK(pg_registry_call_registry_find(owner, other, &found) == PG_OK && found.present == 0);
-    polyglue_owned_pg_registry_optional_interface_greeter_clear(&found);
+    polyglue_owned_polyglue_registry_optional_interface_greeter found = {0, 0, {{0, 0}, 0, 0}};
+    CHECK(polyglue_registry_call_registry_find(owner, hello, &found) == POLYGLUE_OK && found.present == 1);
+    polyglue_token text = {{0, 0}, 0, 0};
+    CHECK(polyglue_registry_call_greeter_greet(found.value, hello, &text) == POLYGLUE_OK);
+    polyglue_value_clear(&text);
+    polyglue_owned_polyglue_registry_optional_interface_greeter_clear(&found);
+    CHECK(polyglue_registry_call_registry_find(owner, other, &found) == POLYGLUE_OK && found.present == 0);
+    polyglue_owned_polyglue_registry_optional_interface_greeter_clear(&found);
 
-    polyglue_owned_pg_registry_result_17_interface_greeter_enum_failure loaded = {0, 0, {{{0, 0}, 0, 0}}};
-    CHECK(pg_registry_call_registry_load(owner, other, &loaded) == PG_OK && loaded.tag == 1 && loaded.payload.failure == PG_REGISTRY_ENUM_FAILURE_MISSING);
-    polyglue_owned_pg_registry_result_17_interface_greeter_enum_failure_clear(&loaded);
-    CHECK(pg_registry_call_registry_load(owner, hello, &loaded) == PG_OK && loaded.tag == 0);
-    polyglue_owned_pg_registry_result_17_interface_greeter_enum_failure_clear(&loaded);
+    polyglue_owned_polyglue_registry_result_17_interface_greeter_enum_failure loaded = {0, 0, {{{0, 0}, 0, 0}}};
+    CHECK(polyglue_registry_call_registry_load(owner, other, &loaded) == POLYGLUE_OK && loaded.tag == 1 && loaded.payload.failure == POLYGLUE_REGISTRY_ENUM_FAILURE_MISSING);
+    polyglue_owned_polyglue_registry_result_17_interface_greeter_enum_failure_clear(&loaded);
+    CHECK(polyglue_registry_call_registry_load(owner, hello, &loaded) == POLYGLUE_OK && loaded.tag == 0);
+    polyglue_owned_polyglue_registry_result_17_interface_greeter_enum_failure_clear(&loaded);
 
     uint8_t kept = 0;
-    CHECK(pg_registry_call_registry_keep(owner, pg_registry_optional_interface_greeter_some(greeter), &kept) == PG_OK && kept == 1);
-    const pg_token invalid[1] = {{{0, 0}, 0, 0}};
+    CHECK(polyglue_registry_call_registry_keep(owner, polyglue_registry_optional_interface_greeter_some(greeter), &kept) == POLYGLUE_OK && kept == 1);
+    const polyglue_token invalid[1] = {{{0, 0}, 0, 0}};
     int32_t total = 0;
-    const pg_registry_list_interface_greeter rejected = {invalid, 1};
-    CHECK(pg_registry_call_registry_count(owner, rejected, &total) == PG_INVALID_ARGUMENT);
+    const polyglue_registry_list_interface_greeter rejected = {invalid, 1};
+    CHECK(polyglue_registry_call_registry_count(owner, rejected, &total) == POLYGLUE_INVALID_ARGUMENT);
 
-    polyglue_owned_pg_registry_list_interface_greeter listed = {NULL, 0};
-    CHECK(pg_registry_call_registry_all(owner, &listed) == PG_OK && listed.count == 2);
-    const pg_registry_list_interface_greeter view = {listed.items, listed.count};
-    CHECK(pg_registry_call_registry_count(owner, view, &total) == PG_OK && total == 2);
-    polyglue_owned_pg_registry_list_interface_greeter_clear(&listed);
+    polyglue_owned_polyglue_registry_list_interface_greeter listed = {NULL, 0};
+    CHECK(polyglue_registry_call_registry_all(owner, &listed) == POLYGLUE_OK && listed.count == 2);
+    const polyglue_registry_list_interface_greeter view = {listed.items, listed.count};
+    CHECK(polyglue_registry_call_registry_count(owner, view, &total) == POLYGLUE_OK && total == 2);
+    polyglue_owned_polyglue_registry_list_interface_greeter_clear(&listed);
 
-    CHECK(pg_provider_release(owner) == PG_OK && pg_provider_release(greeter) == PG_OK && greeters_destroyed == 1);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_provider_release(greeter) == POLYGLUE_OK && greeters_destroyed == 1);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     puts("C reference values passed");
     return 0;
 }

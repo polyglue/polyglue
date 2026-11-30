@@ -19,7 +19,7 @@ class DataStorage {
    public:
     DataStorage(std::shared_ptr<Context> context, std::vector<std::uint8_t> bytes) noexcept : context_(std::move(context)), owned_(std::move(bytes)), data_(owned_.data()), size_(owned_.size()) { context_->live_data.fetch_add(1, std::memory_order_relaxed); }
 
-    DataStorage(std::shared_ptr<Context> context, std::uint8_t* data, std::uint64_t size, pg_data_deleter deleter, void* cookie) noexcept : context_(std::move(context)), data_(data), size_(size), deleter_(deleter), cookie_(cookie) { context_->live_data.fetch_add(1, std::memory_order_relaxed); }
+    DataStorage(std::shared_ptr<Context> context, std::uint8_t* data, std::uint64_t size, polyglue_data_deleter deleter, void* cookie) noexcept : context_(std::move(context)), data_(data), size_(size), deleter_(deleter), cookie_(cookie) { context_->live_data.fetch_add(1, std::memory_order_relaxed); }
 
     ~DataStorage() {
         if (accepted_ && deleter_ != nullptr) {
@@ -45,7 +45,7 @@ class DataStorage {
     std::vector<std::uint8_t> owned_;
     std::uint8_t* data_;
     std::uint64_t size_;
-    pg_data_deleter deleter_ = nullptr;
+    polyglue_data_deleter deleter_ = nullptr;
     void* cookie_ = nullptr;
     bool accepted_ = false;
 };

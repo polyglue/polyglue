@@ -36,11 +36,11 @@ export class WasmBridge {
             polyglueDrop: (key) => bridge.#providers.delete(key),
         });
 
-        if (module?._pg_wasm_abi?.() !== abiVersion || !(module.HEAPU8 instanceof Uint8Array)) {
+        if (module?._polyglue_wasm_abi?.() !== abiVersion || !(module.HEAPU8 instanceof Uint8Array)) {
             throw new PolyGlueError(incompatibleAbi);
         }
 
-        if (module._pg_wasm_check_contract?.(...contract) !== 0) {
+        if (module._polyglue_wasm_check_contract?.(...contract) !== 0) {
             throw new PolyGlueError(incompatibleContract);
         }
 
@@ -55,7 +55,7 @@ export class WasmBridge {
 
     openContext() {
         return this.#withWords(tokenWidth, (output) => {
-            check(this.#module._pg_wasm_context_open(output));
+            check(this.#module._polyglue_wasm_context_open(output));
             return this.#remember(output, "context");
         });
     }
@@ -109,7 +109,7 @@ export class WasmBridge {
             return use(0);
         }
 
-        const handle = this.#module._pg_wasm_values_create(width) >>> 0;
+        const handle = this.#module._polyglue_wasm_values_create(width) >>> 0;
 
         if (handle === 0) {
             throw new PolyGlueError(resourceExhausted);
@@ -118,7 +118,7 @@ export class WasmBridge {
         try {
             return use(handle);
         } finally {
-            this.#module._pg_wasm_values_release(handle);
+            this.#module._polyglue_wasm_values_release(handle);
         }
     }
 
@@ -195,7 +195,7 @@ export class WasmBridge {
         entry.closing = true;
 
         try {
-            const status = kind === "context" ? this.#module._pg_wasm_context_close(...entry.words) : this.#module._pg_wasm_provider_release(...entry.words);
+            const status = kind === "context" ? this.#module._polyglue_wasm_context_close(...entry.words) : this.#module._polyglue_wasm_provider_release(...entry.words);
             check(status);
             this.#tokens.delete(token);
         } finally {

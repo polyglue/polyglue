@@ -6,63 +6,63 @@
 
 #include "../native-values/values-interop.h"
 
-namespace pg_jni = polyglue::jni;
+namespace polyglue_jni = polyglue::jni;
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_generated_messages_StoreBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ValueChecks_bindCpp(JNIEnv* env, jobject, jlongArray input, jlongArray output) {
-    pg_token context{};
+    polyglue_token context{};
 
-    if (!pg_jni::read_token(env, input, context)) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::read_token(env, input, context)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    pg_token owner{};
+    polyglue_token owner{};
     const auto status = bind_cpp_value_store(context, &owner);
-    return pg_jni::status_word(status == PG_OK ? pg_jni::publish_owner(env, output, owner) : status);
+    return polyglue_jni::status_word(status == POLYGLUE_OK ? polyglue_jni::publish_owner(env, output, owner) : status);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ValueChecks_verifyKotlin(JNIEnv* env, jobject, jlongArray input) {
-    pg_token owner{};
+    polyglue_token owner{};
 
-    if (!pg_jni::read_token(env, input, owner)) {
-        return PG_INVALID_ARGUMENT;
+    if (!polyglue_jni::read_token(env, input, owner)) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    pg_status status = PG_INTERNAL_ERROR;
+    polyglue_status status = POLYGLUE_INTERNAL_ERROR;
 
     try {
         std::thread worker([&] { status = verify_foreign_value_store(owner); });
         worker.join();
     } catch (const std::system_error&) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
-    return pg_jni::status_word(status);
+    return polyglue_jni::status_word(status);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ValueChecks_release(JNIEnv* env, jobject, jlongArray input) {
-    pg_token owner{};
-    return pg_jni::read_token(env, input, owner) ? pg_jni::status_word(pg_provider_release(owner)) : PG_INVALID_ARGUMENT;
+    polyglue_token owner{};
+    return polyglue_jni::read_token(env, input, owner) ? polyglue_jni::status_word(polyglue_provider_release(owner)) : POLYGLUE_INVALID_ARGUMENT;
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ValueChecks_invokeText(JNIEnv* env, jobject, jlongArray owner, jobjectArray input_bytes) {
     const auto input = env->NewLongArray(1);
 
     if (input == nullptr) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     const auto output = env->NewLongArray(1);
 
     if (output == nullptr) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
-    const auto output_bytes = pg_jni::ByteArrays::create(env, 1);
+    const auto output_bytes = polyglue_jni::ByteArrays::create(env, 1);
 
     if (output_bytes == nullptr) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     return Java_polyglue_generated_messages_StoreBinding_nativeInvoke(env, nullptr, owner, 1, input, input_bytes, output, output_bytes);

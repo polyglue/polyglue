@@ -3,9 +3,9 @@ import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'dart_attachment.dart';
-import 'pg_byte_values.dart';
-import 'pg_bytes_view.dart';
-import 'pg_token.dart';
+import 'polyglue_byte_values.dart';
+import 'polyglue_bytes_view.dart';
+import 'polyglue_token.dart';
 import 'polyglue_error.dart';
 import 'scalar_arrays.dart';
 import 'text_values.dart';
@@ -26,27 +26,27 @@ typedef NativeBind = int Function(Pointer<PgToken>, Pointer<PgToken>);
 
 final class DartBridge {
   DartBridge(DynamicLibrary library, List<int> contract) : _library = library {
-    final abi = library.lookupFunction<Uint32 Function(), int Function()>('pg_dart_abi');
+    final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
     if (abi() != 3) {
       throw const PolyGlueError(7);
     }
 
-    final verify = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>('pg_dart_check_contract');
+    final verify = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>('polyglue_dart_check_contract');
     PolyGlueError.check(verify(contract[0], contract[1], contract[2], contract[3]));
 
-    final tokenSize = library.lookupFunction<Size Function(), int Function()>('pg_dart_token_size');
+    final tokenSize = library.lookupFunction<Size Function(), int Function()>('polyglue_dart_token_size');
     _tokenSize = tokenSize();
-    _allocate = library.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('pg_dart_allocate');
-    _free = library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('pg_dart_free');
-    _createValues = library.lookupFunction<Pointer<PgByteValues> Function(Uint32), Pointer<PgByteValues> Function(int)>('pg_dart_values_create');
-    _releaseValues = library.lookupFunction<Void Function(Pointer<PgByteValues>), void Function(Pointer<PgByteValues>)>('pg_dart_values_release');
-    _allocateValue = library.lookupFunction<Uint32 Function(Pointer<PgByteValues>, Uint32, Uint64, Pointer<PgBytesView>), int Function(Pointer<PgByteValues>, int, int, Pointer<PgBytesView>)>('pg_dart_values_allocate');
-    _readValue = library.lookupFunction<Uint32 Function(Pointer<PgByteValues>, Uint32, Pointer<PgBytesView>), int Function(Pointer<PgByteValues>, int, Pointer<PgBytesView>)>('pg_dart_values_read');
-    _openContext = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('pg_dart_context_open');
-    _closeContext = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('pg_dart_context_close');
-    _release = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('pg_dart_provider_release');
-    _detach = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('pg_dart_detach');
-    final attach = library.lookupFunction<Pointer<DartAttachment> Function(Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>), Pointer<DartAttachment> Function(Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>)>('pg_dart_attach');
+    _allocate = library.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('polyglue_dart_allocate');
+    _free = library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('polyglue_dart_free');
+    _createValues = library.lookupFunction<Pointer<PgByteValues> Function(Uint32), Pointer<PgByteValues> Function(int)>('polyglue_dart_values_create');
+    _releaseValues = library.lookupFunction<Void Function(Pointer<PgByteValues>), void Function(Pointer<PgByteValues>)>('polyglue_dart_values_release');
+    _allocateValue = library.lookupFunction<Uint32 Function(Pointer<PgByteValues>, Uint32, Uint64, Pointer<PgBytesView>), int Function(Pointer<PgByteValues>, int, int, Pointer<PgBytesView>)>('polyglue_dart_values_allocate');
+    _readValue = library.lookupFunction<Uint32 Function(Pointer<PgByteValues>, Uint32, Pointer<PgBytesView>), int Function(Pointer<PgByteValues>, int, Pointer<PgBytesView>)>('polyglue_dart_values_read');
+    _openContext = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('polyglue_dart_context_open');
+    _closeContext = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('polyglue_dart_context_close');
+    _release = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('polyglue_dart_provider_release');
+    _detach = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_detach');
+    final attach = library.lookupFunction<Pointer<DartAttachment> Function(Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>), Pointer<DartAttachment> Function(Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>)>('polyglue_dart_attach');
 
     final invoke = NativeCallable<_InvokeNative>.isolateLocal(_dispatch, exceptionalReturn: 13);
     try {
@@ -73,8 +73,8 @@ final class DartBridge {
   final DynamicLibrary _library;
   final _roots = <int, _CallbackRoot>{};
   final _operations = <int, void Function()>{};
-  late final _watch = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PgToken>, int)>('pg_dart_async_watch');
-  late final _releaseOperation = _library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('pg_dart_async_release');
+  late final _watch = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PgToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PgToken>, int)>('polyglue_dart_async_watch');
+  late final _releaseOperation = _library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('polyglue_dart_async_release');
   late final int _tokenSize;
   late final Pointer<DartAttachment> _attachment;
   late final NativeCallable<_InvokeNative> _invoke;

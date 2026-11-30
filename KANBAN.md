@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (118 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (66 tasks, 30 days) |
+| TODO (118 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (66 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | — | — | — | — | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 | — | — | — | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-509 · Pass interface references through async operations in C and C++](#kb-509)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-499 · Pass DataRef through async operations, optionals, lists and results in C and C++](#kb-499)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-498 · Generate owned and imported stream elements in C and C++](#kb-498)**<br>🟠 high · `feature` · 6/10 |
@@ -1042,7 +1042,7 @@ Map the built-in temporal types to native host types with exact ranges and overf
 
 #### Verification
 
-`polyglue/time.h` defines `pg_date`, `pg_timestamp` and `pg_duration` as int64 epoch days, UTC microseconds and nanoseconds, and validates the date range of years 0001 to 9999 at each call boundary. C++ maps them to `std::chrono::year_month_day`, `polyglue::Timestamp` and `std::chrono::nanoseconds` through epoch counts, never the host time zone. Impossible calendar dates fail with `PG_CONVERSION_FAILED`, and record, optional and result conversions are no longer `noexcept`. `examples/native-time` passed under ASan and UBSan with AppleClang 21. It covered the leap days of 2000 and 1900, the epoch boundary, year 1, a negative instant, both int64 extremes, an absent optional timestamp, February 29 2023, year 10000 in both directions and the C range limits. Every other C++ example still passed. Ruff passed and Python passed 572 tests with exact 100% coverage.
+`polyglue/time.h` defines `polyglue_date`, `polyglue_timestamp` and `polyglue_duration` as int64 epoch days, UTC microseconds and nanoseconds, and validates the date range of years 0001 to 9999 at each call boundary. C++ maps them to `std::chrono::year_month_day`, `polyglue::Timestamp` and `std::chrono::nanoseconds` through epoch counts, never the host time zone. Impossible calendar dates fail with `POLYGLUE_CONVERSION_FAILED`, and record, optional and result conversions are no longer `noexcept`. `examples/native-time` passed under ASan and UBSan with AppleClang 21. It covered the leap days of 2000 and 1900, the epoch boundary, year 1, a negative instant, both int64 extremes, an absent optional timestamp, February 29 2023, year 10000 in both directions and the C range limits. Every other C++ example still passed. Ruff passed and Python passed 572 tests with exact 100% coverage.
 
 #### Attachments
 
@@ -1089,7 +1089,7 @@ Extend list generation to record elements (section 5). This card covers C and C+
 
 #### Verification
 
-`list<Record>` lowers to a C view of an element pointer and count and an owned array of owned elements. A dependency graph that follows list elements orders it after its element record and before its users. The C call reserves and aligns every element and its owned bytes in the snapshot. That also fixed owned record checks to reserve space for every owned field, which an overflow in the new example exposed under ASan. A result copy that fails on one element releases the elements already copied. C++ maps lists to `std::vector` through `ListValue` storage. `examples/native-record-lists` passed under ASan and UBSan with AppleClang 21. It covered parameters, results, nested lists in record fields, empty lists, a C caller, a null element pointer and an invalid UTF-8 label in the third of four elements failing with `PG_INVALID_DESCRIPTOR`. Every other C++ example still passed. The CXX workflow and the Linux sanitizer job, including LeakSanitizer, run it. Ruff passed and Python passed 566 tests with exact 100% coverage of 4139 statements and 1642 branches.
+`list<Record>` lowers to a C view of an element pointer and count and an owned array of owned elements. A dependency graph that follows list elements orders it after its element record and before its users. The C call reserves and aligns every element and its owned bytes in the snapshot. That also fixed owned record checks to reserve space for every owned field, which an overflow in the new example exposed under ASan. A result copy that fails on one element releases the elements already copied. C++ maps lists to `std::vector` through `ListValue` storage. `examples/native-record-lists` passed under ASan and UBSan with AppleClang 21. It covered parameters, results, nested lists in record fields, empty lists, a C caller, a null element pointer and an invalid UTF-8 label in the third of four elements failing with `POLYGLUE_INVALID_DESCRIPTOR`. Every other C++ example still passed. The CXX workflow and the Linux sanitizer job, including LeakSanitizer, run it. Ruff passed and Python passed 566 tests with exact 100% coverage of 4139 statements and 1642 branches.
 
 #### Attachments
 
@@ -1116,7 +1116,7 @@ Add scoped, retained and one-shot callbacks to the core and to C and C++ (sectio
 
 #### Verification
 
-The core adds `pg_provider_lease` and `pg_provider_revoke`. A scoped lease admits calls until it is revoked, a one-shot lease admits one call, and a lease can neither be retained nor released as an owner. `pg_context_reference` also accepts an open attachment. A synchronous `callback` lowers to a one-operation `invoke` table with a `callback` contract kind, and `@ownership` sets each parameter's lifetime, which enters the semantic digest. The generated C call leases scoped and one-shot callbacks for the call and revokes them afterwards. C++ maps callbacks to `std::function`: scoped ones hold only the lease, and retained ones share one provider reference. The new `provider-lease` native test passed with the other 14 under ASan and UBSan. `examples/native-callbacks` passed under ASan and UBSan with AppleClang 21 on macOS arm64. It checked inline invocation, a retained callback released exactly once, a one-shot second call rejected, an escaped scoped copy failing with `PG_STALE_HANDLE`, an empty callback rejected, and a C callback bound in a main-thread attachment. That callback failed with `PG_WRONG_EXECUTOR` from a worker thread of a provider whose own attachment admits any thread. The CXX workflow runs the example under sanitizers. Ruff passed and Python passed 509 tests with exact 100% coverage of 3693 statements and 1478 branches.
+The core adds `polyglue_provider_lease` and `polyglue_provider_revoke`. A scoped lease admits calls until it is revoked, a one-shot lease admits one call, and a lease can neither be retained nor released as an owner. `polyglue_context_reference` also accepts an open attachment. A synchronous `callback` lowers to a one-operation `invoke` table with a `callback` contract kind, and `@ownership` sets each parameter's lifetime, which enters the semantic digest. The generated C call leases scoped and one-shot callbacks for the call and revokes them afterwards. C++ maps callbacks to `std::function`: scoped ones hold only the lease, and retained ones share one provider reference. The new `provider-lease` native test passed with the other 14 under ASan and UBSan. `examples/native-callbacks` passed under ASan and UBSan with AppleClang 21 on macOS arm64. It checked inline invocation, a retained callback released exactly once, a one-shot second call rejected, an escaped scoped copy failing with `POLYGLUE_STALE_HANDLE`, an empty callback rejected, and a C callback bound in a main-thread attachment. That callback failed with `POLYGLUE_WRONG_EXECUTOR` from a worker thread of a provider whose own attachment admits any thread. The CXX workflow runs the example under sanitizers. Ruff passed and Python passed 509 tests with exact 100% coverage of 3693 statements and 1478 branches.
 
 #### Attachments
 
@@ -1605,7 +1605,7 @@ Interfaces cannot appear as parameters, results, fields, optional payloads or li
 
 #### Verification
 
-C passes a reference to a synchronous interface as a `pg_token` owner ticket. Parameters borrow it, and results and returned record fields retain it through the owned value path. C++ maps it to `std::shared_ptr`, unwraps tickets of its own bridge table to the original object, forwards a proxy's own ticket and wraps any other ticket in a proxy. The core gained `pg_context_reference` and `pg_context_reference_release`, and `pg_provider_create` accepts a reference. The new `context-reference` native test and the existing 11 native tests passed in Release and under ASan and UBSan. `examples/native-interfaces` passed under ASan and UBSan with AppleClang 21 on macOS arm64. It checked a factory result, A→B→A identity, a record with a reference field, a C provider crossing 1000 times with one destroy, a C caller owning results, the rejection of a null reference and a context that drains to `PG_OK`. The CXX workflow now runs it under sanitizers. The work also fixed contract digests for roots that share one closure, and mutually recursive interfaces now get distinct, order-independent digests. Every existing C++ example still passed locally. Ruff passed and Python passed 478 tests with exact 100% coverage of 3658 statements and 1458 branches.
+C passes a reference to a synchronous interface as a `polyglue_token` owner ticket. Parameters borrow it, and results and returned record fields retain it through the owned value path. C++ maps it to `std::shared_ptr`, unwraps tickets of its own bridge table to the original object, forwards a proxy's own ticket and wraps any other ticket in a proxy. The core gained `polyglue_context_reference` and `polyglue_context_reference_release`, and `polyglue_provider_create` accepts a reference. The new `context-reference` native test and the existing 11 native tests passed in Release and under ASan and UBSan. `examples/native-interfaces` passed under ASan and UBSan with AppleClang 21 on macOS arm64. It checked a factory result, A→B→A identity, a record with a reference field, a C provider crossing 1000 times with one destroy, a C caller owning results, the rejection of a null reference and a context that drains to `POLYGLUE_OK`. The CXX workflow now runs it under sanitizers. The work also fixed contract digests for roots that share one closure, and mutually recursive interfaces now get distinct, order-independent digests. Every existing C++ example still passed locally. Ruff passed and Python passed 478 tests with exact 100% coverage of 3658 statements and 1458 branches.
 
 #### Attachments
 
@@ -1681,7 +1681,7 @@ Lowering rejected interface inheritance (sections 4 and 7). This card covers syn
 
 #### Verification
 
-The provider descriptor now carries base views, each a base contract and the base table embedded in the derived table. The runtime copies and validates them at creation, selects the matching view on entry and answers `pg_provider_supports` without entering the provider. Lowering keeps only the interface's own operations, orders bases before derived interfaces, adds the base to the contract node of a derived interface only, so other digests stay unchanged, and embeds the base table in the ABI inventory. C embeds the base table and advertises one view per ancestor. C++ derives the classes, generates per-interface bridges for inherited operations and nested view tables, recognizes a local provider through any base view, exports any proxy by its provider and offers `cast`. The `provider-views` native test covers entry through a view, the support check and rejected view descriptors. `examples/native-inheritance` passed as C11 with `-Wpedantic -Werror` and as C++20 under ASan and UBSan with AppleClang 21. It covered a three-level hierarchy, a redeclared inherited operation, a C provider with nested tables, an incompatible downcast in C, an upcast that returns the original C++ object, and downcasts from local objects, proxies and incompatible providers. The C build without the C++ sample, the 18 native support tests and every interface, callback, async and module fixture still passed. Ruff passed and Python passed 579 tests with exact 100% coverage of 4306 statements and 1712 branches.
+The provider descriptor now carries base views, each a base contract and the base table embedded in the derived table. The runtime copies and validates them at creation, selects the matching view on entry and answers `polyglue_provider_supports` without entering the provider. Lowering keeps only the interface's own operations, orders bases before derived interfaces, adds the base to the contract node of a derived interface only, so other digests stay unchanged, and embeds the base table in the ABI inventory. C embeds the base table and advertises one view per ancestor. C++ derives the classes, generates per-interface bridges for inherited operations and nested view tables, recognizes a local provider through any base view, exports any proxy by its provider and offers `cast`. The `provider-views` native test covers entry through a view, the support check and rejected view descriptors. `examples/native-inheritance` passed as C11 with `-Wpedantic -Werror` and as C++20 under ASan and UBSan with AppleClang 21. It covered a three-level hierarchy, a redeclared inherited operation, a C provider with nested tables, an incompatible downcast in C, an upcast that returns the original C++ object, and downcasts from local objects, proxies and incompatible providers. The C build without the C++ sample, the 18 native support tests and every interface, callback, async and module fixture still passed. Ruff passed and Python passed 579 tests with exact 100% coverage of 4306 statements and 1712 branches.
 
 #### Attachments
 
@@ -2013,7 +2013,7 @@ IDL `CancellationToken` values were rejected (sections 5 and 13). This card cove
 
 #### Verification
 
-`CancellationToken` lowers to a borrowed `pg_token` in C and `polyglue::CancellationToken` in C++, only as one direct operation parameter. The generated call checks the token and returns `PG_CANCELLED` before entry when it was already cancelled. The async start retains it in the arguments, releases it with them and observes it unless the caller supplied another token. C++ adds `CancellationToken` with copy retention and `requested()`, and `CancellationSource` with `cancel()`, neither of which cancels on destruction. `examples/native-cancellation` passed as C11 and C++20 under ASan and UBSan and under TSan with AppleClang 21. It covered sync and async calls with a live token, a provider that observes a later request while the observing operation fails with `PG_CANCELLED`, pre-cancelled tokens rejected without entry, an invalid token, a C provider borrowing the token, and copies and sources destroyed without cancelling. The async fixtures still passed under TSan. Ruff passed and Python passed 621 tests with exact 100% coverage of 4567 statements and 1834 branches.
+`CancellationToken` lowers to a borrowed `polyglue_token` in C and `polyglue::CancellationToken` in C++, only as one direct operation parameter. The generated call checks the token and returns `POLYGLUE_CANCELLED` before entry when it was already cancelled. The async start retains it in the arguments, releases it with them and observes it unless the caller supplied another token. C++ adds `CancellationToken` with copy retention and `requested()`, and `CancellationSource` with `cancel()`, neither of which cancels on destruction. `examples/native-cancellation` passed as C11 and C++20 under ASan and UBSan and under TSan with AppleClang 21. It covered sync and async calls with a live token, a provider that observes a later request while the observing operation fails with `POLYGLUE_CANCELLED`, pre-cancelled tokens rejected without entry, an invalid token, a C provider borrowing the token, and copies and sources destroyed without cancelling. The async fixtures still passed under TSan. Ruff passed and Python passed 621 tests with exact 100% coverage of 4567 statements and 1834 branches.
 
 #### Attachments
 
@@ -2449,11 +2449,11 @@ Format staged output with a configured tool before publication (section 7).
 
 #### Description
 
-Swift `bind` and `connect` take `pg_token`, and TS exposes numeric addresses (sections 1 and 7).
+Swift `bind` and `connect` take `polyglue_token`, and TS exposes numeric addresses (sections 1 and 7).
 
 #### Acceptance criteria
 
-- [ ] Every Swift and JS example compiles without `pg_*` symbols or numeric addresses.
+- [ ] Every Swift and JS example compiles without `polyglue_*` symbols or numeric addresses.
 
 #### Attachments
 
@@ -2790,7 +2790,7 @@ Configuration errors all use `SOURCE_CONFIG`, and diagnostics have no severity o
 
 #### Description
 
-The C ABI defines 17 status codes plus a `PG_NOT_READY` that section 11 does not list, and no error details (section 11). Returning details from each fallible ABI operation belongs to [KB-492](#kb-492).
+The C ABI defines 17 status codes plus a `POLYGLUE_NOT_READY` that section 11 does not list, and no error details (section 11). Returning details from each fallible ABI operation belongs to [KB-492](#kb-492).
 
 #### Acceptance criteria
 
@@ -2800,7 +2800,7 @@ The C ABI defines 17 status codes plus a `PG_NOT_READY` that section 11 does not
 
 #### Verification
 
-`abi.h` now defines all 33 failure families, including `NOT_READY`, which section 11 now lists as a nonterminal polling status, plus `PG_STATUS_LAST` and an allocation-free `pg_status_name`. `polyglue/error-details.h` copies a code, operation, phase and UTF-8 message, rejects invalid input without output and destroys once. The new native `error-details` test checks every name, the accessors, invalid inputs and every allocation failure point, where creation returns `PG_RESOURCE_EXHAUSTED` with no details. All 11 native tests passed locally in Release and under ASan and UBSan with AppleClang 21 on macOS arm64. C++, Swift, Objective-C, Kotlin, Dart and JavaScript error types expose the symbolic name, and a Python test checks every table against `abi.h`. The Swift calculator and Objective-C examples built and ran locally. Async provider status checks now accept every defined status. Locally, Ruff passed and Python passed 469 tests with exact 100% coverage.
+`abi.h` now defines all 33 failure families, including `NOT_READY`, which section 11 now lists as a nonterminal polling status, plus `POLYGLUE_STATUS_LAST` and an allocation-free `polyglue_status_name`. `polyglue/error-details.h` copies a code, operation, phase and UTF-8 message, rejects invalid input without output and destroys once. The new native `error-details` test checks every name, the accessors, invalid inputs and every allocation failure point, where creation returns `POLYGLUE_RESOURCE_EXHAUSTED` with no details. All 11 native tests passed locally in Release and under ASan and UBSan with AppleClang 21 on macOS arm64. C++, Swift, Objective-C, Kotlin, Dart and JavaScript error types expose the symbolic name, and a Python test checks every table against `abi.h`. The Swift calculator and Objective-C examples built and ran locally. Async provider status checks now accept every defined status. Locally, Ruff passed and Python passed 469 tests with exact 100% coverage.
 
 #### Attachments
 
@@ -2827,7 +2827,7 @@ Digests are SHA-256 over JSON today, which section 11 forbids, and there are no 
 
 #### Verification
 
-The `polyglue.canonical.1` encoding writes typed, length-delimited values with exact two's complement integers and UTF-8 strings, and every digest prefixes its domain. Each record, enum, flags and interface gets logical, semantic, ABI and C/C++ public digests over its sorted reachable closure, dependency modules included. Interface and async operation contracts derive from the ABI digest, and the Dart and WASM attachment words hash the module's ABI digests. Tests pin a golden encoding and a golden ABI digest. They show that reordering and splitting declarations across files changes nothing, that a C prefix and C++ namespace change alters only public digests, and that field order, defaults and enum values reach every root that includes them. The native support test `provider-lifetime.c` covers `PG_INCOMPATIBLE_CONTRACT` before entry. Locally, Ruff passed and Python passed 466 tests with exact 100% coverage of 3496 statements and 1406 branches in 87 production files.
+The `polyglue.canonical.1` encoding writes typed, length-delimited values with exact two's complement integers and UTF-8 strings, and every digest prefixes its domain. Each record, enum, flags and interface gets logical, semantic, ABI and C/C++ public digests over its sorted reachable closure, dependency modules included. Interface and async operation contracts derive from the ABI digest, and the Dart and WASM attachment words hash the module's ABI digests. Tests pin a golden encoding and a golden ABI digest. They show that reordering and splitting declarations across files changes nothing, that a C prefix and C++ namespace change alters only public digests, and that field order, defaults and enum values reach every root that includes them. The native support test `provider-lifetime.c` covers `POLYGLUE_INCOMPATIBLE_CONTRACT` before entry. Locally, Ruff passed and Python passed 466 tests with exact 100% coverage of 3496 statements and 1406 branches in 87 production files.
 
 #### Attachments
 
@@ -2880,7 +2880,7 @@ The C ABI has no export or visibility macro (sections 11 and 15).
 
 #### Verification
 
-All C entry points use `PG_API` and `PG_CALL`, and `POLYGLUE_SHARED` builds a shared runtime with hidden private symbols. Hosted CI on revision 5044d9d passed the new Windows job, which built the runtime as an MSVC DLL and ran the generated C calculator against it, and the Linux check that the shared library exports exactly the declared `pg_` entry points and no `polyglue` C++ symbols. Locally on macOS the shared runtime exported the same declared set.
+All C entry points use `POLYGLUE_API` and `POLYGLUE_CALL`, and `POLYGLUE_SHARED` builds a shared runtime with hidden private symbols. Hosted CI on revision 5044d9d passed the new Windows job, which built the runtime as an MSVC DLL and ran the generated C calculator against it, and the Linux check that the shared library exports exactly the declared `polyglue_` entry points and no `polyglue` C++ symbols. Locally on macOS the shared runtime exported the same declared set.
 
 #### Attachments
 
@@ -2906,7 +2906,7 @@ The core has only a context with counters, and the Dart adapter keys attachments
 
 #### Verification
 
-The core adds `pg_context_attach`, `pg_attachment_close`, `pg_attachment_await_closed`, `pg_attachment_release` and `pg_context_await_closed`, and `pg_context_close` is the shutdown that closes every attachment. Providers created in an attachment count toward its drain, and each pin is an execution. A closing attachment rejects pins with `PG_CLOSED_ATTACHMENT` and provider creation. Every drain counter now decrements under one drain mutex with a condition variable, so awaits wake without polling and resume after `PG_DRAIN_PENDING`. The new `attachment-lifecycle` native test covers admission, resumable awaits across threads, context shutdown and an allocation failure at every point of attach, each leaving a context that closes with `PG_OK`. All 13 native tests passed with AppleClang 21 on macOS arm64 under ASan and UBSan and under ThreadSanitizer.
+The core adds `polyglue_context_attach`, `polyglue_attachment_close`, `polyglue_attachment_await_closed`, `polyglue_attachment_release` and `polyglue_context_await_closed`, and `polyglue_context_close` is the shutdown that closes every attachment. Providers created in an attachment count toward its drain, and each pin is an execution. A closing attachment rejects pins with `POLYGLUE_CLOSED_ATTACHMENT` and provider creation. Every drain counter now decrements under one drain mutex with a condition variable, so awaits wake without polling and resume after `POLYGLUE_DRAIN_PENDING`. The new `attachment-lifecycle` native test covers admission, resumable awaits across threads, context shutdown and an allocation failure at every point of attach, each leaving a context that closes with `POLYGLUE_OK`. All 13 native tests passed with AppleClang 21 on macOS arm64 under ASan and UBSan and under ThreadSanitizer.
 
 #### Attachments
 
@@ -2933,7 +2933,7 @@ There is no scheduler adapter or execution profile (section 13). Depends on [KB-
 
 #### Verification
 
-`polyglue/executor.h` defines `pg_executor` and `pg_task`. `pg_context_attach` binds the owner executor, and `pg_attachment_bind_executor`, `pg_attachment_is_current` and `pg_attachment_submit` manage the `main` and named executors. A successful submit transfers the task, and a rejection returns `PG_SCHEDULER_REJECTED` with the task left to the caller. Executors are owned only after publication and destroyed outside the runtime lock. Synchronous admission runs the owner affinity test outside the lock and returns `PG_WRONG_EXECUTOR` before entry. The new `executor-affinity` native test covers a foreign-thread call, two attachments with different owners, headless `main`, duplicate and invalid names, rejection and abandonment counts, a destroy callback that re-enters the runtime, invalid descriptors and every allocation failure point of a bind. All 14 native tests passed with AppleClang 21 on macOS arm64 under ASan and UBSan and under ThreadSanitizer.
+`polyglue/executor.h` defines `polyglue_executor` and `polyglue_task`. `polyglue_context_attach` binds the owner executor, and `polyglue_attachment_bind_executor`, `polyglue_attachment_is_current` and `polyglue_attachment_submit` manage the `main` and named executors. A successful submit transfers the task, and a rejection returns `POLYGLUE_SCHEDULER_REJECTED` with the task left to the caller. Executors are owned only after publication and destroyed outside the runtime lock. Synchronous admission runs the owner affinity test outside the lock and returns `POLYGLUE_WRONG_EXECUTOR` before entry. The new `executor-affinity` native test covers a foreign-thread call, two attachments with different owners, headless `main`, duplicate and invalid names, rejection and abandonment counts, a destroy callback that re-enters the runtime, invalid descriptors and every allocation failure point of a bind. All 14 native tests passed with AppleClang 21 on macOS arm64 under ASan and UBSan and under ThreadSanitizer.
 
 #### Attachments
 
@@ -2949,7 +2949,7 @@ There is no scheduler adapter or execution profile (section 13). Depends on [KB-
 
 #### Description
 
-`pg_context_open` takes no options and limits are hard-coded constants (sections 12 and 13).
+`polyglue_context_open` takes no options and limits are hard-coded constants (sections 12 and 13).
 
 #### Acceptance criteria
 
@@ -3969,7 +3969,7 @@ The reviews found statements that no longer match the code (sections 6, 7, 10 an
 
 #### Description
 
-`pg_error_details` exists, but no ABI operation returns it yet (section 11.6). Add an optional details output to every fallible operation and carry provider failures from each target into it. Depends on [KB-438](#kb-438).
+`polyglue_error_details` exists, but no ABI operation returns it yet (section 11.6). Add an optional details output to every fallible operation and carry provider failures from each target into it. Depends on [KB-438](#kb-438).
 
 #### Acceptance criteria
 
@@ -4142,7 +4142,7 @@ C and C++ pass `DataRef` through synchronous parameters, results and record fiel
 
 #### Verification
 
-`optional<DataRef>`, `list<DataRef>` and `Result<DataRef, E>` reuse the owner-token wrappers, named with `data_ref`, and propagate buffer captures so records and includes follow. Async starts retain direct `DataRef` arguments with `pg_data_retain`, release earlier retentions when a later one fails and release all of them with the arguments. An async `DataRef` result is retained into the completion payload and released by its own destroy function after delivery copies an owner for the caller. Nested owners in async positions are rejected. `examples/native-data-values` passed as C11 and C++20 under ASan and UBSan with AppleClang 21. It covered every wrapper position, an optional record holding owners, C providers with `_clear` releases, an async fetch, and an async call whose caller released its owners before the provider completed. The copy counter stayed unchanged and every context closed. The async, buffer, cancellation and reference fixtures still passed. Ruff passed and Python passed 620 tests with exact 100% coverage of 4579 statements and 1838 branches.
+`optional<DataRef>`, `list<DataRef>` and `Result<DataRef, E>` reuse the owner-token wrappers, named with `data_ref`, and propagate buffer captures so records and includes follow. Async starts retain direct `DataRef` arguments with `polyglue_data_retain`, release earlier retentions when a later one fails and release all of them with the arguments. An async `DataRef` result is retained into the completion payload and released by its own destroy function after delivery copies an owner for the caller. Nested owners in async positions are rejected. `examples/native-data-values` passed as C11 and C++20 under ASan and UBSan with AppleClang 21. It covered every wrapper position, an optional record holding owners, C providers with `_clear` releases, an async fetch, and an async call whose caller released its owners before the provider completed. The copy counter stayed unchanged and every context closed. The async, buffer, cancellation and reference fixtures still passed. Ruff passed and Python passed 620 tests with exact 100% coverage of 4579 statements and 1838 branches.
 
 #### Attachments
 
@@ -4366,7 +4366,7 @@ C and C++ pass interface references through synchronous operations, records, opt
 
 #### Verification
 
-Async starts retain direct reference arguments with `pg_provider_retain`, release earlier retentions when a later one fails and release all of them with the arguments. A returned reference is retained into the completion payload and released by its destroy function after delivery retains the caller's owner. `pg_context_reference` now accepts an async completion, so the C++ completion callback exports a returned provider through a `ProviderScope` in the operation's context, and the C++ async proxy exports argument providers in its own context. Nested references and callbacks in async positions are rejected. `examples/native-async-references` passed as C11 and C++20 under ASan and UBSan and under TSan with AppleClang 21. It covered a returned provider object coming back as itself, a local agent reaching the provider as itself, a provider completing after the caller released its reference, a C provider calling a retained reference, and an empty reference rejected. The async, cancellation and data fixtures passed under TSan, and the 18 native support tests passed. Ruff passed and Python passed 628 tests with exact 100% coverage.
+Async starts retain direct reference arguments with `polyglue_provider_retain`, release earlier retentions when a later one fails and release all of them with the arguments. A returned reference is retained into the completion payload and released by its destroy function after delivery retains the caller's owner. `polyglue_context_reference` now accepts an async completion, so the C++ completion callback exports a returned provider through a `ProviderScope` in the operation's context, and the C++ async proxy exports argument providers in its own context. Nested references and callbacks in async positions are rejected. `examples/native-async-references` passed as C11 and C++20 under ASan and UBSan and under TSan with AppleClang 21. It covered a returned provider object coming back as itself, a local agent reaching the provider as itself, a provider completing after the caller released its reference, a C provider calling a retained reference, and an empty reference rejected. The async, cancellation and data fixtures passed under TSan, and the 18 native support tests passed. Ruff passed and Python passed 628 tests with exact 100% coverage.
 
 #### Attachments
 
@@ -4414,7 +4414,7 @@ C and C++ return streams from synchronous operations, with owned and imported el
 
 #### Verification
 
-An async stream result moves the source into the completion payload, delivery clears the payload slot after the caller adopts it, and the payload destroy releases an unclaimed source. `Completion` now passes a mutable value to its submit function, takes move-only values by rvalue and allows the const overload only for copyable values. Completions that the runtime does not accept now run the payload's destroy function, which also fixes a leaked retained owner for `DataRef` and reference results on that path. Direct `DataRef` and interface stream elements retain one owner per item, released by the event clear or the item drop, and `pg_context_reference` accepts a stream producer so a C++ producer exports its providers in the stream's context. `examples/native-async-streams` passed as C11 and C++20 under ASan and UBSan and under TSan with AppleClang 21, with an async stream consumed to its end, an unclaimed async stream released while its worker waited, a C provider and consumer, a `DataRef` item sharing the producer's storage and an interface item coming back as the provider's own object. The async, stream, data and reference fixtures and the 18 native support tests still passed. Ruff passed and Python passed 628 tests with exact 100% coverage.
+An async stream result moves the source into the completion payload, delivery clears the payload slot after the caller adopts it, and the payload destroy releases an unclaimed source. `Completion` now passes a mutable value to its submit function, takes move-only values by rvalue and allows the const overload only for copyable values. Completions that the runtime does not accept now run the payload's destroy function, which also fixes a leaked retained owner for `DataRef` and reference results on that path. Direct `DataRef` and interface stream elements retain one owner per item, released by the event clear or the item drop, and `polyglue_context_reference` accepts a stream producer so a C++ producer exports its providers in the stream's context. `examples/native-async-streams` passed as C11 and C++20 under ASan and UBSan and under TSan with AppleClang 21, with an async stream consumed to its end, an unclaimed async stream released while its worker waited, a C provider and consumer, a `DataRef` item sharing the producer's storage and an interface item coming back as the provider's own object. The async, stream, data and reference fixtures and the 18 native support tests still passed. Ruff passed and Python passed 628 tests with exact 100% coverage.
 
 #### Attachments
 
@@ -4436,6 +4436,33 @@ C and C++ pass references to interfaces without async operations, including thro
 
 - [ ] A reference to an interface with async operations crosses as a parameter, result and field, and the receiver calls its async operations through a proxy.
 - [ ] A local C++ provider of that interface comes back as a proxy over the same provider, with no second registration.
+
+#### Attachments
+
+- None
+
+### KB-513
+
+- **Title:** Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names
+- **Status:** doing
+- **Type:** refactor
+- **Priority:** critical
+- **Complexity:** 7
+
+#### Description
+
+The owner requires every C ABI symbol, macro, support name, generated name and default prefix to use `polyglue_` and `POLYGLUE_` instead of `pg_` and `PG_`, which can clash with PostgreSQL, and the Objective-C default prefix to become `PolyGlue`. Names must not start or end with an underscore or use an `m_` prefix, except where a language gives the underscore meaning, such as Dart library privacy, Python dunder names and the underscore Emscripten adds to exported C symbols.
+
+#### Acceptance criteria
+
+- [x] No tracked file uses a `pg_`, `PG_` or `PG` prefix, and default C prefixes that could reproduce a runtime name are rejected.
+- [ ] C and C++ members, Python helpers, Swift, Kotlin and JavaScript names carry no leading or trailing underscore and no `m_` prefix.
+- [ ] Python passes with exact 100% coverage, every native fixture and the native support tests pass, and the Swift and Objective-C steps pass locally.
+- [ ] AGENTS.md records the naming rule.
+
+#### Progress
+
+The prefix rename is committed: no tracked file uses `pg_`, `PG_` or a `PG` class prefix, the Dart runtime files and the Objective-C prefix and helpers are renamed, and a default or explicit C prefix of `polyglue` plus one runtime segment is rejected. Python passed 629 tests with exact 100% coverage, all 28 native fixtures passed under ASan and UBSan, the module pair and 18 native support tests passed, and the Swift and Objective-C workflow steps passed locally. Kotlin, Dart and WASM await CI. Removing the leading and trailing underscore names is next.
 
 #### Attachments
 
@@ -4463,7 +4490,7 @@ C and C++ pass references to interfaces without async operations, including thro
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-513. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-514. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

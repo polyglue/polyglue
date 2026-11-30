@@ -4,28 +4,28 @@
 namespace {
 
 template <typename Invoke>
-pg_status playback_call(pg_token context, pg_token owner, Invoke invoke) noexcept {
+polyglue_status playback_call(polyglue_token context, polyglue_token owner, Invoke invoke) noexcept {
     try {
         const auto player = playback::AudioPlayer::connect(context, owner);
         invoke(*player).get();
-        return PG_OK;
+        return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();
     } catch (...) {
-        return PG_INTERNAL_ERROR;
+        return POLYGLUE_INTERNAL_ERROR;
     }
 }
 
 }
 
-extern "C" pg_status pg_audio_play(pg_token context, pg_token owner, const char* url) {
+extern "C" polyglue_status polyglue_audio_play(polyglue_token context, polyglue_token owner, const char* url) {
     if (url == nullptr) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     return playback_call(context, owner, [url](auto& player) { return player.play(url); });
 }
 
-extern "C" pg_status pg_audio_pause(pg_token context, pg_token owner) {
+extern "C" polyglue_status polyglue_audio_pause(polyglue_token context, polyglue_token owner) {
     return playback_call(context, owner, [](auto& player) { return player.pause(); });
 }

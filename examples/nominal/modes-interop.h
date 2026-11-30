@@ -6,8 +6,8 @@
 extern "C" {
 #endif
 
-pg_status bind_cpp_configuration(pg_token context, pg_token* owner);
-pg_status verify_foreign_configuration(pg_token owner);
+polyglue_status bind_cpp_configuration(polyglue_token context, polyglue_token* owner);
+polyglue_status verify_foreign_configuration(polyglue_token owner);
 
 #ifdef __cplusplus
 }

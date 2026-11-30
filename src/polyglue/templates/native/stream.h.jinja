@@ -3,16 +3,16 @@
 {% set holder = element.buffer == "reference" or element.interface %}
 typedef struct {{ stream.stream }}_event {
     uint32_t kind;
-    pg_status status;
+    polyglue_status status;
     {{ element.c_name }} value;
 {% if owned %}
-    pg_async_payload item;
+    polyglue_async_payload item;
 {% endif %}
 } {{ stream.stream }}_event;
 
-static inline void PG_CALL {{ stream.stream }}_destroy(void *data) {
+static inline void POLYGLUE_CALL {{ stream.stream }}_destroy(void *data) {
 {% if holder %}
-    {{ release(element) }}((pg_token *)data);
+    {{ release(element) }}((polyglue_token *)data);
 {% endif %}
     free(data);
 }
@@ -33,41 +33,41 @@ static inline void {{ stream.stream }}_event_clear({{ stream.stream }}_event *ev
 {% endif %}
 }
 
-static inline pg_status {{ stream.stream }}_offer(pg_token producer, {{ element.c_name }} value) {
+static inline polyglue_status {{ stream.stream }}_offer(polyglue_token producer, {{ element.c_name }} value) {
 {% if holder %}
-    if ({{ check(element, "value", "NULL") }} != PG_OK) {
-        return PG_INVALID_ARGUMENT;
+    if ({{ check(element, "value", "NULL") }} != POLYGLUE_OK) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    pg_token *data = (pg_token *)calloc(1, sizeof(*data));
+    polyglue_token *data = (polyglue_token *)calloc(1, sizeof(*data));
 
     if (!data) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     /* Each item retains its own owner, which the stream releases when the item is dropped and the consumer when it clears the event. */
-    const pg_status retained = {{ copy(element, "producer", "value", "*data") }};
+    const polyglue_status retained = {{ copy(element, "producer", "value", "*data") }};
 
-    if (retained != PG_OK) {
+    if (retained != POLYGLUE_OK) {
         free(data);
         return retained;
     }
 {% elif owned %}
     uint64_t size = 0;
-    const pg_status checked = {{ check(element, "value", "&size") }};
+    const polyglue_status checked = {{ check(element, "value", "&size") }};
 
-    if (checked != PG_OK) {
+    if (checked != POLYGLUE_OK) {
         return checked;
     }
 
     if (size > SIZE_MAX - sizeof({{ element.c_name }})) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     {{ element.c_name }} *data = ({{ element.c_name }} *)malloc(sizeof(*data) + (size_t)size);
 
     if (!data) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     uint8_t *cursor = (uint8_t *)(data + 1);
@@ -75,46 +75,46 @@ static inline pg_status {{ stream.stream }}_offer(pg_token producer, {{ element.
 {% else %}
 {% if element.boolean or element.c_name in checked_types %}
     if (!{{ valid_value(element, "value") }}) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
 {% endif %}
     {{ element.c_name }} *data = ({{ element.c_name }} *)malloc(sizeof(*data));
 
     if (!data) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     *data = value;
 {% endif %}
-    pg_async_payload item = {data, {{ stream.stream }}_destroy};
-    const pg_status status = pg_stream_offer(producer, &item);
+    polyglue_async_payload item = {data, {{ stream.stream }}_destroy};
+    const polyglue_status status = polyglue_stream_offer(producer, &item);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         {{ stream.stream }}_destroy(data);
     }
 
     return status;
 }
 
-static inline pg_status {{ stream.stream }}_take(pg_token subscription, {{ stream.stream }}_event *event) {
+static inline polyglue_status {{ stream.stream }}_take(polyglue_token subscription, {{ stream.stream }}_event *event) {
     if (!event || (uintptr_t)event % {{ plan.guard }}_ALIGNOF({{ stream.stream }}_event) != 0) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
     const {{ stream.stream }}_event empty = {{ plan.guard }}_ZERO;
-    pg_stream_event raw = {{ plan.guard }}_ZERO;
+    polyglue_stream_event raw = {{ plan.guard }}_ZERO;
     *event = empty;
-    const pg_status status = pg_stream_take(subscription, &raw);
+    const polyglue_status status = polyglue_stream_take(subscription, &raw);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
     event->kind = raw.kind;
     event->status = raw.status;
 
-    if (raw.kind == PG_STREAM_ITEM) {
+    if (raw.kind == POLYGLUE_STREAM_ITEM) {
         event->value = *(const {{ element.c_name }} *)raw.item.data;
 {% if owned %}
         event->item = raw.item;
@@ -123,11 +123,11 @@ static inline pg_status {{ stream.stream }}_take(pg_token subscription, {{ strea
 {% if element.boolean or element.c_name in checked_types %}
 
         if (!{{ valid_value(element, "event->value") }}) {
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 {% endif %}
 {% endif %}
     }
 
-    return PG_OK;
+    return POLYGLUE_OK;
 }

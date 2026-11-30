@@ -31,11 +31,11 @@ class Directory final : public overloads::Directory {
 
 // C++ keeps real overloads, and each call reaches the provider overload with the same signature.
 int main() {
-    pg_token context{};
-    pg_token owner{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    polyglue_token owner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     auto implementation = std::unique_ptr<overloads::Directory>(std::make_unique<Directory>());
-    CHECK(overloads::Directory::bind(context, implementation, &owner) == PG_OK);
+    CHECK(overloads::Directory::bind(context, implementation, &owner) == POLYGLUE_OK);
 
     {
         const auto directory = overloads::Directory::connect(owner);
@@ -46,7 +46,7 @@ int main() {
         CHECK(directory->tag(int32_t{5}) == "int32:5" && directory->tag(int64_t{5}) == "int64:5");
     }
 
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("C++ overloads passed");
 }

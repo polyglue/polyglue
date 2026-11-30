@@ -5,10 +5,10 @@
 {% include "native/owned-result.h.jinja" %}
 
 {% endif %}
-static inline pg_status {{ operation.function }}(pg_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if result_type != "void" %}, {{ result_type }} *result{% endif %}) {
+static inline polyglue_status {{ operation.function }}(polyglue_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if result_type != "void" %}, {{ result_type }} *result{% endif %}) {
 {% if result_type != "void" %}
     if (!result || (uintptr_t)result % {{ plan.guard }}_ALIGNOF({{ result_type }}) != 0{% if owned_result %} || !{{ empty(operation.result, "(*result)") }}{% endif %}) {
-        return PG_INVALID_ARGUMENT;
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
 {% if not owned_result %}
@@ -19,10 +19,10 @@ static inline pg_status {{ operation.function }}(pg_token owner{% for arg in ope
 {% endif %}
 {% endif %}
 {% include "native/checked-arguments.h.jinja" %}
-    pg_provider_call call = {{ plan.guard }}_ZERO;
-    pg_status status = pg_provider_enter(owner, {{ interface.c_name }}_contract(), (uint32_t)sizeof({{ interface.c_name }}_table), &call);
+    polyglue_provider_call call = {{ plan.guard }}_ZERO;
+    polyglue_status status = polyglue_provider_enter(owner, {{ interface.c_name }}_contract(), (uint32_t)sizeof({{ interface.c_name }}_table), &call);
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 
@@ -30,8 +30,8 @@ static inline pg_status {{ operation.function }}(pg_token owner{% for arg in ope
     uint8_t *snapshot = input_size ? (uint8_t *)malloc((size_t)input_size) : NULL;
 
     if (input_size && !snapshot) {
-        (void)pg_provider_leave(call.pin);
-        return PG_RESOURCE_EXHAUSTED;
+        (void)polyglue_provider_leave(call.pin);
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     uint8_t *cursor = snapshot;
@@ -48,19 +48,19 @@ static inline pg_status {{ operation.function }}(pg_token owner{% for arg in ope
 {% for arg in operation.arguments %}
 {% if arg.type.callback and arg.type.lifetime != "retained" %}
 {% set position = loop.index %}
-    pg_token callback{{ position }} = {{ plan.guard }}_ZERO;
-    status = pg_provider_lease(arg{{ position }}, {{ "PG_LEASE_ONE_SHOT" if arg.type.lifetime == "one-shot" else "PG_LEASE_SCOPED" }}, &callback{{ position }});
+    polyglue_token callback{{ position }} = {{ plan.guard }}_ZERO;
+    status = polyglue_provider_lease(arg{{ position }}, {{ "POLYGLUE_LEASE_ONE_SHOT" if arg.type.lifetime == "one-shot" else "POLYGLUE_LEASE_SCOPED" }}, &callback{{ position }});
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
 {% for previous in operation.arguments %}
 {% if loop.index < position and previous.type.callback and previous.type.lifetime != "retained" %}
-        (void)pg_provider_revoke(callback{{ loop.index }});
+        (void)polyglue_provider_revoke(callback{{ loop.index }});
 {% endif %}
 {% endfor %}
 {% if owned_arguments %}
         free(snapshot);
 {% endif %}
-        (void)pg_provider_leave(call.pin);
+        (void)polyglue_provider_leave(call.pin);
         return status;
     }
 
@@ -72,9 +72,9 @@ static inline pg_status {{ operation.function }}(pg_token owner{% for arg in ope
 {% if owned_arguments %}
     result_capture.bytes = input_size;
 {% endif %}
-    result_capture.status = PG_INVALID_DESCRIPTOR;
+    result_capture.status = POLYGLUE_INVALID_DESCRIPTOR;
 {% endif %}
-    status = PG_INVALID_DESCRIPTOR;
+    status = POLYGLUE_INVALID_DESCRIPTOR;
 
     if ((uintptr_t)call.table % {{ plan.guard }}_ALIGNOF({{ interface.c_name }}_table) == 0) {
         const {{ interface.c_name }}_table *table = (const {{ interface.c_name }}_table *)call.table;
@@ -86,9 +86,9 @@ static inline pg_status {{ operation.function }}(pg_token owner{% for arg in ope
 
 {% for arg in operation.arguments %}
 {% if arg.type.callback and arg.type.lifetime != "retained" %}
-    const pg_status revoked{{ loop.index }} = pg_provider_revoke(callback{{ loop.index }});
+    const polyglue_status revoked{{ loop.index }} = polyglue_provider_revoke(callback{{ loop.index }});
 
-    if (status == PG_OK) {
+    if (status == POLYGLUE_OK) {
         status = revoked{{ loop.index }};
     }
 
@@ -97,18 +97,18 @@ static inline pg_status {{ operation.function }}(pg_token owner{% for arg in ope
 {% if owned_arguments %}
     free(snapshot);
 {% endif %}
-    const pg_status leave_status = pg_provider_leave(call.pin);
+    const polyglue_status leave_status = polyglue_provider_leave(call.pin);
 {% if owned_result %}
 
-    if (status == PG_OK) {
+    if (status == POLYGLUE_OK) {
         status = result_capture.status;
     }
 
-    if (status == PG_OK) {
+    if (status == POLYGLUE_OK) {
         status = leave_status;
     }
 
-    if (status == PG_OK) {
+    if (status == POLYGLUE_OK) {
         *result = result_capture.value;
     } else {
         {{ release(operation.result) }}(&result_capture.value);
@@ -117,15 +117,15 @@ static inline pg_status {{ operation.function }}(pg_token owner{% for arg in ope
     return status;
 {% else %}
 
-    if (status != PG_OK) {
+    if (status != POLYGLUE_OK) {
         return status;
     }
 {% if result_type != "void" %}
 
-    if (leave_status == PG_OK) {
+    if (leave_status == POLYGLUE_OK) {
 {% if operation.result.boolean or operation.result.c_name in checked_types %}
         if (!{{ valid_value(operation.result, "value") }}) {
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
 {% endif %}

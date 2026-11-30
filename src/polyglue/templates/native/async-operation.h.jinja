@@ -13,24 +13,24 @@ typedef struct {{ operation.async_prefix }}_arguments {
 } {{ operation.async_prefix }}_arguments;
 
 {% endif %}
-static inline pg_contract_id {{ operation.async_prefix }}_contract(void) {
-    const pg_contract_id contract = {{'{{'}}{{ operation.async_contract | join(", ") }}{{'}}'}};
+static inline polyglue_contract_id {{ operation.async_prefix }}_contract(void) {
+    const polyglue_contract_id contract = {{'{{'}}{{ operation.async_contract | join(", ") }}{{'}}'}};
     return contract;
 }
 {% if operation.arguments or operation.result.c_name != "void" %}
 
-static inline void PG_CALL {{ operation.async_prefix }}_destroy(void *data) {
+static inline void POLYGLUE_CALL {{ operation.async_prefix }}_destroy(void *data) {
     free(data);
 }
 {% endif %}
 {% if retained %}
 
 /* The arguments own retained tokens, DataRef owners and provider owners, which are released with them when execution ends. */
-static inline void PG_CALL {{ operation.async_prefix }}_arguments_destroy(void *data) {
+static inline void POLYGLUE_CALL {{ operation.async_prefix }}_arguments_destroy(void *data) {
     {{ operation.async_prefix }}_arguments *arguments = ({{ operation.async_prefix }}_arguments *)data;
 {% for arg in operation.arguments %}
 {% if arg.type.cancellation %}
-    (void)pg_cancel_token_release(arguments->arg{{ loop.index }});
+    (void)polyglue_cancel_token_release(arguments->arg{{ loop.index }});
 {% elif arg.type.buffer == "reference" or arg.type.interface %}
     {{ release(arg.type) }}(&arguments->arg{{ loop.index }});
 {% endif %}
@@ -41,21 +41,21 @@ static inline void PG_CALL {{ operation.async_prefix }}_arguments_destroy(void *
 {% if owner_result %}
 
 /* The completed payload owns a retained owner until delivery retains another one for the caller. */
-static inline void PG_CALL {{ operation.async_prefix }}_result_destroy(void *data) {
-    {{ release(operation.result) }}((pg_token *)data);
+static inline void POLYGLUE_CALL {{ operation.async_prefix }}_result_destroy(void *data) {
+    {{ release(operation.result) }}((polyglue_token *)data);
     free(data);
 }
 {% endif %}
 
-static inline pg_status PG_CALL {{ operation.async_prefix }}_entry(const pg_async_invocation *invocation) {
+static inline polyglue_status POLYGLUE_CALL {{ operation.async_prefix }}_entry(const polyglue_async_invocation *invocation) {
     if ((uintptr_t)invocation->table % {{ plan.guard }}_ALIGNOF({{ interface.c_name }}_table) != 0) {
-        return PG_INVALID_DESCRIPTOR;
+        return POLYGLUE_INVALID_DESCRIPTOR;
     }
 
     const {{ interface.c_name }}_table *table = (const {{ interface.c_name }}_table *)invocation->table;
 
     if (!table->{{ operation.c_name }}) {
-        return PG_INVALID_DESCRIPTOR;
+        return POLYGLUE_INVALID_DESCRIPTOR;
     }
 {% if operation.arguments %}
 
@@ -65,24 +65,24 @@ static inline pg_status PG_CALL {{ operation.async_prefix }}_entry(const pg_asyn
     return table->{{ operation.c_name }}(invocation->cookie, invocation->completion, invocation->execution{% for arg in operation.arguments %}, arguments->arg{{ loop.index }}{% endfor %});
 }
 
-static inline pg_status {{ operation.async_prefix }}_start(pg_token context, pg_token owner, const pg_token *cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, pg_token *operation) {
-    if (!operation || (uintptr_t)operation % {{ plan.guard }}_ALIGNOF(pg_token) != 0 || operation->origin[0] || operation->origin[1] || operation->context || operation->ticket) {
-        return PG_INVALID_ARGUMENT;
+static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token context, polyglue_token owner, const polyglue_token *cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_token *operation) {
+    if (!operation || (uintptr_t)operation % {{ plan.guard }}_ALIGNOF(polyglue_token) != 0 || operation->origin[0] || operation->origin[1] || operation->context || operation->ticket) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
 {% include "native/checked-arguments.h.jinja" %}
-    pg_async_payload payload = {{ plan.guard }}_ZERO;
+    polyglue_async_payload payload = {{ plan.guard }}_ZERO;
 {% if operation.arguments %}
 {% if owned_arguments %}
     if (input_size > SIZE_MAX - sizeof({{ operation.async_prefix }}_arguments)) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
 {% endif %}
     {{ operation.async_prefix }}_arguments *arguments = ({{ operation.async_prefix }}_arguments *)malloc(sizeof(*arguments){% if owned_arguments %} + (size_t)input_size{% endif %});
 
     if (!arguments) {
-        return PG_RESOURCE_EXHAUSTED;
+        return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
 {% if owned_arguments %}
@@ -93,13 +93,13 @@ static inline pg_status {{ operation.async_prefix }}_start(pg_token context, pg_
 {% endif %}
 {% for arg in operation.arguments %}
 {% if arg.type.cancellation or arg.type.buffer == "reference" or arg.type.interface %}
-    pg_token retained{{ loop.index }} = {{ plan.guard }}_ZERO;
-    const pg_status retain_status{{ loop.index }} = {% if arg.type.cancellation %}pg_cancel_token_retain(arg{{ loop.index }}, &retained{{ loop.index }}){% else %}{{ copy(arg.type, "context", "arg" ~ loop.index, "retained" ~ loop.index) }}{% endif %};
+    polyglue_token retained{{ loop.index }} = {{ plan.guard }}_ZERO;
+    const polyglue_status retain_status{{ loop.index }} = {% if arg.type.cancellation %}polyglue_cancel_token_retain(arg{{ loop.index }}, &retained{{ loop.index }}){% else %}{{ copy(arg.type, "context", "arg" ~ loop.index, "retained" ~ loop.index) }}{% endif %};
 
-    if (retain_status{{ loop.index }} != PG_OK) {
+    if (retain_status{{ loop.index }} != POLYGLUE_OK) {
 {% for previous in operation.arguments[:loop.index0] if previous.type.cancellation or previous.type.buffer == "reference" or previous.type.interface %}
 {% if previous.type.cancellation %}
-        (void)pg_cancel_token_release(arguments->arg{{ operation.arguments.index(previous) + 1 }});
+        (void)polyglue_cancel_token_release(arguments->arg{{ operation.arguments.index(previous) + 1 }});
 {% else %}
         {{ release(previous.type) }}(&arguments->arg{{ operation.arguments.index(previous) + 1 }});
 {% endif %}
@@ -117,10 +117,10 @@ static inline pg_status {{ operation.async_prefix }}_start(pg_token context, pg_
     payload.destroy = {% if retained %}{{ operation.async_prefix }}_arguments_destroy{% else %}{{ operation.async_prefix }}_destroy{% endif %};
 {% endif %}
 
-    pg_token prepared = {{ plan.guard }}_ZERO;
-    const pg_status captured = pg_async_prepare(context, owner, {{ interface.c_name }}_contract(), (uint32_t)sizeof({{ interface.c_name }}_table), {{ operation.async_prefix }}_contract(), {{ operation.async_prefix }}_entry, &payload, &prepared);
+    polyglue_token prepared = {{ plan.guard }}_ZERO;
+    const polyglue_status captured = polyglue_async_prepare(context, owner, {{ interface.c_name }}_contract(), (uint32_t)sizeof({{ interface.c_name }}_table), {{ operation.async_prefix }}_contract(), {{ operation.async_prefix }}_entry, &payload, &prepared);
 
-    if (captured != PG_OK) {
+    if (captured != POLYGLUE_OK) {
 {% if retained %}
         {{ operation.async_prefix }}_arguments_destroy(arguments);
 {% elif operation.arguments %}
@@ -131,49 +131,49 @@ static inline pg_status {{ operation.async_prefix }}_start(pg_token context, pg_
 
 {% if token.index %}
     /* The start adapter observes the declared token unless the caller chose another token for this operation. */
-    const pg_status started = pg_async_start_observing(prepared, cancellation ? *cancellation : arg{{ token.index }}, operation);
+    const polyglue_status started = polyglue_async_start_observing(prepared, cancellation ? *cancellation : arg{{ token.index }}, operation);
 {% else %}
-    const pg_status started = cancellation ? pg_async_start_observing(prepared, *cancellation, operation) : pg_async_start(prepared, operation);
+    const polyglue_status started = cancellation ? polyglue_async_start_observing(prepared, *cancellation, operation) : polyglue_async_start(prepared, operation);
 {% endif %}
-    pg_async_prepared_release(prepared);
+    polyglue_async_prepared_release(prepared);
     return started;
 }
 
-static inline pg_status {{ operation.function }}(pg_token context, pg_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, pg_token *operation) {
+static inline polyglue_status {{ operation.function }}(polyglue_token context, polyglue_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_token *operation) {
     return {{ operation.async_prefix }}_start(context, owner, NULL{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, operation);
 }
 
-static inline pg_status {{ operation.async_prefix }}_observing(pg_token context, pg_token owner, pg_token cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, pg_token *operation) {
+static inline polyglue_status {{ operation.async_prefix }}_observing(polyglue_token context, polyglue_token owner, polyglue_token cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_token *operation) {
     return {{ operation.async_prefix }}_start(context, owner, &cancellation{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, operation);
 }
 
-static inline pg_status {{ operation.async_prefix }}_fail(pg_token completion, pg_status status) {
-    if (status == PG_OK) {
-        return PG_INVALID_ARGUMENT;
+static inline polyglue_status {{ operation.async_prefix }}_fail(polyglue_token completion, polyglue_status status) {
+    if (status == POLYGLUE_OK) {
+        return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    pg_async_payload payload = {{ plan.guard }}_ZERO;
-    return pg_async_complete(completion, {{ operation.async_prefix }}_contract(), status, &payload);
+    polyglue_async_payload payload = {{ plan.guard }}_ZERO;
+    return polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), status, &payload);
 }
 
 {% if operation.result.owned_name %}
 {% include "native/async-owned-result.h.jinja" %}
 {% else %}
-static inline pg_status {{ operation.async_prefix }}_complete(pg_token completion{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} result{% endif %}) {
+static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_token completion{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} result{% endif %}) {
 {% if operation.result.boolean or operation.result.c_name in checked_types %}
     if (!{{ valid_value(operation.result, "result") }}) {
-        const pg_status status = {{ operation.async_prefix }}_fail(completion, PG_INVALID_DESCRIPTOR);
-        return status == PG_OK ? PG_INVALID_DESCRIPTOR : status;
+        const polyglue_status status = {{ operation.async_prefix }}_fail(completion, POLYGLUE_INVALID_DESCRIPTOR);
+        return status == POLYGLUE_OK ? POLYGLUE_INVALID_DESCRIPTOR : status;
     }
 
 {% endif %}
-    pg_async_payload payload = {{ plan.guard }}_ZERO;
+    polyglue_async_payload payload = {{ plan.guard }}_ZERO;
 {% if operation.result.c_name != "void" %}
     {{ operation.result.c_name }} *data = ({{ operation.result.c_name }} *)malloc(sizeof(*data));
 
     if (!data) {
-        const pg_status status = {{ operation.async_prefix }}_fail(completion, PG_RESOURCE_EXHAUSTED);
-        return status == PG_OK ? PG_RESOURCE_EXHAUSTED : status;
+        const polyglue_status status = {{ operation.async_prefix }}_fail(completion, POLYGLUE_RESOURCE_EXHAUSTED);
+        return status == POLYGLUE_OK ? POLYGLUE_RESOURCE_EXHAUSTED : status;
     }
 
     *data = result;
@@ -181,7 +181,7 @@ static inline pg_status {{ operation.async_prefix }}_complete(pg_token completio
     payload.destroy = {{ operation.async_prefix }}_destroy;
 {% endif %}
 
-    const pg_status status = pg_async_complete(completion, {{ operation.async_prefix }}_contract(), PG_OK, &payload);
+    const polyglue_status status = polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), POLYGLUE_OK, &payload);
 {% if operation.result.c_name != "void" %}
     free(payload.data);
 {% endif %}

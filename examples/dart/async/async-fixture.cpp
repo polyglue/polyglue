@@ -7,39 +7,39 @@
 
 #include "polyglue-native.hpp"
 
-namespace pg = app::async_example;
+namespace example = app::async_example;
 
 namespace {
 
-class Messages final : public pg::Messages::Provider {
+class Messages final : public example::Messages::Provider {
    public:
-    void echo(pg::Message input, polyglue::Completion<pg::Message> completion) override {
+    void echo(example::Message input, polyglue::Completion<example::Message> completion) override {
         input_ = std::move(input);
         completion_.emplace(std::move(completion));
     }
 
     void text(std::string input, polyglue::Completion<std::string> completion) override {
         if (input == "reject") {
-            const auto status = completion.fail(PG_PROVIDER_FAILED);
+            const auto status = completion.fail(POLYGLUE_PROVIDER_FAILED);
 
-            if (status != PG_OK) {
+            if (status != POLYGLUE_OK) {
                 std::abort();
             }
 
             return;
         }
 
-        if (completion.complete(input) != PG_OK) {
+        if (completion.complete(input) != POLYGLUE_OK) {
             std::abort();
         }
     }
 
-    pg_status finish() {
+    polyglue_status finish() {
         if (!completion_) {
-            return PG_INVALID_STATE;
+            return POLYGLUE_INVALID_STATE;
         }
 
-        pg_status result = PG_INTERNAL_ERROR;
+        polyglue_status result = POLYGLUE_INTERNAL_ERROR;
 
         {
             const std::jthread worker([input = std::move(input_), completion = std::move(*completion_), &result]() mutable {
@@ -52,22 +52,22 @@ class Messages final : public pg::Messages::Provider {
     }
 
    private:
-    pg::Message input_{};
-    std::optional<polyglue::Completion<pg::Message>> completion_;
+    example::Message input_{};
+    std::optional<polyglue::Completion<example::Message>> completion_;
 };
 
-class Sensor final : public pg::Sensor::Provider {
+class Sensor final : public example::Sensor::Provider {
    public:
-    void calibrate(pg::Reading reading, std::int16_t offset, polyglue::Completion<pg::Reading> completion) override {
+    void calibrate(example::Reading reading, std::int16_t offset, polyglue::Completion<example::Reading> completion) override {
         reading.value += offset;
 
-        if (completion.complete(reading) != PG_OK) {
+        if (completion.complete(reading) != POLYGLUE_OK) {
             std::abort();
         }
     }
 
     void reset(polyglue::Completion<void> completion) override {
-        if (completion.complete() != PG_OK) {
+        if (completion.complete() != POLYGLUE_OK) {
             std::abort();
         }
     }
@@ -81,24 +81,24 @@ Messages* provider = nullptr;
 
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_bind(const pg_token* context, pg_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind(const polyglue_token* context, polyglue_token* owner) {
     auto messages = std::make_unique<Messages>();
     auto* pointer = messages.get();
-    std::unique_ptr<pg::Messages::Provider> implementation = std::move(messages);
-    const auto status = pg::Messages::bind(*context, implementation, owner);
+    std::unique_ptr<example::Messages::Provider> implementation = std::move(messages);
+    const auto status = example::Messages::bind(*context, implementation, owner);
 
-    if (status == PG_OK) {
+    if (status == POLYGLUE_OK) {
         provider = pointer;
     }
 
     return status;
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_finish() {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_finish() {
     return provider->finish();
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_bind_sensor(const pg_token* context, pg_token* owner) {
-    std::unique_ptr<pg::Sensor::Provider> sensor = std::make_unique<Sensor>();
-    return pg::Sensor::bind(*context, sensor, owner);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_sensor(const polyglue_token* context, polyglue_token* owner) {
+    std::unique_ptr<example::Sensor::Provider> sensor = std::make_unique<Sensor>();
+    return example::Sensor::bind(*context, sensor, owner);
 }

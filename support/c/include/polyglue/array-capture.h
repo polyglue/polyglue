@@ -7,8 +7,8 @@
 extern "C" {
 #endif
 
-PG_API pg_status PG_CALL pg_array_measure(pg_scalar_kind kind, pg_array_view view, uint64_t* total);
-PG_API pg_array_view PG_CALL pg_array_capture(pg_scalar_kind kind, pg_array_view view, uint8_t** cursor);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_array_measure(polyglue_scalar_kind kind, polyglue_array_view view, uint64_t* total);
+POLYGLUE_API polyglue_array_view POLYGLUE_CALL polyglue_array_capture(polyglue_scalar_kind kind, polyglue_array_view view, uint8_t** cursor);
 
 #ifdef __cplusplus
 }

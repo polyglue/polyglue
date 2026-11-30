@@ -9,25 +9,25 @@
 
 namespace {
 
-namespace pg = app::async_example;
+namespace example = app::async_example;
 
 struct Echo {
-    pg::Message input;
-    polyglue::Completion<pg::Message> completion;
+    example::Message input;
+    polyglue::Completion<example::Message> completion;
 };
 
 std::mutex mutex;
 std::optional<Echo> pending;
 
-void require_ok(pg_status status) {
-    if (status != PG_OK) {
+void require_ok(polyglue_status status) {
+    if (status != POLYGLUE_OK) {
         std::abort();
     }
 }
 
-class Messages final : public pg::Messages::Provider {
+class Messages final : public example::Messages::Provider {
    public:
-    void echo(pg::Message input, polyglue::Completion<pg::Message> completion) override {
+    void echo(example::Message input, polyglue::Completion<example::Message> completion) override {
         const std::lock_guard lock(mutex);
 
         if (pending) {
@@ -39,7 +39,7 @@ class Messages final : public pg::Messages::Provider {
 
     void text(std::string input, polyglue::Completion<std::string> completion) override {
         if (input == "reject") {
-            require_ok(completion.fail(PG_PROVIDER_FAILED));
+            require_ok(completion.fail(POLYGLUE_PROVIDER_FAILED));
             return;
         }
 
@@ -47,13 +47,13 @@ class Messages final : public pg::Messages::Provider {
     }
 };
 
-class Sensor final : public pg::Sensor::Provider {
+class Sensor final : public example::Sensor::Provider {
    public:
-    void calibrate(pg::Reading reading, std::int16_t offset, polyglue::Completion<pg::Reading> completion) override {
+    void calibrate(example::Reading reading, std::int16_t offset, polyglue::Completion<example::Reading> completion) override {
         const auto adjusted = static_cast<std::int64_t>(reading.value) + offset;
 
         if (adjusted < std::numeric_limits<std::int32_t>::min() || adjusted > std::numeric_limits<std::int32_t>::max()) {
-            require_ok(completion.fail(PG_INVALID_ARGUMENT));
+            require_ok(completion.fail(POLYGLUE_INVALID_ARGUMENT));
             return;
         }
 
@@ -70,29 +70,29 @@ class Sensor final : public pg::Sensor::Provider {
 
 }  // namespace
 
-extern "C" pg_status pg_async_fixture_bind_sensor(pg_token context, pg_token* owner) {
-    std::unique_ptr<pg::Sensor::Provider> sensor = std::make_unique<Sensor>();
-    return pg::Sensor::bind(context, sensor, owner);
+extern "C" polyglue_status polyglue_async_fixture_bind_sensor(polyglue_token context, polyglue_token* owner) {
+    std::unique_ptr<example::Sensor::Provider> sensor = std::make_unique<Sensor>();
+    return example::Sensor::bind(context, sensor, owner);
 }
 
-extern "C" pg_status pg_async_fixture_bind_messages(pg_token context, pg_token* owner) {
-    std::unique_ptr<pg::Messages::Provider> messages = std::make_unique<Messages>();
-    return pg::Messages::bind(context, messages, owner);
+extern "C" polyglue_status polyglue_async_fixture_bind_messages(polyglue_token context, polyglue_token* owner) {
+    std::unique_ptr<example::Messages::Provider> messages = std::make_unique<Messages>();
+    return example::Messages::bind(context, messages, owner);
 }
 
-extern "C" std::uint8_t pg_async_fixture_echo_pending() {
+extern "C" std::uint8_t polyglue_async_fixture_echo_pending() {
     const std::lock_guard lock(mutex);
     return pending.has_value();
 }
 
-extern "C" pg_status pg_async_fixture_finish_echo() {
+extern "C" polyglue_status polyglue_async_fixture_finish_echo() {
     std::optional<Echo> finished;
 
     {
         const std::lock_guard lock(mutex);
 
         if (!pending) {
-            return PG_INVALID_STATE;
+            return POLYGLUE_INVALID_STATE;
         }
 
         finished.emplace(std::move(*pending));

@@ -22,9 +22,9 @@ Future<void> rejects(int status, Future<void> Function() operation) async {
 
 Future<void> main(List<String> args) async {
   final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
-  final bind = library.lookupFunction<Uint32 Function(Pointer<PgToken>, Pointer<PgToken>), int Function(Pointer<PgToken>, Pointer<PgToken>)>('pg_fixture_bind');
-  final bindSensor = library.lookupFunction<Uint32 Function(Pointer<PgToken>, Pointer<PgToken>), int Function(Pointer<PgToken>, Pointer<PgToken>)>('pg_fixture_bind_sensor');
-  final finish = library.lookupFunction<Uint32 Function(), int Function()>('pg_fixture_finish');
+  final bind = library.lookupFunction<Uint32 Function(Pointer<PgToken>, Pointer<PgToken>), int Function(Pointer<PgToken>, Pointer<PgToken>)>('polyglue_fixture_bind');
+  final bindSensor = library.lookupFunction<Uint32 Function(Pointer<PgToken>, Pointer<PgToken>), int Function(Pointer<PgToken>, Pointer<PgToken>)>('polyglue_fixture_bind_sensor');
+  final finish = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_fixture_finish');
   final bindings = NativeBindings.attach(library);
   final context = bindings.openContext();
   final owner = bindings.bindNative(context, bind);

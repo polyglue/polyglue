@@ -1183,7 +1183,7 @@ file_header:                    # Module-wide generated file header (section 7.6
 
 targets:                        # Declared targets and their settings (section 6.8).
   c:
-    prefix: app_repository_     # Default: pg_<module>_.
+    prefix: app_repository_     # Default: polyglue_<module>_.
     include_prefix: app/repository
     output: generated/c         # Default: generated/<target>, relative to this file.
   cpp:
@@ -1200,7 +1200,7 @@ targets:                        # Declared targets and their settings (section 6
       inherit_builtin: true
   objc:
     module: AppRepository       # Default: module name in PascalCase.
-    prefix: REP                 # Default: "PG" followed by the module name in PascalCase. Empty is allowed.
+    prefix: REP                 # Default: "PolyGlue" followed by the module name in PascalCase. Empty is allowed.
     swift_names:
       enabled: true
       remove_prefix: true
@@ -1257,11 +1257,11 @@ targets:
 | `dependencies.<alias>.version` | No constraint | Accepted |
 | `targets.<id>` presence | No declared targets | Accepted for `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart` and `wasm`. Other target blocks planned |
 | `targets.<id>.output` | `generated/<target>` relative to the manifest. Plain directory names inside the module directory only. The CLI `--output` overrides it | Accepted |
-| `targets.c.prefix` | `pg_` followed by the module segments in snake_case. It prefixes every C ABI symbol, so it applies to every target of the module. `pg` and `polyglue` are reserved | Accepted |
+| `targets.c.prefix` | `polyglue_` followed by the module segments in snake_case. It prefixes every C ABI symbol, so it applies to every target of the module. `polyglue` is reserved | Accepted |
 | `targets.c.include_prefix`, `targets.cpp.include_prefix` | Files at the output root | Accepted. Publishes `include/<prefix>/<module>.h` and `.hpp` umbrella headers |
 | `targets.cpp.namespace` | Module segments in snake_case joined by `::` | Accepted |
 | `targets.objc.module` | Module name in PascalCase | Accepted |
-| `targets.objc.prefix` | `PG` followed by the module name in PascalCase. An empty string emits unprefixed names | Accepted |
+| `targets.objc.prefix` | `PolyGlue` followed by the module name in PascalCase. An empty string emits unprefixed names | Accepted |
 | `targets.objc.swift_names.*` | `enabled`, `remove_prefix` and `remove_suffix` all `true` | Planned |
 | `targets.swift.module` | Module name in PascalCase | Planned. The consumer currently chooses the module name when compiling |
 | `targets.swift.argument_labels.policy` | `parameter_names` | Planned |
@@ -1420,9 +1420,9 @@ These are PolyGlue's defaults, not claims that every language enforces them.
 
 | Target | Source files | Default public scope for a module |
 | --- | --- | --- |
-| C | kebab-case `.h`, `.c` | Symbol prefix `pg_<module>_` with snake_case segments |
+| C | kebab-case `.h`, `.c` | Symbol prefix `polyglue_<module>_` with snake_case segments |
 | C++ | kebab-case `.hpp`, `.cpp` | Module-derived snake_case namespace |
-| Objective-C | PascalCase `.h`, `.mm` | PascalCase Clang module and prefix `PG<Module>` |
+| Objective-C | PascalCase `.h`, `.mm` | PascalCase Clang module and prefix `PolyGlue<Module>` |
 | Swift | PascalCase `.swift` | Module-derived PascalCase Swift module |
 | Java, Kotlin | PascalCase `.java`, `.kt` | Package `polyglue.generated.<module>` |
 | Python | snake_case `.py` | Module-derived snake_case package |
@@ -2266,8 +2266,8 @@ typedef struct {
     void *context;
     void (*retain)(void *context);
     void (*release)(void *context);
-    pg_status (*request)(void *context, const pg_http_request *input, pg_completion_token completion_token);
-} pg_http_client_vtable;
+    polyglue_status (*request)(void *context, const polyglue_http_request *input, polyglue_completion_token completion_token);
+} polyglue_http_client_vtable;
 ```
 
 - Tables use common types from the one installed support header set and never redefine them per module.
@@ -2315,7 +2315,7 @@ stateDiagram-v2
 - Closing is irreversible. It rejects new work, allows idempotent cleanup and drains execution and releases. A timed-out drain stays Closing, can be resumed and is never reported closed.
 - Closed keeps only metadata needed for safe late release. A restart uses a new generation, and a surviving wrapper never resurrects its adapter.
 
-Status: the core implements attachments with `pg_context_attach`, `pg_attachment_close`, `pg_attachment_await_closed` and `pg_attachment_release`, context shutdown through `pg_context_close` and `pg_context_await_closed`, provider membership and pin admission. Owner, `main` and named executor bindings with submit, rejection and abandonment ownership and owner affinity at synchronous admission are implemented in the core. Caller attachment checks and the host adapters' use of attachments are planned.
+Status: the core implements attachments with `polyglue_context_attach`, `polyglue_attachment_close`, `polyglue_attachment_await_closed` and `polyglue_attachment_release`, context shutdown through `polyglue_context_close` and `polyglue_context_await_closed`, provider membership and pin admission. Owner, `main` and named executor bindings with submit, rejection and abandonment ownership and owner affinity at synchronous admission are implemented in the core. Caller attachment checks and the host adapters' use of attachments are planned.
 
 **Admission.** Admission atomically acquires execution references while caller and target attachments are Open. Dynamic lookup and provider acquisition are one transaction. Ordinary registration removal lets admitted work complete. Closing a participating attachment also requests cancellation, and the host dispatch gate rechecks generation without resolving again. Dispatch denied after acceptance completes the consumer with a cancellation or lifetime status and releases the envelope once. A close racing with dispatch prevents entry or counts it in the drain. No check-then-call gap.
 
@@ -2411,7 +2411,7 @@ Concurrent close requests converge on one transition. Names and layouts are froz
 - The primary error is preserved and cleanup failure recorded separately with bounded fallback diagnostics. No throwing destructor or swallowed release error.
 - Managed APIs map statuses to native exceptions or typed results matching their signatures.
 
-Status: the C ABI defines every family above with `pg_status_name`, and `polyglue/error-details.h` creates, reads and destroys owned details with a code, operation, phase and UTF-8 message of at most 4096 bytes each. The C++, Swift, Objective-C, Kotlin, Dart and JavaScript error types expose the symbolic name. Returning details from each fallible ABI operation is planned.
+Status: the C ABI defines every family above with `polyglue_status_name`, and `polyglue/error-details.h` creates, reads and destroys owned details with a code, operation, phase and UTF-8 message of at most 4096 bytes each. The C++, Swift, Objective-C, Kotlin, Dart and JavaScript error types expose the symbolic name. Returning details from each fallible ABI operation is planned.
 
 ### 11.7 Handles and ownership tickets
 
@@ -2473,7 +2473,7 @@ There is one versioned C11-compatible profile per architecture and calling conve
 - Typed arrays give count, representation, alignment and stride, with checked length times stride.
 - All function pointers use one declared call convention macro, cdecl on Windows unless another versioned profile is chosen. Exceptions never unwind across C.
 
-Status: every C entry point uses `PG_API` and `PG_CALL`. `POLYGLUE_SHARED` builds the runtime as a shared library that exports only the `pg_` entry points and hides private symbols. CI links the generated C calculator against the runtime DLL with MSVC.
+Status: every C entry point uses `POLYGLUE_API` and `POLYGLUE_CALL`. `POLYGLUE_SHARED` builds the runtime as a shared library that exports only the `polyglue_` entry points and hides private symbols. CI links the generated C calculator against the runtime DLL with MSVC.
 
 The freeze gate is a checked-in header, a layout inventory, compiled C and C++ and a real foreign FFI round trip. Other targets use the frozen or a separately proven profile.
 
@@ -3609,7 +3609,7 @@ Each target's conformance job (section 18) covers its specific risks in addition
 
 ```c
 /* Illustrative generated API shape. */
-pg_status app_repo_user_repository_count(app_repo_user_repository *repository, pg_int64_completion completion, void *context, pg_operation **operation);
+polyglue_status app_repo_user_repository_count(app_repo_user_repository *repository, polyglue_int64_completion completion, void *context, polyglue_operation **operation);
 ```
 
 ### 15.3 C++

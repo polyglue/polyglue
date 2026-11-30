@@ -30,7 +30,7 @@ void rejects(int status, void Function() operation) {
   throw StateError('Expected the call to fail with status $status');
 }
 
-_Bind nativeBind(DynamicLibrary library) => library.lookupFunction<_BindNative, _Bind>('pg_fixture_bind');
+_Bind nativeBind(DynamicLibrary library) => library.lookupFunction<_BindNative, _Bind>('polyglue_fixture_bind');
 
 BigInt verifyWorker(String path) {
   final library = DynamicLibrary.open(path);
@@ -51,11 +51,11 @@ Future<BigInt> runWorker(String path) => Isolate.run(() => verifyWorker(path));
 Future<void> main(List<String> args) async {
   final path = File(args.single).resolveSymbolicLinksSync();
   final library = DynamicLibrary.open(path);
-  final nativeVerify = library.lookupFunction<_OwnerNative, _OwnerCall>('pg_fixture_verify');
-  final foreignCall = library.lookupFunction<_OwnerNative, _OwnerCall>('pg_fixture_foreign_call');
-  final retain = library.lookupFunction<_RetainNative, _Retain>('pg_fixture_retain');
-  final release = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('pg_fixture_release_on_thread');
-  final mismatch = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>('pg_dart_check_contract');
+  final nativeVerify = library.lookupFunction<_OwnerNative, _OwnerCall>('polyglue_fixture_verify');
+  final foreignCall = library.lookupFunction<_OwnerNative, _OwnerCall>('polyglue_fixture_foreign_call');
+  final retain = library.lookupFunction<_RetainNative, _Retain>('polyglue_fixture_retain');
+  final release = library.lookupFunction<Uint32 Function(Pointer<PgToken>), int Function(Pointer<PgToken>)>('polyglue_fixture_release_on_thread');
+  final mismatch = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>('polyglue_dart_check_contract');
 
   check(mismatch(0, 0, 0, 0) == 6, 'A mismatched artifact contract must fail');
   final bindings = NativeBindings.attach(library);

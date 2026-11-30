@@ -19,8 +19,8 @@ void check(bool condition, String message) {
 
 Future<void> main(List<String> args) async {
   final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
-  final bind = library.lookupFunction<_BindNative, _BindDart>('pg_fixture_bind_login');
-  final verify = library.lookupFunction<_VerifyNative, _VerifyDart>('pg_fixture_verify_proof');
+  final bind = library.lookupFunction<_BindNative, _BindDart>('polyglue_fixture_bind_login');
+  final verify = library.lookupFunction<_VerifyNative, _VerifyDart>('polyglue_fixture_verify_proof');
   final bindings = NativeBindings.attach(library);
   final context = bindings.openContext();
   final owner = bindings.bindNative(context, bind);

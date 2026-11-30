@@ -86,4 +86,4 @@ const blobs = preferences.binary([new Uint8Array([0, 255]), new Uint8Array()]);
 const selection = new Selection("Example", { names, blobs });
 ```
 
-Synchronous calls preserve order, duplicates, embedded NUL and empty elements. The returned lists own their elements. Records copy both the list and its byte elements at construction and on access. Optional lists distinguish `null` from `[]`. Oversized lists report `PG_RESOURCE_EXHAUSTED`. [Preferences fixture](../examples/wasm/optional/interop-check.mjs)
+Synchronous calls preserve order, duplicates, embedded NUL and empty elements. The returned lists own their elements. Records copy both the list and its byte elements at construction and on access. Optional lists distinguish `null` from `[]`. Oversized lists report `POLYGLUE_RESOURCE_EXHAUSTED`. [Preferences fixture](../examples/wasm/optional/interop-check.mjs)

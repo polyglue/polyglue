@@ -3,7 +3,7 @@
 
 #include "polyglue-native.h"
 
-pg_status bind_arithmetic_provider(pg_token context, pg_token* owner);
-pg_status verify_arithmetic_provider(pg_token owner);
+polyglue_status bind_arithmetic_provider(polyglue_token context, polyglue_token* owner);
+polyglue_status verify_arithmetic_provider(polyglue_token owner);
 
 #endif

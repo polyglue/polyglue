@@ -7,10 +7,10 @@
 extern "C" {
 #endif
 
-pg_status pg_async_fixture_bind_sensor(pg_token context, pg_token* owner);
-pg_status pg_async_fixture_bind_messages(pg_token context, pg_token* owner);
-uint8_t pg_async_fixture_echo_pending(void);
-pg_status pg_async_fixture_finish_echo(void);
+polyglue_status polyglue_async_fixture_bind_sensor(polyglue_token context, polyglue_token* owner);
+polyglue_status polyglue_async_fixture_bind_messages(polyglue_token context, polyglue_token* owner);
+uint8_t polyglue_async_fixture_echo_pending(void);
+polyglue_status polyglue_async_fixture_finish_echo(void);
 
 #ifdef __cplusplus
 }

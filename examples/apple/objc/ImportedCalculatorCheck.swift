@@ -5,18 +5,18 @@ import PolyGlueAppleFixture
 @main
 struct ImportedCalculatorCheck {
     static func main() throws {
-        var context = pg_token()
-        precondition(pg_context_open(&context) == PG_OK)
+        var context = polyglue_token()
+        precondition(polyglue_context_open(&context) == POLYGLUE_OK)
         defer {
-            precondition(pg_context_close(context) == PG_OK)
-            precondition(pg_context_release(context) == PG_OK)
+            precondition(polyglue_context_close(context) == POLYGLUE_OK)
+            precondition(polyglue_context_release(context) == POLYGLUE_OK)
         }
 
         try autoreleasepool {
-            var native = pg_token()
-            precondition(bind_cpp_calculator(context, &native) == PG_OK)
+            var native = polyglue_token()
+            precondition(bind_cpp_calculator(context, &native) == POLYGLUE_OK)
             let owner = try ObjcProvider(retainingNativeOwner: native)
-            precondition(pg_provider_release(native) == PG_OK)
+            precondition(polyglue_provider_release(native) == POLYGLUE_OK)
 
             var error: NSError?
             let connected = connectCalculator(owner, error: &error)
@@ -37,7 +37,7 @@ struct ImportedCalculatorCheck {
                 _ = try calculator.sum(Operands(leftValue: -1, rightValue: 0))
                 preconditionFailure("Expected provider failure")
             } catch let error as NSError {
-                precondition(error.domain == PGObjcErrorDomain && error.code == Int(PG_PROVIDER_FAILED))
+                precondition(error.domain == PolyGlueObjcErrorDomain && error.code == Int(POLYGLUE_PROVIDER_FAILED))
             }
 
             let binding = bindCalculator(ImportedCalculator(), context: context, error: &error)
@@ -50,8 +50,8 @@ struct ImportedCalculatorCheck {
 
             try provider.retainNativeOwner(&native)
             try provider.close()
-            precondition(verify_foreign_calculator(native) == PG_OK)
-            precondition(pg_provider_release(native) == PG_OK)
+            precondition(verify_foreign_calculator(native) == POLYGLUE_OK)
+            precondition(polyglue_provider_release(native) == POLYGLUE_OK)
             try owner.close()
         }
 

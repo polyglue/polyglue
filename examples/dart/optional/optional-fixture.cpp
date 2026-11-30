@@ -18,16 +18,16 @@ class SettingsEcho final : public preferences::ProfileSettingsStore {
 
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_bind_preferences(const pg_token* context, pg_token* owner) {
-    return pg_optional_fixture_bind(*context, owner);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_preferences(const polyglue_token* context, polyglue_token* owner) {
+    return polyglue_optional_fixture_bind(*context, owner);
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_bind_settings(const pg_token* context, pg_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_settings(const polyglue_token* context, polyglue_token* owner) {
     std::unique_ptr<preferences::ProfileSettingsStore> provider = std::make_unique<SettingsEcho>();
     return preferences::ProfileSettingsStore::bind(*context, provider, owner);
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify_settings(polyglue::dart::Attachment* attachment, const pg_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_settings(polyglue::dart::Attachment* attachment, const polyglue_token* owner) {
     const polyglue::dart::Entry entry(attachment);
 
     try {
@@ -37,15 +37,15 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify_settings(polyglue:
         input.revision = std::nullopt;
         input.maximum = 0;
         const auto echoed = provider->echo(input);
-        return !echoed.biography && !echoed.revision && echoed.maximum == 0 && echoed.accountId == 7 ? PG_OK : PG_INVALID_DESCRIPTOR;
+        return !echoed.biography && !echoed.revision && echoed.maximum == 0 && echoed.accountId == 7 ? POLYGLUE_OK : POLYGLUE_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();
     } catch (...) {
-        return PG_INTERNAL_ERROR;
+        return POLYGLUE_INTERNAL_ERROR;
     }
 }
 
-extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify_selection(polyglue::dart::Attachment* attachment, const pg_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_selection(polyglue::dart::Attachment* attachment, const polyglue_token* owner) {
     const polyglue::dart::Entry entry(attachment);
 
     try {
@@ -56,14 +56,14 @@ extern "C" PG_DART_EXPORT pg_status PG_CALL pg_fixture_verify_selection(polyglue
         const auto rejected = provider->select(preferences::Selection{std::nullopt, std::nullopt, -1, std::nullopt});
 
         if (!absent.isSuccess() || absent.value() || !present.isSuccess() || !present.value() || rejected.isSuccess() || rejected.error()) {
-            return PG_INVALID_DESCRIPTOR;
+            return POLYGLUE_INVALID_DESCRIPTOR;
         }
 
         const auto& value = *present.value();
-        return value.label == "" && value.enabled == false && value.limit == 0 && value.attachment == bytes ? PG_OK : PG_INVALID_DESCRIPTOR;
+        return value.label == "" && value.enabled == false && value.limit == 0 && value.attachment == bytes ? POLYGLUE_OK : POLYGLUE_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
         return error.status();
     } catch (...) {
-        return PG_INTERNAL_ERROR;
+        return POLYGLUE_INTERNAL_ERROR;
     }
 }

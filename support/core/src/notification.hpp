@@ -17,7 +17,7 @@ class Notification {
         reset();
     }
 
-    void accept(pg_notification& notification) noexcept {
+    void accept(polyglue_notification& notification) noexcept {
         value_ = std::exchange(notification, {});
     }
 
@@ -42,7 +42,7 @@ class Notification {
     }
 
    private:
-    pg_notification value_{};
+    polyglue_notification value_{};
 };
 
 }  // namespace polyglue

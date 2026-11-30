@@ -7,12 +7,12 @@
 #include <vector>
 
 int main() {
-    pg_token context{};
-    pg_token c_owner{};
-    pg_token cpp_owner{};
+    polyglue_token context{};
+    polyglue_token c_owner{};
+    polyglue_token cpp_owner{};
     value_fixture fixture{};
-    REQUIRE(pg_context_open(&context) == PG_OK);
-    REQUIRE(bind_c_store(context, &fixture, &c_owner) == PG_OK);
+    REQUIRE(polyglue_context_open(&context) == POLYGLUE_OK);
+    REQUIRE(bind_c_store(context, &fixture, &c_owner) == POLYGLUE_OK);
 
     auto consumer = messages::Store::connect(c_owner);
     const std::string text("\xc3\xa9\x00\xf0\x9f\x92\xa1", 7);
@@ -32,10 +32,10 @@ int main() {
         (void)consumer->text(std::string(1, static_cast<char>(0xff)));
         abort();
     } catch (const polyglue::RuntimeError& error) {
-        REQUIRE(error.status() == PG_INVALID_ARGUMENT);
+        REQUIRE(error.status() == POLYGLUE_INVALID_ARGUMENT);
     }
 
-    REQUIRE(bind_cpp_value_store(context, &cpp_owner) == PG_OK);
+    REQUIRE(bind_cpp_value_store(context, &cpp_owner) == POLYGLUE_OK);
     check_c_values(cpp_owner);
 
     auto cpp_consumer = messages::Store::connect(cpp_owner);
@@ -44,14 +44,14 @@ int main() {
         (void)cpp_consumer->text("bad result");
         abort();
     } catch (const polyglue::RuntimeError& error) {
-        REQUIRE(error.status() == PG_INVALID_DESCRIPTOR);
+        REQUIRE(error.status() == POLYGLUE_INVALID_DESCRIPTOR);
     }
 
-    REQUIRE(pg_provider_release(c_owner) == PG_OK);
-    REQUIRE(pg_provider_release(cpp_owner) == PG_OK);
+    REQUIRE(polyglue_provider_release(c_owner) == POLYGLUE_OK);
+    REQUIRE(polyglue_provider_release(cpp_owner) == POLYGLUE_OK);
     consumer.reset();
     cpp_consumer.reset();
     REQUIRE(fixture.destructions == 1);
-    REQUIRE(pg_context_close(context) == PG_OK);
-    REQUIRE(pg_context_release(context) == PG_OK);
+    REQUIRE(polyglue_context_close(context) == POLYGLUE_OK);
+    REQUIRE(polyglue_context_release(context) == POLYGLUE_OK);
 }

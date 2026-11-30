@@ -10,7 +10,7 @@ class ProviderProxy {
    public:
     virtual ~ProviderProxy() = default;
 
-    virtual pg_token token() const noexcept = 0;
+    virtual polyglue_token token() const noexcept = 0;
 };
 
 }  // namespace polyglue

@@ -4,7 +4,7 @@
 
 namespace polyglue {
 
-AsyncOperation::AsyncOperation(std::shared_ptr<Context> context, pg_contract_id contract) noexcept : context(std::move(context)), contract(contract) {
+AsyncOperation::AsyncOperation(std::shared_ptr<Context> context, polyglue_contract_id contract) noexcept : context(std::move(context)), contract(contract) {
     this->context->live_operations.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -41,7 +41,7 @@ void AsyncOperation::untrack() noexcept {
     next_ = nullptr;
 }
 
-void AsyncOperation::settle(pg_status status) noexcept {
+void AsyncOperation::settle(polyglue_status status) noexcept {
     terminal = status;
     untrack();
 
@@ -53,7 +53,7 @@ void AsyncOperation::settle(pg_status status) noexcept {
 }
 
 bool AsyncOperation::stop_requested() const noexcept {
-    return terminal == PG_CANCELLED || context->closing || (cancellation && cancellation->requested);
+    return terminal == POLYGLUE_CANCELLED || context->closing || (cancellation && cancellation->requested);
 }
 
 }  // namespace polyglue

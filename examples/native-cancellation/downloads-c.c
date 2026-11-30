@@ -13,58 +13,58 @@
 
 static int entries = 0;
 
-static pg_status PG_CALL probe(void *cookie, int32_t size, pg_token cancellation, int32_t *result) {
+static polyglue_status POLYGLUE_CALL probe(void *cookie, int32_t size, polyglue_token cancellation, int32_t *result) {
     uint8_t requested = 1;
     (void)cookie;
     ++entries;
-    CHECK(pg_cancel_token_requested(cancellation, &requested) == PG_OK && requested == 0);
+    CHECK(polyglue_cancel_token_requested(cancellation, &requested) == POLYGLUE_OK && requested == 0);
     *result = size;
-    return PG_OK;
+    return POLYGLUE_OK;
 }
 
-static pg_status PG_CALL download(void *cookie, pg_token completion, pg_token execution, int32_t size, pg_token cancellation) {
+static polyglue_status POLYGLUE_CALL download(void *cookie, polyglue_token completion, polyglue_token execution, int32_t size, polyglue_token cancellation) {
     uint8_t requested = 1;
     (void)cookie;
     ++entries;
-    CHECK(pg_cancel_token_requested(cancellation, &requested) == PG_OK && requested == 0);
-    CHECK(pg_downloads_async_downloader_download_complete(completion, size) == PG_OK);
-    CHECK(pg_async_execution_end(execution) == PG_OK && pg_async_execution_release(execution) == PG_OK);
-    CHECK(pg_async_completion_release(completion) == PG_OK);
-    return PG_OK;
+    CHECK(polyglue_cancel_token_requested(cancellation, &requested) == POLYGLUE_OK && requested == 0);
+    CHECK(polyglue_downloads_async_downloader_download_complete(completion, size) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK && polyglue_async_execution_release(execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(completion) == POLYGLUE_OK);
+    return POLYGLUE_OK;
 }
 
-static void PG_CALL destroy(void *cookie) {
+static void POLYGLUE_CALL destroy(void *cookie) {
     (void)cookie;
 }
 
 /* A C provider borrows the declared token, and the generated call rejects a cancelled or invalid token before entry. */
 int main(void) {
-    static const pg_downloads_interface_downloader_table table = {{PG_ABI_VERSION, sizeof(pg_downloads_interface_downloader_table)}, probe, download};
-    pg_token context = {{0, 0}, 0, 0};
-    pg_token owner = {{0, 0}, 0, 0};
-    pg_token source = {{0, 0}, 0, 0};
-    pg_token token = {{0, 0}, 0, 0};
-    pg_token operation = {{0, 0}, 0, 0};
-    const pg_token invalid = {{0, 0}, 0, 0};
+    static const polyglue_downloads_interface_downloader_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_downloads_interface_downloader_table)}, probe, download};
+    polyglue_token context = {{0, 0}, 0, 0};
+    polyglue_token owner = {{0, 0}, 0, 0};
+    polyglue_token source = {{0, 0}, 0, 0};
+    polyglue_token token = {{0, 0}, 0, 0};
+    polyglue_token operation = {{0, 0}, 0, 0};
+    const polyglue_token invalid = {{0, 0}, 0, 0};
     int32_t result = 0;
-    CHECK(pg_context_open(&context) == PG_OK);
-    CHECK(pg_downloads_interface_downloader_bind(context, &table, NULL, destroy, &owner) == PG_OK);
-    CHECK(pg_cancel_source_create(context, &source) == PG_OK && pg_cancel_source_token(source, &token) == PG_OK);
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_downloads_interface_downloader_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
+    CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK && polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
 
-    CHECK(pg_downloads_call_downloader_probe(owner, 4, token, &result) == PG_OK && result == 4);
-    CHECK(pg_downloads_call_downloader_download(context, owner, 6, token, &operation) == PG_OK);
-    CHECK(pg_downloads_async_downloader_download_take(operation, &result) == PG_OK && result == 6);
-    CHECK(pg_async_operation_release(operation) == PG_OK);
-    CHECK(pg_downloads_call_downloader_probe(owner, 4, invalid, &result) != PG_OK && entries == 2);
+    CHECK(polyglue_downloads_call_downloader_probe(owner, 4, token, &result) == POLYGLUE_OK && result == 4);
+    CHECK(polyglue_downloads_call_downloader_download(context, owner, 6, token, &operation) == POLYGLUE_OK);
+    CHECK(polyglue_downloads_async_downloader_download_take(operation, &result) == POLYGLUE_OK && result == 6);
+    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    CHECK(polyglue_downloads_call_downloader_probe(owner, 4, invalid, &result) != POLYGLUE_OK && entries == 2);
 
-    CHECK(pg_cancel_source_request(source) == PG_OK);
-    CHECK(pg_downloads_call_downloader_probe(owner, 4, token, &result) == PG_CANCELLED);
-    pg_token rejected = {{0, 0}, 0, 0};
-    CHECK(pg_downloads_call_downloader_download(context, owner, 6, token, &rejected) == PG_CANCELLED && entries == 2);
+    CHECK(polyglue_cancel_source_request(source) == POLYGLUE_OK);
+    CHECK(polyglue_downloads_call_downloader_probe(owner, 4, token, &result) == POLYGLUE_CANCELLED);
+    polyglue_token rejected = {{0, 0}, 0, 0};
+    CHECK(polyglue_downloads_call_downloader_download(context, owner, 6, token, &rejected) == POLYGLUE_CANCELLED && entries == 2);
 
-    CHECK(pg_cancel_token_release(token) == PG_OK && pg_cancel_source_release(source) == PG_OK);
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_cancel_token_release(token) == POLYGLUE_OK && polyglue_cancel_source_release(source) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     puts("C cancellation passed");
     return 0;
 }

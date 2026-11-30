@@ -2,7 +2,7 @@
 
 @implementation ObjcOptionsStore
 
-- (BOOL)select:(PGOptionsOptions *)input result:(PGOptionsOptions **)result error:(NSError **)error {
+- (BOOL)select:(PolyGlueOptionsOptions *)input result:(PolyGlueOptionsOptions **)result error:(NSError **)error {
     (void)error;
     *result = input;
     return YES;
@@ -26,29 +26,29 @@
     return YES;
 }
 
-- (BOOL)missingWithResult:(PGOptionsOptions **)result error:(NSError **)error {
+- (BOOL)missingWithResult:(PolyGlueOptionsOptions **)result error:(NSError **)error {
     (void)error;
     *result = nil;
     return YES;
 }
 
-- (PGOptionsUInt64Array *)exact:(PGOptionsUInt64Array *)input error:(NSError **)error {
+- (PolyGlueOptionsUInt64Array *)exact:(PolyGlueOptionsUInt64Array *)input error:(NSError **)error {
     (void)error;
 
     if (input.count == 1 && [input valueAtIndex:0] == 42) {
-        return (PGOptionsUInt64Array *)(id)[NSNull null];
+        return (PolyGlueOptionsUInt64Array *)(id)[NSNull null];
     }
 
     return input;
 }
 
-- (BOOL)samples:(PGOptionsFloat32Array *)input result:(PGOptionsFloat32Array **)result error:(NSError **)error {
+- (BOOL)samples:(PolyGlueOptionsFloat32Array *)input result:(PolyGlueOptionsFloat32Array **)result error:(NSError **)error {
     (void)error;
     *result = input;
     return YES;
 }
 
-- (PGOptionsSettings *)settings:(PGOptionsSettings *)input error:(NSError **)error {
+- (PolyGlueOptionsSettings *)settings:(PolyGlueOptionsSettings *)input error:(NSError **)error {
     (void)error;
     return input;
 }
@@ -58,7 +58,7 @@
     return [input isEqualToArray:@[@"reject"]] ? (NSArray<NSString *> *)(id)@[@42] : input;
 }
 
-- (PGOptionsBatch *)batch:(PGOptionsBatch *)input error:(NSError **)error {
+- (PolyGlueOptionsBatch *)batch:(PolyGlueOptionsBatch *)input error:(NSError **)error {
     (void)error;
     return input;
 }
@@ -73,7 +73,7 @@
     return input;
 }
 
-- (PGOptionsNumericLists *)numbers:(PGOptionsNumericLists *)input error:(NSError **)error {
+- (PolyGlueOptionsNumericLists *)numbers:(PolyGlueOptionsNumericLists *)input error:(NSError **)error {
     (void)error;
     return input;
 }

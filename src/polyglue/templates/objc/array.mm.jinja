@@ -9,8 +9,8 @@
 using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
 
 @interface {{ name }} ()
-- (instancetype)initWithNativeView:(pg_array_view)view;
-- (pg_array_view)nativeView;
+- (instancetype)initWithNativeView:(polyglue_array_view)view;
+- (polyglue_array_view)nativeView;
 @end
 
 @implementation {{ name }} {
@@ -21,26 +21,26 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
     try {
         return [self initWithNativeView:{values, count}];
     } catch (const polyglue::RuntimeError& failure) {
-        PGObjcCheck(failure.status(), error);
+        PolyGlueObjcCheck(failure.status(), error);
     } catch (const std::bad_alloc&) {
-        PGObjcCheck(PG_RESOURCE_EXHAUSTED, error);
+        PolyGlueObjcCheck(POLYGLUE_RESOURCE_EXHAUSTED, error);
     }
 
     return nil;
 }
 
-- (instancetype)initWithNativeView:(pg_array_view)view {
+- (instancetype)initWithNativeView:(polyglue_array_view)view {
     self = [super init];
 
     if (self == nil) {
-        throw polyglue::RuntimeError(PG_RESOURCE_EXHAUSTED);
+        throw polyglue::RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
     }
 
     _storage = polyglue::ScalarArray::copy<{{ element.cpp_name }}>(view);
     return self;
 }
 
-- (pg_array_view)nativeView {
+- (polyglue_array_view)nativeView {
     return polyglue::ScalarArray::view(_storage);
 }
 
@@ -101,25 +101,25 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
 
 namespace {
 
-{{ name }} *materialize(pg_array_view view) {
+{{ name }} *materialize(polyglue_array_view view) {
     try {
         return [[{{ name }} alloc] initWithNativeView:view];
     } catch (const polyglue::RuntimeError& failure) {
-        throw polyglue::RuntimeError(failure.status() == PG_INVALID_ARGUMENT ? PG_INVALID_DESCRIPTOR : failure.status());
+        throw polyglue::RuntimeError(failure.status() == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : failure.status());
     }
 }
 
 }
 
-{{ name }} *pg_to_objc_{{ array.c_name }}({{ array.c_name }} value) {
+{{ name }} *polyglue_to_objc_{{ array.c_name }}({{ array.c_name }} value) {
     return materialize(polyglue_private_view_{{ array.c_name }}(value));
 }
 
-{{ name }} *pg_to_objc_{{ array.c_name }}(pg_token owner) {
+{{ name }} *polyglue_to_objc_{{ array.c_name }}(polyglue_token owner) {
     return polyglue::ObjcValues::readArray<{{ name }}, materialize>(owner, {{ array.value_kind }});
 }
 
-{{ array.c_name }} pg_from_objc_{{ array.c_name }}({{ name }} *value, polyglue::ObjcValues& capture) {
+{{ array.c_name }} polyglue_from_objc_{{ array.c_name }}({{ name }} *value, polyglue::ObjcValues& capture) {
     capture.requireExactObject(value, [{{ name }} class]);
     return polyglue_private_array_{{ array.c_name }}(capture.keepArray(value, [value nativeView], sizeof({{ element.c_name }})));
 }

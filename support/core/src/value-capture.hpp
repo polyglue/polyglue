@@ -8,7 +8,7 @@
 
 namespace polyglue {
 
-using ValueCapture = pg_status (*)(const void*, std::span<std::uint8_t>) noexcept;
+using ValueCapture = polyglue_status (*)(const void*, std::span<std::uint8_t>) noexcept;
 
 }
 

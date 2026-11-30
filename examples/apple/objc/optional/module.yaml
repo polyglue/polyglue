@@ -4,4 +4,4 @@ sources: [options.idl]
 targets:
   objc:
     module: OptionsBindings
-    prefix: PGOptions
+    prefix: PolyGlueOptions

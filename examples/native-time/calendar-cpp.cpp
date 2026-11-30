@@ -30,11 +30,11 @@ class Calendar final : public agenda::Calendar {
 
 // Dates cross as epoch days, timestamps as UTC microseconds and durations as nanoseconds, with checked ranges.
 int main() {
-    pg_token context{};
-    pg_token owner{};
-    CHECK(pg_context_open(&context) == PG_OK);
+    polyglue_token context{};
+    polyglue_token owner{};
+    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     auto implementation = std::unique_ptr<agenda::Calendar>(std::make_unique<Calendar>());
-    CHECK(agenda::Calendar::bind(context, implementation, &owner) == PG_OK);
+    CHECK(agenda::Calendar::bind(context, implementation, &owner) == POLYGLUE_OK);
 
     {
         const auto calendar = agenda::Calendar::connect(owner);
@@ -54,29 +54,29 @@ int main() {
             (void)calendar->next(2023y / February / 29);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == PG_CONVERSION_FAILED);
+            CHECK(error.status() == POLYGLUE_CONVERSION_FAILED);
         }
 
         try {
             (void)calendar->next(10000y / January / 1);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == PG_INVALID_ARGUMENT);
+            CHECK(error.status() == POLYGLUE_INVALID_ARGUMENT);
         }
 
         try {
             (void)calendar->next(9999y / December / 31);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == PG_INVALID_DESCRIPTOR);
+            CHECK(error.status() == POLYGLUE_INVALID_DESCRIPTOR);
         }
     }
 
-    pg_date result = 0;
-    CHECK(pg_agenda_call_calendar_next(owner, PG_DATE_MAX + 1, &result) == PG_INVALID_ARGUMENT);
-    CHECK(pg_agenda_call_calendar_next(owner, PG_DATE_MIN, &result) == PG_OK && result == PG_DATE_MIN + 1);
+    polyglue_date result = 0;
+    CHECK(polyglue_agenda_call_calendar_next(owner, POLYGLUE_DATE_MAX + 1, &result) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_agenda_call_calendar_next(owner, POLYGLUE_DATE_MIN, &result) == POLYGLUE_OK && result == POLYGLUE_DATE_MIN + 1);
 
-    CHECK(pg_provider_release(owner) == PG_OK);
-    CHECK(pg_context_close(context) == PG_OK && pg_context_release(context) == PG_OK);
+    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("Time passed");
 }

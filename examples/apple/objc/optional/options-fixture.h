@@ -7,8 +7,8 @@
 extern "C" {
 #endif
 
-pg_status pg_fixture_bind_options(pg_token context, pg_token *owner);
-pg_status pg_fixture_verify_options(pg_token owner);
+polyglue_status polyglue_fixture_bind_options(polyglue_token context, polyglue_token *owner);
+polyglue_status polyglue_fixture_verify_options(polyglue_token owner);
 
 #ifdef __cplusplus
 }
