@@ -82,6 +82,15 @@ The runtime chooses the wakeup exactly once under the same lock that publishes r
 
 Both callbacks must be nonthrowing and safe on any participating native thread. The notify callback can signal an application-owned executor or reenter the native API. Work submitted to an executor needs independent ownership of its data and must validate its host context before delivery. Releasing the operation revokes an unadmitted wakeup. A wakeup already admitted may finish after release, and drain includes its callback and destructor. The runtime destroys the descriptor exactly once, whether it fires or is revoked.
 
+## Data references
+
+`polyglue/data.h` provides shared byte buffers. `pg_data_allocate` creates zeroed storage, `pg_data_copy` copies bytes and `pg_data_adopt` takes trusted storage with a deleter, transferring it only on success. Each returns one owner ticket from a context control or reference, up to `PG_MAX_OWNED_BUFFER_BYTES`.
+
+- `pg_data_retain` adds an owner of the same range, and `pg_data_slice` adds an owner of a checked subrange of the same storage. Neither copies.
+- `pg_data_read` runs a reader with a leased view outside every runtime lock. `pg_data_write` runs a writer with a mutable view only for the ticket that created the storage, while it is the only owner and no other access is active. During a write, no new owner, read or release is admitted.
+- `pg_data_release` drops one owner. The storage and its deleter live until the last owner and the last access end, and the deleter runs outside the runtime lock. A context does not drain while data owners remain.
+- `pg_data_copy_count` reports how many copies and bytes `pg_data_copy` made, so a test can prove that passing a reference copied nothing.
+
 ## Streams
 
 `polyglue/stream.h` provides the core stream engine. `pg_stream_create` takes a context control or reference and a queue capacity from 1 to `PG_STREAM_MAX_CAPACITY`, and returns a producer control and an owning source. The source admits exactly one `pg_stream_subscribe`.

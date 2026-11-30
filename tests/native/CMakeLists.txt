@@ -86,3 +86,8 @@ add_executable(stream-engine stream-engine.cpp)
 set_target_properties(stream-engine PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(stream-engine PRIVATE PolyGlue::runtime Threads::Threads)
 add_test(NAME stream-engine COMMAND stream-engine)
+
+add_executable(data-ref data-ref.c)
+set_target_properties(data-ref PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_link_libraries(data-ref PRIVATE PolyGlue::runtime)
+add_test(NAME data-ref COMMAND data-ref)

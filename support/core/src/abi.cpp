@@ -1,9 +1,13 @@
 #include <polyglue/abi.h>
 #include <polyglue/executor.h>
+#include <polyglue/data.h>
 #include <polyglue/stream.h>
 
+#include <atomic>
+#include <functional>
 #include <new>
 #include <string>
+#include <vector>
 
 #include "abi-helpers.hpp"
 
@@ -334,4 +338,137 @@ extern "C" pg_status PG_CALL pg_stream_end(pg_token producer, pg_status status) 
 
 extern "C" pg_status PG_CALL pg_stream_release(pg_token ticket) {
     return call_runtime(&Runtime::release_stream, ticket);
+}
+
+namespace {
+
+std::atomic<uint64_t> data_copies{0};
+std::atomic<uint64_t> data_copied_bytes{0};
+
+pg_status publish_data(pg_token scope, const std::function<std::shared_ptr<polyglue::DataStorage>(std::shared_ptr<polyglue::Context>)>& build, pg_token* owner) noexcept {
+    std::shared_ptr<polyglue::Context> context;
+    auto status = call_runtime(&Runtime::admit_data, scope, context);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    std::shared_ptr<polyglue::DataStorage> storage;
+
+    try {
+        storage = build(std::move(context));
+    } catch (const std::bad_alloc&) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    return call_runtime(&Runtime::create_data, scope, std::move(storage), *owner);
+}
+
+}  // namespace
+
+extern "C" pg_status PG_CALL pg_data_allocate(pg_token scope, uint64_t size, pg_token* owner) {
+    if (!empty_output(owner) || size > PG_MAX_OWNED_BUFFER_BYTES) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return publish_data(scope, [size](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), std::vector<uint8_t>(static_cast<std::size_t>(size))); }, owner);
+}
+
+extern "C" pg_status PG_CALL pg_data_copy(pg_token scope, pg_bytes_view bytes, pg_token* owner) {
+    if (!empty_output(owner) || bytes.size > PG_MAX_OWNED_BUFFER_BYTES || (bytes.size != 0 && bytes.data == nullptr)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    const auto status = publish_data(scope, [bytes](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), std::vector<uint8_t>(bytes.data, bytes.data + bytes.size)); }, owner);
+
+    if (status == PG_OK) {
+        data_copies.fetch_add(1, std::memory_order_relaxed);
+        data_copied_bytes.fetch_add(bytes.size, std::memory_order_relaxed);
+    }
+
+    return status;
+}
+
+extern "C" pg_status PG_CALL pg_data_adopt(pg_token scope, uint8_t* data, uint64_t size, pg_data_deleter deleter, void* cookie, pg_token* owner) {
+    if (!empty_output(owner) || deleter == nullptr || size > PG_MAX_OWNED_BUFFER_BYTES || (size != 0 && data == nullptr)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return publish_data(scope, [=](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), data, size, deleter, cookie); }, owner);
+}
+
+extern "C" pg_status PG_CALL pg_data_slice(pg_token owner, uint64_t offset, uint64_t length, pg_token* slice) {
+    if (!empty_output(slice)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return call_runtime(&Runtime::derive_data, owner, offset, length, false, *slice);
+}
+
+extern "C" pg_status PG_CALL pg_data_retain(pg_token owner, pg_token* retained) {
+    if (!empty_output(retained)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    return call_runtime(&Runtime::derive_data, owner, uint64_t{0}, uint64_t{0}, true, *retained);
+}
+
+extern "C" pg_status PG_CALL pg_data_release(pg_token owner) {
+    return call_runtime(&Runtime::release_data, owner);
+}
+
+extern "C" pg_status PG_CALL pg_data_size(pg_token owner, uint64_t* size) {
+    if (!aligned(size)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    polyglue::DataTicket ticket;
+    const auto status = call_runtime(&Runtime::find_data, owner, ticket);
+    *size = status == PG_OK ? ticket.length : 0;
+    return status;
+}
+
+extern "C" pg_status PG_CALL pg_data_read(pg_token owner, pg_data_reader reader, void* cookie) {
+    if (reader == nullptr) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    polyglue::DataTicket ticket;
+    const auto status = call_runtime(&Runtime::begin_data_access, owner, false, ticket);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    // The lease keeps the storage and range alive while the reader runs outside every runtime lock.
+    const auto read = reader(cookie, pg_bytes_view{ticket.storage->data() + ticket.offset, ticket.length});
+    Runtime::instance().end_data_access(ticket, false);
+    return read;
+}
+
+extern "C" pg_status PG_CALL pg_data_write(pg_token owner, pg_data_writer writer, void* cookie) {
+    if (writer == nullptr) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    polyglue::DataTicket ticket;
+    const auto status = call_runtime(&Runtime::begin_data_access, owner, true, ticket);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    const auto written = writer(cookie, pg_mutable_bytes_view{ticket.storage->data() + ticket.offset, ticket.length});
+    Runtime::instance().end_data_access(ticket, true);
+    return written;
+}
+
+extern "C" void PG_CALL pg_data_copy_count(uint64_t* copies, uint64_t* bytes) {
+    if (copies != nullptr) {
+        *copies = data_copies.load(std::memory_order_relaxed);
+    }
+
+    if (bytes != nullptr) {
+        *bytes = data_copied_bytes.load(std::memory_order_relaxed);
+    }
 }

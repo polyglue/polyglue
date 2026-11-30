@@ -15,6 +15,7 @@ add_library(polyglue-runtime ${POLYGLUE_RUNTIME_TYPE}
     core/src/async-runtime.cpp
     core/src/cancellation-abi.cpp
     core/src/cancellation-runtime.cpp
+    core/src/data-runtime.cpp
     core/src/error-details.cpp
     core/src/list-abi.cpp
     core/src/provider.cpp

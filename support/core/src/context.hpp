@@ -19,11 +19,12 @@ struct Context {
     std::atomic<std::uint64_t> live_references{0};
     std::atomic<std::uint64_t> live_attachments{0};
     std::atomic<std::uint64_t> live_streams{0};
+    std::atomic<std::uint64_t> live_data{0};
     AsyncOperation* pending_operations = nullptr;
     bool closing = false;
 
     bool drained() const noexcept {
-        return live_providers.load(std::memory_order_acquire) == 0 && live_operations.load(std::memory_order_acquire) == 0 && live_cancellations.load(std::memory_order_acquire) == 0 && live_values.load(std::memory_order_acquire) == 0 && live_references.load(std::memory_order_acquire) == 0 && live_attachments.load(std::memory_order_acquire) == 0 && live_streams.load(std::memory_order_acquire) == 0;
+        return live_providers.load(std::memory_order_acquire) == 0 && live_operations.load(std::memory_order_acquire) == 0 && live_cancellations.load(std::memory_order_acquire) == 0 && live_values.load(std::memory_order_acquire) == 0 && live_references.load(std::memory_order_acquire) == 0 && live_attachments.load(std::memory_order_acquire) == 0 && live_streams.load(std::memory_order_acquire) == 0 && live_data.load(std::memory_order_acquire) == 0;
     }
 
     // Every drain counter is decremented under the drain mutex, so a waiter never misses the last release.
