@@ -46,6 +46,14 @@ jobs:
           cmake --build build/interface-consumer --parallel
           ctest --test-dir build/interface-consumer --output-on-failure
 
+      - name: Modules
+        run: |
+          uv run --locked polyglue generate --config examples/native-modules/domain/module.yaml --target cpp --output build/generated-domain
+          uv run --locked polyglue generate --config examples/native-modules/repository/module.yaml --target cpp --output build/generated-repository
+          cmake -S examples/native-modules -B build/module-consumer -DPOLYGLUE_DOMAIN_DIR="$PWD/build/generated-domain" -DPOLYGLUE_REPOSITORY_DIR="$PWD/build/generated-repository" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/module-consumer --parallel
+          ctest --test-dir build/module-consumer --output-on-failure
+
       - name: Umbrella header
         run: |
           uv run --locked polyglue generate --config examples/native/umbrella.yaml --target cpp --output build/generated-umbrella

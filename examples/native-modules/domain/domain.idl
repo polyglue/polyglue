@@ -1,0 +1,14 @@
+record User {
+    id: uint64;
+    name: string;
+    active: bool;
+}
+
+enum Role {
+    Admin = 1,
+    Member = 2,
+}
+
+interface Clock {
+    now(): int64;
+}

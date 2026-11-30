@@ -41,6 +41,14 @@ jobs:
           grep '^pg_' build/exports.txt | sort -u | diff build/declared.txt -
           ! grep -q '^_ZN8polyglue' build/exports.txt
 
+      - name: Modules
+        run: |
+          uv run --locked polyglue generate --config examples/native-modules/domain/module.yaml --target c --output build/generated-domain
+          uv run --locked polyglue generate --config examples/native-modules/repository/module.yaml --target c --output build/generated-repository
+          cmake -S examples/native-modules -B build/module-consumer -DPOLYGLUE_DOMAIN_DIR="$PWD/build/generated-domain" -DPOLYGLUE_REPOSITORY_DIR="$PWD/build/generated-repository" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/module-consumer --parallel
+          ctest --test-dir build/module-consumer --output-on-failure
+
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async

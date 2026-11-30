@@ -717,9 +717,13 @@ def test_dependency_references_keep_the_defining_module_identity(tmp_path):
     assert renamed_plan.interfaces[0].contract == plan.interfaces[0].contract
 
     compiler = Compiler.from_file(config)
+    plain = Compiler.from_file(_layered_project(tmp_path / "plain", "import domain.User; interface Users { find(id: uint64): User; }"))
     with pytest.raises(SemanticError, match="The module refers to: domain") as raised:
-        compiler.validate("c", ("repository",))
+        plain.validate("kotlin", ("repository",))
     assert raised.value.code == "NATIVE_UNSUPPORTED"
+    with pytest.raises(SemanticError, match="Set targets.c.include_prefix in module domain") as raised:
+        compiler.validate("c", ("repository",))
+    assert raised.value.code == "NATIVE_IMPORT"
     assert compiler.validate("c", ("domain",)).module == ("domain",)
 
 
@@ -1111,3 +1115,44 @@ def test_include_prefix_rejects_unsafe_paths(tmp_path, prefix):
 
     with pytest.raises(SemanticError, match="targets.cpp.include_prefix"):
         Compiler.from_file(config).validate("cpp")
+
+
+def test_importing_modules_include_dependency_headers_and_namespaces(tmp_path):
+    domain = "record User { id: uint64; name: string; active: bool; } enum Role { Admin = 1 } interface Clock { now(): int64; }"
+    repository = "import domain.User; import domain.Role; import domain.Clock; record Account { owner: User; role: Role; } interface Users { find(id: uint64): User; save(account: Account): Role; clock(): Clock; }"
+    root = tmp_path / "layers"
+    config = _layered_project(root, repository)
+    (root / "domain/main.idl").write_text(domain, encoding="utf-8")
+    (root / "domain/module.yaml").write_text("module: {name: domain}\nsources: [main.idl]\ntargets:\n  c: {prefix: dom, include_prefix: app/domain}\n  cpp: {namespace: app::domain, include_prefix: app/domain}\n", encoding="utf-8")
+    (root / "repository/module.yaml").write_text("module: {name: repository}\nsources: [main.idl]\ndependencies: {domain: {path: ../domain/module.yaml}}\ntargets:\n  c: {include_prefix: app/repository}\n  cpp: {include_prefix: app/repository}\n", encoding="utf-8")
+    compiler = Compiler.from_file(config)
+    compiler.generate("cpp", tmp_path / "out", module=("repository",))
+    header = (tmp_path / "out/include/app/repository/repository.h").read_text(encoding="utf-8")
+    cpp = (tmp_path / "out/include/app/repository/repository.hpp").read_text(encoding="utf-8")
+
+    assert "#include <app/domain/domain.h>\n" in header and "dom_value_user owner;" in header
+    assert "typedef struct dom_value_user" not in header and "polyglue_private_check_dom_value_user(value.owner, total)" in header
+    assert "#include <app/domain/domain.hpp>\n" in cpp and "::app::domain::User owner;" in cpp
+    assert "::app::domain::detail::to_native(value.owner)" in cpp and "::app::domain::detail::import_dom_interface_clock(" in cpp
+
+    (root / "domain/module.yaml").write_text("module: {name: domain}\nsources: [main.idl]\ntargets:\n  c: {prefix: identity, include_prefix: core/identity}\n  cpp: {namespace: core::identity, include_prefix: core/identity}\n", encoding="utf-8")
+    compiler.generate("cpp", tmp_path / "moved", module=("repository",))
+    moved = (tmp_path / "moved/include/app/repository/repository.hpp").read_text(encoding="utf-8")
+    assert "#include <core/identity/domain.h>\n" in (tmp_path / "moved/include/app/repository/repository.h").read_text(encoding="utf-8")
+    assert "identity_value_user owner;" in (tmp_path / "moved/include/app/repository/repository.h").read_text(encoding="utf-8")
+    assert "#include <core/identity/domain.hpp>\n" in moved and "::core::identity::User owner;" in moved
+
+
+def test_diamond_dependencies_are_lowered_once_and_included_through_each_path(tmp_path):
+    modules = {"base": ("record Id { value: uint64; }", []), "left": ("import base.Id; record Left { id: Id; }", ["base"]), "right": ("import base.Id; record Right { id: Id; }", ["base"]), "top": ("import left.Left; import right.Right; interface Join { pair(left: Left, right: Right): bool; }", ["left", "right"])}
+
+    for name, (source, dependencies) in modules.items():
+        project(tmp_path / name, source, name)
+        edges = "".join(f"  {dependency}: {{path: ../{dependency}/module.yaml}}\n" for dependency in dependencies)
+        (tmp_path / name / "module.yaml").write_text(f"module: {{name: {name}}}\nsources: [main.idl]\n" + (f"dependencies:\n{edges}" if edges else "") + f"targets: {{c: {{include_prefix: app/{name}}}}}\n", encoding="utf-8")
+
+    Compiler.from_file(tmp_path / "top/module.yaml").generate("c", tmp_path / "out")
+    header = (tmp_path / "out/include/app/top/top.h").read_text(encoding="utf-8")
+
+    assert "#include <app/left/left.h>\n#include <app/right/right.h>\n" in header
+    assert "pg_left_value_left arg1, pg_right_value_right arg2" in header

@@ -2,11 +2,13 @@
 {% if type.boolean %}({{ value }} <= 1){% else %}polyglue_private_valid_{{ type.c_name }}({{ value }}){% endif %}
 {%- endmacro %}
 {% from "native/owned-values.h.jinja" import check, release, empty, copy, capture with context %}
-{% set checked_types = plan.checked_types %}
 #ifndef {{ plan.guard }}_H
 #define {{ plan.guard }}_H
 
 #include <polyglue/abi.h>
+{% for dependency in dependencies %}
+#include <{{ dependency.header }}.h>
+{% endfor %}
 {% if plan.arrays %}
 #include <polyglue/array-capture.h>
 {% endif %}

@@ -17,9 +17,14 @@ type Member = tuple[str, str, str]
 
 
 class AbiInventory:
-    def __init__(self, plan: NativePlan) -> None:
+    def __init__(self, plan: NativePlan, imported: Iterable[AbiInventory] = ()) -> None:
         self._sizes: dict[str, dict[str, tuple[int, int]]] = {profile.name: {name: (size, size) for name, size in _SCALARS.items()} for profile in PROFILES}
         types = []
+
+        # Imported layouts are known sizes here, and the defining module's header asserts them.
+        for inventory in imported:
+            for profile in PROFILES:
+                self._sizes[profile.name].update(inventory._sizes[profile.name])
 
         for profile in PROFILES:
             known = self._sizes[profile.name]

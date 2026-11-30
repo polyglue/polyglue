@@ -1,0 +1,12 @@
+import domain.{User, Role, Clock};
+
+record Account {
+    owner: User;
+    role: Role;
+}
+
+interface Users {
+    find(id: uint64): User;
+    save(account: Account): Role;
+    clock(): Clock;
+}

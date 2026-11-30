@@ -133,7 +133,7 @@ modules:
   - repository/module.yaml
 ~~~
 
-`analyze-sources`, `validate` and `generate` process every listed module and its dependency closure. Each module uses its own targets, names and output directories, so generating modules together or separately writes the same files. A `module.yaml` passed to `--config` generates only that module and reads its dependencies to resolve imports. `--output` needs a module YAML and one target. Every plan is validated before the first file is written. Generated bindings that refer to a declaration of another module are not implemented yet, and such a module fails validation with `NATIVE_UNSUPPORTED`.
+`analyze-sources`, `validate` and `generate` process every listed module and its dependency closure. Each module uses its own targets, names and output directories, so generating modules together or separately writes the same files. A `module.yaml` passed to `--config` generates only that module and reads its dependencies to resolve imports. `--output` needs a module YAML and one target. Every plan is validated before the first file is written. C and C++ bindings may refer to declarations of a dependency. The dependency must set `include_prefix` for that target, the importing header includes the dependency's umbrella header, and imported types keep the dependency's C names and C++ namespace, so nothing is declared twice. Generate each module into its own output and put every `include` directory on the include path. See `examples/native-modules`. The other targets still reject references to another module with `NATIVE_UNSUPPORTED`.
 
 ## Local verification
 

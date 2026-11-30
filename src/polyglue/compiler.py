@@ -9,6 +9,7 @@ from polyglue.dart_profile import DartProfile
 from polyglue.generated_output import publish_native
 from polyglue.kotlin_profile import KotlinProfile
 from polyglue.native_defaults import cpp_default, swift_default
+from polyglue.native_dependency import NativeDependency
 from polyglue.native_lowering import lower_native
 from polyglue.native_names import valid_cpp_namespace
 from polyglue.native_plan import NativePlan
@@ -35,7 +36,7 @@ class Compiler:
         return selected
 
     def validate(self, target: str, module: tuple[str, ...] | None = None) -> NativePlan:
-        plan, _, _, _ = self._prepare(target, module)
+        plan, _, _, _, _ = self._prepare(target, module)
         return plan
 
     def declared_targets(self, module: tuple[str, ...] | None = None) -> tuple[str, ...]:
@@ -74,7 +75,7 @@ class Compiler:
 
         return module
 
-    def _prepare(self, target: str, module: tuple[str, ...] | None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, SourceManifest]:
+    def _prepare(self, target: str, module: tuple[str, ...] | None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...]]:
         span = self._span()
 
         if target not in {"c", "cpp", "dart", "swift", "kotlin", "objc", "wasm"}:
@@ -86,9 +87,30 @@ class Compiler:
         naming = {name: dependency.cpp_naming for name, dependency in manifests.items()} if target == "cpp" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming)
 
-        if plan.imports:
+        if plan.imports and target not in {"c", "cpp"}:
             imported = ", ".join(".".join(item.module) for item in plan.imports)
             raise SemanticError("NATIVE_UNSUPPORTED", f"Generated {target} references to declarations of another module are not implemented. The module refers to: {imported}", span)
+
+        cache: dict[tuple[str, ...], NativeDependency] = {}
+
+        # A dependency is generated separately, so an importing module includes its header through the dependency's own include prefix.
+        def dependency(name: tuple[str, ...]) -> NativeDependency:
+            if name in cache:
+                return cache[name]
+
+            prefix = manifests[name].include_prefixes.get(target)
+
+            if prefix is None:
+                raise SemanticError("NATIVE_IMPORT", f"Set targets.{target}.include_prefix in module {'.'.join(name)} so importing modules can include its {target} header", span)
+
+            dependency_plan = lower_native(analysis, span, target, name, c_prefixes, naming)
+            nested = tuple(dependency(item.module) for item in dependency_plan.imports)
+            inventory = AbiInventory(dependency_plan, (item.inventory for item in nested))
+            checked = dependency_plan.checked_types(frozenset().union(*(item.checked_types for item in nested)))
+            cache[name] = NativeDependency(dependency_plan, f"{prefix}/{name[-1].replace('_', '-')}", manifests[name].cpp_namespace or dependency_plan.namespace, inventory, checked)
+            return cache[name]
+
+        dependencies = tuple(dependency(item.module) for item in plan.imports)
 
         if target == "cpp":
             namespace = manifest.cpp_namespace or plan.namespace
@@ -115,12 +137,14 @@ class Compiler:
         if target == "wasm":
             profile = WasmProfile(plan, span)
 
-        return plan, span, profile, manifest
+        return plan, span, profile, manifest, dependencies
 
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False) -> tuple[str, ...]:
-        plan, span, profile, manifest = self._prepare(target, module)
+        plan, span, profile, manifest, dependencies = self._prepare(target, module)
         environment = Environment(loader=PackageLoader("polyglue", "templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
-        abi = AbiInventory(plan)
+        abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
+        checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))
+        external = {native_type.identity: dependency.namespace for dependency in dependencies for item in plan.imports if item.module == dependency.plan.module for native_type in item.types}
         include_prefix = manifest.include_prefixes.get(target)
         header = "polyglue-native"
         c_header = '"polyglue-native.h"'
@@ -131,11 +155,12 @@ class Compiler:
             header = f"include/{include_prefix}/{stem}"
             c_header = f"<{include_prefix}/{stem}.h>"
 
-        files = {f"{header}.h": environment.get_template("native/bindings.h.jinja").render(plan=plan, abi=abi).encode("utf-8"), "polyglue-abi.json": abi.document()}
+        context = {"plan": plan, "abi": abi, "checked_types": checked_types, "dependencies": dependencies, "external": external}
+        files = {f"{header}.h": environment.get_template("native/bindings.h.jinja").render(context).encode("utf-8"), "polyglue-abi.json": abi.document()}
 
         if target == "cpp":
             environment.filters["cpp_default"] = cpp_default
-            files[f"{header}.hpp"] = environment.get_template("native/bindings.hpp.jinja").render(plan=plan, c_header=c_header).encode("utf-8")
+            files[f"{header}.hpp"] = environment.get_template("native/bindings.hpp.jinja").render(context, c_header=c_header).encode("utf-8")
 
         if target == "swift":
             environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_type=swift_type)

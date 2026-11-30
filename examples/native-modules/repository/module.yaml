@@ -1,0 +1,8 @@
+module:
+  name: repository
+sources: [repository.idl]
+dependencies:
+  domain: {path: ../domain/module.yaml}
+targets:
+  c: {include_prefix: app/repository}
+  cpp: {include_prefix: app/repository}

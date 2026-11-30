@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueNativeModules LANGUAGES C CXX)
+
+enable_testing()
+option(POLYGLUE_CPP_SAMPLE "Build the C++ module consumer" OFF)
+set(POLYGLUE_DOMAIN_DIR "" CACHE PATH "Directory containing the generated domain bindings")
+set(POLYGLUE_REPOSITORY_DIR "" CACHE PATH "Directory containing the generated repository bindings")
+add_subdirectory("${POLYGLUE_REPOSITORY_DIR}/support" support)
+
+add_executable(modules-c modules-c.c)
+set_target_properties(modules-c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_include_directories(modules-c PRIVATE "${POLYGLUE_DOMAIN_DIR}/include" "${POLYGLUE_REPOSITORY_DIR}/include")
+target_link_libraries(modules-c PRIVATE PolyGlue::runtime)
+add_test(NAME modules-c COMMAND modules-c)
+
+if(POLYGLUE_CPP_SAMPLE)
+    add_executable(modules-cpp modules-cpp.cpp)
+    set_target_properties(modules-cpp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    target_include_directories(modules-cpp PRIVATE "${POLYGLUE_DOMAIN_DIR}/include" "${POLYGLUE_REPOSITORY_DIR}/include")
+    target_link_libraries(modules-cpp PRIVATE PolyGlue::cpp)
+    add_test(NAME modules-cpp COMMAND modules-cpp)
+endif()

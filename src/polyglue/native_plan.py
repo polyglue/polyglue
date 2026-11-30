@@ -42,13 +42,14 @@ class NativePlan:
     def has_owned_values(self) -> bool:
         return any(record.type.owned_name for record in self.records) or any(operation.result.owned_name or any(argument.type.owned_name for argument in operation.arguments) for interface in self.interfaces for operation in interface.operations)
 
-    @property
-    def checked_types(self) -> set[str]:
-        checked = {enum.type.c_name for enum in self.enums}
+    # Imported checked types come from dependency plans, so a local record that holds one is checked too.
+    def checked_types(self, imported: frozenset[str] = frozenset()) -> frozenset[str]:
+        checked = set(imported)
+        checked.update(enum.type.c_name for enum in self.enums)
         checked.update(value.c_name for value in self.optionals)
 
         for record in self.records:
             if any(field.type.value_kind or field.type.interface or field.type.boolean or field.type.c_name in checked for field in record.fields):
                 checked.add(record.type.c_name)
 
-        return checked
+        return frozenset(checked)
