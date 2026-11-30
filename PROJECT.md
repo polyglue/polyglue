@@ -4072,6 +4072,8 @@ All backends consume the same IDL fixtures and named cases. Each job generates f
 
 Evidence stages are planned, implemented, compiled and executed. Dispositions are passed, failed, blocked and unsupported. A passed runtime case requires real execution with independent assertions. A compiled-only case passes only a declared compile gate. Blocked means the environment, toolchain or device is unavailable and never waives required coverage. Unsupported needs a documented technical reason and negative validation and cannot hide a missing implementation. Each result is tied to the exact source revision, platform and runtime, fixture, ABI profile and logs, and is never reused from another build.
 
+Status: `conformance/profile.json` and the derived, checked-in `conformance/inventory.json` define the required results, and `tools/conformance.py verify` enforces these evidence rules for one revision ([conformance](docs/conformance.md)). Jobs do not yet record results, and the aggregate `interop` gate is planned.
+
 | Category | Required cases |
 | --- | --- |
 | Scalars | All widths, signed and unsigned limits, bool, float edge cases |

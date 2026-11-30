@@ -1,0 +1,470 @@
+{
+  "format": 1,
+  "platforms": [
+    {
+      "name": "linux",
+      "runtime": "native",
+      "hosts": [
+        "c",
+        "cpp",
+        "java",
+        "kotlin",
+        "python",
+        "dart",
+        "flutter",
+        "csharp"
+      ]
+    },
+    {
+      "name": "windows",
+      "runtime": "native",
+      "hosts": [
+        "c",
+        "cpp",
+        "java",
+        "kotlin",
+        "python",
+        "dart",
+        "flutter",
+        "csharp"
+      ]
+    },
+    {
+      "name": "macos",
+      "runtime": "native",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift",
+        "java",
+        "kotlin",
+        "python",
+        "dart",
+        "flutter",
+        "csharp"
+      ]
+    },
+    {
+      "name": "android",
+      "runtime": "emulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "java",
+        "kotlin",
+        "dart",
+        "flutter"
+      ]
+    },
+    {
+      "name": "android-xr",
+      "runtime": "emulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "java",
+        "kotlin"
+      ]
+    },
+    {
+      "name": "ios",
+      "runtime": "simulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift",
+        "dart",
+        "flutter"
+      ]
+    },
+    {
+      "name": "tvos",
+      "runtime": "simulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift"
+      ]
+    },
+    {
+      "name": "watchos",
+      "runtime": "simulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift"
+      ]
+    },
+    {
+      "name": "visionos",
+      "runtime": "simulator",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift"
+      ]
+    },
+    {
+      "name": "mac-catalyst",
+      "runtime": "native",
+      "hosts": [
+        "c",
+        "cpp",
+        "objc",
+        "swift"
+      ]
+    },
+    {
+      "name": "web",
+      "runtime": "browser",
+      "hosts": [
+        "c",
+        "cpp",
+        "javascript",
+        "typescript",
+        "dart",
+        "flutter"
+      ]
+    },
+    {
+      "name": "node",
+      "runtime": "node",
+      "hosts": [
+        "c",
+        "cpp",
+        "javascript",
+        "typescript"
+      ]
+    }
+  ],
+  "excluded_pairs": [],
+  "categories": [
+    {
+      "name": "scalars",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ],
+      "types": {
+        "bool": [
+          "false",
+          "true"
+        ],
+        "int8": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "int16": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "int32": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "int64": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "uint8": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "uint16": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "uint32": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "uint64": [
+          "minimum",
+          "maximum",
+          "zero"
+        ],
+        "float32": [
+          "negative-zero",
+          "nan",
+          "infinity",
+          "subnormal",
+          "maximum"
+        ],
+        "float64": [
+          "negative-zero",
+          "nan",
+          "infinity",
+          "subnormal",
+          "maximum"
+        ]
+      }
+    },
+    {
+      "name": "strings",
+      "usages": [
+        "input-output",
+        "round-trip",
+        "invalid-values"
+      ],
+      "types": {
+        "string": [
+          "empty",
+          "unicode",
+          "embedded-nul",
+          "invalid-encoding"
+        ],
+        "bytes": [
+          "empty",
+          "embedded-nul",
+          "large"
+        ]
+      }
+    },
+    {
+      "name": "collections",
+      "usages": [
+        "input-output",
+        "round-trip",
+        "record-and-collection"
+      ],
+      "types": {
+        "list": [
+          "empty",
+          "large",
+          "nested",
+          "duplicates"
+        ],
+        "array": [
+          "empty",
+          "large"
+        ],
+        "set": [
+          "empty",
+          "duplicates"
+        ],
+        "map": [
+          "empty",
+          "keys",
+          "nested"
+        ]
+      }
+    },
+    {
+      "name": "named-types",
+      "usages": [
+        "input-output",
+        "round-trip",
+        "record-and-collection"
+      ],
+      "types": {
+        "record": [
+          "nested",
+          "defaults"
+        ],
+        "enum": [
+          "members",
+          "unknown-value"
+        ],
+        "flags": [
+          "combined",
+          "unknown-bits"
+        ],
+        "variant": [
+          "payload",
+          "payload-free"
+        ],
+        "constant": [
+          "value"
+        ],
+        "generic": [
+          "instantiation"
+        ]
+      }
+    },
+    {
+      "name": "optional-result",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ],
+      "types": {
+        "optional": [
+          "missing",
+          "present",
+          "nested"
+        ],
+        "result": [
+          "success",
+          "error",
+          "void-success",
+          "nested"
+        ]
+      }
+    },
+    {
+      "name": "time-uuid",
+      "usages": [
+        "input-output",
+        "round-trip",
+        "invalid-values"
+      ],
+      "types": {
+        "date": [
+          "calendar",
+          "timezone-independence"
+        ],
+        "timestamp": [
+          "utc-instant",
+          "precision"
+        ],
+        "duration": [
+          "precision",
+          "negative"
+        ],
+        "uuid": [
+          "canonical-bytes"
+        ]
+      }
+    },
+    {
+      "name": "external-types",
+      "usages": [
+        "custom-type"
+      ],
+      "types": {
+        "external": [
+          "descriptor-resolution",
+          "both-conversions",
+          "invalid-input",
+          "lifetime",
+          "separate-module-import"
+        ]
+      }
+    },
+    {
+      "name": "interfaces",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ],
+      "types": {
+        "interface": [
+          "identity",
+          "multiple-objects",
+          "inheritance",
+          "factory",
+          "both-directions"
+        ]
+      }
+    },
+    {
+      "name": "async",
+      "usages": [
+        "async"
+      ],
+      "types": {
+        "async": [
+          "every-return-category",
+          "inline-completion",
+          "delayed-completion",
+          "error",
+          "cancellation"
+        ]
+      }
+    },
+    {
+      "name": "callbacks",
+      "usages": [
+        "callback-and-stream"
+      ],
+      "types": {
+        "callback": [
+          "scoped",
+          "retained",
+          "one-shot",
+          "thread-affinity",
+          "return-values"
+        ]
+      }
+    },
+    {
+      "name": "streams",
+      "usages": [
+        "callback-and-stream"
+      ],
+      "types": {
+        "stream": [
+          "ordering",
+          "backpressure",
+          "cancellation",
+          "terminal-state",
+          "slow-consumer"
+        ]
+      }
+    },
+    {
+      "name": "modules",
+      "usages": [
+        "input-output"
+      ],
+      "types": {
+        "module": [
+          "imports",
+          "aliases",
+          "independent-paths",
+          "dependency-graph"
+        ]
+      }
+    },
+    {
+      "name": "buffers",
+      "usages": [
+        "borrowed-data",
+        "owned-data"
+      ],
+      "types": {
+        "data-view": [
+          "scoped-view",
+          "rejected-escape"
+        ],
+        "mutable-data-view": [
+          "mutation-exclusivity"
+        ],
+        "data-ref": [
+          "async-retention",
+          "retained-slice",
+          "copy-count",
+          "owner-release",
+          "teardown"
+        ]
+      }
+    },
+    {
+      "name": "registry",
+      "usages": [
+        "input-output"
+      ],
+      "types": {
+        "registry": [
+          "register",
+          "replace",
+          "unregister",
+          "missing-service",
+          "context-close"
+        ]
+      }
+    }
+  ]
+}

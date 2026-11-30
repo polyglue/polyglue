@@ -40,6 +40,7 @@ The pipeline is: module YAML → source discovery → parsing → source analysi
 - docs/: user documentation. docs/configuration.md is the module YAML and CLI reference.
 - .github/workflows/: one independent workflow per target plus the Python tooling and support workflows.
 - tools/check-coverage.py: exact coverage verification.
+- conformance/ and tools/conformance.py: the conformance case inventory derived from the profile and the evidence harness. See docs/conformance.md.
 - extras/images/: logo, language and platform images and the README overview image.
 - build/ and dist/: ignored outputs.
 

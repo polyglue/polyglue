@@ -1,0 +1,3038 @@
+{
+  "format": 1,
+  "cases": [
+    {
+      "id": "async.async.cancellation",
+      "usages": [
+        "async"
+      ]
+    },
+    {
+      "id": "async.async.delayed-completion",
+      "usages": [
+        "async"
+      ]
+    },
+    {
+      "id": "async.async.error",
+      "usages": [
+        "async"
+      ]
+    },
+    {
+      "id": "async.async.every-return-category",
+      "usages": [
+        "async"
+      ]
+    },
+    {
+      "id": "async.async.inline-completion",
+      "usages": [
+        "async"
+      ]
+    },
+    {
+      "id": "buffers.data-ref.async-retention",
+      "usages": [
+        "borrowed-data",
+        "owned-data"
+      ]
+    },
+    {
+      "id": "buffers.data-ref.copy-count",
+      "usages": [
+        "borrowed-data",
+        "owned-data"
+      ]
+    },
+    {
+      "id": "buffers.data-ref.owner-release",
+      "usages": [
+        "borrowed-data",
+        "owned-data"
+      ]
+    },
+    {
+      "id": "buffers.data-ref.retained-slice",
+      "usages": [
+        "borrowed-data",
+        "owned-data"
+      ]
+    },
+    {
+      "id": "buffers.data-ref.teardown",
+      "usages": [
+        "borrowed-data",
+        "owned-data"
+      ]
+    },
+    {
+      "id": "buffers.data-view.rejected-escape",
+      "usages": [
+        "borrowed-data",
+        "owned-data"
+      ]
+    },
+    {
+      "id": "buffers.data-view.scoped-view",
+      "usages": [
+        "borrowed-data",
+        "owned-data"
+      ]
+    },
+    {
+      "id": "buffers.mutable-data-view.mutation-exclusivity",
+      "usages": [
+        "borrowed-data",
+        "owned-data"
+      ]
+    },
+    {
+      "id": "callbacks.callback.one-shot",
+      "usages": [
+        "callback-and-stream"
+      ]
+    },
+    {
+      "id": "callbacks.callback.retained",
+      "usages": [
+        "callback-and-stream"
+      ]
+    },
+    {
+      "id": "callbacks.callback.return-values",
+      "usages": [
+        "callback-and-stream"
+      ]
+    },
+    {
+      "id": "callbacks.callback.scoped",
+      "usages": [
+        "callback-and-stream"
+      ]
+    },
+    {
+      "id": "callbacks.callback.thread-affinity",
+      "usages": [
+        "callback-and-stream"
+      ]
+    },
+    {
+      "id": "collections.array.empty",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "collections.array.large",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "collections.list.duplicates",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "collections.list.empty",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "collections.list.large",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "collections.list.nested",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "collections.map.empty",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "collections.map.keys",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "collections.map.nested",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "collections.set.duplicates",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "collections.set.empty",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "external-types.external.both-conversions",
+      "usages": [
+        "custom-type"
+      ]
+    },
+    {
+      "id": "external-types.external.descriptor-resolution",
+      "usages": [
+        "custom-type"
+      ]
+    },
+    {
+      "id": "external-types.external.invalid-input",
+      "usages": [
+        "custom-type"
+      ]
+    },
+    {
+      "id": "external-types.external.lifetime",
+      "usages": [
+        "custom-type"
+      ]
+    },
+    {
+      "id": "external-types.external.separate-module-import",
+      "usages": [
+        "custom-type"
+      ]
+    },
+    {
+      "id": "interfaces.interface.both-directions",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "interfaces.interface.factory",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "interfaces.interface.identity",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "interfaces.interface.inheritance",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "interfaces.interface.multiple-objects",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "modules.module.aliases",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "modules.module.dependency-graph",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "modules.module.imports",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "modules.module.independent-paths",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "named-types.constant.value",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "named-types.enum.members",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "named-types.enum.unknown-value",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "named-types.flags.combined",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "named-types.flags.unknown-bits",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "named-types.generic.instantiation",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "named-types.record.defaults",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "named-types.record.nested",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "named-types.variant.payload",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "named-types.variant.payload-free",
+      "usages": [
+        "input-output",
+        "record-and-collection",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "optional-result.optional.missing",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "optional-result.optional.nested",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "optional-result.optional.present",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "optional-result.result.error",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "optional-result.result.nested",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "optional-result.result.success",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "optional-result.result.void-success",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "registry.registry.context-close",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "registry.registry.missing-service",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "registry.registry.register",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "registry.registry.replace",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "registry.registry.unregister",
+      "usages": [
+        "input-output"
+      ]
+    },
+    {
+      "id": "scalars.bool.false",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.bool.true",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.float32.infinity",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.float32.maximum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.float32.nan",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.float32.negative-zero",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.float32.subnormal",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.float64.infinity",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.float64.maximum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.float64.nan",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.float64.negative-zero",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.float64.subnormal",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int16.maximum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int16.minimum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int16.zero",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int32.maximum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int32.minimum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int32.zero",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int64.maximum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int64.minimum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int64.zero",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int8.maximum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int8.minimum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.int8.zero",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint16.maximum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint16.minimum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint16.zero",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint32.maximum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint32.minimum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint32.zero",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint64.maximum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint64.minimum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint64.zero",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint8.maximum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint8.minimum",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "scalars.uint8.zero",
+      "usages": [
+        "input-output",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "streams.stream.backpressure",
+      "usages": [
+        "callback-and-stream"
+      ]
+    },
+    {
+      "id": "streams.stream.cancellation",
+      "usages": [
+        "callback-and-stream"
+      ]
+    },
+    {
+      "id": "streams.stream.ordering",
+      "usages": [
+        "callback-and-stream"
+      ]
+    },
+    {
+      "id": "streams.stream.slow-consumer",
+      "usages": [
+        "callback-and-stream"
+      ]
+    },
+    {
+      "id": "streams.stream.terminal-state",
+      "usages": [
+        "callback-and-stream"
+      ]
+    },
+    {
+      "id": "strings.bytes.embedded-nul",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "strings.bytes.empty",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "strings.bytes.large",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "strings.string.embedded-nul",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "strings.string.empty",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "strings.string.invalid-encoding",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "strings.string.unicode",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "time-uuid.date.calendar",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "time-uuid.date.timezone-independence",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "time-uuid.duration.negative",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "time-uuid.duration.precision",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "time-uuid.timestamp.precision",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "time-uuid.timestamp.utc-instant",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    },
+    {
+      "id": "time-uuid.uuid.canonical-bytes",
+      "usages": [
+        "input-output",
+        "invalid-values",
+        "round-trip"
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "dart",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "flutter",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "java",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "kotlin",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "dart",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "flutter",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "java",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "kotlin",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "dart",
+      "provider": "c",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "dart",
+      "provider": "cpp",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "dart",
+      "provider": "flutter",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "dart",
+      "provider": "java",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "dart",
+      "provider": "kotlin",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "c",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "cpp",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "dart",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "java",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "kotlin",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "java",
+      "provider": "c",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "java",
+      "provider": "cpp",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "java",
+      "provider": "dart",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "java",
+      "provider": "flutter",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "java",
+      "provider": "kotlin",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "c",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "cpp",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "dart",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "flutter",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "java",
+      "platform": "android",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "java",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "kotlin",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "java",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "kotlin",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "java",
+      "provider": "c",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "java",
+      "provider": "cpp",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "java",
+      "provider": "kotlin",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "c",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "cpp",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "java",
+      "platform": "android-xr",
+      "runtime": "emulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "dart",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "flutter",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "objc",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "swift",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "dart",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "flutter",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "objc",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "swift",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "dart",
+      "provider": "c",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "dart",
+      "provider": "cpp",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "dart",
+      "provider": "flutter",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "dart",
+      "provider": "objc",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "dart",
+      "provider": "swift",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "c",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "cpp",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "dart",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "objc",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "swift",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "c",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "cpp",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "dart",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "flutter",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "swift",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "c",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "cpp",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "dart",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "flutter",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "objc",
+      "platform": "ios",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "csharp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "dart",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "flutter",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "java",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "kotlin",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "python",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "csharp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "dart",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "flutter",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "java",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "kotlin",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "python",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "c",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "cpp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "dart",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "flutter",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "java",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "kotlin",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "python",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "c",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "cpp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "csharp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "flutter",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "java",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "kotlin",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "python",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "c",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "cpp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "csharp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "dart",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "java",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "kotlin",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "python",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "c",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "cpp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "csharp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "dart",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "flutter",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "kotlin",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "python",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "c",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "cpp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "csharp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "dart",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "flutter",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "java",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "python",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "c",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "cpp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "csharp",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "dart",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "flutter",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "java",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "kotlin",
+      "platform": "linux",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "objc",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "swift",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "objc",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "swift",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "c",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "cpp",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "swift",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "c",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "cpp",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "objc",
+      "platform": "mac-catalyst",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "csharp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "dart",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "flutter",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "java",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "kotlin",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "objc",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "python",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "swift",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "csharp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "dart",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "flutter",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "java",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "kotlin",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "objc",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "python",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "swift",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "c",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "cpp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "dart",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "flutter",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "java",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "kotlin",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "objc",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "python",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "swift",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "c",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "cpp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "csharp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "flutter",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "java",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "kotlin",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "objc",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "python",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "swift",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "c",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "cpp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "csharp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "dart",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "java",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "kotlin",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "objc",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "python",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "swift",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "c",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "cpp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "csharp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "dart",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "flutter",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "kotlin",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "objc",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "python",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "swift",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "c",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "cpp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "csharp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "dart",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "flutter",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "java",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "objc",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "python",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "swift",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "c",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "cpp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "csharp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "dart",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "flutter",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "java",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "kotlin",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "python",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "objc",
+      "provider": "swift",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "c",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "cpp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "csharp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "dart",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "flutter",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "java",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "kotlin",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "objc",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "swift",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "c",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "cpp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "csharp",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "dart",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "flutter",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "java",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "kotlin",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "objc",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "swift",
+      "provider": "python",
+      "platform": "macos",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "c",
+      "provider": "javascript",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "c",
+      "provider": "typescript",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "javascript",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "typescript",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "javascript",
+      "provider": "c",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "javascript",
+      "provider": "cpp",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "javascript",
+      "provider": "typescript",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "typescript",
+      "provider": "c",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "typescript",
+      "provider": "cpp",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "typescript",
+      "provider": "javascript",
+      "platform": "node",
+      "runtime": "node"
+    },
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "objc",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "swift",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "objc",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "swift",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "c",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "cpp",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "swift",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "c",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "cpp",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "objc",
+      "platform": "tvos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "objc",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "swift",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "objc",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "swift",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "c",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "cpp",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "swift",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "c",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "cpp",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "objc",
+      "platform": "visionos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "objc",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "swift",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "objc",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "swift",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "c",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "cpp",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "objc",
+      "provider": "swift",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "c",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "cpp",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "swift",
+      "provider": "objc",
+      "platform": "watchos",
+      "runtime": "simulator"
+    },
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "c",
+      "provider": "dart",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "c",
+      "provider": "flutter",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "c",
+      "provider": "javascript",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "c",
+      "provider": "typescript",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "dart",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "flutter",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "javascript",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "typescript",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "dart",
+      "provider": "c",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "dart",
+      "provider": "cpp",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "dart",
+      "provider": "flutter",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "dart",
+      "provider": "javascript",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "dart",
+      "provider": "typescript",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "c",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "cpp",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "dart",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "javascript",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "typescript",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "javascript",
+      "provider": "c",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "javascript",
+      "provider": "cpp",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "javascript",
+      "provider": "dart",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "javascript",
+      "provider": "flutter",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "javascript",
+      "provider": "typescript",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "typescript",
+      "provider": "c",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "typescript",
+      "provider": "cpp",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "typescript",
+      "provider": "dart",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "typescript",
+      "provider": "flutter",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "typescript",
+      "provider": "javascript",
+      "platform": "web",
+      "runtime": "browser"
+    },
+    {
+      "consumer": "c",
+      "provider": "cpp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "csharp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "dart",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "flutter",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "java",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "kotlin",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "c",
+      "provider": "python",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "c",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "csharp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "dart",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "flutter",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "java",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "kotlin",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "cpp",
+      "provider": "python",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "c",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "cpp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "dart",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "flutter",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "java",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "kotlin",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "csharp",
+      "provider": "python",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "c",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "cpp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "csharp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "flutter",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "java",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "kotlin",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "dart",
+      "provider": "python",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "c",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "cpp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "csharp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "dart",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "java",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "kotlin",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "flutter",
+      "provider": "python",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "c",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "cpp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "csharp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "dart",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "flutter",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "kotlin",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "java",
+      "provider": "python",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "c",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "cpp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "csharp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "dart",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "flutter",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "java",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "kotlin",
+      "provider": "python",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "c",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "cpp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "csharp",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "dart",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "flutter",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "java",
+      "platform": "windows",
+      "runtime": "native"
+    },
+    {
+      "consumer": "python",
+      "provider": "kotlin",
+      "platform": "windows",
+      "runtime": "native"
+    }
+  ],
+  "excluded_pairs": []
+}

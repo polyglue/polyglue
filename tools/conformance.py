@@ -1,0 +1,186 @@
+import argparse
+import json
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+STAGES = ("planned", "implemented", "compiled", "executed")
+DISPOSITIONS = ("passed", "failed", "blocked", "unsupported")
+_RESULT_KEYS = {"case", "usage", "consumer", "provider", "platform", "runtime", "stage", "disposition", "revision", "fixture", "abi_profile", "log", "reason"}
+_REQUIRED_RESULT_KEYS = _RESULT_KEYS - {"reason"}
+
+
+@dataclass(frozen=True, slots=True, order=True)
+class RequiredResult:
+    case: str
+    usage: str
+    consumer: str
+    provider: str
+    platform: str
+
+
+def derive_inventory(profile: dict) -> dict:
+    if profile.get("format") != 1:
+        raise ValueError("Unsupported conformance profile format")
+
+    excluded = {(item["consumer"], item["provider"], item["platform"]): item["reason"] for item in profile["excluded_pairs"]}
+
+    if any(not reason for reason in excluded.values()):
+        raise ValueError("Every excluded pair needs a technical reason")
+
+    cases = []
+
+    for category in profile["categories"]:
+        for type_name, values in category["types"].items():
+            cases.extend({"id": f"{category['name']}.{type_name}.{value}", "usages": sorted(category["usages"])} for value in values)
+
+    pairs = []
+
+    for platform in profile["platforms"]:
+        hosts = platform["hosts"]
+
+        for consumer in hosts:
+            for provider in hosts:
+                if consumer != provider and (consumer, provider, platform["name"]) not in excluded:
+                    pairs.append({"consumer": consumer, "provider": provider, "platform": platform["name"], "runtime": platform["runtime"]})
+
+    unused = set(excluded) - {(pair["consumer"], pair["provider"], pair["platform"]) for pair in _all_pairs(profile)}
+
+    if unused:
+        raise ValueError(f"Excluded pairs are not in the profile: {sorted(unused)}")
+
+    identifiers = [case["id"] for case in cases]
+
+    if len(set(identifiers)) != len(identifiers):
+        raise ValueError("Duplicate conformance case identifiers")
+
+    exclusions = [{"consumer": consumer, "provider": provider, "platform": platform, "reason": reason} for (consumer, provider, platform), reason in sorted(excluded.items())]
+    return {"format": 1, "cases": sorted(cases, key=lambda case: case["id"]), "pairs": sorted(pairs, key=lambda pair: (pair["platform"], pair["consumer"], pair["provider"])), "excluded_pairs": exclusions}
+
+
+def required_results(inventory: dict) -> dict[RequiredResult, str]:
+    required = {}
+
+    for case in inventory["cases"]:
+        for usage in case["usages"]:
+            for pair in inventory["pairs"]:
+                required[RequiredResult(case["id"], usage, pair["consumer"], pair["provider"], pair["platform"])] = pair["runtime"]
+
+    return required
+
+
+def verify(inventory: dict, results: Iterable[dict], revision: str) -> tuple[list[str], Counter]:
+    required = required_results(inventory)
+    seen: set[RequiredResult] = set()
+    problems = []
+    summary: Counter = Counter()
+
+    for index, result in enumerate(results):
+        label = f"result {index}"
+        missing_keys = sorted(_REQUIRED_RESULT_KEYS - result.keys())
+        unknown_keys = sorted(result.keys() - _RESULT_KEYS)
+
+        if missing_keys or unknown_keys:
+            problems.append(f"{label}: missing keys {missing_keys}, unknown keys {unknown_keys}")
+            continue
+
+        key = RequiredResult(result["case"], result["usage"], result["consumer"], result["provider"], result["platform"])
+        label = f"{key.case} {key.usage} {key.consumer}->{key.provider} on {key.platform}"
+
+        if key not in required:
+            problems.append(f"{label}: not in the inventory")
+            continue
+
+        if key in seen:
+            problems.append(f"{label}: duplicate result")
+            continue
+
+        seen.add(key)
+        stage = result["stage"]
+        disposition = result["disposition"]
+        summary[(stage, disposition)] += 1
+
+        if stage not in STAGES or disposition not in DISPOSITIONS:
+            problems.append(f"{label}: skipped or unknown stage {stage!r} and disposition {disposition!r}")
+        elif result["revision"] != revision:
+            problems.append(f"{label}: evidence belongs to revision {result['revision']}")
+        elif result["runtime"] != required[key]:
+            problems.append(f"{label}: runtime {result['runtime']} does not match {required[key]}")
+        elif disposition == "passed" and stage != "executed":
+            problems.append(f"{label}: passed without execution at stage {stage}")
+        elif disposition == "unsupported" and not result.get("reason"):
+            problems.append(f"{label}: unsupported without a technical reason")
+        elif disposition in {"failed", "blocked"}:
+            problems.append(f"{label}: {disposition}")
+
+    missing = sorted(set(required) - seen)
+    problems.extend(f"{item.case} {item.usage} {item.consumer}->{item.provider} on {item.platform}: missing result" for item in missing)
+    return problems, summary
+
+
+def _all_pairs(profile: dict) -> Iterable[dict]:
+    for platform in profile["platforms"]:
+        for consumer in platform["hosts"]:
+            for provider in platform["hosts"]:
+                if consumer != provider:
+                    yield {"consumer": consumer, "provider": provider, "platform": platform["name"]}
+
+
+def _read_json(path: Path) -> dict | list:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _render(inventory: dict) -> str:
+    return json.dumps(inventory, indent=2) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="PolyGlue conformance inventory and evidence harness")
+    commands = parser.add_subparsers(dest="command", required=True)
+    inventory_command = commands.add_parser("inventory", help="Derive the checked-in case inventory from the profile")
+    inventory_command.add_argument("--profile", type=Path, default=Path("conformance/profile.json"))
+    inventory_command.add_argument("--output", type=Path, default=Path("conformance/inventory.json"))
+    inventory_command.add_argument("--check", action="store_true", help="Fail when the checked-in inventory is stale")
+    verify_command = commands.add_parser("verify", help="Check results against the inventory for one revision")
+    verify_command.add_argument("--inventory", type=Path, default=Path("conformance/inventory.json"))
+    verify_command.add_argument("--revision", required=True)
+    verify_command.add_argument("results", type=Path, nargs="+", help="JSON files, each holding a list of results")
+    options = parser.parse_args(argv)
+
+    if options.command == "inventory":
+        expected = _render(derive_inventory(_read_json(options.profile)))
+
+        if options.check:
+            current = options.output.read_text(encoding="utf-8") if options.output.is_file() else ""
+
+            if current != expected:
+                print(f"{options.output} is stale. Run the inventory command.")
+                return 1
+
+            print(f"{options.output} is current.")
+            return 0
+
+        options.output.write_text(expected, encoding="utf-8")
+        print(f"Wrote {options.output}.")
+        return 0
+
+    results = [result for path in options.results for result in _read_json(path)]
+    problems, summary = verify(_read_json(options.inventory), results, options.revision)
+
+    for (stage, disposition), count in sorted(summary.items()):
+        print(f"{stage} {disposition}: {count}")
+
+    for problem in problems[:200]:
+        print(problem)
+
+    if problems:
+        print(f"Conformance failed with {len(problems)} problems.")
+        return 1
+
+    print("Conformance passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
