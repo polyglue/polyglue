@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (119 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (69 tasks, 30 days) |
+| TODO (125 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (69 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-518 · Replace the registry with process-wide service slots in the core and C ABI](#kb-518)**<br>🔴 critical · `feature` · 8/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-509 · Pass interface references through async operations in C and C++](#kb-509)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-499 · Pass DataRef through async operations, optionals, lists and results in C and C++](#kb-499)**<br>🟠 high · `feature` · 5/10 |
@@ -20,7 +20,7 @@
 | **[KB-410 · Configure the Swift module name and emit its package manifest](#kb-410)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-438 · Implement the complete runtime status set and owned error details](#kb-438)**<br>🔴 critical · `feature` · 5/10 |
 | **[KB-413 · Generate one Apple module when Swift and Objective-C are both declared](#kb-413)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-426 · Apply `@c.name` and `@cpp.name`](#kb-426)**<br>🟡 medium · `feature` · 3/10 |
 | **[KB-422 · Remove raw ABI handles from the Swift and JS/TS public APIs](#kb-422)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-409 · Generate C and C++ include prefixes, per-declaration headers and umbrella headers](#kb-409)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-423 · Obtain services only through the registry and interface values](#kb-423)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-407 · Configure compiler limits in module and project YAML](#kb-407)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-423 · Remove bind, connect and explicit contexts from the managed targets](#kb-423)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-407 · Configure compiler limits in module and project YAML](#kb-407)**<br>🟡 medium · `feature` · 3/10 |
 | **[KB-444 · Add typed context options and resource limit accounting](#kb-444)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-406 · Read typed YAML scalars](#kb-406)**<br>🟠 high · `feature` · 3/10 |
 | **[KB-445 · Implement the core bootstrap and embedded, shared and borrowed core modes](#kb-445)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-402 · Lower CancellationToken parameters in C and C++](#kb-402)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-446 · Generate the CMake integration file with support component selection](#kb-446)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-398 · Generate nested collections and optional elements in C and C++](#kb-398)**<br>🟠 high · `feature` · 6/10 |
@@ -60,19 +60,26 @@
 | **[KB-510 · Generate sets, maps and uuid keys on the managed targets](#kb-510)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
 | **[KB-512 · Pass references to interfaces with async operations in C and C++](#kb-512)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
 | **[KB-515 · Give every C++ function an owning class and namespace](#kb-515)**<br>🟠 high · `refactor` · 5/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-366 · Generate static operations in C and C++](#kb-366)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-405 · Implement `targets.dart.integer_profile`](#kb-405)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-408 · Publish a machine-readable configuration schema with setting origins](#kb-408)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-516 · Generate the service slot API for Objective-C](#kb-516)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-519 · Generate the service slot API for C and C++](#kb-519)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-520 · Generate the service slot API for Swift](#kb-520)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-521 · Generate the service slot API for Kotlin](#kb-521)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-522 · Generate the service slot API for Dart](#kb-522)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-523 · Generate the service slot API for JS/TS on WASM](#kb-523)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-524 · Implement and use the media player service in every language](#kb-524)**<br>🟠 high · `docs` · 7/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-366 · Generate static operations in C and C++](#kb-366)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
+| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | — |
+| **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
+| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-405 · Implement `targets.dart.integer_profile`](#kb-405)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
+| **[KB-408 · Publish a machine-readable configuration schema with setting origins](#kb-408)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-411 · Configure the Swift argument label policy](#kb-411)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-412 · Implement the `targets.objc.swift_names` flags](#kb-412)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-414 · Name Dart entry files from the module and stop hardcoding the pubspec version](#kb-414)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
@@ -109,7 +116,6 @@
 | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 | — | — | — | — | — |
 | **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-506 · Apply `@<target>.name` and the other target annotations on the managed targets](#kb-506)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
-| **[KB-516 · Generate registry adapters for Objective-C, Dart and JS/TS](#kb-516)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-392 · Generate private declarations as module-local](#kb-392)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-416 · Emit the Kotlin/JNI Gradle integration snippet](#kb-416)**<br>🟢 low · `feature` · 2/10 | — | — | — | — | — |
 | **[KB-421 · Run an opt-in external formatter on staged output](#kb-421)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | — |
@@ -2468,21 +2474,21 @@ Swift `bind` and `connect` take `polyglue_token`, and TS exposes numeric address
 
 ### KB-423
 
-- **Title:** Obtain services only through the registry and interface values
+- **Title:** Remove bind, connect and explicit contexts from the managed targets
 - **Status:** todo
 - **Type:** feature
 - **Priority:** high
-- **Complexity:** 5
+- **Complexity:** 6
 
 #### Description
 
-Applications obtain a service today by passing an owner ticket around and calling `bind` and `connect`: Kotlin has a public `XBinding` object, Swift has global functions and JS has `bindX` and `connectX` (section 7). Once the registry and interface values exist on a target, remove these public entry points from it, so an application registers an implementation, gets it by type or receives it as a parameter or result. C keeps its explicit ticket ABI. Depends on [KB-458](#kb-458) and [KB-386](#kb-386).
+Applications still obtain objects by opening a context, passing owner tickets and calling `bind` and `connect`: Kotlin has a public `XBinding` object, Swift has global functions and JS has `bindX` and `connectX` (section 7). The owner wants a layer to only implement interfaces, set them and get them (section 14). Once service slots exist on a target, remove these entry points and the explicit context handling from its public API and its examples, so implementations reach other languages through service slots or as interface values. C keeps its explicit ticket ABI. Depends on [KB-519](#kb-519), [KB-520](#kb-520), [KB-521](#kb-521), [KB-516](#kb-516), [KB-522](#kb-522), [KB-523](#kb-523) and [KB-386](#kb-386).
 
 #### Acceptance criteria
 
-- [ ] No managed target has a public `bind`, `connect` or extra invocation type.
-- [ ] JS/TS interfaces have a same-name runtime export used as the registry token.
-- [ ] Every example obtains its services through the registry or interface values.
+- [ ] No managed target has a public `bind`, `connect`, context parameter or extra invocation type.
+- [ ] JS/TS interfaces have a same-name runtime export used as the service token.
+- [ ] Every example obtains its services through service slots or interface values.
 
 #### Attachments
 
@@ -4490,7 +4496,7 @@ The prefix rename is in `ef3be78` and the underscore cleanup in `3646b19`. Local
 - **Type:** docs
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** The old pages are deleted and the new set is written: getting started, the IDL feature guide, the registry guide, configuration and one guide per language. The feature tables come from generating every IDL construct for every target. The C++ snippets compile against generated code, the Swift snippets typecheck, the C and Objective-C snippets were compiled and run, and the getting started C++ program runs. The Dart and JavaScript snippets were checked against generated code only, because those toolchains are not installed here. Waiting for the owner to review the pages.
+- **Progress:** The old pages are deleted and the new set is written: getting started, the IDL feature guide, the registry guide, configuration and one guide per language. The feature tables come from generating every IDL construct for every target. The C++ snippets compile against generated code, the Swift snippets typecheck, the C and Objective-C snippets were compiled and run, and the getting started C++ program runs. The Dart and JavaScript snippets were checked against generated code only, because those toolchains are not installed here. Waiting for the owner to review the pages. The owner asked to replace the registry with service slots, so [KB-524](#kb-524) rewrites `cross-layer-calls.md` and the registry sections of the language guides.
 
 #### Description
 
@@ -4529,20 +4535,20 @@ The owner wants no loose functions: every C++ function belongs to a class inside
 
 ### KB-516
 
-- **Title:** Generate registry adapters for Objective-C, Dart and JS/TS
+- **Title:** Generate the service slot API for Objective-C
 - **Status:** todo
 - **Type:** feature
-- **Priority:** medium
-- **Complexity:** 6
+- **Priority:** high
+- **Complexity:** 5
 
 #### Description
 
-Expose the section 14 registry in Objective-C with typed descriptor accessors, in Dart with reified types and in JS/TS with the interface's runtime export as the token. Dart providers registered from an isolate follow the async and isolate rules of section 13. Depends on [KB-458](#kb-458).
+Expose the section 14 service slots in Objective-C with generated class methods per interface: set, get, clear, contains, notify and observe, failures through `NSError**` and observer blocks delivered on a dispatch queue the observer chooses. Implementations bind in the process runtime. Depends on [KB-518](#kb-518).
 
 #### Acceptance criteria
 
-- [ ] Each target registers, gets with fixed and dynamic lookup and checks a service with a real toolchain.
-- [ ] A Dart or JS provider registered in the registry can be called from C++.
+- [ ] An Objective-C implementation set in its slot is called from C++, and an Objective-C consumer gets and observes a C++ service, on macOS in CI.
+- [ ] The generated headers import cleanly into Swift.
 
 #### Attachments
 
@@ -4563,6 +4569,157 @@ A generated interface header such as `polyglue-demo-interface-store.h` repeats t
 #### Acceptance criteria
 
 - [ ] Each generated Objective-C header declares every `@class` and `#import` once.
+
+#### Attachments
+
+- None
+
+### KB-518
+
+- **Title:** Replace the registry with process-wide service slots in the core and C ABI
+- **Status:** doing
+- **Type:** feature
+- **Priority:** critical
+- **Complexity:** 8
+- **Progress:** PROJECT.md section 14 describes the slots, the process runtime and observation. Next: the core and the C ABI.
+
+#### Description
+
+The owner found the registry too heavy: a host had to open and select a context, and registration policies, fixed and dynamic lookup and restoration stacks made the concept obscure. Section 14 now defines one slot per interface in a process runtime that the support library creates on first use, where the last set wins and nothing is restored. Data is read through the interface's methods, and observers get a change signal after every set, clear and notify, like a store subscription. Build this in the core behind `polyglue/service.h` and remove the registries, policies, lookup modes, registration tokens, default selection and their status codes.
+
+#### Acceptance criteria
+
+- [ ] `polyglue/service.h` exposes the process runtime and set, get, clear, contains, notify and observe, and `polyglue/registry.h` is gone.
+- [ ] A host detach clears only the slots it hosts and closes only its observations.
+- [ ] Native tests cover the section 17.8 service cases under ASan, UBSan and TSan.
+- [ ] No registry, policy, lookup mode, registration token or default selection code or status code remains.
+
+#### Attachments
+
+- None
+
+### KB-519
+
+- **Title:** Generate the service slot API for C and C++
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+
+#### Description
+
+Generate typed C functions per interface over `polyglue/service.h` and give C++ a static `ServiceRegistry` with `set`, `get`, `clear`, `contains`, `notify` and an `observe` that returns an RAII observation (section 14). C++ implementations bind in the process runtime, so no application code opens or selects a context. Update the native examples and tests. Depends on [KB-518](#kb-518).
+
+#### Acceptance criteria
+
+- [ ] C and C++ set, get, observe and clear a service in the native workflows, including a reference taken before the first set.
+- [ ] No C++ example opens, selects or closes a context to use a service.
+
+#### Attachments
+
+- None
+
+### KB-520
+
+- **Title:** Generate the service slot API for Swift
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+
+#### Description
+
+Replace the Swift registry with static `ServiceRegistry.set`, `get`, `clear`, `contains`, `notify` and an `observe` that returns an `AsyncStream<Void>` (section 14). Swift implementations bind in the process runtime. Depends on [KB-518](#kb-518).
+
+#### Acceptance criteria
+
+- [ ] A Swift implementation is called from C++ and a C++ service is used and observed from Swift on macOS and the iOS simulator in CI.
+- [ ] Strict concurrency checking passes with no unchecked Sendable in the support code.
+
+#### Attachments
+
+- None
+
+### KB-521
+
+- **Title:** Generate the service slot API for Kotlin
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+
+#### Description
+
+Replace the Kotlin registry with `ServiceRegistry.set`, `get`, `clear`, `contains`, `notify` and an `observe` that returns a conflated `Flow<Unit>` (section 14). Kotlin implementations bind in the process runtime, and JNI delivers signals without blocking the signaling thread. Depends on [KB-518](#kb-518).
+
+#### Acceptance criteria
+
+- [ ] A Kotlin implementation is called from C++ and a C++ service is used and observed from Kotlin on the Android emulator with CheckJNI.
+- [ ] Global references return to baseline after clear and observation close.
+
+#### Attachments
+
+- None
+
+### KB-522
+
+- **Title:** Generate the service slot API for Dart
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 7
+
+#### Description
+
+Expose `ServiceRegistry.set<T>`, `get<T>`, `clear<T>`, `contains<T>`, `notify<T>` and an `observe<T>` that returns a `Stream<void>` delivered on the isolate (section 14). Each isolate attaches to the process runtime, and its shutdown clears the slots it set and closes its observations. Synchronous calls into a Dart implementation from another thread fail before entry. Depends on [KB-518](#kb-518).
+
+#### Acceptance criteria
+
+- [ ] A Dart implementation is called from C++ on the isolate thread and a C++ service is used and observed from Dart in CI on Linux and macOS.
+- [ ] Closing the isolate attachment clears the Dart services and leaves C++ services in place.
+
+#### Attachments
+
+- None
+
+### KB-523
+
+- **Title:** Generate the service slot API for JS/TS on WASM
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+
+#### Description
+
+Expose `ServiceRegistry.set`, `get`, `clear`, `contains`, `notify` and an `observe` with a listener and a closable observation in JS and TS, keyed by each interface's same-name runtime export (section 14). Listeners run on the event loop, never reentrantly inside the signaling call. Depends on [KB-518](#kb-518).
+
+#### Acceptance criteria
+
+- [ ] A JS implementation is called from C++ and a C++ service is used and observed from JS in Node and Chromium in CI.
+- [ ] The TypeScript declarations type `set`, `get` and `observe` by the interface and pass strict type checking.
+
+#### Attachments
+
+- None
+
+### KB-524
+
+- **Title:** Implement and use the media player service in every language
+- **Status:** todo
+- **Type:** docs
+- **Priority:** high
+- **Complexity:** 7
+
+#### Description
+
+The owner wants `docs/cross-layer-calls.md` to show, for every language, a real implementation of the section 14.6 media player and real code that sets it, calls it, reads its status and observes changes: C, C++, Swift, Objective-C, Kotlin, Dart and JS/TS on WASM. Platform implementations use the real platform player, and each snippet comes from an example CI runs on its platform. Also show a C++ service used from every other language. Depends on [KB-519](#kb-519), [KB-520](#kb-520), [KB-521](#kb-521), [KB-516](#kb-516), [KB-522](#kb-522) and [KB-523](#kb-523).
+
+#### Acceptance criteria
+
+- [ ] Each language section has an implementation and a usage example taken from a CI-run example.
+- [ ] CI runs the examples on macOS, the iOS simulator, the Android emulator, Linux, Node and Chromium.
+- [ ] Setting the player from a second language moves every caller to it, and observers in the other languages see the change.
 
 #### Attachments
 
@@ -4590,7 +4747,7 @@ A generated interface header such as `polyglue-demo-interface-store.h` repeats t
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-518. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-525. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
