@@ -1,0 +1,65 @@
+{% set element = stream.stream_element %}
+typedef struct {{ stream.stream }}_event {
+    uint32_t kind;
+    pg_status status;
+    {{ element.c_name }} value;
+} {{ stream.stream }}_event;
+
+static inline void PG_CALL {{ stream.stream }}_destroy(void *data) {
+    free(data);
+}
+
+static inline pg_status {{ stream.stream }}_offer(pg_token producer, {{ element.c_name }} value) {
+{% if element.boolean or element.c_name in checked_types %}
+    if (!{{ valid_value(element, "value") }}) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+{% endif %}
+    {{ element.c_name }} *data = ({{ element.c_name }} *)malloc(sizeof(*data));
+
+    if (!data) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    *data = value;
+    pg_async_payload item = {data, {{ stream.stream }}_destroy};
+    const pg_status status = pg_stream_offer(producer, &item);
+
+    if (status != PG_OK) {
+        free(data);
+    }
+
+    return status;
+}
+
+static inline pg_status {{ stream.stream }}_take(pg_token subscription, {{ stream.stream }}_event *event) {
+    if (!event || (uintptr_t)event % {{ plan.guard }}_ALIGNOF({{ stream.stream }}_event) != 0) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    const {{ stream.stream }}_event empty = {{ plan.guard }}_ZERO;
+    pg_stream_event raw = {{ plan.guard }}_ZERO;
+    *event = empty;
+    const pg_status status = pg_stream_take(subscription, &raw);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    event->kind = raw.kind;
+    event->status = raw.status;
+
+    if (raw.kind == PG_STREAM_ITEM) {
+        event->value = *(const {{ element.c_name }} *)raw.item.data;
+        raw.item.destroy(raw.item.data);
+{% if element.boolean or element.c_name in checked_types %}
+
+        if (!{{ valid_value(element, "event->value") }}) {
+            return PG_INVALID_DESCRIPTOR;
+        }
+{% endif %}
+    }
+
+    return PG_OK;
+}

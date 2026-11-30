@@ -6,6 +6,7 @@ import pytest
 from filelock import FileLock
 
 from polyglue import generated_output
+from polyglue.abi_inventory import AbiInventory
 from polyglue.cli import main
 from polyglue.compiler import Compiler
 from polyglue.native_lowering import lower_native
@@ -1156,3 +1157,26 @@ def test_diamond_dependencies_are_lowered_once_and_included_through_each_path(tm
 
     assert "#include <app/left/left.h>\n#include <app/right/right.h>\n" in header
     assert "pg_left_value_left arg1, pg_right_value_right arg2" in header
+
+
+def test_streams_lower_to_typed_helpers_for_supported_elements(tmp_path):
+    source = "enum Unit { Celsius = 1 } record Reading { value: float64; unit: Unit; } interface Sensor { readings(): Stream<Reading>; ticks(): Stream<int64>; units(): Stream<Unit>; more(): Stream<int64>; }"
+    plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
+
+    assert [stream.stream for stream in plan.streams] == ["pg_demo_stream_value_reading", "pg_demo_stream_int64", "pg_demo_stream_enum_unit"]
+    assert plan.interfaces[0].operations[0].result.owned_name == "pg_token"
+    assert any(item.name == "pg_demo_stream_int64_event" for item in AbiInventory(plan).types)
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "message"),
+    [
+        ("interface Sensor { readings(): Stream<string>; }", "cpp", "Stream elements are currently fixed-width scalars"),
+        ("record Named { name: string; } interface Sensor { readings(): Stream<Named>; }", "cpp", "Stream elements are currently fixed-width scalars"),
+        ("interface Sensor { async readings(): Stream<int32>; }", "cpp", "Streams are currently returned by synchronous C and C\\+\\+ operations"),
+        ("interface Sensor { readings(): Stream<int32>; }", "swift", "Streams are currently returned by synchronous C and C\\+\\+ operations"),
+    ],
+)
+def test_streams_reject_unsupported_elements_positions_and_targets(tmp_path, source, target, message):
+    with pytest.raises(SemanticError, match=message):
+        Compiler.from_file(project(tmp_path, source)).validate(target)

@@ -102,7 +102,7 @@ def _plan_types(plan: NativePlan) -> Iterator[NativeType]:
         native_type = roots.pop()
         yield native_type
         roots.extend(native_type.result_arguments)
-        roots.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element) if item is not None)
+        roots.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.stream_element) if item is not None)
 
 
 def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy) -> NativePlan:
@@ -239,6 +239,7 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
         graph.add(record_node(lowered))
 
     lowered_interfaces = []
+    streams: dict[str, NativeType] = {}
     results: dict[str, NativeType] = {}
     symbols = set()
 
@@ -274,11 +275,14 @@ def _lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str
             candidates = (operation.result, *operation.result.result_arguments, *(arg.type for arg in operation.arguments))
             _collect_layouts(layouts, arrays, lists, candidates)
 
+            if operation.result.stream:
+                streams.setdefault(operation.result.stream, operation.result)
+
     if target not in {"c", "cpp"} and any(item.array_element is not None and item.array_element.nominal for item in arrays.values()):
         raise _unsupported("Enum and flags lists currently require the C or C++ target", source_span)
 
     fingerprints = tuple(graph.fingerprint(identity) for identity in sorted(entries) if identity in types or identity in interface_identities)
-    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()), (), fingerprints)
+    return NativePlan(module, namespace, prefix.upper() + "_NATIVE", tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()), (), fingerprints, tuple(streams.values()))
 
 
 def _resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], NativeType]) -> NativeType:
@@ -360,6 +364,9 @@ def _lower_interface(declaration: Declaration, body: InterfaceBody, identity: tu
         if target not in _REFERENCE_TARGETS and any(item.captures_providers for item in (result, *(argument.type for argument in arguments))):
             raise _unsupported("Interface references currently require the C or C++ target", method.metadata.span)
 
+        if result.stream and (method.asynchronous or target not in _REFERENCE_TARGETS):
+            raise _unsupported("Streams are currently returned by synchronous C and C++ operations", method.metadata.span)
+
         operations.append(NativeOperation(method.name, c_method, cpp_method, function, arguments, result, async_prefix, None))
 
     asynchronous = any(operation.async_prefix for operation in operations)
@@ -418,6 +425,9 @@ def _callback_lifetime(metadata: SyntaxMetadata) -> str:
 
 
 def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, results: dict[str, NativeType], *, allow_result: bool) -> NativeType:
+    if node.name == ("Stream",):
+        return _lower_stream(node, scope, types, prefix)
+
     if node.name != ("Result",):
         lowered = _lower_type(node, scope, types, prefix, result=True)
 
@@ -442,6 +452,20 @@ def _lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tup
     identity = ("Result", c_name)
     lowered = NativeType(identity, c_name, "", owned_name=f"polyglue_owned_{c_name}", result_arguments=arguments, captures_list=any(argument.captures_list for argument in arguments))
     return results.setdefault(c_name, lowered)
+
+
+# Version 1 streams carry values that copy without owned storage: fixed-width scalars and this module's enums, flags and plain records.
+def _lower_stream(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType:
+    element = _lower_type(node.arguments[0], scope, types, prefix)
+    scalar = len(element.identity) == 1 and element.identity[0] in _ARRAY_KINDS
+    local = (element.record or element.nominal) and element.c_name.startswith(f"{prefix}_") and not element.owned_name
+
+    if not scalar and not local:
+        raise _unsupported("Stream elements are currently fixed-width scalars or this module's enums, flags and records without owned fields", node.arguments[0].span)
+
+    name = element.identity[0] if scalar else element.c_name.removeprefix(f"{prefix}_")
+    stream = f"{prefix}_stream_{name}"
+    return NativeType(("Stream", *element.identity), "pg_token", "", owned_name="pg_token", stream=stream, stream_element=element)
 
 
 def _lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, result: bool = False) -> NativeType:

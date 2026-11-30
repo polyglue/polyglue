@@ -30,6 +30,20 @@ PG_API pg_status PG_CALL pg_stream_producer_watch(pg_token producer, pg_notifica
 PG_API pg_status PG_CALL pg_stream_end(pg_token producer, pg_status status);
 PG_API pg_status PG_CALL pg_stream_release(pg_token ticket);
 
+/* A stream source returned by a call moves to the caller, because a source ticket cannot be retained. */
+static inline pg_status pg_stream_adopt(pg_token source, pg_token* owner) {
+    *owner = source;
+    return PG_OK;
+}
+
+static inline void pg_stream_clear(pg_token* ticket) {
+    if (!pg_provider_is_empty(*ticket)) {
+        const pg_token empty = {{0, 0}, 0, 0};
+        (void)pg_stream_release(*ticket);
+        *ticket = empty;
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

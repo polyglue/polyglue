@@ -21,6 +21,9 @@
 {% if plan.has_async %}
 #include <polyglue/async.h>
 {% endif %}
+{% if plan.streams %}
+#include <polyglue/stream.h>
+{% endif %}
 {% if plan.has_async or plan.has_owned_values %}
 #include <stdlib.h>
 {% endif %}
@@ -117,6 +120,10 @@ static inline int polyglue_private_valid_{{ record.type.c_name }}({{ record.type
 {% endfor %}
 {% for result in plan.results %}
 {% include "native/result.h.jinja" %}
+
+{% endfor %}
+{% for stream in plan.streams %}
+{% include "native/stream.h.jinja" %}
 
 {% endfor %}
 {% for interface in plan.interfaces %}

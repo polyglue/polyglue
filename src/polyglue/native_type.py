@@ -20,7 +20,9 @@ class NativeType:
     captures_providers: bool = False
     callback: bool = False
     lifetime: str = ""
+    stream: str = ""
+    stream_element: NativeType | None = None
 
     @property
     def record(self) -> bool:
-        return len(self.identity) > 1 and not (self.nominal or self.interface or self.result_arguments or self.optional_payload or self.array_element or self.list_element)
+        return len(self.identity) > 1 and not (self.nominal or self.interface or self.result_arguments or self.optional_payload or self.array_element or self.list_element or self.stream_element)

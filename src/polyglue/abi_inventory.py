@@ -50,6 +50,11 @@ class AbiInventory:
         for result in plan.results:
             types.extend(self._result(result))
 
+        for stream in plan.streams:
+            element = stream.stream_element
+            assert element is not None
+            types.append(self._record_type(f"{stream.stream}_event", "stream-event", "value", (), (("kind", "uint32_t", "uint32_t"), ("status", "uint32_t", "uint32_t"), ("value", element.c_name, element.c_name))))
+
         for interface in plan.interfaces:
             members = [("header", "pg_abi_header", "pg_abi_header")]
             members.extend((operation.c_name, "function pointer", _POINTER) for operation in interface.operations)

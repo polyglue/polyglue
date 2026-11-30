@@ -60,6 +60,14 @@ jobs:
           c++ -std=c++20 -Wall -Wextra -Werror -I build/generated-umbrella/include -I build/generated-umbrella/support/c/include -I build/generated-umbrella/support/cpp/include examples/native/umbrella-cpp.cpp build/generated-umbrella/support/core/src/*.cpp -lpthread -o build/umbrella
           build/umbrella
 
+      - name: Streams
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-streams/module.yaml --target cpp --output build/generated-streams
+          cmake -S examples/native-streams -B build/stream-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-streams" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/stream-consumer --parallel
+          ctest --test-dir build/stream-consumer --output-on-failure
+
       - name: Callbacks
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

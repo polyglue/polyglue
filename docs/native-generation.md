@@ -68,6 +68,14 @@ A synchronous `callback` declaration such as `callback Progress(done: int64, tot
 
 A callback runs inline in the calling context. A callback bound in an attachment checks that attachment's owner executor, so an invocation from another domain fails with `PG_WRONG_EXECUTOR` before entry and never queues or blocks, whatever the affinity of the provider that invokes it. See `examples/native-callbacks`. Async callbacks, callbacks in records, results, optionals and lists, callback signatures that carry interface references or callbacks, and callbacks on other targets are not generated yet.
 
+## Streams
+
+A synchronous operation can return `Stream<T>` when `T` is a fixed-width scalar or one of the module's enums, flags or records without owned fields. The C call returns an owned stream source ticket. `pg_<module>_stream_<element>_offer` copies a typed item into the stream, and `_take` returns a typed event that holds either an item or the end with its terminal status. Enum and flags items are checked on both sides. The [native support guide](native-support.md#streams) describes demand, capacity and termination.
+
+C++ returns `polyglue::StreamSource<T, Codec>`. `subscribe()` claims the single subscription, `request(n)` grants demand and `next()` waits for the next item, returns no value after a normal end, and throws `polyglue::RuntimeError` for a failure or cancellation. A provider creates a stream with `polyglue::make_stream<Source>(context, capacity)`, returns the source and keeps the `StreamProducer`. `send(value)` waits for demand and capacity, and `end(status)` finishes the stream. See `examples/native-streams`.
+
+Async operations that return streams, stream elements that own text, bytes, lists or interfaces, streams of another module's types and streams on the managed targets are not generated yet.
+
 ## C async operations
 
 The [sensor IDL](../examples/native-async/operations.idl) contains async record, text and void operations alongside synchronous operations. Generate and run the C11 fixture with the companion support library.

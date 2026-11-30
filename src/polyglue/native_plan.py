@@ -21,6 +21,7 @@ class NativePlan:
     lists: tuple[NativeType, ...]
     imports: tuple[NativeImport, ...]
     fingerprints: tuple[ContractFingerprint, ...]
+    streams: tuple[NativeType, ...]
 
     @property
     def records(self) -> tuple[NativeRecord, ...]:

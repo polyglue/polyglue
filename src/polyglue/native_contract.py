@@ -53,6 +53,9 @@ def _semantic_type(native_type: NativeType) -> CanonicalValue:
     if native_type.optional_payload is not None:
         return ("optional", _semantic_type(native_type.optional_payload))
 
+    if native_type.stream_element is not None:
+        return ("stream", _semantic_type(native_type.stream_element))
+
     element = native_type.array_element or native_type.list_element
 
     if element is not None:
@@ -71,6 +74,9 @@ def _abi_type(native_type: NativeType) -> CanonicalValue:
 
     if native_type.optional_payload is not None:
         return ("optional", _abi_type(native_type.optional_payload))
+
+    if native_type.stream_element is not None:
+        return ("stream", _abi_type(native_type.stream_element))
 
     element = native_type.array_element or native_type.list_element
 
@@ -94,7 +100,7 @@ def _references(types: Iterable[NativeType]) -> frozenset[tuple[str, ...]]:
     while pending:
         native_type = pending.pop()
         pending.extend(native_type.result_arguments)
-        pending.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element) if item is not None)
+        pending.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.stream_element) if item is not None)
 
         if native_type.record or native_type.nominal or native_type.interface:
             references.add(native_type.identity)

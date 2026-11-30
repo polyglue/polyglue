@@ -1,0 +1,3 @@
+module:
+  name: telemetry
+sources: [readings.idl]

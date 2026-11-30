@@ -1,0 +1,17 @@
+enum Unit {
+    Celsius = 1,
+    Fahrenheit = 2,
+}
+
+record Reading {
+    sensor: uint32;
+    value: float64;
+    unit: Unit;
+    valid: bool;
+}
+
+interface Sensor {
+    readings(count: int32): Stream<Reading>;
+    ticks(): Stream<int64>;
+    broken(): Stream<Unit>;
+}
