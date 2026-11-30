@@ -38,6 +38,31 @@ extern "C" pg_status PG_CALL pg_context_reference_release(pg_token reference) {
     return call_runtime(&Runtime::release_reference, reference);
 }
 
+extern "C" pg_status PG_CALL pg_context_await_closed(pg_token control, uint64_t timeout_milliseconds) {
+    return call_runtime(&Runtime::await_context, control, timeout_milliseconds);
+}
+
+extern "C" pg_status PG_CALL pg_context_attach(pg_token scope, pg_token* attachment) {
+    if (!aligned(attachment)) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    *attachment = {};
+    return call_runtime(&Runtime::attach, scope, *attachment);
+}
+
+extern "C" pg_status PG_CALL pg_attachment_close(pg_token attachment) {
+    return call_runtime(&Runtime::close_attachment, attachment);
+}
+
+extern "C" pg_status PG_CALL pg_attachment_await_closed(pg_token attachment, uint64_t timeout_milliseconds) {
+    return call_runtime(&Runtime::await_attachment, attachment, timeout_milliseconds);
+}
+
+extern "C" pg_status PG_CALL pg_attachment_release(pg_token attachment) {
+    return call_runtime(&Runtime::release_attachment, attachment);
+}
+
 extern "C" pg_status PG_CALL pg_provider_create(pg_token scope, const pg_provider_descriptor* descriptor, pg_token* owner) {
     if (!aligned(owner) || overlaps(owner, sizeof(*owner), descriptor, sizeof(*descriptor))) {
         return PG_INVALID_ARGUMENT;

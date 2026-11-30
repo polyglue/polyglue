@@ -65,10 +65,19 @@ pg_status Runtime::release_context(pg_token control) {
 pg_status Runtime::create(pg_token scope, const pg_provider_descriptor& descriptor, pg_token& owner) {
     const std::lock_guard lock(mutex_);
     std::shared_ptr<Context> context;
-    const auto status = find_admission(scope, context);
+    std::shared_ptr<Attachment> attachment;
+    auto status = check(scope, TicketKind::attachment) == PG_OK ? find_attachment(scope, attachment) : find_admission(scope, context);
 
     if (status != PG_OK) {
         return status;
+    }
+
+    if (attachment) {
+        if (attachment->closing) {
+            return PG_CLOSED_ATTACHMENT;
+        }
+
+        context = attachment->context;
     }
 
     if (context->closing) {
@@ -81,7 +90,7 @@ pg_status Runtime::create(pg_token scope, const pg_provider_descriptor& descript
         return PG_RESOURCE_EXHAUSTED;
     }
 
-    auto provider = std::make_shared<Provider>(context, descriptor);
+    auto provider = std::make_shared<Provider>(context, attachment, descriptor);
     tickets_.emplace(token.ticket, Ticket{token.context, provider});
     provider->accept();
     owner = token;
@@ -133,9 +142,115 @@ pg_status Runtime::release_reference(pg_token reference) {
         return PG_STALE_HANDLE;
     }
 
-    entry->second->live_references.fetch_sub(1, std::memory_order_release);
+    const auto context = entry->second;
     references_.erase(entry);
+    context->retire(context->live_references);
     return PG_OK;
+}
+
+pg_status Runtime::attach(pg_token scope, pg_token& attachment) {
+    const std::lock_guard lock(mutex_);
+    std::shared_ptr<Context> context;
+    const auto status = find_admission(scope, context);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    if (context->closing) {
+        return PG_CLOSED_CONTEXT;
+    }
+
+    const auto token = issue(scope.context, TicketKind::attachment);
+
+    if (token.ticket == 0) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    // Allocation and insertion finish before the counter and the output change, so a failure publishes nothing.
+    attachments_.emplace(token.ticket, std::make_shared<Attachment>(context));
+    context->live_attachments.fetch_add(1, std::memory_order_relaxed);
+    attachment = token;
+    return PG_OK;
+}
+
+pg_status Runtime::close_attachment(pg_token token) {
+    const std::lock_guard lock(mutex_);
+    std::shared_ptr<Attachment> attachment;
+    const auto status = find_attachment(token, attachment);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    attachment->closing = true;
+    return attachment->drained() ? PG_OK : PG_DRAIN_PENDING;
+}
+
+pg_status Runtime::await_attachment(pg_token token, std::uint64_t timeout_milliseconds) {
+    std::shared_ptr<Attachment> attachment;
+
+    {
+        const std::lock_guard lock(mutex_);
+        const auto status = find_attachment(token, attachment);
+
+        if (status != PG_OK) {
+            return status;
+        }
+
+        if (!attachment->closing) {
+            return PG_INVALID_STATE;
+        }
+    }
+
+    const auto drained = attachment->context->await([&attachment] { return attachment->drained(); }, std::chrono::milliseconds(timeout_milliseconds));
+    return drained ? PG_OK : PG_DRAIN_PENDING;
+}
+
+pg_status Runtime::release_attachment(pg_token token) {
+    std::shared_ptr<Attachment> attachment;
+
+    {
+        const std::lock_guard lock(mutex_);
+        const auto status = find_attachment(token, attachment);
+
+        if (status != PG_OK) {
+            return status;
+        }
+
+        if (!attachment->closing) {
+            return PG_INVALID_STATE;
+        }
+
+        if (!attachment->drained()) {
+            return PG_DRAIN_PENDING;
+        }
+
+        attachments_.erase(token.ticket);
+    }
+
+    attachment->context->retire(attachment->context->live_attachments);
+    return PG_OK;
+}
+
+pg_status Runtime::await_context(pg_token control, std::uint64_t timeout_milliseconds) {
+    std::shared_ptr<Context> context;
+
+    {
+        const std::lock_guard lock(mutex_);
+        const auto status = find_context(control, context);
+
+        if (status != PG_OK) {
+            return status;
+        }
+
+        if (!context->closing) {
+            return PG_INVALID_STATE;
+        }
+    }
+
+    const auto drained = context->await([&context] { return context->drained(); }, std::chrono::milliseconds(timeout_milliseconds));
+    return drained ? PG_OK : PG_DRAIN_PENDING;
 }
 
 pg_status Runtime::retain(pg_token owner, pg_token& retained) {
@@ -175,6 +290,12 @@ pg_status Runtime::enter(pg_token owner, pg_contract_id contract, std::uint32_t 
         return PG_CLOSED_CONTEXT;
     }
 
+    auto* attachment = provider->attachment();
+
+    if (attachment != nullptr && attachment->closing) {
+        return PG_CLOSED_ATTACHMENT;
+    }
+
     const auto& descriptor = provider->descriptor();
 
     const auto compatible = validate_contract(*provider, contract, table_size);
@@ -190,6 +311,11 @@ pg_status Runtime::enter(pg_token owner, pg_contract_id contract, std::uint32_t 
     }
 
     tickets_.emplace(pin.ticket, Ticket{pin.context, provider});
+
+    if (attachment != nullptr) {
+        attachment->executions.fetch_add(1, std::memory_order_relaxed);
+    }
+
     call = {pin, descriptor.table, descriptor.cookie};
     return PG_OK;
 }
@@ -220,6 +346,12 @@ pg_status Runtime::retire(pg_token token, TicketKind kind) {
         }
 
         tickets_.erase(token.ticket);
+    }
+
+    auto* attachment = provider->attachment();
+
+    if (kind == TicketKind::invocation && attachment != nullptr) {
+        attachment->context->retire(attachment->executions);
     }
 
     return PG_OK;
@@ -255,6 +387,23 @@ pg_status Runtime::find_context(pg_token control, std::shared_ptr<Context>& cont
     }
 
     context = entry->second;
+    return PG_OK;
+}
+
+pg_status Runtime::find_attachment(pg_token token, std::shared_ptr<Attachment>& attachment) const {
+    const auto status = check(token, TicketKind::attachment);
+
+    if (status != PG_OK) {
+        return status;
+    }
+
+    const auto entry = attachments_.find(token.ticket);
+
+    if (entry == attachments_.end() || contexts_.find(token.context) == contexts_.end() || contexts_.at(token.context) != entry->second->context) {
+        return PG_STALE_HANDLE;
+    }
+
+    attachment = entry->second;
     return PG_OK;
 }
 

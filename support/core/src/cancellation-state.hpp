@@ -16,7 +16,7 @@ class CancellationState {
     }
 
     ~CancellationState() {
-        context->live_cancellations.fetch_sub(1, std::memory_order_release);
+        context->retire(context->live_cancellations);
     }
 
     CancellationState(const CancellationState&) = delete;

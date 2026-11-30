@@ -37,7 +37,8 @@ jobs:
           cmake --build build/shared-consumer --parallel
           ctest --test-dir build/shared-consumer --output-on-failure
           nm -D --defined-only build/shared-consumer/support/libpolyglue-runtime.so | awk '{print $3}' > build/exports.txt
-          test "$(grep -c '^pg_' build/exports.txt)" = 64
+          grep -rhoE 'PG_API [^(]+ PG_CALL pg_[a-z0-9_]+' build/generated-native/support/c/include | awk '{print $NF}' | sort -u > build/declared.txt
+          grep '^pg_' build/exports.txt | sort -u | diff build/declared.txt -
           ! grep -q '^_ZN8polyglue' build/exports.txt
 
       - name: Generate and execute native async operations

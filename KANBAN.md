@@ -2,44 +2,43 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (130 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (34 tasks, 30 days) |
+| TODO (130 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (1 task) | DONE (35 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-364 · Generate callback handles in the core and C/C++](#kb-364)**<br>🔴 critical · `feature` · 7/10 | — | — | — | **[KB-441 · Add export and calling-convention macros for Windows DLL builds](#kb-441)**<br>🟠 high · `feature` · 4/10 | **[KB-471 · Check in the conformance case inventory and evidence harness](#kb-471)**<br>🔴 critical · `test` · 6/10 |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | — | — | — | — | **[KB-440 · Emit the ABI layout inventory and compiled layout assertions](#kb-440)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-439 · Replace contract digests with the canonical fingerprint encoding](#kb-439)**<br>🔴 critical · `feature` · 6/10 |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-438 · Implement the complete runtime status set and owned error details](#kb-438)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-442 · Add attachments with their lifecycle, admission and awaitClosed](#kb-442)**<br>🔴 critical · `feature` · 9/10 | — | — | — | — | **[KB-385 · Pass interface references as values in C and C++](#kb-385)**<br>🔴 critical · `feature` · 7/10 |
-| **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-357 · Generate a module together with its source dependencies in one plan](#kb-357)**<br>🔴 critical · `feature` · 6/10 |
-| **[KB-359 · Configure naming categories, cases and affixes](#kb-359)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-356 · Consolidate the Kanban board](#kb-356)**<br>🟡 medium · `chore` · 3/10 |
-| **[KB-360 · Generate variants](#kb-360)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-355 · Focus the specification on source generation](#kb-355)**<br>🟠 high · `docs` · 6/10 |
-| **[KB-361 · Generate date, timestamp and duration](#kb-361)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-354 · Configure every implemented target in the module YAML](#kb-354)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-363 · Generate lists of records](#kb-363)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-353 · Take module identity from the YAML manifest](#kb-353)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-365 · Generate the stream engine in the core and C/C++](#kb-365)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 |
-| **[KB-368 · Generate the C++20 awaitable and C typed completion callbacks](#kb-368)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-369 · Generate DataRef storage and C/C++ buffer views](#kb-369)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-375 · Run Linux sanitizers over the generated fixtures](#kb-375)**<br>🟠 high · `test` · 5/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-379 · Generate cross-module imports for C and C++](#kb-379)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-381 · Generate cross-module imports for Kotlin](#kb-381)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-382 · Generate cross-module imports for Dart](#kb-382)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-383 · Generate cross-module imports for WASM and JS/TS](#kb-383)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-384 · Generate public constants for every implemented target](#kb-384)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-386 · Pass interface references as values in Swift, Objective-C, Kotlin, Dart and WASM](#kb-386)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-387 · Validate inherited operation redeclarations](#kb-387)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-388 · Generate interface inheritance](#kb-388)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-389 · Generate overloaded operations](#kb-389)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-390 · Validate concrete generic expansions and their owners](#kb-390)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-391 · Generate generic records and specialization aliases](#kb-391)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-394 · Generate Result for Objective-C and WASM/JS/TS](#kb-394)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-396 · Generate sets and maps](#kb-396)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-397 · Generate enum and flags lists for managed targets](#kb-397)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-398 · Generate nested collections and optional elements](#kb-398)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-402 · Lower CancellationToken parameters and the cancellable-start companion](#kb-402)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-406 · Read typed YAML scalars](#kb-406)**<br>🟠 high · `feature` · 3/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-409 · Generate C and C++ include prefixes, per-declaration headers and umbrella headers](#kb-409)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
-| **[KB-410 · Configure the Swift module name and emit its package manifest](#kb-410)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | — |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | — | — | — | — | **[KB-442 · Add attachments with their lifecycle, admission and awaitClosed](#kb-442)**<br>🔴 critical · `feature` · 9/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-440 · Emit the ABI layout inventory and compiled layout assertions](#kb-440)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-439 · Replace contract digests with the canonical fingerprint encoding](#kb-439)**<br>🔴 critical · `feature` · 6/10 |
+| **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-438 · Implement the complete runtime status set and owned error details](#kb-438)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-359 · Configure naming categories, cases and affixes](#kb-359)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-385 · Pass interface references as values in C and C++](#kb-385)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-360 · Generate variants](#kb-360)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-357 · Generate a module together with its source dependencies in one plan](#kb-357)**<br>🔴 critical · `feature` · 6/10 |
+| **[KB-361 · Generate date, timestamp and duration](#kb-361)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-356 · Consolidate the Kanban board](#kb-356)**<br>🟡 medium · `chore` · 3/10 |
+| **[KB-363 · Generate lists of records](#kb-363)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-355 · Focus the specification on source generation](#kb-355)**<br>🟠 high · `docs` · 6/10 |
+| **[KB-365 · Generate the stream engine in the core and C/C++](#kb-365)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-354 · Configure every implemented target in the module YAML](#kb-354)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-368 · Generate the C++20 awaitable and C typed completion callbacks](#kb-368)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-353 · Take module identity from the YAML manifest](#kb-353)**<br>🟠 high · `feature` · 4/10 |
+| **[KB-369 · Generate DataRef storage and C/C++ buffer views](#kb-369)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 |
+| **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-375 · Run Linux sanitizers over the generated fixtures](#kb-375)**<br>🟠 high · `test` · 5/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-379 · Generate cross-module imports for C and C++](#kb-379)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
+| **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-381 · Generate cross-module imports for Kotlin](#kb-381)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-382 · Generate cross-module imports for Dart](#kb-382)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-383 · Generate cross-module imports for WASM and JS/TS](#kb-383)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-384 · Generate public constants for every implemented target](#kb-384)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-386 · Pass interface references as values in Swift, Objective-C, Kotlin, Dart and WASM](#kb-386)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-387 · Validate inherited operation redeclarations](#kb-387)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-388 · Generate interface inheritance](#kb-388)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-389 · Generate overloaded operations](#kb-389)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-390 · Validate concrete generic expansions and their owners](#kb-390)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-391 · Generate generic records and specialization aliases](#kb-391)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-394 · Generate Result for Objective-C and WASM/JS/TS](#kb-394)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-396 · Generate sets and maps](#kb-396)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-397 · Generate enum and flags lists for managed targets](#kb-397)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-398 · Generate nested collections and optional elements](#kb-398)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-402 · Lower CancellationToken parameters and the cancellable-start companion](#kb-402)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-406 · Read typed YAML scalars](#kb-406)**<br>🟠 high · `feature` · 3/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-409 · Generate C and C++ include prefixes, per-declaration headers and umbrella headers](#kb-409)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-410 · Configure the Swift module name and emit its package manifest](#kb-410)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-413 · Generate one Apple module when Swift and Objective-C are both declared](#kb-413)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
 | **[KB-422 · Remove raw ABI handles from the Swift and JS/TS public APIs](#kb-422)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-443 · Bind host executors and enforce thread affinity at admission](#kb-443)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | — |
@@ -69,6 +68,7 @@
 | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 | — | — | — | — | — |
 | **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-493 · Pass optional, list, result and async interface references in C and C++](#kb-493)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-366 · Generate static operations in C and C++](#kb-366)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-367 · Generate the service registry in the core and C/C++](#kb-367)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | — |
@@ -1290,7 +1290,7 @@ Generate C# bindings with SafeHandle ownership and cancellation-aware tasks (sec
 
 #### Description
 
-Freeze layouts, handle encoding, status values and table sizes after the representative host proofs (section 11). Depends on [KB-438](#kb-438), [KB-439](#kb-439), [KB-440](#kb-440) and [KB-441](#kb-441).
+Freeze layouts, handle encoding, status values and table sizes after the representative host proofs (section 11). Depends on [KB-438](#kb-438), [KB-439](#kb-439), [KB-440](#kb-440) and [KB-441](#kb-441), and on the remaining core ABI surface of [KB-364](#kb-364), [KB-365](#kb-365), [KB-443](#kb-443), [KB-444](#kb-444) and [KB-445](#kb-445), so the freeze happens once.
 
 #### Acceptance criteria
 
@@ -2783,20 +2783,24 @@ All 64 C entry points use `PG_API` and `PG_CALL`, and `POLYGLUE_SHARED` builds a
 ### KB-442
 
 - **Title:** Add attachments with their lifecycle, admission and awaitClosed
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 9
+- **Finished:** 2026-11-30
 
 #### Description
 
-The core has only a context with counters, and the Dart adapter keys attachments by thread ID, which section 13 forbids (sections 11 and 13).
+The core has only a context with counters, and the Dart adapter keys attachments by thread ID, which section 13 forbids (sections 11 and 13). Rebinding the Dart, JNI and Apple adapters needs the executor affinity of [KB-443](#kb-443) and belongs to [KB-494](#kb-494).
 
 #### Acceptance criteria
 
-- [ ] The C ABI has attach, closeAttachment, shutdownContext and awaitClosed, and a timeout reports DRAIN_PENDING and can resume.
-- [ ] Every setup step can be failure-injected and rolls back with no partially open state.
-- [ ] Dart, JNI and Apple adapters bind to core attachments instead of thread identity.
+- [x] The C ABI has attach, closeAttachment, shutdownContext and awaitClosed, and a timeout reports DRAIN_PENDING and can resume.
+- [x] Every setup step can be failure-injected and rolls back with no partially open state.
+
+#### Verification
+
+The core adds `pg_context_attach`, `pg_attachment_close`, `pg_attachment_await_closed`, `pg_attachment_release` and `pg_context_await_closed`, and `pg_context_close` is the shutdown that closes every attachment. Providers created in an attachment count toward its drain, and each pin is an execution. A closing attachment rejects pins with `PG_CLOSED_ATTACHMENT` and provider creation. Every drain counter now decrements under one drain mutex with a condition variable, so awaits wake without polling and resume after `PG_DRAIN_PENDING`. The new `attachment-lifecycle` native test covers admission, resumable awaits across threads, context shutdown and an allocation failure at every point of attach, each leaving a context that closes with `PG_OK`. All 13 native tests passed with AppleClang 21 on macOS arm64 under ASan and UBSan and under ThreadSanitizer.
 
 #### Attachments
 
@@ -3888,6 +3892,28 @@ C and C++ pass references to synchronous interfaces as parameters, results and r
 
 - None
 
+### KB-494
+
+- **Title:** Bind the Dart, JNI and Apple adapters to core attachments
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 6
+
+#### Description
+
+The Dart adapter keys its attachment by owner thread ID, which section 13 forbids, and the JNI and Apple adapters have no attachment. Bind each host domain to a core attachment with executor affinity (sections 11 and 13). Depends on [KB-442](#kb-442) and [KB-443](#kb-443).
+
+#### Acceptance criteria
+
+- [ ] Dart, JNI and Apple adapters create, close and await a core attachment per host domain.
+- [ ] No adapter decides affinity from a thread identity.
+- [ ] Closing one host's attachment leaves other attachments of the context open.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -3910,7 +3936,7 @@ C and C++ pass references to synchronous interfaces as parameters, results and r
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-494. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-495. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

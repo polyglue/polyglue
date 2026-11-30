@@ -66,3 +66,8 @@ add_executable(context-reference context-reference.c)
 set_target_properties(context-reference PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_link_libraries(context-reference PRIVATE PolyGlue::runtime)
 add_test(NAME context-reference COMMAND context-reference)
+
+add_executable(attachment-lifecycle attachment-lifecycle.cpp)
+set_target_properties(attachment-lifecycle PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(attachment-lifecycle PRIVATE PolyGlue::runtime Threads::Threads)
+add_test(NAME attachment-lifecycle COMMAND attachment-lifecycle)

@@ -11,6 +11,7 @@
 #include <unordered_map>
 
 #include "async-ticket.hpp"
+#include "attachment.hpp"
 #include "cancellation-ticket.hpp"
 #include "context.hpp"
 #include "ticket-kind.hpp"
@@ -30,6 +31,11 @@ class Runtime {
     pg_status create(pg_token scope, const pg_provider_descriptor& descriptor, pg_token& owner);
     pg_status reference_context(pg_token ticket, pg_token& reference);
     pg_status release_reference(pg_token reference);
+    pg_status attach(pg_token scope, pg_token& attachment);
+    pg_status close_attachment(pg_token attachment);
+    pg_status await_attachment(pg_token attachment, std::uint64_t timeout_milliseconds);
+    pg_status release_attachment(pg_token attachment);
+    pg_status await_context(pg_token control, std::uint64_t timeout_milliseconds);
     pg_status retain(pg_token owner, pg_token& retained);
     pg_status enter(pg_token owner, pg_contract_id contract, std::uint32_t table_size, pg_provider_call& call);
     pg_status retire(pg_token ticket, TicketKind kind);
@@ -63,6 +69,7 @@ class Runtime {
     pg_status check(pg_token token, TicketKind kind) const;
     pg_status find_context(pg_token control, std::shared_ptr<Context>& context) const;
     pg_status find_admission(pg_token scope, std::shared_ptr<Context>& context) const;
+    pg_status find_attachment(pg_token token, std::shared_ptr<Attachment>& attachment) const;
     pg_status find_provider(pg_token token, TicketKind kind, std::shared_ptr<Provider>& provider) const;
     pg_status find_async(pg_token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const;
     pg_status find_cancellation(pg_token token, TicketKind kind, const CancellationTicket*& ticket) const;
@@ -82,6 +89,7 @@ class Runtime {
     std::unordered_map<std::uint64_t, CancellationTicket> cancellation_tickets_;
     std::unordered_map<std::uint64_t, ValueTicket> value_tickets_;
     std::unordered_map<std::uint64_t, std::shared_ptr<Context>> references_;
+    std::unordered_map<std::uint64_t, std::shared_ptr<Attachment>> attachments_;
 };
 
 }  // namespace polyglue

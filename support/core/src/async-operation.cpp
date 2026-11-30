@@ -12,7 +12,7 @@ AsyncOperation::~AsyncOperation() {
     notification.reset();
     payload.reset();
     work.reset();
-    context->live_operations.fetch_sub(1, std::memory_order_release);
+    context->retire(context->live_operations);
 }
 
 void AsyncOperation::track() noexcept {

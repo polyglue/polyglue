@@ -25,6 +25,14 @@ Every fallible function returns a `pg_status`. `PG_OK` is zero and means success
 
 `polyglue/error-details.h` creates owned details from a failure status and UTF-8 operation, phase and message views of at most `PG_MAX_ERROR_DETAIL_BYTES` bytes each. The output pointer must be null on entry. `PG_RESOURCE_EXHAUSTED` leaves it null, so the original status survives an allocation failure. Read the copied fields with the accessors and destroy the details once with `pg_error_details_destroy`. C++ `polyglue::RuntimeError::what`, Swift `PolyGlueRuntimeError.name`, the Objective-C error description, Kotlin `PolyGlueRuntimeError.name`, Dart `PolyGlueError.name` and JavaScript `PolyGlueError.statusName` report the symbolic name.
 
+## Attachments and shutdown
+
+An attachment is one closable host execution domain inside a context. `pg_context_attach` creates one from the context control or a context reference. A provider created with the attachment as its scope belongs to it, and every invocation pin counts as an execution of that attachment.
+
+`pg_attachment_close` revokes admission: new pins fail with `PG_CLOSED_ATTACHMENT` and new providers cannot be created in it. It returns `PG_OK` when the attachment has drained and `PG_DRAIN_PENDING` while its providers or executions remain. `pg_attachment_await_closed` waits up to a timeout in milliseconds and returns `PG_DRAIN_PENDING` when the drain is incomplete, so the caller can wait again. `pg_attachment_release` frees a closed and drained attachment.
+
+`pg_context_close` is the context shutdown. It closes every attachment of the context as well as the context itself, and `pg_context_await_closed` waits for the whole context to drain, including unreleased attachments and context references. Attachment creation either publishes an open attachment or returns a failure with no partial state.
+
 ## Owned text and byte values
 
 The candidate C11 API in `polyglue/value.h` provides independent copies of binary bytes and UTF-8 text. A `pg_bytes_view` carries an address and an explicit 64-bit byte count. The caller keeps the source range readable and stable for each validation or copy. A zero-length view may use a null address. The prototype uses the specification's 64 MiB individual value limit. Per-context resource configuration remains open. [Generated C and C++ bindings](native-generation.md#text-and-bytes)

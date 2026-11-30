@@ -12,7 +12,7 @@ ValueBuffer::ValueBuffer(std::shared_ptr<Context> context, pg_value_kind kind) :
 
 ValueBuffer::~ValueBuffer() {
     storage_.reset();
-    context_->live_values.fetch_sub(1, std::memory_order_release);
+    context_->retire(context_->live_values);
 }
 
 std::span<std::uint8_t> ValueBuffer::allocate(std::uint64_t size) {

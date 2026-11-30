@@ -189,6 +189,12 @@ pg_status Runtime::close(pg_token control) {
         }
 
         context->closing = true;
+
+        for (auto& [ticket, attachment] : attachments_) {
+            if (attachment->context == context) {
+                attachment->closing = true;
+            }
+        }
     }
 
     for (;;) {
