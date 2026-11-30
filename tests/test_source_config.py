@@ -4,7 +4,7 @@ import pytest
 
 from polyglue.config_yaml import read_config_yaml
 from polyglue.semantic_error import SemanticError
-from polyglue.source_config import analyze_source_config
+from polyglue.source_config import analyze_source_config, load_source_config
 
 
 def write_config(path: Path, text: str) -> Path:
@@ -15,9 +15,7 @@ def write_config(path: Path, text: str) -> Path:
 
 def test_loads_project_and_standalone_modules_with_pinned_relative_dependencies(tmp_path):
     project = write_config(tmp_path / "polyglue.yaml", "project: {name: application, version: 1.0.0}\nmodules: [consumer/module.yaml, shared/module.yaml, consumer/module.yaml]\n")
-    consumer = write_config(
-        tmp_path / "consumer/module.yaml", "module: {name: application.consumer}\nsources: &inputs ['source/*.idl']\nexcludes: [source/excluded.idl]\ndependencies:\n  arbitrary_alias: {mode: source, path: ../shared/module.yaml, version: 2.0.0}\n  second_alias: {mode: source, path: ../shared/module.yaml}\n"
-    )
+    consumer = write_config(tmp_path / "consumer/module.yaml", "module: {name: application.consumer}\nsources: &inputs ['source/*.idl']\nexcludes: [source/excluded.idl]\ndependencies:\n  arbitrary_alias: {path: ../shared/module.yaml, version: 2.0.0}\n  second_alias: {path: ../shared/module.yaml}\n")
     write_config(tmp_path / "consumer/source/service.idl", "import shared.Message; record Service { message: Message; }")
     write_config(tmp_path / "consumer/source/excluded.idl", "This is deliberately invalid.")
     write_config(tmp_path / "shared/module.yaml", "module: {name: shared, version: 2.0.0}")
@@ -45,18 +43,25 @@ def test_loads_project_module_paths_through_bounded_yaml_alias(tmp_path):
         ("module: {name: sample}\ntargets: {unknown: {}}", "unsupported targets keys: unknown"),
         ("module: {name: sample}\ntargets: {kotlin: {unknown: pkg}}", "unsupported targets.kotlin keys: unknown"),
         ('module: {name: sample}\ntargets: {kotlin: {package: ""}}', "targets.kotlin.package must be a nonempty string"),
-        ("module: {name: sample}\ntargets: {kotlin: {package: com..sample}}", "Invalid Kotlin package"),
-        ("module: {name: sample}\ntargets: {kotlin: {package: java.sample}}", "Invalid Kotlin package"),
-        ("module: {name: sample}\ntargets: {kotlin: {package: kotlin.sample}}", "Invalid Kotlin package"),
-        ("module: {name: sample}\ntargets: {cpp: {namespace: std::sample}}", "Invalid C\\+\\+ namespace"),
-        ('module: {name: sample}\ntargets: {cpp: {namespace: "sample::"}}', "Invalid C\\+\\+ namespace"),
-        ("module: {name: sample}\ntargets: {cpp: {namespace: sample::under__score}}", "Invalid C\\+\\+ namespace"),
-        ("module: {name: sample}\ntargets: {cpp: {namespace: sample::char32_t}}", "Invalid C\\+\\+ namespace"),
-        ("module: {name: sample}\ntargets: {objc: {module: App.Sample}}", "Invalid Objective-C module"),
-        ("module: {name: sample}\ntargets: {objc: {module: class}}", "Invalid Objective-C module"),
+        ("module: {name: sample}\ntargets: {kotlin: {package: com..sample}}", "Invalid targets.kotlin.package"),
+        ("module: {name: sample}\ntargets: {kotlin: {package: java.sample}}", "Invalid targets.kotlin.package"),
+        ("module: {name: sample}\ntargets: {kotlin: {package: kotlin.sample}}", "Invalid targets.kotlin.package"),
+        ("module: {name: sample}\ntargets: {cpp: {namespace: std::sample}}", "Invalid targets.cpp.namespace"),
+        ('module: {name: sample}\ntargets: {cpp: {namespace: "sample::"}}', "Invalid targets.cpp.namespace"),
+        ("module: {name: sample}\ntargets: {cpp: {namespace: sample::under__score}}", "Invalid targets.cpp.namespace"),
+        ("module: {name: sample}\ntargets: {cpp: {namespace: sample::char32_t}}", "Invalid targets.cpp.namespace"),
+        ("module: {name: sample}\ntargets: {objc: {module: App.Sample}}", "Invalid targets.objc.module"),
+        ("module: {name: sample}\ntargets: {objc: {module: class}}", "Invalid targets.objc.module"),
         ("module: {name: sample}\ntargets: {objc: {prefix: [AC]}}", "must be an Objective-C identifier prefix"),
         ("module: {name: sample}\ntargets: {objc: {prefix: AC-}}", "must be an Objective-C identifier prefix"),
         ("module: {name: sample}\ntargets: {objc: {prefix: AC__}}", "must be an Objective-C identifier prefix"),
+        ("module: {name: sample}\ntargets: {swift: {prefix: App}}", "unsupported targets.swift keys: prefix"),
+        ("module: {name: sample}\ntargets: {c: {prefix: App}}", "Invalid targets.c.prefix"),
+        ("module: {name: sample}\ntargets: {c: {prefix: pg}}", "Invalid targets.c.prefix"),
+        ("module: {name: sample}\ntargets: {dart: {package: Sample}}", "Invalid targets.dart.package"),
+        ("module: {name: sample}\ntargets: {wasm: {output: ../outside}}", "targets.wasm.output must be a relative path"),
+        ("module: {name: sample}\ntargets: {wasm: {output: /tmp/out}}", "targets.wasm.output must be a relative path"),
+        ("module: {name: sample}\ntargets: {wasm: {output: 'out/./wasm'}}", "targets.wasm.output must be a relative path"),
         ("module: []", "module must be a mapping"),
         ("module: {name: ''}", "module.name must be a nonempty string"),
         ("module: {name: 'bad-name'}", "Invalid module name"),
@@ -66,8 +71,8 @@ def test_loads_project_module_paths_through_bounded_yaml_alias(tmp_path):
         ("module: {name: sample}\nsources: idl/main.idl", "sources must be a list"),
         ("module: {name: sample}\nsources: [[]]", "sources must be a nonempty string"),
         ('module: {name: sample}\nsources: ["invalid\\0path"]', "sources must be a nonempty string"),
-        ("module: {name: sample}\ndependencies: {other: {path: missing.yaml, mode: prebuilt}}", "requires mode: source"),
-        ("module: {name: sample}\ndependencies: {other: {mode: source, path: missing.yaml}}", "Cannot resolve the configuration file"),
+        ("module: {name: sample}\ndependencies: {other: {path: missing.yaml, mode: prebuilt}}", "Unknown or unsupported dependency other keys: mode"),
+        ("module: {name: sample}\ndependencies: {other: {path: missing.yaml}}", "Cannot resolve the configuration file"),
         ("modules: []", "Select at least one source module"),
         ("modules: [missing.yaml]", "Cannot resolve the configuration file"),
         ("modules: [.]", "Configuration must be a regular file"),
@@ -99,6 +104,17 @@ def test_rejects_invalid_module_name_derived_from_directory(tmp_path, directory)
     assert raised.value.code == "SOURCE_CONFIG"
 
 
+def test_target_blocks_declare_targets_settings_and_outputs(tmp_path):
+    text = "module: {name: sample}\ntargets:\n  c: {prefix: app_core, output: native/c}\n  swift: {}\n  dart: {package: app_sample}\n  objc: {prefix: ''}"
+    config = write_config(tmp_path / "module.yaml", text)
+    _, manifests, roots = load_source_config(config)
+    manifest = manifests[roots[0]]
+
+    assert manifest.targets == ("c", "swift", "dart", "objc")
+    assert (manifest.output("c"), manifest.output("swift")) == ("native/c", "generated/swift")
+    assert (manifest.c_prefix, manifest.dart_package, manifest.objc_prefix, manifest.cpp_namespace) == ("app_core", "app_sample", "", None)
+
+
 def test_rejects_duplicate_logical_module_owners(tmp_path):
     config = write_config(tmp_path / "polyglue.yaml", "modules: [module.yaml, duplicate.yaml]")
     write_config(tmp_path / "module.yaml", "module: {name: shared}")
@@ -111,13 +127,13 @@ def test_rejects_duplicate_logical_module_owners(tmp_path):
 
 
 def test_rejects_mismatched_dependency_version_and_source_cycle(tmp_path):
-    config = write_config(tmp_path / "module.yaml", "module: {name: root}\ndependencies: {child: {mode: source, path: child.yaml, version: 1.0.0}}")
+    config = write_config(tmp_path / "module.yaml", "module: {name: root}\ndependencies: {child: {path: child.yaml, version: 1.0.0}}")
     child = write_config(tmp_path / "child.yaml", "module: {name: child}")
 
     with pytest.raises(SemanticError, match="requires version 1.0.0; found unversioned"):
         analyze_source_config(config)
 
-    write_config(child, "module: {name: child, version: 1.0.0}\ndependencies: {root: {mode: source, path: module.yaml}}")
+    write_config(child, "module: {name: child, version: 1.0.0}\ndependencies: {root: {path: module.yaml}}")
 
     with pytest.raises(SemanticError, match="Module dependency cycle") as raised:
         analyze_source_config(config)

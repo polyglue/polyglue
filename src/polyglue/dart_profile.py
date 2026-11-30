@@ -20,8 +20,8 @@ _RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "extern
 
 
 class DartProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan) -> None:
-        self.package = "polyglue_generated_" + plan.namespace.replace("::", "_")
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None) -> None:
+        self.package = package or "polyglue_generated_" + plan.namespace.replace("::", "_")
         self.layout = WordLayout(plan, span, "DART")
         self.contract = contract_words(plan)
         names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}

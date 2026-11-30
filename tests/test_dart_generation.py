@@ -23,6 +23,9 @@ def test_dart_emits_native_package_with_exact_types_and_shared_abi(tmp_path):
     assert (dart / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     assert "dart/pubspec.yaml" in paths
     assert "name: polyglue_generated_sample_tools" in (dart / "dart/pubspec.yaml").read_text(encoding="utf-8")
+    config.write_text("module: {name: sample_tools}\nsources: [demo.idl]\ntargets: {dart: {package: sample_bindings}}\n", encoding="utf-8")
+    compiler.generate("dart", tmp_path / "named-bundle")
+    assert "name: sample_bindings" in (tmp_path / "named-bundle/dart/pubspec.yaml").read_text(encoding="utf-8")
     src = dart / "dart/lib/src"
     record = (src / "pg_sample_tools_value_value.dart").read_text(encoding="utf-8")
     assert "final BigInt upper;" in record

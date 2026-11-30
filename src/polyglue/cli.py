@@ -8,6 +8,7 @@ from pathlib import Path
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
 from polyglue.source_config import analyze_source_config
+from polyglue.source_span import SourceSpan
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -21,11 +22,11 @@ def main(argv: list[str] | None = None) -> int:
     generate = commands.add_parser("generate", help="Generate native binding sources")
 
     for command in (validate, generate):
-        command.add_argument("--config", type=Path, default=Path("polyglue.yaml"))
-        command.add_argument("--target", required=True)
-        command.add_argument("--json", action="store_true")
+        command.add_argument("--config", type=Path, default=Path("polyglue.yaml"), help="Path to a module or project manifest")
+        command.add_argument("--target", help="Target to process. Defaults to every target declared in the module YAML")
+        command.add_argument("--json", action="store_true", help="Emit a JSON result or diagnostic")
 
-    generate.add_argument("--output", type=Path, required=True)
+    generate.add_argument("--output", type=Path, help="Output directory. Defaults to targets.<target>.output or generated/<target> beside the module YAML")
     generate.add_argument("--overwrite-owned", action="store_true")
     options = parser.parse_args(argv)
 
@@ -36,16 +37,23 @@ def main(argv: list[str] | None = None) -> int:
             message = f"Analyzed {len(result.units)} source files and {len(result.symbols)} declarations."
         else:
             compiler = Compiler.from_file(options.config)
+            targets = _targets(compiler, options)
 
             if options.command == "validate":
-                plan = compiler.validate(options.target)
-                module = ".".join(plan.module)
-                counts = {"module": module, "target": options.target}
-                message = f"Validated {options.target} bindings for {module}."
+                plans = [compiler.validate(target) for target in targets]
+                module = ".".join(plans[0].module)
+                counts = {"module": module, "targets": list(targets)}
+                message = f"Validated {', '.join(targets)} bindings for {module}."
             else:
-                files = compiler.generate(options.target, options.output, overwrite_owned=options.overwrite_owned)
-                counts = {"target": options.target, "files": files}
-                message = f"Generated {len(files)} files in {options.output}."
+                results = []
+
+                for target in targets:
+                    output = options.output or compiler.prepare_output(target)
+                    files = compiler.generate(target, output, overwrite_owned=options.overwrite_owned)
+                    results.append({"target": target, "output": str(output), "files": list(files)})
+
+                counts = {"targets": results}
+                message = "\n".join(f"Generated {len(result['files'])} {result['target']} files in {result['output']}." for result in results)
     except SemanticError as error:
         if options.json:
             diagnostic = {"code": error.code, "message": str(error), "span": asdict(error.span), "related": [asdict(span) for span in error.related]}
@@ -65,3 +73,20 @@ def main(argv: list[str] | None = None) -> int:
         print(message)
 
     return 0
+
+
+def _targets(compiler: Compiler, options: argparse.Namespace) -> tuple[str, ...]:
+    span = SourceSpan(options.config.as_posix(), 1, 1, 1, 1, 0, 0)
+
+    if options.target is not None:
+        return (options.target,)
+
+    targets = compiler.declared_targets()
+
+    if not targets:
+        raise SemanticError("TARGET_REQUIRED", "Choose --target or declare targets in the module YAML", span)
+
+    if options.command == "generate" and options.output is not None and len(targets) > 1:
+        raise SemanticError("TARGET_REQUIRED", "Choose --target when --output is used with several declared targets", span)
+
+    return targets

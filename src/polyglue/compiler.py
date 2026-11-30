@@ -13,7 +13,9 @@ from polyglue.native_names import valid_cpp_namespace
 from polyglue.native_plan import NativePlan
 from polyglue.objc_profile import ObjcProfile
 from polyglue.semantic_error import SemanticError
+from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_config import load_source_config
+from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
 from polyglue.swift_profile import swift_identifier, swift_throwing_types, swift_type, validate_swift
@@ -32,16 +34,45 @@ class Compiler:
         plan, _, _ = self._prepare(target)
         return plan
 
+    def declared_targets(self) -> tuple[str, ...]:
+        _, manifest = self._load()
+        return manifest.targets
+
+    def prepare_output(self, target: str) -> Path:
+        _, manifest = self._load()
+        root = manifest.path.parent
+        output = root.joinpath(*manifest.output(target).split("/"))
+        current = root
+
+        for part in output.relative_to(root).parts[:-1]:
+            current = current / part
+
+            if current.is_symlink() or (current.exists() and not current.is_dir()):
+                raise SemanticError("OUTPUT_PATH", f"Configured output path component is not a plain directory: {current}", self._span())
+
+            current.mkdir(exist_ok=True)
+
+        return output
+
+    def _span(self) -> SourceSpan:
+        return SourceSpan(self.config.as_posix(), 1, 1, 1, 1, 0, 0)
+
+    def _load(self) -> tuple[SourceAnalysis, SourceManifest]:
+        analysis, manifests, roots = load_source_config(self.config)
+
+        if len(roots) != 1:
+            raise SemanticError("NATIVE_MODULES", "The native backend currently accepts one logical module", self._span())
+
+        return analysis, manifests[roots[0]]
+
     def _prepare(self, target: str) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None]:
-        span = SourceSpan(self.config.as_posix(), 1, 1, 1, 1, 0, 0)
+        span = self._span()
 
         if target not in {"c", "cpp", "dart", "swift", "kotlin", "objc", "wasm"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
-        analysis, manifests = load_source_config(self.config)
-        plan = lower_native(analysis, span, target)
-
-        manifest = manifests[plan.module]
+        analysis, manifest = self._load()
+        plan = lower_native(analysis, span, target, manifest.c_prefix)
 
         if target == "cpp":
             namespace = manifest.cpp_namespace or plan.namespace
@@ -57,7 +88,7 @@ class Compiler:
         profile = None
 
         if target == "dart":
-            profile = DartProfile(plan, span)
+            profile = DartProfile(plan, span, package=manifest.dart_package)
 
         if target == "kotlin":
             profile = KotlinProfile(plan, span, package=manifest.kotlin_package)

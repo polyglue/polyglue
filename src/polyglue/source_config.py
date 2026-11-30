@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 from polyglue.config_yaml import ConfigValue, config_error, read_config_yaml
@@ -11,16 +12,20 @@ from polyglue.source_module import SourceModule
 
 _PACKAGE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
 _OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
+_C_PREFIX = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
+_DART_PACKAGE = re.compile(r"[a-z][a-z0-9_]*")
+_OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
+_TARGET_KEYS = {"c": {"prefix"}, "cpp": {"namespace"}, "swift": set(), "objc": {"module", "prefix"}, "kotlin": {"package"}, "dart": {"package"}, "wasm": set()}
 _VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 _MAX_MANIFESTS = 256
 
 
 def analyze_source_config(config: Path) -> SourceAnalysis:
-    analysis, _ = load_source_config(config)
+    analysis, _, _ = load_source_config(config)
     return analysis
 
 
-def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ...], SourceManifest]]:
+def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ...], SourceManifest], tuple[tuple[str, ...], ...]]:
     config = _manifest_path(config)
     document = read_config_yaml(config)
 
@@ -71,8 +76,9 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
 
         modules[manifest.name] = SourceModule(path, frozenset(dependencies), manifest.sources, manifest.excludes)
 
-    analysis = analyze_sources(modules, (manifests[path].name for path in root_paths))
-    return analysis, {name: manifests[path] for name, path in owners.items()}
+    roots = tuple(dict.fromkeys(manifests[path].name for path in root_paths))
+    analysis = analyze_sources(modules, roots)
+    return analysis, {name: manifests[path] for name, path in owners.items()}, roots
 
 
 def _load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceManifest:
@@ -96,51 +102,72 @@ def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
     edges = []
 
     for alias, entry in dependencies.items():
-        dependency = _mapping(path, entry, f"dependency {alias}", {"mode", "path", "version"})
-
-        if dependency.get("mode") != "source":
-            raise config_error(path, f"Dependency {alias} requires mode: source for source analysis")
-
+        dependency = _mapping(path, entry, f"dependency {alias}", {"path", "version"})
         relative_path = _text(path, dependency.get("path"), "dependency.path")
         dependency_version = _version(path, dependency)
         edges.append((_manifest_path(path.parent / relative_path), dependency_version))
 
-    targets = _mapping(path, config.get("targets", {}), "targets", {"cpp", "kotlin", "objc"})
-    cpp = _mapping(path, targets.get("cpp", {}), "targets.cpp", {"namespace"})
-    kotlin = _mapping(path, targets.get("kotlin", {}), "targets.kotlin", {"package"})
-    objc = _mapping(path, targets.get("objc", {}), "targets.objc", {"module", "prefix"})
-    package = None
-    cpp_namespace = None
-    objc_module = None
-    objc_prefix = None
+    targets = _mapping(path, config.get("targets", {}), "targets", set(_TARGET_KEYS))
+    blocks = {target: _mapping(path, entry, f"targets.{target}", _TARGET_KEYS[target] | {"output"}) for target, entry in targets.items()}
+    outputs = tuple((target, _output(path, block["output"], target)) for target, block in blocks.items() if "output" in block)
+    c_prefix = _setting(path, blocks, "c", "prefix", _valid_c_prefix)
+    cpp_namespace = _setting(path, blocks, "cpp", "namespace", valid_cpp_namespace)
+    objc_module = _setting(path, blocks, "objc", "module", valid_clang_module)
+    objc_prefix = _objc_prefix(path, blocks.get("objc", {}))
+    kotlin_package = _setting(path, blocks, "kotlin", "package", _valid_kotlin_package)
+    dart_package = _setting(path, blocks, "dart", "package", _valid_dart_package)
 
-    if "package" in kotlin:
-        package = _text(path, kotlin["package"], "targets.kotlin.package")
+    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package)
 
-        if not _PACKAGE_NAME.fullmatch(package) or package.split(".", 1)[0] in {"java", "kotlin"}:
-            raise config_error(path, f"Invalid Kotlin package: {package}")
 
-    if "namespace" in cpp:
-        cpp_namespace = _text(path, cpp["namespace"], "targets.cpp.namespace")
+def _setting(path: Path, blocks: dict[str, dict[str, ConfigValue]], target: str, key: str, valid: Callable[[str], bool]) -> str | None:
+    block = blocks.get(target, {})
 
-        if not valid_cpp_namespace(cpp_namespace):
-            raise config_error(path, f"Invalid C++ namespace: {cpp_namespace}")
+    if key not in block:
+        return None
 
-    if "module" in objc:
-        objc_module = _text(path, objc["module"], "targets.objc.module")
+    label = f"targets.{target}.{key}"
+    value = _text(path, block[key], label)
 
-        if not valid_clang_module(objc_module):
-            raise config_error(path, f"Invalid Objective-C module: {objc_module}")
+    if not valid(value):
+        raise config_error(path, f"Invalid {label}: {value}")
 
-    if "prefix" in objc:
-        prefix = objc["prefix"]
+    return value
 
-        if not isinstance(prefix, str) or not _OBJC_PREFIX.fullmatch(prefix) or "__" in prefix:
-            raise config_error(path, "targets.objc.prefix must be an Objective-C identifier prefix or an empty string")
 
-        objc_prefix = prefix
+def _objc_prefix(path: Path, block: dict[str, ConfigValue]) -> str | None:
+    if "prefix" not in block:
+        return None
 
-    return SourceManifest(tuple(name.split(".")), version, sources, excludes, tuple(edges), package, cpp_namespace, objc_module, objc_prefix)
+    prefix = block["prefix"]
+
+    if not isinstance(prefix, str) or not _OBJC_PREFIX.fullmatch(prefix) or "__" in prefix:
+        raise config_error(path, "targets.objc.prefix must be an Objective-C identifier prefix or an empty string")
+
+    return prefix
+
+
+def _output(path: Path, value: ConfigValue, target: str) -> str:
+    label = f"targets.{target}.output"
+    output = _text(path, value, label)
+    parts = output.split("/")
+
+    if any(not _OUTPUT_COMPONENT.fullmatch(part) or part in {".", ".."} for part in parts):
+        raise config_error(path, f"{label} must be a relative path of plain directory names inside the module directory")
+
+    return output
+
+
+def _valid_c_prefix(prefix: str) -> bool:
+    return _C_PREFIX.fullmatch(prefix) is not None and prefix not in {"pg", "polyglue"}
+
+
+def _valid_kotlin_package(package: str) -> bool:
+    return _PACKAGE_NAME.fullmatch(package) is not None and package.split(".", 1)[0] not in {"java", "kotlin"}
+
+
+def _valid_dart_package(package: str) -> bool:
+    return _DART_PACKAGE.fullmatch(package) is not None
 
 
 def _module_name(path: Path, metadata: dict[str, ConfigValue]) -> str:

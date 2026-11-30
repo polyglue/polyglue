@@ -246,7 +246,7 @@ The examples in this table show independent IDL fragments. Module dependencies a
 | Static operation | `static version(): int32;` on `Device` | 🧭 `Device::version()` | 🧭 `Device.version()` | 🧭 `try Device.version()` |
 | Static factory | `static open(): Device;` on `Device` | 🧭 `auto device = Device::open()` | 🧭 `val device = Device.open()` | 🧭 `let device = try Device.open()` |
 
-🧪 The source frontend resolves imports, aliases and references in supplied module descriptors. It preserves documentation comments and annotation syntax. Declarations are public by default and also accept an explicit `public` modifier. Generated bundles currently accept one logical module and public declarations. See [source analysis](source-analysis.md) for the verified analysis surface and [IDL language rules](../PROJECT.md#4-idl-language) for full semantics.
+🧪 The source frontend resolves imports, aliases and references in supplied module descriptors. It preserves documentation comments and annotation syntax. Declarations are public by default and also accept an explicit `public` modifier. Generated bundles currently accept one logical module and public declarations. See [configuration](configuration.md) for the module YAML and CLI and [IDL language rules](../PROJECT.md#4-idl-language) for full semantics.
 
 ## 🛠️ Features configured outside the IDL
 

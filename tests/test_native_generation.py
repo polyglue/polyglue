@@ -169,10 +169,36 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
     arguments = ["--config", str(config), "--target", "c", "--json"]
 
     assert main(["validate", *arguments]) == 0
-    assert json.loads(capsys.readouterr().out) == {"module": "demo", "target": "c"}
+    assert json.loads(capsys.readouterr().out) == {"module": "demo", "targets": ["c"]}
     assert set(tmp_path.iterdir()) == initial
     assert main(["generate", *arguments, "--output", str(destination)]) == 0
-    assert json.loads(capsys.readouterr().out) == {"target": "c", "files": ["polyglue-native.h"]}
+    assert json.loads(capsys.readouterr().out) == {"targets": [{"target": "c", "output": str(destination), "files": ["polyglue-native.h"]}]}
+
+
+def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path, capsys):
+    config = project(tmp_path)
+    no_targets = ["--config", str(config)]
+
+    assert main(["validate", *no_targets]) == 1
+    assert "TARGET_REQUIRED: Choose --target or declare targets" in capsys.readouterr().err
+
+    config.write_text("module: {name: demo}\nsources: [main.idl]\ntargets:\n  c: {prefix: app_demo, output: build/native/c}\n  cpp: {}\n", encoding="utf-8")
+
+    assert main(["validate", *no_targets]) == 0
+    assert capsys.readouterr().out == "Validated c, cpp bindings for demo.\n"
+    assert main(["generate", *no_targets, "--output", str(tmp_path / "out")]) == 1
+    assert "Choose --target when --output is used" in capsys.readouterr().err
+    assert main(["generate", *no_targets]) == 0
+    assert capsys.readouterr().out == f"Generated 1 c files in {tmp_path / 'build/native/c'}.\nGenerated 2 cpp files in {tmp_path / 'generated/cpp'}.\n"
+    assert "struct app_demo_value_outer" in (tmp_path / "build/native/c/polyglue-native.h").read_text(encoding="utf-8")
+    assert (tmp_path / "generated/cpp/polyglue-native.hpp").is_file()
+
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "build/native").rename(tmp_path / "moved")
+    (tmp_path / "build/native").symlink_to(tmp_path / "elsewhere")
+    assert main(["generate", *no_targets, "--target", "c"]) == 1
+    assert "OUTPUT_PATH: Configured output path component is not a plain directory" in capsys.readouterr().err
+    assert not any((tmp_path / "elsewhere").iterdir())
 
 
 @pytest.mark.parametrize(
@@ -632,6 +658,12 @@ def test_rejects_wrong_targets_empty_selection_and_multi_module_plan(tmp_path):
     config.write_text("modules: [first/module.yaml, second/module.yaml]", encoding="utf-8")
     with pytest.raises(SemanticError) as raised:
         Compiler.from_file(config).validate("cpp")
+    assert raised.value.code == "NATIVE_MODULES"
+
+    dependent = first / "module.yaml"
+    dependent.write_text("module: {name: demo}\nsources: [main.idl]\ndependencies: {other: {path: ../second/module.yaml}}", encoding="utf-8")
+    with pytest.raises(SemanticError) as raised:
+        Compiler.from_file(dependent).validate("cpp")
     assert raised.value.code == "NATIVE_MODULES"
 
 

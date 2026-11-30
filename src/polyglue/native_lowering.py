@@ -39,14 +39,14 @@ _SCALAR_SEQUENCES = {(kind,) for kind in _ARRAY_KINDS}
 _NOMINAL_KINDS = {DeclarationKind.ENUM, DeclarationKind.FLAGS}
 
 
-def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str) -> NativePlan:
+def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str, c_prefix: str | None) -> NativePlan:
     if not analysis.units:
         raise SemanticError("NATIVE_EMPTY", "Select at least one IDL source to generate native bindings", source_span)
 
     module = analysis.units[0].header.name
     module_c_parts = tuple(lower_names(part, source_span, type_name=True, c_prefixed=True)[0] for part in module)
 
-    prefix = "pg_" + "_".join(module_c_parts)
+    prefix = c_prefix or "pg_" + "_".join(module_c_parts)
     namespace = "::".join(module_c_parts)
     entries = {}
 

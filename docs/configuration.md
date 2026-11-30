@@ -1,0 +1,94 @@
+# Configuration
+
+PolyGlue reads one `module.yaml` beside your IDL files. Every key is optional. Anything you leave out uses the default shown below. The command line only chooses the manifest, the target and, optionally, the output directory.
+
+## Quick start
+
+From the repository, set up the locked environment and check the entry point.
+
+~~~bash
+make sync
+uv run --locked polyglue --version
+~~~
+
+Create a folder named `account` with this `account.idl`. IDL files have no module line, because the manifest owns the module identity.
+
+~~~idl
+record Account {
+    id: uint64;
+}
+
+interface Accounts {
+    load(id: uint64): Account;
+}
+~~~
+
+Add a `module.yaml` next to it that selects the file and declares two targets.
+
+~~~yaml
+sources: [account.idl]
+targets:
+  cpp: {}
+  kotlin:
+    package: com.example.account
+~~~
+
+Then analyze, validate and generate.
+
+~~~bash
+uv run --locked polyglue analyze-sources --config account/module.yaml
+uv run --locked polyglue validate --config account/module.yaml
+uv run --locked polyglue generate --config account/module.yaml
+~~~
+
+Without `--target`, `validate` and `generate` process every target declared under `targets`. Here they write `account/generated/cpp` and `account/generated/kotlin`. Pass `--target cpp` to process one target, and `--output path` to write that target somewhere else. With `--json`, results and diagnostics are printed as JSON. Every failure exits with status 1 and prints a diagnostic with a symbolic code and source location.
+
+## Module settings
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `module.name` | The manifest directory name with `-` replaced by `_` | Logical module name. Dot-separated segments must be IDL identifiers and cannot be reserved IDL words. `user-profile/module.yaml` defines `user_profile`. |
+| `module.version` | Unversioned | Optional `MAJOR.MINOR.PATCH` version. |
+| `sources` | `[idl/**/*.idl]` | Files or glob patterns relative to the manifest. Every selected file belongs to this module. |
+| `excludes` | `[]` | Files or patterns removed from `sources`. |
+| `dependencies.<alias>.path` | Required per dependency | Path to another module's `module.yaml`. Its IDL is analyzed with its own settings. |
+| `dependencies.<alias>.version` | No constraint | Exact version the dependency's `module.version` must match. |
+
+The alias in `dependencies` is local to the manifest. It never renames the dependency's logical module, so IDL imports always use the dependency's module name, such as `import domain.User;`.
+
+## Target settings
+
+A block under `targets` declares that target and holds its settings. An empty block such as `swift: {}` declares the target with all defaults.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `targets.<target>.output` | `generated/<target>` | Output directory relative to the manifest. It must use plain directory names inside the module directory. The command line `--output` overrides it. |
+| `targets.c.prefix` | `pg_` followed by the module name in snake case | Prefix of every generated C ABI symbol. Every target uses the same C ABI, so this prefix applies to all targets of the module. It must be lowercase snake case and cannot be `pg` or `polyglue`. |
+| `targets.cpp.namespace` | The module name segments joined by `::` | Public C++ namespace. See [native generation](native-generation.md). |
+| `targets.objc.module` | The module name in PascalCase | Clang module name. See [Objective-C generation](objc-generation.md). |
+| `targets.objc.prefix` | `PG` followed by the module name in PascalCase | Objective-C class prefix. An empty string emits unprefixed names. |
+| `targets.kotlin.package` | `polyglue.generated.<module>` | Kotlin package. It cannot start with `java` or `kotlin`. See [Kotlin generation](kotlin-generation.md). |
+| `targets.dart.package` | `polyglue_generated_<module>` | Dart package name written to the generated `pubspec.yaml`. See [Dart generation](dart-generation.md). |
+
+The supported target names are `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart` and `wasm`. The `wasm` target also writes the JavaScript module and TypeScript declarations. Unknown keys and invalid values fail with the key path, and nothing is written.
+
+## Several modules
+
+A `polyglue.yaml` project file lists module manifests, resolved relative to the project file. Optional `project` metadata holds a name and version. With no `--config` argument, the CLI reads `polyglue.yaml` in the current directory.
+
+~~~yaml
+modules:
+  - domain/module.yaml
+  - repository/module.yaml
+~~~
+
+`analyze-sources` analyzes every listed module and its dependencies. Binding generation currently accepts one logical module per invocation.
+
+## Local verification
+
+~~~bash
+make lint test
+make dist
+~~~
+
+The test command verifies exact statement and branch coverage for every Python production file. The distribution command builds the generator wheel and source distribution under `dist/`.
