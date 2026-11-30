@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (119 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (67 tasks, 30 days) |
+| TODO (118 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (0 tasks) | TESTING (0 tasks) | DONE (68 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-367 · Generate the service registry in the core and C/C++](#kb-367)**<br>🟠 high · `feature` · 8/10 | — | — | — | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-458 · Generate registry adapters for Kotlin, Swift, Dart and JS](#kb-458)**<br>🟠 high · `feature` · 7/10 | — | — | — | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-509 · Pass interface references through async operations in C and C++](#kb-509)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-499 · Pass DataRef through async operations, optionals, lists and results in C and C++](#kb-499)**<br>🟠 high · `feature` · 5/10 |
@@ -29,50 +29,49 @@
 | **[KB-452 · Generate WASM Promise async in both directions](#kb-452)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-389 · Generate overloaded operations in C and C++](#kb-389)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-453 · Generate callback adapters for Swift, Objective-C, Kotlin, Dart and WASM](#kb-453)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-388 · Generate interface inheritance in C and C++](#kb-388)**<br>🟠 high · `feature` · 7/10 |
 | **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-387 · Validate inherited operation redeclarations](#kb-387)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-458 · Generate registry adapters for Kotlin, Swift, Dart and JS](#kb-458)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-385 · Pass interface references as values in C and C++](#kb-385)**<br>🔴 critical · `feature` · 7/10 |
-| **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-384 · Generate public constants in C and C++](#kb-384)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-379 · Generate cross-module imports for C and C++](#kb-379)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-377 · Validate annotations against the catalog](#kb-377)**<br>🟡 medium · `feature` · 4/10 |
-| **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-375 · Run Linux sanitizers over the generated fixtures](#kb-375)**<br>🟠 high · `test` · 5/10 |
-| **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-369 · Generate DataRef storage and C/C++ buffer views](#kb-369)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-469 · Run the cross-language acceptance callers](#kb-469)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-368 · Generate the C++20 awaitable and C typed completion callbacks](#kb-368)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-365 · Generate the stream engine in the core and C/C++](#kb-365)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | — | **[KB-364 · Generate callback handles in the core and C/C++](#kb-364)**<br>🔴 critical · `feature` · 7/10 |
-| **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-363 · Generate lists of records in C and C++](#kb-363)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-361 · Generate date, timestamp and duration in C and C++](#kb-361)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-479 · Complete the untrusted-input security review with negative tests](#kb-479)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-360 · Generate variants in C and C++](#kb-360)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-480 · Add the C and C++ compiler matrix on Linux, Windows and macOS](#kb-480)**<br>🟠 high · `ci` · 4/10 | — | — | — | — | **[KB-359 · Configure naming categories, cases and affixes](#kb-359)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-481 · Add the Kotlin desktop JVM job](#kb-481)**<br>🟠 high · `ci` · 4/10 | — | — | — | — | **[KB-357 · Generate a module together with its source dependencies in one plan](#kb-357)**<br>🔴 critical · `feature` · 6/10 |
-| **[KB-482 · Add the remaining Apple platforms](#kb-482)**<br>🟠 high · `ci` · 6/10 | — | — | — | — | **[KB-356 · Consolidate the Kanban board](#kb-356)**<br>🟡 medium · `chore` · 3/10 |
-| **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 | — | — | — | — | **[KB-355 · Focus the specification on source generation](#kb-355)**<br>🟠 high · `docs` · 6/10 |
-| **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 | — | — | — | — | **[KB-354 · Configure every implemented target in the module YAML](#kb-354)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-353 · Take module identity from the YAML manifest](#kb-353)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 |
-| **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-496 · Apply naming at module level and on the managed targets](#kb-496)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-500 · Generate lists of records on the managed targets and recursive record lists](#kb-500)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-501 · Generate variants on the managed targets and with reference payloads](#kb-501)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
-| **[KB-502 · Generate date, timestamp and duration on the managed targets](#kb-502)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-503 · Generate public constants on the managed targets](#kb-503)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-507 · Generate overloads on the managed targets and across inheritance](#kb-507)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-508 · Lower CancellationToken on the managed targets and add cancellable-start companions](#kb-508)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-510 · Generate sets, maps and uuid keys on the managed targets](#kb-510)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-512 · Pass references to interfaces with async operations in C and C++](#kb-512)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-515 · Give every C++ function an owning class and namespace](#kb-515)**<br>🟠 high · `refactor` · 5/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-366 · Generate static operations in C and C++](#kb-366)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
-| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
+| **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-385 · Pass interface references as values in C and C++](#kb-385)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-384 · Generate public constants in C and C++](#kb-384)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-379 · Generate cross-module imports for C and C++](#kb-379)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-377 · Validate annotations against the catalog](#kb-377)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-375 · Run Linux sanitizers over the generated fixtures](#kb-375)**<br>🟠 high · `test` · 5/10 |
+| **[KB-469 · Run the cross-language acceptance callers](#kb-469)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-369 · Generate DataRef storage and C/C++ buffer views](#kb-369)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-368 · Generate the C++20 awaitable and C typed completion callbacks](#kb-368)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | — | **[KB-367 · Generate the service registry in the core and C/C++](#kb-367)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-365 · Generate the stream engine in the core and C/C++](#kb-365)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-364 · Generate callback handles in the core and C/C++](#kb-364)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-479 · Complete the untrusted-input security review with negative tests](#kb-479)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-363 · Generate lists of records in C and C++](#kb-363)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-480 · Add the C and C++ compiler matrix on Linux, Windows and macOS](#kb-480)**<br>🟠 high · `ci` · 4/10 | — | — | — | — | **[KB-361 · Generate date, timestamp and duration in C and C++](#kb-361)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-481 · Add the Kotlin desktop JVM job](#kb-481)**<br>🟠 high · `ci` · 4/10 | — | — | — | — | **[KB-360 · Generate variants in C and C++](#kb-360)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-482 · Add the remaining Apple platforms](#kb-482)**<br>🟠 high · `ci` · 6/10 | — | — | — | — | **[KB-359 · Configure naming categories, cases and affixes](#kb-359)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 | — | — | — | — | **[KB-357 · Generate a module together with its source dependencies in one plan](#kb-357)**<br>🔴 critical · `feature` · 6/10 |
+| **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 | — | — | — | — | **[KB-356 · Consolidate the Kanban board](#kb-356)**<br>🟡 medium · `chore` · 3/10 |
+| **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-355 · Focus the specification on source generation](#kb-355)**<br>🟠 high · `docs` · 6/10 |
+| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-354 · Configure every implemented target in the module YAML](#kb-354)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-353 · Take module identity from the YAML manifest](#kb-353)**<br>🟠 high · `feature` · 4/10 |
+| **[KB-496 · Apply naming at module level and on the managed targets](#kb-496)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 |
+| **[KB-500 · Generate lists of records on the managed targets and recursive record lists](#kb-500)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-501 · Generate variants on the managed targets and with reference payloads](#kb-501)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-502 · Generate date, timestamp and duration on the managed targets](#kb-502)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-503 · Generate public constants on the managed targets](#kb-503)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
+| **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-507 · Generate overloads on the managed targets and across inheritance](#kb-507)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-508 · Lower CancellationToken on the managed targets and add cancellable-start companions](#kb-508)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-510 · Generate sets, maps and uuid keys on the managed targets](#kb-510)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-512 · Pass references to interfaces with async operations in C and C++](#kb-512)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-515 · Give every C++ function an owning class and namespace](#kb-515)**<br>🟠 high · `refactor` · 5/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-366 · Generate static operations in C and C++](#kb-366)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-405 · Implement `targets.dart.integer_profile`](#kb-405)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-408 · Publish a machine-readable configuration schema with setting origins](#kb-408)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-411 · Configure the Swift argument label policy](#kb-411)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
@@ -1173,11 +1172,11 @@ Generate static contracts, binding tokens and default-context selection (section
 ### KB-367
 
 - **Title:** Generate the service registry in the core and C/C++
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 8
-- **Progress:** The core registry and the C++ API are implemented and pass locally: 20 native support tests, including the new `service-registry` and `registry-races` tests, under ASan, UBSan and TSan, all 29 native fixtures with the new `native-registry` example under ASan and UBSan, Python with exact 100% coverage and the Swift and Objective-C workflow steps. Async C++ proxies now take their context from the owner, so `connect` takes only the owner. Waiting for GitHub CI.
+- **Finished:** 2026-11-30
 
 #### Description
 
@@ -1185,9 +1184,13 @@ The registry is how one layer finds a service another layer registered, without 
 
 #### Acceptance criteria
 
-- [ ] Registration, replacement, removal and shutdown follow section 14.
-- [ ] Ordinary interface references keep working without the registry.
-- [ ] A C++ example registers a service and gets it back by type, and native tests cover the policies, the restoration sequence, stale tokens and concurrent removal under ASan, UBSan and TSan.
+- [x] Registration, replacement, removal and shutdown follow section 14.
+- [x] Ordinary interface references keep working without the registry.
+- [x] A C++ example registers a service and gets it back by type, and native tests cover the policies, the restoration sequence, stale tokens and concurrent removal under ASan, UBSan and TSan.
+
+#### Verification
+
+The core implements the registry behind `polyglue/registry.h` (`a2e29ad`): default and scoped registries, the default selection behind the global registry, fixed and dynamic lookup, `contains`, the Reject, Replace and ScopedOverride policies with restoration, registration controls, attachment detach and context shutdown. A dynamic reference resolves at each admission, including async starts. C++ uses `ServiceRegistry`, `ServiceRegistration` and `DefaultContext` over generated `ServiceTraits`, and async C++ proxies now take their context from the owner. Locally, the 20 native support tests passed under ASan, UBSan and TSan, including the new `service-registry` and `registry-races` tests, all 29 native fixtures passed under ASan and UBSan, including `native-registry`, and Python passed with exact 100% coverage. GitHub CI on `b1a0a8c` passed Python, C, CXX, Kotlin, Dart, WASM, Swift and Objective-C, plus the Support release, Linux sanitizer and macOS TSan jobs. Its macOS ASan job was cancelled by the runner, as on earlier revisions, and was requested again.
 
 #### Attachments
 
@@ -3245,10 +3248,11 @@ Factories construct providers through typed static bindings (sections 4 and 14).
 ### KB-458
 
 - **Title:** Generate registry adapters for Kotlin, Swift, Dart and JS
-- **Status:** todo
+- **Status:** doing
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** Swift is done and passes locally: the `ServiceRegistry` support classes and a typed `register`, `get` and `contains` per interface. The `examples/registry` sample registers a C++ `Translator` used from Swift and a Swift `MediaPlayer` used from C++ and Swift. Kotlin is next.
 
 #### Description
 

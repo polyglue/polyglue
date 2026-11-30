@@ -5,7 +5,7 @@ namespace polyglue {
 polyglue_status Runtime::create_cancellation(polyglue_token control, polyglue_token& source) {
     const std::lock_guard lock(stored_mutex);
     std::shared_ptr<Context> context;
-    const auto status = find_context(control, context);
+    const auto status = find_admission(control, context);
 
     if (status != POLYGLUE_OK) {
         return status;

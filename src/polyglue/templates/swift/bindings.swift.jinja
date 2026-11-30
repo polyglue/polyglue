@@ -118,10 +118,18 @@ private final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cp
 {% if interface.has_async %}
     private let owner: polyglue_token
     private let context: polyglue_token
+    private let reference: PolyGlueContextReference?
 
     init(taking owner: polyglue_token, context: polyglue_token) {
         self.owner = owner
         self.context = context
+        reference = nil
+    }
+
+    init(taking owner: polyglue_token, reference: PolyGlueContextReference) {
+        self.owner = owner
+        context = reference.token
+        self.reference = reference
     }
 
     deinit {
@@ -202,5 +210,33 @@ public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: Po
     try PolyGlueProvider.check(polyglue_provider_leave(call.pin))
     return polyglue_swift_{{ interface.c_name }}_Proxy(provider: provider)
 {% endif %}
+}
+
+extension ServiceRegistry {
+    public func register(_ type: (any {{ interface.cpp_name }}).Type, _ implementation: any {{ interface.cpp_name }} & Swift.Sendable, policy: RegistrationPolicy = .reject) throws -> ServiceRegistration {
+        let scope = try reference()
+        let owner = try bind(implementation, in: scope.token)
+        return try register(owner, as: Self.{{ interface.c_name }}_key(), policy: policy)
+    }
+
+    /// A fixed lookup keeps the provider registered now, and a dynamic lookup follows the active registration on every call.
+    public func get(_ type: (any {{ interface.cpp_name }}).Type, mode: LookupMode = .fixed) throws -> any {{ interface.cpp_name }} {
+{% if interface.has_async %}
+        let scope = try reference()
+        let owner = try lookUp(Self.{{ interface.c_name }}_key(), mode: mode)
+        return polyglue_swift_{{ interface.c_name }}_Proxy(taking: owner, reference: scope)
+{% else %}
+        let owner = try lookUp(Self.{{ interface.c_name }}_key(), mode: mode)
+        return polyglue_swift_{{ interface.c_name }}_Proxy(provider: PolyGlueProvider(taking: owner))
+{% endif %}
+    }
+
+    public func contains(_ type: (any {{ interface.cpp_name }}).Type) throws -> Bool {
+        try contains(Self.{{ interface.c_name }}_key())
+    }
+
+    private static func {{ interface.c_name }}_key() -> polyglue_service_key {
+        key("{{ interface.identity }}", contract: {{ interface.c_name }}_contract(), tableSize: MemoryLayout<{{ interface.c_name }}_table>.stride)
+    }
 }
 {% endfor %}

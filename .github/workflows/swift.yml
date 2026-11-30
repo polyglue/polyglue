@@ -72,6 +72,17 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name PlaybackBindings -emit-module -emit-module-path "$work/modules/PlaybackBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libPlaybackBindings.a"
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/audio -Xcc "-I$bundle/support/c/include" examples/apple/audio/*.swift "$work/modules/libPlaybackBindings.a" "$work/audio-native/libapple-audio-fixture.a" "$work/audio-native/support/libpolyglue-runtime.a" -lc++ -o "$work/audio"
           "$work/audio"
+      - name: Service registry
+        run: |
+          work="$PWD/build/apple"
+          bundle="$work/registry-swift"
+          uv run --locked polyglue generate --target swift --config examples/registry/module.yaml --output "$bundle"
+          uv run --locked polyglue generate --target cpp --config examples/registry/module.yaml --output "$work/registry-cpp"
+          cmake -S examples/registry/native -B "$work/registry-native" -DPOLYGLUE_CPP_BUNDLE="$work/registry-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/registry-native" --parallel
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name ServicesBindings -emit-module -emit-module-path "$work/modules/ServicesBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libServicesBindings.a"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/registry -Xcc "-I$bundle/support/c/include" examples/apple/registry/*.swift "$work/modules/libServicesBindings.a" "$work/registry-native/libservices-native.a" "$work/registry-native/support/libpolyglue-runtime.a" -lc++ -o "$work/registry"
+          "$work/registry"
       - name: Async
         run: sh examples/apple/async/check.sh
       - name: iOS

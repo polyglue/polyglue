@@ -1,0 +1,4 @@
+module ServicesHost {
+    header "../../registry/native/services-host.h"
+    export *
+}

@@ -1,0 +1,10 @@
+/// Translates short phrases. The C++ layer implements and registers it.
+interface Translator {
+    translate(text: string, language: string): string;
+}
+
+/// Plays audio or video. Swift on Apple platforms and Kotlin on Android implement and register it.
+interface MediaPlayer {
+    async play(url: string): void;
+    async pause(): void;
+}
