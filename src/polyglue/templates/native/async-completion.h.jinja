@@ -1,0 +1,82 @@
+{% set has_result = operation.result.c_name != "void" %}
+{% set result_type = operation.result.owned_name or operation.result.c_name %}
+typedef void (PG_CALL *{{ operation.async_prefix }}_completion)(void *user, pg_status status{% if has_result %}, {{ result_type }} *result{% endif %});
+
+typedef struct {{ operation.async_prefix }}_completion_state {
+    pg_token operation;
+    {{ operation.async_prefix }}_completion completion;
+    void *user;
+    int completed;
+} {{ operation.async_prefix }}_completion_state;
+
+static inline void {{ operation.async_prefix }}_completion_deliver({{ operation.async_prefix }}_completion_state *state) {
+{% if has_result %}
+    {{ result_type }} result = {{ plan.guard }}_ZERO;
+    pg_status status = {{ operation.async_prefix }}_take(state->operation, &result);
+{% else %}
+    pg_status status = {{ operation.async_prefix }}_take(state->operation);
+{% endif %}
+
+    if (status == PG_NOT_READY) {
+        status = PG_INVALID_STATE;
+    }
+
+    state->completed = 1;
+    (void)pg_async_operation_release(state->operation);
+    state->completion(state->user, status{% if has_result %}, status == PG_OK ? &result : NULL{% endif %});
+}
+
+static inline void PG_CALL {{ operation.async_prefix }}_completion_ready(void *data) {
+    {{ operation.async_prefix }}_completion_deliver(({{ operation.async_prefix }}_completion_state *)data);
+}
+
+static inline void PG_CALL {{ operation.async_prefix }}_completion_release(void *data) {
+    {{ operation.async_prefix }}_completion_state *state = ({{ operation.async_prefix }}_completion_state *)data;
+
+    if (!state->completed) {
+        {{ operation.async_prefix }}_completion_deliver(state);
+    }
+
+    free(state);
+}
+
+/* The completion runs exactly once after an accepted start, on the thread that completes the operation.
+   On PG_OK it receives the result{% if operation.result.owned_name %} and owns it{% endif %}. A failed start never runs it. */
+static inline pg_status {{ operation.async_prefix }}_start_completion(pg_token context, pg_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, {{ operation.async_prefix }}_completion completion, void *user) {
+    if (!completion) {
+        return PG_INVALID_ARGUMENT;
+    }
+
+    {{ operation.async_prefix }}_completion_state *state = ({{ operation.async_prefix }}_completion_state *)calloc(1, sizeof(*state));
+
+    if (!state) {
+        return PG_RESOURCE_EXHAUSTED;
+    }
+
+    state->completion = completion;
+    state->user = user;
+    pg_status status = {{ operation.async_prefix }}_start(context, owner, NULL{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, &state->operation);
+
+    if (status != PG_OK) {
+        free(state);
+        return status;
+    }
+
+    pg_notification watch = {state, {{ operation.async_prefix }}_completion_ready, {{ operation.async_prefix }}_completion_release};
+    status = pg_async_watch(state->operation, &watch);
+
+    if (status == PG_OK) {
+        return PG_OK;
+    }
+
+    if (status == PG_CLOSED_CONTEXT) {
+        {{ operation.async_prefix }}_completion_deliver(state);
+        free(state);
+        return PG_OK;
+    }
+
+    (void)pg_async_cancel(state->operation);
+    (void)pg_async_operation_release(state->operation);
+    free(state);
+    return status;
+}
