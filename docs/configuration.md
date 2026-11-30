@@ -72,6 +72,29 @@ A block under `targets` declares that target and holds its settings. An empty bl
 
 The supported target names are `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart` and `wasm`. The `wasm` target also writes the JavaScript module and TypeScript declarations. Unknown keys and invalid values fail with the key path, and nothing is written.
 
+## Compiler limits
+
+`compiler.limits` bounds the input of one invocation. Every key is optional and takes a positive integer.
+
+| Key | Default | Bounds |
+| --- | --- | --- |
+| `max_text_input_bytes` | 16777216 | Each IDL file |
+| `max_total_input_bytes` | 268435456 | All IDL files of the invocation |
+| `max_syntax_depth` | 256 | Nesting of brackets in one file |
+| `max_declarations` | 100000 | Declarations of all modules |
+| `max_specializations` | 10000 | `specialize` declarations |
+| `max_specialization_depth` | 128 | One chain of specializations that refer to each other |
+
+~~~yaml
+compiler:
+  limits:
+    max_syntax_depth: 64
+~~~
+
+Both the project YAML and module YAML files accept the block. Each limit takes the smallest value declared by the project and every module in the invocation, including dependencies, so a module can only tighten a limit. An overrun names the module chain that brought the file in, or the chain of specializations.
+
+YAML values use the YAML 1.2 core spellings. `true`, `false`, `null` and plain decimal integers are typed, and a key accepts them only where this reference allows them. Spellings such as `yes`, `on`, `0x10` and `1_000` fail with a hint, so quote them when you mean text. A quoted number such as `"256"` is a string and is rejected where an integer is required.
+
 ## Several modules
 
 A `polyglue.yaml` project file lists module manifests, resolved relative to the project file. Optional `project` metadata holds a name and version. With no `--config` argument, the CLI reads `polyglue.yaml` in the current directory.

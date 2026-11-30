@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import yaml
@@ -8,12 +9,14 @@ from yaml.reader import ReaderError
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-type ConfigValue = str | list[ConfigValue] | dict[str, ConfigValue]
+type ConfigValue = str | bool | int | None | list[ConfigValue] | dict[str, ConfigValue]
 
 _MAX_BYTES = 256 * 1024
 _MAX_DEPTH = 32
 _MAX_EXPANDED_NODES = 16_384
 _STRING_TAG = "tag:yaml.org,2002:str"
+_SCALARS = {"tag:yaml.org,2002:bool": {"true": True, "false": False}, "tag:yaml.org,2002:null": {"null": None, "~": None, "": None}}
+_INTEGER = re.compile(r"-?(?:0|[1-9][0-9]*)")
 
 
 def read_config_yaml(path: Path) -> ConfigValue:
@@ -64,6 +67,19 @@ def read_config_yaml(path: Path) -> ConfigValue:
 
         if isinstance(node, ScalarNode) and node.tag == _STRING_TAG:
             return node.value
+
+        # Only YAML 1.2 core spellings are typed, so yes, on, 0x10 and 1_000 never become booleans or integers by accident.
+        if isinstance(node, ScalarNode) and node.tag in _SCALARS:
+            if node.value not in _SCALARS[node.tag]:
+                raise config_error(path, f"Use true, false or null instead of {node.value!r}, or quote the string", node.start_mark)
+
+            return _SCALARS[node.tag][node.value]
+
+        if isinstance(node, ScalarNode) and node.tag == "tag:yaml.org,2002:int":
+            if not _INTEGER.fullmatch(node.value):
+                raise config_error(path, f"Integers use plain decimal digits: {node.value}", node.start_mark)
+
+            return int(node.value)
 
         active.add(node)
 

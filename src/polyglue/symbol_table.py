@@ -6,7 +6,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_unit import SourceUnit
 
 
-def index_symbols(units: Iterable[SourceUnit], *, max_declarations: int = 100_000) -> Mapping[tuple[str, ...], Declaration]:
+def index_symbols(units: Iterable[SourceUnit], *, max_declarations: int = 100_000, chains: Mapping[tuple[str, ...], str] | None = None) -> Mapping[tuple[str, ...], Declaration]:
     if max_declarations <= 0:
         raise ValueError("The declaration limit must be positive")
 
@@ -22,7 +22,8 @@ def index_symbols(units: Iterable[SourceUnit], *, max_declarations: int = 100_00
                 raise SemanticError("DUPLICATE_SYMBOL", f"Duplicate declaration: {'.'.join(identity)}", declaration.span, (previous.span,))
 
             if len(symbols) >= max_declarations:
-                raise SemanticError("DECLARATION_LIMIT", "Resolved declaration limit exceeded", declaration.span)
+                chain = f" (module chain: {chains[unit.header.name]})" if chains else ""
+                raise SemanticError("DECLARATION_LIMIT", f"Resolved declaration limit exceeded{chain}", declaration.span)
 
             symbols[identity] = declaration
 

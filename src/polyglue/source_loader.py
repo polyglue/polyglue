@@ -9,7 +9,7 @@ from polyglue.source_span import SourceSpan
 from polyglue.source_unit import SourceUnit
 
 
-def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_file_bytes: int = 16 * 1024 * 1024, max_total_bytes: int = 256 * 1024 * 1024, max_depth: int = 256) -> tuple[SourceUnit, ...]:
+def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_file_bytes: int = 16 * 1024 * 1024, max_total_bytes: int = 256 * 1024 * 1024, max_depth: int = 256, chains: Mapping[tuple[str, ...], str] | None = None) -> tuple[SourceUnit, ...]:
     limits = (max_file_bytes, max_total_bytes, max_depth)
     if any(type(limit) is not int or limit <= 0 for limit in limits):
         raise ValueError("Source limits must be positive")
@@ -37,6 +37,7 @@ def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_
 
     for path in sorted(canonical_paths, key=lambda value: value.as_posix()):
         module_name = canonical_paths[path]
+        chain = f" (module chain: {chains[module_name]})" if chains else ""
         span = _file_span(path)
         if not path.is_file():
             raise SemanticError("SOURCE_PATH", f"Source path is not a regular file: {path}", span)
@@ -50,10 +51,10 @@ def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_
             raise SemanticError("SOURCE_READ", f"Cannot read source file: {path}", span) from error
 
         if len(raw) > max_file_bytes:
-            raise SemanticError("SOURCE_FILE_LIMIT", f"Source file exceeds the byte limit: {path}", span)
+            raise SemanticError("SOURCE_FILE_LIMIT", f"Source file exceeds the byte limit: {path}{chain}", span)
 
         if len(raw) > remaining:
-            raise SemanticError("SOURCE_TOTAL_LIMIT", f"Cumulative source byte limit exceeded: {path}", span)
+            raise SemanticError("SOURCE_TOTAL_LIMIT", f"Cumulative source byte limit exceeded: {path}{chain}", span)
 
         remaining -= len(raw)
 
@@ -75,7 +76,7 @@ def load_source_units(sources: Mapping[tuple[str, ...], Iterable[Path]], *, max_
             location = SourceSpan(path.as_posix(), line, column, line, column, offset, offset)
             raise SemanticError("IDL_SYNTAX", "Invalid IDL syntax", location) from error
         except ValueError as error:
-            raise SemanticError("IDL_LITERAL_OR_LIMIT", str(error), span) from error
+            raise SemanticError("IDL_LITERAL_OR_LIMIT", f"{error}{chain}", span) from error
 
         units.append(unit)
 

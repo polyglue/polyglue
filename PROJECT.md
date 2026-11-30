@@ -1277,7 +1277,7 @@ targets:
 | `formatting.*`, `targets.<id>.formatting.*` | Section 7.6 | Planned |
 | `file_header.*`, `targets.<id>.file_header.*` | Generated warning on, other header fields off | Planned |
 | `targets.<id>.templates.*` | Built-in templates, `inherit_builtin: true` | Planned |
-| `compiler.limits.*` | Section 10.7 | Planned |
+| `compiler.limits.*` | Section 10.7 | Accepted |
 
 A target-specific default is shown only for its target. Unsupported properties fail with the key path and a reason. No advertised setting may be ignored.
 
@@ -1328,11 +1328,11 @@ modules:
   - modules/network/module.yaml
 
 compiler:
-  limits:             # Planned. Applies to the whole invocation.
+  limits:             # Applies to the whole invocation.
     max_total_input_bytes: 268435456
 ```
 
-`modules` must list at least one manifest, resolved relative to the project file. The generator visits each listed module and its transitive source dependencies, up to 256 manifests. `project` and `modules` are accepted today. `compiler.limits` is planned. When `--config` is omitted, the CLI reads `polyglue.yaml` in the current directory.
+`modules` must list at least one manifest, resolved relative to the project file. The generator visits each listed module and its transitive source dependencies, up to 256 manifests. `project`, `modules` and `compiler.limits` are accepted. When `--config` is omitted, the CLI reads `polyglue.yaml` in the current directory.
 
 ### 6.7 Dependencies between modules
 
@@ -2190,6 +2190,7 @@ Malformed or hostile input must fail without uncontrolled recursion, memory use 
 | `compiler.limits.max_specialization_depth` | 128 | One expansion path |
 
 - Values are positive integers, not booleans, floats or coercible strings. Inputs are never silently truncated.
+- The project YAML and every module YAML in the invocation may set limits, and each limit takes the smallest declared value, so no manifest can loosen another's limit.
 - Transitive imports, manifest definitions and expansions are counted before allocation. Cycles and duplicate identities are detected independently of numeric limits.
 - Nesting is checked before recursive descent. Diagnostics and error recovery are bounded too.
 - Diagnostics report source spans and the import or expansion chain.

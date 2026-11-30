@@ -18,6 +18,7 @@ class SourceManifest:
     objc_prefix: str | None
     kotlin_package: str | None
     dart_package: str | None
+    limits: dict[str, int]
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

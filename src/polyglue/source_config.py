@@ -2,6 +2,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+from polyglue.compiler_limits import LIMIT_KEYS, CompilerLimits
 from polyglue.config_yaml import ConfigValue, config_error, read_config_yaml
 from polyglue.native_names import valid_clang_module, valid_cpp_namespace
 from polyglue.parser import valid_identifier
@@ -33,7 +34,8 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
     is_project = isinstance(document, dict) and "modules" in document
 
     if is_project:
-        project = _mapping(config, document, "project configuration", {"project", "modules"})
+        project = _mapping(config, document, "project configuration", {"project", "modules", "compiler"})
+        project_limits = _limits(config, project)
 
         if "project" in project:
             metadata = _mapping(config, project["project"], "project", {"name", "version"})
@@ -50,6 +52,7 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
     else:
         root_paths = (config,)
         manifests = {config: _read_module(config, document)}
+        project_limits = {}
 
     pending = list(reversed(root_paths))
     owners: dict[tuple[str, ...], Path] = {}
@@ -80,7 +83,12 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
         modules[manifest.name] = SourceModule(path, frozenset(dependencies), manifest.sources, manifest.excludes)
 
     roots = tuple(dict.fromkeys(manifests[path].name for path in root_paths))
-    analysis = analyze_sources(modules, roots)
+    limits = CompilerLimits().tighten(project_limits)
+
+    for path in sorted(owners.values()):
+        limits = limits.tighten(manifests[path].limits)
+
+    analysis = analyze_sources(modules, roots, limits)
     selected = tuple(sorted(owners)) if is_project else roots
     return analysis, {name: manifests[path] for name, path in owners.items()}, selected
 
@@ -96,7 +104,7 @@ def _load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceM
 
 
 def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
-    config = _mapping(path, document, "module configuration", {"module", "sources", "excludes", "dependencies", "targets"})
+    config = _mapping(path, document, "module configuration", {"module", "sources", "excludes", "dependencies", "targets", "compiler"})
     metadata = _mapping(path, config.get("module", {}), "module", {"name", "version"})
     name = _module_name(path, metadata)
     version = _version(path, metadata)
@@ -121,7 +129,22 @@ def _read_module(path: Path, document: ConfigValue) -> SourceManifest:
     kotlin_package = _setting(path, blocks, "kotlin", "package", _valid_kotlin_package)
     dart_package = _setting(path, blocks, "dart", "package", _valid_dart_package)
 
-    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package)
+    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, _limits(path, config))
+
+
+def _limits(path: Path, config: dict[str, ConfigValue]) -> dict[str, int]:
+    compiler = _mapping(path, config.get("compiler", {}), "compiler", {"limits"})
+    limits = _mapping(path, compiler.get("limits", {}), "compiler.limits", set(LIMIT_KEYS))
+    settings = {}
+
+    for key, value in limits.items():
+        # Booleans are integers in Python, so they are excluded explicitly.
+        if type(value) is not int or value <= 0:
+            raise config_error(path, f"compiler.limits.{key} must be a positive integer")
+
+        settings[key] = value
+
+    return settings
 
 
 def _setting(path: Path, blocks: dict[str, dict[str, ConfigValue]], target: str, key: str, valid: Callable[[str], bool]) -> str | None:

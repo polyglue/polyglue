@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from polyglue.compiler_limits import CompilerLimits
 from polyglue.semantic_error import SemanticError
 from polyglue.source_frontend import analyze_sources
 from polyglue.source_module import SourceModule
@@ -67,6 +68,6 @@ def test_limits_are_enforced_across_selected_modules(tmp_path):
     app = make_module(tmp_path, "app", "record Store {}", [("domain",)])
     modules = {("domain",): domain, ("app",): app}
     with pytest.raises(SemanticError, match="Cumulative source byte limit"):
-        analyze_sources(modules, [("app",)], max_total_bytes=28)
+        analyze_sources(modules, [("app",)], CompilerLimits(max_total_input_bytes=28))
     with pytest.raises(SemanticError, match="Resolved declaration limit"):
-        analyze_sources(modules, [("app",)], max_declarations=1)
+        analyze_sources(modules, [("app",)], CompilerLimits(max_declarations=1))

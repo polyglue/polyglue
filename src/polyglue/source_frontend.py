@@ -1,6 +1,7 @@
 from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 
+from polyglue.compiler_limits import DEFAULT_LIMITS, CompilerLimits
 from polyglue.dependency_graph import dependency_closure
 from polyglue.inheritance_validation import validate_interface_inheritance
 from polyglue.literal_validation import validate_declaration_literals
@@ -22,7 +23,7 @@ from polyglue.value_layout_validation import validate_value_layouts
 from polyglue.value_references import bind_value_references
 
 
-def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iterable[tuple[str, ...]], *, max_file_bytes: int = 16 * 1024 * 1024, max_total_bytes: int = 256 * 1024 * 1024, max_depth: int = 256, max_declarations: int = 100_000) -> SourceAnalysis:
+def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iterable[tuple[str, ...]], limits: CompilerLimits = DEFAULT_LIMITS) -> SourceAnalysis:
     selected_roots = sorted(set(roots))
     if not selected_roots:
         raise ValueError("Select at least one source module")
@@ -40,14 +41,15 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
         selected.add(name)
 
     selected_graph = MappingProxyType({name: graph[name] for name in sorted(selected)})
+    chains = _module_chains(selected_graph, selected_roots)
     sources = {}
 
     for name in selected_graph:
         module = modules[name]
         sources[name] = discover_sources(module.manifest, module.sources, excludes=module.excludes)
 
-    units = load_source_units(sources, max_file_bytes=max_file_bytes, max_total_bytes=max_total_bytes, max_depth=max_depth)
-    symbols = index_symbols(units, max_declarations=max_declarations)
+    units = load_source_units(sources, max_file_bytes=limits.max_text_input_bytes, max_total_bytes=limits.max_total_input_bytes, max_depth=limits.max_syntax_depth, chains=chains)
+    symbols = index_symbols(units, max_declarations=limits.max_declarations, chains=chains)
     scopes = tuple(SourceScope.from_graph(unit.header, symbols, selected_graph) for unit in units)
     static_interfaces = validate_interface_inheritance(units, scopes)
 
@@ -57,7 +59,7 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
             validate_declaration_members(declaration)
             validate_declaration_literals(declaration)
 
-    aliases = resolve_specialization_keys(units, scopes)
+    aliases = resolve_specialization_keys(units, scopes, max_specializations=limits.max_specializations, max_depth=limits.max_specialization_depth)
 
     for unit, scope in zip(units, scopes, strict=True):
         for declaration in unit.declarations:
@@ -68,3 +70,19 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
     validate_reference_types(units, scopes, references, aliases)
     scalar_values, collection_values = evaluate_source_values(units, scopes, references, aliases)
     return SourceAnalysis(units, symbols, scopes, references, scalar_values, collection_values)
+
+
+# Limit diagnostics name the dependency path that brought a module into the invocation.
+def _module_chains(graph: Mapping[tuple[str, ...], frozenset[tuple[str, ...]]], roots: Iterable[tuple[str, ...]]) -> dict[tuple[str, ...], str]:
+    chains = {root: (root,) for root in roots}
+    pending = list(chains)
+
+    while pending:
+        module = pending.pop(0)
+
+        for dependency in sorted(graph[module]):
+            if dependency not in chains:
+                chains[dependency] = (*chains[module], dependency)
+                pending.append(dependency)
+
+    return {module: " -> ".join(".".join(name) for name in chain) for module, chain in chains.items()}

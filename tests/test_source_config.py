@@ -161,7 +161,10 @@ def test_limits_number_of_distinct_manifests(tmp_path):
         (b"module: [", "expected the node content"),
         (b"source: *unknown", "undefined alias"),
         (b"module: !!python/object:object {}", "Unsupported YAML value type"),
-        (b"module: 123", "Unsupported YAML value type"),
+        (b"module: 1.5", "Unsupported YAML value type"),
+        (b"module: yes", "Use true, false or null instead of 'yes'"),
+        (b"module: 0x10", "Integers use plain decimal digits: 0x10"),
+        (b"module: 1_000", "Integers use plain decimal digits: 1_000"),
         (b"? [module]\n: value", "keys must be strings"),
         (b"module: first\nmodule: second", "Duplicate configuration key: module"),
         (b"module: &loop [*loop]", "aliases form a cycle"),
@@ -197,3 +200,66 @@ def test_limits_exponential_alias_expansion(tmp_path):
 
     with pytest.raises(SemanticError, match="expanded node or nesting limit"):
         read_config_yaml(path)
+
+
+def test_reads_yaml_1_2_booleans_integers_and_null(tmp_path):
+    path = write_config(tmp_path / "typed.yaml", 'flag: true\ndisabled: false\ncount: -7\nzero: 0\nmissing: null\nempty:\ntilde: ~\nquoted: "7"\n')
+
+    assert read_config_yaml(path) == {"flag": True, "disabled": False, "count": -7, "zero": 0, "missing": None, "empty": None, "tilde": None, "quoted": "7"}
+
+    module = write_config(tmp_path / "module/module.yaml", "module: {name: true}\n")
+    with pytest.raises(SemanticError, match="module.name must be a nonempty string"):
+        analyze_source_config(module)
+
+
+def test_compiler_limits_tighten_across_every_manifest_and_report_the_module_chain(tmp_path):
+    project = write_config(tmp_path / "polyglue.yaml", "modules: [app/module.yaml]\ncompiler: {limits: {max_declarations: 50}}\n")
+    app = write_config(tmp_path / "app/module.yaml", "module: {name: app}\ndependencies: {domain: {path: ../domain/module.yaml}}\ncompiler: {limits: {max_declarations: 40}}\n")
+    write_config(tmp_path / "app/idl/app.idl", "import domain.User; record Account { owner: User; }")
+    write_config(tmp_path / "domain/module.yaml", "module: {name: domain}\ncompiler:\n  limits:\n    max_text_input_bytes: 60\n")
+    write_config(tmp_path / "domain/idl/domain.idl", "record User { id: uint64; name: string; email: string; active: bool; }")
+
+    for config in (project, app):
+        with pytest.raises(SemanticError, match=r"Source file exceeds the byte limit: .*domain.idl \(module chain: app -> domain\)") as raised:
+            analyze_source_config(config)
+
+        assert raised.value.code == "SOURCE_FILE_LIMIT"
+
+    write_config(tmp_path / "domain/module.yaml", "module: {name: domain}\n")
+    assert len(analyze_source_config(project).symbols) == 2
+    write_config(tmp_path / "polyglue.yaml", "modules: [app/module.yaml]\ncompiler: {limits: {max_declarations: 1}}\n")
+
+    with pytest.raises(SemanticError, match=r"Resolved declaration limit exceeded \(module chain: app -> domain\)"):
+        analyze_source_config(project)
+
+
+@pytest.mark.parametrize("value", ['"256"', "true", "0", "-1", "1.5", "null"])
+def test_compiler_limits_accept_only_positive_integers(tmp_path, value):
+    module = write_config(tmp_path / "module.yaml", f"module: {{name: app}}\ncompiler: {{limits: {{max_syntax_depth: {value}}}}}\n")
+
+    with pytest.raises(SemanticError) as raised:
+        analyze_source_config(module)
+
+    assert raised.value.code == "SOURCE_CONFIG"
+
+
+@pytest.mark.parametrize(("text", "message"), [("compiler: {limits: {max_depth: 3}}", "Unknown or unsupported compiler.limits keys: max_depth"), ("compiler: {cache: true}", "Unknown or unsupported compiler keys: cache"), ("compiler: []", "compiler must be a mapping")])
+def test_rejects_unknown_compiler_settings(tmp_path, text, message):
+    module = write_config(tmp_path / "module.yaml", f"module: {{name: app}}\n{text}\n")
+
+    with pytest.raises(SemanticError, match=message):
+        analyze_source_config(module)
+
+
+def test_specialization_limits_report_the_expansion_chain(tmp_path):
+    module = write_config(tmp_path / "module.yaml", "module: {name: app}\ncompiler: {limits: {max_specialization_depth: 2}}\n")
+    write_config(tmp_path / "idl/app.idl", "record Box<T> { item: T; } specialize Box<int32> as One; specialize Box<One> as Two; specialize Box<Two> as Three;")
+
+    with pytest.raises(SemanticError, match="exceeds the depth limit of 2: app.Three -> app.Two -> app.One") as raised:
+        analyze_source_config(module)
+
+    assert raised.value.code == "SPECIALIZATION_LIMIT"
+    write_config(tmp_path / "module.yaml", "module: {name: app}\ncompiler: {limits: {max_specializations: 2}}\n")
+
+    with pytest.raises(SemanticError, match="Specialization count exceeds the limit of 2"):
+        analyze_source_config(module)
