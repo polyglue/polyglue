@@ -3,7 +3,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from polyglue.compiler_limits import LIMIT_KEYS, CompilerLimits
-from polyglue.config_yaml import ConfigValue, config_error, read_config_yaml
+from polyglue.config_document import ConfigDocument, ConfigValue
+from polyglue.config_yaml import config_error, read_config_yaml
 from polyglue.naming_policy import CASES, CATEGORIES, NamingPolicy
 from polyglue.naming_rule import NamingRule
 from polyglue.native_names import reserved_c_prefix, valid_clang_module, valid_cpp_namespace
@@ -37,27 +38,27 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
     config = manifest_path(config)
     document = read_config_yaml(config)
 
-    is_project = isinstance(document, dict) and "modules" in document
+    is_project = isinstance(document.value, dict) and "modules" in document.value
 
     if is_project:
-        project = mapping(config, document, "project configuration", {"project", "modules", "compiler"})
-        project_limits = parse_limits(config, project)
+        project = mapping(document, document.value, "project configuration", {"project", "modules", "compiler"})
+        project_limits = parse_limits(document, project)
 
         if "project" in project:
-            metadata = mapping(config, project["project"], "project", {"name", "version"})
-            text(config, metadata.get("name"), "project.name")
-            parse_version(config, metadata)
+            metadata = mapping(document, project["project"], "project", {"name", "version"})
+            text(document, metadata.get("name"), "project.name")
+            parse_version(document, metadata, "project")
 
-        paths = strings(config, project["modules"], "modules")
+        paths = strings(document, project["modules"], "modules")
 
         if not paths:
-            raise config_error(config, "Select at least one source module")
+            raise document.error("Select at least one source module", "modules")
 
         root_paths = tuple(manifest_path(config.parent / path) for path in paths)
         manifests: dict[Path, SourceManifest] = {}
     else:
         root_paths = (config,)
-        manifests = {config: read_module(config, document)}
+        manifests = {config: read_module(document)}
         project_limits = {}
 
     pending = list(reversed(root_paths))
@@ -70,18 +71,18 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
         owner = owners.setdefault(manifest.name, path)
 
         if owner != path:
-            raise config_error(path, f"Module {'.'.join(manifest.name)} also belongs to {owner}")
+            raise manifest.document.error(f"Module {'.'.join(manifest.name)} also belongs to {owner}", "module.name")
 
         if manifest.name in modules:
             continue
 
         dependencies = set()
 
-        for dependency_path, expected_version in manifest.dependencies:
+        for alias, (dependency_path, expected_version) in zip(manifest.aliases, manifest.dependencies, strict=True):
             dependency = load_manifest(dependency_path, manifests)
 
             if expected_version is not None and expected_version != dependency.version:
-                raise config_error(path, f"Dependency {'.'.join(dependency.name)} requires version {expected_version}; found {dependency.version or 'unversioned'}")
+                raise manifest.document.error(f"Dependency {'.'.join(dependency.name)} requires version {expected_version}; found {dependency.version or 'unversioned'}", f"dependencies.{alias}.version")
 
             dependencies.add(dependency.name)
             pending.append(dependency_path)
@@ -104,158 +105,167 @@ def load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceMa
         if len(manifests) >= MAX_MANIFESTS:
             raise config_error(path, "Configuration exceeds the source module limit")
 
-        manifests[path] = read_module(path, read_config_yaml(path))
+        manifests[path] = read_module(read_config_yaml(path))
 
     return manifests[path]
 
 
-def read_module(path: Path, document: ConfigValue) -> SourceManifest:
-    config = mapping(path, document, "module configuration", {"module", "sources", "excludes", "dependencies", "targets", "compiler"})
-    metadata = mapping(path, config.get("module", {}), "module", {"name", "version"})
-    name = module_name(path, metadata)
-    version = parse_version(path, metadata)
-    sources = strings(path, config.get("sources", ["idl/**/*.idl"]), "sources")
-    excludes = strings(path, config.get("excludes", []), "excludes")
-    dependencies = mapping(path, config.get("dependencies", {}), "dependencies")
+def read_module(document: ConfigDocument) -> SourceManifest:
+    path = document.path
+    config = mapping(document, document.value, "module configuration", {"module", "sources", "excludes", "dependencies", "targets", "compiler"})
+    metadata = mapping(document, config.get("module", {}), "module", {"name", "version"})
+    name = module_name(document, metadata)
+    version = parse_version(document, metadata, "module")
+    sources = strings(document, config.get("sources", ["idl/**/*.idl"]), "sources")
+    excludes = strings(document, config.get("excludes", []), "excludes")
+    dependencies = mapping(document, config.get("dependencies", {}), "dependencies")
     edges = []
 
     for alias, entry in dependencies.items():
-        dependency = mapping(path, entry, f"dependency {alias}", {"path", "version"})
-        relative_path = text(path, dependency.get("path"), "dependency.path")
-        dependency_version = parse_version(path, dependency)
+        label = f"dependencies.{alias}"
+        dependency = mapping(document, entry, label, {"path", "version"})
+        relative_path = text(document, dependency.get("path"), f"{label}.path")
+        dependency_version = parse_version(document, dependency, label)
         edges.append((manifest_path(path.parent / relative_path), dependency_version))
 
-    targets = mapping(path, config.get("targets", {}), "targets", set(TARGET_KEYS))
-    blocks = {target: mapping(path, entry, f"targets.{target}", TARGET_KEYS[target] | {"output", "templates"}) for target, entry in targets.items()}
-    outputs = tuple((target, parse_output(path, block["output"], target)) for target, block in blocks.items() if "output" in block)
-    c_prefix = setting(path, blocks, "c", "prefix", valid_c_prefix)
-    cpp_namespace = setting(path, blocks, "cpp", "namespace", valid_cpp_namespace)
-    objc_module = setting(path, blocks, "objc", "module", valid_clang_module)
-    objc_prefix = parse_objc_prefix(path, blocks.get("objc", {}))
-    kotlin_package = setting(path, blocks, "kotlin", "package", valid_kotlin_package)
-    dart_package = setting(path, blocks, "dart", "package", valid_dart_package)
-    include_prefixes = {target: prefix for target in ("c", "cpp") if (prefix := setting(path, blocks, target, "include_prefix", valid_include_prefix)) is not None}
-    templates = {target: parse_templates(path, block["templates"], target) for target, block in blocks.items() if "templates" in block}
+    targets = mapping(document, config.get("targets", {}), "targets", set(TARGET_KEYS))
+    blocks = {target: mapping(document, entry, f"targets.{target}", TARGET_KEYS[target] | {"output", "templates"}) for target, entry in targets.items()}
+    outputs = tuple((target, parse_output(document, block["output"], target)) for target, block in blocks.items() if "output" in block)
+    c_prefix = setting(document, blocks, "c", "prefix", valid_c_prefix)
+    cpp_namespace = setting(document, blocks, "cpp", "namespace", valid_cpp_namespace)
+    objc_module = setting(document, blocks, "objc", "module", valid_clang_module)
+    objc_prefix = parse_objc_prefix(document, blocks.get("objc", {}))
+    kotlin_package = setting(document, blocks, "kotlin", "package", valid_kotlin_package)
+    dart_package = setting(document, blocks, "dart", "package", valid_dart_package)
+    include_prefixes = {target: prefix for target in ("c", "cpp") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
+    templates = {target: parse_templates(document, block["templates"], target) for target, block in blocks.items() if "templates" in block}
+    limits = parse_limits(document, config)
+    cpp_naming = naming(document, blocks.get("cpp", {}), "targets.cpp.naming")
 
-    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, parse_limits(path, config), naming(path, blocks.get("cpp", {}), "targets.cpp.naming"), include_prefixes, templates)
+    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, limits, cpp_naming, include_prefixes, templates, tuple(dependencies), document)
 
 
-def naming(path: Path, block: dict[str, ConfigValue], label: str) -> NamingPolicy:
-    categories = mapping(path, block.get("naming", {}), label, set(CATEGORIES))
+def naming(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> NamingPolicy:
+    categories = mapping(document, block.get("naming", {}), label, set(CATEGORIES))
     rules = {}
 
     for category, value in categories.items():
         key = f"{label}.{category}"
-        settings = {"case": value} if isinstance(value, str) else mapping(path, value, key, {"case", "prefix", "suffix"})
+        settings = {"case": value} if isinstance(value, str) else mapping(document, value, key, {"case", "prefix", "suffix"})
 
         if "case" in settings and settings["case"] not in CASES:
-            raise config_error(path, f"{key}.case must be one of {', '.join(CASES)}")
+            raise document.error(f"{key}.case must be one of {', '.join(CASES)}", f"{key}.case")
 
         for affix in ("prefix", "suffix"):
             if affix in settings and (not isinstance(settings[affix], str) or not AFFIX.fullmatch(settings[affix])):
-                raise config_error(path, f"{key}.{affix} must contain only ASCII letters, digits and underscores, or be empty")
+                raise document.error(f"{key}.{affix} must contain only ASCII letters, digits and underscores, or be empty", f"{key}.{affix}")
 
         rules[category] = NamingRule(settings.get("case"), settings.get("prefix"), settings.get("suffix"))
 
     return NamingPolicy(rules)
 
 
-def parse_limits(path: Path, config: dict[str, ConfigValue]) -> dict[str, int]:
-    compiler = mapping(path, config.get("compiler", {}), "compiler", {"limits"})
-    limits = mapping(path, compiler.get("limits", {}), "compiler.limits", set(LIMIT_KEYS))
+def parse_limits(document: ConfigDocument, config: dict[str, ConfigValue]) -> dict[str, int]:
+    compiler = mapping(document, config.get("compiler", {}), "compiler", {"limits"})
+    limits = mapping(document, compiler.get("limits", {}), "compiler.limits", set(LIMIT_KEYS))
     settings = {}
 
     for key, value in limits.items():
+        label = f"compiler.limits.{key}"
+
         # Booleans are integers in Python, so they are excluded explicitly.
         if type(value) is not int or value <= 0:
-            raise config_error(path, f"compiler.limits.{key} must be a positive integer")
+            raise document.error(f"{label} must be a positive integer", label)
 
         settings[key] = value
 
     return settings
 
 
-def setting(path: Path, blocks: dict[str, dict[str, ConfigValue]], target: str, key: str, valid: Callable[[str], bool]) -> str | None:
+def setting(document: ConfigDocument, blocks: dict[str, dict[str, ConfigValue]], target: str, key: str, valid: Callable[[str], bool]) -> str | None:
     block = blocks.get(target, {})
 
     if key not in block:
         return None
 
     label = f"targets.{target}.{key}"
-    value = text(path, block[key], label)
+    value = text(document, block[key], label)
 
     if not valid(value):
-        raise config_error(path, f"Invalid {label}: {value}")
+        raise document.error(f"Invalid {label}: {value}", label)
 
     return value
 
 
-def parse_objc_prefix(path: Path, block: dict[str, ConfigValue]) -> str | None:
+def parse_objc_prefix(document: ConfigDocument, block: dict[str, ConfigValue]) -> str | None:
     if "prefix" not in block:
         return None
 
     prefix = block["prefix"]
 
     if not isinstance(prefix, str) or not OBJC_PREFIX.fullmatch(prefix) or "__" in prefix:
-        raise config_error(path, "targets.objc.prefix must be an Objective-C identifier prefix or an empty string")
+        raise document.error("targets.objc.prefix must be an Objective-C identifier prefix or an empty string", "targets.objc.prefix")
 
     return prefix
 
 
-def parse_output(path: Path, value: ConfigValue, target: str) -> str:
+def parse_output(document: ConfigDocument, value: ConfigValue, target: str) -> str:
     label = f"targets.{target}.output"
-    output = text(path, value, label)
+    output = text(document, value, label)
     parts = output.split("/")
 
     if any(not OUTPUT_COMPONENT.fullmatch(part) or part in {".", ".."} for part in parts):
-        raise config_error(path, f"{label} must be a relative path of plain directory names inside the module directory")
+        raise document.error(f"{label} must be a relative path of plain directory names inside the module directory", label)
 
     return output
 
 
-def parse_templates(path: Path, value: ConfigValue, target: str) -> TemplateSettings:
+def parse_templates(document: ConfigDocument, value: ConfigValue, target: str) -> TemplateSettings:
     label = f"targets.{target}.templates"
-    block = mapping(path, value, label, {"directory", "overrides", "inherit_builtin"})
-    root = path.parent
-    directory = template_path(path, block["directory"], f"{label}.directory") if "directory" in block else None
+    block = mapping(document, value, label, {"directory", "overrides", "inherit_builtin"})
+    root = document.path.parent
+    directory = template_path(document, block["directory"], f"{label}.directory") if "directory" in block else None
 
     if directory is not None and not directory.is_dir():
-        raise config_error(path, f"{label}.directory must be a directory")
+        raise document.error(f"{label}.directory must be a directory", f"{label}.directory")
 
     inherit_builtin = block.get("inherit_builtin", True)
 
     if not isinstance(inherit_builtin, bool):
-        raise config_error(path, f"{label}.inherit_builtin must be true or false")
+        raise document.error(f"{label}.inherit_builtin must be true or false", f"{label}.inherit_builtin")
 
     overrides = {}
     known = builtin_template_ids()
 
-    for template, file in mapping(path, block.get("overrides", {}), f"{label}.overrides").items():
-        if template not in known:
-            raise config_error(path, f"{label}.overrides names an unknown template ID: {template}")
+    for template, file in mapping(document, block.get("overrides", {}), f"{label}.overrides").items():
+        key = f"{label}.overrides.{template}"
 
-        overrides[template] = template_path(path, file, f"{label}.overrides.{template}")
+        if template not in known:
+            raise document.error(f"{label}.overrides names an unknown template ID: {template}", key)
+
+        overrides[template] = template_path(document, file, key)
 
         if not overrides[template].is_file():
-            raise config_error(path, f"{label}.overrides.{template} must name a regular file")
+            raise document.error(f"{key} must name a regular file", key)
 
     return TemplateSettings(root, directory, overrides, inherit_builtin)
 
 
 # A template path is relative to the module file and resolves inside the module directory, so neither a parent component nor a symlink can reach elsewhere.
-def template_path(path: Path, value: ConfigValue, label: str) -> Path:
-    relative = Path(text(path, value, label))
+def template_path(document: ConfigDocument, value: ConfigValue, label: str) -> Path:
+    relative = Path(text(document, value, label))
+    folder = document.path.parent
 
     if relative.is_absolute() or ".." in relative.parts:
-        raise config_error(path, f"{label} must be a relative path inside the module directory")
+        raise document.error(f"{label} must be a relative path inside the module directory", label)
 
     try:
-        resolved = (path.parent / relative).resolve(strict=True)
+        resolved = (folder / relative).resolve(strict=True)
     except OSError as error:
-        raise config_error(path, f"{label} does not exist") from error
+        raise document.error(f"{label} does not exist", label) from error
 
-    if not resolved.is_relative_to(path.parent.resolve()):
-        raise config_error(path, f"{label} must resolve inside the module directory")
+    if not resolved.is_relative_to(folder.resolve()):
+        raise document.error(f"{label} must resolve inside the module directory", label)
 
     return resolved
 
@@ -276,19 +286,21 @@ def valid_dart_package(package: str) -> bool:
     return DART_PACKAGE.fullmatch(package) is not None
 
 
-def module_name(path: Path, metadata: dict[str, ConfigValue]) -> str:
+def module_name(document: ConfigDocument, metadata: dict[str, ConfigValue]) -> str:
+    folder = document.path.parent
+
     if "name" in metadata:
-        name = text(path, metadata["name"], "module.name")
+        name = text(document, metadata["name"], "module.name")
 
         if not valid_module_name(name):
-            raise config_error(path, f"Invalid module name: {name}")
+            raise document.error(f"Invalid module name: {name}", "module.name")
 
         return name
 
-    name = path.parent.name.replace("-", "_")
+    name = folder.name.replace("-", "_")
 
     if not valid_module_name(name):
-        raise config_error(path, f"Cannot derive a module name from the directory {path.parent.name!r}. Set module.name.")
+        raise document.error(f"Cannot derive a module name from the directory {folder.name!r}. Set module.name.", "module")
 
     return name
 
@@ -309,40 +321,42 @@ def manifest_path(path: Path) -> Path:
     return resolved
 
 
-def mapping(path: Path, value: ConfigValue | None, label: str, keys: set[str] | None = None) -> dict[str, ConfigValue]:
+def mapping(document: ConfigDocument, value: ConfigValue | None, label: str, keys: set[str] | None = None) -> dict[str, ConfigValue]:
     if not isinstance(value, dict):
-        raise config_error(path, f"{label} must be a mapping")
+        raise document.error(f"{label} must be a mapping", label)
 
     if keys is not None:
         unknown = sorted(value.keys() - keys)
 
         if unknown:
-            raise config_error(path, f"Unknown or unsupported {label} keys: {', '.join(unknown)}")
+            first = f"{label}.{unknown[0]}" if label in document.locations else unknown[0]
+            raise document.error(f"Unknown or unsupported {label} keys: {', '.join(unknown)}", first)
 
     return value
 
 
-def text(path: Path, value: ConfigValue | None, label: str) -> str:
+def text(document: ConfigDocument, value: ConfigValue | None, label: str, key: str | None = None) -> str:
     if not isinstance(value, str) or not value or "\x00" in value:
-        raise config_error(path, f"{label} must be a nonempty string")
+        raise document.error(f"{label} must be a nonempty string", key or label)
 
     return value
 
 
-def strings(path: Path, value: ConfigValue, label: str) -> tuple[str, ...]:
+def strings(document: ConfigDocument, value: ConfigValue, label: str) -> tuple[str, ...]:
     if not isinstance(value, list):
-        raise config_error(path, f"{label} must be a list")
+        raise document.error(f"{label} must be a list", label)
 
-    return tuple(text(path, item, label) for item in value)
+    return tuple(text(document, item, label, f"{label}.{index}") for index, item in enumerate(value))
 
 
-def parse_version(path: Path, metadata: dict[str, ConfigValue]) -> str | None:
+def parse_version(document: ConfigDocument, metadata: dict[str, ConfigValue], scope: str) -> str | None:
     if "version" not in metadata:
         return None
 
-    version = text(path, metadata["version"], "version")
+    label = f"{scope}.version"
+    version = text(document, metadata["version"], label)
 
     if not VERSION.fullmatch(version):
-        raise config_error(path, "Version must use MAJOR.MINOR.PATCH")
+        raise document.error("Version must use MAJOR.MINOR.PATCH", label)
 
     return version

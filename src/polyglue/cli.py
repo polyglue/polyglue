@@ -6,8 +6,12 @@ from importlib.metadata import version
 from pathlib import Path
 
 from polyglue.compiler import Compiler
+from polyglue.config_document import ConfigValue
+from polyglue.config_report import ConfigReport
+from polyglue.config_schema import schema_document
+from polyglue.config_yaml import read_config_yaml
 from polyglue.semantic_error import SemanticError
-from polyglue.source_config import analyze_source_config
+from polyglue.source_config import analyze_source_config, load_source_config, manifest_path
 from polyglue.source_span import SourceSpan
 
 
@@ -18,6 +22,10 @@ def main(argv: list[str] | None = None) -> int:
     analyze = commands.add_parser("analyze-sources", help="Run source-only IDL analysis over a module or project manifest")
     analyze.add_argument("--config", type=Path, default=Path("polyglue.yaml"), help="Path to a source project or module manifest")
     analyze.add_argument("--json", action="store_true", help="Emit a JSON result or diagnostic")
+    config = commands.add_parser("config", help="Print every effective setting with the file location that set it or its default")
+    config.add_argument("--config", type=Path, default=Path("polyglue.yaml"), help="Path to a module or project manifest")
+    config.add_argument("--json", action="store_true", help="Emit a JSON result or diagnostic")
+    commands.add_parser("schema", help="Print the configuration schema as JSON")
     validate = commands.add_parser("validate", help="Validate a binding plan without writing files")
     generate = commands.add_parser("generate", help="Generate native binding sources")
 
@@ -30,8 +38,15 @@ def main(argv: list[str] | None = None) -> int:
     generate.add_argument("--overwrite-owned", action="store_true")
     options = parser.parse_args(argv)
 
+    if options.command == "schema":
+        print(json.dumps(schema_document(), indent=2))
+        return 0
+
     try:
-        if options.command == "analyze-sources":
+        if options.command == "config":
+            counts = effective_settings(options.config)
+            message = "\n".join(f"{scope}: {row['key']} = {json.dumps(row['value'])} ({row['origin']})" for scope, rows in counts.items() for row in rows)
+        elif options.command == "analyze-sources":
             result = analyze_source_config(options.config)
             counts = {"source_files": len(result.units), "declarations": len(result.symbols)}
             message = f"Analyzed {len(result.units)} source files and {len(result.symbols)} declarations."
@@ -100,3 +115,19 @@ def generation_jobs(compiler: Compiler, options: argparse.Namespace) -> tuple[tu
             raise SemanticError("TARGET_REQUIRED", "Choose --target when --output is used with several declared targets", span)
 
     return tuple(jobs)
+
+
+def effective_settings(config: Path) -> dict[str, list[dict[str, ConfigValue]]]:
+    path = manifest_path(config)
+    root = path.parent
+    _, manifests, _ = load_source_config(path)
+    document = read_config_yaml(path)
+    settings = {}
+
+    if isinstance(document.value, dict) and "modules" in document.value:
+        settings["project"] = ConfigReport(document, root).entries()
+
+    for name, manifest in sorted(manifests.items()):
+        settings[".".join(name)] = ConfigReport(manifest.document, root).module_entries(manifest)
+
+    return settings

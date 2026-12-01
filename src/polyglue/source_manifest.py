@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from polyglue.config_document import ConfigDocument
 from polyglue.naming_policy import NamingPolicy
 from polyglue.template_settings import TemplateSettings
 
@@ -25,6 +26,8 @@ class SourceManifest:
     cpp_naming: NamingPolicy
     include_prefixes: dict[str, str]
     templates: dict[str, TemplateSettings]
+    aliases: tuple[str, ...]
+    document: ConfigDocument
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

@@ -72,7 +72,7 @@ def test_loads_project_module_paths_through_bounded_yaml_alias(tmp_path):
         ("module: {name: sample}\nsources: idl/main.idl", "sources must be a list"),
         ("module: {name: sample}\nsources: [[]]", "sources must be a nonempty string"),
         ('module: {name: sample}\nsources: ["invalid\\0path"]', "sources must be a nonempty string"),
-        ("module: {name: sample}\ndependencies: {other: {path: missing.yaml, mode: prebuilt}}", "Unknown or unsupported dependency other keys: mode"),
+        ("module: {name: sample}\ndependencies: {other: {path: missing.yaml, mode: prebuilt}}", "Unknown or unsupported dependencies.other keys: mode"),
         ("module: {name: sample}\ndependencies: {other: {path: missing.yaml}}", "Cannot resolve the configuration file"),
         ("modules: []", "Select at least one source module"),
         ("modules: [missing.yaml]", "Cannot resolve the configuration file"),
@@ -206,7 +206,7 @@ def test_limits_exponential_alias_expansion(tmp_path):
 def test_reads_yaml_1_2_booleans_integers_and_null(tmp_path):
     path = write_config(tmp_path / "typed.yaml", 'flag: true\ndisabled: false\ncount: -7\nzero: 0\nmissing: null\nempty:\ntilde: ~\nquoted: "7"\n')
 
-    assert read_config_yaml(path) == {"flag": True, "disabled": False, "count": -7, "zero": 0, "missing": None, "empty": None, "tilde": None, "quoted": "7"}
+    assert read_config_yaml(path).value == {"flag": True, "disabled": False, "count": -7, "zero": 0, "missing": None, "empty": None, "tilde": None, "quoted": "7"}
 
     module = write_config(tmp_path / "module/module.yaml", "module: {name: true}\n")
     with pytest.raises(SemanticError, match="module.name must be a nonempty string"):

@@ -1293,7 +1293,7 @@ targets:
 | `naming.*`, `targets.<id>.naming.*` | Section 7.2 | `targets.cpp.naming` categories, cases and affixes are accepted. Module-level naming, acronyms and the other targets are planned |
 | `formatting.*`, `targets.<id>.formatting.*` | Section 7.6 | Planned |
 | `file_header.*`, `targets.<id>.file_header.*` | Generated warning on, other header fields off | Planned |
-| `targets.<id>.templates.*` | Built-in templates, `inherit_builtin: true` | Planned |
+| `targets.<id>.templates.*` | Built-in templates, `inherit_builtin: true` | Accepted |
 | `compiler.limits.*` | Section 10.7 | Accepted |
 
 A target-specific default is shown only for its target. Unsupported properties fail with the key path and a reason. No advertised setting may be ignored.
@@ -1316,6 +1316,8 @@ There are no global, workspace or library defaults layers. A project YAML only l
 - The YAML reader requires strict UTF-8 and rejects duplicate keys, non-core tags, alias cycles and unbounded alias expansion before any merge. Current fixed reader limits are 256 KiB per file, nesting depth 32 and 16384 expanded nodes. The current reader accepts only string scalars, so boolean and integer keys need a reader extension before they are accepted.
 - One schema and one resolution model feed `analyze-sources`, `validate`, `generate`, template lookup and integration files. Each resolved value keeps its origin (built-in, module, target or annotation) for diagnostics. Derived identities are computed once.
 - The schema is machine-readable and lists, for each key, its path, scope, type, allowed values, default or derivation rule, nullability and merge rule. The documentation and the defaults view come from the same definitions as validation. Every default is versioned with the generator, never inferred from the installed environment. There are no environment variable overrides.
+
+Status: `polyglue schema` prints the schema of every accepted key as JSON from `src/polyglue/config_schema.py`, and a test checks that `docs/configuration.md` lists the same keys with the same defaults. `polyglue config --config <file>` prints each effective setting with its origin, the YAML file, line and column that set it or `default`. Configuration diagnostics point at the line and column of the YAML key they are about. Origins from annotations and from module-wide naming, formatting and file header settings are planned with those settings.
 
 Some properties are never configurable. C11 and C++20 are fixed baseline contracts, not language-standard switches. Determinism, ABI validation, ownership safety, nullability correctness, required ARC and strict concurrency checks are invariants. Internal proxy, adapter, bridge and private implementation names are not configurable. A setting may select a safe policy. It may never disable required validation, reference checks, type precision or platform restrictions.
 

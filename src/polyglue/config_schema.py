@@ -1,0 +1,51 @@
+import re
+
+from polyglue.compiler_limits import DEFAULT_LIMITS, LIMIT_KEYS
+from polyglue.config_document import ConfigValue
+from polyglue.config_setting import ConfigSetting
+from polyglue.naming_policy import CASES, CATEGORIES
+
+SCHEMA_FORMAT = 1
+TARGETS = ("c", "cpp", "swift", "objc", "kotlin", "dart", "wasm")
+PLACEHOLDERS = {"<target>": "|".join(TARGETS), "<alias>": "[^.]+", "<category>": "|".join(CATEGORIES), "<template>": ".+"}
+
+# The schema is the single list of accepted keys. Validation, the documentation check and the effective settings report all read it.
+SETTINGS = (
+    ConfigSetting("project.name", "project", "string", "nonempty string", None, "None", True, "replace"),
+    ConfigSetting("project.version", "project", "string", "MAJOR.MINOR.PATCH", None, "No version", True, "replace"),
+    ConfigSetting("modules", "project", "list<string>", "paths of module YAML files, at least one", None, "None, required in a project", False, "replace"),
+    ConfigSetting("module.name", "module", "string", "dotted IDL identifiers", None, "The folder name of `module.yaml`, with `-` replaced by `_`", False, "replace"),
+    ConfigSetting("module.version", "module", "string", "MAJOR.MINOR.PATCH", None, "No version", True, "replace"),
+    ConfigSetting("sources", "module", "list<string>", "paths or glob patterns relative to the module YAML", ["idl/**/*.idl"], "`[idl/**/*.idl]`", False, "replace"),
+    ConfigSetting("excludes", "module", "list<string>", "paths or glob patterns relative to the module YAML", [], "`[]`", False, "replace"),
+    ConfigSetting("dependencies.<alias>.path", "module", "string", "path of a module YAML file", None, "None", False, "replace"),
+    ConfigSetting("dependencies.<alias>.version", "module", "string", "MAJOR.MINOR.PATCH", None, "Any version", True, "replace"),
+    ConfigSetting("targets.<target>", "target", "mapping", ", ".join(TARGETS), None, "Not generated", False, "merge"),
+    ConfigSetting("targets.<target>.output", "target", "string", "relative path of plain directory names inside the module directory", None, "`generated/<target>`", False, "replace"),
+    ConfigSetting("targets.c.prefix", "target", "string", "lowercase snake_case C identifier, not reserved", None, "`polyglue_` plus the module name", False, "replace"),
+    ConfigSetting("targets.c.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
+    ConfigSetting("targets.cpp.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
+    ConfigSetting("targets.cpp.namespace", "target", "string", "C++ namespace of identifiers, no reserved names", None, "The module name, with `.` replaced by `::`", False, "replace"),
+    ConfigSetting("targets.cpp.naming.<category>", "target", "string or mapping", f"a case ({', '.join(CASES)}) or a mapping of case, prefix and suffix", None, "See [C++ naming](#c-naming)", False, "inherit"),
+    ConfigSetting("targets.objc.module", "target", "string", "Clang module name", None, "The module name in PascalCase", False, "replace"),
+    ConfigSetting("targets.objc.prefix", "target", "string", "Objective-C identifier prefix or empty", None, "`PolyGlue` plus the module name in PascalCase", False, "replace"),
+    ConfigSetting("targets.kotlin.package", "target", "string", "dotted Java identifiers, not starting with java or kotlin", None, "`polyglue.generated.<module>`", False, "replace"),
+    ConfigSetting("targets.dart.package", "target", "string", "lowercase Dart package name", None, "`polyglue_generated_<module>`", False, "replace"),
+    ConfigSetting("targets.<target>.templates.directory", "target", "string", "folder inside the module directory", None, "None", True, "replace"),
+    ConfigSetting("targets.<target>.templates.overrides.<template>", "target", "string", "file inside the module directory, keyed by a built-in template ID", None, "None", True, "replace"),
+    ConfigSetting("targets.<target>.templates.inherit_builtin", "target", "boolean", "true or false", True, "`true`", False, "replace"),
+    *(ConfigSetting(f"compiler.limits.{key}", "project or module", "integer", "positive integer, may only lower the limit", getattr(DEFAULT_LIMITS, key), str(getattr(DEFAULT_LIMITS, key)), False, "smallest") for key in sorted(LIMIT_KEYS)),
+)
+
+
+def schema_document() -> dict[str, ConfigValue]:
+    return {"format": SCHEMA_FORMAT, "settings": [setting.document() for setting in SETTINGS]}
+
+
+def setting_for(key: str) -> ConfigSetting | None:
+    return next((setting for setting in SETTINGS if setting_pattern(setting).fullmatch(key)), None)
+
+
+def setting_pattern(setting: ConfigSetting) -> re.Pattern[str]:
+    parts = re.split(r"(<[a-z]+>)", setting.path)
+    return re.compile("".join(f"(?:{PLACEHOLDERS[part]})" if part in PLACEHOLDERS else re.escape(part) for part in parts))

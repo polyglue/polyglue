@@ -6,10 +6,9 @@ from yaml.events import CollectionEndEvent, CollectionStartEvent
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 from yaml.reader import ReaderError
 
+from polyglue.config_document import ConfigDocument, ConfigValue
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
-
-type ConfigValue = str | bool | int | None | list[ConfigValue] | dict[str, ConfigValue]
 
 MAX_BYTES = 256 * 1024
 MAX_DEPTH = 32
@@ -19,7 +18,7 @@ SCALARS = {"tag:yaml.org,2002:bool": {"true": True, "false": False}, "tag:yaml.o
 INTEGER = re.compile(r"-?(?:0|[1-9][0-9]*)")
 
 
-def read_config_yaml(path: Path) -> ConfigValue:
+def read_config_yaml(path: Path) -> ConfigDocument:
     try:
         with path.open("rb") as stream:
             raw = stream.read(MAX_BYTES + 1)
@@ -53,9 +52,10 @@ def read_config_yaml(path: Path) -> ConfigValue:
         raise config_error(path, "Configuration is empty")
 
     active: set[Node] = set()
+    locations: dict[str, SourceSpan] = {}
     remaining = MAX_EXPANDED_NODES
 
-    def decode(node: Node, depth: int) -> ConfigValue:
+    def decode(node: Node, depth: int, key: str) -> ConfigValue:
         nonlocal remaining
         remaining -= 1
 
@@ -84,7 +84,13 @@ def read_config_yaml(path: Path) -> ConfigValue:
         active.add(node)
 
         if isinstance(node, SequenceNode) and node.tag == "tag:yaml.org,2002:seq":
-            sequence = [decode(item, depth + 1) for item in node.value]
+            sequence = []
+
+            for index, item in enumerate(node.value):
+                child = f"{key}.{index}"
+                locations.setdefault(child, span(path, item.start_mark, item.end_mark))
+                sequence.append(decode(item, depth + 1, child))
+
             active.remove(node)
             return sequence
 
@@ -92,21 +98,28 @@ def read_config_yaml(path: Path) -> ConfigValue:
             mapping = {}
 
             for key_node, value_node in node.value:
-                key = decode(key_node, depth + 1)
+                name = decode(key_node, depth + 1, key)
 
-                if not isinstance(key, str):
+                if not isinstance(name, str):
                     raise config_error(path, "Configuration keys must be strings", key_node.start_mark)
-                if key in mapping:
-                    raise config_error(path, f"Duplicate configuration key: {key}", key_node.start_mark)
+                if name in mapping:
+                    raise config_error(path, f"Duplicate configuration key: {name}", key_node.start_mark)
 
-                mapping[key] = decode(value_node, depth + 1)
+                child = f"{key}.{name}" if key else name
+                locations.setdefault(child, span(path, key_node.start_mark, key_node.end_mark))
+                mapping[name] = decode(value_node, depth + 1, child)
 
             active.remove(node)
             return mapping
 
         raise config_error(path, f"Unsupported YAML value type: {node.tag}", node.start_mark)
 
-    return decode(document, 1)
+    value = decode(document, 1, "")
+    return ConfigDocument(path, value, locations)
+
+
+def span(path: Path, start: yaml.Mark, end: yaml.Mark) -> SourceSpan:
+    return SourceSpan(path.as_posix(), start.line + 1, start.column + 1, end.line + 1, end.column + 1, start.index, end.index)
 
 
 def config_error(path: Path, message: str, mark: yaml.Mark | None = None) -> SemanticError:

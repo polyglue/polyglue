@@ -49,6 +49,8 @@ polyglue generate --config greetings/module.yaml
 | `polyglue generate --config module.yaml` | Writes the code for every declared target |
 | `polyglue generate --config module.yaml --target cpp` | Writes one target only |
 | `polyglue generate --config module.yaml --target cpp --output build/cpp` | Writes one target to another folder |
+| `polyglue config --config module.yaml` | Prints every effective setting and where it came from: the file and line that set it, or `default` |
+| `polyglue schema` | Prints the schema of every setting as JSON: path, scope, type, allowed values, default and merge rule |
 
 Add `--json` to print results and errors as JSON. A failure exits with status 1 and prints an error code with the file and line, such as `demo.idl:3:12: NATIVE_UNSUPPORTED: ...`.
 
@@ -71,18 +73,21 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `targets.<target>` | Not generated | Turns on one target. `{}` uses every default. |
 | `targets.<target>.output` | `generated/<target>` | Output folder, relative to `module.yaml` and inside its folder. `--output` overrides it. |
 | `targets.c.prefix` | `polyglue_` plus the module name | Prefix of every C symbol. All languages share the C layer, so this prefix applies to every target. |
 | `targets.c.include_prefix`, `targets.cpp.include_prefix` | None | Writes the headers as `include/<prefix>/<module>.h` and `.hpp`, so you include them as `<prefix>/<module>.hpp`. Required when another module imports this one in C or C++. |
 | `targets.cpp.namespace` | The module name, with `.` replaced by `::` | C++ namespace. |
-| `targets.cpp.naming` | See [C++ naming](#c-naming) | Case style and affixes of C++ names. |
+| `targets.cpp.naming.<category>` | See [C++ naming](#c-naming) | Case style and affixes of C++ names. |
 | `targets.objc.module` | The module name in PascalCase | Clang module name for Objective-C and Swift imports. |
 | `targets.objc.prefix` | `PolyGlue` plus the module name in PascalCase | Objective-C class prefix. An empty string means no prefix. |
 | `targets.kotlin.package` | `polyglue.generated.<module>` | Kotlin package. It cannot start with `java` or `kotlin`. |
 | `targets.dart.package` | `polyglue_generated_<module>` | Dart package name in the generated `pubspec.yaml`. |
-| `targets.<target>.templates` | None | Custom Jinja2 templates for this target. See [Custom templates](templates.md). |
+| `targets.<target>.templates.directory` | None | Folder searched for custom templates. See [Custom templates](templates.md). |
+| `targets.<target>.templates.overrides.<template>` | None | File that replaces one built-in template, keyed by its template ID. |
+| `targets.<target>.templates.inherit_builtin` | `true` | Whether templates without a custom file come from the built-in catalog. |
 
-Unknown keys and invalid values stop the command with the key path. Nothing is written.
+Unknown keys and invalid values stop the command with the key path and the line of that key in the YAML file. Nothing is written.
 
 ## C++ naming
 
@@ -155,6 +160,14 @@ modules:
   - domain/module.yaml
   - repository/module.yaml
 ```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `modules` | None, required in a project | The `module.yaml` files to generate. Their dependencies are included. |
+| `project.name` | None | A name for the project. |
+| `project.version` | No version | A `MAJOR.MINOR.PATCH` version of the project. |
+
+A project file can also set `compiler.limits`, which then applies to every module.
 
 The full example is in [examples/native-modules](../examples/native-modules).
 
