@@ -55,6 +55,15 @@ polyglue_status ObjcBridge::providerFailure(NSError *error) {
     return POLYGLUE_PROVIDER_FAILED;
 }
 
+// An async implementation may also report cancellation, which a synchronous one never does.
+polyglue_status ObjcBridge::asyncFailure(NSError *error) {
+    if ([error.domain isEqualToString:PolyGlueObjcErrorDomain] && error.code == POLYGLUE_CANCELLED) {
+        return POLYGLUE_CANCELLED;
+    }
+
+    return providerFailure(error);
+}
+
 void POLYGLUE_CALL ObjcBridge::destroyProvider(void *cookie) {
     @autoreleasepool {
         id provider = (__bridge_transfer id)cookie;

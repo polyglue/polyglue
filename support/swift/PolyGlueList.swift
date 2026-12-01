@@ -1,23 +1,23 @@
 import Foundation
-import PolyGlueNativeABI
+import polyglue
 
 extension PolyGlueSupport {
-    enum Lists {
-        static func withView<Output>(_ values: [Swift.String], _ body: (polyglue_list_view) throws -> Output) throws -> Output {
+    package enum Lists {
+        package static func withView<Output>(_ values: [Swift.String], _ body: (polyglue_list_view) throws -> Output) throws -> Output {
             try withView(values, bytes: { $0.utf8 }, body)
         }
 
-        static func withView<Output>(_ values: [Foundation.Data], _ body: (polyglue_list_view) throws -> Output) throws -> Output {
+        package static func withView<Output>(_ values: [Foundation.Data], _ body: (polyglue_list_view) throws -> Output) throws -> Output {
             try withView(values, bytes: { $0 }, body)
         }
 
-        static func copy<Element>(_ view: polyglue_list_view, kind: polyglue_list_kind, decode: (polyglue_bytes_view) throws -> Element) throws -> [Element] {
+        package static func copy<Element>(_ view: polyglue_list_view, kind: polyglue_list_kind, decode: (polyglue_bytes_view) throws -> Element) throws -> [Element] {
             try PolyGlueSupport.Provider.check(polyglue_list_validate(kind, view))
             let elements = Swift.UnsafeBufferPointer(start: view.elements, count: Swift.Int(view.count))
             return try elements.map(decode)
         }
 
-        static func read<Element>(_ owner: polyglue_token, kind: polyglue_list_kind, reader: polyglue_list_reader) throws -> [Element] {
+        package static func read<Element>(_ owner: polyglue_token, kind: polyglue_list_kind, reader: polyglue_list_reader) throws -> [Element] {
             var result: [Element]?
             let status = Swift.withUnsafeMutablePointer(to: &result) { pointer in
                 polyglue_list_read(owner, kind, reader, pointer)
@@ -31,7 +31,7 @@ extension PolyGlueSupport {
             return result
         }
 
-        static func write<Element>(_ cookie: Swift.UnsafeMutableRawPointer?, reading access: Swift.OpaquePointer?, decode: (polyglue_bytes_view) throws -> Element) -> polyglue_status {
+        package static func write<Element>(_ cookie: Swift.UnsafeMutableRawPointer?, reading access: Swift.OpaquePointer?, decode: (polyglue_bytes_view) throws -> Element) -> polyglue_status {
             guard let cookie, let access else {
                 return POLYGLUE_INVALID_ARGUMENT
             }

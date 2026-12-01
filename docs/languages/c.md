@@ -235,6 +235,7 @@ The table uses the default prefix `polyglue_<module>`. `<name>` is the IDL name 
 | `date` | `polyglue_date`, days since 1970-01-01 |
 | `timestamp` | `polyglue_timestamp`, UTC microseconds since 1970-01-01T00:00:00Z |
 | `duration` | `polyglue_duration`, nanoseconds |
+| `uuid` | `polyglue_uuid`, 16 bytes in network order |
 | `enum` | `polyglue_<module>_enum_<name>`, an `int32_t` |
 | `flags` | `polyglue_<module>_flags_<name>`, a `uint32_t` |
 | `record` | `polyglue_<module>_value_<name>`, and `polyglue_owned_polyglue_<module>_value_<name>` for results that own text, bytes or lists |
@@ -762,7 +763,7 @@ if (polyglue_demo_call_store_load(store, 2, &outcome) == POLYGLUE_OK) {
 polyglue_owned_polyglue_demo_result_6_string_enum_load_error_clear(&outcome);
 ```
 
-Check the call status first. A business error is a successful call with `tag` 1, while a failed call returns a status other than `POLYGLUE_OK`. Results also work in async operations, as [examples/native-result/result-c.c](../../examples/native-result/result-c.c) shows.
+Check the call status first. A business error is a successful call with `tag` 1, while a failed call returns a status other than `POLYGLUE_OK`. Results also work in async operations, as [examples/native-result/result-c.c](../../examples/native-result/result-c.c) shows. A synchronous operation can take a `Result` as a parameter too, built with the same `_success` and `_failure` helpers, as [examples/native-result-parameters/outcomes-c.c](../../examples/native-result-parameters/outcomes-c.c) shows.
 
 ### Interface references
 
@@ -1065,7 +1066,6 @@ The constant becomes `POLYGLUE_NAMES_LIMIT`. Every PolyGlue target uses the C he
 
 These IDL features are not generated for C. The generator stops with a diagnostic and writes nothing.
 
-- `uuid` fails with `NATIVE_UNSUPPORTED`.
 - `static` operations fail with `NATIVE_UNSUPPORTED`.
 - `WeakRef<T>` fails with `NATIVE_UNSUPPORTED`.
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.

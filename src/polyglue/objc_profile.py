@@ -25,13 +25,19 @@ VARIANT_MEMBERS = {"tag"}
 
 
 class ObjcProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, module: str | None, prefix: str | None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, module: str | None, prefix: str | None, imports: dict[tuple[str, ...], ObjcProfile] | None = None, header: str = "polyglue-native") -> None:
         default_scope = "".join(word.capitalize() for word in plan.namespace.replace("::", "_").split("_"))
         self.module = module if module is not None else default_scope
         self.prefix = prefix if prefix is not None else f"PolyGlue{default_scope}"
-        self.call_only = frozenset(interface.cpp_name for interface in plan.interfaces if not interface.implementable_in("objc"))
+        self.header = header
+        imports = imports or {}
+        # A declaration of a dependency keeps the Objective-C name its own module gives it, and that module's Clang module and private header declare it.
+        self.external = {native_type.identity: imports[item.module] for item in plan.imports for native_type in item.types}
+        self.dependencies = sorted({imports[item.module].module: imports[item.module] for item in plan.imports}.values(), key=lambda dependency: dependency.module)
+        self.call_only = frozenset(interface.cpp_name for interface in plan.interfaces if not interface.callback and not interface.implementable_in("objc"))
+        self.callbacks = {interface.c_name: interface for interface in plan.interfaces if interface.callback}
         plan_types = [field.type for record in plan.records for field in record.fields] + [native_type for interface in plan.interfaces for native_type in self.interface_types(interface)] + [constant.type for constant in plan.constants]
-        self.import_types = IMPORT_TYPES | (TIME_IMPORTS if self.uses_time(plan_types) else set()) | ({"ServiceObservation"} if any(not interface.pure_static for interface in plan.interfaces) else set())
+        self.import_types = IMPORT_TYPES | (TIME_IMPORTS if self.uses_time(plan_types) else set()) | ({"ServiceObservation"} if any(not interface.pure_static and not interface.callback for interface in plan.interfaces) else set())
 
         if self.module in SYSTEM_MODULES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
@@ -141,6 +147,11 @@ class ObjcProfile:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C type conflicts with a Swift importer name or Foundation declaration: {name}", span)
 
     def type(self, native_type: NativeType) -> str:
+        owner = self.external.get(native_type.identity)
+
+        if owner is not None:
+            return owner.type(native_type)
+
         payload = native_type.optional_payload
 
         if payload is not None:
@@ -173,10 +184,17 @@ class ObjcProfile:
         if native_type.temporal:
             return TIME_CLASSES[native_type.temporal] + " *"
 
+        if native_type.uuid:
+            return "NSUUID *"
+
         if native_type.record:
             return f"{self.prefix}{native_type.cpp_name} *"
 
         if native_type.nominal:
+            return f"{self.prefix}{native_type.cpp_name}"
+
+        # A callback is a block type named after the callback.
+        if native_type.callback:
             return f"{self.prefix}{native_type.cpp_name}"
 
         # A call-only interface is a class Objective-C calls, and an implementable one is a protocol its own objects adopt.
@@ -184,6 +202,20 @@ class ObjcProfile:
             return f"{self.prefix}{native_type.cpp_name} *" if native_type.cpp_name in self.call_only else f"id<{self.prefix}{native_type.cpp_name}>"
 
         return native_type.c_name
+
+    # The prefix of the module that declares a type, which an imported enum default keeps.
+    def prefix_of(self, native_type: NativeType) -> str:
+        owner = self.external.get(native_type.identity)
+        return self.prefix if owner is None else owner.prefix_of(native_type)
+
+    # The bare Objective-C name of a record, interface, enum or array class, in the module that declares it.
+    def name(self, native_type: NativeType) -> str:
+        owner = self.external.get(native_type.identity)
+
+        if owner is not None:
+            return owner.name(native_type)
+
+        return f"{self.prefix}{self.array_name(native_type) if self.is_array(native_type) else native_type.cpp_name}"
 
     # An NSArray holds objects only, so an absent optional element is NSNull and the element type is id.
     def element_type(self, native_type: NativeType) -> str:
@@ -199,7 +231,7 @@ class ObjcProfile:
 
     @staticmethod
     def is_object(native_type: NativeType) -> bool:
-        return native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.optional_payload is not None or native_type.record_element is not None or native_type.set_key is not None or bool(native_type.result_arguments)
+        return native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.uuid or native_type.optional_payload is not None or native_type.record_element is not None or native_type.set_key is not None or bool(native_type.result_arguments)
 
     # A result class is named after its success and failure types, such as ItemLoadErrorResult.
     @classmethod
@@ -263,10 +295,10 @@ class ObjcProfile:
 
     # Records and interfaces reached through optionals, lists and results are declared ahead, and enums and arrays are imported.
     def forward_declarations(self, types: list[NativeType]) -> tuple[list[str], list[str], list[str]]:
-        nested = [inner for native_type in types for inner in self.nested_types(native_type)]
-        imports = {self.stem(inner.c_name) for inner in nested if inner.nominal or self.is_array(inner)} | {self.stem(inner.c_name) for inner in nested if inner.result_arguments}
-        classes = {f"{self.prefix}{inner.cpp_name}" for inner in nested if inner.record or (inner.interface and inner.cpp_name in self.call_only)}
-        protocols = {f"{self.prefix}{inner.cpp_name}" for inner in nested if inner.interface and inner.cpp_name not in self.call_only}
+        nested = [inner for native_type in types for inner in self.nested_types(native_type) if inner.identity not in self.external]
+        imports = {self.stem(inner.c_name) for inner in nested if inner.nominal or self.is_array(inner)} | {self.stem(inner.c_name) for inner in nested if inner.result_arguments} | {self.stem(inner.interface) for inner in nested if inner.callback}
+        classes = {f"{self.prefix}{inner.cpp_name}" for inner in nested if inner.record or (inner.interface and not inner.callback and inner.cpp_name in self.call_only)}
+        protocols = {f"{self.prefix}{inner.cpp_name}" for inner in nested if inner.interface and not inner.callback and inner.cpp_name not in self.call_only}
         return sorted(imports), sorted(classes), sorted(protocols)
 
     # Dates, timestamps and durations are support classes, so a header that reaches one imports them.
@@ -336,9 +368,14 @@ class ObjcProfile:
     def parameter_type(self, native_type: NativeType) -> str:
         return self.type(native_type) + (" _Nullable" if native_type.optional_payload is not None else "")
 
-    # The selector mirrors the generated method declaration: the operation name, the argument labels, then the result and error parameters.
+    # The selector mirrors the generated method declaration: the operation name, the argument labels, then the result and error parameters, or the completion block of an async operation.
     def selector(self, operation: NativeOperation) -> str:
         parts = [operation.cpp_name if index == 0 else argument.cpp_name for index, argument in enumerate(operation.arguments)]
+
+        if operation.async_prefix:
+            parts.append("completion" if operation.arguments else f"{operation.cpp_name}WithCompletion")
+            return "".join(f"{part}:" for part in parts)
+
         returns_value = not self.returns_object(operation.result) and operation.result.c_name != "void"
 
         if returns_value:
@@ -346,6 +383,42 @@ class ObjcProfile:
 
         parts.append("error" if operation.arguments or returns_value else f"{operation.cpp_name}WithError")
         return "".join(f"{part}:" for part in parts)
+
+    # An async completion block receives the result or an error. An optional result may be nil on success, which Swift imports as an optional result.
+    def completion_value(self, operation: NativeOperation) -> str:
+        result = operation.result
+
+        if result.optional_payload is not None:
+            return f"{self.type(result)} _Nullable_result"
+
+        return f"{self.type(result)} _Nullable" if self.returns_object(result) else self.type(result)
+
+    def completion_block(self, operation: NativeOperation, name: str = "") -> str:
+        parameters = ["NSError * _Nullable error"] if operation.result.c_name == "void" else [f"{self.completion_value(operation)} result", "NSError * _Nullable error"]
+        return f"void (^{name})({', '.join(parameters)})"
+
+    # The C++ alias of an async completion block type, such as CompletionPolyglueDemoAsyncStoreLoad.
+    @staticmethod
+    def completion_type(operation: NativeOperation) -> str:
+        return "".join(word.capitalize() for word in f"completion_{operation.function}".split("_"))
+
+    # An operation with a required object argument rejects nil before it reaches native code.
+    def requires_objects(self, operation: NativeOperation) -> bool:
+        return any(self.is_object(argument.type) and argument.type.optional_payload is None for argument in operation.arguments)
+
+    # A callback block mirrors a generated method: an object result is nil on failure, and any other result is written through a pointer while the block returns NO on failure.
+    def callback_block(self, callback: NativeInterface, name: str = "") -> str:
+        invoke = callback.operations[0]
+        parameters = [f"{self.parameter_type(argument.type)} arg{index}" for index, argument in enumerate(invoke.arguments, 1)]
+        error = "NSError * _Nullable * _Nullable error"
+
+        if self.returns_object(invoke.result):
+            return f"{self.type(invoke.result)} _Nullable (^{name})({', '.join([*parameters, error])})"
+
+        if invoke.result.c_name != "void":
+            parameters.append(f"{self.parameter_type(invoke.result)} *{' _Nonnull' if invoke.result.optional_payload else ''} result")
+
+        return f"BOOL (^{name})({', '.join([*parameters, error])})"
 
     @staticmethod
     def interface_types(interface: NativeInterface) -> list[NativeType]:
@@ -360,6 +433,10 @@ class ObjcProfile:
     def interface_protocols(self, interface: NativeInterface) -> list[str]:
         return self.forward_declarations(self.interface_types(interface))[2]
 
+    # A private header named after the module lets an importing module reach this module's conversions without clashing with its own private headers.
+    def private_header(self) -> str:
+        return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", self.module).lower() + "-private.h"
+
     @staticmethod
     def stem(c_name: str) -> str:
         return c_name.replace("_", "-")
@@ -368,7 +445,7 @@ class ObjcProfile:
         environment.filters["objc_default"] = objc_default
         files = {}
 
-        for template, name in (("umbrella.h", "polyglue-objc.h"), ("module.modulemap", "module.modulemap"), ("records-private.h", "records-private.h")):
+        for template, name in (("umbrella.h", "polyglue-objc.h"), ("module.modulemap", "module.modulemap"), ("records-private.h", "records-private.h"), ("module-private.h", self.private_header()), ("module.h", f"{self.module}.h")):
             contents = environment.get_template(f"objc/{template}.jinja").render(plan=plan, profile=self)
             files[f"objc/{name}"] = contents.encode("utf-8")
 
@@ -412,7 +489,8 @@ class ObjcProfile:
 
         for interface in plan.interfaces:
             for extension in ("h", "mm"):
-                contents = environment.get_template(f"objc/interface.{extension}.jinja").render(interface=interface, profile=self)
+                template = "callback" if interface.callback else "interface"
+                contents = environment.get_template(f"objc/{template}.{extension}.jinja").render(interface=interface, profile=self)
                 files[f"objc/{self.stem(interface.c_name)}.{extension}"] = contents.encode("utf-8")
 
         return files

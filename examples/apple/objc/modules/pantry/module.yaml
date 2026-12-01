@@ -1,0 +1,11 @@
+module:
+  name: pantry
+sources: [pantry.idl]
+targets:
+  cpp:
+    namespace: app::pantry
+    include_prefix: app/pantry
+  objc:
+    module: PantryBindings
+    prefix: PolyGluePantry
+    include_prefix: app/pantry

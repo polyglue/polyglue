@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, keyed_codec, record_list_codec, write_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, keyed_codec, read_value, record_list_codec, release_value, write_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 {% macro consume(operation, receiver) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
@@ -28,7 +28,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_{{ "invoke" if rec
     {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% endif %}
 
-{{ decode_arguments(operation, profile, "input.data()", packed_lists=profile.packed_lists(plan)) }}
+{{ decode_arguments(operation, profile, "input.data()", packed_lists=profile.packed_lists(profile.glue)) }}
     const auto status = {{ operation.function }}({{ profile.call_arguments(operation, receiver) }});
 
     if (status != POLYGLUE_OK) {
@@ -45,20 +45,177 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_{{ "invoke" if rec
     return POLYGLUE_OK;
 }
 {% endmacro %}
-#include "polyglue-native.h"
+{% macro start(operation) %}
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+// Starts the operation for a JavaScript caller and publishes its token. JavaScript takes the result after the readiness signal.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_{{ operation.function }}(std::uint32_t owner, std::uint32_t arguments, std::uint32_t inputHandle, std::uint32_t pending, std::uint32_t key) {
+    polyglue_token token{};
+    std::array<std::uint64_t, {{ input_width }}> input{};
+    const auto inputLease = polyglue_wasm::ByteValueScope::owning(inputHandle);
+    const auto* inputValues = inputLease.get();
+
+    if ((inputHandle != 0 && inputValues == nullptr) || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    if (!polyglue_wasm::Values::valid(pending, sizeof(polyglue_token)) || !polyglue_wasm::Values::readToken(owner, token) || !polyglue_wasm::Values::read(arguments, input)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+{{ decode_arguments(operation, profile, "input.data()", packed_lists=profile.packed_lists(profile.glue)) }}
+    polyglue_token context{};
+    const auto runtime = polyglue_runtime_context(&context);
+
+    if (runtime != POLYGLUE_OK) {
+        return runtime;
+    }
+
+    polyglue_token operation{};
+    const auto started = {{ operation.function }}(context, token{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+    return started == POLYGLUE_OK ? polyglue_wasm::AsyncWatch::start(operation, pending, key) : started;
+}
+
+// Writes the terminal result into the words and byte values JavaScript reads. A failed operation returns its status.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ operation.function }}(std::uint32_t pending, std::uint32_t result, std::uint32_t outputHandle) {
+    polyglue_token token{};
+    const auto outputLease = polyglue_wasm::ByteValueScope::owning(outputHandle);
+    auto* outputValues = outputLease.get();
+
+    if ((outputHandle != 0 && outputValues == nullptr) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }}) || !polyglue_wasm::Values::readToken(pending, token) || !polyglue_wasm::Values::valid(result, {{ [output_width, 1] | max }} * sizeof(std::uint64_t))) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    struct Delivery {
+        std::uint32_t result;
+        polyglue::detail::ByteValues* values;
+    } delivery{result, outputValues};
+    const auto materialize = [](void* cookie, polyglue_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> polyglue_status {
+        [[maybe_unused]] const auto* target = static_cast<Delivery*>(cookie);
+{% if output_width %}
+        std::array<std::uint64_t, {{ output_width }}> output{};
+        [[maybe_unused]] auto* outputValues = target->values;
+{{ write_value(operation.result, "value", "output.data()", 0, "outputValues" if output_slots else "nullptr", jni=false, retain=operation.result.interface) | trim | indent(8, first=true) }}
+        polyglue_wasm::Values::write(target->result, output);
+{% endif %}
+        return POLYGLUE_OK;
+    };
+
+    return polyglue_private_{{ operation.async_prefix }}_deliver(token, materialize, &delivery);
+}
+{% endmacro %}
+{% macro provide_async(operation, index) %}
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+// Hands the call to the JavaScript implementation with its completion and execution after the argument words. JavaScript owns both once the dispatch succeeds and returns them through finish.
+static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
+    std::array<std::uint64_t, {{ input_width + 8 }}> input{};
+    std::array<std::uint64_t, 0> output{};
+{% if input_slots %}
+    const auto inputValues = polyglue::detail::ByteValues::create({{ input_width }});
+
+    if (!inputValues) {
+        return POLYGLUE_RESOURCE_EXHAUSTED;
+    }
+
+{% endif %}
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{{ write_value(arg.type, "arg" ~ loop.index, "input.data()", offset, "inputValues.get()" if input_slots else "nullptr", jni=false) | trim | indent(4, first=true) }}
+{% endfor %}
+    std::memcpy(input.data() + {{ input_width }}, &completion, sizeof(completion));
+    std::memcpy(input.data() + {{ input_width + 4 }}, &execution, sizeof(execution));
+    const auto* provider = static_cast<const polyglue_wasm::Provider*>(cookie);
+    return provider->call({{ index }}, input, output{% if input_slots %}, inputValues.get(), nullptr{% endif %});
+}
+
+{% endmacro %}
+{% macro finish(operation) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+// Completes the operation with the result a JavaScript implementation settled, then ends and releases its execution and completion.
+extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_{{ operation.function }}(std::uint32_t tokens, std::uint32_t status, std::uint32_t result, std::uint32_t outputHandle) {
+    polyglue_token completion{};
+    polyglue_token execution{};
+
+    if (!polyglue_wasm::Values::readToken(tokens, completion) || !polyglue_wasm::Values::readToken(tokens + sizeof(polyglue_token), execution)) {
+        return;
+    }
+
+    const auto settle = [&]() noexcept -> polyglue_status {
+        if (status != POLYGLUE_OK) {
+            return status <= POLYGLUE_STATUS_LAST && status != POLYGLUE_DRAIN_PENDING && status != POLYGLUE_NOT_READY ? status : POLYGLUE_PROVIDER_FAILED;
+        }
+{% if output_width %}
+
+        std::array<std::uint64_t, {{ output_width }}> output{};
+        const auto outputLease = polyglue_wasm::ByteValueScope::owning(outputHandle);
+        [[maybe_unused]] const auto* outputValues = outputLease.get();
+
+        if ((outputHandle != 0 && outputValues == nullptr) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }}) || !polyglue_wasm::Values::read(result, output)) {
+            return POLYGLUE_INVALID_DESCRIPTOR;
+        }
+
+{% if profile.packed_lists(profile.glue) %}
+        [[maybe_unused]] polyglue::detail::ListViews lists(outputValues);
+{% endif %}
+        {{ operation.result.c_name }} value{};
+        const auto decoded = [&]() noexcept -> polyglue_status {
+{{ read_value(operation.result, "value", "output.data()", 0, "outputValues", "", "POLYGLUE_INVALID_DESCRIPTOR", jni=false, packed_lists=profile.packed_lists(profile.glue)) | trim | indent(12, first=true) }}
+
+            return POLYGLUE_OK;
+        }();
+
+        // Completing checks and copies the value itself and fails the operation when it cannot, so a decoded value never fails twice.
+        if (decoded == POLYGLUE_OK) {
+            (void){{ operation.async_prefix }}_complete(completion, value);
+        }
+{% if operation.result.interface %}
+
+        // Completing retains the result for the caller, so the owner JavaScript transferred is released here.
+{{ release_value(operation.result, "output.data()", 0, jni=false) | trim | indent(8, first=true) }}
+{% endif %}
+        return decoded;
+{% else %}
+        (void)result;
+        (void)outputHandle;
+        (void){{ operation.async_prefix }}_complete(completion);
+        return POLYGLUE_OK;
+{% endif %}
+    };
+    const auto failed = settle();
+
+    if (failed != POLYGLUE_OK) {
+        (void){{ operation.async_prefix }}_fail(completion, failed);
+    }
+
+    (void)polyglue_async_execution_end(execution);
+    (void)polyglue_async_execution_release(execution);
+    (void)polyglue_async_completion_release(completion);
+}
+{% endmacro %}
+#include {{ profile.header }}
 
 #include <polyglue/float-word.hpp>
+#include <polyglue/uuid-abi.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+{% if plan.has_async %}
+#include <cstring>
+{% endif %}
 #include <emscripten.h>
 #include <memory>
-{% if profile.packed_lists(plan) %}
+{% if profile.packed_lists(profile.glue) %}
 #include <polyglue/list-views.hpp>
 {% endif %}
-{% if profile.packed(plan) %}
+{% if profile.packed(profile.glue) %}
 #include <polyglue/record-list-words.hpp>
+{% endif %}
+{% if plan.has_async %}
+#include <polyglue/wasm-async.hpp>
 {% endif %}
 #include <polyglue/wasm-provider.hpp>
 #include <polyglue/wasm-services.hpp>
@@ -70,7 +227,7 @@ namespace polyglue_wasm = polyglue::wasm;
 static_assert(sizeof(polyglue_bytes_view) == 16);
 {% endif %}
 
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_check_contract(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status {{ profile.contract_entry }}(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
     const auto supplied = std::array{first, second, third, fourth};
     const std::array<std::uint64_t, 4> expected = { {% for word in profile.contract %}{{ word }}ull{% if not loop.last %}, {% endif %}{% endfor %} };
     return supplied == expected ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_CONTRACT;
@@ -82,21 +239,25 @@ namespace {{ plan.namespace }}::detail {
 class WordBridge {
    public:
 {% filter indent(4, first=true) %}
-{% for layout in plan.value_layouts + plan.results if not (layout.record_element is defined and layout.record_element) and not (layout.set_key is defined and layout.set_key) %}
-{{ codec(layout, profile, jni=false, packed_lists=profile.packed_lists(plan)) | trim }}
+{% for layout in profile.glue.value_layouts + profile.glue.results if not (layout.record_element is defined and layout.record_element) and not (layout.set_key is defined and layout.set_key) %}
+{{ codec(layout, profile, jni=false, packed_lists=profile.packed_lists(profile.glue)) | trim }}
 
 {% endfor %}
-{% for list in profile.record_lists(plan) %}
+{% for list in profile.record_lists(profile.glue) %}
 {{ record_list_codec(list, profile) | trim }}
 
 {% endfor %}
-{% for keyed in profile.keyed(plan) %}
+{% for keyed in profile.keyed(profile.glue) %}
 {{ keyed_codec(keyed, profile) | trim }}
 
 {% endfor %}
 {% for interface in plan.interfaces if interface.implementable_in("js") %}
 {% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile, "polyglue_wasm", packed_lists=profile.packed_lists(plan)) -}}
+{% if operation.async_contract %}
+{{ provide_async(operation, loop.index0) -}}
+{% else %}
+{{ provide(operation, loop.index0, profile, "polyglue_wasm", packed_lists=profile.packed_lists(profile.glue)) -}}
+{% endif %}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
@@ -115,16 +276,18 @@ using ::{{ plan.namespace }}::detail::WordBridge;
 
 {% for interface in plan.interfaces %}
 {% if interface.implementable_in("js") %}
+{% if not interface.callback %}
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_set_{{ interface.c_name }}(std::uint32_t key) {
     return polyglue_wasm::Services::set(key, WordBridge::{{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
+{% endif %}
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_lend_{{ interface.c_name }}(std::uint32_t key, std::uint32_t output) {
     return polyglue_wasm::Services::lend(key, WordBridge::{{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind, output);
 }
 {% endif %}
 
-{% if not interface.pure_static %}
+{% if not interface.pure_static and not interface.callback %}
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_get_{{ interface.c_name }}(std::uint32_t owner) {
     return polyglue_wasm::Services::get({{ interface.c_name }}_service_key(), owner);
 }
@@ -147,7 +310,14 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_observe_{{
 {% endif %}
 
 {% for operation in interface.operations %}
+{% if operation.async_contract %}
+{{ start(operation) }}
+{% if interface.implementable_in("js") %}
+{{ finish(operation) }}
+{% endif %}
+{% else %}
 {{ consume(operation, true) }}
+{% endif %}
 {% endfor %}
 {% for operation in interface.statics %}
 {{ consume(operation, false) }}

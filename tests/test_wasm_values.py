@@ -50,7 +50,7 @@ def test_wasm_results_are_tagged_objects_and_discriminated_unions(tmp_path):
     assert "reset(polyglueArg1: string): { readonly ok: true } | { readonly ok: false; readonly error: Failure };" in types
     assert "decodeResult(output[0], () => globalThis.Object.freeze({ ok: true }), () => globalThis.Object.freeze({ ok: false, error: polyglueReadFailure(output, 1, outputValues) }))" in js
     assert "const polyglueResult = requireResult(value); if (polyglueResult.ok) { output[0] = 0n; output[1] = globalThis.BigInt.asUintN(64, globalThis.BigInt(requireInteger(polyglueResult.value, 32, true))); }" in js
-    assert "decodeResult, decodeSet, encodeFloat" in js and "requireRecord, requireResult, requireSet }" in js
+    assert "decodeResult, decodeSet, decodeUuid, encodeFloat, encodeUuid" in js and "requireRecord, requireResult, requireSet, requireUuid }" in js
     assert "writePolyglueChecksResult4VoidValueFailure" in cpp
 
 

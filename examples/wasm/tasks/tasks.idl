@@ -1,0 +1,44 @@
+/// A progress callback reports a step and answers whether the work goes on.
+callback Progress(done: int32, total: int32): bool;
+
+/// A label callback turns a text into another one.
+callback Label(value: string): string;
+
+record Job {
+    name: string;
+    size: int32;
+}
+
+/// A worker is implemented in JavaScript, and C++ calls it asynchronously.
+interface Worker +js +cpp {
+    async run(job: Job): string;
+    async check(code: int32): void;
+}
+
+/// A listener is implemented in JavaScript and receives C++ callbacks.
+interface Listener +js +cpp {
+    watch(progress: Progress): int32;
+    hold(@ownership("retained") progress: Progress): void;
+}
+
+/// The scheduler is implemented in C++. JavaScript reaches it through its service slot and awaits its async operations.
+interface Scheduler +cpp {
+    async twice(value: int64): int64;
+    async describe(job: Job): string;
+    async later(value: int32): int32;
+    async refuse(): void;
+    flush(): int32;
+    dispatch(job: Job, code: int32): void;
+    collect(): string;
+    failure(): int32;
+    count(steps: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int32): bool;
+    once(@ownership("one-shot") label: Label, text: string): string;
+    drive(listener: Listener): int32;
+}
+
+/// The setup only has static operations. It sets the C++ scheduler in its service slot.
+interface Setup +cpp {
+    static install(): void;
+}

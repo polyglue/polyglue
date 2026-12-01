@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -21,6 +22,12 @@ class CppStudio final : public Studio {
     std::vector<Tag> reverse(std::vector<Tag> tags) override {
         std::reverse(tags.begin(), tags.end());
         return tags;
+    }
+
+    // The newest id is the greatest in network byte order, so it proves the 16 bytes arrive in order.
+    polyglue::Uuid newest(std::set<polyglue::Uuid> ids, polyglue::Uuid latest) override {
+        ids.insert(latest);
+        return *ids.rbegin();
     }
 
     Event echo(Event event) override {

@@ -71,6 +71,9 @@ if (!{{ references }}->has({{ offset }})) {
 
 {{ value }} = {{ references }}->view({{ offset }});
 {% endif %}
+{% elif type.uuid %}
+{% set word = "polyglue_jni::Values::decode<std::uint64_t>" if jni else "static_cast<std::uint64_t>" %}
+{{ value }} = polyglue::detail::UuidAbi::fromWords({{ word }}({{ words }}[{{ offset }}]), {{ word }}({{ words }}[{{ offset }} + 1]));
 {% elif type.interface %}
 {% set word = "polyglue_jni::Values::decode<std::uint64_t>" if jni else "static_cast<std::uint64_t>" %}
 {{ value }} = polyglue_token{ { {{ word }}({{ words }}[{{ offset }}]), {{ word }}({{ words }}[{{ offset }} + 1]) }, {{ word }}({{ words }}[{{ offset }} + 2]), {{ word }}({{ words }}[{{ offset }} + 3]) };
@@ -152,6 +155,9 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {{ words }}[{{ offset }} + 2] = {{ word }}({{ value }}.context);
 {{ words }}[{{ offset }} + 3] = {{ word }}({{ value }}.ticket);
 {% endif %}
+{% elif type.uuid %}
+{{ words }}[{{ offset }}] = {{ "polyglue_jni::Values::encode" if jni else "static_cast<std::uint64_t>" }}(polyglue::detail::UuidAbi::high({{ value }}));
+{{ words }}[{{ offset }} + 1] = {{ "polyglue_jni::Values::encode" if jni else "static_cast<std::uint64_t>" }}(polyglue::detail::UuidAbi::low({{ value }}));
 {% elif type.float_width %}
 {{ words }}[{{ offset }}] = {{ "polyglue_jni::Values::encode" if jni else "static_cast<std::uint64_t>" }}(polyglue::FloatWord::encode({{ value }}));
 {% elif type.nominal %}

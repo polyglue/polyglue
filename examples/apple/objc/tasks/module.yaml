@@ -1,0 +1,7 @@
+module:
+  name: objc_tasks
+sources: [tasks.idl]
+targets:
+  objc:
+    module: TasksBindings
+    prefix: PolyGlueTasks

@@ -5,14 +5,14 @@
 
 // clang-format off
 EM_JS(int, polyglue_wasm_has_host, (), {
-    return typeof Module["polyglueDispatch"] === "function" && typeof Module["polyglueDrop"] === "function" && typeof Module["polyglueSignal"] === "function";
+    return typeof Module["polyglueDispatch"] === "function" && typeof Module["polyglueDrop"] === "function" && typeof Module["polyglueSignal"] === "function" && typeof Module["polyglueSettle"] === "function";
 });
 // clang-format on
 
 namespace wasm = polyglue::wasm;
 
 extern "C" EMSCRIPTEN_KEEPALIVE std::uint32_t polyglue_wasm_abi() {
-    return polyglue_wasm_has_host() ? 3 : 0;
+    return polyglue_wasm_has_host() ? 4 : 0;
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_provider_release(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {

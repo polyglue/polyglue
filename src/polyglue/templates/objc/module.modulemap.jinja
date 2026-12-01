@@ -1,6 +1,8 @@
 module {{ profile.module }} {
     umbrella header "polyglue-objc.h"
+    header "{{ profile.module }}.h"
     exclude header "records-private.h"
+    exclude header "{{ profile.private_header() }}"
 {% if plan.interfaces %}
     exclude header "interfaces-private.h"
 {% endif %}

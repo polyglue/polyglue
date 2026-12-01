@@ -80,6 +80,12 @@ static void checkInstants(PolyGlueTimelineTimeline *timeline) {
     CHECK([timeline shift:before by:[PolyGlueDuration durationWithNanoseconds:-1500] error:&error].microsecondsSinceEpoch == -3);
     CHECK([timeline shift:[PolyGlueTimestamp timestampWithMicrosecondsSinceEpoch:INT64_MIN + 2] by:[PolyGlueDuration durationWithNanoseconds:-1000] error:&error].microsecondsSinceEpoch == INT64_MIN + 1);
     CHECK([timeline span:before to:origin error:&error].nanoseconds == 1000);
+
+    // A uuid keeps its 16 network-order bytes in both directions, and an invalid text form never becomes an NSUUID.
+    NSUUID *low = [[NSUUID alloc] initWithUUIDString:@"00000000-0000-4000-8000-0000000000ff"];
+    NSUUID *high = [[NSUUID alloc] initWithUUIDString:@"FF000000-0000-4000-8000-000000000001"];
+    CHECK([[timeline newest:[NSSet setWithObjects:low, high, nil] latest:low error:&error] isEqual:high]);
+    CHECK([[NSUUID alloc] initWithUUIDString:@"ff000000-0000-4000-8000-00000000000g"] == nil);
     CHECK([timeline span:origin to:[PolyGlueTimestamp timestampWithMicrosecondsSinceEpoch:1500000] error:&error].timeInterval == 1.5);
     CHECK(error == nil);
 

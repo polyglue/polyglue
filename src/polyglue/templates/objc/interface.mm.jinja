@@ -1,7 +1,13 @@
 {% from "objc/nominal-cast.jinja" import nominal_cast %}
-{% from "objc/interface-method.jinja" import method, send %}
+{% from "objc/interface-method.jinja" import async_method, method, send %}
+{% from "objc/invoke.jinja" import call_body %}
+{% from "objc/provider-entry.jinja" import async_entry, sync_entry %}
 {% from "objc/value-conversions.jinja" import from_objc, to_objc %}
 #import "interfaces-private.h"
+{% if interface.operations | selectattr("async_prefix") | list %}
+#import <polyglue/objc-async-execution-private.h>
+#import <polyglue/objc-async-private.h>
+{% endif %}
 #import <polyglue/objc-bridge-private.h>
 #import <polyglue/objc-provider-private.h>
 #import <polyglue/objc-service-observation-private.h>
@@ -19,81 +25,11 @@ namespace polyglue {
 template <>
 struct ObjcTable<{{ interface.c_name }}_table> {
 {% for operation in interface.operations %}
-    static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void *resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) noexcept {
-        @autoreleasepool {
-            try {
-                @try {
-                    id<{{ name }}> provider = (__bridge id<{{ name }}>)cookie;
-                    NSError *error = nil;
-{% if operation.result.optional_payload %}
-                    {{ profile.type(operation.result) }}value = nil;
-
-                    if (!{{ send(operation, profile) }}) {
-                        return polyglue::ObjcBridge::providerFailure(error);
-                    }
-
-                    polyglue::ObjcValues capture(POLYGLUE_INVALID_DESCRIPTOR);
-                    return submit(resultCookie, {{ from_objc(operation.result, "value") }});
-{% elif profile.returns_object(operation.result) %}
-                    {{ profile.type(operation.result) }}value = {{ send(operation, profile) }};
-
-                    if (value == nil) {
-                        return polyglue::ObjcBridge::providerFailure(error);
-                    }
-
-{% if operation.result.interface %}
-                    // The lent owner stays alive until the caller has retained the result during submit.
-                    PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<{{ operation.result.interface }}_table>::lend(value, &error);
-
-                    if (lent == nil) {
-                        return polyglue::ObjcBridge::providerFailure(error);
-                    }
-
-                    polyglue_token owner{};
-                    const auto read = [lent readOwner:&owner];
-
-                    if (read != POLYGLUE_OK) {
-                        return read;
-                    }
-
-                    return submit(resultCookie, owner);
-{% elif operation.result.owned_name %}
-                    polyglue::ObjcValues capture(POLYGLUE_INVALID_DESCRIPTOR);
-                    return submit(resultCookie, {{ from_objc(operation.result, "value") }});
+{% if operation.async_prefix %}
+{{ async_entry(operation, profile, "id<" ~ name ~ ">") }}
 {% else %}
-                    *result = {{ from_objc(operation.result, "value") }};
+{{ sync_entry(operation, profile, "id<" ~ name ~ ">", send(operation, profile)) }}
 {% endif %}
-{% else %}
-{% if operation.result.c_name != "void" %}
-                    {{ profile.type(operation.result) }} value{};
-{% endif %}
-
-                    if (!{{ send(operation, profile) }}) {
-                        return polyglue::ObjcBridge::providerFailure(error);
-                    }
-{% if operation.result.c_name != "void" %}
-
-                    *result = {% if operation.result.boolean %}value ? 1 : 0{% else %}{{ nominal_cast(operation.result, "value", operation.result.c_name) }}{% endif %};
-{% endif %}
-{% endif %}
-
-{% if not operation.result.owned_name %}
-                    return POLYGLUE_OK;
-{% endif %}
-                } @catch (id) {
-                    return POLYGLUE_PROVIDER_FAILED;
-                }
-{% if operation.result.owned_name or operation.arguments | selectattr("type.owned_name") | list %}
-            } catch (const polyglue::RuntimeError& error) {
-                return ::polyglue::StatusCode::code(error.status());
-            } catch (const std::bad_alloc&) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
-{% endif %}
-            } catch (...) {
-                return POLYGLUE_PROVIDER_FAILED;
-            }
-        }
-    }
 
 {% endfor %}
     static inline const {{ interface.c_name }}_table table = {
@@ -110,6 +46,118 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 - (instancetype)initWithPolyglueOwner:(PolyGlueObjcProvider *)owner;
 @property(nonatomic, readonly) PolyGlueObjcProvider *polyglueOwner;
 @end
+
+{% endif %}
+{% set async_operations = interface.operations | selectattr("async_prefix") | list %}
+{% if async_operations %}
+namespace polyglue {
+
+// Starts each async operation and delivers its result or failure to the caller's copied completion block on a global queue.
+template <>
+struct ObjcAsync<{{ interface.c_name }}_table> {
+{% for operation in async_operations %}
+{% set result = operation.result %}
+{% set has_result = result.c_name != "void" %}
+{% set result_type = result.owned_name or result.c_name %}
+    using {{ profile.completion_type(operation) }} = {{ profile.completion_block(operation) }};
+
+    static void POLYGLUE_CALL {{ ("deliver_" ~ operation.function) | camel }}(void *user, polyglue_status status{% if has_result %}, {{ result_type }} *result{% endif %}) {
+        @autoreleasepool {
+            {{ profile.completion_type(operation) }} completion = (__bridge_transfer {{ profile.completion_type(operation) }})user;
+            NSError *error = nil;
+{% if has_result %}
+            {{ profile.type(result) }} value{};
+
+            if (polyglue::ObjcBridge::check(status, &error)) {
+{% if result.interface %}
+                value = polyglue::ObjcInterface<{{ result.interface }}_table>::adopt(*result);
+{% else %}
+{% if result.owned_name %}
+{% set release = "polyglue_value_clear" if result.value_kind else result.owned_name ~ "_clear" %}
+                const std::unique_ptr<{{ result.owned_name }}, decltype(&{{ release }})> owned(result, {{ release }});
+{% endif %}
+
+                try {
+                    @try {
+{% if result.boolean %}
+                        value = *result != 0;
+{% elif result.nominal %}
+                        value = {{ nominal_cast(result, "*result", profile.type(result)) }};
+{% elif profile.is_object(result) %}
+                        value = {{ to_objc(result, "*result", profile) }};
+{% else %}
+                        value = *result;
+{% endif %}
+                    } @catch (id) {
+                        polyglue::ObjcBridge::check(POLYGLUE_INVALID_DESCRIPTOR, &error);
+                    }
+                } catch (const polyglue::RuntimeError& failure) {
+                    polyglue::ObjcBridge::check(::polyglue::StatusCode::code(failure.status()), &error);
+                } catch (const std::bad_alloc&) {
+                    polyglue::ObjcBridge::check(POLYGLUE_RESOURCE_EXHAUSTED, &error);
+                }
+{% endif %}
+            }
+{% else %}
+            polyglue::ObjcBridge::check(status, &error);
+{% endif %}
+
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+                completion({% if has_result %}value, {% endif %}error);
+            });
+        }
+    }
+
+    static BOOL {{ ("start_" ~ operation.function) | camel }}(PolyGlueObjcProvider *storedOwner{% for arg in operation.arguments %}, {{ profile.parameter_type(arg.type) }} arg{{ loop.index }}{% endfor %}, {{ profile.completion_type(operation) }} completion, NSError *_Nullable *_Nullable error) {
+        try {
+            @try {
+{% if profile.requires_objects(operation) %}
+                if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) and not arg.type.optional_payload %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}false) {
+                    return polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
+                }
+
+{% endif %}
+                polyglue_token owner{};
+
+                if (!polyglue::ObjcBridge::check([storedOwner readOwner:&owner], error)) {
+                    return NO;
+                }
+
+                polyglue_token context{};
+
+                if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
+                    return NO;
+                }
+{% if operation.arguments | selectattr("type.owned_name") | list %}
+
+                polyglue::ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
+{% endif %}
+                void *user = (__bridge_retained void *)completion;
+                const auto status = {{ operation.async_prefix }}_start_completion(context, owner{% for arg in operation.arguments %}, {{ from_objc(arg.type, "arg" ~ loop.index) }}{% endfor %}, {{ ("deliver_" ~ operation.function) | camel }}, user);
+
+                // A rejected start never runs the completion, so the block reference returns here.
+                if (status != POLYGLUE_OK) {
+                    id rejected = (__bridge_transfer id)user;
+                    (void)rejected;
+                }
+
+                return polyglue::ObjcBridge::check(status, error);
+            } @catch (id) {
+                return polyglue::ObjcBridge::check(POLYGLUE_PROVIDER_FAILED, error);
+            }
+        } catch (const polyglue::RuntimeError& failure) {
+            return polyglue::ObjcBridge::check(::polyglue::StatusCode::code(failure.status()), error);
+        } catch (const std::bad_alloc&) {
+            return polyglue::ObjcBridge::check(POLYGLUE_RESOURCE_EXHAUSTED, error);
+        }
+    }
+{% if not loop.last %}
+
+{% endif %}
+{% endfor %}
+};
+
+}  // namespace polyglue
 
 {% endif %}
 {% if interface.pure_static %}
@@ -133,121 +181,29 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 }
 {% endif %}
 
-{% macro invoke(operation, profile, captured_args, receiver=true) %}
-{% set object_result = profile.returns_object(operation.result) %}
-{% set failure = "nil" if object_result else "NO" %}
-{% set object_arguments = (operation.arguments | map(attribute="type") | selectattr("record") | list) + (operation.arguments | map(attribute="type") | selectattr("interface") | list) + (operation.arguments | map(attribute="type") | selectattr("temporal") | list) %}
-{% if object_arguments or captured_args or (not object_result and operation.result.c_name != "void") %}
-if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) and not arg.type.optional_payload %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}{{ "result == nullptr" if not object_result and operation.result.c_name != "void" else "false" }}) {
-    polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
-    return {{ failure }};
+{% macro emit_async(operation) %}
+{{ async_method(operation, profile) }} {
+    {{ profile.completion_block(operation, "deliver") }} = [completion copy];
+    NSError *error = nil;
+
+    if (!polyglue::ObjcAsync<{{ interface.c_name }}_table>::{{ ("start_" ~ operation.function) | camel }}(storedOwner{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, deliver, &error)) {
+{% if operation.result.c_name != "void" %}
+        {{ profile.type(operation.result) }} empty{};
+{% endif %}
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+            deliver({% if operation.result.c_name != "void" %}empty, {% endif %}error);
+        });
+    }
 }
-{% endif %}
-{% if receiver %}
-
-polyglue_token owner{};
-const auto status = [storedOwner readOwner:&owner];
-
-if (!polyglue::ObjcBridge::check(status, error)) {
-    return {{ failure }};
-}
-{% endif %}
-{% for arg in operation.arguments %}
-{% if arg.type.interface %}
-
-PolyGlueObjcProvider *lent{{ loop.index }} __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<{{ arg.type.interface }}_table>::lend(arg{{ loop.index }}, error);
-
-if (lent{{ loop.index }} == nil) {
-    return {{ failure }};
-}
-
-polyglue_token lentOwner{{ loop.index }}{};
-
-if (!polyglue::ObjcBridge::check([lent{{ loop.index }} readOwner:&lentOwner{{ loop.index }}], error)) {
-    return {{ failure }};
-}
-{% endif %}
-{% endfor %}
-{% if operation.result.optional_payload %}
-
-{{ operation.result.owned_name }} nativeResult{};
-{% elif object_result %}
-
-{{ operation.result.owned_name or operation.result.c_name }} result{};
-{% elif operation.result.boolean or operation.result.nominal %}
-
-{{ operation.result.c_name }} nativeResult{};
-{% endif %}
-{% if captured_args %}
-{% if operation.arguments | selectattr("type.interface") | list and not object_result and not operation.result.optional_payload and not operation.result.boolean and not operation.result.nominal %}
-
-{% endif %}
-polyglue::ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
-{% endif %}
-{% set parts = namespace(items=(["owner"] if receiver else [])) %}
-{% for arg in operation.arguments %}
-{% set parts.items = parts.items + [("lentOwner" ~ loop.index) if arg.type.interface else (from_objc(arg.type, "arg" ~ loop.index) | string)] %}
-{% endfor %}
-{% if object_result %}
-{% set parts.items = parts.items + ["&result"] %}
-{% elif operation.result.optional_payload or operation.result.boolean or operation.result.nominal %}
-{% set parts.items = parts.items + ["&nativeResult"] %}
-{% elif operation.result.c_name != "void" %}
-{% set parts.items = parts.items + ["result"] %}
-{% endif %}
-const auto invoked = {{ operation.function }}({{ parts.items | join(", ") }});
-{% if operation.result.interface %}
-return polyglue::ObjcBridge::check(invoked, error) ? polyglue::ObjcInterface<{{ operation.result.interface }}_table>::adopt(result) : nil;
-{% elif operation.result.owned_name %}
-{% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
-
-if (!polyglue::ObjcBridge::check(invoked, error)) {
-    return {{ failure }};
-}
-
-{% set native = "nativeResult" if operation.result.optional_payload else "result" %}
-const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&{{ native }}, {{ release }});
-{% if operation.result.optional_payload %}
-*result = {{ to_objc(operation.result, native, profile) }};
-return YES;
-{% else %}
-return {{ to_objc(operation.result, native, profile) }};
-{% endif %}
-{% elif object_result %}
-return polyglue::ObjcBridge::check(invoked, error) ? {{ to_objc(operation.result, "result", profile) }} : nil;
-{% elif operation.result.boolean or operation.result.nominal %}
-
-if (!polyglue::ObjcBridge::check(invoked, error)) {
-    return NO;
-}
-
-*result = {% if operation.result.boolean %}nativeResult != 0{% else %}{{ nominal_cast(operation.result, "nativeResult", profile.type(operation.result)) }}{% endif %};
-return YES;
-{% else %}
-return polyglue::ObjcBridge::check(invoked, error);
-{% endif %}
 {% endmacro %}
 {% macro emit(operation, receiver) %}
-{% set captured_args = operation.arguments | rejectattr("type.interface") | selectattr("type.owned_name") | list %}
-{{ method(operation, profile, "-" if receiver else "+") }} {
-{% if captured_args or (operation.result.owned_name and not operation.result.interface) or operation.result.variant %}
-    try {
-        @try {
-{{ invoke(operation, profile, captured_args, receiver) | trim | indent(12, first=true) }}
-        } @catch (id) {
-            polyglue::ObjcBridge::check(POLYGLUE_PROVIDER_FAILED, error);
-        }
-    } catch (const polyglue::RuntimeError& failure) {
-        polyglue::ObjcBridge::check(::polyglue::StatusCode::code(failure.status()), error);
-    } catch (const std::bad_alloc&) {
-        polyglue::ObjcBridge::check(POLYGLUE_RESOURCE_EXHAUSTED, error);
-    }
-
-    return {{ "nil" if profile.returns_object(operation.result) else "NO" }};
+{% if operation.async_prefix %}
+{{ emit_async(operation) -}}
 {% else %}
-{{ invoke(operation, profile, captured_args, receiver) | trim | indent(4, first=true) }}
-{% endif %}
+{{ method(operation, profile, "-" if receiver else "+") }} {
+{{ call_body(operation, profile, receiver) -}}
 }
+{% endif %}
 {% endmacro %}
 {% for operation in interface.statics %}
 {{ emit(operation, false) }}

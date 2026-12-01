@@ -2,6 +2,8 @@
 
 #include "polyglue-native.hpp"
 
+#include <set>
+
 namespace objc_timeline::fixture {
 
 // The C++ timeline that Objective-C creates through Timeline.create().
@@ -13,6 +15,7 @@ class CppTimeline final : public Timeline {
     std::chrono::year_month_day nextDay(std::chrono::year_month_day day) override;
     ::polyglue::Timestamp shift(::polyglue::Timestamp at, std::chrono::nanoseconds by) override;
     std::chrono::nanoseconds span(::polyglue::Timestamp from, ::polyglue::Timestamp to) override;
+    ::polyglue::Uuid newest(std::set<::polyglue::Uuid> ids, ::polyglue::Uuid latest) override;
     Event describe(Event event) override;
     Entry visit(std::shared_ptr<Visitor> visitor, Event event) override;
 };

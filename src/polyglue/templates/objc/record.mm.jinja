@@ -18,7 +18,7 @@
 {% for field in record.fields %}
 {% set payload = field.type.optional_payload or field.type %}
 {% if profile.is_array(payload) %}
-    if ({% if field.type.optional_payload %}field{{ loop.index }} != nil && {% endif %}object_getClass(field{{ loop.index }}) != [{{ profile.prefix }}{{ profile.array_name(payload) }} class]) {
+    if ({% if field.type.optional_payload %}field{{ loop.index }} != nil && {% endif %}object_getClass(field{{ loop.index }}) != [{{ profile.name(payload) }} class]) {
         [NSException raise:NSInvalidArgumentException format:@"The {{ field.cpp_name }} field requires a {{ profile.array_name(payload) }}"];
     }
 
@@ -45,7 +45,7 @@
 {{ factory(record, profile) }} {
     {{ profile.prefix }}{{ record.type.cpp_name }}Options *options = [{{ profile.prefix }}{{ record.type.cpp_name }}Options new];
 {% for field in record.omittable_fields if field.default is not none %}
-    options.{{ field.cpp_name }} = {{ field | objc_default(profile.prefix) }};
+    options.{{ field.cpp_name }} = {{ field | objc_default(profile.prefix_of(field.type.optional_payload or field.type.list_element or field.type)) }};
 {% endfor %}
 
     if (configure != nil) {

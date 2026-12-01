@@ -175,6 +175,11 @@ function verifyNativeLibrary(api, library) {
     check(counted.size === 2 && counted.get(Mode.On) === 1 && counted.get(Mode.Auto) === -7, "a map with enum keys differs");
     check(library.findByCode(7) === "code-7" && library.findByTitle("Emma") === 4, "renamed overloads differ");
 
+    const low = "00000000-0000-4000-8000-0000000000ff";
+    const high = "ff000000-0000-4000-8000-000000000001";
+    check(library.newest(new Set([low, high]), low) === high, "a uuid must keep its 16 network-order bytes");
+    throws((error) => error instanceof TypeError, () => library.newest(new Set(), "FF000000-0000-4000-8000-000000000001"), "a uuid must be canonical lowercase text");
+
     throws((error) => error instanceof TypeError, () => library.merge([1n], new Set()), "an array is not a set");
     throws((error) => error instanceof TypeError, () => library.merge(new Set([1]), new Set()), "an int64 key must be a bigint");
     throws((error) => error instanceof RangeError, () => library.count(new Set([5])), "an undeclared enum key must be rejected");
@@ -192,6 +197,7 @@ function javaScriptLibrary(api) {
         count: (modes) => new Map(Array.from(modes, (mode) => [mode, mode])),
         findByCode: (code) => `code-${code}`,
         findByTitle: (title) => title.length,
+        newest: (ids, latest) => [...ids, latest].sort().at(-1),
     };
 }
 

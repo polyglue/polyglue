@@ -50,6 +50,10 @@ class WordLayout:
         if native_type.interface:
             return 4
 
+        # A uuid crosses as two words, bytes 0 to 7 and then bytes 8 to 15, each most significant byte first.
+        if native_type.uuid:
+            return 2
+
         return int(native_type.c_name != "void")
 
     def fields(self, fields: tuple[NativeField, ...]) -> list[tuple[NativeField, int]]:

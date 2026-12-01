@@ -1,0 +1,11 @@
+module:
+  name: kitchen
+sources: [kitchen.idl]
+dependencies:
+  pantry: {path: ../pantry/module.yaml}
+targets:
+  cpp:
+    namespace: app::kitchen
+  objc:
+    module: KitchenBindings
+    prefix: PolyGlueKitchen

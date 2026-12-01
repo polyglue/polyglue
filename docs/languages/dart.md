@@ -272,6 +272,7 @@ Run an example from the repository root with `sh examples/flutter/login/check.sh
 | `date` | `PolyGlueDate` |
 | `timestamp` | `PolyGlueTimestamp` |
 | `duration` | `PolyGlueDuration` |
+| `uuid` | `PolyGlueUuid`, with `parse` for the canonical text form, which throws a `FormatException` for any other spelling |
 | `Result<T, E>` | `Result<T, E>` |
 | `Result<void, E>` | `VoidResult<E>` |
 | `async` operation returning `T` | `Future<T>` |
@@ -591,7 +592,57 @@ interface Store {
 final text = await services.get<Store>().load(7);
 ```
 
-Dart can await async operations of an implementation in another language. `services.set` rejects an interface with async operations, so Dart cannot implement it yet.
+Dart can also implement async operations. A Dart implementation returns a `Future`, and the result reaches the caller when the `Future` completes.
+
+```idl
+interface Fetcher +dart {
+    async fetch(name: string): Parcel;
+    count(): int32;
+}
+```
+
+```dart
+final class DartFetcher implements Fetcher {
+  @override
+  Future<Parcel> fetch(String name) async => Parcel(name, name.length);
+
+  @override
+  int count() => 0;
+}
+
+services.set<Fetcher>(DartFetcher());
+```
+
+- Another language may start an async operation from any thread. Native code queues it, and the isolate runs the Dart method on its event loop, so the isolate must keep running its event loop until the operation completes.
+- A caller that cancels before the isolate starts the method gets `PolyGlueStatus.cancelled`, and the Dart method never runs. Once the method runs, it finishes, because a Dart `Future` cannot be stopped from outside.
+- A `PolyGlueError` the method throws reaches the caller with its status. Any other error becomes `PolyGlueStatus.providerFailed`.
+- The synchronous methods of the same interface follow the usual rule: other languages call them only while the isolate is calling into native code.
+
+This comes from [courier_check.dart](../../examples/courier/dart/courier_check.dart).
+
+### Callbacks
+
+A `callback` becomes a Dart function type.
+
+```idl
+callback Progress(done: int32, total: int32): bool;
+
+interface Packer +cpp {
+    static create(): Packer;
+    pack(count: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+}
+```
+
+```dart
+final packer = Packer.create();
+final packed = packer.pack(5, (done, total) => done < 3);
+packer.keep((done, total) => done == total);
+```
+
+- Dart passes a function with any lifetime: `scoped`, `retained` or `one-shot`. Native code calls it only while the isolate is calling into native code, because a Dart function runs only on its own isolate.
+- A scoped function that native code keeps past its call is stale, and calling it fails with `PolyGlueStatus.staleHandle`. A one-shot function fails with `PolyGlueStatus.invalidState` on its second call.
+- A Dart implementation receives a callback from another language as a Dart function, valid only during its call. It receives only scoped callbacks, because a Dart function cannot be closed explicitly. Generation fails for a `retained` or `one-shot` callback in an interface that Dart implements.
 
 ### Results
 
@@ -662,16 +713,14 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Interface inheritance.
 - Overloads of an inherited operation.
 - Generic records and specializations.
-- Callbacks.
 - Streams.
 - `DataView`, `MutableDataView` and `DataRef`.
 - `CancellationToken`.
-- `uuid`.
 - Async static operations.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
-- Async providers written in Dart.
-- `@dart.name`.
+- Types and interfaces of another module. Every generated Dart package carries its own copy of the support runtime, so packages cannot share values yet.
+- Retained and one-shot callbacks received by a Dart implementation.
 - Dart Web. Only Dart Native is generated.
 
 ## Next steps

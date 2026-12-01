@@ -20,15 +20,19 @@ if(ANDROID)
 elseif(APPLE)
     enable_language(Swift)
     file(GLOB polyglue_swift_support CONFIGURE_DEPENDS "${POLYGLUE_SWIFT_BUNDLE}/support/swift/*.swift")
-    target_sources(playback PRIVATE
-        "${POLYGLUE_SWIFT_BUNDLE}/polyglue-native.swift"
-        ${polyglue_swift_support}
-        FlutterAudioPlayer.swift
-        bind-audio.swift
-    )
-    target_include_directories(playback PRIVATE "${POLYGLUE_SWIFT_BUNDLE}/native-abi")
-    target_compile_options(playback PRIVATE "$<$<COMPILE_LANGUAGE:Swift>:-swift-version;6;-warnings-as-errors>")
-    set_target_properties(playback PROPERTIES Swift_MODULE_NAME PlaybackBindings)
+    set(polyglue_swift_options "$<$<COMPILE_LANGUAGE:Swift>:-swift-version;6;-warnings-as-errors;-package-name;PolyGlue;-Xcc;-I${POLYGLUE_SWIFT_BUNDLE}/support/c/include>")
+
+    # The generated bindings and the PolyGlue support are separate Swift modules of one package, and the host code only imports the bindings.
+    add_library(polyglue-swift STATIC ${polyglue_swift_support})
+    target_include_directories(polyglue-swift PUBLIC "${POLYGLUE_SWIFT_BUNDLE}/native-abi")
+    target_compile_options(polyglue-swift PUBLIC ${polyglue_swift_options})
+    set_target_properties(polyglue-swift PROPERTIES Swift_MODULE_NAME PolyGlue POSITION_INDEPENDENT_CODE ON)
+    add_library(playback-bindings STATIC "${POLYGLUE_SWIFT_BUNDLE}/polyglue-native.swift")
+    target_link_libraries(playback-bindings PUBLIC polyglue-swift)
+    set_target_properties(playback-bindings PROPERTIES Swift_MODULE_NAME PlaybackBindings POSITION_INDEPENDENT_CODE ON)
+    target_sources(playback PRIVATE FlutterAudioPlayer.swift bind-audio.swift)
+    target_link_libraries(playback PRIVATE playback-bindings)
+    set_target_properties(playback PROPERTIES Swift_MODULE_NAME PlaybackHost)
 else()
     message(FATAL_ERROR "Flutter audio supports Android and Apple hosts")
 endif()

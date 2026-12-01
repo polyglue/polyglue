@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <variant>
 #include <vector>
@@ -48,6 +49,12 @@ class CppTimeline final : public Timeline {
 
     polyglue::Timestamp shift(polyglue::Timestamp at, std::chrono::nanoseconds by) override {
         return at + std::chrono::duration_cast<std::chrono::microseconds>(by);
+    }
+
+    // The newest id is the greatest in network byte order, so it proves the 16 bytes arrive in order.
+    polyglue::Uuid newest(std::set<polyglue::Uuid> ids, polyglue::Uuid id) override {
+        ids.insert(id);
+        return *ids.rbegin();
     }
 
     std::vector<Reply> history() override {

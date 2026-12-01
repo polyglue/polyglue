@@ -1,0 +1,77 @@
+{% set invoke = interface.operations[0] %}
+{% set closure = swift_closure(invoke) %}
+// Holds the Swift closure behind a {{ interface.cpp_name }} callback. A scoped or one-shot closure is cleared when its call returns.
+package final class polyglue_swift_{{ interface.c_name }}_Closure: @unchecked Swift.Sendable {
+    var function: ({{ closure }})?
+
+    init(_ function: @escaping {{ closure }}) {
+        self.function = function
+    }
+}
+
+package typealias polyglue_swift_{{ interface.c_name }}_Storage = PolyGlueSupport.ProviderStorage<polyglue_swift_{{ interface.c_name }}_Closure, {{ interface.c_name }}_table>
+
+package func polyglue_swift_{{ invoke.function }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in invoke.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if invoke.result.owned_name %}, _ submit: polyglue_submit_{{ invoke.function }}?, _ resultCookie: Swift.UnsafeMutableRawPointer?{% elif invoke.result.c_name != "void" %}, _ result: Swift.UnsafeMutablePointer<{{ c_type(invoke.result) }}>?{% endif %}) -> polyglue_status {
+    guard let cookie{% if invoke.result.owned_name %}, let submit, let resultCookie{% elif invoke.result.c_name != "void" %}, let result{% endif %} else {
+        return POLYGLUE_INVALID_ARGUMENT
+    }
+
+    // A late call through a scoped closure finds it cleared and fails like a stale handle.
+    guard let function = polyglue_swift_{{ interface.c_name }}_Storage.fromCookie(cookie).function else {
+        return POLYGLUE_STALE_HANDLE
+    }
+
+    do {
+{% if invoke.result.c_name != "void" %}
+        let value = try function({% for arg in invoke.arguments %}{{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
+{% if invoke.result.owned_name %}
+        return {% if invoke.result.captures_list %}try {% endif %}{{ with_view(invoke.result, "value") }} { native in
+            submit(resultCookie, native)
+        }
+{% else %}
+        result.pointee = {{ to_c(invoke.result, "value") }}
+        return POLYGLUE_OK
+{% endif %}
+{% else %}
+        try function({% for arg in invoke.arguments %}{{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
+        return POLYGLUE_OK
+{% endif %}
+    } catch let error as PolyGlueRuntimeError {
+        return error.status == .ok ? POLYGLUE_PROVIDER_FAILED : error.code
+    } catch {
+        return POLYGLUE_PROVIDER_FAILED
+    }
+}
+
+// Calls a {{ interface.cpp_name }} callback that native code passed to Swift.
+package enum polyglue_swift_{{ interface.c_name }}_Native {
+{{ call_method(invoke, "parameter", "static func call") }}
+}
+
+// Native code lends a scoped or one-shot callback only for the current call, so the closure borrows its reference.
+package func polyglue_swift_{{ interface.c_name }}_scoped(_ owner: polyglue_token) -> {{ closure }} {
+    { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(owner{% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_id }}: polyglueValue{{ loop.index }}{% endfor %}) }
+}
+
+// A retained callback may be kept after the call, so the closure retains its own reference.
+package func polyglue_swift_{{ interface.c_name }}_retained(_ owner: polyglue_token) throws -> @Sendable {{ closure }} {
+    let reference = try PolyGlueSupport.Provider(retaining: owner)
+    return { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(reference.borrow(){% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_id }}: polyglueValue{{ loop.index }}{% endfor %}) }
+}
+
+// Binds a Swift closure as the provider of one callback argument.
+package func polyglue_swift_{{ interface.c_name }}_lend(_ closure: polyglue_swift_{{ interface.c_name }}_Closure) throws -> PolyGlueSupport.Provider {
+    let header = polyglue_abi_header(abiVersion: POLYGLUE_ABI_VERSION, structSize: Swift.UInt32(Swift.MemoryLayout<{{ interface.c_name }}_table>.stride))
+    let table = {{ interface.c_name }}_table(header: header, {{ invoke.c_name }}: polyglue_swift_{{ invoke.function }})
+    let storage = polyglue_swift_{{ interface.c_name }}_Storage(provider: closure, table: table)
+    let cookie = Swift.Unmanaged.passRetained(storage as Swift.AnyObject)
+    var owner = polyglue_token()
+    let status = {{ interface.c_name }}_bind(try ServiceRegistry.context(), storage.table, cookie.toOpaque(), polyglueDestroySwiftProvider, &owner)
+
+    guard status == POLYGLUE_OK else {
+        cookie.release()
+        throw PolyGlueRuntimeError(code: status)
+    }
+
+    return PolyGlueSupport.Provider(taking: owner)
+}

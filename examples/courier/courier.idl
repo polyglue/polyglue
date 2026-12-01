@@ -1,0 +1,50 @@
+/// A parcel is a plain value that crosses both async directions.
+record Parcel {
+    label: string;
+    weight: int32;
+}
+
+/// A fetcher is implemented in Dart. C++ starts its async operations from any thread, and the isolate runs them on its event loop.
+interface Fetcher +dart {
+    async fetch(name: string): Parcel;
+    async weigh(parcel: Parcel): int32;
+    async rest(): void;
+    count(): int32;
+}
+
+/// The courier is implemented in C++. Its async operations wait for the Dart fetcher and then complete.
+interface Courier +cpp {
+    async deliver(name: string): Parcel;
+    async measure(label: string, weight: int32): int32;
+    async pause(): int32;
+}
+
+/// The setup only has static operations. It sets the C++ courier in its service slot.
+interface Setup +cpp {
+    static install(): void;
+}
+
+/// Reports progress and tells the caller whether to continue.
+callback Progress(done: int32, total: int32): bool;
+
+/// Turns a text into a label.
+callback Label(value: string): string;
+
+/// A packer is implemented in C++. Dart passes Dart functions to it with each lifetime.
+interface Packer +cpp {
+    static create(): Packer;
+    pack(count: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int32): bool;
+    forget(): void;
+    once(@ownership("one-shot") label: Label, text: string): string;
+    escape(progress: Progress): void;
+    stale(): int32;
+    check(sorter: Sorter): string;
+}
+
+/// A sorter is implemented in Dart. C++ passes it scoped C++ lambdas.
+interface Sorter +dart {
+    sort(count: int32, progress: Progress): int32;
+    name(label: Label, text: string): string;
+}

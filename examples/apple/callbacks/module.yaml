@@ -1,0 +1,7 @@
+module:
+  name: callbacks
+sources: [callbacks.idl]
+targets:
+  cpp:
+    namespace: app::callbacks
+  swift: {}

@@ -1,0 +1,39 @@
+#ifndef ACCOUNTS_CPP_ACCOUNTS_HPP
+#define ACCOUNTS_CPP_ACCOUNTS_HPP
+
+#include <app/accounts/accounts.hpp>
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "cpp-clock.hpp"
+
+namespace app::accounts {
+
+// The accounts use the user, role and clock types of the domain module.
+class CppAccounts final : public Accounts {
+   public:
+    domain::User find(uint64_t id) override {
+        return domain::User{id, "user " + std::to_string(id)};
+    }
+
+    // A long name earns the admin role, so the role comes back from the account C++ received.
+    domain::Role save(Account account) override {
+        return account.owner.name.size() > 4 ? domain::Role::Admin : account.role;
+    }
+
+    int64_t stamp(std::shared_ptr<domain::Clock> clock) override {
+        return clock->now() * 10;
+    }
+
+    std::shared_ptr<domain::Clock> clock() override {
+        return storedClock;
+    }
+
+   private:
+    std::shared_ptr<domain::Clock> storedClock = std::make_shared<CppClock>();
+};
+
+}  // namespace app::accounts
+
+#endif

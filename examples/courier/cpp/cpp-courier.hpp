@@ -1,0 +1,67 @@
+#ifndef COURIER_CPP_COURIER_HPP
+#define COURIER_CPP_COURIER_HPP
+
+#include "cpp-errand.hpp"
+#include "polyglue-native.hpp"
+
+#include <cstdint>
+#include <memory>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
+#include <string>
+#include <utility>
+
+namespace app::courier {
+
+// The courier waits for the Dart fetcher in its service slot before it completes, so every Dart result crosses back into C++ and on to the caller.
+class CppCourier final : public Courier::Provider {
+   public:
+    void deliver(std::string name, polyglue::Completion<Parcel> completion) override {
+        CppCourier::fetch(std::move(name), std::move(completion));
+    }
+
+    void measure(std::string label, int32_t weight, polyglue::Completion<int32_t> completion) override {
+        CppCourier::weigh(Parcel{std::move(label), weight}, std::move(completion));
+    }
+
+    // The isolate is inside its call into C++ here, so C++ may call a synchronous Dart method before it waits for an async one.
+    void pause(polyglue::Completion<int32_t> completion) override {
+        const auto fetcher = polyglue::ServiceRegistry::get<Fetcher>();
+        CppCourier::rest(fetcher, fetcher->count(), std::move(completion));
+    }
+
+   private:
+    static Errand fetch(std::string name, polyglue::Completion<Parcel> completion) {
+        try {
+            const auto fetcher = polyglue::ServiceRegistry::get<Fetcher>();
+            auto parcel = co_await fetcher->fetch(std::move(name));
+            parcel.weight *= 2;
+            (void)completion.complete(std::move(parcel));
+        } catch (const polyglue::RuntimeError& error) {
+            (void)completion.fail(error.status());
+        }
+    }
+
+    static Errand weigh(Parcel parcel, polyglue::Completion<int32_t> completion) {
+        try {
+            const auto fetcher = polyglue::ServiceRegistry::get<Fetcher>();
+            const auto weight = co_await fetcher->weigh(std::move(parcel));
+            (void)completion.complete(weight);
+        } catch (const polyglue::RuntimeError& error) {
+            (void)completion.fail(error.status());
+        }
+    }
+
+    static Errand rest(std::shared_ptr<Fetcher> fetcher, int32_t count, polyglue::Completion<int32_t> completion) {
+        try {
+            co_await fetcher->rest();
+            (void)completion.complete(count);
+        } catch (const polyglue::RuntimeError& error) {
+            (void)completion.fail(error.status());
+        }
+    }
+};
+
+}  // namespace app::courier
+
+#endif

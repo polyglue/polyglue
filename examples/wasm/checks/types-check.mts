@@ -95,6 +95,7 @@ function shelve(bindings: Bindings): number {
     const merged: ReadonlySet<bigint> = library.merge(new Set([1n]), new Set([2n]));
     const counted: ReadonlyMap<Mode, number> = library.count(new Set([Mode.On]));
     const indexed: ReadonlyMap<string, Book> = library.index(books);
+    const newest: string = library.newest(new Set(["00000000-0000-4000-8000-0000000000ff"]), "ff000000-0000-4000-8000-000000000001");
     // @ts-expect-error A set of int64 holds bigint keys.
     library.merge(new Set([1]), new Set());
     // @ts-expect-error A set is not an array.
@@ -103,7 +104,7 @@ function shelve(bindings: Bindings): number {
     shelf.books.push(book);
     // @ts-expect-error Overloads keep their JavaScript names, not the IDL name.
     library.find(1);
-    const total = tags.size + ratings.size + merged.size + counted.size + indexed.size + library.findByCode(1).length + library.findByTitle("x") + (shelf.slots[1] ?? 0) + (shelf.grid[0]?.[0] ?? 0);
+    const total = tags.size + ratings.size + merged.size + counted.size + indexed.size + library.findByCode(1).length + library.findByTitle("x") + (shelf.slots[1] ?? 0) + (shelf.grid[0]?.[0] ?? 0) + newest.length;
     library.close();
     return total;
 }

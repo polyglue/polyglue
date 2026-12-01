@@ -40,6 +40,7 @@ interface Timeline +cpp {
     nextDay(day: date): date;
     shift(at: timestamp, by: duration): timestamp;
     span(from: timestamp, to: timestamp): duration;
+    newest(ids: set<uuid>, latest: uuid): uuid;
     describe(event: Event): Event;
     visit(visitor: Visitor, event: Event): Entry;
 }

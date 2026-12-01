@@ -73,6 +73,19 @@ target_include_directories(inventory-fixture PRIVATE "${POLYGLUE_INVENTORY_CPP_B
 target_link_libraries(inventory-fixture PRIVATE PolyGlue::cpp)
 target_compile_options(inventory-fixture PRIVATE -Wall -Wextra -Werror)
 
+add_library(kitchen-fixture OBJECT ../linked-modules/kitchen/cpp/kitchen.cpp "${POLYGLUE_KITCHEN_CPP_BUNDLE}/polyglue-native.cpp")
+target_include_directories(kitchen-fixture PRIVATE "${POLYGLUE_KITCHEN_CPP_BUNDLE}" "${POLYGLUE_PANTRY_CPP_BUNDLE}/include")
+target_link_libraries(kitchen-fixture PRIVATE PolyGlue::cpp)
+target_compile_options(kitchen-fixture PRIVATE -Wall -Wextra -Werror)
+
+add_library(meter-fixture OBJECT ../meter/cpp/meter.cpp "${POLYGLUE_METER_CPP_BUNDLE}/polyglue-native.cpp" meter-fixture.cpp)
+target_include_directories(meter-fixture PRIVATE "${POLYGLUE_METER_CPP_BUNDLE}")
+target_link_libraries(meter-fixture PRIVATE PolyGlue::cpp PolyGlue::jni)
+target_compile_options(meter-fixture PRIVATE -Wall -Wextra -Werror)
+
+# The kitchen header includes the pantry header through the pantry bundle's include prefix.
+set_source_files_properties("${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/polyglue-kotlin.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_PANTRY_KOTLIN_BUNDLE}/include")
+
 add_library(android-fixture SHARED
     "${POLYGLUE_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     "${POLYGLUE_NOMINAL_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
@@ -89,6 +102,9 @@ add_library(android-fixture SHARED
     "${POLYGLUE_COLLECTIONS_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     "${POLYGLUE_SCHEDULE_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     "${POLYGLUE_INVENTORY_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
+    "${POLYGLUE_PANTRY_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
+    "${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
+    "${POLYGLUE_METER_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     ../native/calculator-interop.cpp
     calculator-fixture.cpp
     nominal-fixture.cpp
@@ -98,5 +114,5 @@ target_include_directories(android-fixture PRIVATE
     "${POLYGLUE_CPP_BUNDLE}"
     ../native
 )
-target_link_libraries(android-fixture PRIVATE PolyGlue::cpp PolyGlue::jni nominal-fixture values-fixture audio-fixture async-fixture result-fixture optional-fixture array-fixture registry-fixture player-fixture greetings-fixture subscriptions-fixture collections-fixture schedule-fixture inventory-fixture)
+target_link_libraries(android-fixture PRIVATE PolyGlue::cpp PolyGlue::jni nominal-fixture values-fixture audio-fixture async-fixture result-fixture optional-fixture array-fixture registry-fixture player-fixture greetings-fixture subscriptions-fixture collections-fixture schedule-fixture inventory-fixture kitchen-fixture meter-fixture)
 target_compile_options(android-fixture PRIVATE -Wall -Wextra -Werror)

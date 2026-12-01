@@ -26,7 +26,7 @@ from polyglue.source_config import load_source_config
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
-from polyglue.swift_profile import swift_arena_values, swift_constant_names, swift_identifier, swift_member_names, swift_throwing_types, swift_type, swift_variant_cases, validate_swift
+from polyglue.swift_profile import swift_arena_values, swift_callbacks, swift_closure, swift_constant_names, swift_identifier, swift_member_names, swift_module_name, swift_throwing_types, swift_type, swift_variant_cases, validate_swift
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
 
@@ -102,7 +102,7 @@ class Compiler:
         naming = {name: dependency.cpp_naming for name, dependency in manifests.items()} if target == "cpp" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming)
 
-        if plan.imports and target not in {"c", "cpp"}:
+        if plan.imports and target not in {"c", "cpp", "kotlin", "objc", "swift", "wasm"}:
             imported = ", ".join(".".join(item.module) for item in plan.imports)
             raise SemanticError("NATIVE_UNSUPPORTED", f"Generated {target} references to declarations of another module are not implemented. The module refers to: {imported}", span)
 
@@ -113,12 +113,22 @@ class Compiler:
             if name in cache:
                 return cache[name]
 
+            dependency_plan = lower_native(analysis, span, target, name, c_prefixes, naming)
+
+            # A Swift module publishes its C header under its own Swift module name, which is also where an importing module finds its types.
+            if target == "swift":
+                swift_module = swift_module_name(manifests[name])
+                nested = tuple(dependency(item.module) for item in dependency_plan.imports)
+                inventory = AbiInventory(dependency_plan, (item.inventory for item in nested))
+                checked = dependency_plan.checked_types(frozenset().union(*(item.checked_types for item in nested)))
+                cache[name] = NativeDependency(dependency_plan, swift_module, swift_module, inventory, checked)
+                return cache[name]
+
             prefix = manifests[name].include_prefixes.get(target)
 
             if prefix is None:
                 raise SemanticError("NATIVE_IMPORT", f"Set targets.{target}.include_prefix in module {'.'.join(name)} so importing modules can include its {target} header", span)
 
-            dependency_plan = lower_native(analysis, span, target, name, c_prefixes, naming)
             nested = tuple(dependency(item.module) for item in dependency_plan.imports)
             inventory = AbiInventory(dependency_plan, (item.inventory for item in nested))
             checked = dependency_plan.checked_types(frozenset().union(*(item.checked_types for item in nested)))
@@ -144,13 +154,31 @@ class Compiler:
             profile = DartProfile(plan, span, package=manifest.dart_package)
 
         if target == "kotlin":
-            profile = KotlinProfile(plan, span, package=manifest.kotlin_package, min_sdk=manifest.kotlin_min_sdk)
+            imports: dict[tuple[str, ...], KotlinProfile] = {}
+
+            # Every dependency is generated on its own, so its profile allocates the same Kotlin names its bundle declares. The cache holds a dependency before the modules that import it.
+            for name, item in cache.items():
+                imports[name] = KotlinProfile(item.plan, span, package=manifests[name].kotlin_package, min_sdk=manifests[name].kotlin_min_sdk, imports=dict(imports))
+
+            profile = KotlinProfile(plan, span, package=manifest.kotlin_package, min_sdk=manifest.kotlin_min_sdk, imports=imports, header=self.native_header(manifest, target))
 
         if target == "objc":
-            profile = ObjcProfile(plan, span, module=manifest.objc_module, prefix=manifest.objc_prefix)
+            objc_imports: dict[tuple[str, ...], ObjcProfile] = {}
+
+            # Every dependency is generated on its own, so its profile names the same Objective-C types and module its bundle declares. The cache holds a dependency before the modules that import it.
+            for name, item in cache.items():
+                objc_imports[name] = ObjcProfile(item.plan, span, module=manifests[name].objc_module, prefix=manifests[name].objc_prefix, imports=dict(objc_imports), header=self.native_header(manifests[name], target))
+
+            profile = ObjcProfile(plan, span, module=manifest.objc_module, prefix=manifest.objc_prefix, imports=objc_imports, header=self.native_header(manifest, target))
 
         if target == "wasm":
-            profile = WasmProfile(plan, span)
+            modules: dict[tuple[str, ...], WasmProfile] = {}
+
+            # A dependency keeps its own bundle and ESM specifier, so the importing glue carries its codecs and the importing JavaScript imports its helpers. The cache holds a dependency before the modules that import it.
+            for name, item in cache.items():
+                modules[name] = WasmProfile(item.plan, span, imports=dict(modules), header=self.c_include(manifests[name], target), specifier=manifests[name].wasm_module)
+
+            profile = WasmProfile(plan, span, imports=modules, header=self.c_include(manifest, target), specifier=manifest.wasm_module)
 
         return plan, span, profile, manifest, dependencies, analysis
 
@@ -213,19 +241,31 @@ class Compiler:
 
         return inputs.fingerprint(dict(sorted(loader.selected.items()))) == current["input_fingerprint"]
 
+    # An include prefix publishes the module's umbrella headers under include/<prefix>.
+    @staticmethod
+    def native_header(manifest: SourceManifest, target: str) -> str:
+        include_prefix = manifest.include_prefixes.get(target)
+
+        if target == "swift":
+            return f"native-abi/{swift_module_name(manifest)}"
+
+        if include_prefix is None:
+            return "polyglue-native"
+
+        return f"include/{include_prefix}/{manifest.name[-1].replace('_', '-')}"
+
+    # The include spelling of a bundle's C header: its own file, or the published path when the module sets an include prefix.
+    @staticmethod
+    def c_include(manifest: SourceManifest, target: str) -> str:
+        include_prefix = manifest.include_prefixes.get(target)
+        return '"polyglue-native.h"' if include_prefix is None else f"<{include_prefix}/{manifest.name[-1].replace('_', '-')}.h>"
+
     def render(self, target: str, plan: NativePlan, profile: DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
         checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))
         external = {native_type.identity: dependency.namespace for dependency in dependencies for item in plan.imports if item.module == dependency.plan.module for native_type in item.types}
-        include_prefix = manifest.include_prefixes.get(target)
-        header = "polyglue-native"
-        c_header = '"polyglue-native.h"'
-
-        # An include prefix publishes the module's umbrella headers under include/<prefix>.
-        if include_prefix is not None:
-            stem = manifest.name[-1].replace("_", "-")
-            header = f"include/{include_prefix}/{stem}"
-            c_header = f"<{include_prefix}/{stem}.h>"
+        header = self.native_header(manifest, target)
+        c_header = self.c_include(manifest, target)
 
         context = {"plan": plan, "abi": abi, "checked_types": checked_types, "dependencies": dependencies, "external": external}
         environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.enums for member in definition.members})
@@ -245,17 +285,33 @@ class Compiler:
                 files[f"{header}.cpp"] = environment.get_template("native/statics.cpp.jinja").render(context, statics=statics, c_header=c_header, cpp_header=c_header.replace('.h"', '.hpp"').replace(".h>", ".hpp>")).encode("utf-8")
 
         if target == "swift":
-            call_only = frozenset(interface.cpp_name for interface in plan.interfaces if not interface.implementable_in("swift"))
+            swift_module = swift_module_name(manifest)
+            interfaces = (*plan.interfaces, *(interface for dependency in dependencies for interface in dependency.plan.interfaces))
+            call_only = frozenset(interface.cpp_name for interface in interfaces if not interface.implementable_in("swift"))
             environment.globals["call_only"] = call_only
-            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_type=lambda native_type: swift_type(native_type, call_only))
-            throwing_types = swift_throwing_types(plan)
+            callbacks = swift_callbacks(plan)
+            environment.globals["swift_closure"] = lambda invoke: swift_closure(invoke, call_only, external)
+            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_type=lambda native_type: swift_type(native_type, call_only, callbacks, external))
+            throwing_types = swift_throwing_types(plan).union(*(swift_throwing_types(dependency.plan) for dependency in dependencies))
             error_enums = {result.result_arguments[1].c_name for result in plan.results}
             arena_values = swift_arena_values(plan)
             constant_names = swift_constant_names(plan, self.config_span())
             files["polyglue-native.swift"] = (
-                environment.get_template("swift/bindings.swift.jinja").render(plan=plan, throwing_types=throwing_types, error_enums=error_enums, members=swift_member_names(plan), variant_cases=swift_variant_cases(plan), arena_values=arena_values, constant_names=constant_names).encode("utf-8")
+                environment.get_template("swift/bindings.swift.jinja")
+                .render(
+                    plan=plan,
+                    throwing_types=throwing_types,
+                    error_enums=error_enums,
+                    members=swift_member_names(plan),
+                    variant_cases=swift_variant_cases(plan),
+                    arena_values=arena_values,
+                    constant_names=constant_names,
+                    swift_module=swift_module,
+                    swift_imports=sorted({dependency.namespace for dependency in dependencies}),
+                )
+                .encode("utf-8")
             )
-            files["native-abi/module.modulemap"] = environment.get_template("swift/module.modulemap.jinja").render().encode("utf-8")
+            files["native-abi/module.modulemap"] = environment.get_template("swift/module.modulemap.jinja").render(swift_module=swift_module).encode("utf-8")
 
         if profile is not None:
             files.update(profile.render(environment, plan))

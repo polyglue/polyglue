@@ -1,0 +1,56 @@
+/// A job is a value both languages build.
+record Job {
+    name: string;
+    size: int32;
+}
+
+/// C++ reports progress to an Objective-C block.
+callback Progress(done: int32, total: int32): void;
+
+/// C++ asks an Objective-C block to transform text.
+callback Transform(text: string): string;
+
+/// C++ passes a step block that an Objective-C visitor calls.
+callback Step(index: int32): int32;
+
+/// A handle is a C++ object that an async operation returns.
+interface Handle +cpp {
+    label(): string;
+}
+
+/// Objective-C implements the worker's async operations, and C++ awaits them.
+interface Worker +cpp +objc {
+    async run(job: Job): int32;
+    async label(job: Job): string;
+    async maybe(name: string): optional<string>;
+    async ready(on: bool): bool;
+    async reset(): void;
+}
+
+/// Objective-C implements a visitor that calls the C++ step block it receives.
+interface Visitor +cpp +objc {
+    walk(step: Step, count: int32): int32;
+}
+
+/// The setup sets the C++ tasks in their service slot.
+interface Setup +cpp {
+    static install(): void;
+}
+
+/// C++ implements the tasks that Objective-C calls with completion blocks and callback blocks.
+interface Tasks +cpp {
+    async count(job: Job): int32;
+    async echo(job: Job): Job;
+    async reset(): void;
+    async find(name: string): optional<string>;
+    async open(name: string): Handle;
+    async flag(on: bool): bool;
+    async refuse(): int32;
+    progress(steps: int32, report: Progress): int32;
+    keep(@ownership("retained") report: Progress): void;
+    fire(done: int32): int32;
+    once(@ownership("one-shot") report: Progress): int32;
+    apply(transform: Transform, text: string): string;
+    visit(visitor: Visitor): int32;
+    drive(): int32;
+}

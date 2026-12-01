@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueNativeResultParameters LANGUAGES C CXX)
+
+enable_testing()
+option(POLYGLUE_CPP_SAMPLE "Build the C++ result parameters consumer" OFF)
+set(POLYGLUE_GENERATED_DIR "" CACHE PATH "Directory containing generated native bindings")
+add_subdirectory("${POLYGLUE_GENERATED_DIR}/support" support)
+
+add_executable(outcomes-c outcomes-c.c)
+set_target_properties(outcomes-c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_include_directories(outcomes-c PRIVATE "${POLYGLUE_GENERATED_DIR}")
+target_compile_options(outcomes-c PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(outcomes-c PRIVATE PolyGlue::runtime)
+add_test(NAME outcomes-c COMMAND outcomes-c)
+
+if(POLYGLUE_CPP_SAMPLE)
+    add_executable(outcomes-cpp outcomes-cpp.cpp)
+    set_target_properties(outcomes-cpp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    target_include_directories(outcomes-cpp PRIVATE "${POLYGLUE_GENERATED_DIR}")
+    target_compile_options(outcomes-cpp PRIVATE -Wall -Wextra -Werror)
+    target_link_libraries(outcomes-cpp PRIVATE PolyGlue::cpp)
+    add_test(NAME outcomes-cpp COMMAND outcomes-cpp)
+endif()

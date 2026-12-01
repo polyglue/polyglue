@@ -1,3 +1,6 @@
+from collections.abc import Mapping
+from dataclasses import replace
+
 from jinja2 import Environment
 
 from polyglue.kotlin_word_layout import KotlinWordLayout
@@ -6,6 +9,7 @@ from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
+from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
@@ -21,11 +25,16 @@ TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.t
 
 
 class KotlinProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: Mapping[tuple[str, ...], KotlinProfile] | None = None, header: str = "polyglue-native") -> None:
         self.package = package if package is not None else f"polyglue.generated.{plan.namespace.replace('::', '.')}"
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
-        self.unsigned_arrays = any(array.identity[0] == "array" and array.identity[1].startswith("uint") for array in plan.arrays)
+        self.module = plan.module
+        self.imports = dict(imports or {})
+        self.header = header
+        self.merged = self.merge(plan, self.imports)
+        self.callback_arities = {interface.c_name: len(interface.operations[0].arguments) for interface in plan.interfaces if interface.callback}
+        self.unsigned_arrays = any(array.identity[0] == "array" and array.identity[1].startswith("uint") for array in self.merged.arrays)
         names = RESERVED_TYPES.copy()
 
         for definition in plan.enums:
@@ -40,7 +49,10 @@ class KotlinProfile:
                 continue
 
             self.reserve(interface.cpp_name, names, span)
-            self.reserve_facade(f"{interface.cpp_name}Registry", names, span)
+
+            # A callback is a closure type with no service slot, so it has no registry functions.
+            if not interface.callback:
+                self.reserve_facade(f"{interface.cpp_name}Registry", names, span)
 
             for operation in interface.operations:
                 if operation.cpp_name in OBJECT_MEMBERS:
@@ -57,10 +69,10 @@ class KotlinProfile:
         if min_sdk < JAVA_TIME_SDK and self.uses_time(plan):
             raise SemanticError("KOTLIN_SDK_FLOOR", f"Dates, timestamps and durations map to java.time, which needs Android API {JAVA_TIME_SDK}, but targets.kotlin.min_sdk is {min_sdk}", span)
 
-        self.layout = KotlinWordLayout(plan, span, "KOTLIN")
-        self.element_layouts = self.list_element_layouts(plan, span)
-        self.nested_keyed = self.element_keyed(plan)
-        self.check_reference_lists(plan, span)
+        self.layout = KotlinWordLayout(self.merged, span, "KOTLIN")
+        self.element_layouts = self.list_element_layouts(self.merged, span)
+        self.nested_keyed = self.element_keyed(self.merged)
+        self.check_reference_lists(self.merged, span)
 
         if any(keyed.captures_providers for keyed in plan.keyed):
             raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin maps whose values hold interface references are not implemented", span)
@@ -73,7 +85,8 @@ class KotlinProfile:
         binding_template = environment.get_template("kotlin/binding.kt.jinja")
         registry_template = environment.get_template("kotlin/registry.kt.jinja")
         jni_template = environment.get_template("kotlin/bindings.cpp.jinja")
-        files = {"polyglue-kotlin.cpp": jni_template.render(plan=plan, profile=self).encode("utf-8")}
+        composites = self.merge(plan, self.imports)
+        files = {"polyglue-kotlin.cpp": jni_template.render(plan=composites, profile=self).encode("utf-8")}
         members = plan.enum_member_names
 
         for definition in plan.enums:
@@ -84,31 +97,36 @@ class KotlinProfile:
             template = environment.get_template("kotlin/variant.kt.jinja") if record.type.variant else record_template
             files[f"{directory}/{record.type.cpp_name}.kt"] = template.render(record=record, profile=self, members=members).encode("utf-8")
 
-        if plan.optionals:
+        if composites.optionals:
             template = environment.get_template("kotlin/optionals.kt.jinja")
-            files[f"{directory}/_polyglue-optionals.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+            files[f"{directory}/_polyglue-optionals.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
 
-        if plan.arrays:
+        if composites.arrays:
             template = environment.get_template("kotlin/arrays.kt.jinja")
-            files[f"{directory}/_polyglue-arrays.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+            files[f"{directory}/_polyglue-arrays.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
 
-        if self.record_lists(plan):
+        if self.record_lists(composites):
             template = environment.get_template("kotlin/record-lists.kt.jinja")
-            files[f"{directory}/_polyglue-record-lists.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+            files[f"{directory}/_polyglue-record-lists.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
 
-        if plan.keyed:
+        if composites.keyed:
             template = environment.get_template("kotlin/keyed.kt.jinja")
-            files[f"{directory}/_polyglue-keyed.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+            files[f"{directory}/_polyglue-keyed.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
 
         if plan.constants:
             template = environment.get_template("kotlin/constants.kt.jinja")
             files[f"{directory}/polyglue-constants.kt"] = template.render(plan=plan, profile=self, members=members).encode("utf-8")
 
-        if plan.results:
+        if composites.results:
             template = environment.get_template("kotlin/results.kt.jinja")
-            files[f"{directory}/_polyglue-results.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+            files[f"{directory}/_polyglue-results.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
 
         for interface in plan.interfaces:
+            if interface.callback:
+                files[f"{directory}/{interface.cpp_name}.kt"] = environment.get_template("kotlin/callback.kt.jinja").render(interface=interface, profile=self).encode("utf-8")
+                files[f"{directory}/{self.binding(interface)}.kt"] = environment.get_template("kotlin/callback-binding.kt.jinja").render(interface=interface, profile=self).encode("utf-8")
+                continue
+
             files[f"{directory}/{interface.cpp_name}.kt"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
             files[f"{directory}/{self.binding(interface)}.kt"] = binding_template.render(interface=interface, profile=self).encode("utf-8")
 
@@ -117,6 +135,39 @@ class KotlinProfile:
                 files[f"{directory}/{interface.cpp_name}Registry.kt"] = registry_template.render(interface=interface, profile=self).encode("utf-8")
 
         return files
+
+    # The bundle of an importing module carries its own codecs for the composite values of its dependencies, so its glue and private Kotlin helpers see the layouts of every dependency before its own.
+    @staticmethod
+    def merge(plan: NativePlan, imports: Mapping[tuple[str, ...], KotlinProfile]) -> NativePlan:
+        if not imports:
+            return plan
+
+        # Two dependencies may share a dependency of their own, so each imported layout is kept once. An importing module never declares a dependency's layout again.
+        def unique(own: tuple, imported: list) -> tuple:
+            picked = {}
+
+            for item in imported:
+                picked.setdefault(KotlinProfile.c_name(item), item)
+
+            return (*picked.values(), *own)
+
+        layouts = unique(plan.value_layouts, [layout for profile in imports.values() for layout in profile.merged.value_layouts])
+        results = unique(plan.results, [result for profile in imports.values() for result in profile.merged.results])
+        arrays = unique(plan.arrays, [array for profile in imports.values() for array in profile.merged.arrays])
+        return replace(plan, value_layouts=layouts, results=results, arrays=arrays)
+
+    @staticmethod
+    def c_name(layout: NativeRecord | NativeType) -> str:
+        return layout.type.c_name if isinstance(layout, NativeRecord) else layout.c_name
+
+    # A declaration of a dependency keeps its own Kotlin package, so the importing module refers to it and to its codecs by qualified names.
+    def owner(self, native_type: NativeType) -> KotlinProfile | None:
+        module = native_type.identity[:-1]
+        return None if module == self.module else self.imports.get(module)
+
+    def qualified(self, native_type: NativeType, name: str) -> str:
+        owner = self.owner(native_type)
+        return name if owner is None else f"{owner.package_declaration}.{name}"
 
     @staticmethod
     def uses_time(plan: NativePlan) -> bool:
@@ -238,15 +289,19 @@ class KotlinProfile:
         return bindings
 
     def binding(self, native_type: NativeType | NativeInterface) -> str:
+        owner = self.owner(native_type) if isinstance(native_type, NativeType) else None
+
+        if owner is not None:
+            return f"{owner.package_declaration}.{owner.bindings[native_type.cpp_name]}"
+
         return self.bindings[native_type.cpp_name]
 
     # Kotlin overloads compile to JVM methods, so two overloads whose parameters erase to the same JVM types cannot both exist.
-    @staticmethod
-    def check_erasure(owner: str, operations: tuple[NativeOperation, ...], span: SourceSpan) -> None:
+    def check_erasure(self, owner: str, operations: tuple[NativeOperation, ...], span: SourceSpan) -> None:
         signatures: dict[tuple[str, tuple[str, ...]], NativeOperation] = {}
 
         for operation in operations:
-            key = (operation.cpp_name, tuple(KotlinProfile.erasure(argument.type) for argument in operation.arguments))
+            key = (operation.cpp_name, tuple(self.erasure(argument.type) for argument in operation.arguments))
 
             if key in signatures:
                 raise SemanticError("KOTLIN_NAME_COLLISION", f"Kotlin overloads of {owner}.{operation.cpp_name} erase to the same JVM signature", span)
@@ -254,17 +309,21 @@ class KotlinProfile:
             signatures[key] = operation
 
     # The JVM type a Kotlin parameter erases to. An unsigned parameter makes Kotlin mangle the method name, so it keeps its Kotlin type.
-    @staticmethod
-    def erasure(native_type: NativeType) -> str:
+    def erasure(self, native_type: NativeType) -> str:
         payload = native_type.optional_payload
 
         if payload is not None and (payload.boolean or payload.float_width or payload.c_name in SIGNED_TYPES):
-            return f"boxed {KotlinProfile.type(payload)}"
+            return f"boxed {self.type(payload)}"
 
         if payload is not None:
-            return KotlinProfile.erasure(payload)
+            return self.erasure(payload)
 
-        kotlin_type = KotlinProfile.type(native_type)
+        # A callback is a Kotlin function type, which erases to the JVM function interface of its arity.
+        if native_type.callback:
+            owner = self.owner(native_type) or self
+            return f"kotlin.jvm.functions.Function{owner.callback_arities[native_type.interface]}"
+
+        kotlin_type = self.type(native_type)
         return kotlin_type.split("<", 1)[0]
 
     @staticmethod
@@ -289,13 +348,12 @@ class KotlinProfile:
 
         names.add(name)
 
-    @staticmethod
-    def type(native_type: NativeType) -> str:
+    def type(self, native_type: NativeType) -> str:
         if native_type.optional_payload is not None:
-            return f"{KotlinProfile.type(native_type.optional_payload)}?"
+            return f"{self.type(native_type.optional_payload)}?"
 
         if native_type.result_arguments:
-            arguments = ", ".join(KotlinProfile.type(branch) for branch in native_type.result_arguments)
+            arguments = ", ".join(self.type(branch) for branch in native_type.result_arguments)
             return f"polyglue.support.PolyGlueResult<{arguments}>"
 
         if native_type.c_name == "void":
@@ -305,18 +363,18 @@ class KotlinProfile:
             return "kotlin.Boolean"
 
         if native_type.record_element is not None:
-            return f"kotlin.collections.List<{KotlinProfile.type(native_type.record_element)}>"
+            return f"kotlin.collections.List<{self.type(native_type.record_element)}>"
 
         if native_type.map_value is not None:
-            return f"kotlin.collections.Map<{KotlinProfile.type(native_type.set_key)}, {KotlinProfile.type(native_type.map_value)}>"
+            return f"kotlin.collections.Map<{self.type(native_type.set_key)}, {self.type(native_type.map_value)}>"
 
         if native_type.set_key is not None:
-            return f"kotlin.collections.Set<{KotlinProfile.type(native_type.set_key)}>"
+            return f"kotlin.collections.Set<{self.type(native_type.set_key)}>"
 
         if native_type.identity[0] == "list":
             element = native_type.array_element or native_type.list_element
             assert element is not None
-            return f"kotlin.collections.List<{KotlinProfile.type(element)}>"
+            return f"kotlin.collections.List<{self.type(element)}>"
 
         if native_type.array_element is not None:
             return f"kotlin.{KOTLIN_ARRAY_ELEMENTS[native_type.identity[1]]}Array"
@@ -325,10 +383,13 @@ class KotlinProfile:
             return "kotlin.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "kotlin.ByteArray"
 
         if native_type.record or native_type.nominal or native_type.interface:
-            return native_type.cpp_name
+            return self.qualified(native_type, native_type.cpp_name)
 
         if native_type.temporal:
             return TEMPORAL_TYPES[native_type.temporal][0]
+
+        if native_type.uuid:
+            return "java.util.UUID"
 
         return SCALAR_TYPES[native_type.c_name]
 
@@ -368,7 +429,11 @@ class KotlinProfile:
 
         if native_type.record:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
-            return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload}{handles})"
+            return f"{self.qualified(native_type, f'polyglueRead{native_type.cpp_name}')}({words}, {offset}{payload}{handles})"
+
+        # A callback reaches only a Kotlin implementation. A retained one is kept until the implementation closes it, and any other is a lease for the call.
+        if native_type.callback:
+            return f"{self.binding(native_type)}.{'retain' if native_type.lifetime == 'retained' else 'lease'}({words}, {offset})"
 
         # The exchange decides the ownership: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
         if native_type.interface:
@@ -377,12 +442,19 @@ class KotlinProfile:
         if native_type.temporal:
             return f"polyglue.support.decode{TEMPORAL_TYPES[native_type.temporal][1]}({words}[{offset}])"
 
+        # The two words are bytes 0 to 7 and 8 to 15 in network order, which are exactly the most and least significant bits of java.util.UUID.
+        if native_type.uuid:
+            return f"java.util.UUID({words}[{offset}], {words}[{offset} + 1])"
+
         if native_type.nominal:
             conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
             raw = "UInt" if native_type.nominal == "flags" else "Int"
-            return f"{native_type.cpp_name}.{conversion}({words}[{offset}].to{raw}())"
+            return f"{self.type(native_type)}.{conversion}({words}[{offset}].to{raw}())"
 
         return f"{words}[{offset}].to{self.type(native_type).removeprefix('kotlin.')}()"
+
+    def decoded_arguments(self, operation: NativeOperation, words: str, references: str) -> str:
+        return ", ".join(self.decode(argument.type, words, offset, references) for argument, offset in self.layout.fields(operation.arguments))
 
     def needs_failure_status(self, native_type: NativeType) -> bool:
         return any(kind == "POLYGLUE_VALUE_UTF8" or kind.startswith("POLYGLUE_LIST_") for _, _, kind in self.layout.byte_slots(native_type))
@@ -434,7 +506,11 @@ class KotlinProfile:
             if self.needs_failure_status(native_type):
                 payload += f", {failure}"
 
-            return f"polyglueWrite{native_type.cpp_name}({value}, {words}, {offset}{payload}{handles})"
+            return f"{self.qualified(native_type, f'polyglueWrite{native_type.cpp_name}')}({value}, {words}, {offset}{payload}{handles})"
+
+        # A Kotlin caller lends a closure for the call, and native code retains it when its parameter keeps it.
+        if native_type.callback:
+            return f"{self.binding(native_type)}.lend({value}, {exchange}.lent).copyInto({words}, {offset})"
 
         # The exchange decides the ownership: a caller lends a reference until the call returns, and an implementation transfers an owner token for its result.
         if native_type.interface:
@@ -442,6 +518,9 @@ class KotlinProfile:
 
         if native_type.temporal:
             return f"{words}[{offset}] = polyglue.support.encode{TEMPORAL_TYPES[native_type.temporal][1]}({value})"
+
+        if native_type.uuid:
+            return f"{value}.let {{ polyglueUuid -> {words}[{offset}] = polyglueUuid.mostSignificantBits; {words}[{offset} + 1] = polyglueUuid.leastSignificantBits }}"
 
         if native_type.nominal:
             return f"{words}[{offset}] = {value}.rawValue.toUInt().toLong()"

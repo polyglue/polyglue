@@ -1,0 +1,14 @@
+record User {
+    id: uint64;
+    name: string;
+}
+
+enum Role {
+    Admin = 1,
+    Member = 2,
+}
+
+/// Tells the time. Swift or C++ may implement it.
+interface Clock +cpp +swift {
+    now(): int64;
+}

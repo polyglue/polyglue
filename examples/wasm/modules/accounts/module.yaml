@@ -1,0 +1,8 @@
+module:
+  name: accounts
+sources: [accounts.idl]
+dependencies:
+  domain: {path: ../domain/module.yaml}
+targets:
+  cpp: {namespace: app::accounts, include_prefix: app/accounts}
+  wasm: {include_prefix: app/accounts}

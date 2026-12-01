@@ -38,6 +38,13 @@ class LibraryVerification {
             throw std::runtime_error("renamed overloads differ");
         }
 
+        const auto low = polyglue::Uuid::parse("00000000-0000-4000-8000-0000000000ff");
+        const auto high = polyglue::Uuid::parse("ff000000-0000-4000-8000-000000000001");
+
+        if (!low || !high || other->newest({*low, *high}, *low) != *high) {
+            throw std::runtime_error("uuid values differ");
+        }
+
         return 7;
     }
 };

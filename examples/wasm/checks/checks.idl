@@ -77,6 +77,7 @@ interface Library +cpp +js {
     static verify(other: Library): int32;
     arrange(shelf: Shelf): Shelf;
     merge(left: set<int64>, right: set<int64>): set<int64>;
+    newest(ids: set<uuid>, latest: uuid): uuid;
     index(books: list<Book>): map<string, Book>;
     count(modes: set<Mode>): map<Mode, int32>;
     @javascript.name("findByCode") find(code: int32): string;

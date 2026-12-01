@@ -1,12 +1,16 @@
 import json
+from collections.abc import Mapping
+from dataclasses import replace
 
 from jinja2 import Environment
 
 from polyglue.collection_value import CollectionValue, SourceValue
 from polyglue.native_contract import contract_words
 from polyglue.native_defaults import WASM_ARRAY_TYPES, float_from_bits, wasm_default
+from polyglue.native_lowering import plan_types
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
+from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
@@ -20,9 +24,14 @@ RESERVED_TYPES = PUBLIC_NAMES | TIME_HELPERS
 
 
 class WasmProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan) -> None:
-        self.layout = PackedListLayout(plan, span, "WASM")
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, imports: Mapping[tuple[str, ...], WasmProfile] | None = None, header: str = '"polyglue-native.h"', specifier: str | None = None) -> None:
+        self.imports = dict(imports or {})
+        self.header = header
+        self.specifier = specifier or "-".join(plan.module).replace("_", "-")
+        self.glue = WasmProfile.merge(plan, self.imports)
+        self.layout = PackedListLayout(self.glue, span, "WASM")
         self.contract = contract_words(plan)
+        self.contract_entry = f"polyglue_wasm_check_contract_{'_'.join(plan.module)}"
 
         names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
         conflicts = names & RESERVED_TYPES
@@ -47,6 +56,58 @@ class WasmProfile:
         if any(WasmProfile.element(native_type).captures_providers for native_type in WasmProfile.packed(plan)):
             raise SemanticError("NATIVE_UNSUPPORTED", "Lists, sets and maps whose elements hold interface references currently require the C or C++ target", span)
 
+    # The glue of an importing module carries its own codecs for the composite values of its dependencies, so it sees the layouts of every dependency before its own. C names carry their module prefix, so only a dependency reached twice repeats a layout.
+    @staticmethod
+    def merge(plan: NativePlan, imports: Mapping[tuple[str, ...], WasmProfile]) -> NativePlan:
+        layouts: dict[str, NativeRecord | NativeType] = {}
+        results: dict[str, NativeType] = {}
+
+        for profile in imports.values():
+            for layout in profile.glue.value_layouts:
+                layouts.setdefault(WasmProfile.c_name(layout), layout)
+
+            for result in profile.glue.results:
+                results.setdefault(result.c_name, result)
+
+        return replace(plan, value_layouts=(*layouts.values(), *plan.value_layouts), results=(*results.values(), *plan.results))
+
+    @staticmethod
+    def c_name(layout: NativeRecord | NativeType) -> str:
+        return layout.type.c_name if isinstance(layout, NativeRecord) else layout.c_name
+
+    # The private helpers a module exports for the modules that import its types. Their names are deterministic, and the TypeScript declarations leave them out.
+    @staticmethod
+    def helpers(native_type: NativeType) -> list[str]:
+        name = native_type.cpp_name
+
+        if native_type.variant:
+            return [name, f"polyglueRead{name}", f"polyglueWrite{name}", f"polyglueRequire{name}"]
+
+        if native_type.record:
+            return [name, f"polyglueRead{name}", f"polyglueWrite{name}", f"polyglue{name}Instances"]
+
+        if native_type.nominal:
+            return [name, f"polyglueRequire{name}"]
+
+        return [name, f"polyglueRead{name}", f"polyglueWrite{name}"]
+
+    def exported_helpers(self, plan: NativePlan) -> list[str]:
+        types = [record.type for record in plan.records] + [definition.type for definition in plan.enums]
+        names = [helper for native_type in types for helper in self.helpers(native_type) if helper != native_type.cpp_name]
+        names += [helper for interface in plan.interfaces if not interface.callback and not interface.pure_static and not interface.statics_of for helper in (f"polyglueRead{interface.cpp_name}", f"polyglueWrite{interface.cpp_name}")]
+        return sorted(set(names))
+
+    # The ESM imports of an importing module: each dependency's specifier with the types and helpers its declarations use, and its contract under a private alias.
+    def dependency_imports(self, plan: NativePlan) -> list[tuple[str, list[str], str]]:
+        imported = []
+
+        for item in plan.imports:
+            dependency = self.imports[item.module]
+            names = sorted({helper for native_type in item.types for helper in self.helpers(native_type)})
+            imported.append((dependency.specifier, names, dependency.contract_entry))
+
+        return imported
+
     # The lists of records, sets and maps that cross as one packed byte value, with each element through its word codec.
     @staticmethod
     def record_lists(plan: NativePlan) -> list[NativeType]:
@@ -55,6 +116,11 @@ class WasmProfile:
     @staticmethod
     def keyed(plan: NativePlan) -> list[NativeType]:
         return [layout for layout in plan.value_layouts if isinstance(layout, NativeType) and layout.set_key is not None]
+
+    # A bundle imports the uuid helpers only when one of its types names a uuid.
+    @staticmethod
+    def uses_uuid(plan: NativePlan) -> bool:
+        return any(native_type.uuid for native_type in plan_types(plan))
 
     @staticmethod
     def packed(plan: NativePlan) -> list[NativeType]:
@@ -125,6 +191,9 @@ class WasmProfile:
         if native_type.temporal:
             return "PolyGlueDate" if native_type.temporal == "date" else "bigint"
 
+        if native_type.uuid:
+            return "string"
+
         return "bigint" if TYPES[native_type.c_name][0] == 64 else "number"
 
     # A returned interface reference is a proxy that the caller closes.
@@ -134,6 +203,12 @@ class WasmProfile:
             return f"{native_type.cpp_name} & {{ close(): void }}"
 
         return WasmProfile.js_type(native_type)
+
+    # An async operation answers with a promise of its result.
+    @staticmethod
+    def js_operation_type(operation: NativeOperation) -> str:
+        result = WasmProfile.js_result_type(operation.result)
+        return f"globalThis.Promise<{result}>" if operation.async_contract else result
 
     @staticmethod
     def lends(operation: NativeOperation) -> bool:
@@ -211,6 +286,9 @@ class WasmProfile:
         if native_type.temporal:
             return f"requireInteger({value}, 64, true)"
 
+        if native_type.uuid:
+            return f"requireUuid({value})"
+
         width, signed = TYPES[native_type.c_name]
         return f"requireInteger({value}, {width}, {signed})"
 
@@ -226,6 +304,10 @@ class WasmProfile:
         return self.encode_value(native_type, value, words, offset, references, invalid, exchange) + ";"
 
     def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
+        # A callback is only an operation argument, so a caller always lends its JavaScript function for the call.
+        if native_type.callback:
+            return f"{words}.set(polyglueLend{native_type.cpp_name}({exchange}.bridge, {value}, {exchange}.lent), {offset})"
+
         # The exchange decides the ownership: a caller lends a reference for the call, and a JavaScript implementation hands its result over to native code.
         if native_type.interface:
             return f"{words}.set(polyglueWrite{native_type.cpp_name}({exchange}, {value}), {offset})"
@@ -266,6 +348,9 @@ class WasmProfile:
         if native_type.temporal == "date":
             return f"{words}[{offset}] = globalThis.BigInt.asUintN(64, globalThis.BigInt({self.validate(native_type, value)}.epochDays))"
 
+        if native_type.uuid:
+            return f"{{ const polyglueUuid = encodeUuid({value}); {words}[{offset}] = polyglueUuid[0]; {words}[{offset} + 1] = polyglueUuid[1]; }}"
+
         return f"{words}[{offset}] = globalThis.BigInt.asUintN(64, globalThis.BigInt({self.validate(native_type, value)}))"
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
@@ -286,6 +371,10 @@ class WasmProfile:
             payload = f", {references}" if native_type.owned_name else ""
             handles = f", {exchange}" if native_type.captures_providers else ""
             return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload}{handles})"
+
+        # A JavaScript implementation receives a native callback as a function with the lifetime its parameter declares.
+        if native_type.callback:
+            return f'polyglueReceive{native_type.cpp_name}({exchange}, {words}, {offset}, "{native_type.lifetime}")'
 
         # The exchange decides the ownership: a caller adopts the owner a call returns, and a JavaScript implementation retains an argument native code lends for its call.
         if native_type.interface:
@@ -319,6 +408,9 @@ class WasmProfile:
 
         if native_type.temporal == "date":
             return f"PolyGlueDate.decode({words}[{offset}])"
+
+        if native_type.uuid:
+            return f"decodeUuid({words}[{offset}], {words}[{offset} + 1])"
 
         if native_type.temporal:
             return f"decodeInteger({words}[{offset}], 64, true)"

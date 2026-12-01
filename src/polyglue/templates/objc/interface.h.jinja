@@ -1,4 +1,4 @@
-{% from "objc/interface-method.jinja" import method, swift_name %}
+{% from "objc/interface-method.jinja" import async_method, async_swift_names, method, swift_name %}
 #pragma once
 
 #import <polyglue/objc-status.h>
@@ -7,6 +7,9 @@
 #import <polyglue/objc-time.h>
 {% endif %}
 
+{% for dependency in profile.dependencies %}
+#import "{{ dependency.module }}.h"
+{% endfor %}
 {% for header in profile.interface_imports(interface) %}
 #import "{{ header }}.h"
 {% endfor %}
@@ -31,14 +34,22 @@ __attribute__((objc_subclassing_restricted))
 {{ method(operation, profile, "+") }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
 {% endfor %}
 {% for operation in interface.operations %}
+{% if operation.async_prefix %}
+{{ async_method(operation, profile) }} {{ async_swift_names(operation) }};
+{% else %}
 {{ method(operation, profile) }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
+{% endif %}
 {% endfor %}
 @end
 {% else %}
 NS_SWIFT_NAME({{ interface.cpp_name }})
 @protocol {{ profile.prefix }}{{ interface.cpp_name }} <NSObject>
 {% for operation in interface.operations %}
+{% if operation.async_prefix %}
+{{ async_method(operation, profile) }} {{ async_swift_names(operation) }};
+{% else %}
 {{ method(operation, profile) }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
+{% endif %}
 {% endfor %}
 @end
 {% endif %}

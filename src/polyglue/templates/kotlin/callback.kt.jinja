@@ -1,0 +1,5 @@
+{% include "kotlin/package.kt.jinja" %}
+
+{% set invoke = interface.operations[0] %}
+/** A closure that crosses languages. A native caller decides how long it may be kept: during the call, once, or until it is closed. */
+public typealias {{ interface.cpp_name }} = ({% for arg in invoke.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}) -> {{ "kotlin.Unit" if invoke.result.c_name == "void" else profile.type(invoke.result) }}

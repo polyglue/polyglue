@@ -116,6 +116,31 @@ jobs:
           TZ=Pacific/Kiritimati "$work/native/objc-check"
           swiftc -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/objc/objc" -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/timeline/ImportedTimelineCheck.swift "$work/native/libobjc-bindings.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
           TZ=Asia/Kolkata "$work/imported"
+      - name: Linked modules
+        run: |
+          work="$PWD/build/objc-modules"
+          mkdir -p "$work"
+          for module in pantry kitchen; do
+            uv run --locked polyglue generate --target objc --config "examples/apple/objc/modules/$module/module.yaml" --output "$work/$module-objc"
+            uv run --locked polyglue generate --target cpp --config "examples/apple/objc/modules/$module/module.yaml" --output "$work/$module-cpp"
+          done
+          grep -q '#import "PantryBindings.h"' "$work/kitchen-objc/objc/polyglue-kitchen-value-portion.h"
+          cmake -S examples/apple/objc/modules -B "$work/native" -DPOLYGLUE_PANTRY_OBJC_BUNDLE="$work/pantry-objc" -DPOLYGLUE_KITCHEN_OBJC_BUNDLE="$work/kitchen-objc" -DPOLYGLUE_PANTRY_CPP_BUNDLE="$work/pantry-cpp" -DPOLYGLUE_KITCHEN_CPP_BUNDLE="$work/kitchen-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
+          swiftc -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/kitchen-objc/objc" -I "$work/pantry-objc/objc" -Xcc "-I$work/pantry-objc/include" -Xcc "-I$work/kitchen-objc/support/objc/include" -Xcc "-I$work/kitchen-objc/support/c/include" examples/apple/objc/modules/ImportedModulesCheck.swift "$work/native/libkitchen-objc.a" "$work/native/libpantry-objc.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
+          "$work/imported"
+      - name: Async and callbacks
+        run: |
+          work="$PWD/build/objc-tasks"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target objc --config examples/apple/objc/tasks/module.yaml --output "$work/objc"
+          uv run --locked polyglue generate --target cpp --config examples/apple/objc/tasks/module.yaml --output "$work/cpp"
+          cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_TASKS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
+          swiftc -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/objc/objc" -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/tasks/ImportedTasksCheck.swift "$work/native/libobjc-bindings.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
+          "$work/imported"
       - name: iOS
         run: |
           work="$PWD/build/objc-optional"
@@ -132,6 +157,12 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl spawn "$device" "$work/ios-native/objc-check.app/objc-check"
           xcrun simctl spawn "$device" "$work/imported-ios"
+          tasks="$PWD/build/objc-tasks"
+          cmake -S examples/apple/objc -B "$tasks/ios-native" -DPOLYGLUE_OBJC_BUNDLE="$tasks/objc" -DPOLYGLUE_CPP_BUNDLE="$tasks/cpp" -DPOLYGLUE_TASKS_SAMPLE=ON -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$tasks/ios-native" --parallel
+          swiftc -sdk "$sdk" -target "$target" -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$tasks/ios-cache" -I "$tasks/objc/objc" -Xcc "-I$tasks/objc/support/objc/include" -Xcc "-I$tasks/objc/support/c/include" examples/apple/objc/tasks/ImportedTasksCheck.swift "$tasks/ios-native/libobjc-bindings.a" "$tasks/ios-native/libcpp-fixture.a" "$tasks/ios-native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$tasks/imported-ios"
+          xcrun simctl spawn "$device" "$tasks/ios-native/objc-check.app/objc-check"
+          xcrun simctl spawn "$device" "$tasks/imported-ios"
 
       - name: Custom templates
         run: |

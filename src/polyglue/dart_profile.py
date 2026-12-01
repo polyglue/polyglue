@@ -38,6 +38,7 @@ RESERVED_TYPES = {
     "PolyGlueError",
     "PolyGlueStatus",
     "PolyGlueTimestamp",
+    "PolyGlueUuid",
     "ProviderOwner",
     "Result",
     "ServiceRegistry",
@@ -159,10 +160,16 @@ class DartProfile:
 
     # Dart receives a reference only to an interface it calls, because a received reference needs the explicit close that only call-only types declare. It may pass and return references to any interface.
     def validate_references(self, interface: NativeInterface, span: SourceSpan) -> None:
-        provided = interface.operations if interface.implementable_in("dart") and not interface.has_async else ()
+        provided = interface.operations if interface.implementable_in("dart") else ()
 
         for operation in (*interface.operations, *interface.statics):
-            received = [operation.result, *([argument.type for argument in operation.arguments] if operation in provided else [])]
+            callbacks = [argument.type for argument in operation.arguments if argument.type.callback]
+
+            # A Dart implementation receives a callback as a function that closes when the call returns, so it cannot keep it.
+            if operation in provided and any(callback.lifetime != "scoped" for callback in callbacks):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"A Dart implementation receives only scoped callbacks, because a Dart function cannot be closed explicitly. Make the callback of {interface.cpp_name}.{operation.cpp_name} scoped", span)
+
+            received = [operation.result, *([argument.type for argument in operation.arguments if not argument.type.callback] if operation in provided else [])]
 
             for name in sorted({name for item in received for name in self.referenced_names(item)}):
                 referenced = self.interfaces[name]
@@ -191,6 +198,8 @@ class DartProfile:
         variant_template = environment.get_template("dart/variant.dart.jinja")
         interface_template = environment.get_template("dart/interface.dart.jinja")
         adapter_template = environment.get_template("dart/adapter.dart.jinja")
+        callback_template = environment.get_template("dart/callback.dart.jinja")
+        callback_adapter_template = environment.get_template("dart/callback-adapter.dart.jinja")
 
         if plan.constants:
             files["dart/lib/src/constants.dart"] = environment.get_template("dart/constants.dart.jinja").render(plan=plan, profile=self, members=members).encode("utf-8")
@@ -204,8 +213,10 @@ class DartProfile:
             files[f"dart/lib/src/{record.type.c_name}.dart"] = template.render(record=record, profile=self, members=members).encode("utf-8")
 
         for interface in plan.interfaces:
-            files[f"dart/lib/src/{interface.c_name}.dart"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
-            files[f"dart/lib/src/{interface.c_name}_adapter.dart"] = adapter_template.render(interface=interface, profile=self).encode("utf-8")
+            declaration = callback_template if interface.callback else interface_template
+            adapter = callback_adapter_template if interface.callback else adapter_template
+            files[f"dart/lib/src/{interface.c_name}.dart"] = declaration.render(interface=interface, profile=self).encode("utf-8")
+            files[f"dart/lib/src/{interface.c_name}_adapter.dart"] = adapter.render(interface=interface, profile=self).encode("utf-8")
 
         return files
 
@@ -239,7 +250,7 @@ class DartProfile:
     @staticmethod
     def type_imports(types: Iterable[NativeType]) -> list[str]:
         nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
-        return sorted({TEMPORAL_TYPES[item.temporal][1] for item in nested if item.temporal})
+        return sorted({TEMPORAL_TYPES[item.temporal][1] for item in nested if item.temporal} | {"polyglue_uuid" for item in nested if item.uuid})
 
     # The date and time wrappers the package exports, because a declaration of the module names them.
     def exported_types(self, plan: NativePlan) -> list[str]:
@@ -342,7 +353,7 @@ class DartProfile:
     # The adapter needs PolyGlueError and PolyGlueStatus when it dispatches to a Dart implementation or validates values.
     def uses_errors(self, interface: NativeInterface) -> bool:
         types = DartProfile.operation_types(interface)
-        dispatches = not interface.has_async and interface.implementable_in("dart")
+        dispatches = interface.implementable_in("dart")
         return dispatches or bool(DartProfile.result_imports(interface)) or any(native_type.optional_payload for native_type in types) or DartProfile.checks_values(types)
 
     # The adapter function behind a static operation, called from the static method on the interface type.
@@ -354,6 +365,11 @@ class DartProfile:
     @staticmethod
     def exchanges(operation: NativeOperation) -> bool:
         return operation.result.captures_providers or any(argument.type.captures_providers for argument in operation.arguments)
+
+    # A Dart implementation that receives a callback runs inside the exchange, which closes the callback when the implementation returns.
+    @staticmethod
+    def receives_callbacks(operation: NativeOperation) -> bool:
+        return any(argument.type.callback for argument in operation.arguments)
 
     # A proxy call collects the Dart implementations it lends, so it can close them after the call.
     @staticmethod
@@ -400,7 +416,7 @@ class DartProfile:
                 pending.extend(nested for nested in (item.set_key, item.map_value) if nested is not None)
                 continue
 
-            if not (item.record or item.nominal or item.value_kind or item.interface or item.temporal) and item.c_name != "void":
+            if not (item.record or item.nominal or item.value_kind or item.interface or item.temporal or item.uuid) and item.c_name != "void":
                 return True
 
         return False
@@ -479,6 +495,9 @@ class DartProfile:
         if native_type.temporal:
             return TEMPORAL_TYPES[native_type.temporal][0]
 
+        if native_type.uuid:
+            return "PolyGlueUuid"
+
         if native_type.identity[0] == "list":
             element = native_type.array_element or native_type.list_element
             assert element is not None
@@ -504,7 +523,7 @@ class DartProfile:
             present = DartProfile.validate(native_type.optional_payload, value)
             return value if present == value else f"{value} == null ? null : {present}"
 
-        if native_type.record or native_type.nominal or native_type.interface or native_type.temporal:
+        if native_type.record or native_type.nominal or native_type.interface or native_type.temporal or native_type.uuid:
             return value
 
         if native_type.record_element is not None:
@@ -552,6 +571,9 @@ class DartProfile:
         if native_type.temporal:
             word = f"{value}.daysSinceEpoch" if native_type.temporal == "date" else f"{value}.encode()"
             return f"{words}[{offset}] = {word}"
+
+        if native_type.uuid:
+            return f"{value}.encode({words}, {offset})"
 
         if native_type.array_element is not None:
             return f"{references}.writeArray({offset}, {DartProfile.array_codec(native_type)}, {value}, {invalid})"
@@ -603,6 +625,9 @@ class DartProfile:
 
         if native_type.temporal:
             return f"{TEMPORAL_TYPES[native_type.temporal][0]}.decode({words}[{offset}])"
+
+        if native_type.uuid:
+            return f"PolyGlueUuid.decode({words}[{offset}], {words}[{offset} + 1])"
 
         if native_type.array_element is not None:
             return f"{references}.readArray({offset}, {DartProfile.array_codec(native_type)})"

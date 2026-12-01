@@ -1,0 +1,70 @@
+{% from "objc/interface-method.jinja" import block_call %}
+{% from "objc/invoke.jinja" import call_body %}
+{% from "objc/provider-entry.jinja" import sync_entry %}
+#import "interfaces-private.h"
+#import <polyglue/objc-bridge-private.h>
+#import <polyglue/objc-callback-private.h>
+#import <polyglue/objc-provider-private.h>
+#import <polyglue/objc-table-private.h>
+
+#include <memory>
+
+{% set block = profile.prefix ~ interface.cpp_name %}
+{% set invoke = interface.operations[0] %}
+namespace polyglue {
+
+template <>
+struct ObjcTable<{{ interface.c_name }}_table> {
+{{ sync_entry(invoke, profile, block, block_call(invoke, profile)) }}
+
+    static inline const {{ interface.c_name }}_table table = {
+        {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+        {{ ("provide_" ~ invoke.function) | camel }},
+    };
+};
+
+// A block becomes a provider bound for as long as its owner lives. Native code keeps its own reference when it retains the callback.
+PolyGlueObjcProvider *ObjcCallback<{{ interface.c_name }}_table>::lend({{ block }} value, NSError **error) {
+    if (value == nil) {
+        polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
+        return nil;
+    }
+
+    polyglue_token context{};
+
+    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
+        return nil;
+    }
+
+    auto *cookie = (__bridge_retained void *)[value copy];
+    polyglue_token token{};
+    const auto status = {{ interface.c_name }}_bind(context, &polyglue::ObjcTable<{{ interface.c_name }}_table>::table, cookie, polyglue::ObjcBridge::destroyProvider, &token);
+
+    if (!polyglue::ObjcBridge::check(status, error)) {
+        polyglue::ObjcBridge::destroyProvider(cookie);
+        return nil;
+    }
+
+    return [[PolyGlueObjcProvider alloc] initTakingOwner:token];
+}
+
+// A retained callback keeps its own owner for the block, and a scoped or one-shot callback calls through the lease native code revokes when it ends.
+{{ block }} ObjcCallback<{{ interface.c_name }}_table>::wrap(polyglue_token lease, bool retained) {
+    PolyGlueObjcProvider *storedOwner = nil;
+
+    if (retained) {
+        polyglue_token kept{};
+
+        if (polyglue_provider_retain(lease, &kept) != POLYGLUE_OK) {
+            return nil;
+        }
+
+        storedOwner = [[PolyGlueObjcProvider alloc] initTakingOwner:kept];
+    }
+
+    return ^{{ profile.callback_block(interface).split(" (^)", 1)[0] if profile.returns_object(invoke.result) else "BOOL" }}({{ profile.callback_block(interface).split("(^)(", 1)[1] }} {
+{{ call_body(invoke, profile, "lease") | indent(8, first=true) }}
+    };
+}
+
+}  // namespace polyglue

@@ -24,3 +24,22 @@
 {%- endif %}
  {{ "error" if operation.arguments or (not profile.returns_object(operation.result) and operation.result.c_name != "void") else operation.cpp_name ~ "WithError" }}:&error]
 {%- endmacro %}
+
+{% macro async_method(operation, profile) -%}
+- (void)
+{%- for arg in operation.arguments -%}
+{{ operation.cpp_name if loop.first else " " ~ arg.cpp_name }}:({{ profile.parameter_type(arg.type) }})arg{{ loop.index }}
+{%- endfor -%}
+{{ " completion" if operation.arguments else operation.cpp_name ~ "WithCompletion" }}:(NS_SWIFT_SENDABLE {{ profile.completion_block(operation) }})completion
+{%- endmacro %}
+
+{% macro async_swift_names(operation) -%}
+NS_SWIFT_NAME({{ operation.cpp_name }}({% for arg in operation.arguments %}{{ "_:" if loop.first else arg.cpp_name ~ ":" }}{% endfor %}completion:)) NS_SWIFT_ASYNC_NAME({{ operation.cpp_name }}({% for arg in operation.arguments %}{{ "_:" if loop.first else arg.cpp_name ~ ":" }}{% endfor %}))
+{%- endmacro %}
+
+{% macro block_call(operation, profile) -%}
+provider(
+{%- for arg in operation.arguments -%}
+{{ to_objc(arg.type, "arg" ~ loop.index, profile) }}, {% endfor -%}
+{%- if not profile.returns_object(operation.result) and operation.result.c_name != "void" %}&value, {% endif %}&error)
+{%- endmacro %}

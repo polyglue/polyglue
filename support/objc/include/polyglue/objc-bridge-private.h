@@ -12,6 +12,7 @@ class ObjcBridge {
    public:
     static BOOL check(polyglue_status status, NSError *_Nullable *_Nullable error);
     static polyglue_status providerFailure(NSError *_Nullable error);
+    static polyglue_status asyncFailure(NSError *_Nullable error);
     static void POLYGLUE_CALL destroyProvider(void *cookie);
 };
 

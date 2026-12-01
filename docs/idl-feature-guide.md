@@ -50,25 +50,25 @@ The examples leave out the factory and show only the operations that each sectio
 | [Optional values](#optional-values) | yes | yes | yes | yes | yes | yes | yes |
 | [Arrays and lists](#arrays-and-lists) of numbers, text and bytes | yes | yes | yes | yes | yes | yes | yes |
 | [Interfaces](#interfaces) | yes | yes | yes | yes | yes | yes | yes |
-| [Implementation markers and static factories](#implementation-markers-and-static-factories) | yes | yes | yes | yes | no | no | yes |
+| [Implementation markers and static factories](#implementation-markers-and-static-factories) | yes | yes | yes | yes | yes | no | yes |
 | [Service slots](#service-slots) | yes | yes | yes | yes | yes | yes | yes |
-| [Async operations](#async-operations) | yes | yes | yes | yes | no | yes | no |
+| [Async operations](#async-operations) | yes | yes | yes | yes | yes | yes | yes |
 | [Results](#results) | yes | yes | yes | yes | yes | yes | yes |
 | [Lists of records and enums](#lists-of-records-and-enums) | yes | yes | yes | yes | yes | yes | yes |
 | [Sets and maps](#sets-and-maps) | yes | yes | yes | yes | yes | yes | yes |
 | [Variants](#variants) | yes | yes | yes | yes | yes | yes | yes |
 | [Date and time](#date-and-time) | yes | yes | yes | yes | yes | yes | yes |
 | [Constants](#constants) | yes | yes | yes | yes | yes | yes | yes |
-| [Interfaces as values](#interfaces-as-values) | yes | yes | arguments and results | arguments and results | no | no | arguments and results |
+| [Interfaces as values](#interfaces-as-values) | yes | yes | arguments and results | arguments and results | arguments and results | no | arguments and results |
 | [Inheritance](#inheritance) | yes | yes | no | no | no | no | no |
 | [Overloads](#overloads) | yes | yes | yes | yes | with `@objc.name` | yes | with `@javascript.name` |
 | [Generic records](#generic-records) | yes | yes | no | no | no | no | no |
-| [Callbacks](#callbacks) | yes | yes | no | no | no | no | no |
+| [Callbacks](#callbacks) | yes | yes | yes | yes | yes | yes | yes |
 | [Streams](#streams) | yes | yes | no | no | no | no | no |
 | [Buffers](#buffers) | yes | yes | no | no | no | no | no |
 | [Cancellation](#cancellation) | yes | yes | no | no | no | no | no |
 | [Custom names](#custom-names) | yes | yes | no | no | no | no | no |
-| [Imports](#files-modules-and-imports) | yes | yes | no | no | no | no | no |
+| [Imports](#files-modules-and-imports) | yes | yes | yes | yes | yes | no | yes |
 
 Each "no" is planned work. If a module uses a feature that a declared target does not generate, `polyglue validate` and `polyglue generate` stop with `NATIVE_UNSUPPORTED` and write nothing.
 
@@ -91,6 +91,10 @@ import demo.Point;
 import demo.{Point, Size};
 import demo.Point as Location;
 ```
+
+In Swift the importing module writes `import` with the dependency's Swift module name, `targets.swift.module`, and names its types through it, such as `AppDomain.User`. See [the Swift guide](languages/swift.md#several-modules).
+
+In JavaScript the importing module imports the dependency's JavaScript module from `targets.wasm.module`, and both modules share one WebAssembly instance. See [the JavaScript guide](languages/javascript.md#modules).
 
 Comments use `//` and `/* */`. A `///` comment documents the next declaration. See [Configuration](configuration.md#several-modules) for modules that depend on each other.
 
@@ -442,6 +446,12 @@ val text = store.load(7)
 
 Cancelling the Swift task or the Kotlin coroutine asks the other side to stop. The other side may still finish its work.
 
+In JavaScript an async operation returns a `Promise`, and a JavaScript implementation returns one. See [the JavaScript guide](languages/javascript.md#async-operations).
+
+```ts
+const value: bigint = await store.load(3n);
+```
+
 ## Results
 
 `Result<T, E>` returns either a value or an expected business error, such as a wrong password. Unexpected failures still use runtime errors.
@@ -481,6 +491,8 @@ when (val outcome = store.load(7)) {
     is PolyGlueResult.Failure -> println(outcome.error)
 }
 ```
+
+A synchronous operation in C and C++ can also take a `Result` as a parameter, such as `score(points: Result<int32, Fault>): int32`. Other languages and other positions, such as record fields, lists and optionals, stop with `NATIVE_UNSUPPORTED`.
 
 An implementation returns `polyglue::Result<std::string, demo::LoadError>::failure(demo::LoadError::Missing)` in C++, `.failure(.Missing)` in Swift and `PolyGlueResult.Failure(LoadError.Missing)` in Kotlin. In Swift an enum error becomes `Swift.Result`. Other error types use `PolyGlueResult`.
 
@@ -569,6 +581,7 @@ interface Store {
 | `date` | `std::chrono::year_month_day` |
 | `timestamp` | `polyglue::Timestamp`, a `std::chrono::sys_time` in microseconds |
 | `duration` | `std::chrono::nanoseconds` |
+| `uuid` | `polyglue::Uuid`, 16 bytes in network order |
 
 In Swift a variant is an `enum` with associated values, such as `.circle(2.0)` and `.empty`, and a `date`, `timestamp` and `duration` are the exact wrappers `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration`, which convert to and from `Date` and `Duration` without rounding. In Kotlin a variant is a `sealed class` with one subclass per case, such as `Shape.Circle(2.0)` and `Shape.Empty`, and a `date`, `timestamp` and `duration` are `java.time.LocalDate`, `Instant` and `Duration`. In Objective-C a variant is an immutable class with one factory per case and a `tag`, such as `[PolyGlueDemoShape circle:2.0]`, and a `date`, `timestamp` and `duration` are the support classes `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration`, which Swift imports as `ObjcDate`, `ObjcTimestamp` and `ObjcDuration`. In Dart a variant is a `sealed class` with one `final class` per case, such as `ShapeCircle(2.0)` and `const ShapeEmpty()`, and a `date`, `timestamp` and `duration` are the exact wrappers `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration`, which convert to and from `DateTime` and `Duration` without rounding. In JavaScript a `date` is a `PolyGlueDate`, and a `timestamp` and a `duration` are exact `bigint` values. A variant is a frozen object tagged by its case, such as `{ tag: "Circle", value: 2 }`, built with `Shape.Circle(2)`.
 
@@ -738,6 +751,18 @@ downloader->run(100, [](int64_t done, int64_t total) { return done < total; });
 
 By default the callee may only call the callback during the call. Mark the parameter `@ownership("retained")` to let the callee keep it, or `@ownership("one-shot")` to let it call the callback once later.
 
+In Swift a callback is a closure. A scoped or one-shot callback cannot escape the call, and a retained one is `@escaping @Sendable`, so you pass a trailing closure such as `downloader.run(size: 100) { done, total in done < total }`. See [the Swift guide](languages/swift.md#callbacks).
+
+In Kotlin a callback is a function type, so you pass a lambda such as `downloader.run(100) { done, total -> done < total }`, and an implementation that keeps a retained callback releases it by closing it as `AutoCloseable`.
+
+In JavaScript a callback is a function. A function C++ passes to a JavaScript implementation works only during the call, unless the parameter is retained or one-shot. See [the JavaScript guide](languages/javascript.md#callbacks).
+
+In Dart a callback is a function type, and other languages call a Dart function only while the isolate is calling into native code. A Dart implementation receives only scoped callbacks. See [the Dart guide](languages/dart.md#callbacks).
+
+```dart
+downloader.run(BigInt.from(100), (done, total) => done < total);
+```
+
 ## Streams
 
 `Stream<T>` delivers many values over time. The consumer asks for values and the producer sends them.
@@ -821,7 +846,6 @@ auto account = store->fetchAccount(7);
 
 These IDL forms are accepted by the parser but no language generates them yet. Using them stops generation with `NATIVE_UNSUPPORTED`.
 
-- `uuid`
 - Async `static` operations
 - `WeakRef<T>`
 - `private` records, enums, variants and interfaces. A `private` constant already works as a field default.

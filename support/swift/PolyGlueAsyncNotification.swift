@@ -1,14 +1,14 @@
-import PolyGlueNativeABI
+import polyglue
 
 extension PolyGlueSupport {
-    final class AsyncNotification: Swift.Sendable {
+    package final class AsyncNotification: Swift.Sendable {
         private let ready: @Sendable () -> Swift.Void
 
         private init(ready: @escaping @Sendable () -> Swift.Void) {
             self.ready = ready
         }
 
-        static func wait<Output: Swift.Sendable>(for operation: polyglue_token, read: @escaping @Sendable (polyglue_token) throws -> Output) async throws -> Output {
+        package static func wait<Output: Swift.Sendable>(for operation: polyglue_token, read: @escaping @Sendable (polyglue_token) throws -> Output) async throws -> Output {
             try await Swift.withCheckedThrowingContinuation { continuation in
                 let root = Swift.Unmanaged.passRetained(PolyGlueSupport.AsyncNotification {
                     let result = Swift.Result { try read(operation) }
@@ -44,7 +44,7 @@ extension PolyGlueSupport {
             }
         }
 
-        static func materialize<Output>(_ cookie: Swift.UnsafeMutableRawPointer?, read: () throws -> Output) -> polyglue_status {
+        package static func materialize<Output>(_ cookie: Swift.UnsafeMutableRawPointer?, read: () throws -> Output) -> polyglue_status {
             guard let cookie else {
                 return POLYGLUE_INVALID_ARGUMENT
             }
@@ -60,7 +60,7 @@ extension PolyGlueSupport {
             }
         }
 
-        static func check(_ status: polyglue_status) throws {
+        package static func check(_ status: polyglue_status) throws {
             if status == POLYGLUE_CANCELLED {
                 throw Swift.CancellationError()
             }

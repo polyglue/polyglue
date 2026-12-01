@@ -1,0 +1,27 @@
+#ifndef POLYGLUE_EXAMPLE_CPP_USERS_HPP
+#define POLYGLUE_EXAMPLE_CPP_USERS_HPP
+
+#include <app/repository/repository.hpp>
+
+#include <cstdint>
+#include <memory>
+
+namespace app::repository::example {
+
+// Answers with domain values and keeps the clock it was created with.
+class CppUsers final : public app::repository::Users {
+   public:
+    explicit CppUsers(std::shared_ptr<app::domain::Clock> clock);
+
+    app::domain::User find(uint64_t id) override;
+    app::domain::Role save(app::repository::Account account) override;
+    std::shared_ptr<app::domain::Clock> clock() override;
+    int64_t stamp() override;
+
+   private:
+    std::shared_ptr<app::domain::Clock> storedClock;
+};
+
+}  // namespace app::repository::example
+
+#endif

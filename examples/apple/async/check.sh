@@ -41,8 +41,8 @@ run_fixture() {
     fi
     bundle="$work/swift"
     library="$work/modules/lib$module.a"
-    swiftc "$@" -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name "$module" -emit-module -emit-module-path "$work/modules/$module.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$library"
-    swiftc "$@" -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I "$example" -Xcc "-I$bundle/support/c/include" -parse-as-library "$example/"*.swift "$library" "$work/native/libswift-$fixture-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/check"
+    sh examples/apple/swift-module.sh "$bundle" "$module" "$work/modules" "$@"
+    swiftc "$@" -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I "$example" -Xcc "-I$bundle/support/c/include" -parse-as-library "$example/"*.swift "$library" "$work/modules/libPolyGlue.a" "$work/native/libswift-$fixture-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/check"
 
     if [ -n "$device" ]; then
         xcrun simctl spawn "$device" "$work/check"

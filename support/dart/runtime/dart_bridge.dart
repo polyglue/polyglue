@@ -13,6 +13,7 @@ import 'text_values.dart';
 import 'value_lists.dart';
 
 part 'async_calls.dart';
+part 'async_jobs.dart';
 part 'callback_root.dart';
 part 'dart_byte_values.dart';
 part 'provider_owner.dart';
@@ -93,6 +94,8 @@ final class DartBridge {
   final _observations = <int, Pointer<PolyGlueToken>>{};
   late final _watch = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_async_watch');
   late final _releaseOperation = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_async_release');
+  late final _nextJob = _library.lookupFunction<_JobNextNative, _JobNextDart>('polyglue_dart_job_next');
+  late final _finishJob = _library.lookupFunction<_JobFinishNative, _JobFinishDart>('polyglue_dart_job_finish');
   late final int _tokenSize;
   late final Pointer<DartAttachment> _attachment;
   late final NativeCallable<_InvokeNative> _invoke;
@@ -110,6 +113,7 @@ final class DartBridge {
   late final int Function(Pointer<PolyGlueToken>) _closeObservation;
   int _nextKey = 1;
   int _owners = 0;
+  int _jobs = 0;
   bool _closed = false;
 
   /// The attachment of this isolate. Native code that calls a Dart service receives it and marks the call with `polyglue::dart::Entry`.
@@ -246,11 +250,11 @@ final class DartBridge {
     }
   }
 
-  void setService(String symbol, DartDispatch dispatch) {
+  void setService(String symbol, DartDispatch dispatch, [DartStart? start]) {
     _ensureOpen();
     final set = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Uint32), int Function(Pointer<DartAttachment>, int)>(symbol);
     final key = _allocateKey();
-    _roots[key] = _CallbackRoot(dispatch);
+    _roots[key] = _CallbackRoot(dispatch, start);
     final status = set(_attachment, key);
 
     if (status != 0) {
@@ -341,7 +345,7 @@ final class DartBridge {
       return;
     }
 
-    if (_owners != 0 || _roots.isNotEmpty || _operations.isNotEmpty || _observers.isNotEmpty) {
+    if (_owners != 0 || _jobs != 0 || _roots.isNotEmpty || _operations.isNotEmpty || _observers.isNotEmpty) {
       throw const PolyGlueError(PolyGlueStatus.drainPending);
     }
 
@@ -422,6 +426,11 @@ final class DartBridge {
   }
 
   void _onReleased(int key) {
+    if (key == 0) {
+      _runJobs();
+      return;
+    }
+
     final observer = _observers[key];
 
     if (observer != null) {

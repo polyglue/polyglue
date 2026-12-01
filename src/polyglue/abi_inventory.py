@@ -35,6 +35,7 @@ class AbiInventory:
             known["polyglue_mutable_bytes_view"] = known["polyglue_bytes_view"]
             known["polyglue_async_payload"] = self.struct(profile.name, (("data", "void *", POINTER), ("destroy", "function pointer", POINTER)))[:2]
             known.update({name: (8, 8) for name in ("polyglue_date", "polyglue_timestamp", "polyglue_duration")})
+            known["polyglue_uuid"] = (16, 1)
 
         for definition in plan.enums:
             kind = "flags" if definition.flags else "enum"

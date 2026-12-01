@@ -1,0 +1,16 @@
+import pantry.{Item, Measure, Diet, Scale};
+
+record Portion {
+    item: Item;
+    measure: Measure;
+    diet: Diet;
+    extras: list<Item>;
+    spare: optional<Item>;
+}
+
+interface Kitchen +cpp {
+    static create(): Kitchen;
+    cook(portion: Portion): Portion;
+    weigh(scale: Scale, item: Item): int32;
+    scale(): Scale;
+}

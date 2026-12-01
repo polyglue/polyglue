@@ -23,7 +23,7 @@ DART_PACKAGE = re.compile(r"[a-z][a-z0-9_]*")
 OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
 DEFAULT_MIN_SDK = 26
 MIN_SDK_FLOOR = 21
-TARGET_KEYS = {"c": {"prefix", "include_prefix"}, "cpp": {"namespace", "naming", "include_prefix"}, "swift": set(), "objc": {"module", "prefix"}, "kotlin": {"package", "min_sdk"}, "dart": {"package"}, "wasm": set()}
+TARGET_KEYS = {"c": {"prefix", "include_prefix"}, "cpp": {"namespace", "naming", "include_prefix"}, "swift": {"module"}, "objc": {"module", "prefix", "include_prefix"}, "kotlin": {"package", "min_sdk", "include_prefix"}, "dart": {"package"}, "wasm": {"include_prefix", "module"}}
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 MAX_MANIFESTS = 256
 AFFIX = re.compile(r"[A-Za-z0-9_]*")
@@ -136,16 +136,20 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     c_prefix = setting(document, blocks, "c", "prefix", valid_c_prefix)
     cpp_namespace = setting(document, blocks, "cpp", "namespace", valid_cpp_namespace)
     objc_module = setting(document, blocks, "objc", "module", valid_clang_module)
+    swift_module = setting(document, blocks, "swift", "module", valid_clang_module)
     objc_prefix = parse_objc_prefix(document, blocks.get("objc", {}))
     kotlin_package = setting(document, blocks, "kotlin", "package", valid_kotlin_package)
     kotlin_min_sdk = parse_min_sdk(document, blocks.get("kotlin", {}))
     dart_package = setting(document, blocks, "dart", "package", valid_dart_package)
-    include_prefixes = {target: prefix for target in ("c", "cpp") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
+    wasm_module = setting(document, blocks, "wasm", "module", valid_esm_specifier)
+    include_prefixes = {target: prefix for target in ("c", "cpp", "kotlin", "wasm", "objc") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
     templates = {target: parse_templates(document, block["templates"], target) for target, block in blocks.items() if "templates" in block}
     limits = parse_limits(document, config)
     cpp_naming = naming(document, blocks.get("cpp", {}), "targets.cpp.naming")
 
-    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, limits, cpp_naming, include_prefixes, templates, tuple(dependencies), document, kotlin_min_sdk)
+    return SourceManifest(
+        path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, limits, cpp_naming, include_prefixes, templates, tuple(dependencies), document, kotlin_min_sdk, swift_module, wasm_module=wasm_module
+    )
 
 
 def naming(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> NamingPolicy:
@@ -297,6 +301,11 @@ def valid_include_prefix(prefix: str) -> bool:
 
 def valid_kotlin_package(package: str) -> bool:
     return PACKAGE_NAME.fullmatch(package) is not None and package.split(".", 1)[0] not in {"java", "kotlin"}
+
+
+# An ESM specifier is a package name or a relative path that importing modules write in their import statements, never an absolute machine path.
+def valid_esm_specifier(specifier: str) -> bool:
+    return re.fullmatch(r"(?:@[a-z0-9][a-z0-9._-]*/)?[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*", specifier) is not None or re.fullmatch(r"\.{1,2}(?:/[A-Za-z0-9._-]+)+", specifier) is not None
 
 
 def valid_dart_package(package: str) -> bool:

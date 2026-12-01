@@ -6,6 +6,8 @@
 
 #include <atomic>
 #include <cstdint>
+#include <mutex>
+#include <polyglue/dart-job.hpp>
 #include <thread>
 
 #if defined(_WIN32)
@@ -13,10 +15,6 @@
 #else
 #define POLYGLUE_DART_EXPORT __attribute__((visibility("default")))
 #endif
-
-namespace polyglue::detail {
-class ByteValues;
-}
 
 namespace polyglue::dart {
 
@@ -78,12 +76,49 @@ class Attachment {
         return storedInvoke(key, operation, input, inputValues, output, outputValues);
     }
 
+    // Queues an async operation for a Dart implementation and wakes the isolate, which takes it on its event loop. Key 0 is never a Dart key, so it marks the queue.
+    void enqueue(Job* job) noexcept {
+        {
+            const std::lock_guard lock(storedJobsMutex);
+
+            if (storedLastJob == nullptr) {
+                storedFirstJob = job;
+            } else {
+                storedLastJob->link(job);
+            }
+
+            storedLastJob = job;
+        }
+
+        addPending();
+        storedNotify(0);
+    }
+
+    Job* takeJob() noexcept {
+        const std::lock_guard lock(storedJobsMutex);
+        auto* job = storedFirstJob;
+
+        if (job != nullptr) {
+            storedFirstJob = job->next();
+            job->link(nullptr);
+
+            if (storedFirstJob == nullptr) {
+                storedLastJob = nullptr;
+            }
+        }
+
+        return job;
+    }
+
    private:
     Invoke storedInvoke;
     Notify storedNotify;
     std::thread::id storedOwner;
     polyglue_token storedScope{};
     std::atomic<std::uint32_t> pending{0};
+    std::mutex storedJobsMutex;
+    Job* storedFirstJob = nullptr;
+    Job* storedLastJob = nullptr;
 };
 
 }  // namespace polyglue::dart

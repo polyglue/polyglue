@@ -94,6 +94,15 @@ struct TimelineCheck {
         let shifted = try timeline.shift(at: PolyGlueTimestamp(microseconds: -1), by: PolyGlueDuration(nanoseconds: 2_000))
         precondition(shifted.microseconds == 1)
 
+        // A uuid keeps its 16 network-order bytes, and an invalid text form fails at the Swift boundary before anything crosses.
+        guard let low = UUID(uuidString: "00000000-0000-4000-8000-0000000000ff"), let high = UUID(uuidString: "FF000000-0000-4000-8000-000000000001") else {
+            preconditionFailure("The uuid fixtures parse")
+        }
+
+        let newest = try timeline.newest(ids: [low, high], id: low)
+        precondition(newest == high && newest.uuid.0 == 0xff && newest.uuid.15 == 0x01)
+        precondition(UUID(uuidString: "ff000000-0000-4000-8000-00000000000g") == nil)
+
         let event = Event(day: try PolyGlueDate(year: 2024, month: 3, day: 10), at: PolyGlueTimestamp(microseconds: .min), length: PolyGlueDuration(nanoseconds: .max), reminder: PolyGlueTimestamp(microseconds: .max), reply: .found(Person(name: "Bia", age: 9)), signal: .level(255))
         let copy = try timeline.echo(event: event)
         precondition(copy.day == event.day && copy.at == event.at && copy.length == event.length && copy.reminder == event.reminder)

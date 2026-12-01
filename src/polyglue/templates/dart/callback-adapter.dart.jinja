@@ -1,0 +1,69 @@
+{% from "dart/result.dart.jinja" import encode_result %}
+{% from "dart/calls.dart.jinja" import body with context %}
+{% set types = profile.operation_types(interface) %}
+{% set operation = interface.operations[0] %}
+import 'dart:ffi';
+{% if profile.uses_binary(types) %}
+import 'dart:typed_data';
+{% endif %}
+
+{% for name in profile.result_imports(interface) %}
+import 'support/{{ name }}.dart';
+{% endfor %}
+{% for name in profile.model_imports(types) %}
+import '{{ name }}.dart';
+{% endfor %}
+import '{{ interface.c_name }}.dart';
+import 'support/dart_bridge.dart';
+import 'support/polyglue_error.dart';
+import 'support/polyglue_exchange.dart';
+{% for name in profile.support_imports(types) %}
+import 'support/{{ name }}.dart';
+{% endfor %}
+{% if profile.uses_arrays(types) %}
+import 'support/scalar_arrays.dart' as _polyglueArray;
+{% endif %}
+{% if profile.uses_value_lists(types) %}
+import 'support/value_lists.dart' as _polyglueList;
+{% endif %}
+{% if profile.needs_scalar_codec(types) %}
+import 'support/scalar_values.dart';
+{% endif %}
+
+DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
+    return (operation, input, inputValues, output, outputValues) {
+        switch (operation) {
+            case 0:
+{% if operation.result.c_name != "void" %}
+                final value = provider({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% if operation.result.result_arguments %}
+{{ encode_result(operation.result, profile) }}
+{% else %}
+                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
+{% endif %}
+{% else %}
+                provider({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% endif %}
+                return;
+            default:
+                throw const PolyGlueError(PolyGlueStatus.invalidArgument);
+        }
+    };
+}
+
+/// Lends a Dart function to native code for one call. Native code that keeps it retains its own reference, and calls it only while this isolate is calling into native code.
+void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {
+    final owner = exchange.bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value));
+    exchange.lent.add(owner);
+    exchange.bridge.lendOwner(owner, words + offset);
+}
+
+/// Reads a callback native code passes to a Dart implementation. The function is valid only during the call, so the exchange closes it when the implementation returns.
+{{ interface.cpp_name }} polyglueRead{{ interface.cpp_name }}(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {
+    final bridge = exchange.bridge;
+    final owner = bridge.retainOwner(words + offset);
+    exchange.lent.add(owner);
+    return ({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+{{ body(operation, "bridge.invoke(owner, 'polyglue_dart_invoke_" ~ operation.function ~ "', ", "bridge") | trim | indent(8, first=true) }}
+    };
+}

@@ -1,0 +1,8 @@
+module:
+  name: courier
+sources: [courier.idl]
+targets:
+  cpp:
+    namespace: app::courier
+  dart:
+    package: polyglue_generated_courier

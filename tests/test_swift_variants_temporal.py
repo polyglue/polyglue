@@ -18,10 +18,10 @@ def test_swift_variants_are_enums_with_associated_values_that_reject_unknown_tag
 
     assert "public enum Reply: Swift.Sendable {\n    case found(User)\n    case notFound\n    case count(Swift.Int32)\n}" in source
     assert "public enum Toggle: Swift.Sendable {\n    case on\n    case off\n}" in source
-    assert "private func polyglueWithNative<Result>(_ value: Reply, _ body: (polyglue_demo_variant_reply) throws -> Result) rethrows -> Result {" in source
+    assert "package func polyglueWithNative<Result>(_ value: Reply, _ body: (polyglue_demo_variant_reply) throws -> Result) rethrows -> Result {" in source
     assert "        return try polyglueWithNative(payload) { polyglueView1 in\n            native.payload.found = polyglueView1\n            return try body(native)\n        }" in source
-    assert "private func polyglueToNative(_ value: Toggle) -> polyglue_demo_variant_toggle {" in source
-    assert "private func polyglueFromNative(_ value: polyglue_owned_polyglue_demo_variant_reply) throws -> Reply {\n    guard value.initialized == 1 else {" in source
+    assert "package func polyglueToNative(_ value: Toggle) -> polyglue_demo_variant_toggle {" in source
+    assert "package func polyglueFromNative(_ value: polyglue_owned_polyglue_demo_variant_reply) throws -> Reply {\n    guard value.initialized == 1 else {" in source
     assert "    case 2:\n        return .count(value.payload.count)\n    default:\n        throw PolyGlueRuntimeError(.invalidDescriptor)" in source
     assert "return try polyglueFromNative(result)" in source
 
@@ -29,7 +29,7 @@ def test_swift_variants_are_enums_with_associated_values_that_reject_unknown_tag
 def test_swift_variants_inside_record_lists_convert_in_the_arena(tmp_path):
     source = generate(tmp_path, "variant Reply { Text: string; Empty; } record Page { replies: list<Reply>; } interface Service { echo(page: Page): Page; }")
 
-    assert "private func polyglueToNative(_ value: Reply, in arena: PolyGlueSupport.Arena) throws -> polyglue_demo_variant_reply {" in source
+    assert "package func polyglueToNative(_ value: Reply, in arena: PolyGlueSupport.Arena) throws -> polyglue_demo_variant_reply {" in source
     assert "        native.tag = 0\n        native.payload.text = arena.text(payload)" in source
 
 
@@ -42,7 +42,7 @@ def test_swift_temporal_values_use_exact_wrappers_and_validate_dates(tmp_path):
     assert "return try PolyGlueDate(epochDays: result)" in source
     assert "return PolyGlueTimestamp(microseconds: result)" in source
     assert "length: PolyGlueDuration(nanoseconds: value.length)" in source
-    assert "private func polyglueFromNative(_ value: polyglue_demo_value_event) throws -> Event" in source
+    assert "package func polyglueFromNative(_ value: polyglue_demo_value_event) throws -> Event" in source
 
 
 def test_swift_enum_cases_and_flags_members_are_camel_case(tmp_path):

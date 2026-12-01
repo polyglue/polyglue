@@ -1,0 +1,7 @@
+module:
+  name: tasks
+sources: [tasks.idl]
+targets:
+  cpp:
+    namespace: app::tasks
+  wasm: {}

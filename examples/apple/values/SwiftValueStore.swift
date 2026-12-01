@@ -1,6 +1,5 @@
 import Foundation
 import MessagesBindings
-import PolyGlueNativeABI
 
 final class SwiftValueStore: Store, Sendable {
     func echo(input: Packet) throws -> Packet {

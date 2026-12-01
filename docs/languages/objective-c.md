@@ -318,6 +318,7 @@ Swift sees the class as `CalculatorService` with throwing methods, such as `try 
 | `date` | `PolyGlueDate *`, a calendar date from 0001-01-01 to 9999-12-31 |
 | `timestamp` | `PolyGlueTimestamp *`, exact UTC microseconds with an `NSDate` conversion |
 | `duration` | `PolyGlueDuration *`, exact nanoseconds with an `NSTimeInterval` conversion |
+| `uuid` | `NSUUID *` |
 | `interface` | Protocol, such as `id<PolyGlueDemoStore>` |
 
 ## Features
@@ -606,6 +607,56 @@ FOUNDATION_EXPORT NSString *const PolyGlueDemoGreeting NS_SWIFT_NAME(greeting);
 FOUNDATION_EXPORT NSArray<NSNumber *> *const PolyGlueDemoShelves NS_SWIFT_NAME(shelves);
 ```
 
+### Async operations
+
+An `async` operation takes a completion block as its last argument. The block receives the result or an `NSError`, exactly once, on a global queue, so dispatch to the main queue for UI work. Swift imports these methods as `async` functions.
+
+```idl
+interface Tasks +cpp {
+    async count(job: Job): int32;
+    async find(name: string): optional<string>;
+    async reset(): void;
+}
+```
+
+```objc
+[tasks count:job completion:^(int32_t result, NSError *error) {
+    // error is nil on success.
+}];
+[tasks find:@"key" completion:^(NSString *result, NSError *error) {
+    // An absent optional result is nil with a nil error.
+}];
+```
+
+```swift
+let count = try await tasks.count(job)
+```
+
+An Objective-C class that implements an async operation receives the same completion block and calls it once, from any thread. An error from `PolyGlueObjcErrorDomain` keeps its code, `PolyGlueStatusCancelled` included, and any other error becomes `PolyGlueStatusProviderFailed`. If the implementation releases the block without calling it, the caller gets `PolyGlueStatusProviderFailed`. The full example is [tasks-check.m](../../examples/apple/objc/tasks/tasks-check.m), with the Swift side in [ImportedTasksCheck.swift](../../examples/apple/objc/tasks/ImportedTasksCheck.swift).
+
+### Callbacks
+
+A callback is a block type named after the callback. Like a generated method, the block returns `NO`, or `nil` for an object result, and sets the error when it fails, and a scalar result is written through a pointer.
+
+```idl
+callback Progress(done: int32, total: int32): void;
+
+interface Tasks +cpp {
+    progress(steps: int32, report: Progress): int32;
+    keep(@ownership("retained") report: Progress): void;
+}
+```
+
+```objc
+int32_t steps = 0;
+[tasks progress:3 report:^BOOL(int32_t done, int32_t total, NSError **error) {
+    NSLog(@"%d of %d", done, total);
+    return YES;
+} result:&steps error:&error];
+```
+
+C++ may call a plain callback only during the call, a `@ownership("one-shot")` callback once during the call and a `@ownership("retained")` callback for as long as it keeps it. An Objective-C implementation receives C++ callbacks as the same block type. A plain or one-shot block it keeps fails with an error after the call ends.
+
 ### Interfaces
 
 An interface without markers, or one marked `+objc`, becomes a protocol that you implement, plus a service class that sets and gets it. An interface Objective-C does not implement becomes a class you call, as in [Create and call C++ objects](#create-and-call-c-objects).
@@ -627,6 +678,20 @@ interface Store {
 ```
 
 Required object results come back directly, while scalars, enums, flags and optionals use a `result` pointer with a `BOOL` return. Operation names that start an ARC method family, such as `copy`, `copyData`, `new`, `alloc`, `init` or `mutableCopy`, fail generation with `OBJC_NAME_COLLISION`.
+
+### Modules that import other modules
+
+A module can use the records, enums, flags and interfaces of a module it depends on. Set `targets.objc.include_prefix` in the dependency. Each module keeps its own prefix and Clang module, and the importing module's headers import the dependency's module.
+
+```yaml
+targets:
+  objc:
+    module: PantryBindings
+    prefix: PolyGluePantry
+    include_prefix: app/pantry
+```
+
+Compile each module's `objc` folder on its own, and give the importing module the dependency's `objc` folder and its `include` folder. The full example is [modules-check.m](../../examples/apple/objc/modules/modules-check.m), and Swift imports both modules in [ImportedModulesCheck.swift](../../examples/apple/objc/modules/ImportedModulesCheck.swift).
 
 ### Names
 
@@ -669,14 +734,13 @@ C++ keeps both overloads as `find`. A type can use a name such as `Error`, `Fiel
 
 The `objc` target rejects these IDL features today.
 
-- Async operations.
 - `Result` outside a direct return.
-- `uuid` and `uuid` keys.
 - Variant payloads with interfaces, callbacks or buffers.
 - Lists, sets and map keys of dates, timestamps and durations.
 - Interface inheritance.
 - Generic records.
-- Callbacks.
+- Async operations whose arguments or results are callbacks or values that hold interfaces.
+- A callback whose signature has interfaces or callbacks.
 - Streams.
 - `DataView`, `MutableDataView` and `DataRef`.
 - `CancellationToken`.

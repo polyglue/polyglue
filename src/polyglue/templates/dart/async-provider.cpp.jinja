@@ -1,0 +1,69 @@
+{% from "tagged-word-codecs.cpp.jinja" import read_value, write_value %}
+{% macro provide_async(operation, index, profile, packed_lists=false) %}
+{% set input = profile.layout.field_width(operation.arguments) %}
+{% set output = profile.layout.width(operation.result) %}
+{% set input_bytes = profile.layout.field_byte_slots(operation.arguments) %}
+{% set output_bytes = profile.layout.byte_slots(operation.result) %}
+// Completes the operation with the result words the Dart implementation wrote, or fails it with the status the implementation reported.
+static polyglue_status POLYGLUE_CALL {{ ("finish_" ~ operation.function) | camel }}(polyglue_dart::Job& job, polyglue_status status) noexcept {
+    if (status != POLYGLUE_OK) {
+        return {{ operation.async_prefix }}_fail(job.completion(), polyglue_dart::Job::terminal(status));
+    }
+{% if output %}
+
+    [[maybe_unused]] auto* outputValues = job.outputValues();
+{% if packed_lists %}
+    [[maybe_unused]] polyglue::detail::ListViews lists(outputValues);
+{% endif %}
+    {{ operation.result.c_name }} value{};
+    const auto read = [&]() noexcept -> polyglue_status {
+{{ read_value(operation.result, "value", "job.output()", 0, "outputValues", "", "POLYGLUE_INVALID_DESCRIPTOR", jni=false, packed_lists=packed_lists) | trim | indent(8, first=true) }}
+        return POLYGLUE_OK;
+    };
+    const auto decoded = read();
+
+    if (decoded != POLYGLUE_OK) {
+        return {{ operation.async_prefix }}_fail(job.completion(), decoded);
+    }
+
+    const auto completed = {{ operation.async_prefix }}_complete(job.completion(), value);
+{% if operation.result.interface %}
+
+    // Completing retains the result for the caller, so the owner token the Dart implementation transferred is released here.
+    const auto released = polyglue_provider_release(value);
+    return completed != POLYGLUE_OK ? completed : released;
+{% elif operation.result.captures_providers %}
+
+    // Completing retains the references in the result for the caller, so the owner tokens the Dart implementation transferred are released here.
+    WordBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(job.output(), 0);
+    return completed;
+{% else %}
+    return completed;
+{% endif %}
+{% else %}
+
+    return {{ operation.async_prefix }}_complete(job.completion());
+{% endif %}
+}
+
+// Queues the operation for the Dart implementation, which runs on the isolate's event loop. The arguments stay valid until the execution ends, so the call words borrow them.
+static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
+    auto job = polyglue_dart::Job::create({{ index }}, completion, execution, {{ input }}, {{ "true" if input_bytes else "false" }}, {{ output }}, {{ "true" if output_bytes else "false" }}, {{ ("finish_" ~ operation.function) | camel }});
+
+    if (!job) {
+        return POLYGLUE_RESOURCE_EXHAUSTED;
+    }
+
+{% if input_bytes %}
+    [[maybe_unused]] auto* inputValues = job->inputValues();
+{% endif %}
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{{ write_value(arg.type, "arg" ~ loop.index, "job->input()", offset, "inputValues" if input_bytes else "nullptr", jni=false) | trim | indent(4, first=true) }}
+{% endfor %}
+{% if operation.result.result_arguments or operation.result.optional_payload %}
+    job->output()[0] = 2;
+{% endif %}
+    return static_cast<const polyglue_dart::Provider*>(cookie)->enqueue(std::move(job));
+}
+
+{% endmacro %}

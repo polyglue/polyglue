@@ -1,0 +1,30 @@
+/// Reports progress and tells the caller whether to continue.
+callback Progress(done: int64, total: int64): bool;
+
+/// Turns a text into a label.
+callback Label(value: string): string;
+
+/// Implemented in C++ and called from Swift with Swift closures.
+interface Downloader +cpp {
+    static create(): Downloader;
+    run(size: int64, progress: Progress): int64;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int64): bool;
+    forget(): void;
+    once(@ownership("one-shot") label: Label, text: string): string;
+    escape(progress: Progress): void;
+    late(): int32;
+}
+
+/// Implemented in Swift and called from C++ with C++ lambdas.
+interface Uploader +swift {
+    send(size: int64, progress: Progress): int64;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int64): bool;
+    name(@ownership("one-shot") label: Label, text: string): string;
+}
+
+/// Drives a Swift uploader from C++.
+interface Checker +cpp {
+    static verify(uploader: Uploader): string;
+}

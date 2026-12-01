@@ -1,0 +1,29 @@
+#ifndef POLYGLUE_EXAMPLE_CPP_DOWNLOADER_HPP
+#define POLYGLUE_EXAMPLE_CPP_DOWNLOADER_HPP
+
+#include <cstdint>
+#include <string>
+
+#include "polyglue-native.hpp"
+
+namespace app::callbacks::example {
+
+// Calls the Swift closures it receives within their declared lifetimes, and keeps only the retained one.
+class CppDownloader final : public app::callbacks::Downloader {
+   public:
+    int64_t run(int64_t size, app::callbacks::Progress progress) override;
+    void keep(app::callbacks::Progress progress) override;
+    bool fire(int64_t done) override;
+    void forget() override;
+    std::string once(app::callbacks::Label label, std::string text) override;
+    void escape(app::callbacks::Progress progress) override;
+    int32_t late() override;
+
+   private:
+    app::callbacks::Progress kept;
+    app::callbacks::Progress escaped;
+};
+
+}  // namespace app::callbacks::example
+
+#endif

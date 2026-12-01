@@ -8,6 +8,7 @@
 
 #include <polyglue/array.h>
 #include <polyglue/list.h>
+#include <polyglue/uuid.h>
 #include <polyglue/value-capture.h>
 #include <polyglue/runtime-error.hpp>
 
@@ -264,6 +265,17 @@ class ObjcValues {
 
     polyglue_status invalid() const {
         return storedInvalid;
+    }
+
+    // NSUUID stores the same 16 network-order bytes as the C ABI, so a uuid copies byte for byte.
+    static NSUUID *uuid(polyglue_uuid value) {
+        return [[NSUUID alloc] initWithUUIDBytes:value.bytes];
+    }
+
+    static polyglue_uuid uuid(NSUUID *value) {
+        polyglue_uuid result{};
+        [value getUUIDBytes:result.bytes];
+        return result;
     }
 
     static NSString *text(polyglue_bytes_view view) {

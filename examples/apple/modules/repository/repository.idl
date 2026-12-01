@@ -1,0 +1,15 @@
+import domain.{User, Role, Clock};
+
+record Account {
+    owner: User;
+    role: Role;
+}
+
+/// Implemented in C++. Every value it takes and returns comes from the domain module.
+interface Users +cpp {
+    static create(clock: Clock): Users;
+    find(id: uint64): User;
+    save(account: Account): Role;
+    clock(): Clock;
+    stamp(): int64;
+}

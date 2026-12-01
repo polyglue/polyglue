@@ -1,9 +1,11 @@
 from polyglue.name_words import NAME_WORDS
 from polyglue.native_names import lower_names
+from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
+from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 
 KEYWORDS = frozenset(
@@ -76,7 +78,7 @@ KEYWORDS = frozenset(
 )
 
 # Only the public support API and the modules the generated code names collide with a user type. The helpers only generated code uses live in the PolyGlueSupport namespace, and standard library types are written as Swift.X.
-RESERVED_TYPES = {"Any", "Foundation", "PolyGlueDate", "PolyGlueDuration", "PolyGlueNativeABI", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueStatus", "PolyGlueSupport", "PolyGlueTextKey", "PolyGlueTimestamp", "PolyGlueVoidResult", "Self", "ServiceRegistry", "Swift"}
+RESERVED_TYPES = {"Any", "Foundation", "PolyGlue", "PolyGlueDate", "PolyGlueDuration", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueStatus", "PolyGlueSupport", "PolyGlueTextKey", "PolyGlueTimestamp", "PolyGlueVoidResult", "Self", "ServiceRegistry", "Swift"}
 TEMPORAL_NAMES = {"date": "PolyGlueDate", "timestamp": "PolyGlueTimestamp", "duration": "PolyGlueDuration"}
 SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)} | {"float": "Float", "double": "Double"}
 
@@ -108,27 +110,39 @@ def swift_throwing_types(plan: NativePlan) -> set[str]:
     return throwing
 
 
-def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset()) -> str:
+def swift_module_name(manifest: SourceManifest) -> str:
+    return manifest.swift_module or "".join(NAME_WORDS.resolve(part, "PascalCase") for part in manifest.name)
+
+
+def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(), callbacks: dict[str, NativeOperation] | None = None, external: dict[tuple[str, ...], str] | None = None) -> str:
     if native_type.optional_payload is not None:
-        payload = swift_type(native_type.optional_payload, call_only)
+        payload = swift_type(native_type.optional_payload, call_only, callbacks, external)
         return f"({payload})?" if " " in payload else f"{payload}?"
+
+    # A callback is a closure. Only a retained one may escape the call, so only it is escaping and must be Sendable (section 13).
+    if native_type.callback:
+        closure = swift_closure((callbacks or {})[native_type.interface], call_only, external)
+        return f"@escaping @Sendable {closure}" if native_type.lifetime == "retained" else closure
+
+    # A declaration of another module is named through that module, so it never clashes with a local name.
+    name = f"{(external or {})[native_type.identity]}.{native_type.cpp_name}" if native_type.identity in (external or {}) else native_type.cpp_name
 
     # A call-only interface is a final class, and an implementable one is a protocol whose implementations must be Sendable to cross languages.
     if native_type.interface:
-        return native_type.cpp_name if native_type.cpp_name in call_only else f"any {native_type.cpp_name} & Swift.Sendable"
+        return name if native_type.cpp_name in call_only else f"any {name} & Swift.Sendable"
 
     if native_type.result_arguments:
         success, failure = native_type.result_arguments
-        error = swift_type(failure)
+        error = swift_type(failure, call_only, callbacks, external)
 
         if failure.nominal == "enum":
-            value = "Swift.Void" if success.c_name == "void" else swift_type(success)
+            value = "Swift.Void" if success.c_name == "void" else swift_type(success, call_only, callbacks, external)
             return f"Swift.Result<{value}, {error}>"
 
         if success.c_name == "void":
             return f"PolyGlueVoidResult<{error}>"
 
-        return f"PolyGlueResult<{swift_type(success)}, {error}>"
+        return f"PolyGlueResult<{swift_type(success, call_only, callbacks, external)}, {error}>"
 
     if native_type.boolean:
         return "Swift.Bool"
@@ -136,34 +150,47 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset())
     if native_type.temporal:
         return TEMPORAL_NAMES[native_type.temporal]
 
+    if native_type.uuid:
+        return "Foundation.UUID"
+
     # Text keys compare by their exact scalars, which a Swift String does not, so they cross as a canonical key (section 5.4).
     if native_type.map_value is not None:
-        return f"Swift.Dictionary<{swift_key(native_type.set_key)}, {swift_type(native_type.map_value, call_only)}>"
+        return f"Swift.Dictionary<{swift_key(native_type.set_key, external)}, {swift_type(native_type.map_value, call_only, callbacks, external)}>"
 
     if native_type.set_key is not None:
-        return f"Swift.Set<{swift_key(native_type.set_key)}>"
+        return f"Swift.Set<{swift_key(native_type.set_key, external)}>"
 
     if native_type.array_element is not None:
         collection = "Array" if native_type.identity[0] == "list" else "ContiguousArray"
-        return f"Swift.{collection}<{swift_type(native_type.array_element)}>"
+        return f"Swift.{collection}<{swift_type(native_type.array_element, call_only, callbacks, external)}>"
 
     if native_type.list_element is not None:
-        return f"Swift.Array<{swift_type(native_type.list_element)}>"
+        return f"Swift.Array<{swift_type(native_type.list_element, call_only, callbacks, external)}>"
 
     if native_type.record_element is not None:
-        return f"Swift.Array<{swift_type(native_type.record_element, call_only)}>"
+        return f"Swift.Array<{swift_type(native_type.record_element, call_only, callbacks, external)}>"
 
     if native_type.value_kind:
         return "Swift.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Foundation.Data"
 
     if native_type.record or native_type.nominal:
-        return native_type.cpp_name
+        return name
 
     return f"Swift.{SCALAR_NAMES[native_type.c_name]}"
 
 
-def swift_key(native_type: NativeType) -> str:
-    return "PolyGlueTextKey" if native_type.value_kind else swift_type(native_type)
+def swift_closure(invoke: NativeOperation, call_only: frozenset[str] = frozenset(), external: dict[tuple[str, ...], str] | None = None) -> str:
+    arguments = ", ".join(swift_type(argument.type, call_only, external=external) for argument in invoke.arguments)
+    result = "Swift.Void" if invoke.result.c_name == "void" else swift_type(invoke.result, call_only, external=external)
+    return f"({arguments}) throws -> {result}"
+
+
+def swift_callbacks(plan: NativePlan) -> dict[str, NativeOperation]:
+    return {interface.c_name: interface.operations[0] for interface in plan.interfaces if interface.callback}
+
+
+def swift_key(native_type: NativeType, external: dict[tuple[str, ...], str] | None = None) -> str:
+    return "PolyGlueTextKey" if native_type.value_kind else swift_type(native_type, external=external)
 
 
 # A list with structured elements builds its native elements in an arena, so the views of every element stay valid without one nested scope per element. Only the lists, owned records and optionals reachable from such an element need an arena conversion.

@@ -10,7 +10,16 @@ final class PolyGlueExchange {
   final bool implementation;
   final List<ProviderOwner> lent = <ProviderOwner>[];
 
-  /// Closes the Dart implementations lent for the call, once the call has returned.
+  /// Runs a Dart implementation and then closes the callbacks it received, because a scoped callback is valid only during the call.
+  R closeAfter<R>(R Function() call) {
+    try {
+      return call();
+    } finally {
+      close();
+    }
+  }
+
+  /// Closes the Dart implementations lent for the call, or the callbacks a Dart implementation received, once the call has returned.
   void close() {
     for (final owner in lent) {
       owner.close();

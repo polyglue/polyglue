@@ -1,0 +1,18 @@
+import pantry.{Item, Measure, Diet, Scale};
+
+/// A portion holds records, enums and flags that the pantry module declares.
+record Portion {
+    item: Item;
+    measure: Measure;
+    diet: Diet;
+    extras: list<Item>;
+    spare: optional<Item>;
+}
+
+/// The kitchen is implemented in C++ and passes the pantry's types in both directions.
+interface Kitchen +cpp {
+    static create(): Kitchen;
+    cook(portion: Portion): Portion;
+    weigh(scale: Scale, item: Item): int32;
+    scale(): Scale;
+}

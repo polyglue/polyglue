@@ -1,0 +1,14 @@
+record User {
+    id: uint64;
+    name: string;
+}
+
+enum Role {
+    Admin = 1,
+    Member = 2,
+}
+
+/// A clock is implemented in C++ or in JavaScript.
+interface Clock +cpp +js {
+    now(): int64;
+}

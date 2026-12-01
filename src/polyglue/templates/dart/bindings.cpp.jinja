@@ -1,8 +1,10 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
+{% from "dart/async-provider.cpp.jinja" import provide_async %}
 #include "polyglue-native.h"
 
 #include <polyglue/float-word.hpp>
+#include <polyglue/uuid-abi.hpp>
 
 #include <array>
 #include <cstddef>
@@ -12,6 +14,7 @@
 #include <polyglue/dart-provider.hpp>
 #include <polyglue/dart-services.hpp>
 #include <polyglue/word-references.hpp>
+#include <utility>
 {% if profile.packed_lists(plan) %}
 #include <polyglue/list-views.hpp>
 {% endif %}
@@ -45,9 +48,13 @@ class WordBridge {
 {{ keyed_codec(keyed, profile) | trim }}
 
 {% endfor %}
-{% for interface in plan.interfaces if not interface.has_async and interface.implementable_in("dart") %}
+{% for interface in plan.interfaces if interface.implementable_in("dart") %}
 {% for operation in interface.operations %}
+{% if operation.async_contract %}
+{{ provide_async(operation, loop.index0, profile, packed_lists=profile.packed_lists(plan)) -}}
+{% else %}
 {{ provide(operation, loop.index0, profile, "polyglue_dart", packed_lists=profile.packed_lists(plan)) -}}
+{% endif %}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
@@ -65,11 +72,13 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_tab
 using ::{{ plan.namespace }}::detail::WordBridge;
 
 {% for interface in plan.interfaces %}
-{% if not interface.has_async and interface.implementable_in("dart") %}
+{% if interface.implementable_in("dart") and not interface.callback %}
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_set_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key) {
     return polyglue_dart::Services::set(attachment, key, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
 
+{% endif %}
+{% if not interface.has_async and interface.implementable_in("dart") %}
 // Binds a Dart implementation that Dart lends to native code as an argument. The caller owns the returned reference.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key, polyglue_token* owner) {
     if (attachment == nullptr) {
@@ -81,7 +90,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind
 }
 
 {% endif %}
-{% if not interface.pure_static %}
+{% if not interface.pure_static and not interface.callback %}
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_get_{{ interface.c_name }}(polyglue_token* owner) {
     return polyglue_dart::Services::get({{ interface.c_name }}_service_key(), owner);
 }

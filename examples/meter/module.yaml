@@ -1,0 +1,8 @@
+module:
+  name: meter
+sources: [meter.idl]
+targets:
+  cpp:
+    namespace: app::meter
+  kotlin:
+    package: polyglue.example.meter

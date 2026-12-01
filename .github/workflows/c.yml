@@ -79,6 +79,20 @@ jobs:
           cmake --build build/value-constant-consumer --parallel
           ctest --test-dir build/value-constant-consumer --output-on-failure --output-junit junit.xml
 
+      - name: UUID values
+        run: |
+          uv run --locked polyglue generate --config examples/native-uuid/module.yaml --target c --output build/generated-uuid
+          cmake -S examples/native-uuid -B build/uuid-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-uuid" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/uuid-consumer --parallel
+          ctest --test-dir build/uuid-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Result parameters
+        run: |
+          uv run --locked polyglue generate --config examples/native-result-parameters/module.yaml --target c --output build/generated-result-parameters
+          cmake -S examples/native-result-parameters -B build/result-parameter-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-result-parameters" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/result-parameter-consumer --parallel
+          ctest --test-dir build/result-parameter-consumer --output-on-failure --output-junit junit.xml
+
       - name: Inheritance
         run: |
           uv run --locked polyglue generate --config examples/native-inheritance/module.yaml --target c --output build/generated-inheritance

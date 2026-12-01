@@ -5,6 +5,9 @@
 {% if profile.uses_time(plan.constants | map(attribute="type") | list) %}
 #import <polyglue/objc-time.h>
 {% endif %}
+{% for dependency in profile.dependencies %}
+#import "{{ dependency.module }}.h"
+{% endfor %}
 {% for header in imports %}
 #import "{{ header }}.h"
 {% endfor %}

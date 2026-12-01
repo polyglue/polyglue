@@ -2,6 +2,9 @@
 
 #import "records-private.h"
 #import <polyglue/objc-provider-private.h>
+{% if plan.interfaces | selectattr("callback") | list %}
+#import <polyglue/objc-callback-private.h>
+{% endif %}
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -10,6 +13,18 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithPolyglueOwner:(PolyGlueObjcProvider *)owner;
 @property(nonatomic, readonly) PolyGlueObjcProvider *polyglueOwner;
 @end
+
+{% endfor %}
+{% for callback in plan.interfaces | selectattr("callback") %}
+namespace polyglue {
+
+template <>
+struct ObjcCallback<{{ callback.c_name }}_table> {
+    static PolyGlueObjcProvider *_Nullable lend({{ profile.prefix }}{{ callback.cpp_name }} _Nullable value, NSError *_Nullable *_Nullable error);
+    static {{ profile.prefix }}{{ callback.cpp_name }} _Nullable wrap(polyglue_token lease, bool retained);
+};
+
+}  // namespace polyglue
 
 {% endfor %}
 NS_ASSUME_NONNULL_END

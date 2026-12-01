@@ -28,6 +28,7 @@ interface Sorter +dart {
 interface Studio +cpp {
     static create(): Studio;
     reverse(tags: list<Tag>): list<Tag>;
+    newest(ids: set<uuid>, latest: uuid): uuid;
     echo(event: Event): Event;
     describe(shape: Shape): string;
     nextDay(day: date): date;

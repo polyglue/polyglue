@@ -2,7 +2,10 @@
 #pragma once
 
 #import "polyglue-objc.h"
-#include "../polyglue-native.h"
+#include "../{{ profile.header }}.h"
+{% for dependency in profile.dependencies %}
+#import "{{ dependency.private_header() }}"
+{% endfor %}
 #include <polyglue/objc-conversion-private.h>
 #include <polyglue/objc-interface-private.h>
 #include <polyglue/objc-provider-private.h>
@@ -16,7 +19,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 namespace polyglue {
-{% for interface in plan.interfaces if not interface.pure_static %}
+{% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
 {% set object = profile.prefix ~ interface.cpp_name ~ " *" if interface.cpp_name in profile.call_only else "id<" ~ profile.prefix ~ interface.cpp_name ~ "> " %}
 
 // Lends an Objective-C object to a call as a provider owner and adopts or retains the owners native code passes back.
@@ -188,8 +191,8 @@ struct ObjcConversion<{{ optional.c_name }}> {
         }
 
 {% if payload.record %}
-        capture.requireObject(value, [{{ profile.prefix }}{{ payload.cpp_name }} class]);
-{% elif payload.temporal %}
+        capture.requireObject(value, [{{ profile.name(payload) }} class]);
+{% elif payload.temporal or payload.uuid %}
         capture.requireObject(value, [{{ profile.type(payload) | replace(" *", "") }} class]);
 {% endif %}
         return {{ optional.c_name }}_some({% if profile.is_object(payload) %}{{ from_objc(payload, "value") }}{% elif payload.boolean %}capture.captureBoolean(value){% else %}capture.captureNumber<{{ payload.c_name }}>(value){% endif %});
@@ -250,10 +253,10 @@ inline {{ element.c_name }} ObjcConversion<{{ list.c_name }}>::element(id value,
 {% elif element.interface %}
     capture.requireObject(value, [NSObject class]);
 {% if element.cpp_name in profile.call_only %}
-    capture.requireObject(value, [{{ profile.prefix }}{{ element.cpp_name }} class]);
+    capture.requireObject(value, [{{ profile.name(element) }} class]);
 {% else %}
 
-    if (![value conformsToProtocol:@protocol({{ profile.prefix }}{{ element.cpp_name }})]) {
+    if (![value conformsToProtocol:@protocol({{ profile.name(element) }})]) {
         throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
     }
 {% endif %}
@@ -262,7 +265,7 @@ inline {{ element.c_name }} ObjcConversion<{{ list.c_name }}>::element(id value,
     return {{ from_objc(element, "object") }};
 {% else %}
 {% if element.record %}
-    capture.requireObject(value, [{{ profile.prefix }}{{ element.cpp_name }} class]);
+    capture.requireObject(value, [{{ profile.name(element) }} class]);
 {% else %}
     capture.requireObject(value, [NSArray class]);
 {% endif %}
@@ -300,9 +303,9 @@ inline {{ list.c_name }} ObjcConversion<{{ list.c_name }}>::fromObjc({{ profile.
 {% if type.boolean %}capture.captureBoolean({{ value }}){% elif type.nominal %}capture.captureNominal<{{ type.c_name }}>({{ value }}, polyglue_private_valid_{{ type.c_name }}){% elif type.float_width or type.c_name in ("int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t") %}capture.captureNumber<{{ type.c_name }}>({{ value }}){% else %}{{ from_objc(type, value) }}{% endif %}
 {%- endmacro %}
 {% macro require(type, value) -%}
-{% if type.record %}capture.requireObject({{ value }}, [{{ profile.prefix }}{{ type.cpp_name }} class]);{% elif type.temporal or profile.is_array(type) %}capture.requireObject({{ value }}, [{{ profile.type(type) | replace(" *", "") }} class]);{% elif type.interface and type.cpp_name in profile.call_only %}capture.requireObject({{ value }}, [{{ profile.prefix }}{{ type.cpp_name }} class]);{% elif type.interface %}capture.requireObject({{ value }}, [NSObject class]);
+{% if type.record %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.temporal or type.uuid or profile.is_array(type) %}capture.requireObject({{ value }}, [{{ profile.type(type) | replace(" *", "") }} class]);{% elif type.interface and type.cpp_name in profile.call_only %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.interface %}capture.requireObject({{ value }}, [NSObject class]);
 
-    if (![{{ value }} conformsToProtocol:@protocol({{ profile.prefix }}{{ type.cpp_name }})]) {
+    if (![{{ value }} conformsToProtocol:@protocol({{ profile.name(type) }})]) {
         throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
     }{% endif %}
 {%- endmacro %}
@@ -383,6 +386,9 @@ inline {{ key.c_name }} ObjcConversion<{{ keyed.c_name }}>::key(id value, ObjcVa
     capture.requireObject(value, [NSString class]);
     NSString *text = value;
     return {{ from_objc(key, "text") }};
+{% elif key.uuid %}
+    capture.requireObject(value, [NSUUID class]);
+    return {{ from_objc(key, "value") }};
 {% else %}
     return {{ unboxed(key, "value") }};
 {% endif %}

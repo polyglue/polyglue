@@ -125,6 +125,7 @@ auto observation = polyglue::ServiceRegistry::observe<app::demo::Store>([store] 
 | `date` | `std::chrono::year_month_day` |
 | `timestamp` | `polyglue::Timestamp` (microseconds since 1970) |
 | `duration` | `std::chrono::nanoseconds` |
+| `uuid` | `polyglue::Uuid`, 16 bytes in network order with `parse` and `string` for the canonical text form |
 | `Result<T, E>` | `polyglue::Result<T, E>` |
 | record | `struct` |
 | enum | `enum class` with the declared values |
@@ -314,6 +315,8 @@ if (!outcome.isSuccess() && outcome.error() == app::demo::LoginError::InvalidCre
 
 An implementation returns `polyglue::Result<std::string, LoginError>::success("token")` or `::failure(LoginError::InvalidCredentials)`.
 
+A `Result` can also be a parameter of a synchronous operation, such as `score(points: Result<int32, Fault>): int32`. The C++ method takes a `polyglue::Result<std::int32_t, Fault>`. Results in record fields, lists and optionals are not generated yet.
+
 ### Interfaces as values
 
 ```idl
@@ -446,7 +449,6 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 
 ## Not available yet
 
-- `uuid`
 - Async `static` operations
 - `WeakRef<T>`
 - `private` records, enums and interfaces

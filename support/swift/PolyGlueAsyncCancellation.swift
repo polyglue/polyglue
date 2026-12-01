@@ -1,11 +1,11 @@
-import PolyGlueNativeABI
+import polyglue
 
 extension PolyGlueSupport {
-    final class AsyncCancellation: Swift.Sendable {
-        let token: polyglue_token
+    package final class AsyncCancellation: Swift.Sendable {
+        package let token: polyglue_token
         private let source: polyglue_token
 
-        init(in context: polyglue_token) throws {
+        package init(in context: polyglue_token) throws {
             var source = polyglue_token()
             try PolyGlueSupport.Provider.check(polyglue_cancel_source_create(context, &source))
 
@@ -26,7 +26,7 @@ extension PolyGlueSupport {
             precondition(polyglue_cancel_source_release(source) == POLYGLUE_OK)
         }
 
-        func request() {
+        package func request() {
             _ = polyglue_cancel_source_request(source)
         }
     }

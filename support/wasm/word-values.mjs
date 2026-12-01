@@ -188,3 +188,25 @@ export function decodeMap(entries) {
 
     return map;
 }
+
+const canonicalUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// A uuid is its canonical lowercase text, so equal identifiers are equal strings and work as exact set and map keys.
+export function requireUuid(value) {
+    if (typeof value !== "string" || !canonicalUuid.test(value)) {
+        throw new TypeError("Expected a canonical lowercase uuid string");
+    }
+
+    return value;
+}
+
+// The two words hold bytes 0 to 7 and 8 to 15 in network order, each most significant byte first.
+export function encodeUuid(value) {
+    const digits = requireUuid(value).replaceAll("-", "");
+    return [BigInt.asUintN(64, BigInt(`0x${digits.slice(0, 16)}`)), BigInt.asUintN(64, BigInt(`0x${digits.slice(16)}`))];
+}
+
+export function decodeUuid(high, low) {
+    const digits = BigInt.asUintN(64, high).toString(16).padStart(16, "0") + BigInt.asUintN(64, low).toString(16).padStart(16, "0");
+    return `${digits.slice(0, 8)}-${digits.slice(8, 12)}-${digits.slice(12, 16)}-${digits.slice(16, 20)}-${digits.slice(20)}`;
+}

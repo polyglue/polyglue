@@ -185,7 +185,7 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert 'throw new globalThis.TypeError("Expected a Greeter returned by a PolyGlue call, because it is implemented in another language");' in script
     assert "function polyglueDispatchGreeter" not in script
     assert 'suffix: "polyglue_greetings_interface_greeter", dispatch: null' in script
-    assert "return globalThis.Object.freeze({ services, Greeter: polyglueGreeterStatics });" in script
+    assert "return globalThis.Object.freeze({ services, Greeter: polyglueGreeterStatics, [polyglueBridgeKey]: bridge });" in script
     assert "export declare const Greeter: ServiceType<Greeter>;" in types
     assert "export declare const Listener: ImplementableServiceType<Listener>;" in types
     assert "    create(polyglueArg1: string): Greeter & { close(): void };" in types
@@ -424,7 +424,7 @@ PURE_STATIC = "interface CalculatorFixture +cpp { static install(): void; static
     [
         ("c", "polyglue-native.h", ("polyglue_fix_static_calculator_fixture_install(void)",), ("polyglue_fix_interface_calculator_fixture_service_key", "polyglue_fix_interface_calculator_fixture_bind", "polyglue_fix_interface_calculator_fixture_table")),
         ("cpp", "polyglue-native.hpp", ("CalculatorFixture() = delete;", "static int32_t verify();"), ("CalculatorFixtureProxy", "ServiceTraits<::app::CalculatorFixture>", "polyglue_fix_interface_calculator_fixture_holder")),
-        ("swift", "polyglue-native.swift", ("public enum CalculatorFixture {", "public static func verify() throws -> Swift.Int32 {"), ("ServiceRegistry", "polyglueLend")),
+        ("swift", "polyglue-native.swift", ("public enum CalculatorFixture {", "public static func verify() throws -> Swift.Int32 {"), ("extension ServiceRegistry", "polyglueLend")),
         ("objc", "objc/polyglue-fix-interface-calculator-fixture.h", ("+ (BOOL)installWithError:",), ("CalculatorFixtureService", "initWithPolyglueOwner")),
         ("objc", "objc/polyglue-fix-interface-calculator-fixture.mm", ("@implementation PolyGlueFixCalculatorFixture\n",), ("ObjcInterface<", "service_key")),
         ("kotlin", "kotlin/app/fix/CalculatorFixture.kt", ("public object CalculatorFixture {",), ("companion", "AutoCloseable")),

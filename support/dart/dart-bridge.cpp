@@ -6,6 +6,7 @@
 #include <new>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/dart-attachment.hpp>
+#include <polyglue/dart-job.hpp>
 
 namespace dart = polyglue::dart;
 
@@ -167,4 +168,70 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_asyn
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_async_release(const polyglue_token* operation) {
     return operation == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_async_operation_release(*operation);
+}
+
+namespace polyglue::dart {
+
+// What the isolate reads to run one queued async operation on its Dart implementation.
+struct JobView {
+    Job* job;
+    std::uint32_t key;
+    std::uint32_t operation;
+    std::uint64_t* input;
+    detail::ByteValues* inputValues;
+    std::uint64_t* output;
+    detail::ByteValues* outputValues;
+};
+
+class Jobs {
+   public:
+    // Completes the operation with the result the Dart implementation wrote, or fails it, then ends the implementation's execution.
+    static void finish(Job* job, polyglue_status status) noexcept {
+        auto* attachment = job->attachment();
+        const auto execution = job->execution();
+        const auto completion = job->completion();
+        (void)job->finish(status);
+        (void)polyglue_async_execution_end(execution);
+        (void)polyglue_async_execution_release(execution);
+        (void)polyglue_async_completion_release(completion);
+        delete job;
+        attachment->discardPending();
+    }
+
+    static bool cancelled(const Job* job) noexcept {
+        std::uint8_t cancelled = 0;
+        const auto status = polyglue_async_execution_cancelled(job->execution(), &cancelled);
+        return status != POLYGLUE_OK || cancelled != 0;
+    }
+};
+
+}  // namespace polyglue::dart
+
+// Takes the next queued async operation for this isolate. A caller that already cancelled it fails here, before Dart starts the work.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_job_next(dart::Attachment* attachment, dart::JobView* view) {
+    if (attachment == nullptr || view == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    if (!attachment->onOwnerThread()) {
+        return POLYGLUE_INVALID_STATE;
+    }
+
+    while (auto* job = attachment->takeJob()) {
+        if (dart::Jobs::cancelled(job)) {
+            dart::Jobs::finish(job, POLYGLUE_CANCELLED);
+            continue;
+        }
+
+        *view = dart::JobView{job, job->key(), job->operation(), job->input(), job->inputValues(), job->output(), job->outputValues()};
+        return POLYGLUE_OK;
+    }
+
+    return POLYGLUE_NOT_READY;
+}
+
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_job_finish(dart::Job* job, polyglue_status status) {
+    if (job != nullptr) {
+        dart::Jobs::finish(job, status);
+    }
 }

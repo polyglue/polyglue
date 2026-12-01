@@ -1,0 +1,12 @@
+enum Fault {
+    Busy = 1,
+    Gone = 2,
+}
+
+record Note {
+    text: string;
+}
+
+interface Judge {
+    score(points: Result<int32, Fault>, note: Result<Note, Fault>, done: Result<void, Fault>): int32;
+}

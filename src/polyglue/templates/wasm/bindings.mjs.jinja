@@ -6,7 +6,10 @@ import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
 import { PolyGlueTimestamp } from "./support/wasm/polyglue-timestamp.mjs";
 import { WasmBridge as polyglueWasmBridge } from "./support/wasm/wasm-bridge.mjs";
-import { decodeBoolean, decodeFloat, decodeInteger, {% if profile.keyed(plan) %}decodeMap, {% endif %}{% if plan.optionals %}decodeOptional, {% endif %}{% if plan.results %}decodeResult, {% endif %}{% if profile.keyed(plan) %}decodeSet, {% endif %}encodeFloat{% if profile.record_lists(plan) %}, requireArray{% endif %}, requireBoolean{% if profile.keyed(plan) %}, requireEntries{% endif %}, requireFloat, requireInteger{% if profile.keyed(plan) %}, requireKeys{% endif %}{% if profile.record_lists(plan) %}, requireList{% endif %}{% if profile.keyed(plan) %}, requireMap{% endif %}, requireObject, requireRecord{% if plan.results %}, requireResult{% endif %}{% if profile.keyed(plan) %}, requireSet{% endif %} } from "./support/wasm/word-values.mjs";
+{% for specifier, names, entry in profile.dependency_imports(plan) %}
+import { {{ names | join(", ") }}, polyglueContract as polyglueDependencyContract{{ loop.index }} } from "{{ specifier }}";
+{% endfor %}
+import { decodeBoolean, decodeFloat, decodeInteger, {% if profile.keyed(plan) %}decodeMap, {% endif %}{% if plan.optionals %}decodeOptional, {% endif %}{% if plan.results %}decodeResult, {% endif %}{% if profile.keyed(plan) %}decodeSet, {% endif %}{% if profile.uses_uuid(plan) %}decodeUuid, {% endif %}encodeFloat{% if profile.uses_uuid(plan) %}, encodeUuid{% endif %}{% if profile.record_lists(plan) %}, requireArray{% endif %}, requireBoolean{% if profile.keyed(plan) %}, requireEntries{% endif %}, requireFloat, requireInteger{% if profile.keyed(plan) %}, requireKeys{% endif %}{% if profile.record_lists(plan) %}, requireList{% endif %}{% if profile.keyed(plan) %}, requireMap{% endif %}, requireObject, requireRecord{% if plan.results %}, requireResult{% endif %}{% if profile.keyed(plan) %}, requireSet{% endif %}{% if profile.uses_uuid(plan) %}, requireUuid{% endif %} } from "./support/wasm/word-values.mjs";
 
 export { PolyGlueDate, PolyGlueError, PolyGlueStatus, PolyGlueTimestamp };
 
@@ -131,7 +134,16 @@ bridge.{{ invoke }}({{ owner }}"_polyglue_wasm_{{ "invoke" if owner else "static
 {% if profile.exchanges(operation) %}
 const polyglueExchange = { bridge, implementation: false, lent: [] };
 {% endif %}
-{% if profile.lends(operation) %}
+{% if operation.async_contract %}
+{% set encoder %}
+(input, inputValues) => {
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+    {{ profile.encode(arg.type, "polyglueArg" ~ loop.index, "input", offset, "inputValues", "PolyGlueStatus.InvalidArgument") }}
+{% endfor %}
+}
+{%- endset %}
+return bridge.invokeAsync({{ owner }}"_polyglue_wasm_start_{{ operation.function }}", "_polyglue_wasm_take_{{ operation.function }}", {{ width }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, {{ encoder }}, (output, outputValues) => {% if operation.result.c_name == "void" %}undefined{% else %}{{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %}, {{ "polyglueExchange.lent" if profile.lends(operation) else "[]" }});
+{% elif profile.lends(operation) %}
 
 try {
     return {{ body | indent(4) }};
@@ -163,6 +175,18 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 {% if profile.exchanges(operation) %}
             const polyglueExchange = { bridge, implementation: true, lent: [] };
 {% endif %}
+{% if operation.async_contract %}
+{% set width = profile.layout.field_width(operation.arguments) %}
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+            const polyglueArgument{{ loop.index }} = {{ profile.decode(arg.type, "input", offset, "inputValues") }};
+{% endfor %}
+            bridge.serve(input.subarray({{ width }}, {{ width + 8 }}), "_polyglue_wasm_finish_{{ operation.function }}", {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, () => provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArgument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}), (value, output, outputValues) => {
+{% if operation.result.c_name != "void" %}
+                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
+{% endif %}
+            });
+            return new globalThis.BigUint64Array();
+{% else %}
             const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.c_name != "void" %}
             const output = new globalThis.BigUint64Array({{ profile.layout.width(operation.result) }});
@@ -176,6 +200,7 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 
             return new globalThis.BigUint64Array();
 {% endif %}
+{% endif %}
         }
 {% endfor %}
         default:
@@ -185,7 +210,34 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 }
 
 {% endif %}
-{% if not interface.pure_static %}
+{% if interface.callback %}
+{% set invoke = interface.operations[0] %}
+// The JavaScript function that calls a native {{ interface.cpp_name }} callback through its owner token.
+function polyglueCallable{{ interface.cpp_name }}(bridge, token) {
+    return ({% for arg in invoke.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) => {
+{{ call(invoke, "invoke", "token, ") | trim | indent(8, first=true) }}
+    };
+}
+// A JavaScript function passed as a {{ interface.cpp_name }} callback is bound as a provider that the caller closes after the call. Native code keeps it longer only through its own reference.
+function polyglueLend{{ interface.cpp_name }}(bridge, value, lent) {
+    if (typeof value !== "function") {
+        throw new globalThis.TypeError("Expected a {{ interface.cpp_name }} function");
+    }
+    const provider = bridge.lend("_polyglue_wasm_lend_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(bridge, { invoke: value }));
+    lent.push(provider);
+    return bridge.words(provider);
+}
+// A native {{ interface.cpp_name }} callback reaches a JavaScript implementation as a function. A scoped one works only during the call, a one-shot one releases its owner after its call, and a retained one keeps it until close or garbage collection.
+function polyglueReceive{{ interface.cpp_name }}(exchange, words, offset, lifetime) {
+    const owner = words.subarray(offset, offset + 4);
+    if (lifetime === "scoped") {
+        return polyglueCallable{{ interface.cpp_name }}(exchange.bridge, exchange.bridge.borrow(owner));
+    }
+    const token = exchange.bridge.retain(owner);
+    const callable = polyglueCallable{{ interface.cpp_name }}(exchange.bridge, token);
+    return lifetime === "one-shot" ? exchange.bridge.once(callable, token) : exchange.bridge.keep(callable, token);
+}
+{% elif not interface.pure_static %}
 {% if implementable %}
 /** The service token of {{ interface.cpp_name }}. Pass it to `services.set`, `get` and `observe`. */
 {% else %}
@@ -282,11 +334,32 @@ function polyglueStatics{{ interface.cpp_name }}(bridge) {
 {% endif %}
 
 {% endfor %}
+// The contract of this module's native glue, which every module that imports it checks in the shared WebAssembly instance.
+export const polyglueContract = globalThis.Object.freeze({ entry: "_{{ profile.contract_entry }}", words: globalThis.Object.freeze([{% for word in profile.contract %}{{ word }}n{% if not loop.last %}, {% endif %}{% endfor %}]) });
+const polyglueBridgeKey = globalThis.Symbol.for("polyglue.bridge");
+
+// Loads the WebAssembly instance and checks the native glue of this module and of every module it imports.
 export async function loadBindings(createModule, options) {
-    const contract = [{% for word in profile.contract %}{{ word }}n{% if not loop.last %}, {% endif %}{% endfor %}];
-    const bridge = await polyglueWasmBridge.load(createModule, options, contract);
+    const bridge = await polyglueWasmBridge.load(createModule, options, polyglueContract);
+{% for specifier, names, entry in profile.dependency_imports(plan) %}
+    bridge.checkContract(polyglueDependencyContract{{ loop.index }});
+{% endfor %}
+    return polyglueBindings(bridge);
+}
+
+// The bindings of this module in the WebAssembly instance that already holds other bindings, such as those of a module that imports this one.
+export function attachBindings(bindings) {
+    const bridge = bindings?.[polyglueBridgeKey];
+    if (bridge === undefined) {
+        throw new globalThis.TypeError("Expected the bindings of a PolyGlue module");
+    }
+    bridge.checkContract(polyglueContract);
+    return polyglueBindings(bridge);
+}
+
+function polyglueBindings(bridge) {
     const serviceEntries = new globalThis.Map([
-{% for interface in plan.interfaces if not interface.pure_static %}
+{% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
         [{{ interface.cpp_name }}, { name: "{{ interface.cpp_name }}", suffix: "{{ interface.c_name }}", dispatch: {{ "polyglueDispatch" ~ interface.cpp_name if interface.implementable_in("js") else "null" }}, proxy: polyglueProxy{{ interface.cpp_name }} }],
 {% endfor %}
     ]);
@@ -324,5 +397,11 @@ export async function loadBindings(createModule, options) {
         observe: (type, listener) => bridge.observeService(`_polyglue_wasm_service_observe_${service(type).suffix}`, listener),
     });
 
-    return globalThis.Object.freeze({ services{% for interface in with_statics %}, {{ interface.cpp_name }}: polyglue{{ interface.cpp_name }}Statics{% endfor %} });
+    return globalThis.Object.freeze({ services{% for interface in with_statics %}, {{ interface.cpp_name }}: polyglue{{ interface.cpp_name }}Statics{% endfor %}, [polyglueBridgeKey]: bridge });
 }
+{% set helpers = profile.exported_helpers(plan) %}
+{% if helpers %}
+
+// Private helpers for the modules that import this module's types. The TypeScript declarations leave them out.
+export { {{ helpers | join(", ") }} };
+{% endif %}

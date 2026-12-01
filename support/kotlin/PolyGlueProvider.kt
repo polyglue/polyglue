@@ -1,6 +1,6 @@
 package polyglue.support
 
-internal class PolyGlueProvider private constructor(private var owner: LongArray?) : AutoCloseable {
+internal class PolyGlueProvider private constructor(private var owner: LongArray?, private val owning: Boolean = true) : AutoCloseable {
     override fun close() {
         val released = synchronized(this) {
             val previous = owner
@@ -8,7 +8,7 @@ internal class PolyGlueProvider private constructor(private var owner: LongArray
             previous
         }
 
-        if (released != null) {
+        if (released != null && owning) {
             PolyGlueRuntimeError.check(nativeRelease(released))
         }
     }
@@ -34,6 +34,9 @@ internal class PolyGlueProvider private constructor(private var owner: LongArray
 
         // Takes over an owner token that native code returned, such as the result of a call.
         internal fun adopt(words: LongArray, offset: Int): PolyGlueProvider = PolyGlueProvider(words.copyOfRange(offset, offset + 4))
+
+        // Borrows a lease that native code grants for one call. The runtime ends the lease, so closing it releases nothing.
+        internal fun lease(words: LongArray, offset: Int): PolyGlueProvider = PolyGlueProvider(words.copyOfRange(offset, offset + 4), owning = false)
 
         // Retains an owner token that native code lends only for the current call.
         internal fun retain(words: LongArray, offset: Int): PolyGlueProvider = acquire { owner -> nativeRetain(words.copyOfRange(offset, offset + 4), owner) }

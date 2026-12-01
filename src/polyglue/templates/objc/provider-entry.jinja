@@ -1,0 +1,193 @@
+{% from "objc/value-conversions.jinja" import from_objc, to_objc %}
+{% from "objc/nominal-cast.jinja" import nominal_cast %}
+{% macro sync_entry(operation, profile, provider_type, call) %}
+    static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void *resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) noexcept {
+        @autoreleasepool {
+            try {
+                @try {
+                    {{ provider_type }} provider = (__bridge {{ provider_type }})cookie;
+                    NSError *error = nil;
+{% if operation.result.optional_payload %}
+                    {{ profile.type(operation.result) }}value = nil;
+
+                    if (!{{ call }}) {
+                        return polyglue::ObjcBridge::providerFailure(error);
+                    }
+
+                    polyglue::ObjcValues capture(POLYGLUE_INVALID_DESCRIPTOR);
+                    return submit(resultCookie, {{ from_objc(operation.result, "value") }});
+{% elif profile.returns_object(operation.result) %}
+                    {{ profile.type(operation.result) }}value = {{ call }};
+
+                    if (value == nil) {
+                        return polyglue::ObjcBridge::providerFailure(error);
+                    }
+
+{% if operation.result.interface %}
+                    // The lent owner stays alive until the caller has retained the result during submit.
+                    PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<{{ operation.result.interface }}_table>::lend(value, &error);
+
+                    if (lent == nil) {
+                        return polyglue::ObjcBridge::providerFailure(error);
+                    }
+
+                    polyglue_token owner{};
+                    const auto read = [lent readOwner:&owner];
+
+                    if (read != POLYGLUE_OK) {
+                        return read;
+                    }
+
+                    return submit(resultCookie, owner);
+{% elif operation.result.owned_name %}
+                    polyglue::ObjcValues capture(POLYGLUE_INVALID_DESCRIPTOR);
+                    return submit(resultCookie, {{ from_objc(operation.result, "value") }});
+{% else %}
+                    *result = {{ from_objc(operation.result, "value") }};
+{% endif %}
+{% else %}
+{% if operation.result.c_name != "void" %}
+                    {{ profile.type(operation.result) }} value{};
+{% endif %}
+
+                    if (!{{ call }}) {
+                        return polyglue::ObjcBridge::providerFailure(error);
+                    }
+{% if operation.result.c_name != "void" %}
+
+                    *result = {% if operation.result.boolean %}value ? 1 : 0{% else %}{{ nominal_cast(operation.result, "value", operation.result.c_name) }}{% endif %};
+{% endif %}
+{% endif %}
+
+{% if not operation.result.owned_name %}
+                    return POLYGLUE_OK;
+{% endif %}
+                } @catch (id) {
+                    return POLYGLUE_PROVIDER_FAILED;
+                }
+{% if operation.result.owned_name or operation.arguments | selectattr("type.owned_name") | list %}
+            } catch (const polyglue::RuntimeError& error) {
+                return ::polyglue::StatusCode::code(error.status());
+            } catch (const std::bad_alloc&) {
+                return POLYGLUE_RESOURCE_EXHAUSTED;
+{% endif %}
+            } catch (...) {
+                return POLYGLUE_PROVIDER_FAILED;
+            }
+        }
+    }
+{%- endmacro %}
+{% macro async_block_send(operation, profile) -%}
+[provider
+{%- for arg in operation.arguments %}
+ {{ operation.cpp_name if loop.first else arg.cpp_name }}:input{{ loop.index }}
+{%- endfor %}
+ {{ "completion" if operation.arguments else operation.cpp_name ~ "WithCompletion" }}:^({% if operation.result.c_name != "void" %}{{ profile.completion_value(operation) }} result, {% endif %}NSError *_Nullable error)
+{%- endmacro %}
+{% macro async_entry(operation, profile, provider_type) %}
+{% set result = operation.result %}
+    // The implementation completes through its block once. A failed argument conversion rejects the start, and after the start the execution owner ends the operation.
+    static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void *cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
+        @autoreleasepool {
+            {{ provider_type }} provider = (__bridge {{ provider_type }})cookie;
+{% for arg in operation.arguments %}
+            {{ profile.parameter_type(arg.type) }} input{{ loop.index }}{};
+{% endfor %}
+{% if operation.arguments %}
+
+            try {
+                @try {
+{% for arg in operation.arguments %}
+                    input{{ loop.index }} = {{ to_objc(arg.type, "arg" ~ loop.index, profile) }};
+{% endfor %}
+                } @catch (id) {
+                    return POLYGLUE_PROVIDER_FAILED;
+                }
+            } catch (const polyglue::RuntimeError& failure) {
+                return ::polyglue::StatusCode::code(failure.status());
+            } catch (const std::bad_alloc&) {
+                return POLYGLUE_RESOURCE_EXHAUSTED;
+            } catch (...) {
+                return POLYGLUE_PROVIDER_FAILED;
+            }
+{% endif %}
+
+            PolyGlueObjcAsyncExecution *run = [[PolyGlueObjcAsyncExecution alloc] initWithCompletion:completion execution:execution contract:{{ operation.async_prefix }}_contract()];
+
+            if ([run isCancelled]) {
+                if ([run claim]) {
+                    (void){{ operation.async_prefix }}_fail(completion, POLYGLUE_CANCELLED);
+                }
+
+                [run finish];
+                return POLYGLUE_OK;
+            }
+
+            @try {
+                {{ async_block_send(operation, profile) }} {
+                    @autoreleasepool {
+                        if (![run claim]) {
+                            return;
+                        }
+
+{% if result.c_name == "void" %}
+                        (void)(error != nil ? {{ operation.async_prefix }}_fail(run.completion, polyglue::ObjcBridge::asyncFailure(error)) : {{ operation.async_prefix }}_complete(run.completion));
+{% else %}
+{% if result.optional_payload is none and profile.returns_object(result) %}
+                        if (error != nil || result == nil) {
+{% else %}
+                        if (error != nil) {
+{% endif %}
+                            (void){{ operation.async_prefix }}_fail(run.completion, polyglue::ObjcBridge::asyncFailure(error));
+                            [run finish];
+                            return;
+                        }
+
+{% if result.interface %}
+                        NSError *lendError = nil;
+                        PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<{{ result.interface }}_table>::lend(result, &lendError);
+                        polyglue_token owner{};
+                        const auto read = lent == nil ? polyglue::ObjcBridge::asyncFailure(lendError) : [lent readOwner:&owner];
+                        (void)(read == POLYGLUE_OK ? {{ operation.async_prefix }}_complete(run.completion, owner) : {{ operation.async_prefix }}_fail(run.completion, read));
+{% else %}
+                        polyglue_status status = POLYGLUE_PROVIDER_FAILED;
+
+                        try {
+                            @try {
+{% if result.owned_name %}
+                                polyglue::ObjcValues capture(POLYGLUE_INVALID_DESCRIPTOR);
+{% endif %}
+                                status = {{ operation.async_prefix }}_complete(run.completion, {{ from_objc(result, "result") }});
+                            } @catch (id) {
+                                status = POLYGLUE_PROVIDER_FAILED;
+                            }
+                        } catch (const polyglue::RuntimeError& failure) {
+                            status = ::polyglue::StatusCode::code(failure.status());
+                        } catch (const std::bad_alloc&) {
+                            status = POLYGLUE_RESOURCE_EXHAUSTED;
+                        } catch (...) {
+                            status = POLYGLUE_PROVIDER_FAILED;
+                        }
+
+                        // A value that never reached the completion fails the operation instead.
+                        if (status != POLYGLUE_OK) {
+                            (void){{ operation.async_prefix }}_fail(run.completion, status == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : status);
+                        }
+{% endif %}
+{% endif %}
+
+                        [run finish];
+                    }
+                }];
+            } @catch (id) {
+                if ([run claim]) {
+                    (void){{ operation.async_prefix }}_fail(completion, POLYGLUE_PROVIDER_FAILED);
+                }
+
+                [run finish];
+            }
+
+            return POLYGLUE_OK;
+        }
+    }
+{%- endmacro %}

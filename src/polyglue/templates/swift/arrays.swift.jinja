@@ -5,13 +5,13 @@
 {% if array.array_element.nominal %}
 {% set raw = "Swift.Int32" if array.array_element.nominal == "enum" else "Swift.UInt32" %}
 // An enum or flags element crosses as its raw value, and every element read back is validated against the declared members or bits.
-private func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ array.c_name }}) throws -> Output) {{ "throws" if array.captures_list else "rethrows" }} -> Output {
+package func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ array.c_name }}) throws -> Output) {{ "throws" if array.captures_list else "rethrows" }} -> Output {
     try PolyGlueSupport.Arrays.withView(value.map { $0.rawValue }) { view in
         try body(polyglue_private_array_{{ array.c_name }}(view))
     }
 }
 
-private func polyglueDecode_{{ array.c_name }}(_ view: polyglue_array_view) throws -> {{ swift }} {
+package func polyglueDecode_{{ array.c_name }}(_ view: polyglue_array_view) throws -> {{ swift }} {
     let raw = try PolyGlueSupport.Arrays.copyList(view, kind: {{ array.value_kind }}, as: {{ raw }}.self)
     return {{ swift }}(try raw.map { (item: {{ raw }}) throws -> {{ element }} in try polyglueFromNative(item) })
 }
@@ -25,18 +25,18 @@ private func polyglueDecode_{{ array.c_name }}(_ view: polyglue_array_view) thro
 {% set decode = "PolyGlueSupport.Arrays.copyList" if scalar_list else "PolyGlueSupport.Arrays.copy" %}
 {% set arguments = ", kind: " ~ array.value_kind ~ ", as: " ~ element ~ ".self" %}
 {% endif %}
-private func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ array.c_name }}) throws -> Output) {{ "throws" if array.captures_list else "rethrows" }} -> Output {
+package func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ array.c_name }}) throws -> Output) {{ "throws" if array.captures_list else "rethrows" }} -> Output {
     try PolyGlueSupport.Arrays.withView(value) { view in
         try body(polyglue_private_array_{{ array.c_name }}(view))
     }
 }
 {% endif %}
 
-private func polyglueFromNative_{{ array.c_name }}(_ value: {{ array.c_name }}) throws -> {{ swift }} {
+package func polyglueFromNative_{{ array.c_name }}(_ value: {{ array.c_name }}) throws -> {{ swift }} {
     try {{ decode }}(polyglue_private_view_{{ array.c_name }}(value){{ arguments }})
 }
 
-private func polyglueFromNative_{{ array.c_name }}(_ owner: polyglue_token) throws -> {{ swift }} {
+package func polyglueFromNative_{{ array.c_name }}(_ owner: polyglue_token) throws -> {{ swift }} {
     try PolyGlueSupport.Arrays.read(owner, kind: {{ array.value_kind }}) { cookie, view in
         PolyGlueSupport.Arrays.write(cookie, reading: view) { try {{ decode }}($0{{ arguments }}) }
     }

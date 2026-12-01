@@ -56,7 +56,9 @@ static inline int polyglue_private_compare_{{ keyed.c_name }}(const void *left, 
     const {{ key.c_name }} first = **(const {{ item }} *const *)left;
     const {{ key.c_name }} second = **(const {{ item }} *const *)right;
 {% endif %}
-{% if key.value_kind %}
+{% if key.uuid %}
+    return memcmp(first.bytes, second.bytes, sizeof(first.bytes));
+{% elif key.value_kind %}
     const uint64_t shared = first.size < second.size ? first.size : second.size;
     const int order = shared ? memcmp(first.data, second.data, (size_t)shared) : 0;
 

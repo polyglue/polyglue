@@ -106,10 +106,14 @@ Every template can also use these helpers:
 | Template ID | Targets | Output | Render variables |
 | --- | --- | --- | --- |
 | `dart/adapter.dart.jinja` | `dart` | One file per interface | `interface`, `profile` |
+| `dart/async-provider.cpp.jinja` | `dart` | Partial | The including template's variables |
 | `dart/async.cpp.jinja` | `dart` | Partial | The including template's variables |
 | `dart/barrel.dart.jinja` | `dart` | One file per module | `plan`, `profile` |
 | `dart/bindings.cpp.jinja` | `dart` | One file per module | `plan`, `profile` |
 | `dart/bindings.dart.jinja` | `dart` | One file per module | `plan`, `profile` |
+| `dart/callback-adapter.dart.jinja` | `dart` | One file per callback | `interface`, `profile` |
+| `dart/callback.dart.jinja` | `dart` | One file per callback | `interface`, `profile` |
+| `dart/calls.dart.jinja` | `dart` | Partial | The including template's variables |
 | `dart/constants.dart.jinja` | `dart` | One file per module with public constants | `plan`, `profile`, `members` |
 | `dart/enum.dart.jinja` | `dart` | One file per enum or flags type | `definition` |
 | `dart/flags.dart.jinja` | `dart` | One file per enum or flags type | `definition` |
@@ -122,6 +126,8 @@ Every template can also use these helpers:
 | `kotlin/async-consumer.cpp.jinja` | `kotlin` | Partial | The including template's variables |
 | `kotlin/async-provider.cpp.jinja` | `kotlin` | Partial | The including template's variables |
 | `kotlin/binding.kt.jinja` | `kotlin` | One file per interface | `interface`, `profile` |
+| `kotlin/callback-binding.kt.jinja` | `kotlin` | One file per callback | `interface`, `profile` |
+| `kotlin/callback.kt.jinja` | `kotlin` | One file per callback | `interface`, `profile` |
 | `kotlin/constants.kt.jinja` | `kotlin` | One file per module with public constants | `members`, `plan`, `profile` |
 | `kotlin/bindings.cpp.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/enum.kt.jinja` | `kotlin` | One file per enum or flags type | `definition`, `profile` |
@@ -175,6 +181,8 @@ Every template can also use these helpers:
 | `native/variant.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `objc/array.h.jinja` | `objc` | One file per array type | `array`, `profile` |
 | `objc/array.mm.jinja` | `objc` | One file per array type | `array`, `profile` |
+| `objc/callback.h.jinja` | `objc` | One file per callback | `interface`, `profile` |
+| `objc/callback.mm.jinja` | `objc` | One file per callback | `interface`, `profile` |
 | `objc/constants.h.jinja` | `objc` | One file per module with public constants | `plan`, `profile` |
 | `objc/constants.mm.jinja` | `objc` | One file per module with public constants | `plan`, `profile` |
 | `objc/enum.h.jinja` | `objc` | One file per enum or flags type | `definition`, `profile` |
@@ -182,8 +190,12 @@ Every template can also use these helpers:
 | `objc/interface.h.jinja` | `objc` | One file per interface | `interface`, `profile` |
 | `objc/interface.mm.jinja` | `objc` | One file per interface | `interface`, `profile` |
 | `objc/interfaces-private.h.jinja` | `objc` | One file per module | `plan`, `profile` |
+| `objc/invoke.jinja` | `objc` | Partial | The including template's variables |
+| `objc/module-private.h.jinja` | `objc` | One file per module | `plan`, `profile` |
+| `objc/module.h.jinja` | `objc` | One file per module | `plan`, `profile` |
 | `objc/module.modulemap.jinja` | `objc` | One file per module | `plan`, `profile` |
 | `objc/nominal-cast.jinja` | `objc` | Partial | The including template's variables |
+| `objc/provider-entry.jinja` | `objc` | Partial | The including template's variables |
 | `objc/record-method.jinja` | `objc` | Partial | The including template's variables |
 | `objc/record-options.h.jinja` | `objc` | One file per record | `profile`, `record` |
 | `objc/record-options.mm.jinja` | `objc` | One file per record | `profile`, `record` |
@@ -200,11 +212,12 @@ Every template can also use these helpers:
 | `swift/arrays.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/async-consumer.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/async-provider.swift.jinja` | `swift` | Partial | The including template's variables |
-| `swift/bindings.swift.jinja` | `swift` | One file per module | `arena_values`, `constant_names`, `error_enums`, `members`, `plan`, `throwing_types`, `variant_cases` |
+| `swift/callback.swift.jinja` | `swift` | Partial | The including template's variables |
+| `swift/bindings.swift.jinja` | `swift` | One file per module | `arena_values`, `constant_names`, `error_enums`, `members`, `plan`, `swift_imports`, `swift_module`, `throwing_types`, `variant_cases` |
 | `swift/constants.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/enums.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/lists.swift.jinja` | `swift` | Partial | The including template's variables |
-| `swift/module.modulemap.jinja` | `swift` | One file per module | None |
+| `swift/module.modulemap.jinja` | `swift` | One file per module | `swift_module` |
 | `swift/optional.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/record-lists.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/results.swift.jinja` | `swift` | Partial | The including template's variables |

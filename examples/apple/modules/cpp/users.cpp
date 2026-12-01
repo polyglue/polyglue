@@ -1,0 +1,30 @@
+#include <string>
+#include <utility>
+
+#include "cpp-users.hpp"
+
+namespace app::repository::example {
+
+CppUsers::CppUsers(std::shared_ptr<app::domain::Clock> clock) : storedClock(std::move(clock)) {}
+
+app::domain::User CppUsers::find(uint64_t id) {
+    return {id, "user" + std::to_string(id)};
+}
+
+app::domain::Role CppUsers::save(app::repository::Account account) {
+    return account.owner.name.empty() ? app::domain::Role::Member : account.role;
+}
+
+std::shared_ptr<app::domain::Clock> CppUsers::clock() {
+    return storedClock;
+}
+
+int64_t CppUsers::stamp() {
+    return storedClock->now() + 1;
+}
+
+}  // namespace app::repository::example
+
+std::shared_ptr<app::repository::Users> app::repository::Users::create(std::shared_ptr<app::domain::Clock> clock) {
+    return std::make_shared<app::repository::example::CppUsers>(std::move(clock));
+}

@@ -31,12 +31,12 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
     assert "echo(polyglueArg1: Sample): Sample;" in types
     assert "reset(): void;" in types
     assert "export interface Bindings {\n    readonly services: Services;\n}" in types
-    assert "return globalThis.Object.freeze({ services });" in js
+    assert "return globalThis.Object.freeze({ services, [polyglueBridgeKey]: bridge });" in js
     wasm = (bundle / "polyglue-wasm.cpp").read_text(encoding="utf-8")
     assert "polyglue_wasm_invoke_polyglue_demo_call_probe_echo" in wasm
     assert "polyglue_wasm_bind_" not in wasm
-    assert "polyglue_wasm_check_contract(std::uint64_t first" in wasm
-    assert "const contract = [" in js
+    assert "polyglue_wasm_check_contract_demo(std::uint64_t first" in wasm
+    assert 'export const polyglueContract = globalThis.Object.freeze({ entry: "_polyglue_wasm_check_contract_demo", words: globalThis.Object.freeze([' in js
     assert "provider->call(2, input, output)" in wasm
     assert "std::array<std::uint64_t, 2> input" in wasm
     manifest = json.loads((bundle / "polyglue-manifest.json").read_text(encoding="utf-8"))

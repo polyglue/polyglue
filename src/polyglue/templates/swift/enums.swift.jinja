@@ -14,7 +14,7 @@ public struct {{ name }}: Swift.OptionSet, Swift.Sendable {
 {% endfor %}
 }
 
-private func polyglueFromNative(_ value: {{ native }}) throws -> {{ name }} {
+package func polyglueFromNative(_ value: {{ native }}) throws -> {{ name }} {
     guard polyglue_private_valid_{{ native }}(value) != 0 else {
         throw PolyGlueRuntimeError(.invalidArgument)
     }
@@ -28,7 +28,7 @@ public enum {{ name }}: Swift.Int32, Swift.Sendable{% if native in error_enums %
 {% endfor %}
 }
 
-private func polyglueFromNative(_ value: {{ native }}) throws -> {{ name }} {
+package func polyglueFromNative(_ value: {{ native }}) throws -> {{ name }} {
     guard let result = {{ name }}(rawValue: value) else {
         throw PolyGlueRuntimeError(.invalidArgument)
     }

@@ -1,6 +1,6 @@
 import 'dart:ffi';
 
-{% for interface in plan.interfaces if not interface.pure_static %}
+{% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
 {% if not profile.call_only(interface) %}
 import '{{ interface.c_name }}.dart';
 {% endif %}
@@ -32,11 +32,16 @@ final class ServiceRegistry {
     final _references = <Type, Object>{};
     final _owners = <ProviderOwner>[];
 
-    /// Sets the implementation every layer reaches, replacing the previous one. Other languages call it only while this isolate is calling into native code.
+    /// Sets the implementation every layer reaches, replacing the previous one. Other languages call its synchronous methods only while this isolate is calling into native code. They may start its async methods from any thread, and the isolate runs them on its event loop.
     void set<T extends Object>(T implementation) {
-{% for interface in plan.interfaces if not interface.has_async and not profile.call_only(interface) %}
+{% for interface in plan.interfaces if not profile.call_only(interface) and not interface.callback %}
         if (T == {{ interface.cpp_name }}) {
+{% if interface.has_async %}
+            final provider = implementation as {{ interface.cpp_name }};
+            _bridge.setService('polyglue_dart_service_set_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(provider), start{{ interface.cpp_name }}(provider));
+{% else %}
             _bridge.setService('polyglue_dart_service_set_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(implementation as {{ interface.cpp_name }}));
+{% endif %}
             return;
         }
 
@@ -82,7 +87,7 @@ final class ServiceRegistry {
     }
 
     Object _proxy<T>(ProviderOwner owner) {
-{% for interface in plan.interfaces if not interface.pure_static %}
+{% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
         if (T == {{ interface.cpp_name }}) {
             return make{{ interface.cpp_name }}Proxy(_bridge, owner);
         }
@@ -92,7 +97,7 @@ final class ServiceRegistry {
     }
 
     String _symbol<T>(String action) {
-{% for interface in plan.interfaces if not interface.pure_static %}
+{% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
         if (T == {{ interface.cpp_name }}) {
             return 'polyglue_dart_service_${action}_{{ interface.c_name }}';
         }

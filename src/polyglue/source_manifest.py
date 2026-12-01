@@ -29,6 +29,8 @@ class SourceManifest:
     aliases: tuple[str, ...]
     document: ConfigDocument
     kotlin_min_sdk: int
+    swift_module: str | None
+    wasm_module: str | None = None
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

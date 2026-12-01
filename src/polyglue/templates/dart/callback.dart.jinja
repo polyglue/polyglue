@@ -1,0 +1,15 @@
+{% set types = profile.operation_types(interface) %}
+{% set operation = interface.operations[0] %}
+{% if profile.uses_binary(types) %}
+import 'dart:typed_data';
+
+{% endif %}
+{% for name in profile.result_imports(interface) + profile.type_imports(types) %}
+import 'support/{{ name }}.dart';
+{% endfor %}
+{% for name in profile.model_imports(types) %}
+import '{{ name }}.dart';
+{% endfor %}
+
+/// A Dart function that native code calls while this isolate is calling into native code.
+typedef {{ interface.cpp_name }} = {{ profile.type(operation.result) }} Function({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});

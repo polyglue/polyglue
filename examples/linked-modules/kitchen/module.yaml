@@ -1,0 +1,10 @@
+module:
+  name: kitchen
+sources: [kitchen.idl]
+dependencies:
+  pantry: {path: ../pantry/module.yaml}
+targets:
+  cpp:
+    namespace: app::kitchen
+  kotlin:
+    package: polyglue.example.kitchen

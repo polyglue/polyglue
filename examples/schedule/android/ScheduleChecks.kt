@@ -4,6 +4,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.util.TimeZone
+import java.util.UUID
 import polyglue.example.schedule.Meeting
 import polyglue.example.schedule.Planner
 import polyglue.example.schedule.Slot
@@ -55,6 +56,11 @@ internal object ScheduleChecks {
         check(planner.later(beforeEpoch, Duration.ZERO) == beforeEpoch && beforeEpoch.toString() == "1969-12-31T23:59:59.999999Z")
         check(planner.later(Instant.EPOCH, Duration.ofMillis(1500)) == Instant.ofEpochMilli(1500))
         check(planner.span(Instant.EPOCH, Instant.ofEpochSecond(-2)) == Duration.ofSeconds(-2))
+
+        // A uuid keeps its 16 network-order bytes, which are the most and least significant bits of java.util.UUID.
+        val low = UUID.fromString("00000000-0000-4000-8000-0000000000ff")
+        val high = UUID.fromString("ff000000-0000-4000-8000-000000000001")
+        check(planner.newest(setOf(low, high), low) == high && high.mostSignificantBits ushr 56 == 0xffL)
         check(planner.meeting("standup", LocalDate.of(2024, 3, 10)) == Meeting("standup", LocalDate.of(2024, 3, 10), Instant.parse("2024-03-10T09:00:00Z"), Duration.ofMinutes(30)))
 
         check(status { planner.nextDay(LocalDate.of(10000, 1, 1)) } == PolyGlueStatus.InvalidArgument)

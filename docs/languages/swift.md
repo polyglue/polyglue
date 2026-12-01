@@ -14,27 +14,49 @@ polyglue generate --config module.yaml --target cpp --output generated/cpp
 The Swift folder contains:
 
 - `polyglue-native.swift`: the generated Swift API.
-- `native-abi/module.modulemap`: a Clang module named `PolyGlueNativeABI` for the shared C layer.
-- `support/swift/`: PolyGlue Swift helpers such as `ServiceRegistry` and `PolyGlueRuntimeError`. The helpers only generated code uses live in the internal `PolyGlueSupport` namespace, so your IDL types can use any other name. Only the public helpers, such as `ServiceRegistry`, `PolyGlueRuntimeError`, `PolyGlueStatus` and `PolyGlueTextKey`, are reserved.
-- `support/c/include/`: the C headers the module map uses.
+- `native-abi/`: the module's C header and a Clang module map. The header and the module are named after the Swift module, such as `Demo.h` and `DemoNativeABI`.
+- `support/swift/`: the PolyGlue Swift support, such as `ServiceRegistry` and `PolyGlueRuntimeError`. It is compiled once, as a module named `PolyGlue`, and shared by every generated module.
+- `support/c/include/`: the C headers. They hold their own Clang module, `polyglue`, so every generated module shares the same C types.
 
-Build the C++ core and the PolyGlue runtime with CMake, as the [C++ guide](cpp.md#generate-and-build) shows. Then compile the generated Swift and the Swift support files into one Swift module. With `swiftc`, as the CI workflow does:
+The Swift module name is `targets.swift.module`, by default the module name in PascalCase. Use it as `-module-name`, because a module that imports this one writes `import` with it.
+
+Build the C++ core and the PolyGlue runtime with CMake, as the [C++ guide](cpp.md#generate-and-build) shows. Then compile the Swift support module once and the generated Swift into its own module. Both use the same `-package-name`, so the generated code reaches the support helpers while your code sees only the public API. With `swiftc`:
 
 ```bash
-swiftc -swift-version 6 -parse-as-library -module-name DemoBindings \
-    -I generated/swift/native-abi -Xcc -Igenerated/swift/support/c/include \
-    -emit-module -emit-library -static \
-    generated/swift/polyglue-native.swift generated/swift/support/swift/*.swift \
-    -o libDemoBindings.a
+common="-swift-version 6 -package-name PolyGlue -I modules -I generated/swift/native-abi -Xcc -Igenerated/swift/support/c/include"
+swiftc $common -parse-as-library -module-name PolyGlue -emit-module -emit-module-path modules/PolyGlue.swiftmodule \
+    -emit-library -static generated/swift/support/swift/*.swift -o modules/libPolyGlue.a
+swiftc $common -parse-as-library -module-name Demo -emit-module -emit-module-path modules/Demo.swiftmodule \
+    -emit-library -static generated/swift/polyglue-native.swift -o modules/libDemo.a
 ```
 
-In Xcode, put the same files in a framework or Swift package target, add `generated/swift/native-abi` and `generated/swift/support/c/include` to the import and header search paths, and link the C++ library and the runtime library. Your app imports the module:
+[examples/apple/swift-module.sh](../../examples/apple/swift-module.sh) runs these two steps. In Xcode or a Swift package, make `PolyGlue` one target and each generated module another target that depends on it, in the same package, add `native-abi` and `support/c/include` to the import and header search paths, and link the C++ library and the runtime library.
+
+Your app imports only the generated module. It names `ServiceRegistry`, `PolyGlueRuntimeError` and the other public support types through it:
 
 ```swift
-import DemoBindings
+import Demo
 ```
 
-The full working build is the "Service registry" step in [.github/workflows/swift.yml](../../.github/workflows/swift.yml).
+The full working build is in [.github/workflows/swift.yml](../../.github/workflows/swift.yml).
+
+### Several modules
+
+A module that imports another module's declarations imports its Swift module and names its types through it, such as `AppDomain.User`. Compile the imported module first, then the importing one with the imported module's `native-abi` on the import path. This comes from [examples/apple/modules](../../examples/apple/modules).
+
+```bash
+sh examples/apple/swift-module.sh generated/domain-swift AppDomain modules
+sh examples/apple/swift-module.sh generated/repository-swift AppRepository modules -I generated/domain-swift/native-abi
+```
+
+```swift
+import AppDomain
+import AppRepository
+
+let users = try Users.create(clock: SwiftClock())
+let user = try users.find(id: 7)
+_ = try users.save(account: Account(owner: user, role: .admin))
+```
 
 ## Create and call C++ objects
 
@@ -147,6 +169,7 @@ Its `status` is a `PolyGlueStatus`, such as `.missingService` or `.invalidArgume
 | `date` | `PolyGlueDate` |
 | `timestamp` | `PolyGlueTimestamp` |
 | `duration` | `PolyGlueDuration` |
+| `uuid` | `Foundation.UUID` |
 | interface | `protocol` |
 | `Result<T, E>` | `Swift.Result<T, E>` when `E` is an enum, otherwise `PolyGlueResult<T, E>` |
 
@@ -380,6 +403,28 @@ precondition(primes == [2, 3, 5, 7] && defaultMode == .active)
 
 A list constant is a Swift value, so changing a copy never changes the constant.
 
+### Callbacks
+
+A callback is a Swift closure. A scoped callback, the default, and a one-shot callback are plain closures: they can only be called during the call, and Swift does not let you keep them. A callback marked `@ownership("retained")` is `@escaping @Sendable`, so its receiver may keep it and call it later. This code comes from [examples/apple/callbacks](../../examples/apple/callbacks).
+
+```idl
+callback Progress(done: int64, total: int64): bool;
+
+interface Downloader +cpp {
+    static create(): Downloader;
+    run(size: int64, progress: Progress): int64;
+    keep(@ownership("retained") progress: Progress): void;
+}
+```
+
+```swift
+let downloader = try Downloader.create()
+let sent = try downloader.run(size: 5) { done, total in done < 3 }
+try downloader.keep { done, _ in done == 7 }
+```
+
+A Swift implementation receives callbacks from C++ the same way. A scoped or one-shot closure that C++ keeps past its call fails with `.staleHandle`, a second call to a one-shot closure fails with `.invalidState`, and a status a closure throws reaches the caller.
+
 ### Async operations
 
 ```idl
@@ -435,11 +480,10 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - Interfaces inside the values of async operations, and overloads across inheritance
 - Generic records
-- Callbacks and streams
+- Streams
 - `DataView`, `MutableDataView` and `DataRef`
 - `CancellationToken`
-- Imports from other modules
-- `uuid`, async `static` operations, `WeakRef` and `private` declarations
+- Async `static` operations, `WeakRef` and `private` declarations
 
 ## Next steps
 

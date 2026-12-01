@@ -1,0 +1,22 @@
+import Foundation
+import KitchenBindings
+import PantryBindings
+
+// Swift imports the kitchen module, whose declarations use the records, enums and flags of the pantry module.
+@main
+struct ImportedModulesCheck {
+    static func main() throws {
+        try autoreleasepool {
+            let kitchen = try Kitchen.create()
+            let flour = Item(name: "flour", grams: 100)
+            let cooked = try kitchen.cook(Portion.make(item: flour, measure: .Gram, diet: .Vegan, extras: [], configure: nil))
+            precondition(cooked.item.grams == 200 && cooked.measure == .Piece && cooked.diet == [.Vegan, .Gluten] && cooked.extras.count == 1)
+
+            let scale = try kitchen.scale()
+            var weight: Int32 = 0
+            try kitchen.weigh(scale, item: flour, result: &weight)
+            precondition(weight == 1050)
+            print("Imported Swift linked modules passed")
+        }
+    }
+}

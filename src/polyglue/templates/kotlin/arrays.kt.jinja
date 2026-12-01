@@ -21,7 +21,7 @@ internal fun polyglueWrite_{{ array.c_name }}(value: {{ profile.type(array) }}, 
 internal fun polyglueRead_{{ array.c_name }}(value: kotlin.ByteArray?): {{ profile.type(array) }} {
     val buffer = polyglue.support.decodeScalarArray(value, 4)
     return java.util.Collections.unmodifiableList(kotlin.collections.List(buffer.remaining() / 4) {
-        {{ nominal.cpp_name }}.{{ "fromBits(buffer.getInt().toUInt())" if flags else "fromRawValue(buffer.getInt())" }}
+        {{ profile.type(nominal) }}.{{ "fromBits(buffer.getInt().toUInt())" if flags else "fromRawValue(buffer.getInt())" }}
     })
 }
 

@@ -1,4 +1,4 @@
-add_library(polyglue-objc OBJECT "${CMAKE_CURRENT_LIST_DIR}/objc-bridge.mm" "${CMAKE_CURRENT_LIST_DIR}/objc-date.mm" "${CMAKE_CURRENT_LIST_DIR}/objc-duration.mm" "${CMAKE_CURRENT_LIST_DIR}/objc-provider.mm" "${CMAKE_CURRENT_LIST_DIR}/objc-service-observation.mm" "${CMAKE_CURRENT_LIST_DIR}/objc-timestamp.mm")
+add_library(polyglue-objc OBJECT "${CMAKE_CURRENT_LIST_DIR}/objc-async-execution.mm" "${CMAKE_CURRENT_LIST_DIR}/objc-bridge.mm" "${CMAKE_CURRENT_LIST_DIR}/objc-date.mm" "${CMAKE_CURRENT_LIST_DIR}/objc-duration.mm" "${CMAKE_CURRENT_LIST_DIR}/objc-provider.mm" "${CMAKE_CURRENT_LIST_DIR}/objc-service-observation.mm" "${CMAKE_CURRENT_LIST_DIR}/objc-timestamp.mm")
 add_library(PolyGlue::objc ALIAS polyglue-objc)
 target_include_directories(polyglue-objc PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include")
 target_compile_options(polyglue-objc PRIVATE -fobjc-arc)

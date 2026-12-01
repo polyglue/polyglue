@@ -1,9 +1,9 @@
 import Foundation
-import PolyGlueNativeABI
+import polyglue
 
 extension PolyGlueSupport {
-    enum Values {
-        static func withView<Result>(_ value: Swift.String, _ body: (polyglue_bytes_view) throws -> Result) rethrows -> Result {
+    package enum Values {
+        package static func withView<Result>(_ value: Swift.String, _ body: (polyglue_bytes_view) throws -> Result) rethrows -> Result {
             var text = value
 
             return try text.withUTF8 { bytes in
@@ -11,14 +11,14 @@ extension PolyGlueSupport {
             }
         }
 
-        static func withView<Result>(_ value: Foundation.Data, _ body: (polyglue_bytes_view) throws -> Result) rethrows -> Result {
+        package static func withView<Result>(_ value: Foundation.Data, _ body: (polyglue_bytes_view) throws -> Result) rethrows -> Result {
             try value.withUnsafeBytes { (bytes: Swift.UnsafeRawBufferPointer) in
                 let data = bytes.bindMemory(to: Swift.UInt8.self)
                 return try body(polyglue_bytes_view(data: data.baseAddress, size: Swift.UInt64(data.count)))
             }
         }
 
-        static func text(_ view: polyglue_bytes_view) throws -> Swift.String {
+        package static func text(_ view: polyglue_bytes_view) throws -> Swift.String {
             let bytes = try checkedBuffer(view)
 
             guard let value = Swift.String(validating: bytes, as: Swift.UTF8.self) else {
@@ -28,7 +28,7 @@ extension PolyGlueSupport {
             return value
         }
 
-        static func bytes(_ view: polyglue_bytes_view) throws -> Foundation.Data {
+        package static func bytes(_ view: polyglue_bytes_view) throws -> Foundation.Data {
             let bytes = try checkedBuffer(view)
 
             guard let address = bytes.baseAddress, !bytes.isEmpty else {
@@ -38,13 +38,13 @@ extension PolyGlueSupport {
             return Foundation.Data(bytes: address, count: bytes.count)
         }
 
-        static func text(_ owner: polyglue_token) throws -> Swift.String {
+        package static func text(_ owner: polyglue_token) throws -> Swift.String {
             try read(owner, kind: POLYGLUE_VALUE_UTF8) { cookie, view in
                 PolyGlueSupport.Values.write(cookie, reading: view, decode: PolyGlueSupport.Values.text)
             }
         }
 
-        static func bytes(_ owner: polyglue_token) throws -> Foundation.Data {
+        package static func bytes(_ owner: polyglue_token) throws -> Foundation.Data {
             try read(owner, kind: POLYGLUE_VALUE_BYTES) { cookie, view in
                 PolyGlueSupport.Values.write(cookie, reading: view, decode: PolyGlueSupport.Values.bytes)
             }

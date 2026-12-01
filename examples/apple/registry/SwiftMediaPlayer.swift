@@ -1,6 +1,5 @@
 import AVFAudio
 import Foundation
-import PolyGlueNativeABI
 import ServicesBindings
 
 /// Plays audio with AVAudioPlayer. The player lives on the main actor, as AVFoundation expects.

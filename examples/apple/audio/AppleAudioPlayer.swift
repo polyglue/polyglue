@@ -1,7 +1,6 @@
 import AVFAudio
 import Foundation
 import PlaybackBindings
-import PolyGlueNativeABI
 
 @MainActor
 final class AppleAudioPlayer: AudioPlayer {

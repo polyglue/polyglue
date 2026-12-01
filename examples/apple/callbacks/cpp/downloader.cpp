@@ -1,0 +1,60 @@
+#include <memory>
+#include <utility>
+
+#include "cpp-downloader.hpp"
+
+namespace app::callbacks::example {
+
+int64_t CppDownloader::run(int64_t size, app::callbacks::Progress progress) {
+    int64_t done = 0;
+
+    while (done < size && progress(done + 1, size)) {
+        ++done;
+    }
+
+    return done;
+}
+
+void CppDownloader::keep(app::callbacks::Progress progress) {
+    kept = std::move(progress);
+}
+
+bool CppDownloader::fire(int64_t done) {
+    return kept(done, done);
+}
+
+void CppDownloader::forget() {
+    kept = nullptr;
+}
+
+// A one-shot label admits one call, so the second call reports InvalidState.
+std::string CppDownloader::once(app::callbacks::Label label, std::string text) {
+    auto first = label(text);
+
+    try {
+        (void)label(text);
+        return "invoked twice";
+    } catch (const polyglue::RuntimeError& error) {
+        return error.status() == polyglue::Status::InvalidState ? first : "unexpected status";
+    }
+}
+
+void CppDownloader::escape(app::callbacks::Progress progress) {
+    escaped = std::move(progress);
+}
+
+// A scoped callback kept past its call is stale, so calling it reports the status instead of reaching Swift.
+int32_t CppDownloader::late() {
+    try {
+        (void)escaped(1, 1);
+        return 0;
+    } catch (const polyglue::RuntimeError& error) {
+        return static_cast<int32_t>(polyglue::StatusCode::code(error.status()));
+    }
+}
+
+}  // namespace app::callbacks::example
+
+std::shared_ptr<app::callbacks::Downloader> app::callbacks::Downloader::create() {
+    return std::make_shared<app::callbacks::example::CppDownloader>();
+}

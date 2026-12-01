@@ -6,6 +6,7 @@
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -61,6 +62,12 @@ class CppPlanner final : public Planner {
 
     polyglue::Timestamp later(polyglue::Timestamp at, std::chrono::nanoseconds by) override {
         return at + std::chrono::duration_cast<std::chrono::microseconds>(by);
+    }
+
+    // The newest id is the greatest in network byte order, so it proves the 16 bytes arrive in order.
+    polyglue::Uuid newest(std::set<polyglue::Uuid> ids, polyglue::Uuid latest) override {
+        ids.insert(latest);
+        return *ids.rbegin();
     }
 
     std::chrono::nanoseconds span(polyglue::Timestamp from, polyglue::Timestamp to) override {

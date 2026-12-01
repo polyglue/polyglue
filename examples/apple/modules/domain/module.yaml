@@ -1,0 +1,6 @@
+module:
+  name: domain
+sources: [domain.idl]
+targets:
+  cpp: {namespace: app::domain, include_prefix: app/domain}
+  swift: {module: AppDomain}

@@ -1,0 +1,8 @@
+module:
+  name: repository
+sources: [repository.idl]
+dependencies:
+  domain: {path: ../domain/module.yaml}
+targets:
+  cpp: {namespace: app::repository, include_prefix: app/repository}
+  swift: {module: AppRepository}

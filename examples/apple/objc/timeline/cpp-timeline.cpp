@@ -77,6 +77,12 @@ std::chrono::nanoseconds CppTimeline::span(::polyglue::Timestamp from, ::polyglu
     return std::chrono::duration_cast<std::chrono::nanoseconds>(to - from);
 }
 
+// The newest id is the greatest in network byte order, so it proves the 16 bytes arrive in order.
+::polyglue::Uuid CppTimeline::newest(std::set<::polyglue::Uuid> ids, ::polyglue::Uuid latest) {
+    ids.insert(latest);
+    return *ids.rbegin();
+}
+
 Event CppTimeline::describe(Event event) {
     const auto later = event.later.has_value() ? std::nullopt : std::optional<std::chrono::year_month_day>(event.day);
     return Event{nextDay(event.day), event.at + std::chrono::microseconds{1}, event.took * 2, echo(std::move(event.entry)), later};

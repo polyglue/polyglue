@@ -1,5 +1,4 @@
 import OptionalBindings
-import PolyGlueNativeABI
 
 final class SwiftPreferences: Preferences {
     func select(input: Search) throws -> Selection? {

@@ -1,8 +1,10 @@
 #ifndef POLYGLUE_DART_PROVIDER_HPP
 #define POLYGLUE_DART_PROVIDER_HPP
 
+#include <memory>
 #include <new>
 #include <polyglue/dart-entry.hpp>
+#include <polyglue/dart-job.hpp>
 #include <span>
 
 namespace polyglue::dart {
@@ -52,6 +54,13 @@ class Provider {
             return status;
         }
 
+        return POLYGLUE_OK;
+    }
+
+    // Hands an async operation to the isolate. Native code may start it on any thread, so the Dart implementation runs later on the isolate's event loop.
+    polyglue_status enqueue(std::unique_ptr<Job> job) const noexcept {
+        job->bind(storedAttachment, storedKey);
+        storedAttachment->enqueue(job.release());
         return POLYGLUE_OK;
     }
 

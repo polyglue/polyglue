@@ -1,6 +1,5 @@
 import CalculatorBindings
 import Darwin
-import PolyGlueNativeABI
 
 
 final class SwiftCalculator: Calculator, Sendable {

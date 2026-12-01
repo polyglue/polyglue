@@ -1,28 +1,7 @@
 {% from "dart/result.dart.jinja" import decode_result, encode_result %}
+{% from "dart/calls.dart.jinja" import body with context %}
 {% set call_only = profile.call_only(interface) %}
 {% set types = profile.operation_types(interface) %}
-{% macro exchange(operation, call) %}
-{{ call }}{{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, (input, inputValues) {
-{% for arg, offset in profile.layout.fields(operation.arguments) %}
-    {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "PolyGlueStatus.invalidArgument") }}
-{% endfor %}
-}, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% elif operation.result.result_arguments %}=> {{ decode_result(operation.result, profile) }}{% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %})
-{%- endmacro %}
-{% macro body(operation, call, bridge) %}
-{% if profile.exchanges(operation) %}
-final polyglueExchange = PolyGlueExchange.caller({{ bridge }});
-{% endif %}
-{% if profile.lends(operation) %}
-
-try {
-    return {{ exchange(operation, call) | indent(4) }};
-} finally {
-    polyglueExchange.close();
-}
-{% else %}
-return {{ exchange(operation, call) }};
-{% endif %}
-{%- endmacro %}
 {% if not interface.pure_static and (not interface.has_async or profile.result_imports(interface) or profile.needs_scalar_codec(types) or types | selectattr("nominal") | list or types | selectattr("optional_payload") | list) %}
 import 'dart:ffi';
 {% endif %}
@@ -89,25 +68,29 @@ abstract final class {{ interface.cpp_name }} {
 {% endif %}
 }
 {% endif %}
-{% if not call_only and not interface.has_async %}
+{% if not call_only %}
 
 DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
     return (operation, input, inputValues, output, outputValues) {
         switch (operation) {
-{% for operation in interface.operations %}
-            case {{ loop.index0 }}:
+{% for operation in interface.operations if not operation.async_contract %}
+            case {{ interface.operations.index(operation) }}:
 {% if profile.exchanges(operation) %}
                 final polyglueExchange = PolyGlueExchange.implementation(DartBridge.current);
 {% endif %}
+{% set call %}provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %}){% endset %}
+{% if profile.receives_callbacks(operation) %}
+{% set call = "polyglueExchange.closeAfter(() => " ~ call ~ ")" %}
+{% endif %}
 {% if operation.result.c_name != "void" %}
-                final value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+                final value = {{ call }};
 {% if operation.result.result_arguments %}
 {{ encode_result(operation.result, profile) }}
 {% else %}
                 {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
 {% endif %}
 {% else %}
-                provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+                {{ call }};
 {% endif %}
                 return;
 {% endfor %}
@@ -116,6 +99,35 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
         }
     };
 }
+{% if interface.has_async %}
+
+/// Runs the async operations native code starts on a Dart implementation. Native code queues them, and the isolate runs them on its event loop.
+DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
+    return (operation, input, inputValues, output, outputValues) async {
+        switch (operation) {
+{% for operation in interface.operations if operation.async_contract %}
+            case {{ interface.operations.index(operation) }}:
+{% if profile.exchanges(operation) %}
+                final polyglueExchange = PolyGlueExchange.implementation(DartBridge.current);
+{% endif %}
+{% if operation.result.c_name != "void" %}
+                final value = await provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% if operation.result.result_arguments %}
+{{ encode_result(operation.result, profile) }}
+{% else %}
+                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
+{% endif %}
+{% else %}
+                await provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% endif %}
+                return;
+{% endfor %}
+            default:
+                throw const PolyGlueError(PolyGlueStatus.invalidArgument);
+        }
+    };
+}
+{% endif %}
 {% endif %}
 {% for operation in interface.statics %}
 

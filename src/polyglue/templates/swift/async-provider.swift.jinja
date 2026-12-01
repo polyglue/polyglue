@@ -1,4 +1,4 @@
-private func polyglue_swift_{{ op.function }}(_ cookie: Swift.UnsafeMutableRawPointer?, _ completion: polyglue_token, _ execution: polyglue_token{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}) -> polyglue_status {
+package func polyglue_swift_{{ op.function }}(_ cookie: Swift.UnsafeMutableRawPointer?, _ completion: polyglue_token, _ execution: polyglue_token{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}) -> polyglue_status {
     guard let cookie else {
         return POLYGLUE_INVALID_ARGUMENT
     }

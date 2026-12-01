@@ -1,0 +1,7 @@
+#pragma once
+
+// An importing module reaches this module's private conversions through this uniquely named header.
+#import "records-private.h"
+{% if plan.interfaces %}
+#import "interfaces-private.h"
+{% endif %}

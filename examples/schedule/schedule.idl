@@ -29,6 +29,7 @@ interface Planner +cpp {
     ask(source: SlotSource): string;
     nextDay(day: date): date;
     later(at: timestamp, by: duration): timestamp;
+    newest(ids: set<uuid>, latest: uuid): uuid;
     span(from: timestamp, to: timestamp): duration;
     meeting(title: string, day: date): Meeting;
 }

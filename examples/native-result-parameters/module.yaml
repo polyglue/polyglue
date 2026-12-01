@@ -1,0 +1,3 @@
+module:
+  name: outcomes
+sources: [outcomes.idl]

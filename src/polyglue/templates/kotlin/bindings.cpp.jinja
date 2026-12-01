@@ -74,12 +74,13 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
 {% endif %}
 }
 {% endmacro %}
-#include "polyglue-native.h"
+#include "{{ profile.header }}.h"
 
 #include <array>
 #include <memory>
 
 #include <polyglue/float-word.hpp>
+#include <polyglue/uuid-abi.hpp>
 #include <polyglue/jni-provider.hpp>
 #include <polyglue/jni-services.hpp>
 #include <polyglue/word-references.hpp>
@@ -389,13 +390,13 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(in
 }
 
 {% endif %}
-{% if interface.implementable_in("kotlin") %}
+{% if interface.implementable_in("kotlin") and not interface.callback %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeSet(JNIEnv* env, jobject, jlongArray owner) {
     return polyglue_jni::Values::statusWord(polyglue_jni::Services::set(env, {{ interface.c_name }}_service_key(), owner));
 }
 {% endif %}
 
-{% if not interface.pure_static %}
+{% if not interface.pure_static and not interface.callback %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeGet(JNIEnv* env, jobject, jlongArray owner) {
     return polyglue_jni::Values::statusWord(polyglue_jni::Services::get(env, {{ interface.c_name }}_service_key(), owner));
 }

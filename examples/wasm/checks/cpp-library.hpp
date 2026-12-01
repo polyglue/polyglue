@@ -31,6 +31,12 @@ class CppLibrary final : public Library {
         return left;
     }
 
+    // The newest id is the greatest in network byte order, so it proves the 16 bytes arrive in order.
+    polyglue::Uuid newest(std::set<polyglue::Uuid> ids, polyglue::Uuid latest) override {
+        ids.insert(latest);
+        return *ids.rbegin();
+    }
+
     std::map<std::string, Book> index(std::vector<Book> books) override {
         std::map<std::string, Book> result;
 

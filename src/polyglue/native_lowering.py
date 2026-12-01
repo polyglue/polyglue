@@ -41,7 +41,6 @@ from polyglue.syntax_metadata import SyntaxMetadata
 from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
-ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 REFERENCE_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
@@ -61,6 +60,7 @@ TEMPORAL_TYPES = {
     ("timestamp",): NativeType(("timestamp",), "polyglue_timestamp", "::polyglue::Timestamp", temporal="timestamp"),
     ("duration",): NativeType(("duration",), "polyglue_duration", "::std::chrono::nanoseconds", temporal="duration"),
 }
+UUID = NativeType(("uuid",), "polyglue_uuid", "::polyglue::Uuid", uuid=True)
 BUFFER_TYPES = {
     ("DataView",): NativeType(("DataView",), "polyglue_bytes_view", "::std::span<const ::std::uint8_t>", buffer="view"),
     ("MutableDataView",): NativeType(("MutableDataView",), "polyglue_mutable_bytes_view", "::std::span<::std::uint8_t>", buffer="mutable"),
@@ -331,9 +331,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
         # A callback lowers to a one-operation interface whose single operation is invoke.
         if isinstance(declaration.body, CallableSignature):
-            if target not in REFERENCE_TARGETS:
-                raise unsupported("Callbacks currently require the C or C++ target", declaration.span)
-
             body = InterfaceBody(None, (replace(declaration.body, name="invoke"),))
             lowered = lower_interface(declaration, body, identity, scope, types, prefix, graph, results, naming, callback=True)
             invoke = lowered.operations[0]
@@ -662,11 +659,12 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if method.static and method.asynchronous:
             raise unsupported("Async static operations are not implemented", method.metadata.span)
 
-        if method.asynchronous and target not in ASYNC_TARGETS:
-            raise unsupported("Async operations currently require the C, C++, Dart, Kotlin or Swift target", method.metadata.span)
-
         c_method, cpp_method = naming.names(method.metadata, method.name, method.metadata.span, "async_methods" if method.asynchronous else "methods")
-        arguments = lower_fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, naming, parameters=True)
+        arguments = lower_fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, naming, parameters=True, results=results)
+
+        # A Result parameter reuses the result codecs of the C ABI, which only C and C++ read in argument position today.
+        if any(argument.type.result_arguments for argument in arguments) and (target not in REFERENCE_TARGETS or method.asynchronous):
+            raise unsupported("Result parameters currently require a synchronous operation on the C or C++ target", method.metadata.span)
 
         # An overload without an explicit C name gets a stable C name derived from its argument types. C++ keeps real overloads whose mapped parameters differ.
         if method.name in overloaded and explicit_name(method.metadata, "c") is None:
@@ -691,9 +689,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         # A managed target passes interface references directly and inside records, optionals and results, and async operations only directly. Callback references and lists of references still need C or C++.
         references = [item for item in (result, *(argument.type for argument in arguments)) if item.captures_providers]
-
-        if target not in REFERENCE_TARGETS and any(item.callback for item in references):
-            raise unsupported("Callback references currently require the C or C++ target", method.metadata.span)
 
         if method.asynchronous and target not in REFERENCE_TARGETS and any(not item.interface for item in references):
             raise unsupported("Async operations on the managed targets pass interface references only as direct arguments and results. A reference inside a record, optional or result needs the C or C++ target", method.metadata.span)
@@ -812,7 +807,7 @@ def cpp_key(native_type: NativeType) -> tuple[object, ...]:
     return (re.sub(r"::std::(u?int[0-9]+_t)", r"\1", native_type.cpp_name),)
 
 
-def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, *, parameters: bool = False) -> tuple[NativeField, ...]:
+def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, *, parameters: bool = False, results: dict[str, NativeType] | None = None) -> tuple[NativeField, ...]:
     lowered = []
     c_names: dict[str, SourceSpan | None] = {}
     cpp_names: dict[str, SourceSpan | None] = {}
@@ -822,7 +817,7 @@ def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], s
         c_name = c_name if explicit_name(metadata, "c") else camel_from_snake(c_name)
         reserve(c_name, c_names, node.span)
         reserve(cpp_name, cpp_names, node.span)
-        native_type = lower_type(node, scope, types, prefix)
+        native_type = lower_return_type(node, scope, types, prefix, results) if results is not None and node.name == ("Result",) else lower_type(node, scope, types, prefix)
 
         if native_type.callback and not parameters:
             raise unsupported("Callbacks are only implemented as operation parameters", node.span)
@@ -990,6 +985,9 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
         if node.name in TEMPORAL_TYPES:
             return TEMPORAL_TYPES[node.name]
 
+        if node.name == ("uuid",):
+            return UUID
+
         if node.name == ("CancellationToken",):
             return CANCELLATION
 
@@ -1022,8 +1020,8 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
 def lower_keyed(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType:
     key = lower_type(node.arguments[0], scope, types, prefix)
 
-    # Source analysis admits only portable key types, and uuid keys fail earlier because uuid is not lowered yet.
-    assert key.boolean or key.c_name in KEY_INTEGERS or key.value_kind == "POLYGLUE_VALUE_UTF8" or key.nominal == "enum"
+    # Source analysis admits only portable key types.
+    assert key.boolean or key.c_name in KEY_INTEGERS or key.value_kind == "POLYGLUE_VALUE_UTF8" or key.nominal == "enum" or key.uuid
 
     key_name = payload_name(key, prefix)
 

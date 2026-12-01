@@ -290,6 +290,7 @@ In TypeScript, `set`, `get` and `observe` are typed by the token. The full examp
 | `date` | `PolyGlueDate` |
 | `timestamp` | `bigint` of UTC microseconds |
 | `duration` | `bigint` of nanoseconds |
+| `uuid` | `string` in canonical lowercase form, such as `"123e4567-e89b-12d3-a456-426614174000"`. Any other spelling fails with a `TypeError`. |
 | `interface Store` | `Store` |
 | `void` | `void` |
 
@@ -604,6 +605,89 @@ greeter.close();
 
 The full example is [greetings/interop-check.mjs](../../examples/wasm/greetings/interop-check.mjs).
 
+### Async operations
+
+An `async` operation returns a `Promise`. A C++ implementation can finish it right away or later, and the browser and Node never block while it is pending.
+
+```idl
+interface Scheduler +cpp {
+    async twice(value: int64): int64;
+    async refuse(): void;
+}
+
+interface Worker +js +cpp {
+    async run(job: Job): string;
+}
+```
+
+```ts
+const doubled: bigint = await scheduler.twice(21n);
+
+services.set(Worker, {
+    async run(job) {
+        return `${job.name} x${job.size}`;
+    },
+});
+```
+
+- A failed C++ operation rejects with a `PolyGlueError` that has its status. An invalid argument rejects before the operation starts.
+- A JavaScript implementation returns a promise. When it rejects with a `PolyGlueError`, C++ receives that status. When it rejects with an error named `AbortError`, C++ receives `PolyGlueStatus.Cancelled`. Any other error, or a value of the wrong type, becomes `PolyGlueStatus.ProviderFailed`.
+- When C++ cancelled the call before it reached JavaScript, the implementation is not called.
+- Interfaces passed to an async operation stay bound until its promise settles.
+
+The full example is [tasks/interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs).
+
+### Callbacks
+
+A callback is a JavaScript function. Pass a function where an operation takes a callback, and receive a function where C++ passes one to your implementation.
+
+```idl
+callback Progress(done: int32, total: int32): bool;
+
+interface Scheduler +cpp {
+    count(steps: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+}
+
+interface Listener +js +cpp {
+    watch(progress: Progress): int32;
+}
+```
+
+```ts
+const accepted = scheduler.count(5, (done, total) => done < 3);
+scheduler.keep((done) => done % 2 === 0);
+```
+
+The ownership of the parameter decides how long a function from C++ works in your implementation:
+
+- A plain callback works only during the call. Calling it later fails with `PolyGlueStatus.StaleHandle`.
+- `@ownership("retained")` keeps it until you call its `close()` or the garbage collector frees it.
+- `@ownership("one-shot")` works for one call and then releases itself.
+
+### Modules
+
+A module can use the types of another module. Both modules share one WebAssembly instance: build their two `polyglue-wasm.cpp` files into one Emscripten module, with the support folder of one bundle.
+
+```yaml
+# domain/module.yaml
+targets:
+  wasm: {include_prefix: app/domain, module: ../domain/polyglue-wasm.mjs}
+```
+
+`targets.wasm.module` is the specifier the importing module writes in its `import` statement: a package name, or a path relative to the importing bundle. `loadBindings` of the importing module checks the native glue of every module it imports. Reach the other module's own services and static operations with `attachBindings`:
+
+```ts
+import { Account, loadBindings } from "./accounts/polyglue-wasm.mjs";
+import { Role, User, attachBindings } from "./domain/polyglue-wasm.mjs";
+
+const bindings = await loadBindings(createModule);
+const domain = attachBindings(bindings);
+const role = bindings.Accounts.create().save(new Account(new User(1n, "ann"), Role.Member));
+```
+
+The full example is [modules/modules-check.mjs](../../examples/wasm/modules/modules-check.mjs).
+
 ### Names
 
 `@c.name` renames the C symbols of a declaration. JavaScript names do not change.
@@ -642,16 +726,16 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- Async operations and `Promise` results.
+- Async static operations, and async operations whose values carry an interface inside a record, an optional or a result. No managed target generates them yet.
+- Interfaces with async operations as values. No target generates them yet.
 - Variants whose payload is an interface reference, a callback or a buffer. No target generates them yet.
 - Interface references inside lists, sets and maps.
 - Interface inheritance.
 - Generic records and specialization aliases.
-- Callbacks.
+- Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - Streams.
 - `DataView`, `MutableDataView` and `DataRef`.
 - `CancellationToken`.
-- `uuid`.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

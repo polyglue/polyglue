@@ -21,6 +21,12 @@ interface Store { load(input: Outer, count: int16): Outer; reset(): void; }
 """
 
 
+# A Swift bundle keeps its C header next to its Clang module map, named after the Swift module. Every other bundle keeps it at the root.
+def native_header(bundle: Path) -> Path:
+    swift = sorted((bundle / "native-abi").glob("*.h"))
+    return swift[0] if swift else bundle / "polyglue-native.h"
+
+
 def project(root: Path, source: str = SOURCE, name: str = "demo") -> Path:
     root.mkdir(exist_ok=True)
     config = root / "module.yaml"
@@ -108,10 +114,6 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     assert "virtual void load(::demo::Value input, ::polyglue::Completion<::demo::Value>)" in cpp_header
     assert "::polyglue::detail::AsyncAbi::start<::demo::Value>(start, take)" in cpp_header and "connect(" not in cpp_header
 
-    for target in ("objc", "wasm"):
-        with pytest.raises(SemanticError, match="Async operations"):
-            compiler.validate(target)
-
 
 @pytest.mark.parametrize("declarations", ["record Value { enabled: bool; } record Container { value: Value; }", "interface Store { test(): bool; }", "interface Store { test(enabled: bool): void; }"])
 def test_boolean_positions_use_native_target_types(tmp_path, declarations):
@@ -135,7 +137,7 @@ def test_floating_types_are_lowered_in_all_existing_profiles(tmp_path):
     for target in ("c", "cpp", "dart", "kotlin", "objc", "swift", "wasm"):
         bundle = tmp_path / target
         compiler.generate(target, bundle)
-        header = (bundle / "polyglue-native.h").read_text(encoding="utf-8")
+        header = native_header(bundle).read_text(encoding="utf-8")
         assert "float ratio;" in header and "double precision;" in header
 
 
@@ -266,7 +268,7 @@ def test_synchronous_values_share_the_c_header_across_targets(tmp_path, declarat
 
     for target in ("cpp", "dart", "kotlin", "objc", "swift", "wasm"):
         compiler.generate(target, tmp_path / target)
-        assert (tmp_path / target / "polyglue-native.h").read_bytes() == header
+        assert native_header(tmp_path / target).read_bytes() == header
 
 
 def test_scalar_record_defaults_are_applied_only_by_supported_host_constructors(tmp_path):
@@ -304,7 +306,7 @@ interface Store { load(input: Settings): Settings; }
 
     for target in ("cpp", "dart", "objc", "swift", "kotlin", "wasm"):
         compiler.generate(target, tmp_path / target)
-        assert (tmp_path / target / "polyglue-native.h").read_bytes() == baseline
+        assert native_header(tmp_path / target).read_bytes() == baseline
 
     cpp = (tmp_path / "cpp/polyglue-native.hpp").read_text(encoding="utf-8")
     assert 'initialLabel = ::std::string("\\x00\\xf0\\x9f\\x92\\xa1\\x22\\x24", 7)' in cpp
@@ -385,7 +387,7 @@ interface Store {
     kotlin = tmp_path / "kotlin/kotlin/polyglue/generated/demo"
 
     assert header == (tmp_path / "c/polyglue-native.h").read_text(encoding="utf-8")
-    assert header == (tmp_path / "swift/polyglue-native.h").read_text(encoding="utf-8")
+    assert header == native_header(tmp_path / "swift").read_text(encoding="utf-8")
     assert header == (tmp_path / "kotlin/polyglue-native.h").read_text(encoding="utf-8")
     assert header == (tmp_path / "dart/polyglue-native.h").read_text(encoding="utf-8")
     assert "typedef struct polyglue_demo_array_float64 {\n    const double *data;" in header
@@ -462,7 +464,7 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     swift_output = tmp_path / "swift"
     compiler.generate("swift", swift_output)
 
-    assert c == (swift_output / "polyglue-native.h").read_text(encoding="utf-8")
+    assert c == native_header(swift_output).read_text(encoding="utf-8")
     swift = (swift_output / "polyglue-native.swift").read_text(encoding="utf-8")
     assert "Swift.Array<Swift.String>" in swift
     assert "Swift.Array<Foundation.Data>?" in swift
@@ -632,7 +634,7 @@ def test_swift_scalar_lists_use_native_arrays_and_preserve_distinct_scalar_kinds
     output = tmp_path / "swift"
     compiler.generate("swift", output)
 
-    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "c/polyglue-native.h").read_bytes()
+    assert native_header(output).read_bytes() == (tmp_path / "c/polyglue-native.h").read_bytes()
     swift = (output / "polyglue-native.swift").read_text(encoding="utf-8")
     assert "Swift.Array<Swift.UInt64>([18446744073709551615, 9007199254740993])" in swift
     assert "Swift.Array<Swift.Bool>([true, false, true])" in swift
@@ -720,8 +722,11 @@ def test_dependency_references_keep_the_defining_module_identity(tmp_path):
     compiler = Compiler.from_file(config)
     plain = Compiler.from_file(layered_project(tmp_path / "plain", "import domain.User; interface Users { find(id: uint64): User; }"))
     with pytest.raises(SemanticError, match="The module refers to: domain") as raised:
-        plain.validate("kotlin", ("repository",))
+        plain.validate("dart", ("repository",))
     assert raised.value.code == "NATIVE_UNSUPPORTED"
+    with pytest.raises(SemanticError, match="Set targets.kotlin.include_prefix in module domain") as raised:
+        plain.validate("kotlin", ("repository",))
+    assert raised.value.code == "NATIVE_IMPORT"
     with pytest.raises(SemanticError, match="Set targets.c.include_prefix in module domain") as raised:
         compiler.validate("c", ("repository",))
     assert raised.value.code == "NATIVE_IMPORT"
@@ -973,15 +978,12 @@ def test_optional_layout_orders_dependencies_and_shares_native_abi(tmp_path):
     options = {option.c_name: option.optional_payload for option in plan.optionals}
     assert options["polyglue_demo_optional_value_reading"] == next(record.type for record in plan.records if record.type.cpp_name == "Reading")
     header = (c / "polyglue-native.h").read_bytes()
-    assert header == (cpp / "polyglue-native.h").read_bytes() == (swift / "polyglue-native.h").read_bytes()
+    assert header == (cpp / "polyglue-native.h").read_bytes() == native_header(swift).read_bytes()
     assert header.index(b"typedef struct polyglue_demo_optional_string") < header.index(b"typedef struct polyglue_demo_value_reading")
     assert header.index(b"typedef struct polyglue_demo_value_reading") < header.index(b"typedef struct polyglue_demo_optional_value_reading")
     assert header.index(b"typedef struct polyglue_demo_optional_value_reading") < header.index(b"typedef struct polyglue_demo_value_filter")
     assert "public init(value polyglueField1: Reading? = nil)" in (swift / "polyglue-native.swift").read_text(encoding="utf-8")
     assert "::std::optional<Reading> value;" in (cpp / "polyglue-native.hpp").read_text(encoding="utf-8")
-
-    with pytest.raises(SemanticError, match="Async operations currently require"):
-        compiler.validate("objc")
 
 
 def test_optional_record_operation_fingerprint_tracks_payload_layout(tmp_path):
@@ -1025,12 +1027,6 @@ def test_callbacks_lower_to_invoke_tables_with_parameter_lifetimes(tmp_path):
     assert (progress.c_name, progress.callback, [operation.function for operation in progress.operations]) == ("polyglue_demo_callback_progress", True, ["polyglue_demo_call_progress_invoke"])
     assert [operation.arguments[0].type.lifetime for operation in downloader.operations] == ["scoped", "retained", "one-shot"]
     assert len({item.semantic for item in plan.fingerprints}) == 2
-
-    with pytest.raises(SemanticError, match="Callback references currently require the C or C\\+\\+ target"):
-        compiler.validate("kotlin")
-
-    with pytest.raises(SemanticError, match="Callbacks currently require the C or C\\+\\+ target"):
-        Compiler.from_file(project(tmp_path / "declared", "callback Progress(done: int64): bool; record Item { id: int32; }")).validate("kotlin")
 
 
 NAMING = "targets:\n  c: {}\n  cpp:\n    naming:\n      types: {suffix: Model}\n      interfaces: {prefix: I, suffix: ''}\n      methods: snake_case\n      async_methods: {case: PascalCase, suffix: Async}\n      fields: snake_case\n      parameters: snake_case\n      enum_values: SCREAMING_SNAKE_CASE\n      constants: {case: PascalCase, prefix: k}\n"
@@ -1549,9 +1545,7 @@ def test_sets_and_maps_lower_distinct_key_arrays(tmp_path):
     assert {layout.c_name for layout in plan.keyed} == {"polyglue_demo_set_string", "polyglue_demo_map_6_string_int32", "polyglue_demo_map_6_uint64_value_item", "polyglue_demo_set_enum_mode", "polyglue_demo_set_bool", "polyglue_demo_map_9_enum_mode_list_string"}
 
 
-@pytest.mark.parametrize(
-    ("source", "target", "message"), [("interface Inventory { run(values: set<uuid>): void; }", "cpp", "Native type is not implemented: uuid"), ("callback Done(): void; interface Inventory { run(values: map<int32, Done>): void; }", "cpp", "Map values with callbacks, cancellation tokens or streams are not implemented")]
-)
+@pytest.mark.parametrize(("source", "target", "message"), [("callback Done(): void; interface Inventory { run(values: map<int32, Done>): void; }", "cpp", "Map values with callbacks, cancellation tokens or streams are not implemented")])
 def test_sets_and_maps_reject_unsupported_keys_values_and_targets(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate(target)

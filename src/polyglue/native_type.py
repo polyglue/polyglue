@@ -28,6 +28,7 @@ class NativeType:
     record_element: NativeType | None = None
     variant: bool = False
     temporal: str = ""
+    uuid: bool = False
     generic: str = ""
     cancellation: bool = False
     set_key: NativeType | None = None

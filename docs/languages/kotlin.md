@@ -190,6 +190,7 @@ Throw `PolyGlueRuntimeError(PolyGlueStatus.InvalidState)` from your implementati
 | `date` | `java.time.LocalDate` |
 | `timestamp` | `java.time.Instant` |
 | `duration` | `java.time.Duration` |
+| `uuid` | `java.util.UUID` |
 
 ## Features
 
@@ -418,6 +419,52 @@ A `date` is a `LocalDate` from year 1 to 9999, a `timestamp` is an `Instant` in 
 
 These types use `java.time`, which Android has from API 26. `targets.kotlin.min_sdk` says the lowest API level your app runs on, and generation fails with `KOTLIN_SDK_FLOOR` when it is lower than 26 and the module uses these types.
 
+### Callbacks
+
+```idl
+callback Progress(done: int64, total: int64): bool;
+
+interface Meter +cpp {
+    static create(): Meter;
+    run(size: int64, progress: Progress): int64;
+    keep(@ownership("retained") progress: Progress): void;
+}
+```
+
+```kotlin
+Meter.create().use { meter ->
+    val done = meter.run(5) { done, total -> done < total }
+    meter.keep { done, _ -> done > 0 }
+}
+```
+
+A callback is a Kotlin function type with the IDL name, so you pass a lambda. The other language may call a plain callback only during the call, a `@ownership("one-shot")` callback once and a `@ownership("retained")` callback until it lets it go.
+
+When your Kotlin implementation receives a callback, it gets a function that calls the other language. A plain or one-shot callback works only during your method, and calling it later fails with `PolyGlueStatus.StaleHandle`. A retained callback works until you release it:
+
+```kotlin
+override fun hold(progress: Progress) {
+    held = progress
+}
+
+override fun drop() {
+    (held as? AutoCloseable)?.close()
+    held = null
+}
+```
+
+### Modules that import other modules
+
+```idl
+import pantry.{Item, Scale};
+
+interface Kitchen +cpp {
+    weigh(scale: Scale, item: Item): int32;
+}
+```
+
+The generated Kotlin of `kitchen` uses `Item` and `Scale` from the package of the `pantry` module, so both modules share one Kotlin type. Generate each module on its own and compile both into the same Gradle module. Set `targets.kotlin.include_prefix` in the imported module, so the native code of the importing module can include its header from `include/<prefix>`. A runnable example is in [examples/linked-modules](../../examples/linked-modules).
+
 ### Custom names
 
 `@c.name` changes the shared C symbol and has no visible effect in Kotlin. `targets.kotlin.package` chooses the package.
@@ -433,11 +480,11 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Optional and `bytes` constants
 - Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance, and overloads of an inherited operation
 - Generic records
-- Callbacks and streams
+- Streams, async callbacks, callbacks with interface references and callbacks outside operation parameters
 - `DataView`, `MutableDataView` and `DataRef`
 - `CancellationToken`
-- Imports from other modules
-- `uuid`, async `static` operations, `WeakRef` and `private` declarations
+- A list of an enum from another module, because its C++ type does not name the other module's namespace
+- Async `static` operations, `WeakRef` and `private` declarations
 
 A desktop JVM build is planned.
 

@@ -7,7 +7,7 @@ public enum {{ name }}: Swift.Sendable {
 }
 
 {% if record.type.owned_name %}
-private func polyglueWithNative<Result>(_ value: {{ name }}, _ body: ({{ native }}) throws -> Result) {{ "throws" if record.type.captures_list or record.type.captures_providers else "rethrows" }} -> Result {
+package func polyglueWithNative<Result>(_ value: {{ name }}, _ body: ({{ native }}) throws -> Result) {{ "throws" if record.type.captures_list or record.type.captures_providers else "rethrows" }} -> Result {
     var native = {{ native }}()
 
     switch value {
@@ -29,7 +29,7 @@ private func polyglueWithNative<Result>(_ value: {{ name }}, _ body: ({{ native 
     return try body(native)
 }
 {% else %}
-private func polyglueToNative(_ value: {{ name }}) -> {{ native }} {
+package func polyglueToNative(_ value: {{ name }}) -> {{ native }} {
     var native = {{ native }}()
 
     switch value {
@@ -47,7 +47,7 @@ private func polyglueToNative(_ value: {{ name }}) -> {{ native }} {
 {% endif %}
 
 {% for source in ([native, record.type.owned_name] if record.type.owned_name else [native]) %}
-private func polyglueFromNative(_ value: {{ source }}) throws -> {{ name }} {
+package func polyglueFromNative(_ value: {{ source }}) throws -> {{ name }} {
 {% if source == record.type.owned_name %}
     guard value.initialized == 1 else {
         throw PolyGlueRuntimeError(.invalidDescriptor)

@@ -8,6 +8,9 @@
 #import <polyglue/objc-time.h>
 {% endif %}
 #import "{{ profile.stem(variant.type.c_name) }}-tag.h"
+{% for dependency in profile.dependencies %}
+#import "{{ dependency.module }}.h"
+{% endfor %}
 {% for header in imports %}
 #import "{{ header }}.h"
 {% endfor %}
