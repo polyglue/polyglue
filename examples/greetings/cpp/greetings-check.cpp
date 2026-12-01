@@ -15,6 +15,14 @@ class RecordingListener final : public GreetingListener {
     std::string storedText;
 };
 
+class ForwardingRelay final : public GreeterRelay {
+   public:
+    std::shared_ptr<Greeter> forward(std::shared_ptr<Greeter> greeter, std::string name) override {
+        greeter->greet(std::move(name));
+        return greeter;
+    }
+};
+
 class GreetingsCheck {
    public:
     static void require(bool condition) {
@@ -45,6 +53,13 @@ class GreetingsCheck {
         require(greeter->announce(listener, "Duda") == 1);
         require(listener->storedText == "Hey, Duda");
     }
+
+    // A relay receives the C++ greeter and returns it, and C++ keeps calling the same object.
+    static void relayGreeter() {
+        const auto greeter = Greeter::create("Hey");
+        const auto greeting = greeter->relay(std::make_shared<ForwardingRelay>(), "Eva");
+        require(greeting.text == "Relayed, Eva" && greeting.count == 2);
+    }
 };
 
 }  // namespace app::greetings::check
@@ -53,5 +68,6 @@ int main() {
     app::greetings::check::GreetingsCheck::callStaticFactory();
     app::greetings::check::GreetingsCheck::callThroughC();
     app::greetings::check::GreetingsCheck::passListener();
+    app::greetings::check::GreetingsCheck::relayGreeter();
     return EXIT_SUCCESS;
 }

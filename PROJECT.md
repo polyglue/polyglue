@@ -584,7 +584,7 @@ Internally the static operations of an interface form a hidden statics contract.
 
 Static operations are not inherited and are not part of the instance table or the instance contract. A pure static interface has no instance proxy and cannot be a base, value, registry key, weak target or factory result.
 
-Status: markers, their validation and the static rule are implemented. Synchronous static operations are generated for C and C++, and Kotlin, Swift and Objective-C call them directly. Kotlin, Swift, Objective-C and C++ follow the role split: a call-only interface is a sealed interface in Kotlin, a final class in Swift, a class with class methods for its static operations in Objective-C and a C++ class only the generated proxy derives from, and only an implementing language has the service `set`. Kotlin, Swift and Objective-C pass and receive interface references as direct arguments and results of their calls. Dart calls static operations as static methods on the interface type through the bridge its isolate attached last, a call-only interface is an `abstract final class` that only the generated proxy extends, Dart lends its own implementations and proxies as direct interface arguments, adopts returned references of call-only interfaces as proxies with `close()` and has `services.set` only for an interface Dart may implement. Interface values in Kotlin, Swift, Objective-C and Dart implementations and async static operations are planned, and generation rejects the unsupported cases with `NATIVE_UNSUPPORTED`. JS/TS follows the role split too: it calls static operations through the object that `loadBindings` returns, such as `Greeter.create(...)`, passes JavaScript implementations and returned proxies as direct interface arguments, adopts returned references as proxies with `close()` and has `services.set` only for an interface JavaScript may implement.
+Status: markers, their validation and the static rule are implemented. Synchronous static operations are generated for C and C++, and Kotlin, Swift and Objective-C call them directly. Kotlin, Swift, Objective-C and C++ follow the role split: a call-only interface is a sealed interface in Kotlin, a final class in Swift, a class with class methods for its static operations in Objective-C and a C++ class only the generated proxy derives from, and only an implementing language has the service `set`. Kotlin, Swift and Objective-C pass and receive interface references as direct arguments and results of their calls. Dart calls static operations as static methods on the interface type through the bridge its isolate attached last, a call-only interface is an `abstract final class` that only the generated proxy extends, Dart lends its own implementations and proxies as direct interface arguments, adopts returned references of call-only interfaces as proxies with `close()` and has `services.set` only for an interface Dart may implement. Implementations in Kotlin, Swift, Objective-C, Dart and JS/TS take and return direct interface references: an argument is retained for the implementation, and a result is handed to native code, which releases it after the caller has retained it. In Kotlin, Dart and JS/TS a returned proxy hands its reference over, and Dart receives references only to interfaces it calls. Interfaces inside records, optionals and lists, async operations with interface references on the managed targets and async static operations are planned, and generation rejects them with `NATIVE_UNSUPPORTED`. JS/TS follows the role split too: it calls static operations through the object that `loadBindings` returns, such as `Greeter.create(...)`, passes JavaScript implementations and returned proxies as direct interface arguments, adopts returned references as proxies with `close()` and has `services.set` only for an interface JavaScript may implement.
 
 ### 4.9 Generics and specialization
 
@@ -2246,7 +2246,7 @@ Diagnostics carry a stable symbolic code, severity, message, source path, line, 
 - Errors are never downgraded to hide a missing target capability or failure.
 - Exit status is 0 on success and 1 on any failure.
 
-Status: the current CLI emits codes, messages and spans, with related spans in JSON. Severity and guidance are planned.
+Status: `src/polyglue/diagnostic_catalog.py` is the one registry of every code, with its severity, summary and guidance, and raising an unregistered code fails. Configuration problems have specific `CONFIG_*` codes. With `--json` the CLI writes a record with sorted keys: `code`, `severity`, `message`, `guidance`, `module`, `target`, `span` and `related`, with related spans sorted by location. [docs/diagnostics.md](docs/diagnostics.md) lists every code, and a test keeps it equal to the registry. Every current code is an error, and warnings are planned.
 
 ## 11. Native runtime and ABI
 
@@ -4192,6 +4192,8 @@ Each target has one independently runnable baseline job. Workflow files are name
 | docs | Link and snippet checks | Links, anchors, snippets and examples |
 | httpbin-live | Sample providers | Optional live HTTP smoke with separate network failure reporting |
 
+Status: `docs.yml` runs `tools/check-docs.py`, which fails on a broken relative link, a missing heading anchor, an unlabeled or unclosed code fence and a documented `polyglue` command the CLI does not accept. Running the documented snippets is planned.
+
 ### 18.2 Isolated execution
 
 Every baseline job checks out the exact revision, installs the locked generator with uv, sets up only its required SDK, runs fresh generation with its explicit target selection into a clean work directory, compiles generated code and independent provider and consumer fixtures, executes the tests and uploads case IDs, the generated manifest, toolchain identity and logs. No job depends on an upstream generator or build job, and none downloads generated sources. Paired Java/Kotlin, Apple, JS/TS and Dart/Flutter jobs also generate independently. A Flutter job may generate its C, C++, Dart, Swift and Kotlin dependencies in its own workspace but never waits for their jobs. Only aggregate evidence checks may depend on baseline jobs. Secondary interop jobs may reuse verified same-run outputs but never replace baseline generation.
@@ -4233,6 +4235,8 @@ flowchart TD
     H -->|Yes| I["Record evidence for the revision"]
     H -->|No| X["Fail CI or report missing capability"]
 ```
+
+Status: the uv cache is keyed by host, `.python-version`, the uv version and `uv.lock`, and only main saves it, so pull requests restore but never write. The Gradle cache is keyed by the Gradle files, the lockfile, the wrapper and `kotlin.yml`, which pins the JDK and NDK, and it is read-only outside main. Emscripten runs without a cache, and no other cache exists. The Android NDK is `30.0.16248370` in the Kotlin and Flutter workflows.
 
 ### 18.5 Trust boundaries
 

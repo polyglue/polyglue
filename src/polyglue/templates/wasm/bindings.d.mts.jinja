@@ -86,6 +86,10 @@ export interface {{ interface.cpp_name }} {
 {% for operation in interface.operations %}
     {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_result_type(operation.result) }};
 {% endfor %}
+{% if not interface.implementable_in("js") %}
+    /** Releases this reference. Every value of a call-only interface comes from a PolyGlue call. */
+    close(): void;
+{% endif %}
 }
 
 export declare const {{ interface.cpp_name }}: {{ service_type }}<{{ interface.cpp_name }}>;

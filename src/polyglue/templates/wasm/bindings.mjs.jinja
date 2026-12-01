@@ -85,7 +85,7 @@ const polyglueProxyOwners = new WeakMap();
 {% for interface in plan.interfaces %}
 {% set implementable = interface.implementable_in("js") %}
 {% if implementable %}
-function polyglueDispatch{{ interface.cpp_name }}(provider) {
+function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 {% for operation in interface.operations %}
     if (typeof provider?.{{ operation.cpp_name }} !== "function") {
         throw new TypeError("Provider must implement {{ operation.cpp_name }}");
@@ -96,10 +96,10 @@ function polyglueDispatch{{ interface.cpp_name }}(provider) {
         switch (operation) {
 {% for operation in interface.operations %}
         case {{ loop.index0 }}: {
-            const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+            const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues", provider=true) }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.c_name != "void" %}
             const output = new BigUint64Array({{ profile.layout.width(operation.result) }});
-            {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
+            {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor", provider=true) }}
             return output;
 {% else %}
             if (value !== undefined) {
@@ -141,6 +141,30 @@ function polyglueAdopt{{ interface.cpp_name }}(bridge, words, offset) {
     return polyglueProxy{{ interface.cpp_name }}(bridge, bridge.adopt(words.subarray(offset, offset + 4)));
 }
 
+// Native code lends an argument to a JavaScript implementation only for its call, so the proxy the implementation receives retains its own owner.
+function polyglueRetain{{ interface.cpp_name }}(bridge, words, offset) {
+    return polyglueProxy{{ interface.cpp_name }}(bridge, bridge.retain(words.subarray(offset, offset + 4)));
+}
+
+// A JavaScript implementation hands native code an owner for its result. A returned proxy hands its owner over, and a JavaScript object becomes a new provider.
+function polyglueTransfer{{ interface.cpp_name }}(bridge, value) {
+    const owner = polyglueProxyOwners.get(value);
+
+    if (owner !== undefined) {
+        if (owner.bridge !== bridge) {
+            throw new PolyGlueError(PolyGlueStatus.InvalidOrigin);
+        }
+
+        return bridge.transfer(owner.retained);
+    }
+
+{% if implementable %}
+    return bridge.transfer(bridge.lend("_polyglue_wasm_lend_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(bridge, value)));
+{% else %}
+    throw new TypeError("Expected a {{ interface.cpp_name }} returned by a PolyGlue call, because it is implemented in another language");
+{% endif %}
+}
+
 // A proxy lends its own owner, and a JavaScript implementation is bound as a provider that the caller closes after the call.
 function polyglueLend{{ interface.cpp_name }}(bridge, value, lent) {
     const owner = polyglueProxyOwners.get(value);
@@ -154,7 +178,7 @@ function polyglueLend{{ interface.cpp_name }}(bridge, value, lent) {
     }
 
 {% if implementable %}
-    const provider = bridge.lend("_polyglue_wasm_lend_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(value));
+    const provider = bridge.lend("_polyglue_wasm_lend_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(bridge, value));
     lent.push(provider);
     return bridge.words(provider);
 {% else %}
@@ -208,7 +232,7 @@ export async function loadBindings(createModule, options) {
         return entry;
     };
     const services = Object.freeze({
-        set: (type, provider) => bridge.setService(`_polyglue_wasm_service_set_${implementation(type).suffix}`, implementation(type).dispatch(provider)),
+        set: (type, provider) => bridge.setService(`_polyglue_wasm_service_set_${implementation(type).suffix}`, implementation(type).dispatch(bridge, provider)),
         get: (type) => service(type).proxy(bridge, bridge.getService(`_polyglue_wasm_service_get_${service(type).suffix}`)),
         clear: (type) => bridge.changeService(`_polyglue_wasm_service_clear_${service(type).suffix}`),
         contains: (type) => bridge.containsService(`_polyglue_wasm_service_contains_${service(type).suffix}`),

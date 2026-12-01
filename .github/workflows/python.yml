@@ -27,6 +27,9 @@ jobs:
         with:
           version: "0.13.10"
           enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: make sync lint
       - run: make test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -61,6 +64,9 @@ jobs:
         with:
           version: "0.13.10"
           enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - run: uv sync --locked --no-dev --group package
       - run: make dist
       - run: uv run --locked --no-dev --group package twine check --strict dist/*

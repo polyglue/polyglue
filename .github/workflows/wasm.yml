@@ -27,6 +27,9 @@ jobs:
         with:
           version: "0.13.10"
           enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
         with:
           version: "7.0.1"

@@ -27,6 +27,9 @@ jobs:
         with:
           version: "0.13.10"
           enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: corretto
@@ -39,6 +42,7 @@ jobs:
             examples/android/*.gradle.kts
             examples/android/gradle.lockfile
             examples/android/gradle/wrapper/gradle-wrapper.properties
+            .github/workflows/kotlin.yml
       - name: Generate bindings and assemble Android APKs
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;30.0.16248370' 'cmake;4.1.2'

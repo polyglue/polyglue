@@ -41,7 +41,23 @@ struct ObjcTable<{{ interface.c_name }}_table> {
                         return polyglue::ObjcBridge::providerFailure(error);
                     }
 
-{% if operation.result.owned_name %}
+{% if operation.result.interface %}
+                    // The lent owner stays alive until the caller has retained the result during submit.
+                    PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<{{ operation.result.interface }}_table>::lend(value, &error);
+
+                    if (lent == nil) {
+                        return polyglue::ObjcBridge::providerFailure(error);
+                    }
+
+                    polyglue_token owner{};
+                    const auto read = [lent readOwner:&owner];
+
+                    if (read != POLYGLUE_OK) {
+                        return read;
+                    }
+
+                    return submit(resultCookie, owner);
+{% elif operation.result.owned_name %}
                     polyglue::ObjcValues capture(POLYGLUE_INVALID_DESCRIPTOR);
                     return submit(resultCookie, {{ from_objc(operation.result, "value") }});
 {% else %}
@@ -276,6 +292,17 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 {{ object }}ObjcInterface<{{ interface.c_name }}_table>::adopt(polyglue_token owner) {
     PolyGlueObjcProvider *provider = [[PolyGlueObjcProvider alloc] initTakingOwner:owner];
     return [[{{ proxy }} alloc] initWithPolyglueOwner:provider];
+}
+
+// Native code lends an argument only for the call, so the proxy an Objective-C implementation receives retains its own reference.
+{{ object }}ObjcInterface<{{ interface.c_name }}_table>::retain(polyglue_token owner) {
+    polyglue_token retained{};
+
+    if (polyglue_provider_retain(owner, &retained) != POLYGLUE_OK) {
+        return nil;
+    }
+
+    return adopt(retained);
 }
 
 }  // namespace polyglue

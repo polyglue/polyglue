@@ -57,7 +57,15 @@ static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | came
 {% endif %}
 {{ read_value(operation.result, "value" if operation.result.owned_name else "*result", "output.data()", 0, "outputValues.get()" if output_bytes else "nullptr", "", "POLYGLUE_INVALID_DESCRIPTOR", jni=false, packed_lists=packed_lists) | trim | indent(4, first=true) }}
 {% endif %}
+{% if operation.result.interface %}
+
+    // The managed implementation transferred an owner token for its result, and the caller retains what it keeps during submit.
+    const auto submitted = submit(resultCookie, value);
+    const auto released = polyglue_provider_release(value);
+    return submitted != POLYGLUE_OK ? submitted : released;
+{% else %}
     return {{ "submit(resultCookie, value)" if operation.result.owned_name else "status" }};
+{% endif %}
 }
 
 {% endmacro %}

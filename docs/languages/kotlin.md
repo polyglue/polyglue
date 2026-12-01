@@ -74,7 +74,7 @@ Greeter.create("Hello").use { greeter ->
 }
 ```
 
-An interface marked `+kotlin` is one that Kotlin implements. Pass your implementation as an ordinary argument, and C++ calls it back during the call. A Kotlin implementation cannot take or return interfaces yet. This code comes from [examples/greetings](../../examples/greetings).
+An interface marked `+kotlin` is one that Kotlin implements. Pass your implementation as an ordinary argument, and C++ calls it back during the call. A Kotlin implementation can take and return interfaces. An object it receives is its own reference, so close it when it is done with it. Returning an object hands that reference to the caller, so do not use or close it afterwards. This code comes from [examples/greetings](../../examples/greetings).
 
 ## Get a service
 

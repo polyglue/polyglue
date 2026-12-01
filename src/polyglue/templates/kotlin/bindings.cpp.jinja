@@ -106,7 +106,15 @@ static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | came
 {% if operation.result.owned_name %}
         {{ operation.result.c_name }} value{};
 {{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "POLYGLUE_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
+{% if operation.result.interface %}
+
+        // Kotlin transferred an owner token for its result, and the caller retains what it keeps during submit.
+        const auto submitted = submit(resultCookie, value);
+        const auto released = polyglue_provider_release(value);
+        return submitted != POLYGLUE_OK ? submitted : released;
+{% else %}
         return submit(resultCookie, value);
+{% endif %}
 {% else %}
 {{ read_value(operation.result, "*result", "output.data()", 0, "references", "buffers.data()", "POLYGLUE_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
         return POLYGLUE_OK;

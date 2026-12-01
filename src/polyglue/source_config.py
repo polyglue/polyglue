@@ -52,7 +52,7 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
         paths = strings(document, project["modules"], "modules")
 
         if not paths:
-            raise document.error("Select at least one source module", "modules")
+            raise document.error("CONFIG_VALUE", "Select at least one source module", "modules")
 
         root_paths = tuple(manifest_path(config.parent / path) for path in paths)
         manifests: dict[Path, SourceManifest] = {}
@@ -71,7 +71,7 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
         owner = owners.setdefault(manifest.name, path)
 
         if owner != path:
-            raise manifest.document.error(f"Module {'.'.join(manifest.name)} also belongs to {owner}", "module.name")
+            raise manifest.document.error("CONFIG_MODULE_CONFLICT", f"Module {'.'.join(manifest.name)} also belongs to {owner}", "module.name")
 
         if manifest.name in modules:
             continue
@@ -82,7 +82,7 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
             dependency = load_manifest(dependency_path, manifests)
 
             if expected_version is not None and expected_version != dependency.version:
-                raise manifest.document.error(f"Dependency {'.'.join(dependency.name)} requires version {expected_version}; found {dependency.version or 'unversioned'}", f"dependencies.{alias}.version")
+                raise manifest.document.error("CONFIG_DEPENDENCY_VERSION", f"Dependency {'.'.join(dependency.name)} requires version {expected_version}; found {dependency.version or 'unversioned'}", f"dependencies.{alias}.version")
 
             dependencies.add(dependency.name)
             pending.append(dependency_path)
@@ -103,7 +103,7 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
 def load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceManifest:
     if path not in manifests:
         if len(manifests) >= MAX_MANIFESTS:
-            raise config_error(path, "Configuration exceeds the source module limit")
+            raise config_error(path, "CONFIG_LIMIT", "Configuration exceeds the source module limit")
 
         manifests[path] = read_module(read_config_yaml(path))
 
@@ -154,11 +154,11 @@ def naming(document: ConfigDocument, block: dict[str, ConfigValue], label: str) 
         settings = {"case": value} if isinstance(value, str) else mapping(document, value, key, {"case", "prefix", "suffix"})
 
         if "case" in settings and settings["case"] not in CASES:
-            raise document.error(f"{key}.case must be one of {', '.join(CASES)}", f"{key}.case")
+            raise document.error("CONFIG_VALUE", f"{key}.case must be one of {', '.join(CASES)}", f"{key}.case")
 
         for affix in ("prefix", "suffix"):
             if affix in settings and (not isinstance(settings[affix], str) or not AFFIX.fullmatch(settings[affix])):
-                raise document.error(f"{key}.{affix} must contain only ASCII letters, digits and underscores, or be empty", f"{key}.{affix}")
+                raise document.error("CONFIG_VALUE", f"{key}.{affix} must contain only ASCII letters, digits and underscores, or be empty", f"{key}.{affix}")
 
         rules[category] = NamingRule(settings.get("case"), settings.get("prefix"), settings.get("suffix"))
 
@@ -175,7 +175,7 @@ def parse_limits(document: ConfigDocument, config: dict[str, ConfigValue]) -> di
 
         # Booleans are integers in Python, so they are excluded explicitly.
         if type(value) is not int or value <= 0:
-            raise document.error(f"{label} must be a positive integer", label)
+            raise document.error("CONFIG_TYPE", f"{label} must be a positive integer", label)
 
         settings[key] = value
 
@@ -192,7 +192,7 @@ def setting(document: ConfigDocument, blocks: dict[str, dict[str, ConfigValue]],
     value = text(document, block[key], label)
 
     if not valid(value):
-        raise document.error(f"Invalid {label}: {value}", label)
+        raise document.error("CONFIG_VALUE", f"Invalid {label}: {value}", label)
 
     return value
 
@@ -204,7 +204,7 @@ def parse_objc_prefix(document: ConfigDocument, block: dict[str, ConfigValue]) -
     prefix = block["prefix"]
 
     if not isinstance(prefix, str) or not OBJC_PREFIX.fullmatch(prefix) or "__" in prefix:
-        raise document.error("targets.objc.prefix must be an Objective-C identifier prefix or an empty string", "targets.objc.prefix")
+        raise document.error("CONFIG_VALUE", "targets.objc.prefix must be an Objective-C identifier prefix or an empty string", "targets.objc.prefix")
 
     return prefix
 
@@ -215,7 +215,7 @@ def parse_output(document: ConfigDocument, value: ConfigValue, target: str) -> s
     parts = output.split("/")
 
     if any(not OUTPUT_COMPONENT.fullmatch(part) or part in {".", ".."} for part in parts):
-        raise document.error(f"{label} must be a relative path of plain directory names inside the module directory", label)
+        raise document.error("CONFIG_PATH", f"{label} must be a relative path of plain directory names inside the module directory", label)
 
     return output
 
@@ -227,12 +227,12 @@ def parse_templates(document: ConfigDocument, value: ConfigValue, target: str) -
     directory = template_path(document, block["directory"], f"{label}.directory") if "directory" in block else None
 
     if directory is not None and not directory.is_dir():
-        raise document.error(f"{label}.directory must be a directory", f"{label}.directory")
+        raise document.error("CONFIG_PATH", f"{label}.directory must be a directory", f"{label}.directory")
 
     inherit_builtin = block.get("inherit_builtin", True)
 
     if not isinstance(inherit_builtin, bool):
-        raise document.error(f"{label}.inherit_builtin must be true or false", f"{label}.inherit_builtin")
+        raise document.error("CONFIG_TYPE", f"{label}.inherit_builtin must be true or false", f"{label}.inherit_builtin")
 
     overrides = {}
     known = builtin_template_ids()
@@ -241,12 +241,12 @@ def parse_templates(document: ConfigDocument, value: ConfigValue, target: str) -
         key = f"{label}.overrides.{template}"
 
         if template not in known:
-            raise document.error(f"{label}.overrides names an unknown template ID: {template}", key)
+            raise document.error("CONFIG_VALUE", f"{label}.overrides names an unknown template ID: {template}", key)
 
         overrides[template] = template_path(document, file, key)
 
         if not overrides[template].is_file():
-            raise document.error(f"{key} must name a regular file", key)
+            raise document.error("CONFIG_PATH", f"{key} must name a regular file", key)
 
     return TemplateSettings(root, directory, overrides, inherit_builtin)
 
@@ -257,15 +257,15 @@ def template_path(document: ConfigDocument, value: ConfigValue, label: str) -> P
     folder = document.path.parent
 
     if relative.is_absolute() or ".." in relative.parts:
-        raise document.error(f"{label} must be a relative path inside the module directory", label)
+        raise document.error("CONFIG_PATH", f"{label} must be a relative path inside the module directory", label)
 
     try:
         resolved = (folder / relative).resolve(strict=True)
     except OSError as error:
-        raise document.error(f"{label} does not exist", label) from error
+        raise document.error("CONFIG_PATH", f"{label} does not exist", label) from error
 
     if not resolved.is_relative_to(folder.resolve()):
-        raise document.error(f"{label} must resolve inside the module directory", label)
+        raise document.error("CONFIG_PATH", f"{label} must resolve inside the module directory", label)
 
     return resolved
 
@@ -293,14 +293,14 @@ def module_name(document: ConfigDocument, metadata: dict[str, ConfigValue]) -> s
         name = text(document, metadata["name"], "module.name")
 
         if not valid_module_name(name):
-            raise document.error(f"Invalid module name: {name}", "module.name")
+            raise document.error("CONFIG_VALUE", f"Invalid module name: {name}", "module.name")
 
         return name
 
     name = folder.name.replace("-", "_")
 
     if not valid_module_name(name):
-        raise document.error(f"Cannot derive a module name from the directory {folder.name!r}. Set module.name.", "module")
+        raise document.error("CONFIG_VALUE", f"Cannot derive a module name from the directory {folder.name!r}. Set module.name.", "module")
 
     return name
 
@@ -313,38 +313,38 @@ def manifest_path(path: Path) -> Path:
     try:
         resolved = path.resolve(strict=True)
     except OSError as error:
-        raise config_error(path, "Cannot resolve the configuration file") from error
+        raise config_error(path, "CONFIG_READ", "Cannot resolve the configuration file") from error
 
     if not resolved.is_file():
-        raise config_error(path, "Configuration must be a regular file")
+        raise config_error(path, "CONFIG_READ", "Configuration must be a regular file")
 
     return resolved
 
 
 def mapping(document: ConfigDocument, value: ConfigValue | None, label: str, keys: set[str] | None = None) -> dict[str, ConfigValue]:
     if not isinstance(value, dict):
-        raise document.error(f"{label} must be a mapping", label)
+        raise document.error("CONFIG_TYPE", f"{label} must be a mapping", label)
 
     if keys is not None:
         unknown = sorted(value.keys() - keys)
 
         if unknown:
             first = f"{label}.{unknown[0]}" if label in document.locations else unknown[0]
-            raise document.error(f"Unknown or unsupported {label} keys: {', '.join(unknown)}", first)
+            raise document.error("CONFIG_UNKNOWN_KEY", f"Unknown or unsupported {label} keys: {', '.join(unknown)}", first)
 
     return value
 
 
 def text(document: ConfigDocument, value: ConfigValue | None, label: str, key: str | None = None) -> str:
     if not isinstance(value, str) or not value or "\x00" in value:
-        raise document.error(f"{label} must be a nonempty string", key or label)
+        raise document.error("CONFIG_TYPE", f"{label} must be a nonempty string", key or label)
 
     return value
 
 
 def strings(document: ConfigDocument, value: ConfigValue, label: str) -> tuple[str, ...]:
     if not isinstance(value, list):
-        raise document.error(f"{label} must be a list", label)
+        raise document.error("CONFIG_TYPE", f"{label} must be a list", label)
 
     return tuple(text(document, item, label, f"{label}.{index}") for index, item in enumerate(value))
 
@@ -357,6 +357,6 @@ def parse_version(document: ConfigDocument, metadata: dict[str, ConfigValue], sc
     version = text(document, metadata["version"], label)
 
     if not VERSION.fullmatch(version):
-        raise document.error("Version must use MAJOR.MINOR.PATCH", label)
+        raise document.error("CONFIG_VALUE", "Version must use MAJOR.MINOR.PATCH", label)
 
     return version

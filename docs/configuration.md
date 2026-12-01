@@ -200,3 +200,4 @@ PolyGlue uses YAML 1.2. Only `true`, `false`, `null` and plain decimal numbers a
 - [IDL feature guide](idl-feature-guide.md)
 - [Share services between layers](cross-layer-calls.md)
 - [Custom templates](templates.md)
+- [Diagnostics](diagnostics.md)

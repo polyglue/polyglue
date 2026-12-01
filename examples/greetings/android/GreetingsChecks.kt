@@ -1,6 +1,7 @@
 package polyglue.example
 
 import polyglue.example.greetings.Greeter
+import polyglue.example.greetings.GreeterRelay
 import polyglue.example.greetings.Greeting
 import polyglue.example.greetings.GreetingListener
 
@@ -9,6 +10,14 @@ internal class KotlinGreetingListener : GreetingListener {
 
     override fun onGreeting(greeting: Greeting) {
         text = greeting.text
+    }
+}
+
+// The relay greets with the C++ greeter it receives and hands the same greeter back.
+internal class KotlinGreeterRelay : GreeterRelay {
+    override fun forward(greeter: Greeter, name: String): Greeter {
+        greeter.greet(name)
+        return greeter
     }
 }
 
@@ -21,6 +30,9 @@ internal object GreetingsChecks {
             val listener = KotlinGreetingListener()
             check(greeter.announce(listener, "Bia") == 2)
             check(listener.text == "Hello, Bia")
+
+            val relayed = greeter.relay(KotlinGreeterRelay(), "Caio")
+            check(relayed.text == "Relayed, Caio" && relayed.count == 2)
         }
     }
 }

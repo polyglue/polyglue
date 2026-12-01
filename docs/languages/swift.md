@@ -46,7 +46,7 @@ let greeting = try greeter.greet(name: "Ana")
 _ = try greeter.announce(listener: SwiftGreetingListener(), name: "Bia")
 ```
 
-An interface marked `+swift` is a protocol that Swift implements. Pass a `Sendable` implementation as an ordinary argument, and C++ calls it back. A Swift implementation cannot take or return interfaces yet, and Swift calls async operations only through protocols. This code comes from [examples/greetings](../../examples/greetings).
+An interface marked `+swift` is a protocol that Swift implements. Pass a `Sendable` implementation as an ordinary argument, and C++ calls it back. A Swift implementation can take and return interfaces: it receives a C++ object as an ordinary value, and a value it returns stays alive until C++ has taken it. Swift calls async operations only through protocols. This code comes from [examples/greetings](../../examples/greetings).
 
 ## Get a service
 

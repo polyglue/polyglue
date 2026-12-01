@@ -451,6 +451,7 @@ try {
 - A static operation is a static method on the type. It calls native code through the bindings that this isolate attached last, and it fails with `PolyGlueStatus.notReady` before `NativeBindings.attach`.
 - An interface that Dart does not implement is an `abstract final class`, so only the generated proxy extends it. Close a reference you receive when you no longer need it.
 - Pass a Dart implementation of a `+dart` interface as an ordinary argument. It stays bound for that call, and C++ can call it back during the call.
+- A Dart implementation can take and return interfaces. It receives a C++ object as its own reference, so close it when it is done with it. Returning an object hands that reference to the caller, so do not use or close it afterwards. Dart receives only interfaces it calls, never one it may implement.
 - `services.set` exists only for an interface that Dart may implement: one that names `+dart` or has no markers.
 
 ### Async operations

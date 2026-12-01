@@ -17,6 +17,13 @@ internal class PolyGlueProvider private constructor(private var owner: LongArray
         owner ?: throw PolyGlueRuntimeError(PolyGlueStatus.StaleHandle)
     }
 
+    // Hands the owner token to native code, which releases it, so this object no longer owns it.
+    internal fun transfer(): LongArray = synchronized(this) {
+        val previous = owner ?: throw PolyGlueRuntimeError(PolyGlueStatus.StaleHandle)
+        owner = null
+        previous
+    }
+
     internal companion object {
         internal fun acquire(attach: (LongArray) -> Int): PolyGlueProvider {
             val token = LongArray(4)

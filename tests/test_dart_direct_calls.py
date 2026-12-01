@@ -70,7 +70,7 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
 
 
 @pytest.mark.parametrize(
-    ("source", "message"), [("interface Greeter +cpp { greet(): int32; } interface Relay +dart { forward(greeter: Greeter): void; }", "A Dart implementation of Relay"), ("interface Listener +cpp +dart { heard(): int32; } interface Desk +cpp { listener(): Listener; }", "Dart can implement Listener")]
+    ("source", "message"), [("interface Listener +cpp +dart { heard(): int32; } interface Desk +cpp { listener(): Listener; }", "Dart can implement Listener"), ("interface Listener +cpp +dart { heard(): int32; } interface Relay +dart { forward(listener: Listener): void; }", "Dart can implement Listener")]
 )
 def test_dart_rejects_unsupported_direct_calls_before_writing(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message) as raised:

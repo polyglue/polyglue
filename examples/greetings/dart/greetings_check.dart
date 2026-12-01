@@ -18,6 +18,15 @@ final class DartGreetingListener implements GreetingListener {
   }
 }
 
+// The relay greets with the C++ greeter it receives and hands the same greeter back.
+final class DartGreeterRelay implements GreeterRelay {
+  @override
+  Greeter forward(Greeter greeter, String name) {
+    greeter.greet(name);
+    return greeter;
+  }
+}
+
 Future<void> main(List<String> args) async {
   final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
   final bindings = NativeBindings.attach(library);
@@ -32,6 +41,9 @@ Future<void> main(List<String> args) async {
       final listener = DartGreetingListener();
       check(greeter.announce(listener, 'Bia') == 2, 'C++ counts both greetings');
       check(listener.text == 'Hello, Bia', 'C++ calls the Dart listener back');
+
+      final relayed = greeter.relay(DartGreeterRelay(), 'Caio');
+      check(relayed.text == 'Relayed, Caio' && relayed.count == 2, 'C++ keeps calling the greeter the Dart relay returned');
     } finally {
       greeter.close();
     }

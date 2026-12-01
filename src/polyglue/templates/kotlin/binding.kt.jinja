@@ -70,21 +70,21 @@ internal object {{ interface.cpp_name }}Binding {
                         val bytes = {% if profile.layout.byte_slots(operation.result) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
                         AsyncProvider.dispatch(scope, execute, words, bytes, {
 {% if operation.result.c_name != "void" %}
-                            val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null") }}{% if not loop.last %}, {% endif %}{% endfor %})
-                            {{ profile.encode(operation.result, "value", "words", 0, "bytes", "2") }}
+                            val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", provider=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
+                            {{ profile.encode(operation.result, "value", "words", 0, "bytes", "2", provider=true) }}
 {% else %}
-                            provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                            provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", provider=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
                         }, { status, result, resultBytes -> nativeFinish({{ loop.index0 }}, complete, execute, status, result, resultBytes) })
 {% else %}
 {% if operation.result.c_name != "void" %}
-                        val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                        val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", provider=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% if profile.layout.byte_slots(operation.result) %}
                         val resultBytes = outputBytes ?: return@PolyGlueCallback 2
 {% endif %}
-                        {{ profile.encode(operation.result, "value", "output", 0, "resultBytes" if profile.layout.byte_slots(operation.result) else "null", "2") }}
+                        {{ profile.encode(operation.result, "value", "output", 0, "resultBytes" if profile.layout.byte_slots(operation.result) else "null", "2", provider=true) }}
 {% else %}
-                        provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                        provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", provider=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
                         0
 {% endif %}
@@ -106,6 +106,22 @@ internal object {{ interface.cpp_name }}Binding {
 
     // Takes over a reference that a native call returned.
     internal fun adopt(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(PolyGlueProvider.adopt(words, offset){% if interface.has_async %}, ServiceRegistry.context{% endif %})
+
+    // Retains a reference that native code lends to a Kotlin implementation for one call, so the implementation may keep it until it closes it.
+    internal fun retain(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(PolyGlueProvider.retain(words, offset){% if interface.has_async %}, ServiceRegistry.context{% endif %})
+
+    // Gives native code an owner token for the result of a Kotlin implementation. A returned proxy hands its reference over, and a Kotlin object becomes a new provider.
+    internal fun transfer(value: {{ interface.cpp_name }}): kotlin.LongArray {
+        if (value is Proxy) {
+            return value.owner.transfer()
+        }
+
+{% if implementable %}
+        return bind(value, ServiceRegistry.context{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %}).transfer()
+{% else %}
+        throw PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)
+{% endif %}
+    }
 
     // Lends a reference for one call. A proxy lends its own owner, and a Kotlin implementation gets a provider that the caller closes after the call.
     internal fun lend(value: {{ interface.cpp_name }}, lent: kotlin.collections.MutableList<AutoCloseable>): kotlin.LongArray {

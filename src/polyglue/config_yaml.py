@@ -23,10 +23,10 @@ def read_config_yaml(path: Path) -> ConfigDocument:
         with path.open("rb") as stream:
             raw = stream.read(MAX_BYTES + 1)
     except OSError as error:
-        raise config_error(path, "Cannot read the configuration file") from error
+        raise config_error(path, "CONFIG_READ", "Cannot read the configuration file") from error
 
     if len(raw) > MAX_BYTES:
-        raise config_error(path, "Configuration exceeds the byte limit")
+        raise config_error(path, "CONFIG_LIMIT", "Configuration exceeds the byte limit")
 
     try:
         text = raw.decode("utf-8", errors="strict")
@@ -36,20 +36,20 @@ def read_config_yaml(path: Path) -> ConfigDocument:
             if isinstance(event, CollectionStartEvent):
                 depth += 1
                 if depth > MAX_DEPTH:
-                    raise config_error(path, "Configuration exceeds the nesting limit", event.start_mark)
+                    raise config_error(path, "CONFIG_LIMIT", "Configuration exceeds the nesting limit", event.start_mark)
             elif isinstance(event, CollectionEndEvent):
                 depth -= 1
 
         document = yaml.compose(text, Loader=yaml.SafeLoader)
     except UnicodeError as error:
-        raise config_error(path, "Configuration must be valid UTF-8") from error
+        raise config_error(path, "CONFIG_ENCODING", "Configuration must be valid UTF-8") from error
     except ReaderError as error:
-        raise config_error(path, "Configuration contains an invalid YAML character") from error
+        raise config_error(path, "CONFIG_ENCODING", "Configuration contains an invalid YAML character") from error
     except yaml.MarkedYAMLError as error:
-        raise config_error(path, error.problem, error.problem_mark) from error
+        raise config_error(path, "CONFIG_SYNTAX", error.problem, error.problem_mark) from error
 
     if document is None:
-        raise config_error(path, "Configuration is empty")
+        raise config_error(path, "CONFIG_SYNTAX", "Configuration is empty")
 
     active: set[Node] = set()
     locations: dict[str, SourceSpan] = {}
@@ -60,10 +60,10 @@ def read_config_yaml(path: Path) -> ConfigDocument:
         remaining -= 1
 
         if remaining < 0 or depth > MAX_DEPTH:
-            raise config_error(path, "Configuration exceeds the expanded node or nesting limit", node.start_mark)
+            raise config_error(path, "CONFIG_LIMIT", "Configuration exceeds the expanded node or nesting limit", node.start_mark)
 
         if node in active:
-            raise config_error(path, "Configuration aliases form a cycle", node.start_mark)
+            raise config_error(path, "CONFIG_SYNTAX", "Configuration aliases form a cycle", node.start_mark)
 
         if isinstance(node, ScalarNode) and node.tag == STRING_TAG:
             return node.value
@@ -71,13 +71,13 @@ def read_config_yaml(path: Path) -> ConfigDocument:
         # Only YAML 1.2 core spellings are typed, so yes, on, 0x10 and 1_000 never become booleans or integers by accident.
         if isinstance(node, ScalarNode) and node.tag in SCALARS:
             if node.value not in SCALARS[node.tag]:
-                raise config_error(path, f"Use true, false or null instead of {node.value!r}, or quote the string", node.start_mark)
+                raise config_error(path, "CONFIG_SYNTAX", f"Use true, false or null instead of {node.value!r}, or quote the string", node.start_mark)
 
             return SCALARS[node.tag][node.value]
 
         if isinstance(node, ScalarNode) and node.tag == "tag:yaml.org,2002:int":
             if not INTEGER.fullmatch(node.value):
-                raise config_error(path, f"Integers use plain decimal digits: {node.value}", node.start_mark)
+                raise config_error(path, "CONFIG_SYNTAX", f"Integers use plain decimal digits: {node.value}", node.start_mark)
 
             return int(node.value)
 
@@ -101,9 +101,9 @@ def read_config_yaml(path: Path) -> ConfigDocument:
                 name = decode(key_node, depth + 1, key)
 
                 if not isinstance(name, str):
-                    raise config_error(path, "Configuration keys must be strings", key_node.start_mark)
+                    raise config_error(path, "CONFIG_SYNTAX", "Configuration keys must be strings", key_node.start_mark)
                 if name in mapping:
-                    raise config_error(path, f"Duplicate configuration key: {name}", key_node.start_mark)
+                    raise config_error(path, "CONFIG_DUPLICATE_KEY", f"Duplicate configuration key: {name}", key_node.start_mark)
 
                 child = f"{key}.{name}" if key else name
                 locations.setdefault(child, span(path, key_node.start_mark, key_node.end_mark))
@@ -112,7 +112,7 @@ def read_config_yaml(path: Path) -> ConfigDocument:
             active.remove(node)
             return mapping
 
-        raise config_error(path, f"Unsupported YAML value type: {node.tag}", node.start_mark)
+        raise config_error(path, "CONFIG_SYNTAX", f"Unsupported YAML value type: {node.tag}", node.start_mark)
 
     value = decode(document, 1, "")
     return ConfigDocument(path, value, locations)
@@ -122,7 +122,7 @@ def span(path: Path, start: yaml.Mark, end: yaml.Mark) -> SourceSpan:
     return SourceSpan(path.as_posix(), start.line + 1, start.column + 1, end.line + 1, end.column + 1, start.index, end.index)
 
 
-def config_error(path: Path, message: str, mark: yaml.Mark | None = None) -> SemanticError:
+def config_error(path: Path, code: str, message: str, mark: yaml.Mark | None = None) -> SemanticError:
     line, column, offset = (1, 1, 0) if mark is None else (mark.line + 1, mark.column + 1, mark.index)
     span = SourceSpan(path.as_posix(), line, column, line, column, offset, offset)
-    return SemanticError("SOURCE_CONFIG", message, span)
+    return SemanticError(code, message, span)

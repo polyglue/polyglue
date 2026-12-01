@@ -5,6 +5,7 @@ select_flutter_target() {
             platform=android
             device=${device#android:}
             android_sdk=${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}
+            android_ndk=30.0.16248370
             android_abi=$("$android_sdk/platform-tools/adb" -s "$device" shell getprop ro.product.cpu.abi)
             case "$android_abi" in
                 arm64-v8a) architecture=arm64 ;;
@@ -29,7 +30,7 @@ select_flutter_target() {
 configure_flutter_native_target() {
     case "$platform" in
         android)
-            ndk="$android_sdk/ndk/28.2.13676358"
+            ndk="$android_sdk/ndk/$android_ndk"
             set -- "$@" -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" -DANDROID_ABI="$android_abi" -DANDROID_PLATFORM=24
             ;;
         macos)
@@ -41,6 +42,14 @@ configure_flutter_native_target() {
     esac
 
     cmake -G Ninja -DCMAKE_BUILD_TYPE=Release "$@"
+}
+
+# The Flutter app builds with the same NDK as the native library and the Kotlin example, instead of the Flutter template default.
+align_flutter_android_ndk() {
+    gradle="$1/android/app/build.gradle.kts"
+    if ! grep -Fq "ndkVersion = \"$android_ndk\"" "$gradle"; then
+        printf '\nandroid {\n    ndkVersion = "%s"\n}\n' "$android_ndk" >>"$gradle"
+    fi
 }
 
 select_flutter_xcode_deployment() {

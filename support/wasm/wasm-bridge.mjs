@@ -85,6 +85,22 @@ export class WasmBridge {
         });
     }
 
+    // Retains an owner that native code lends to a JavaScript implementation for one call, so the implementation may keep it until it closes it.
+    retain(words) {
+        return this.#withWords(tokenWidth, (output) => {
+            this.#write(output, new BigUint64Array(tokenWidth));
+            check(this.#module._polyglue_wasm_provider_retain(...words, output));
+            return this.#remember(output);
+        });
+    }
+
+    // Hands the owner of a token to native code, which releases it after delivering a result, so the token no longer owns it.
+    transfer(token) {
+        const entry = this.#find(token);
+        this.#tokens.delete(token);
+        return entry.words.slice();
+    }
+
     // Takes over an owner that a native call returned in its result words.
     adopt(words) {
         return this.#token(words.slice(0, tokenWidth));

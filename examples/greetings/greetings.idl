@@ -8,9 +8,15 @@ interface Greeter +cpp {
     static create(prefix: string): Greeter;
     greet(name: string): Greeting;
     announce(listener: GreetingListener, name: string): int32;
+    relay(relay: GreeterRelay, name: string): Greeting;
 }
 
 /// A listener is implemented in each calling language and called back from C++.
 interface GreetingListener +cpp +kotlin +objc +swift +dart +js {
     onGreeting(greeting: Greeting): void;
+}
+
+/// A relay is implemented in each calling language. It receives a C++ greeter and returns the greeter C++ uses next.
+interface GreeterRelay +cpp +kotlin +objc +swift +dart +js {
+    forward(greeter: Greeter, name: string): Greeter;
 }

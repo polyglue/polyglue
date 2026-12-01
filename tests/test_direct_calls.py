@@ -142,11 +142,8 @@ def test_swift_types_wrap_optional_implementable_interfaces():
     ("target", "source", "message"),
     [
         ("swift", "interface Greeter +cpp +swift { static create(): Greeter; greet(): string; }", "Swift calls static operations only"),
-        ("swift", "interface Greeter +cpp { greet(): string; } interface Relay +swift { forward(greeter: Greeter): void; }", "A Swift implementation of Relay"),
         ("swift", "interface Greeter +cpp { async greet(): string; }", "Swift cannot call async operations"),
-        ("kotlin", "interface Greeter +cpp { greet(): string; } interface Relay +kotlin { forward(greeter: Greeter): void; }", "A Kotlin implementation of Relay"),
         ("objc", "interface Greeter +cpp +objc { static create(): Greeter; greet(): string; }", "Objective-C calls static operations only"),
-        ("objc", "interface Greeter +cpp { greet(): string; } interface Relay +objc { forward(greeter: Greeter): void; }", "An Objective-C implementation of Relay"),
         ("objc", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { badge(): Badge; }", "Interface references currently require"),
         ("kotlin", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { badge(): Badge; }", "Interface references currently require"),
         ("kotlin", "interface Greeter +cpp { greet(): string; } interface Desk +cpp { async open(): Greeter; }", "Async operations with interface references"),
@@ -184,7 +181,7 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert 'return bridge.callStatic("_polyglue_wasm_static_polyglue_greetings_static_greeter_create", 1, 4, true, false, (input, inputValues) => {' in script
     assert "}, (output, outputValues) => polyglueAdoptGreeter(bridge, output, 0));" in script
     assert "input.set(polyglueLendListener(bridge, polyglueArg1, polyglueLent), 0);" in script
-    assert 'const provider = bridge.lend("_polyglue_wasm_lend_polyglue_greetings_interface_listener", polyglueDispatchListener(value));' in script
+    assert 'const provider = bridge.lend("_polyglue_wasm_lend_polyglue_greetings_interface_listener", polyglueDispatchListener(bridge, value));' in script
     assert 'throw new TypeError("Expected a Greeter returned by a PolyGlue call, because it is implemented in another language");' in script
     assert "function polyglueDispatchGreeter" not in script
     assert 'suffix: "polyglue_greetings_interface_greeter", dispatch: null' in script
@@ -200,13 +197,39 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert "polyglue_wasm_service_set_polyglue_greetings_interface_greeter" not in glue and "polyglue_greetings_interface_greeter_wasm_table" not in glue
 
 
-@pytest.mark.parametrize(
-    ("source", "code", "message"),
-    [("interface Greeter +cpp { greet(): string; } interface Relay +js { forward(greeter: Greeter): void; }", "NATIVE_UNSUPPORTED", "A JavaScript implementation of Relay"), ("interface Greeter +cpp { static name(): string; greet(): string; }", "WASM_NAME_COLLISION", "JavaScript static name: name")],
-)
+@pytest.mark.parametrize(("source", "code", "message"), [("interface Greeter +cpp { static name(): string; greet(): string; }", "WASM_NAME_COLLISION", "JavaScript static name: name")])
 def test_wasm_rejects_unsupported_direct_calls_before_writing(tmp_path, source, code, message):
     with pytest.raises(SemanticError, match=message) as raised:
         compiler(tmp_path, source).generate("wasm", tmp_path / "out")
 
     assert raised.value.code == code
     assert not (tmp_path / "out").exists()
+
+
+RELAY = """
+interface Greeter +cpp { static create(): Greeter; greet(name: string): string; relay(relay: Relay): string; }
+interface Relay +cpp +kotlin +objc +swift +dart +js { forward(greeter: Greeter): Greeter; }
+"""
+
+
+@pytest.mark.parametrize(
+    ("target", "path", "expected"),
+    [
+        ("kotlin", "kotlin/app/greetings/RelayBinding.kt", ("provider.`forward`(GreeterBinding.retain(input, 0))", "GreeterBinding.transfer(value).copyInto(output, 0)")),
+        ("kotlin", "polyglue-kotlin.cpp", ("const auto released = polyglue_provider_release(value);",)),
+        ("swift", "polyglue-native.swift", ("greeter: try Greeter(provider: PolyGlueProvider(retaining: arg1))", "let lent = try polyglueLend(value)", "return submit(resultCookie, lent.borrow())")),
+        ("objc", "objc/polyglue-greetings-interface-relay.mm", ("polyglue::ObjcInterface<polyglue_greetings_interface_greeter_table>::retain(arg1)", "return submit(resultCookie, owner);")),
+        ("dart", "dart/lib/src/polyglue_greetings_interface_relay_adapter.dart", ("provider.forward(polyglueRetainGreeter(input, 0))", "polyglueTransferGreeter(value, output, 0);")),
+        ("dart", "polyglue-dart.cpp", ("const auto released = polyglue_provider_release(value);",)),
+        ("wasm", "polyglue-wasm.mjs", ("provider.forward(polyglueRetainGreeter(bridge, input, 0))", "output.set(polyglueTransferGreeter(bridge, value), 0);")),
+    ],
+)
+def test_managed_implementations_receive_and_return_interface_references(tmp_path, target, path, expected):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: greetings}\nsources: [greetings.idl]\ntargets:\n  cpp: {namespace: app}\n  kotlin: {package: app.greetings}\n  swift: {}\n  objc: {}\n  dart: {package: app_greetings}\n  wasm: {}\n", encoding="utf-8")
+    (tmp_path / "greetings.idl").write_text(RELAY, encoding="utf-8")
+    Compiler.from_file(config).generate(target, tmp_path / "out")
+    source = (tmp_path / "out" / path).read_text(encoding="utf-8")
+
+    for line in expected:
+        assert line in source

@@ -28,6 +28,10 @@ if [ ! -d "$work/app/$platform" ]; then
     flutter create --platforms="$platform" --empty --no-pub --project-name polyglue_flutter_login "$work/app"
 fi
 
+if [ "$platform" = android ]; then
+    align_flutter_android_ndk "$work/app"
+fi
+
 mkdir -p "$work/app/hook" "$work/app/integration_test" "$assets"
 cp "$example/pubspec.yaml" "$example/pubspec.lock" "$work/app/"
 cp "$example/lib/"*.dart "$repo/examples/login/login_session.dart" "$work/app/lib/"

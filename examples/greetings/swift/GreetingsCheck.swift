@@ -9,6 +9,14 @@ final class SwiftGreetingListener: GreetingListener, Sendable {
     }
 }
 
+// The relay greets with the C++ greeter it receives and hands the same greeter back.
+final class SwiftGreeterRelay: GreeterRelay, Sendable {
+    func forward(greeter: Greeter, name: String) throws -> Greeter {
+        _ = try greeter.greet(name: name)
+        return greeter
+    }
+}
+
 @main
 struct GreetingsCheck {
     // Swift calls the C++ factory on the type itself and passes its own listener as an ordinary argument.
@@ -21,6 +29,9 @@ struct GreetingsCheck {
         let count = try greeter.announce(listener: listener, name: "Bia")
         precondition(count == 2)
         precondition(listener.text.withLock { $0 } == "Hello, Bia")
+
+        let relayed = try greeter.relay(relay: SwiftGreeterRelay(), name: "Caio")
+        precondition(relayed.text == "Relayed, Caio" && relayed.count == 2)
         print("Swift direct calls passed")
     }
 }

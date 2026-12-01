@@ -93,6 +93,10 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_prov
     return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_release(*owner);
 }
 
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_provider_retain(const polyglue_token* borrowed, polyglue_token* retained) {
+    return borrowed == nullptr || retained == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_retain(*borrowed, retained);
+}
+
 extern "C" POLYGLUE_DART_EXPORT polyglue::detail::ByteValues* POLYGLUE_CALL polyglue_dart_values_create(std::uint32_t count) {
     return polyglue::detail::ByteValues::create(count).release();
 }

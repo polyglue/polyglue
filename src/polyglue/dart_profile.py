@@ -68,18 +68,17 @@ class DartProfile:
         for interface in self.interfaces.values():
             self.validate_references(interface, span)
 
-    # Dart passes a reference as a direct argument, and it receives only references it calls, because a received reference needs an explicit close.
+    # Dart receives a reference only to an interface it calls, because a received reference needs the explicit close that only call-only types declare. It may pass and return references to any interface.
     def validate_references(self, interface: NativeInterface, span: SourceSpan) -> None:
+        provided = interface.operations if interface.implementable_in("dart") and not interface.has_async else ()
+
         for operation in (*interface.operations, *interface.statics):
-            references = [(item, False) for item in (argument.type for argument in operation.arguments) if item.interface] + ([(operation.result, True)] if operation.result.interface else [])
+            received = ([operation.result] if operation.result.interface else []) + ([argument.type for argument in operation.arguments if argument.type.interface] if operation in provided else [])
 
-            if references and operation in interface.operations and interface.implementable_in("dart"):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"A Dart implementation of {interface.cpp_name} cannot take or return interface references yet. Mark the interface +cpp to call it from Dart", span)
-
-            for item, returned in references:
+            for item in received:
                 referenced = self.interfaces[item.interface]
 
-                if returned and referenced.implementable_in("dart"):
+                if referenced.implementable_in("dart"):
                     raise SemanticError("NATIVE_UNSUPPORTED", f"Dart receives references only to interfaces it calls, and Dart can implement {referenced.cpp_name}. Leave +dart out of its markers", span)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
@@ -253,14 +252,14 @@ class DartProfile:
         width, signed = TYPES[native_type.c_name]
         return f"checkedBigInt({value}, {signed})" if width == 64 else f"checkedInt({value}, {width}, {signed})"
 
-    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, *, provider: bool = False) -> str:
         if native_type.optional_payload is not None:
             payload = self.encode_value(native_type.optional_payload, "_polygluePayload", words, f"{offset} + 1", references, invalid)
             return f"if ({value} case final _polygluePayload?) {{ {words}[{offset}] = 1; {payload}; }} else {{ {words}[{offset}] = 0; }}"
 
-        return self.encode_value(native_type, value, words, offset, references, invalid) + ";"
+        return self.encode_value(native_type, value, words, offset, references, invalid, provider=provider) + ";"
 
-    def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
+    def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, *, provider: bool = False) -> str:
         if native_type.boolean:
             return f"{words}[{offset}] = {value} ? 1 : 0"
 
@@ -280,7 +279,11 @@ class DartProfile:
             return f"{references}.writeBytes({offset}, {value})"
 
         # A lent reference stays valid until the call returns, and the caller then closes the Dart implementations it bound.
+        # A Dart implementation hands native code an owner for its result, and a caller lends its argument for the call.
         if native_type.interface:
+            if provider:
+                return f"polyglueTransfer{native_type.cpp_name}({value}, {words}, {offset})"
+
             return f"polyglueLend{native_type.cpp_name}(polyglueBridge, {value}, polyglueLent, {words}, {offset})"
 
         if native_type.record:
@@ -296,7 +299,7 @@ class DartProfile:
         return f"{words}[{offset}] = {carrier}"
 
     @staticmethod
-    def decode(native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+    def decode(native_type: NativeType, words: str, offset: str | int, references: str, *, provider: bool = False) -> str:
         if native_type.optional_payload is not None:
             payload = DartProfile.decode(native_type.optional_payload, words, f"{offset} + 1", references)
             return f"switch ({words}[{offset}]) {{ 0 => null, 1 => {payload}, _ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor) }}"
@@ -317,8 +320,11 @@ class DartProfile:
             reader = "readText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "readBytes"
             return f"{references}.{reader}({offset})"
 
-        # Dart takes over a reference that a native call returned, and the proxy releases it on close.
+        # Dart takes over a reference that a native call returned, and retains one that native code lends to a Dart implementation for its call. The proxy releases it on close.
         if native_type.interface:
+            if provider:
+                return f"polyglueRetain{native_type.cpp_name}({words}, {offset})"
+
             return f"polyglueAdopt{native_type.cpp_name}(polyglueBridge, {words}, {offset})"
 
         if native_type.record:

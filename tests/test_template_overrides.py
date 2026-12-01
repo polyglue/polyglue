@@ -116,7 +116,7 @@ def test_invalid_template_settings_fail_before_any_output(tmp_path, templates, m
 
     error = failure(compiler, "c", tmp_path / "out")
 
-    assert error.code == "SOURCE_CONFIG"
+    assert error.code.startswith("CONFIG_")
     assert message in str(error)
     assert not (tmp_path / "out").exists()
 

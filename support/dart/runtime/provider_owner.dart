@@ -26,6 +26,17 @@ final class ProviderOwner {
     }
   }
 
+  // Gives up the token without releasing it, because native code now owns the reference.
+  Pointer<PolyGlueToken> _detach() {
+    final token = _token;
+    if (token == nullptr || _closing || _borrows != 0) {
+      throw const PolyGlueError(PolyGlueStatus.staleHandle);
+    }
+
+    _token = nullptr;
+    return token;
+  }
+
   void close() {
     final token = _token;
     if (token == nullptr || _closing) {

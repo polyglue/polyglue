@@ -7,6 +7,13 @@ final class PolyGlueProvider {
         owner = token
     }
 
+    // Native code lends a reference only for the current call, so a provider that outlives the call retains it.
+    init(retaining token: polyglue_token) throws {
+        var retained = polyglue_token()
+        try PolyGlueProvider.check(polyglue_provider_retain(token, &retained))
+        owner = retained
+    }
+
     deinit {
         precondition(polyglue_provider_release(owner) == POLYGLUE_OK)
     }

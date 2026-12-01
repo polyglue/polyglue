@@ -28,6 +28,7 @@ if [ "$platform" = android ]; then
     cp "$work/kotlin/support/kotlin/"*.kt "$work/kotlin/support/kotlin-async/"*.kt "$kotlin/polyglue/support/"
     cp "$work/native-$architecture/libplayback.so" "$work/app/native/$architecture/"
 
+    align_flutter_android_ndk "$work/app"
     gradle="$work/app/android/app/build.gradle.kts"
     if ! grep -Fq 'kotlinx-coroutines-core' "$gradle"; then
         cat >>"$gradle" <<'GRADLE'

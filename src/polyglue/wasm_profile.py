@@ -37,10 +37,6 @@ class WasmProfile:
                 if operation.cpp_name in {"name", "then"}:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript static name: {operation.cpp_name}", span)
 
-            # A JavaScript implementation receives and returns plain values. Interface references reach JavaScript only through its own calls.
-            if interface.implementable_in("js") and any(item.interface for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"A JavaScript implementation of {interface.cpp_name} cannot take or return interface references yet. Mark the interface +cpp to call it from JavaScript", span)
-
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["wasm_default"] = wasm_default
         return {f"polyglue-wasm.{extension}": environment.get_template(f"wasm/bindings.{extension}.jinja").render(plan=plan, profile=self).encode("utf-8") for extension in ("cpp", "mjs", "d.mts")}
@@ -133,16 +129,19 @@ class WasmProfile:
         width, signed = TYPES[native_type.c_name]
         return f"requireInteger({value}, {width}, {signed})"
 
-    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, *, provider: bool = False) -> str:
         if native_type.optional_payload is not None:
             payload = self.encode_value(native_type.optional_payload, "polygluePayload", words, f"{offset} + 1", references, invalid)
             return f"{{ const polygluePayload = {value}; if (polygluePayload === null) {{ {words}[{offset}] = 0n; }} else {{ {words}[{offset}] = 1n; {payload}; }} }}"
 
-        return self.encode_value(native_type, value, words, offset, references, invalid) + ";"
+        return self.encode_value(native_type, value, words, offset, references, invalid, provider=provider) + ";"
 
-    def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
-        # A proxy lends its own owner, and a JavaScript implementation gets a provider that the caller closes after the call.
+    def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, *, provider: bool = False) -> str:
+        # A proxy lends its own owner, and a JavaScript implementation gets a provider that the caller closes after the call. A JavaScript implementation hands its result over to native code.
         if native_type.interface:
+            if provider:
+                return f"{words}.set(polyglueTransfer{native_type.cpp_name}(bridge, {value}), {offset})"
+
             return f"{words}.set(polyglueLend{native_type.cpp_name}(bridge, {value}, polyglueLent), {offset})"
 
         if native_type.record:
@@ -172,7 +171,7 @@ class WasmProfile:
         return f"{words}[{offset}] = BigInt.asUintN(64, BigInt({self.validate(native_type, value)}))"
 
     @staticmethod
-    def decode(native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+    def decode(native_type: NativeType, words: str, offset: str | int, references: str, *, provider: bool = False) -> str:
         if native_type.optional_payload is not None:
             payload = WasmProfile.decode(native_type.optional_payload, words, f"{offset} + 1", references)
             return f"decodeOptional({words}[{offset}], () => {payload})"
@@ -187,9 +186,10 @@ class WasmProfile:
             payload = f", {references}" if native_type.owned_name else ""
             return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload})"
 
-        # JavaScript only receives interface references as results of its own calls, so it adopts the owner.
+        # JavaScript adopts the owner a call returns, and retains an argument native code lends to a JavaScript implementation.
         if native_type.interface:
-            return f"polyglueAdopt{native_type.cpp_name}(bridge, {words}, {offset})"
+            conversion = "Retain" if provider else "Adopt"
+            return f"polyglue{conversion}{native_type.cpp_name}(bridge, {words}, {offset})"
 
         if native_type.array_element is not None:
             reader = "readScalarList" if native_type.identity[0] == "list" else "readArray"

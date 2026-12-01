@@ -85,7 +85,7 @@ def test_rejects_invalid_or_unsupported_source_manifest(tmp_path, text, message)
     with pytest.raises(SemanticError, match=message) as raised:
         analyze_source_config(config)
 
-    assert raised.value.code == "SOURCE_CONFIG"
+    assert raised.value.code.startswith("CONFIG_")
 
 
 def test_module_name_defaults_to_manifest_directory(tmp_path):
@@ -102,7 +102,7 @@ def test_rejects_invalid_module_name_derived_from_directory(tmp_path, directory)
     with pytest.raises(SemanticError, match="Set module.name") as raised:
         analyze_source_config(config)
 
-    assert raised.value.code == "SOURCE_CONFIG"
+    assert raised.value.code.startswith("CONFIG_")
 
 
 def test_target_blocks_declare_targets_settings_and_outputs(tmp_path):
@@ -181,7 +181,7 @@ def test_rejects_unsafe_malformed_or_unbounded_yaml(tmp_path, content, message):
     with pytest.raises(SemanticError, match=message) as raised:
         read_config_yaml(path)
 
-    assert raised.value.code == "SOURCE_CONFIG"
+    assert raised.value.code.startswith("CONFIG_")
     assert raised.value.span.source_name == path.as_posix()
 
 
@@ -241,7 +241,7 @@ def test_compiler_limits_accept_only_positive_integers(tmp_path, value):
     with pytest.raises(SemanticError) as raised:
         analyze_source_config(module)
 
-    assert raised.value.code == "SOURCE_CONFIG"
+    assert raised.value.code.startswith("CONFIG_")
 
 
 @pytest.mark.parametrize(("text", "message"), [("compiler: {limits: {max_depth: 3}}", "Unknown or unsupported compiler.limits keys: max_depth"), ("compiler: {cache: true}", "Unknown or unsupported compiler keys: cache"), ("compiler: []", "compiler must be a mapping")])

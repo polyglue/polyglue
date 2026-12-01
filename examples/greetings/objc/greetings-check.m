@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 
+#import "objc-greeter-relay.h"
 #import "objc-greeting-listener.h"
 #import "polyglue-objc.h"
 
@@ -23,6 +24,12 @@ int main(void) {
         int32_t count = 0;
 
         if (![greeter announce:listener name:@"Bia" result:&count error:&error] || count != 2 || ![listener.text isEqualToString:@"Hello, Bia"]) {
+            return EXIT_FAILURE;
+        }
+
+        PolyGlueGreetingsGreeting *relayed = [greeter relay:[[ObjcGreeterRelay alloc] init] name:@"Caio" error:&error];
+
+        if (relayed == nil || ![relayed.text isEqualToString:@"Relayed, Caio"] || relayed.count != 2) {
             return EXIT_FAILURE;
         }
 

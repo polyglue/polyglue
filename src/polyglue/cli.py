@@ -15,7 +15,7 @@ from polyglue.source_config import analyze_source_config, load_source_config, ma
 from polyglue.source_span import SourceSpan
 
 
-def main(argv: list[str] | None = None) -> int:
+def command_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="polyglue", description="PolyGlue interface compiler")
     parser.add_argument("--version", action="version", version=f"%(prog)s {version('polyglue')}")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -36,7 +36,12 @@ def main(argv: list[str] | None = None) -> int:
 
     generate.add_argument("--output", type=Path, help="Output directory. Defaults to targets.<target>.output or generated/<target> beside the module YAML")
     generate.add_argument("--overwrite-owned", action="store_true")
-    options = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    options = command_parser().parse_args(argv)
+    scope: dict[str, str | None] = {"module": None, "target": None}
 
     if options.command == "schema":
         print(json.dumps(schema_document(), indent=2))
@@ -57,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
             # Every selected plan is validated before any output is written.
             for module, targets in jobs:
                 for target in targets:
+                    scope.update(module=".".join(module), target=target)
                     compiler.validate(target, module)
 
             if options.command == "validate":
@@ -67,6 +73,7 @@ def main(argv: list[str] | None = None) -> int:
 
                 for module, targets in jobs:
                     for target in targets:
+                        scope.update(module=".".join(module), target=target)
                         output = options.output or compiler.prepare_output(target, module)
                         files = compiler.generate(target, output, module=module, overwrite_owned=options.overwrite_owned)
                         results.append({"module": ".".join(module), "target": target, "output": str(output), "files": list(files)})
@@ -75,8 +82,9 @@ def main(argv: list[str] | None = None) -> int:
                 message = "\n".join(f"Generated {len(result['files'])} {result['target']} files for {result['module']} in {result['output']}." for result in results)
     except SemanticError as error:
         if options.json:
-            diagnostic = {"code": error.code, "message": str(error), "span": asdict(error.span), "related": [asdict(span) for span in error.related]}
-            print(json.dumps(diagnostic), file=sys.stderr)
+            related = sorted((asdict(span) for span in error.related), key=lambda span: (span["source_name"], span["start_offset"], span["end_offset"]))
+            diagnostic = {"code": error.code, "severity": error.diagnostic.severity.value, "message": str(error), "guidance": error.diagnostic.guidance, "module": scope["module"], "target": scope["target"], "span": asdict(error.span), "related": related}
+            print(json.dumps(diagnostic, sort_keys=True), file=sys.stderr)
         else:
             span = error.span
             print(f"{span.source_name}:{span.line}:{span.column}: {error.code}: {error}", file=sys.stderr)

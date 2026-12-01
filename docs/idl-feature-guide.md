@@ -601,7 +601,7 @@ val count = greeter.announce(KotlinListener(), "Ana")
 const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.text) }, "Ana");
 ```
 
-A Swift, Kotlin or JavaScript implementation cannot take or return interfaces yet, and interfaces inside records, optionals and lists still need C or C++.
+An implementation in any language can take and return interfaces, such as a listener that receives a C++ object. Interfaces inside records, optionals and lists, and async operations that take or return interfaces, still need C or C++.
 
 ## Inheritance
 

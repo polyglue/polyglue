@@ -77,14 +77,9 @@ class ObjcProfile:
                 if METHOD_FAMILY.match(operation.cpp_name):
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C operation conflicts with an ARC method family: {operation.cpp_name}", span)
 
-            values = any(item.interface for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments)))
-
-            # Objective-C calls static operations through the class of a call-only interface, and its own implementations exchange only plain values.
+            # Objective-C calls static operations through the class of a call-only interface.
             if interface.implementable_in("objc") and interface.statics:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C calls static operations only on an interface it cannot implement. Remove +objc from {interface.cpp_name} or move the static operations", span)
-
-            if interface.implementable_in("objc") and values and not interface.statics_of:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"An Objective-C implementation of {interface.cpp_name} cannot take or return interface references yet. Mark the interface +cpp to call it from Objective-C", span)
 
     def validate_type(self, name: str, span: SourceSpan) -> None:
         if name in IMPORT_TYPES or f"{self.prefix}{name}" in {"NSData", "NSNumber", "NSObject", "NSString", "PolyGlueObjcProvider"}:

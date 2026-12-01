@@ -108,7 +108,7 @@ def test_configuration_diagnostics_point_at_the_yaml_key(tmp_path, text, line, c
     with pytest.raises(SemanticError) as raised:
         analyze_source_config(config)
 
-    assert raised.value.code == "SOURCE_CONFIG"
+    assert raised.value.code.startswith("CONFIG_")
     assert (raised.value.span.line, raised.value.span.column) == (line, column)
 
 

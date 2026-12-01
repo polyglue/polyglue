@@ -25,5 +25,5 @@ class ConfigDocument:
 
         return SourceSpan(self.path.as_posix(), 1, 1, 1, 1, 0, 0)
 
-    def error(self, message: str, key: str | None = None) -> SemanticError:
-        return SemanticError("SOURCE_CONFIG", message, self.span(key))
+    def error(self, code: str, message: str, key: str | None = None) -> SemanticError:
+        return SemanticError(code, message, self.span(key))

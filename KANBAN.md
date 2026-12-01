@@ -2,17 +2,17 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (114 tasks) | DOING (2 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (4 tasks) | DONE (80 tasks, 30 days) |
+| TODO (109 tasks) | DOING (2 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (9 tasks) | DONE (80 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-529 · Call interfaces directly in the Djinni style, with service slots as an optional feature](#kb-529)**<br>🔴 critical · `feature` · 9/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | — | — | **[KB-479 · Complete the untrusted-input security review with negative tests](#kb-479)**<br>🟠 high · `test` · 4/10 | **[KB-525 · Use camelCase for every C, C++ and Objective-C++ variable, parameter and member](#kb-525)**<br>🔴 critical · `refactor` · 7/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 | **[KB-524 · Implement and use the media player service in every language](#kb-524)**<br>🟠 high · `docs` · 7/10 |
 | **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | — | — | — | **[KB-408 · Publish a machine-readable configuration schema with setting origins](#kb-408)**<br>🟡 medium · `feature` · 5/10 | **[KB-523 · Generate the service slot API for JS/TS on WASM](#kb-523)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-522 · Generate the service slot API for Dart](#kb-522)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-521 · Generate the service slot API for Kotlin](#kb-521)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-381 · Generate cross-module imports for Kotlin](#kb-381)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-520 · Generate the service slot API for Swift](#kb-520)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-382 · Generate cross-module imports for Dart](#kb-382)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-519 · Generate the service slot API for C and C++](#kb-519)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-383 · Generate cross-module imports for WASM and JS/TS](#kb-383)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-518 · Replace the registry with process-wide service slots in the core and C ABI](#kb-518)**<br>🔴 critical · `feature` · 8/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | **[KB-437 · Add a typed diagnostic registry with severity and guidance](#kb-437)**<br>🟡 medium · `feature` · 5/10 | **[KB-522 · Generate the service slot API for Dart](#kb-522)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 | — | — | — | **[KB-487 · Add the documentation workflow with link, anchor and snippet checks](#kb-487)**<br>🟡 medium · `ci` · 3/10 | **[KB-521 · Generate the service slot API for Kotlin](#kb-521)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-381 · Generate cross-module imports for Kotlin](#kb-381)**<br>🟠 high · `feature` · 5/10 | — | — | — | **[KB-476 · Add Hypothesis property tests for the generator](#kb-476)**<br>🟢 low · `test` · 3/10 | **[KB-520 · Generate the service slot API for Swift](#kb-520)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-382 · Generate cross-module imports for Dart](#kb-382)**<br>🟠 high · `feature` · 5/10 | — | — | — | **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 | **[KB-519 · Generate the service slot API for C and C++](#kb-519)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-383 · Generate cross-module imports for WASM and JS/TS](#kb-383)**<br>🟠 high · `feature` · 5/10 | — | — | — | **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 | **[KB-518 · Replace the registry with process-wide service slots in the core and C ABI](#kb-518)**<br>🔴 critical · `feature` · 8/10 |
 | **[KB-386 · Pass interface references as values in Swift, Objective-C, Kotlin, Dart and WASM](#kb-386)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-516 · Generate the service slot API for Objective-C](#kb-516)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-394 · Generate Result for Objective-C and WASM/JS/TS](#kb-394)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-515 · Give every C++ function an owning class and namespace](#kb-515)**<br>🟠 high · `refactor` · 5/10 |
 | **[KB-397 · Generate enum and flags lists for managed targets](#kb-397)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
@@ -86,7 +86,6 @@
 | **[KB-433 · Compute generation input fingerprints and base reuse on them](#kb-433)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-434 · Write the complete generated manifest](#kb-434)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | — |
 | **[KB-435 · Track retired files and add explicit cleanup](#kb-435)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
-| **[KB-437 · Add a typed diagnostic registry with severity and guidance](#kb-437)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | — |
 | **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-456 · Generate static operations for the managed targets](#kb-456)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
@@ -100,7 +99,6 @@
 | **[KB-477 · Add native fuzz targets for the ABI converters](#kb-477)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | — |
 | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | — |
 | **[KB-485 · Record physical-device smoke tests for Android and iOS](#kb-485)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | — |
-| **[KB-487 · Add the documentation workflow with link, anchor and snippet checks](#kb-487)**<br>🟡 medium · `ci` · 3/10 | — | — | — | — | — |
 | **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | — |
 | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 | — | — | — | — | — |
 | **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
@@ -114,10 +112,7 @@
 | **[KB-436 · Plan the output file inventory during validate](#kb-436)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | — |
-| **[KB-476 · Add Hypothesis property tests for the generator](#kb-476)**<br>🟢 low · `test` · 3/10 | — | — | — | — | — |
 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | — |
-| **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 | — | — | — | — | — |
-| **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 | — | — | — | — | — |
 
 <!-- KANBAN:BOARD:END -->
 
@@ -2765,10 +2760,11 @@ Case-folded duplicate paths and reserved filenames are found only at publish tim
 ### KB-437
 
 - **Title:** Add a typed diagnostic registry with severity and guidance
-- **Status:** todo
+- **Status:** testing
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
+- **Progress:** A diagnostic catalog holds every code with severity, summary and guidance, `SemanticError` rejects an unregistered code, `SOURCE_CONFIG` is split into eleven specific codes, JSON diagnostics carry severity and guidance, and `docs/diagnostics.md` lists every code, with tests that keep the source, catalog and guide in sync. Waiting for hosted CI.
 
 #### Description
 
@@ -3640,10 +3636,11 @@ Section 17 requires an inventory derived from section 7, not from generator outp
 ### KB-476
 
 - **Title:** Add Hypothesis property tests for the generator
-- **Status:** todo
+- **Status:** testing
 - **Type:** test
 - **Priority:** low
 - **Complexity:** 3
+- **Progress:** `tests/test_properties.py` checks integer ranges, float64 and float32 conversion, string escapes and naming with Hypothesis. It found that casing is not idempotent for one-letter words and digits next to letters, which [KB-417](#kb-417) owns. Waiting for hosted CI.
 
 #### Description
 
@@ -3868,10 +3865,11 @@ Only python.yml uploads artifacts (section 18).
 ### KB-487
 
 - **Title:** Add the documentation workflow with link, anchor and snippet checks
-- **Status:** todo
+- **Status:** testing
 - **Type:** ci
 - **Priority:** medium
 - **Complexity:** 3
+- **Progress:** `tools/check-docs.py` checks relative links, anchors, labeled and closed code fences and documented `polyglue` commands, with its own tests, and the new `docs.yml` workflow runs it. It reports no findings on the repository. Waiting for hosted CI.
 
 #### Description
 
@@ -3889,11 +3887,11 @@ Sections 18 and 19 require documentation checks.
 ### KB-488
 
 - **Title:** Cancel superseded runs and scope the caches
-- **Status:** todo
+- **Status:** testing
 - **Type:** ci
 - **Priority:** low
 - **Complexity:** 2
-- **Progress:** All ten workflows now have a concurrency group per workflow and ref with `cancel-in-progress`, so superseded push and pull request runs are cancelled. Cache keys are not yet aligned with section 18.4: only uv and Gradle caches exist, and only Gradle is read-only outside main.
+- **Progress:** Every uv cache is keyed by `uv.lock`, the uv version and `.python-version` and saved only on main, and the Gradle cache key includes the workflow that pins the JDK and NDK. Waiting for hosted CI.
 
 #### Description
 
@@ -3911,10 +3909,11 @@ Cancel superseded runs and key every cache by the inputs and trust domain sectio
 ### KB-489
 
 - **Title:** Align the Android NDK version across workflows
-- **Status:** todo
+- **Status:** testing
 - **Type:** ci
 - **Priority:** low
 - **Complexity:** 2
+- **Progress:** Flutter now uses NDK `30.0.16248370`, like Kotlin, through one `android_ndk` variable that also sets `ndkVersion` in the generated Flutter app. Waiting for hosted Flutter CI.
 
 #### Description
 
@@ -4866,7 +4865,7 @@ The owner wants each support library to follow its own language's naming. The C 
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** The IDL markers, call-only interfaces in the languages a marker does not name, `static` only on `+c` or `+cpp` interfaces, interface values in both directions and `set` only in implementing languages work for C, C++, Kotlin, Swift, Objective-C, Dart and JS/TS. `examples/greetings` checks a static factory, a call and a listener from each language. The getting started guide uses factories and listeners, and service slots are the shared-instance alternative. Locally lint, 682 tests at 100% coverage, the CXX, C, Objective-C, Swift and Support workflows, the Android assemble, the strict `tsc` checks and the Dart and WASM native syntax checks pass. Dart, WASM and the Android emulator run need hosted CI. Interfaces inside records, optionals and lists and with async operations on the managed targets, and managed implementations whose operations take interfaces, still fail with `NATIVE_UNSUPPORTED`.
+- **Progress:** Every target has the markers, call-only interfaces, `static` on `+c` or `+cpp` interfaces, interface values in both directions, `set` only in implementing languages, and managed implementations that take and return interface references. `examples/greetings` checks a factory, a call, a listener and a relay that receives and returns a C++ object from each language. Locally lint, 732 tests at 100% coverage, the CXX, C, Objective-C, Swift and Support workflows, the Android assemble, the strict `tsc` checks and the Dart and WASM native syntax checks pass, while Dart, WASM and the emulator run need hosted CI. Interfaces inside records, optionals and lists, async operations carrying interfaces on the managed targets, Swift statics on an interface Swift implements and Swift calls to async operations of a call-only interface still fail with `NATIVE_UNSUPPORTED`.
 
 #### Description
 

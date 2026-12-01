@@ -19,6 +19,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_provider_release(s
     return polyglue_provider_release({{originLow, originHigh}, context, ticket});
 }
 
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_provider_retain(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket, polyglue_token* retained) {
+    return retained == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_retain({{originLow, originHigh}, context, ticket}, retained);
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_observation_close(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
     return polyglue_service_observation_close({{originLow, originHigh}, context, ticket});
 }

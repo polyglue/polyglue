@@ -23,6 +23,7 @@ template <>
 struct ObjcInterface<{{ interface.c_name }}_table> {
     static PolyGlueObjcProvider *_Nullable lend({{ object }}_Nullable value, NSError *_Nullable *_Nullable error);
     static {{ object }}_Nullable adopt(polyglue_token owner);
+    static {{ object }}_Nullable retain(polyglue_token owner);
 };
 {% endfor %}
 

@@ -15,7 +15,7 @@ uv sync --locked
 sh examples/flutter/login/check.sh
 ```
 
-For iOS, start a simulator and pass its ID. For Android, use the API 36 SDK, NDK `28.2.13676358` and the serial of a running ARM64 or x86-64 emulator.
+For iOS, start a simulator and pass its ID. For Android, use the API 36 SDK, NDK `30.0.16248370` and the serial of a running ARM64 or x86-64 emulator.
 
 ```sh
 sh examples/flutter/login/check.sh "$PWD/build/flutter-login-ios" YOUR_SIMULATOR_ID

@@ -95,7 +95,7 @@ int32_t count = 0;
 [greeter announce:[[ObjcGreetingListener alloc] init] name:@"Bia" result:&count error:&error];
 ```
 
-An interface marked `+objc` is a protocol that Objective-C implements. Pass your object as an ordinary argument, and C++ calls it back during the call. Only a language that may implement an interface gets `set` on its service class, so a `+cpp` interface has `get` but no `set` in Objective-C. An Objective-C implementation cannot take or return interfaces yet. This code comes from [examples/greetings](../../examples/greetings).
+An interface marked `+objc` is a protocol that Objective-C implements. Pass your object as an ordinary argument, and C++ calls it back during the call. Only a language that may implement an interface gets `set` on its service class, so a `+cpp` interface has `get` but no `set` in Objective-C. An Objective-C implementation can take and return interfaces: it receives a C++ object as an ordinary value, and ARC releases it like any other object. This code comes from [examples/greetings](../../examples/greetings).
 
 ## Implement and call an interface
 

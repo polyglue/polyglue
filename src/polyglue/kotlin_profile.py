@@ -37,10 +37,6 @@ class KotlinProfile:
             self.reserve(f"{interface.cpp_name}Binding", names, span)
             self.reserve_facade(f"{interface.cpp_name}Registry", names, span)
 
-            # A Kotlin implementation receives and returns plain values. Interface references reach Kotlin only through its own calls.
-            if interface.implementable_in("kotlin") and any(item.interface for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"A Kotlin implementation of {interface.cpp_name} cannot take or return interface references yet. Mark the interface +cpp to call it from Kotlin", span)
-
             for operation in interface.operations:
                 if operation.cpp_name in OBJECT_MEMBERS:
                     raise SemanticError("KOTLIN_NAME_COLLISION", f"Kotlin operation conflicts with a JVM object member: {operation.cpp_name}", span)
@@ -139,7 +135,7 @@ class KotlinProfile:
 
         return SCALAR_TYPES[native_type.c_name]
 
-    def decode(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+    def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, *, provider: bool = False) -> str:
         if native_type.optional_payload is not None:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
             return f"polyglueRead_{native_type.c_name}({words}, {offset}{payload})"
@@ -169,9 +165,10 @@ class KotlinProfile:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
             return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload})"
 
-        # Kotlin only receives interface references as results of its own calls, so it adopts the owner token.
+        # A call result hands Kotlin its owner token, and an argument of a Kotlin implementation is lent only for the call, so Kotlin retains it.
         if native_type.interface:
-            return f"{native_type.cpp_name}Binding.adopt({words}, {offset})"
+            conversion = "retain" if provider else "adopt"
+            return f"{native_type.cpp_name}Binding.{conversion}({words}, {offset})"
 
         if native_type.nominal:
             conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
@@ -183,7 +180,7 @@ class KotlinProfile:
     def needs_failure_status(self, native_type: NativeType) -> bool:
         return any(kind == "POLYGLUE_VALUE_UTF8" or kind.startswith("POLYGLUE_LIST_") for _, _, kind in self.layout.byte_slots(native_type))
 
-    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str) -> str:
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, *, provider: bool = False) -> str:
         if native_type.optional_payload is not None:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
 
@@ -224,8 +221,11 @@ class KotlinProfile:
 
             return f"polyglueWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
 
-        # A lent reference stays valid until the call returns, and the caller then closes the providers it created.
+        # A lent reference stays valid until the call returns, and the caller then closes the providers it created. A Kotlin implementation transfers an owner token for its result, which the native glue releases after delivering it.
         if native_type.interface:
+            if provider:
+                return f"{native_type.cpp_name}Binding.transfer({value}).copyInto({words}, {offset})"
+
             return f"{native_type.cpp_name}Binding.lend({value}, polyglueLent).copyInto({words}, {offset})"
 
         if native_type.nominal:

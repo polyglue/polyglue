@@ -17,7 +17,7 @@ For iOS, start a simulator and pass its ID. Use a separate build directory. XCTe
 sh examples/flutter/audio/check.sh "$PWD/build/flutter-audio-ios" YOUR_SIMULATOR_ID
 ```
 
-For Android, install the API 36 SDK and NDK `28.2.13676358`. Start an ARM64 or x86-64 emulator and use its serial from `adb devices`.
+For Android, install the API 36 SDK and NDK `30.0.16248370`. Start an ARM64 or x86-64 emulator and use its serial from `adb devices`.
 
 ```sh
 sh examples/flutter/audio/check.sh "$PWD/build/flutter-audio-android" android:emulator-5554

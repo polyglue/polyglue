@@ -87,14 +87,14 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
 {% for operation in interface.operations %}
             case {{ loop.index0 }}:
 {% if operation.result.c_name != "void" %}
-                final value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+                final value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues", provider=true) }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.result_arguments %}
 {{ encode_result(operation.result, profile) }}
 {% else %}
-                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
+                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor", provider=true) }}
 {% endif %}
 {% else %}
-                provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+                provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues", provider=true) }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% endif %}
                 return;
 {% endfor %}
@@ -128,10 +128,32 @@ void polyglueLend{{ interface.cpp_name }}(DartBridge bridge, {{ interface.cpp_na
     bridge.lendOwner(owner, words + offset);
 {% endif %}
 }
+
+/// Hands native code an owner of {{ interface.cpp_name }} for the result of a Dart implementation. A returned proxy hands its reference over.
+void polyglueTransfer{{ interface.cpp_name }}({{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {
+    final bridge = DartBridge.current;
+{% if call_only %}
+    bridge.transferOwner((value as _Proxy)._owner, words + offset);
+{% else %}
+
+    if (value is _Proxy) {
+        bridge.transferOwner(value._owner, words + offset);
+        return;
+    }
+
+    bridge.transferOwner(bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value)), words + offset);
+{% endif %}
+}
 {% if call_only %}
 
 /// Takes over a reference of {{ interface.cpp_name }} that a native call returned.
 {{ interface.cpp_name }} polyglueAdopt{{ interface.cpp_name }}(DartBridge bridge, Pointer<Uint64> words, int offset) => _Proxy(bridge, bridge.adoptOwner(words + offset));
+
+/// Retains a reference of {{ interface.cpp_name }} that native code lends to a Dart implementation for one call.
+{{ interface.cpp_name }} polyglueRetain{{ interface.cpp_name }}(Pointer<Uint64> words, int offset) {
+    final bridge = DartBridge.current;
+    return _Proxy(bridge, bridge.retainOwner(words + offset));
+}
 {% endif %}
 {% endif %}
 

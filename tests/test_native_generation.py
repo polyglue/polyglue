@@ -1002,9 +1002,7 @@ def test_optional_record_operation_fingerprint_tracks_payload_layout(tmp_path):
     assert original.interfaces[0].operations[0].async_contract != changed.interfaces[0].operations[0].async_contract
 
 
-@pytest.mark.parametrize(
-    ("declarations", "message"), [("record Badge { owner: Service; } interface Service { id(): int32; }", "Interface references currently require the C or C\\+\\+ target"), ("interface Service { relay(other: Service): int32; }", "An Objective-C implementation of Service cannot take or return interface references")]
-)
+@pytest.mark.parametrize(("declarations", "message"), [("record Badge { owner: Service; } interface Service { id(): int32; }", "Interface references currently require the C or C\\+\\+ target")])
 def test_interface_references_require_a_native_target(tmp_path, declarations, message):
     compiler = Compiler.from_file(project(tmp_path, declarations))
 

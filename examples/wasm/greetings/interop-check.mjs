@@ -32,6 +32,14 @@ export async function verifyInterop(createModule, api) {
         check(greeter.announce(listener, "Bia") === 2, "C++ returns its count after calling the listener");
         check(heard.join("|") === "Hello, Bia 2", "C++ called the JavaScript listener during the call");
         check(Greeter.create("Hi").greet("Caio").text === "Hi, Caio", "Every factory call creates a separate C++ object");
+        const relay = {
+            forward(received, name) {
+                received.greet(name);
+                return received;
+            },
+        };
+        const relayed = greeter.relay(relay, "Duda");
+        check(relayed.text === "Relayed, Duda" && relayed.count === 2, "C++ keeps calling the greeter the JavaScript relay returned");
         throws((error) => error instanceof TypeError, () => greeter.announce({}, "Davi"), "A listener without onGreeting is rejected before C++ runs");
         throws((error) => error instanceof TypeError, () => services.set(Greeter, greeter), "JavaScript cannot set a service that only C++ implements");
         throws((error) => error instanceof TypeError, () => services.set(api.Greeter, greeter), "The exported token names the same C++ service");

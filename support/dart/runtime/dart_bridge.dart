@@ -50,6 +50,7 @@ final class DartBridge {
     _allocateValue = library.lookupFunction<Uint32 Function(Pointer<PolyGlueByteValues>, Uint32, Uint64, Pointer<PolyGlueBytesView>), int Function(Pointer<PolyGlueByteValues>, int, int, Pointer<PolyGlueBytesView>)>('polyglue_dart_values_allocate');
     _readValue = library.lookupFunction<Uint32 Function(Pointer<PolyGlueByteValues>, Uint32, Pointer<PolyGlueBytesView>), int Function(Pointer<PolyGlueByteValues>, int, Pointer<PolyGlueBytesView>)>('polyglue_dart_values_read');
     _release = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_provider_release');
+    _retain = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_provider_retain');
     _detach = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_detach');
     _closeServices = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_close_services');
     _closeObservation = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_service_observation_close');
@@ -102,6 +103,7 @@ final class DartBridge {
   late final int Function(Pointer<PolyGlueByteValues>, int, int, Pointer<PolyGlueBytesView>) _allocateValue;
   late final int Function(Pointer<PolyGlueByteValues>, int, Pointer<PolyGlueBytesView>) _readValue;
   late final int Function(Pointer<PolyGlueToken>) _release;
+  late final int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>) _retain;
   late final int Function(Pointer<DartAttachment>) _detach;
   late final int Function(Pointer<DartAttachment>) _closeServices;
   late final int Function(Pointer<PolyGlueToken>) _closeObservation;
@@ -165,6 +167,26 @@ final class DartBridge {
         words[index] = source[index];
       }
     });
+  }
+
+  /// Retains the owner token that native code lends to a Dart implementation for one call, so the implementation may keep it until it closes it.
+  ProviderOwner retainOwner(Pointer<Uint64> words) {
+    _ensureOpen();
+    return _own(_newToken((output) => _retain(words.cast<PolyGlueToken>(), output)));
+  }
+
+  /// Writes the token of an owner into the result words of a Dart implementation and hands it to native code, which releases it after delivering the result.
+  void transferOwner(ProviderOwner owner, Pointer<Uint64> words) {
+    _checkOwner(owner);
+    final token = owner._detach();
+    final source = token.cast<Uint64>();
+
+    for (var index = 0; index < _tokenWords; ++index) {
+      words[index] = source[index];
+    }
+
+    _free(token.cast());
+    _owners--;
   }
 
   /// Takes over the owner token that a native call wrote into its result words.
