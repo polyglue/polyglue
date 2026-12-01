@@ -77,7 +77,7 @@ endif()
 
 add_library(${fixture} SHARED ${fixture_sources} "${POLYGLUE_DART_BUNDLE}/polyglue-dart.cpp")
 target_include_directories(${fixture} PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_DART_BUNDLE}" "${fixture_include}")
-target_link_libraries(${fixture} PRIVATE PolyGlue::dart)
+target_link_libraries(${fixture} PRIVATE polyglue::dart)
 if(MSVC)
     target_compile_options(${fixture} PRIVATE /W4 /WX)
 else()

@@ -62,7 +62,7 @@ add_subdirectory("${POLYGLUE_GENERATED_DIR}/support" support)
 add_executable(app main.c)
 set_target_properties(app PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_include_directories(app PRIVATE "${POLYGLUE_GENERATED_DIR}")
-target_link_libraries(app PRIVATE PolyGlue::runtime)
+target_link_libraries(app PRIVATE polyglue::runtime)
 ```
 
 ```bash

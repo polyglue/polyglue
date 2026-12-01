@@ -15,12 +15,12 @@ endif()
 
 add_library(ledger-fixture OBJECT cpp/ledger.cpp "${POLYGLUE_LEDGER_CPP_BUNDLE}/polyglue-native.cpp")
 target_include_directories(ledger-fixture PRIVATE "${POLYGLUE_LEDGER_CPP_BUNDLE}")
-target_link_libraries(ledger-fixture PRIVATE PolyGlue::cpp)
+target_link_libraries(ledger-fixture PRIVATE polyglue::cpp)
 target_compile_options(ledger-fixture PRIVATE ${polyglue_warnings})
 set_target_properties(ledger-fixture PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 
 # The $<0:> expression keeps multi-config generators from adding a configuration folder, so every host finds the library in one place.
 add_library(ledger-java SHARED "${POLYGLUE_LEDGER_JAVA_BUNDLE}/polyglue-java.cpp")
-target_link_libraries(ledger-java PRIVATE PolyGlue::cpp PolyGlue::jni ledger-fixture)
+target_link_libraries(ledger-java PRIVATE polyglue::cpp polyglue::jni ledger-fixture)
 target_compile_options(ledger-java PRIVATE ${polyglue_warnings})
 set_target_properties(ledger-java PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>")

@@ -44,7 +44,7 @@ include("${POLYGLUE_DART_BUNDLE}/support/dart/dart-target.cmake")
 
 add_library(messages-dart SHARED store-provider.cpp "${POLYGLUE_DART_BUNDLE}/polyglue-dart.cpp")
 target_include_directories(messages-dart PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_DART_BUNDLE}")
-target_link_libraries(messages-dart PRIVATE PolyGlue::dart)
+target_link_libraries(messages-dart PRIVATE polyglue::dart)
 ```
 
 Pass the two bundle folders when you configure. You need CMake and a C++20 compiler.
@@ -66,7 +66,7 @@ dependencies:
     path: ../bundle/dart
 ```
 
-Open the library and attach the bindings. `NativeBindings.attach` checks that the library was built from the same bundle. A library from another bundle fails with a `PolyGlueError`.
+Open the library and attach the bindings. `NativeBindings.attach` checks that the library was built from the same bundle. A library from another bundle fails with a `PolyGlueError`. `NativeBindings.open(path)` does both steps in one call.
 
 ```dart
 import 'dart:ffi';
@@ -275,11 +275,10 @@ const bindings = await module.loadBindings(createModule);
 globalThis.polyglueJournal = dartWebHost(module, bindings);
 ```
 
-On the Web, `NativeBindings.attach` takes that host instead of a `DynamicLibrary`. Everything else is the same API as Dart Native.
+On the Web, `NativeBindings.open` takes the name of that global instead of a library path. It fails with `notReady` when the page has not published the host yet. Everything else is the same API as Dart Native, so `dart analyze` checks Web code against the same signatures.
 
 ```dart
-final host = globalContext.getProperty<JSObject>('polyglueJournal'.toJS);
-final bindings = NativeBindings.attach(host);
+final bindings = NativeBindings.open('polyglueJournal');
 final journal = Journal.create('Ana');
 ```
 

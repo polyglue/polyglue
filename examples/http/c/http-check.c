@@ -83,6 +83,10 @@ static unsigned wait_for(Outcome* outcome) {
 static polyglue_status POLYGLUE_CALL append_text(void* cookie, polyglue_bytes_view view) {
     Text* text = cookie;
 
+    if (view.size == 0) {
+        return POLYGLUE_OK;
+    }
+
     if (text->size + view.size >= sizeof(text->data)) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }

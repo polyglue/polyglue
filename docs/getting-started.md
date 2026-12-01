@@ -130,7 +130,7 @@ Build it with CMake. The generated `support` folder has its own `CMakeLists.txt`
 add_subdirectory(greetings/generated/cpp/support polyglue-support)
 add_library(greetings-core STATIC greeter.cpp greetings/generated/cpp/polyglue-native.cpp)
 target_include_directories(greetings-core PUBLIC greetings/generated/cpp)
-target_link_libraries(greetings-core PUBLIC PolyGlue::cpp)
+target_link_libraries(greetings-core PUBLIC polyglue::cpp)
 ```
 
 ## Step 6: call it from Swift and Kotlin

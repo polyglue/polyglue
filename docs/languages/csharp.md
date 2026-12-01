@@ -42,7 +42,7 @@ cmake -S examples/csharp/cpp -B build/csharp-ledger/native -DPOLYGLUE_CPP_BUNDLE
 cmake --build build/csharp-ledger/native --config Release
 ```
 
-The [example CMake file](../../examples/csharp/cpp/CMakeLists.txt) shows the library: your C++ sources, `polyglue-native.cpp` from the `cpp` bundle and `polyglue-csharp.cpp` from the `csharp` bundle, linked with `PolyGlue::csharp`. Its output name is the library name above.
+The [example CMake file](../../examples/csharp/cpp/CMakeLists.txt) shows the library: your C++ sources, `polyglue-native.cpp` from the `cpp` bundle and `polyglue-csharp.cpp` from the `csharp` bundle, linked with `polyglue::csharp`. Its output name is the library name above.
 
 Add the generated sources to your project and copy the native library next to the program. The project needs unsafe code, because the generated code passes pointers to native code:
 

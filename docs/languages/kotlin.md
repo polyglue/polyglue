@@ -52,7 +52,7 @@ include(generated/kotlin/support/jni/jni-target.cmake)
 
 add_library(app-native SHARED generated/kotlin/polyglue-kotlin.cpp app-core.cpp)
 target_include_directories(app-native PRIVATE generated/cpp)
-target_link_libraries(app-native PRIVATE PolyGlue::cpp PolyGlue::jni)
+target_link_libraries(app-native PRIVATE polyglue::cpp polyglue::jni)
 ```
 
 Load it once before you use any generated class.

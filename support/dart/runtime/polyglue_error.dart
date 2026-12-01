@@ -18,9 +18,18 @@ final class PolyGlueError implements Exception {
     }
   }
 
+  /// Names the status and, when the failing side published them, the operation, phase and message, so a log shows where the call failed.
   @override
   String toString() {
-    final message = details?.message ?? '';
-    return message.isNotEmpty ? message : 'PolyGlue status ${status.name} (${status.code})';
+    final summary = 'PolyGlue status ${status.name} (${status.code})';
+    final known = details;
+
+    if (known == null) {
+      return summary;
+    }
+
+    final place = known.operation.isEmpty ? '' : ' in ${known.operation} (${known.phase})';
+    final message = known.message.isEmpty || known.message == summary ? '' : ': ${known.message}';
+    return '$summary$place$message';
   }
 }

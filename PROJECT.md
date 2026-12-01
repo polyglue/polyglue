@@ -3876,7 +3876,7 @@ Only required components and their dependencies are selected. Flutter FFI alone 
 
 **CMake rules.** Use target-scoped commands (`target_sources`, `target_include_directories`, `target_compile_features`, `target_link_libraries` and similar) with sources and private headers PRIVATE and paths resolved from `CMAKE_CURRENT_LIST_DIR`. Public C11 and C++20 headers compile on their own and private SDK headers stay private. No compilable `INTERFACE_SOURCES`. PIC, CRT/STL, exception, visibility and sanitizer settings stay consistent with the consumer. Never change parent flags, toolchain, `BUILD_SHARED_LIBS`, output paths or version. Components are deduplicated per target. Identical repeated attachment is a no-op, while conflicting attachment fails. Primary targets are buildable libraries or WASM executables.
 
-**Core linkage.** The core target is `polyglue-runtime`, aliased `PolyGlue::runtime`. The `POLYGLUE_CORE_MODE` target property selects:
+**Core linkage.** The core target is `polyglue-runtime`, aliased `polyglue::runtime`. The `POLYGLUE_CORE_MODE` target property selects:
 
 | Mode | Behavior |
 | --- | --- |

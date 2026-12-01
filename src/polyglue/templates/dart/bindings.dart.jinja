@@ -16,6 +16,9 @@ import 'package:polyglue_support/dart_bridge.dart';
 final class NativeBindings {
     NativeBindings.attach(DynamicLibrary library) : _bridge = DartBridge(library, const { {% for entry, contract in profile.contracts.items() %}'{{ entry }}': [{% for word in contract %}{{ "0x%016x" | format(word) }}{% if not loop.last %}, {% endif %}{% endfor %}]{% if not loop.last %}, {% endif %}{% endfor %} });
 
+    /// Opens the native library named [name] and attaches to it. The Web implementation takes the same name for the host the page published, so code that opens the bindings by name compiles for both.
+    NativeBindings.open(String name) : this.attach(DynamicLibrary.open(name));
+
     final DartBridge _bridge;
 
     /// The service slots of this module, reached from this isolate.

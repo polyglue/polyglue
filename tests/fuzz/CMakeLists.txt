@@ -11,7 +11,7 @@ set(POLYGLUE_FUZZ_TARGETS utf8-values byte-values scalar-arrays value-lists pack
 foreach(target IN LISTS POLYGLUE_FUZZ_TARGETS)
     add_executable(fuzz-${target} ${target}.cpp)
     set_target_properties(fuzz-${target} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
-    target_link_libraries(fuzz-${target} PRIVATE PolyGlue::cpp)
+    target_link_libraries(fuzz-${target} PRIVATE polyglue::cpp)
 
     if(POLYGLUE_LIBFUZZER)
         target_link_options(fuzz-${target} PRIVATE -fsanitize=fuzzer)

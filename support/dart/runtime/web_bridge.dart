@@ -7,6 +7,17 @@ import 'polyglue_error.dart';
 final class WebBridge {
   WebBridge(JSObject host) : module = host.getProperty<JSObject>('module'.toJS), bindings = host.getProperty<JSObject>('bindings'.toJS), _calls = host.getProperty<JSObject>('calls'.toJS);
 
+  /// The bridge over the host that the page published as the global [name]. A page that has not published it yet fails with `notReady`.
+  factory WebBridge.published(String name) {
+    final host = globalContext.getProperty<JSObject?>(name.toJS);
+
+    if (host == null) {
+      throw const PolyGlueError(PolyGlueStatus.notReady);
+    }
+
+    return WebBridge(host);
+  }
+
   final JSObject module;
   final JSObject bindings;
   final JSObject _calls;

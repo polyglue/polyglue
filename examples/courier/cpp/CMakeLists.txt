@@ -8,7 +8,7 @@ add_library(courier-core STATIC courier.cpp packer.cpp "${POLYGLUE_GENERATED_DIR
 set_target_properties(courier-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_include_directories(courier-core PUBLIC "${POLYGLUE_GENERATED_DIR}")
 target_compile_options(courier-core PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(courier-core PUBLIC PolyGlue::cpp)
+target_link_libraries(courier-core PUBLIC polyglue::cpp)
 
 # A generated Dart bundle adds the shared library that the Dart check loads.
 set(POLYGLUE_DART_BUNDLE "" CACHE PATH "Directory containing generated Dart bindings")
@@ -16,7 +16,7 @@ if(POLYGLUE_DART_BUNDLE)
     include("${POLYGLUE_DART_BUNDLE}/support/dart/dart-target.cmake")
     add_library(courier-dart SHARED courier.cpp packer.cpp "${POLYGLUE_GENERATED_DIR}/polyglue-native.cpp" "${POLYGLUE_DART_BUNDLE}/polyglue-dart.cpp")
     target_include_directories(courier-dart PRIVATE "${POLYGLUE_GENERATED_DIR}" "${POLYGLUE_DART_BUNDLE}")
-    target_link_libraries(courier-dart PRIVATE PolyGlue::dart)
+    target_link_libraries(courier-dart PRIVATE polyglue::dart)
     set_target_properties(courier-dart PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
     if(MSVC)
         target_compile_options(courier-dart PRIVATE /W4 /WX)

@@ -5035,6 +5035,7 @@ The Dart bridge rejects a native library with another ABI version or token size,
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 3
+- **Progress:** Hosted CI on `49036c1` shows the courier failure only at `packer.check(DartSorter())`, where C++ passes scoped lambdas to a Dart `Sorter`. Every earlier Dart callback check passes. The Dart SDK is not installed locally, so `PolyGlueError.toString()` now names the operation and phase of the published details, so the next hosted run shows where the wrong handle kind starts.
 
 #### Description
 
@@ -5056,6 +5057,7 @@ Hosted CI on `9d6ee32` failed the Dart step "Async providers and callbacks" on L
 - **Type:** chore
 - **Priority:** critical
 - **Complexity:** 2
+- **Progress:** Resumed on 2026-12-01 after a restart. Hosted CI on `49036c1` passed C, C#, Java, Kotlin, Objective-C, Python, Python bindings, Compilers and Docs. The jobs cancelled for macOS capacity (Swift, Support TSan, Apple) were rerun. Fixed: the empty-view `memcpy` in `examples/http/c/http-check.c` (CXX), the duplicate `polyglue` module map in the Flutter audio native build (Flutter macOS and iOS), and Dart Web analysis through `NativeBindings.open(name)` on native and Web (WASM). CMake alias targets are now lowercase `polyglue::` at the owner's request. Dart [KB-531](#kb-531) remains.
 
 #### Description
 

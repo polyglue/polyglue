@@ -43,7 +43,7 @@ module AppCalculator {
 }
 ```
 
-Build with CMake. Compile the generated `.mm` files with ARC, add the generated `objc` folder to the include path and link `PolyGlue::objc`. The C++ provider links `PolyGlue::cpp` and includes the C++ bundle.
+Build with CMake. Compile the generated `.mm` files with ARC, add the generated `objc` folder to the include path and link `polyglue::objc`. The C++ provider links `polyglue::cpp` and includes the C++ bundle.
 
 ```cmake
 cmake_minimum_required(VERSION 3.25)
@@ -59,12 +59,12 @@ file(GLOB generated_sources CONFIGURE_DEPENDS "${objc_bundle}/objc/*.mm")
 add_library(objc-bindings STATIC ${generated_sources})
 target_include_directories(objc-bindings PUBLIC "${objc_bundle}/objc")
 target_compile_options(objc-bindings PRIVATE -fobjc-arc)
-target_link_libraries(objc-bindings PUBLIC PolyGlue::objc)
+target_link_libraries(objc-bindings PUBLIC polyglue::objc)
 set_target_properties(objc-bindings PROPERTIES OBJCXX_STANDARD 20)
 
 add_library(calculator-core STATIC calculator-core.cpp)
 target_include_directories(calculator-core PRIVATE "${cpp_bundle}")
-target_link_libraries(calculator-core PUBLIC PolyGlue::cpp)
+target_link_libraries(calculator-core PUBLIC polyglue::cpp)
 set_target_properties(calculator-core PROPERTIES CXX_STANDARD 20)
 
 add_executable(calculator-app main.m objc-calculator.m)

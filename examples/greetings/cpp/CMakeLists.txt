@@ -9,7 +9,7 @@ add_library(greetings-core STATIC greeter.cpp "${POLYGLUE_GENERATED_DIR}/polyglu
 set_target_properties(greetings-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_include_directories(greetings-core PUBLIC "${POLYGLUE_GENERATED_DIR}")
 target_compile_options(greetings-core PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(greetings-core PUBLIC PolyGlue::cpp)
+target_link_libraries(greetings-core PUBLIC polyglue::cpp)
 
 add_executable(greetings-check greetings-check.cpp)
 set_target_properties(greetings-check PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)

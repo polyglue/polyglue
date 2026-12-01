@@ -8,4 +8,4 @@ add_library(collections-core STATIC collections.cpp "${POLYGLUE_GENERATED_DIR}/p
 set_target_properties(collections-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_include_directories(collections-core PUBLIC "${POLYGLUE_GENERATED_DIR}")
 target_compile_options(collections-core PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(collections-core PUBLIC PolyGlue::cpp)
+target_link_libraries(collections-core PUBLIC polyglue::cpp)

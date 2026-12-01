@@ -9,7 +9,8 @@ import 'package:polyglue_support/web_bridge.dart';
 
 /// The Dart Web bindings of this module. They reach the same WASM instance as JavaScript through the host that `dartWebHost` builds from the generated JavaScript module and its loaded bindings.
 final class NativeBindings {
-    NativeBindings.attach(JSObject host) : _bridge = WebBridge(host) {
+    /// Attaches to the host that the page published as the global [name]. Native code opens a library by the same call, so code that opens the bindings by name compiles and analyzes for both.
+    NativeBindings.open(String name) : _bridge = WebBridge.published(name) {
         _bridge.activate();
     }
 

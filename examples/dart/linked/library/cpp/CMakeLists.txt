@@ -15,7 +15,7 @@ add_library(linked-dart SHARED desk.cpp "${POLYGLUE_LIBRARY_CPP_BUNDLE}/polyglue
 set_source_files_properties(desk.cpp "${POLYGLUE_LIBRARY_CPP_BUNDLE}/polyglue-native.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_LIBRARY_CPP_BUNDLE};${POLYGLUE_SHELF_CPP_BUNDLE}/include")
 set_source_files_properties("${POLYGLUE_SHELF_DART_BUNDLE}/polyglue-dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_SHELF_DART_BUNDLE}/include")
 set_source_files_properties("${POLYGLUE_LIBRARY_DART_BUNDLE}/polyglue-dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_LIBRARY_DART_BUNDLE};${POLYGLUE_SHELF_DART_BUNDLE}/include")
-target_link_libraries(linked-dart PRIVATE PolyGlue::cpp PolyGlue::dart)
+target_link_libraries(linked-dart PRIVATE polyglue::cpp polyglue::dart)
 set_target_properties(linked-dart PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 
 if(MSVC)

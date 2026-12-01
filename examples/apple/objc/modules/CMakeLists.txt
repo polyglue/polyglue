@@ -13,7 +13,7 @@ include("${POLYGLUE_KITCHEN_OBJC_BUNDLE}/support/objc/objc-target.cmake")
 file(GLOB pantry_sources CONFIGURE_DEPENDS "${POLYGLUE_PANTRY_OBJC_BUNDLE}/objc/*.mm")
 add_library(pantry-objc STATIC ${pantry_sources})
 target_include_directories(pantry-objc PUBLIC "${POLYGLUE_PANTRY_OBJC_BUNDLE}/objc" "${POLYGLUE_PANTRY_OBJC_BUNDLE}/include")
-target_link_libraries(pantry-objc PUBLIC PolyGlue::objc)
+target_link_libraries(pantry-objc PUBLIC polyglue::objc)
 
 file(GLOB kitchen_sources CONFIGURE_DEPENDS "${POLYGLUE_KITCHEN_OBJC_BUNDLE}/objc/*.mm")
 add_library(kitchen-objc STATIC ${kitchen_sources})
@@ -27,7 +27,7 @@ endforeach()
 
 add_library(cpp-fixture STATIC cpp/kitchen.cpp "${POLYGLUE_KITCHEN_CPP_BUNDLE}/polyglue-native.cpp")
 target_include_directories(cpp-fixture PRIVATE "${POLYGLUE_KITCHEN_CPP_BUNDLE}" "${POLYGLUE_PANTRY_CPP_BUNDLE}/include")
-target_link_libraries(cpp-fixture PUBLIC PolyGlue::cpp)
+target_link_libraries(cpp-fixture PUBLIC polyglue::cpp)
 
 add_executable(objc-check modules-check.m objc-scale.m)
 target_compile_options(objc-check PRIVATE -fobjc-arc -Wall -Wextra -Werror -fmodules "-fmodules-cache-path=${CMAKE_CURRENT_BINARY_DIR}/clang-cache")

@@ -9,4 +9,4 @@ add_library(modules-core STATIC users.cpp "${POLYGLUE_REPOSITORY_DIR}/include/ap
 set_target_properties(modules-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_include_directories(modules-core PUBLIC "${POLYGLUE_DOMAIN_DIR}/include" "${POLYGLUE_REPOSITORY_DIR}/include")
 target_compile_options(modules-core PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(modules-core PUBLIC PolyGlue::cpp)
+target_link_libraries(modules-core PUBLIC polyglue::cpp)

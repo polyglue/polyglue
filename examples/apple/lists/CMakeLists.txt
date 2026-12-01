@@ -6,6 +6,6 @@ add_subdirectory("${POLYGLUE_CPP_BUNDLE}/support" support)
 
 add_library(swift-lists-fixture STATIC list-provider.cpp "${POLYGLUE_CPP_BUNDLE}/polyglue-native.cpp")
 target_include_directories(swift-lists-fixture PRIVATE "${POLYGLUE_CPP_BUNDLE}")
-target_link_libraries(swift-lists-fixture PRIVATE PolyGlue::cpp)
+target_link_libraries(swift-lists-fixture PRIVATE polyglue::cpp)
 target_compile_options(swift-lists-fixture PRIVATE -Wall -Wextra -Werror)
 set_target_properties(swift-lists-fixture PROPERTIES CXX_EXTENSIONS OFF)

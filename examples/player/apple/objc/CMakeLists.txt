@@ -9,7 +9,7 @@ file(GLOB generated_sources CONFIGURE_DEPENDS "${POLYGLUE_OBJC_BUNDLE}/objc/*.mm
 add_library(player-objc-bindings STATIC ${generated_sources})
 target_include_directories(player-objc-bindings PUBLIC "${POLYGLUE_OBJC_BUNDLE}/objc")
 target_compile_options(player-objc-bindings PRIVATE -fobjc-arc -Wall -Wextra -Werror)
-target_link_libraries(player-objc-bindings PUBLIC PolyGlue::objc)
+target_link_libraries(player-objc-bindings PUBLIC polyglue::objc)
 set_target_properties(player-objc-bindings PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
 
 add_executable(player-objc player-check.m ObjcMediaPlayer.m)

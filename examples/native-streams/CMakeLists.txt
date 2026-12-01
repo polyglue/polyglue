@@ -10,5 +10,5 @@ set_target_properties(readings-cpp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUI
 target_include_directories(readings-cpp PRIVATE "${POLYGLUE_GENERATED_DIR}")
 target_compile_options(readings-cpp PRIVATE -Wall -Wextra -Werror)
 find_package(Threads REQUIRED)
-target_link_libraries(readings-cpp PRIVATE PolyGlue::cpp Threads::Threads)
+target_link_libraries(readings-cpp PRIVATE polyglue::cpp Threads::Threads)
 add_test(NAME readings-cpp COMMAND readings-cpp)

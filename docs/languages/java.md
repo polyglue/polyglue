@@ -48,7 +48,7 @@ add_subdirectory("${POLYGLUE_LEDGER_JAVA_BUNDLE}/support" support)
 include("${POLYGLUE_LEDGER_JAVA_BUNDLE}/support/jni/jni-target.cmake")
 
 add_library(ledger-java SHARED "${POLYGLUE_LEDGER_JAVA_BUNDLE}/polyglue-java.cpp")
-target_link_libraries(ledger-java PRIVATE PolyGlue::cpp PolyGlue::jni ledger-fixture)
+target_link_libraries(ledger-java PRIVATE polyglue::cpp polyglue::jni ledger-fixture)
 ```
 
 Load the library once with `System.load` or `System.loadLibrary` before the first call.

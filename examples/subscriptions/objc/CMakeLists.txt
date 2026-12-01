@@ -11,13 +11,13 @@ add_library(subscriptions-core STATIC ../cpp/hub.cpp "${POLYGLUE_CPP_BUNDLE}/pol
 set_target_properties(subscriptions-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_include_directories(subscriptions-core PUBLIC "${POLYGLUE_CPP_BUNDLE}")
 target_compile_options(subscriptions-core PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(subscriptions-core PUBLIC PolyGlue::cpp)
+target_link_libraries(subscriptions-core PUBLIC polyglue::cpp)
 
 file(GLOB generated_sources CONFIGURE_DEPENDS "${POLYGLUE_OBJC_BUNDLE}/objc/*.mm")
 add_library(subscriptions-objc STATIC ${generated_sources})
 target_include_directories(subscriptions-objc PUBLIC "${POLYGLUE_OBJC_BUNDLE}/objc")
 target_compile_options(subscriptions-objc PRIVATE -fobjc-arc -Wall -Wextra -Werror)
-target_link_libraries(subscriptions-objc PUBLIC PolyGlue::objc)
+target_link_libraries(subscriptions-objc PUBLIC polyglue::objc)
 set_target_properties(subscriptions-objc PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
 
 add_executable(subscriptions-objc-check subscriptions-check.m objc-echo.m objc-listener.m)

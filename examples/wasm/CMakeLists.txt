@@ -57,7 +57,7 @@ endif()
 
 add_executable(${fixture} ${fixture_sources} "${POLYGLUE_WASM_BUNDLE}/polyglue-wasm.cpp")
 target_include_directories(${fixture} PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_WASM_BUNDLE}" "${fixture_include}")
-target_link_libraries(${fixture} PRIVATE PolyGlue::wasm)
+target_link_libraries(${fixture} PRIVATE polyglue::wasm)
 target_compile_options(${fixture} PRIVATE -Wall -Wextra -Werror)
 target_link_options(${fixture} PRIVATE --no-entry -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8)
 set_target_properties(${fixture} PROPERTIES SUFFIX ".mjs" CXX_EXTENSIONS OFF)

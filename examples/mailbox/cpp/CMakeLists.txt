@@ -8,7 +8,7 @@ add_library(mailbox-core STATIC mailbox.cpp "${POLYGLUE_GENERATED_DIR}/polyglue-
 set_target_properties(mailbox-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_include_directories(mailbox-core PUBLIC "${POLYGLUE_GENERATED_DIR}")
 target_compile_options(mailbox-core PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(mailbox-core PUBLIC PolyGlue::cpp)
+target_link_libraries(mailbox-core PUBLIC polyglue::cpp)
 
 # A generated Dart bundle adds the shared library that the Dart check loads.
 set(POLYGLUE_DART_BUNDLE "" CACHE PATH "Directory containing generated Dart bindings")
@@ -16,7 +16,7 @@ if(POLYGLUE_DART_BUNDLE)
     include("${POLYGLUE_DART_BUNDLE}/support/dart/dart-target.cmake")
     add_library(mailbox-dart SHARED mailbox.cpp "${POLYGLUE_GENERATED_DIR}/polyglue-native.cpp" "${POLYGLUE_DART_BUNDLE}/polyglue-dart.cpp")
     target_include_directories(mailbox-dart PRIVATE "${POLYGLUE_GENERATED_DIR}" "${POLYGLUE_DART_BUNDLE}")
-    target_link_libraries(mailbox-dart PRIVATE PolyGlue::dart)
+    target_link_libraries(mailbox-dart PRIVATE polyglue::dart)
     set_target_properties(mailbox-dart PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
     if(MSVC)
         target_compile_options(mailbox-dart PRIVATE /W4 /WX)

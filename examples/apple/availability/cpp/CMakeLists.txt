@@ -8,4 +8,4 @@ add_library(availability-core STATIC probe.cpp "${POLYGLUE_GENERATED_DIR}/polygl
 set_target_properties(availability-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_include_directories(availability-core PUBLIC "${POLYGLUE_GENERATED_DIR}")
 target_compile_options(availability-core PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(availability-core PUBLIC PolyGlue::cpp)
+target_link_libraries(availability-core PUBLIC polyglue::cpp)

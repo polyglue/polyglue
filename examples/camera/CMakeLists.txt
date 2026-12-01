@@ -10,7 +10,7 @@ add_executable(camera-check c/camera-check.c cpp/image-processor.cpp "${POLYGLUE
 set_target_properties(camera-check PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_include_directories(camera-check PRIVATE "${POLYGLUE_GENERATED_DIR}" cpp)
 target_compile_options(camera-check PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(camera-check PRIVATE PolyGlue::cpp)
+target_link_libraries(camera-check PRIVATE polyglue::cpp)
 add_test(NAME camera-check COMMAND camera-check)
 
 # The same C++ provider as a library, so the managed checks link it next to their generated bindings.
@@ -18,4 +18,4 @@ add_library(camera-core STATIC cpp/image-processor.cpp "${POLYGLUE_GENERATED_DIR
 set_target_properties(camera-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_include_directories(camera-core PRIVATE "${POLYGLUE_GENERATED_DIR}" cpp)
 target_compile_options(camera-core PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(camera-core PUBLIC PolyGlue::cpp)
+target_link_libraries(camera-core PUBLIC polyglue::cpp)

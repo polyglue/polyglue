@@ -130,7 +130,7 @@ jobs:
           add_subdirectory(generated/support support)
           add_executable(list-buffer list-buffer.c)
           set_target_properties(list-buffer PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
-          target_link_libraries(list-buffer PRIVATE PolyGlue::runtime)
+          target_link_libraries(list-buffer PRIVATE polyglue::runtime)
           CMAKE
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel

@@ -10,6 +10,6 @@ file(GLOB generated_sources CONFIGURE_DEPENDS "${POLYGLUE_OBJC_BUNDLE}/objc/*.mm
 add_executable(stamps-check stamps-check.m ${generated_sources})
 target_include_directories(stamps-check PRIVATE "${POLYGLUE_OBJC_BUNDLE}/objc")
 target_compile_options(stamps-check PRIVATE -fobjc-arc -Wall -Wextra -Werror)
-target_link_libraries(stamps-check PRIVATE PolyGlue::objc)
+target_link_libraries(stamps-check PRIVATE polyglue::objc)
 set_target_properties(stamps-check PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
 add_test(NAME stamps-check COMMAND stamps-check)

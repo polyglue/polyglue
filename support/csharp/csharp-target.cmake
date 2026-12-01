@@ -1,6 +1,6 @@
 add_library(polyglue-csharp OBJECT "${CMAKE_CURRENT_LIST_DIR}/csharp-bridge.cpp")
-add_library(PolyGlue::csharp ALIAS polyglue-csharp)
+add_library(polyglue::csharp ALIAS polyglue-csharp)
 target_include_directories(polyglue-csharp PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include")
 target_compile_features(polyglue-csharp PUBLIC cxx_std_20)
-target_link_libraries(polyglue-csharp PUBLIC PolyGlue::cpp)
+target_link_libraries(polyglue-csharp PUBLIC polyglue::cpp)
 set_target_properties(polyglue-csharp PROPERTIES CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)

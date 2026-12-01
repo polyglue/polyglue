@@ -30,7 +30,7 @@ add_library(polyglue-runtime ${POLYGLUE_RUNTIME_TYPE}
     core/src/value-buffer.cpp
     core/src/value-runtime.cpp
 )
-add_library(PolyGlue::runtime ALIAS polyglue-runtime)
+add_library(polyglue::runtime ALIAS polyglue-runtime)
 target_include_directories(polyglue-runtime PUBLIC c/include PRIVATE cpp/include)
 target_compile_features(polyglue-runtime PUBLIC c_std_11 PRIVATE cxx_std_20)
 set_target_properties(polyglue-runtime PROPERTIES
@@ -49,7 +49,7 @@ if(POLYGLUE_SHARED)
 endif()
 
 add_library(polyglue-cpp INTERFACE)
-add_library(PolyGlue::cpp ALIAS polyglue-cpp)
+add_library(polyglue::cpp ALIAS polyglue-cpp)
 target_include_directories(polyglue-cpp INTERFACE cpp/include)
 target_compile_features(polyglue-cpp INTERFACE cxx_std_20)
-target_link_libraries(polyglue-cpp INTERFACE PolyGlue::runtime)
+target_link_libraries(polyglue-cpp INTERFACE polyglue::runtime)

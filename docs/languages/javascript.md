@@ -74,7 +74,7 @@ include("${bundle}/support/wasm/wasm-target.cmake")
 
 add_executable(messages-wasm store.cpp "${bundle}/polyglue-wasm.cpp")
 target_include_directories(messages-wasm PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/generated/cpp" "${bundle}")
-target_link_libraries(messages-wasm PRIVATE PolyGlue::wasm)
+target_link_libraries(messages-wasm PRIVATE polyglue::wasm)
 target_link_options(messages-wasm PRIVATE --no-entry -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8)
 set_target_properties(messages-wasm PROPERTIES SUFFIX ".mjs")
 ```

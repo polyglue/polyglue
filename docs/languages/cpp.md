@@ -25,13 +25,13 @@ The output folder contains:
 - `polyglue-native.h`: the C layer that every language shares. The C++ header includes it.
 - `support/`: the PolyGlue runtime and C++ helpers, with a `CMakeLists.txt`.
 
-Add the support folder to your CMake project and link `PolyGlue::cpp`.
+Add the support folder to your CMake project and link `polyglue::cpp`.
 
 ```cmake
 add_subdirectory(generated/cpp/support polyglue-support)
 add_library(app-core STATIC app-core.cpp)
 target_include_directories(app-core PRIVATE generated/cpp)
-target_link_libraries(app-core PUBLIC PolyGlue::cpp)
+target_link_libraries(app-core PUBLIC polyglue::cpp)
 set_target_properties(app-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 ```
 

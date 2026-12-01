@@ -9,7 +9,7 @@ file(GLOB generated_sources CONFIGURE_DEPENDS "${POLYGLUE_OBJC_BUNDLE}/objc/*.mm
 add_library(objc-bindings STATIC ${generated_sources})
 target_include_directories(objc-bindings PUBLIC "${POLYGLUE_OBJC_BUNDLE}/objc")
 target_compile_options(objc-bindings PRIVATE -fobjc-arc -Wall -Wextra -Werror)
-target_link_libraries(objc-bindings PUBLIC PolyGlue::objc)
+target_link_libraries(objc-bindings PUBLIC polyglue::objc)
 set_target_properties(objc-bindings PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
 
 option(POLYGLUE_NOMINAL_SAMPLE "Test the shared enum and flags contract" OFF)
@@ -65,7 +65,7 @@ add_library(cpp-fixture STATIC ${cpp_fixture} "${POLYGLUE_CPP_BUNDLE}/polyglue-n
 list(GET cpp_fixture 0 cpp_fixture_source)
 get_filename_component(cpp_fixture_directory "${cpp_fixture_source}" DIRECTORY)
 target_include_directories(cpp-fixture PUBLIC "${cpp_fixture_directory}" PRIVATE "${POLYGLUE_CPP_BUNDLE}")
-target_link_libraries(cpp-fixture PUBLIC PolyGlue::cpp)
+target_link_libraries(cpp-fixture PUBLIC polyglue::cpp)
 
 add_executable(objc-check ${objc_fixture})
 target_compile_options(objc-check PRIVATE -fobjc-arc -Wall -Wextra -Werror -fmodules "-fmodules-cache-path=${CMAKE_CURRENT_BINARY_DIR}/clang-cache")
