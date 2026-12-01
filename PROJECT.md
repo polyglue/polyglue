@@ -4296,6 +4296,7 @@ Detailed work items, their status and evidence are tracked in KANBAN.md. The pro
 - Each target's independent baseline CI job in section 18 generates, compiles and tests locally and passes on the candidate revision.
 - The generator wheel and sdist install cleanly and generate offline from an environment outside the checkout.
 - Security review of untrusted inputs (IDL, YAML, manifests, archives) covers parser bounds, path traversal, symlink writes and ABI mismatch with negative tests.
+  Status: [docs/security-review.md](docs/security-review.md) maps every untrusted input to its protection and negative test. A negative test that loads a mismatched native library through the Dart bridge is still open.
 - Performance baselines exist for the hot paths in section 17 with no unexplained regression.
 - README.md, AGENTS.md, PROJECT.md and docs/ match real behavior, commands and CI, with validated links and examples.
 - At least ten independent full reviews of the implementation against this specification are completed, every confirmed defect is fixed with a regression test and relevant checks are rerun.

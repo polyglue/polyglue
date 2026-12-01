@@ -82,6 +82,7 @@ See the [target matrix](PROJECT.md#2-supported-languages-and-platforms) for cove
 - [IDL feature guide](docs/idl-feature-guide.md)
 - [Share services between layers](docs/cross-layer-calls.md)
 - [Configuration and command line](docs/configuration.md)
+- [Security review of untrusted inputs](docs/security-review.md)
 - Language guides: [C](docs/languages/c.md), [C++](docs/languages/cpp.md), [Swift](docs/languages/swift.md), [Kotlin](docs/languages/kotlin.md), [Objective-C](docs/languages/objective-c.md), [Dart](docs/languages/dart.md) and [JavaScript](docs/languages/javascript.md)
 - [Project specification](PROJECT.md)
 
