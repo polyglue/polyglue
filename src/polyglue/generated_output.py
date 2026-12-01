@@ -24,11 +24,9 @@ def publish_native(output: Path, module: tuple[str, ...], target: str, generator
 
     identity = {"format": 1, "module": list(module), "target": target}
     hashes = {name: sha256(contents).hexdigest() for name, contents in files.items()}
-    manifest = dict(identity, generator_version=generator_version, files=hashes)
 
-    # A customized template is recorded with its source and content hash, so a changed override is visible in the manifest.
-    if templates:
-        manifest["templates"] = templates
+    # Every template the render loaded, built-in or custom and including partials, is recorded with its source and content hash, so any template change is visible in the manifest.
+    manifest = dict(identity, generator_version=generator_version, files=hashes, templates=templates)
     expected = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
     if not valid_inventory(hashes) or len(expected) > MAX_MANIFEST_BYTES:

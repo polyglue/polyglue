@@ -32,7 +32,7 @@ public class CalculatorInstrumentation : Instrumentation() {
         try {
             System.loadLibrary("android-fixture")
             verifyCalls()
-            result.putString("stream", "\nAndroid calculator interop passed\nAndroid enum and flags interop passed\nAndroid text and bytes interop passed\nAndroid async playback passed\nAndroid async consumer passed\nAndroid business results passed\nAndroid optional values passed\nAndroid scalar arrays passed\nAndroid scalar lists passed\nAndroid service slots passed\nAndroid media player passed\n")
+            result.putString("stream", "\nAndroid calculator interop passed\nAndroid enum and flags interop passed\nAndroid text and bytes interop passed\nAndroid async playback passed\nAndroid async consumer passed\nAndroid business results passed\nAndroid optional values passed\nAndroid scalar arrays passed\nAndroid scalar lists passed\nAndroid service slots passed\nAndroid media player passed\nAndroid custom templates passed\n")
             finish(Activity.RESULT_OK, result)
         } catch (failure: Throwable) {
             result.putString("stream", "\n${failure.stackTraceToString()}\n")
@@ -52,6 +52,7 @@ public class CalculatorInstrumentation : Instrumentation() {
             ArrayChecks.verify()
             RegistryChecks.verify(this)
             PlayerChecks.verify(this)
+            TemplateChecks.verify()
         } finally {
             ServiceRegistry.drainDeferredReleases()
         }

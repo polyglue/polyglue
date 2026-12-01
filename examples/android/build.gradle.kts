@@ -30,6 +30,8 @@ val registryCppBundle = file(providers.gradleProperty("polyglueRegistryCppBundle
 val playerKotlinBundle = file(providers.gradleProperty("polygluePlayerKotlinBundle").get())
 val playerCppBundle = file(providers.gradleProperty("polygluePlayerCppBundle").get())
 
+val templatesKotlinBundle = file(providers.gradleProperty("polyglueTemplatesKotlinBundle").get())
+
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
 }
@@ -66,10 +68,10 @@ android {
     }
 
     sourceSets.named("main") {
-        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("support/kotlin-async").absolutePath, asyncKotlinBundle.resolve("kotlin").absolutePath, resultKotlinBundle.resolve("kotlin").absolutePath, optionalKotlinBundle.resolve("kotlin").absolutePath, arrayKotlinBundle.resolve("kotlin").absolutePath, registryKotlinBundle.resolve("kotlin").absolutePath, playerKotlinBundle.resolve("kotlin").absolutePath))
+        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("support/kotlin-async").absolutePath, asyncKotlinBundle.resolve("kotlin").absolutePath, resultKotlinBundle.resolve("kotlin").absolutePath, optionalKotlinBundle.resolve("kotlin").absolutePath, arrayKotlinBundle.resolve("kotlin").absolutePath, registryKotlinBundle.resolve("kotlin").absolutePath, playerKotlinBundle.resolve("kotlin").absolutePath, templatesKotlinBundle.resolve("kotlin").absolutePath))
     }
 
     sourceSets.named("androidTest") {
-        kotlin.directories.addAll(listOf("../audio/android", "../registry/android", "../player/android"))
+        kotlin.directories.addAll(listOf("../audio/android", "../registry/android", "../player/android", "../templates/android"))
     }
 }

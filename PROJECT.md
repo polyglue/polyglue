@@ -2166,7 +2166,7 @@ flowchart TD
 
 Tests cover single-file and nested partial overrides, disabled inheritance, missing, duplicate and unknown IDs, syntax and undefined-variable errors, schema mismatch, traversal, recursive inclusion, deterministic rerendering and fingerprint invalidation. Output from customized templates must compile and run in each target, and the installed wheel must ship the same catalog as a source checkout.
 
-Status: `targets.<target>.templates` is implemented with `directory`, `overrides`, `inherit_builtin` and the `builtin/` namespace, settings are validated before any output is written, and the manifest records the source path and SHA-256 hash of each custom template used. A customized C++ template compiles and runs in the CXX workflow. Planned: versioned render-model schemas, recording the hashes of built-in templates and transitive partials for reuse decisions, reporting the full chain of a recursive inclusion, and a customized compile and run for every other target.
+Status: `targets.<target>.templates` is implemented with `directory`, `overrides`, `inherit_builtin` and the `builtin/` namespace, settings are validated before any output is written, and the manifest records the source and SHA-256 hash of every template the generation loaded, custom or built-in and including partials. A customized template compiles and runs in every target workflow: C, C++, Swift and Objective-C on their hosts, Kotlin on the Android emulator, Dart on Linux, macOS and Windows, and JS/TS in Node with a strict `tsc` check. Planned: versioned render-model schemas, reuse decisions driven by the recorded hashes, and reporting the full chain of a recursive inclusion.
 
 ### 10.6 Render context and safety
 

@@ -176,6 +176,16 @@ jobs:
           cmake -S examples/native-lists/nominal -B build/nominal-list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-nominal-lists" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/nominal-list-consumer --parallel
           ctest --test-dir build/nominal-list-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Custom templates
+        run: |
+          work="$PWD/build/templates-c"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --config examples/templates/module.yaml --target c --output "$work/bundle"
+          grep -q "templates/c-header.jinja" "$work/bundle/polyglue-manifest.json"
+          cc -std=c11 -Wall -Wextra -Werror -I "$work/bundle" -I "$work/bundle/support/c/include" examples/templates/c/stamps-check.c -o "$work/stamps-check"
+          "$work/stamps-check"
+
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "cc=cc --version" --tool "c++=c++ --version"

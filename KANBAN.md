@@ -2,10 +2,10 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (116 tasks) | DOING (2 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (1 task) | DONE (80 tasks, 30 days) |
+| TODO (116 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (2 tasks) | DONE (80 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | — | — | — | **[KB-525 · Use camelCase for every C, C++ and Objective-C++ variable, parameter and member](#kb-525)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 | **[KB-525 · Use camelCase for every C, C++ and Objective-C++ variable, parameter and member](#kb-525)**<br>🔴 critical · `refactor` · 7/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-524 · Implement and use the media player service in every language](#kb-524)**<br>🟠 high · `docs` · 7/10 |
 | **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-523 · Generate the service slot API for JS/TS on WASM](#kb-523)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-522 · Generate the service slot API for Dart](#kb-522)**<br>🟠 high · `feature` · 7/10 |
@@ -947,11 +947,11 @@ A project YAML now selects every listed module and its dependency closure, and t
 ### KB-358
 
 - **Title:** Look up template overrides per module and target
-- **Status:** doing
+- **Status:** testing
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** `targets.<target>.templates` with `directory`, `overrides` and `inherit_builtin` is implemented for every target, with the 87-entry template ID catalog in `docs/templates.md`, a `builtin/` namespace to wrap a built-in, validation before writing, `TEMPLATE_*` diagnostics and the source and SHA-256 of each custom template in the manifest. A customized C++ template compiles and runs under ASan and UBSan in the CXX workflow. A customized compile and run for the other targets and hashes of built-in and transitive partials in the manifest remain.
+- **Progress:** `targets.<target>.templates` with `directory`, `overrides` and `inherit_builtin` is implemented for every target, with the 87-entry template ID catalog in `docs/templates.md`, a `builtin/` namespace to wrap a built-in, validation before writing and `TEMPLATE_*` diagnostics. The manifest records the source and SHA-256 of every template a generation loads, built-in or custom, including partials. `examples/templates` customizes one template per target, and C, C++, Swift, Objective-C and JS/TS compile and run locally. Kotlin builds, and the Kotlin emulator run and Dart need hosted CI.
 
 #### Description
 

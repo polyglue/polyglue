@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueObjcTemplates LANGUAGES C CXX OBJC OBJCXX)
+
+enable_testing()
+set(POLYGLUE_OBJC_BUNDLE "" CACHE PATH "Directory containing generated Objective-C bindings")
+add_subdirectory("${POLYGLUE_OBJC_BUNDLE}/support" support)
+include("${POLYGLUE_OBJC_BUNDLE}/support/objc/objc-target.cmake")
+
+file(GLOB generated_sources CONFIGURE_DEPENDS "${POLYGLUE_OBJC_BUNDLE}/objc/*.mm")
+add_executable(stamps-check stamps-check.m ${generated_sources})
+target_include_directories(stamps-check PRIVATE "${POLYGLUE_OBJC_BUNDLE}/objc")
+target_compile_options(stamps-check PRIVATE -fobjc-arc -Wall -Wextra -Werror)
+target_link_libraries(stamps-check PRIVATE PolyGlue::objc)
+set_target_properties(stamps-check PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
+add_test(NAME stamps-check COMMAND stamps-check)

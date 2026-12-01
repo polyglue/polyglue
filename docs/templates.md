@@ -43,6 +43,18 @@ The `builtin/` prefix names the built-in template directly. Use it to add text a
 
 The `builtin/` prefix works only while `inherit_builtin` is `true`.
 
+[examples/templates](../examples/templates) wraps one template for each target this way. Each wrapper adds one constant that a small check program in that language reads, and CI compiles and runs every check.
+
+| Target | Template ID | Check |
+| --- | --- | --- |
+| C | `native/bindings.h.jinja` | `c/stamps-check.c` |
+| C++ | `native/bindings.hpp.jinja` | `stamps-check.cpp` |
+| Swift | `swift/bindings.swift.jinja` | `swift/StampsCheck.swift` |
+| Objective-C | `objc/umbrella.h.jinja` | `objc/stamps-check.m` |
+| Kotlin | `kotlin/record.kt.jinja` | `android/TemplateChecks.kt` |
+| Dart | `dart/barrel.dart.jinja` | `dart/stamps_check.dart` |
+| JS/TS | `wasm/bindings.mjs.jinja` and `wasm/bindings.d.mts.jinja` | `wasm/stamps-check.mjs` and `wasm/types-check.mts` |
+
 ## Errors and the manifest
 
 PolyGlue checks the settings before it writes anything. Each of these stops the command with the key path:
@@ -54,7 +66,7 @@ PolyGlue checks the settings before it writes anything. Each of these stops the 
 
 A template that cannot be found, does not parse, uses an undefined variable or includes itself is an error too. PolyGlue never falls back to another template.
 
-`polyglue-manifest.json` lists every custom template it used under `templates`, with its path and SHA-256 hash. A changed template changes the manifest.
+`polyglue-manifest.json` lists every template the generation loaded under `templates`, including partials and the built-in templates a wrapper includes. Each entry has its source and SHA-256 hash. The source is the path relative to `module.yaml` for a custom template and `builtin/<template ID>` for a built-in one. Any changed template, custom or built-in, changes the manifest.
 
 Templates are trusted input, like your build scripts. A custom template can produce code that does not compile, so build and test the output as you would any generated code.
 

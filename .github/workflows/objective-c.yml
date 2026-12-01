@@ -97,6 +97,17 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl spawn "$device" "$work/ios-native/objc-check.app/objc-check"
           xcrun simctl spawn "$device" "$work/imported-ios"
+
+      - name: Custom templates
+        run: |
+          work="$PWD/build/objc-templates"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target objc --config examples/templates/module.yaml --output "$work/objc"
+          grep -q "templates/objc-umbrella.jinja" "$work/objc/polyglue-manifest.json"
+          cmake -S examples/templates/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
+
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --kind simulator --tool "cmake=cmake --version" --tool "clang=clang --version" --tool "xcode=xcodebuild -version"

@@ -238,6 +238,19 @@ jobs:
           dart run bin/login_check.dart "$library"
           dart compile exe bin/login_check.dart -o login-check
           ./login-check "$library"
+
+      - name: Custom templates
+        shell: bash
+        run: |
+          work="$PWD/build/dart-templates"
+          mkdir -p "$work/check"
+          uv run --locked polyglue generate --target dart --config examples/templates/module.yaml --output "$work/bundle"
+          grep -q "templates/dart-barrel.jinja" "$work/bundle/polyglue-manifest.json"
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/templates/dart/stamps_check.dart "$work/check/"
+          cd "$work/check"
+          dart run stamps_check.dart
+
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "dart=dart --version"

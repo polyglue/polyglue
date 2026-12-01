@@ -1,0 +1,4 @@
+{% include "builtin/wasm/bindings.mjs.jinja" %}
+
+// This constant comes from the module's custom template, not from the built-in catalog.
+export const stampsRecordCount = {{ plan.records | length }};

@@ -1,0 +1,6 @@
+{% include "builtin/swift/bindings.swift.jinja" %}
+
+/// This enum comes from the module's custom template, not from the built-in catalog.
+public enum StampsTemplate {
+    public static let recordCount = {{ plan.records | length }}
+}

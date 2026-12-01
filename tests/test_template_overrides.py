@@ -41,7 +41,10 @@ def test_an_override_replaces_one_template_and_records_its_hash(tmp_path):
     manifest = json.loads((tmp_path / "custom/polyglue-manifest.json").read_text(encoding="utf-8"))
     recorded = manifest["templates"]["native/bindings.hpp.jinja"]
     assert recorded["source"] == "templates/header.jinja"
-    assert "templates" not in json.loads((plain / "polyglue-manifest.json").read_text(encoding="utf-8"))
+    builtin = json.loads((plain / "polyglue-manifest.json").read_text(encoding="utf-8"))["templates"]
+    assert builtin["native/bindings.hpp.jinja"]["source"] == "builtin/native/bindings.hpp.jinja"
+    assert manifest["templates"]["builtin/native/bindings.hpp.jinja"] == builtin["native/bindings.hpp.jinja"]
+    assert set(manifest["templates"]) == set(builtin) | {"builtin/native/bindings.hpp.jinja"}
 
     compiler = module(tmp_path, "{overrides: {native/bindings.hpp.jinja: templates/header.jinja}}")
     compiler.generate("cpp", tmp_path / "custom")
@@ -65,8 +68,10 @@ def test_a_directory_overrides_a_nested_partial_and_keeps_the_rest(tmp_path):
     assert header.count("/* Custom enums. */") == 1
     assert "polyglue_demo_enum_mode" in header
     manifest = json.loads((tmp_path / "out/polyglue-manifest.json").read_text(encoding="utf-8"))
-    assert list(manifest["templates"]) == ["native/enums.h.jinja"]
-    assert manifest["templates"]["native/enums.h.jinja"]["source"] == "custom/native/enums.h.jinja"
+    sources = {template: entry["source"] for template, entry in manifest["templates"].items()}
+    assert sources["native/enums.h.jinja"] == "custom/native/enums.h.jinja"
+    assert sources["builtin/native/enums.h.jinja"] == "builtin/native/enums.h.jinja"
+    assert sources["native/bindings.h.jinja"] == "builtin/native/bindings.h.jinja"
 
 
 def test_disabled_inheritance_uses_only_custom_templates(tmp_path):

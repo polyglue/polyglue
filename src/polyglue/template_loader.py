@@ -11,7 +11,7 @@ from polyglue.template_catalog import BUILTIN_NAMESPACE
 from polyglue.template_settings import TemplateSettings
 
 
-# Lookup follows an explicit override, then the template directory, then the built-in catalog when inheritance is on. The builtin/ namespace names a built-in template directly, so an override can wrap the template it replaces.
+# Lookup follows an explicit override, then the template directory, then the built-in catalog when inheritance is on. The builtin/ namespace names a built-in template directly, so an override can wrap the template it replaces. Every loaded template, including partials, is recorded with its source and content hash.
 class TemplateLoader(BaseLoader):
     def __init__(self, settings: TemplateSettings | None, span: SourceSpan) -> None:
         self.settings = settings
@@ -24,7 +24,7 @@ class TemplateLoader(BaseLoader):
             return self.builtin_source(environment, template.removeprefix(BUILTIN_NAMESPACE), template)
 
         if self.settings is None:
-            return self.builtin.get_source(environment, template)
+            return self.builtin_source(environment, template, template)
 
         override = self.settings.overrides.get(template)
 
@@ -48,7 +48,9 @@ class TemplateLoader(BaseLoader):
         if self.settings is not None and not self.settings.inherit_builtin:
             raise TemplateNotFound(requested)
 
-        return self.builtin.get_source(environment, template)
+        text, filename, uptodate = self.builtin.get_source(environment, template)
+        self.selected[requested] = {"source": BUILTIN_NAMESPACE + template, "sha256": sha256(text.encode("utf-8")).hexdigest()}
+        return text, filename, uptodate
 
     def custom_source(self, template: str, path: Path) -> tuple[str, str, Callable[[], bool]]:
         contents = path.read_bytes()

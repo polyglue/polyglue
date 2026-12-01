@@ -1,0 +1,9 @@
+{% include "builtin/native/bindings.h.jinja" %}
+
+#ifndef POLYGLUE_STAMPS_TEMPLATE_H
+#define POLYGLUE_STAMPS_TEMPLATE_H
+
+/* This constant comes from the module's custom template, not from the built-in catalog. */
+#define POLYGLUE_STAMPS_RECORD_COUNT {{ plan.records | length }}
+
+#endif

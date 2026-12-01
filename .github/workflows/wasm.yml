@@ -103,6 +103,17 @@ jobs:
           emcmake cmake -S tests/native -B "$work" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work" --target array-buffer list-buffer --parallel
           ctest --test-dir "$work" --output-on-failure --output-junit junit.xml -R '^(array|list)-buffer$'
+
+      - name: Custom templates
+        run: |
+          work="$PWD/build/wasm-templates"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target wasm --config examples/templates/module.yaml --output "$work/bundle"
+          grep -q "templates/wasm-bindings.jinja" "$work/bundle/polyglue-manifest.json"
+          node examples/templates/wasm/stamps-check.mjs "$work/bundle/polyglue-wasm.mjs"
+          cp examples/templates/wasm/types-check.mts "$work/types-check.mts"
+          examples/wasm/node_modules/.bin/tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
+
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --kind browser --tool "cmake=cmake --version" --tool "emcc=emcc --version" --tool "node=node --version"

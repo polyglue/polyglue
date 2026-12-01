@@ -2,7 +2,32 @@ module:
   name: stamps
 sources: [stamps.idl]
 targets:
+  c:
+    templates:
+      overrides:
+        native/bindings.h.jinja: templates/c-header.jinja
   cpp:
     templates:
       overrides:
         native/bindings.hpp.jinja: templates/header.jinja
+  swift:
+    templates:
+      overrides:
+        swift/bindings.swift.jinja: templates/swift-bindings.jinja
+  objc:
+    templates:
+      overrides:
+        objc/umbrella.h.jinja: templates/objc-umbrella.jinja
+  kotlin:
+    templates:
+      overrides:
+        kotlin/record.kt.jinja: templates/kotlin-record.jinja
+  dart:
+    templates:
+      overrides:
+        dart/barrel.dart.jinja: templates/dart-barrel.jinja
+  wasm:
+    templates:
+      overrides:
+        wasm/bindings.mjs.jinja: templates/wasm-bindings.jinja
+        wasm/bindings.d.mts.jinja: templates/wasm-declarations.jinja

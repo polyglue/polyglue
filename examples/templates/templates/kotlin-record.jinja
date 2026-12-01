@@ -1,0 +1,6 @@
+{% include "builtin/kotlin/record.kt.jinja" %}
+
+/** This object comes from the module's custom template, not from the built-in catalog. */
+public object {{ record.type.cpp_name }}Template {
+    public val fieldCount: kotlin.Int = {{ record.fields | length }}
+}
