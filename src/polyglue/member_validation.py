@@ -4,6 +4,7 @@ from polyglue.callable_signature import CallableSignature
 from polyglue.declaration import Declaration
 from polyglue.declaration_kind import DeclarationKind
 from polyglue.enum_body import EnumBody
+from polyglue.implementation_languages import IMPLEMENTATION_LANGUAGES
 from polyglue.integer_literal import parse_integer_token
 from polyglue.interface_body import InterfaceBody
 from polyglue.record_body import RecordBody
@@ -26,10 +27,32 @@ def validate_declaration_members(declaration: Declaration) -> None:
     elif isinstance(body, VariantBody):
         check_names((case.name, case.metadata.span) for case in body.cases)
     elif isinstance(body, InterfaceBody):
+        check_implementations(declaration.name, body)
+
         for method in body.methods:
             check_parameters(method)
     elif isinstance(body, CallableSignature):
         check_parameters(body)
+
+
+def check_implementations(name: str, body: InterfaceBody) -> None:
+    seen: dict[str, SourceSpan] = {}
+
+    for marker in body.implementations:
+        if marker.language not in IMPLEMENTATION_LANGUAGES:
+            raise SemanticError("UNKNOWN_IMPLEMENTATION", f"Unknown implementation language +{marker.language}. Use one of {', '.join('+' + language for language in IMPLEMENTATION_LANGUAGES)}", marker.span)
+
+        if marker.language in seen:
+            raise SemanticError("DUPLICATE_IMPLEMENTATION", f"Interface {name} repeats +{marker.language}", marker.span, (seen[marker.language],))
+
+        seen[marker.language] = marker.span
+
+    # A static operation runs the C or C++ function the application defines, so the interface must say it is implemented there.
+    native = {"c", "cpp"} & set(seen)
+
+    for method in body.methods:
+        if method.static and not native:
+            raise SemanticError("STATIC_WITHOUT_NATIVE", f"Static operation {name}.{method.name} needs an interface implemented in C or C++. Add +cpp or +c after the interface name", method.metadata.span)
 
 
 def check_parameters(signature: CallableSignature) -> None:

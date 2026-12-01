@@ -218,6 +218,9 @@ static inline polyglue_status {{ interface.c_name }}_bind(polyglue_token context
 {% include "native/sync-operation.h.jinja" %}
 {% endif %}
 {% endfor %}
+{% if interface.statics_of %}
+{% include "native/statics.h.jinja" %}
+{% endif %}
 
 {% endfor %}
 {% include "native/layout-assertions.h.jinja" %}

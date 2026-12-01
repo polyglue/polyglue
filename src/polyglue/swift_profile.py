@@ -118,9 +118,14 @@ def swift_throwing_types(plan: NativePlan) -> set[str]:
     return throwing
 
 
-def swift_type(native_type: NativeType) -> str:
+def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset()) -> str:
     if native_type.optional_payload is not None:
-        return f"{swift_type(native_type.optional_payload)}?"
+        payload = swift_type(native_type.optional_payload, call_only)
+        return f"({payload})?" if " " in payload else f"{payload}?"
+
+    # A call-only interface is a final class, and an implementable one is a protocol whose implementations must be Sendable to cross languages.
+    if native_type.interface:
+        return native_type.cpp_name if native_type.cpp_name in call_only else f"any {native_type.cpp_name} & Swift.Sendable"
 
     if native_type.result_arguments:
         success, failure = native_type.result_arguments
@@ -152,3 +157,18 @@ def swift_type(native_type: NativeType) -> str:
         return native_type.cpp_name
 
     return f"Swift.{SCALAR_NAMES[native_type.c_name]}"
+
+
+# Swift calls a call-only interface through a final class, so only that class can own static operations, and a Swift implementation exchanges only plain values.
+def validate_swift_interfaces(plan: NativePlan, span: SourceSpan) -> None:
+    for interface in plan.interfaces:
+        values = any(item.interface for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments)))
+
+        if interface.implementable_in("swift") and interface.statics:
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Swift calls static operations only on an interface it cannot implement. Remove +swift from {interface.cpp_name} or move the static operations", span)
+
+        if interface.implementable_in("swift") and values:
+            raise SemanticError("NATIVE_UNSUPPORTED", f"A Swift implementation of {interface.cpp_name} cannot take or return interface references yet. Mark the interface +cpp to call it from Swift", span)
+
+        if not interface.implementable_in("swift") and interface.has_async:
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Swift cannot call async operations of the call-only interface {interface.cpp_name} yet", span)

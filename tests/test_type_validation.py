@@ -120,10 +120,10 @@ def test_invalid_value_positions(source, code):
     assert raised.value.span.source_name == "app.idl"
 
 
-@pytest.mark.parametrize("usage", ["record Holder { value: optional<Helpers>; }", "callback Handler(reference: WeakRef<Helpers>): void;", "interface Factory { static make(): Helpers; }"])
+@pytest.mark.parametrize("usage", ["record Holder { value: optional<Helpers>; }", "callback Handler(reference: WeakRef<Helpers>): void;", "interface Factory +cpp { static make(): Helpers; }"])
 def test_rejects_static_interface_values_in_direct_and_nested_positions(usage):
     with pytest.raises(SemanticError, match="app.Helpers cannot be used as a value") as raised:
-        validate(f"interface Helpers {{ static ping(): void; }} {usage}")
+        validate(f"interface Helpers +cpp {{ static ping(): void; }} {usage}")
 
     assert raised.value.code == "INVALID_STATIC_VALUE"
     assert len(raised.value.related) == 1

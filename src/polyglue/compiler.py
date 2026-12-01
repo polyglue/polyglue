@@ -20,7 +20,7 @@ from polyglue.source_config import load_source_config
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
-from polyglue.swift_profile import swift_identifier, swift_throwing_types, swift_type, validate_swift
+from polyglue.swift_profile import swift_identifier, swift_throwing_types, swift_type, validate_swift, validate_swift_interfaces
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
 
@@ -124,6 +124,7 @@ class Compiler:
 
         if target == "swift":
             validate_swift(plan, span)
+            validate_swift_interfaces(plan, span)
 
         profile = None
 
@@ -180,12 +181,23 @@ class Compiler:
         environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.enums for member in definition.members})
         files = {f"{header}.h": environment.get_template("native/bindings.h.jinja").render(context).encode("utf-8"), "polyglue-abi.json": abi.document()}
 
+        # The hidden statics contracts exist only in the C header and the C++ statics bridge. Every other template sees the public interfaces.
+        statics = tuple(interface for interface in plan.interfaces if interface.statics_of)
+        plan = replace(plan, interfaces=tuple(interface for interface in plan.interfaces if not interface.statics_of))
+        context["plan"] = plan
+
         if target == "cpp":
             environment.filters["cpp_default"] = cpp_default
-            files[f"{header}.hpp"] = environment.get_template("native/bindings.hpp.jinja").render(context, c_header=c_header).encode("utf-8")
+            files[f"{header}.hpp"] = environment.get_template("native/bindings.hpp.jinja").render(context, c_header=c_header, statics=statics).encode("utf-8")
+
+            # The C functions that reach the C++ static operations need one definition, so they live in a source file the application compiles.
+            if statics:
+                files[f"{header}.cpp"] = environment.get_template("native/statics.cpp.jinja").render(context, statics=statics, c_header=c_header, cpp_header=c_header.replace('.h"', '.hpp"').replace(".h>", ".hpp>")).encode("utf-8")
 
         if target == "swift":
-            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_type=swift_type)
+            call_only = frozenset(interface.cpp_name for interface in plan.interfaces if not interface.implementable_in("swift"))
+            environment.globals["call_only"] = call_only
+            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_type=lambda native_type: swift_type(native_type, call_only))
             throwing_types = swift_throwing_types(plan)
             error_enums = {result.result_arguments[1].c_name for result in plan.results}
             files["polyglue-native.swift"] = environment.get_template("swift/bindings.swift.jinja").render(plan=plan, throwing_types=throwing_types, error_enums=error_enums, members=plan.enum_member_names).encode("utf-8")

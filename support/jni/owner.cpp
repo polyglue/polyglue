@@ -15,6 +15,24 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueProvider_nativeR
     return polyglue_jni::Values::statusWord(polyglue_provider_release(token));
 }
 
+// A provider reference that native code lends for one call is retained, so Kotlin owns its own reference.
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueProvider_nativeRetain(JNIEnv* env, jclass, jlongArray borrowed, jlongArray retained) {
+    polyglue_token token{};
+
+    if (!polyglue_jni::Values::readToken(env, borrowed, token)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    polyglue_token copy{};
+    const auto status = polyglue_provider_retain(token, &copy);
+
+    if (status != POLYGLUE_OK) {
+        return polyglue_jni::Values::statusWord(status);
+    }
+
+    return polyglue_jni::Values::statusWord(polyglue_jni::Values::publishOwner(env, retained, copy));
+}
+
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_ServiceRegistry_nativeDrain(JNIEnv* env, jclass) {
     const auto status = polyglue_jni::AsyncConsumer::drain(env);
     return polyglue_jni::Values::statusWord(status == POLYGLUE_OK ? polyglue_jni::Provider::drain(env) : status);

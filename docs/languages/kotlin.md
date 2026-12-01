@@ -63,6 +63,19 @@ System.loadLibrary("app-native")
 
 The complete working project is [examples/android](../../examples/android). It runs on the Android emulator in CI with CheckJNI turned on.
 
+## Create and call C++ objects
+
+An interface marked `+cpp` is implemented in C++. Kotlin sees a sealed interface: it can call it but not implement it. A `static` factory is a function on the interface's companion object, so you create the object on the type itself, with no registration. The object is closeable.
+
+```kotlin
+Greeter.create("Hello").use { greeter ->
+    println(greeter.greet("Ana").text)
+    greeter.announce(KotlinGreetingListener(), "Bia")
+}
+```
+
+An interface marked `+kotlin` is one that Kotlin implements. Pass your implementation as an ordinary argument, and C++ calls it back during the call. A Kotlin implementation cannot take or return interfaces yet. This code comes from [examples/greetings](../../examples/greetings).
+
 ## Get a service
 
 Every interface has one service slot for the whole app. The C++ core sets its services when it starts. After that, Kotlin gets them by interface class.
@@ -296,13 +309,13 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Lists of records and enums, sets and maps
 - Variants, `date`, `timestamp` and `duration`
 - Constants
-- Interfaces as values, inheritance and overloads
+- Interfaces inside records, optionals and lists, interfaces taken or returned by a Kotlin implementation, inheritance and overloads
 - Generic records
 - Callbacks and streams
 - `DataView`, `MutableDataView` and `DataRef`
 - `CancellationToken`
 - Imports from other modules
-- `uuid`, `static` operations, `WeakRef` and `private` declarations
+- `uuid`, async `static` operations, `WeakRef` and `private` declarations
 
 A desktop JVM build is planned.
 

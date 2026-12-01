@@ -44,6 +44,8 @@ from polyglue.variant_body import VariantBody
 ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 REFERENCE_TARGETS = {"c", "cpp"}
+DIRECT_REFERENCE_TARGETS = frozenset({"kotlin", "swift"})
+STATIC_TARGETS = frozenset({"c", "cpp", "kotlin", "swift"})
 NAMES = frozenset({("c", "name"), ("cpp", "name")})
 VOID = NativeType(("void",), "void", "void")
 CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
@@ -306,7 +308,16 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             # A redeclared inherited operation keeps its declaring interface, so only the interface's own operations are lowered here.
             own = {operation.span for operation in analysis.operations[identity] if operation.declaring == identity}
             body = replace(declaration.body, methods=tuple(method for method in declaration.body.methods if method.metadata.span in own))
-            lowered_interfaces.append((identity, declaration, lower_interface(declaration, body, identity, scope, types, prefix, graph, results, naming)))
+            lowered = lower_interface(declaration, body, identity, scope, types, prefix, graph, results, naming)
+            lowered_interfaces.append((identity, declaration, lowered))
+
+            if lowered.statics:
+                statics_identity = (*identity[:-1], f"{declaration.name}Statics")
+
+                if statics_identity in entries:
+                    raise SemanticError("NATIVE_NAME_COLLISION", f"{'.'.join(statics_identity)} is reserved for the static operations of {declaration.name}", declaration.span)
+
+                lowered_interfaces.append((statics_identity, declaration, statics_interface(lowered, statics_identity, prefix, graph)))
 
         # A callback lowers to a one-operation interface whose single operation is invoke.
         if isinstance(declaration.body, CallableSignature):
@@ -573,6 +584,7 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
     cpp_members = {"bind", "connect", "cast", "storedReference", "storedContext", cpp_name}
     cpp_signatures: dict[str, set[tuple[object, ...]]] = {}
     operations = []
+    statics: list[NativeOperation] = []
     overloaded = {name for name, count in Counter(method.name for method in body.methods).items() if count > 1}
 
     if overloaded and target not in REFERENCE_TARGETS:
@@ -581,8 +593,11 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
     for method in body.methods:
         check_metadata(method.metadata, target)
 
-        if method.static:
-            raise unsupported("Expected an instance operation", method.metadata.span)
+        if method.static and method.asynchronous:
+            raise unsupported("Async static operations are not implemented", method.metadata.span)
+
+        if method.static and target not in STATIC_TARGETS:
+            raise unsupported("Static operations currently require the C, C++, Kotlin or Swift target", method.metadata.span)
 
         if method.asynchronous and target not in ASYNC_TARGETS:
             raise unsupported("Async operations currently require the C, C++, Dart, Kotlin or Swift target", method.metadata.span)
@@ -602,11 +617,17 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         cpp_signatures[cpp_method].add(signature)
         result = lower_return_type(method.return_type, scope, types, prefix, results, allow_result=target in RESULT_TARGETS)
-        function = f"{prefix}_call_{c_name}_{c_method}"
+        function = f"{prefix}_{'static' if method.static else 'call'}_{c_name}_{c_method}"
         async_prefix = f"{prefix}_async_{c_name}_{c_method}" if method.asynchronous else ""
 
-        if target not in REFERENCE_TARGETS and any(item.captures_providers for item in (result, *(argument.type for argument in arguments))):
-            raise unsupported("Interface references currently require the C or C++ target", method.metadata.span)
+        # A managed target passes interface references directly as arguments and results. Nested references still need C or C++.
+        references = [item for item in (result, *(argument.type for argument in arguments)) if item.captures_providers]
+
+        if target not in REFERENCE_TARGETS and any(target not in DIRECT_REFERENCE_TARGETS or not item.interface or item.callback for item in references):
+            raise unsupported("Interface references currently require the C or C++ target, or a direct argument or result in Kotlin or Swift", method.metadata.span)
+
+        if references and method.asynchronous and target not in REFERENCE_TARGETS:
+            raise unsupported("Async operations with interface references currently require the C or C++ target", method.metadata.span)
 
         if result.stream and target not in REFERENCE_TARGETS:
             raise unsupported("Streams currently require the C or C++ target", method.metadata.span)
@@ -643,12 +664,31 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         # Symbols keep the snake_case C name, and the function table member uses camelCase like every other member.
         c_member = c_method if explicit_name(method.metadata, "c") else camel_from_snake(c_method)
-        operations.append(NativeOperation(method.name, c_member, cpp_method, function, arguments, result, async_prefix, None))
+        lowered = NativeOperation(method.name, c_member, cpp_method, function, arguments, result, async_prefix, None)
+
+        # A static operation is a function the application defines in C or C++, so it stays out of the instance table and the instance contract.
+        if method.static:
+            statics.append(lowered)
+            continue
+
+        operations.append(lowered)
 
     asynchronous = any(operation.async_prefix for operation in operations)
+    implementations = tuple(marker.language for marker in body.implementations)
 
     graph.add(interface_node(identity, c_interface, cpp_name, operations, "callback" if callback else "interface", base))
-    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base)
+    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base, statics=tuple(statics), implementations=implementations)
+
+
+# The static operations of an interface form a hidden statics contract, so a static call reuses the ordinary call path through one statics provider.
+def statics_interface(interface: NativeInterface, identity: tuple[str, ...], prefix: str, graph: ContractGraph) -> NativeInterface:
+    c_name = interface.c_name.removeprefix(f"{prefix}_interface_")
+    c_interface = f"{prefix}_statics_{c_name}"
+    cpp_name = f"{interface.cpp_name}Statics"
+    operations = tuple(replace(operation, function=operation.function.replace(f"{prefix}_static_", f"{prefix}_call_statics_", 1)) for operation in interface.statics)
+
+    graph.add(interface_node(identity, c_interface, cpp_name, list(operations), "interface", None))
+    return NativeInterface(c_interface, cpp_name, operations, b"", False, implementations=interface.implementations, statics_of=interface.cpp_name)
 
 
 def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph, sealed: Mapping[tuple[str, ...], NativeInterface], span: SourceSpan, symbols: set[str]) -> NativeInterface:

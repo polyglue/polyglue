@@ -230,7 +230,12 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ('callback Done(): void; interface Service { run(@thread("main") done: Done): void; }', "ANNOTATION_PLACEMENT"),
         ('callback Done(): void; interface Service { run(@ownership("retained") @ownership("retained") done: Done): void; }', "ANNOTATION_DUPLICATE"),
         ('interface Service { run(@ownership("retained") count: int32): void; }', "NATIVE_UNSUPPORTED"),
-        ("interface Service { static load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
+        ("interface Service { static load(): int32; loadData(): int32; }", "STATIC_WITHOUT_NATIVE"),
+        ("interface Service +kotlin +swift { static load(): int32; loadData(): int32; }", "STATIC_WITHOUT_NATIVE"),
+        ("interface Service +cpp { static async load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
+        ("interface Service +java { loadData(): int32; }", "UNKNOWN_IMPLEMENTATION"),
+        ("interface Service +cpp +kotlin +cpp { loadData(): int32; }", "DUPLICATE_IMPLEMENTATION"),
+        ("record ServiceStatics { id: int32; } interface Service +cpp { static load(): int32; loadData(): int32; }", "NATIVE_NAME_COLLISION"),
         ("interface Parent { async id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
         ("record Value { new: int32; }", "NATIVE_NAME"),
         ("record Value { _2: int32; }", "NATIVE_NAME"),
@@ -1002,7 +1007,7 @@ def test_interface_references_require_a_native_target(tmp_path, declarations):
     compiler = Compiler.from_file(project(tmp_path, declarations))
 
     with pytest.raises(SemanticError, match="Interface references currently require the C or C\\+\\+ target"):
-        compiler.validate("swift")
+        compiler.validate("objc")
 
     plan = compiler.validate("cpp")
     assert any(field.type.interface for record in plan.records for field in record.fields) or any(argument.type.interface for argument in plan.interfaces[0].operations[0].arguments)

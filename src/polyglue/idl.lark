@@ -15,7 +15,8 @@ flags_decl: "flags" IDENTIFIER "{" enum_member ("," enum_member)* ","? "}"
 enum_member: DOC* annotation* IDENTIFIER "=" INTEGER
 variant_decl: "variant" IDENTIFIER "{" variant_case+ "}"
 variant_case: DOC* annotation* IDENTIFIER (":" type_expr)? ";"
-interface_decl: "interface" IDENTIFIER (":" qualified_name)? "{" method* "}"
+interface_decl: "interface" IDENTIFIER (":" qualified_name)? implementation_marker* "{" method* "}"
+implementation_marker: "+" IDENTIFIER
 method: DOC* annotation* static_modifier? async_modifier? IDENTIFIER "(" parameters? ")" ":" type_expr ";"
 callback_decl: async_modifier? "callback" IDENTIFIER "(" parameters? ")" ":" type_expr ";"
 static_modifier: "static"

@@ -9,6 +9,7 @@ from polyglue.enum_member import EnumMember
 from polyglue.expression_parser import parse_literal, parse_type
 from polyglue.field_declaration import FieldDeclaration
 from polyglue.generic_parameter import GenericParameter
+from polyglue.implementation_marker import ImplementationMarker
 from polyglue.import_declaration import ImportDeclaration
 from polyglue.interface_body import InterfaceBody
 from polyglue.metadata_parser import parse_metadata
@@ -93,7 +94,8 @@ def parse_body(node: Tree, kind: DeclarationKind, source_name: str) -> RecordBod
         bases = children_of(node, "qualified_name")
         base = TypeExpression(tuple(str(part) for part in bases[0].children), False, (), SourceSpan.from_tree(source_name, bases[0])) if bases else None
         methods = tuple(parse_callable(method, source_name) for method in children_of(node, "method"))
-        return InterfaceBody(base, methods)
+        implementations = tuple(ImplementationMarker(str(marker.children[0]), SourceSpan.from_tree(source_name, marker)) for marker in children_of(node, "implementation_marker"))
+        return InterfaceBody(base, methods, implementations)
 
     if kind == DeclarationKind.CALLBACK:
         return parse_callable(node, source_name)

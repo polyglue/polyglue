@@ -114,7 +114,7 @@ Every template can also use these helpers:
 | `native/async-operation.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
 | `native/async-owned-result.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
 | `native/bindings.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | One file per module | `abi`, `checked_types`, `dependencies`, `external`, `plan` |
-| `native/bindings.hpp.jinja` | `cpp` | One file per module | `abi`, `c_header`, `checked_types`, `dependencies`, `external`, `plan` |
+| `native/bindings.hpp.jinja` | `cpp` | One file per module | `abi`, `c_header`, `checked_types`, `dependencies`, `external`, `plan`, `statics` |
 | `native/callback.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/checked-arguments.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `native/constants.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
@@ -136,6 +136,8 @@ Every template can also use these helpers:
 | `native/result.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
 | `native/result.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/stream.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
+| `native/statics.cpp.jinja` | `cpp` | One file per module with static operations | `abi`, `c_header`, `checked_types`, `cpp_header`, `dependencies`, `external`, `plan`, `statics` |
+| `native/statics.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `native/sync-operation.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `native/variant.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
 | `native/variant.hpp.jinja` | `cpp` | Partial | The including template's variables |

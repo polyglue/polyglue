@@ -1,15 +1,15 @@
 # Getting started
 
-This guide takes you from an empty folder to a C++ service that Swift and Kotlin call. It takes about fifteen minutes.
+This guide takes you from an empty folder to a C++ greeter that Swift and Kotlin create and call. It takes about fifteen minutes.
 
 You will:
 
 1. Install the `polyglue` command.
-2. Describe a service in an IDL file.
+2. Describe the greeter in an IDL file.
 3. Configure the project in `module.yaml`.
 4. Generate C++, Swift and Kotlin code.
-5. Implement the service in C++ and set it.
-6. Call it from Swift and Kotlin.
+5. Implement the greeter in C++.
+6. Create it and call it from Swift and Kotlin, and let C++ call back into them.
 
 ## What PolyGlue does
 
@@ -28,22 +28,30 @@ uv tool install .
 polyglue --version
 ```
 
-## Step 2: describe the service
+## Step 2: describe the greeter
 
 Create a folder named `greetings` with a file `greetings.idl`.
 
 ```idl
 record Greeting {
     text: string;
-    language: string;
+    count: int32;
 }
 
-interface Greeter {
-    greet(name: string, language: string): Greeting;
+interface Greeter +cpp {
+    static create(prefix: string): Greeter;
+    greet(name: string): Greeting;
+    announce(listener: GreetingListener, name: string): int32;
+}
+
+interface GreetingListener +cpp +kotlin +swift {
+    onGreeting(greeting: Greeting): void;
 }
 ```
 
-A `record` is a plain value with fields. An `interface` is a set of operations that one language implements and other languages call. The [IDL feature guide](idl-feature-guide.md) lists everything you can write.
+A `record` is a plain value with fields. An `interface` is a set of operations. The markers after its name, such as `+cpp`, say which languages implement it, as in Djinni. `Greeter` is implemented in C++, so Swift and Kotlin only call it. `GreetingListener` can be implemented in C++, Kotlin or Swift.
+
+A `static` operation belongs to the interface itself. `create` is a factory: every language calls `Greeter.create(...)` and gets a new greeter. Static operations are allowed on interfaces implemented in C++. The [IDL feature guide](idl-feature-guide.md) lists everything you can write.
 
 ## Step 3: configure the project
 
@@ -77,78 +85,96 @@ polyglue generate --config greetings/module.yaml
 
 PolyGlue writes one folder per target, by default `greetings/generated/cpp`, `greetings/generated/swift` and `greetings/generated/kotlin`. Each folder contains the generated code and a `support` folder with the PolyGlue runtime sources that the generated code uses. Generate again whenever you change the IDL.
 
-## Step 5: implement the service in C++
+## Step 5: implement the greeter in C++
 
 The generated C++ interface is an abstract class. Implement it like any other C++ class.
 
 ```cpp
 #include "polyglue-native.hpp"
 
-class CppGreeter final : public app::greetings::Greeter {
-   public:
-    app::greetings::Greeting greet(std::string name, std::string language) override {
-        if (language == "pt") {
-            return {"Olá, " + name, language};
-        }
+namespace app::greetings {
 
-        return {"Hello, " + name, language};
+class CppGreeter final : public Greeter {
+   public:
+    explicit CppGreeter(std::string prefix) : storedPrefix(std::move(prefix)) {}
+
+    Greeting greet(std::string name) override {
+        ++storedCount;
+        return {storedPrefix + ", " + name, storedCount};
     }
+
+    int32_t announce(std::shared_ptr<GreetingListener> listener, std::string name) override {
+        listener->onGreeting(greet(std::move(name)));
+        return storedCount;
+    }
+
+   private:
+    std::string storedPrefix;
+    int32_t storedCount = 0;
 };
+
+}  // namespace app::greetings
 ```
 
-Then set the service. Every interface has one service slot that all languages share, and `ServiceRegistry` reaches it. PolyGlue starts its runtime by itself the first time you use it.
+Then define the static operation that the generated class declares. Every language reaches your implementation through it.
 
 ```cpp
-#include <memory>
-#include <polyglue/service-registry.hpp>
-
-class GreetingsApp {
-   public:
-    static void start() { polyglue::ServiceRegistry::set<app::greetings::Greeter>(std::make_shared<CppGreeter>()); }
-};
-```
-
-Build it with CMake. The generated `support` folder has its own `CMakeLists.txt`.
-
-```cmake
-add_subdirectory(greetings/generated/cpp/support polyglue-support)
-add_library(greetings-core STATIC greetings-app.cpp)
-target_include_directories(greetings-core PRIVATE greetings/generated/cpp)
-target_link_libraries(greetings-core PUBLIC PolyGlue::cpp)
-```
-
-Expose a small C function such as `greetings_start()` that calls `GreetingsApp::start()`, so the app sets the C++ services when it starts the core.
-
-## Step 6: call it from Swift and Kotlin
-
-Swift gets the service by its protocol.
-
-```swift
-let greeter = try ServiceRegistry.get(Greeter.self)
-let greeting = try greeter.greet(name: "Ana", language: "pt")
-print(greeting.text)
-```
-
-Kotlin does the same with the interface class.
-
-```kotlin
-import com.example.greetings.Greeter
-import com.example.greetings.get
-import polyglue.support.ServiceRegistry
-
-ServiceRegistry.get(Greeter::class).use { greeter ->
-    val greeting = greeter.greet("Ana", "pt")
-    println(greeting.text)
+std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::string prefix) {
+    return std::make_shared<CppGreeter>(std::move(prefix));
 }
 ```
 
-Swift and Kotlin do not know the service is written in C++. They call a normal protocol or interface, and errors arrive as `PolyGlueRuntimeError`.
+Build it with CMake. The generated `support` folder has its own `CMakeLists.txt`, and the generated `polyglue-native.cpp` connects the static operations to the other languages, so compile it with your code.
 
-How to add the generated Swift and Kotlin sources to an Xcode or Gradle project is described in the [Swift](languages/swift.md) and [Kotlin](languages/kotlin.md) guides.
+```cmake
+add_subdirectory(greetings/generated/cpp/support polyglue-support)
+add_library(greetings-core STATIC greeter.cpp greetings/generated/cpp/polyglue-native.cpp)
+target_include_directories(greetings-core PUBLIC greetings/generated/cpp)
+target_link_libraries(greetings-core PUBLIC PolyGlue::cpp)
+```
+
+## Step 6: call it from Swift and Kotlin
+
+Swift creates the greeter on its type and calls it. A Swift listener goes to C++ as an ordinary argument, and C++ calls it back.
+
+```swift
+final class SwiftGreetingListener: GreetingListener, Sendable {
+    func onGreeting(greeting: Greeting) throws {
+        print(greeting.text)
+    }
+}
+
+let greeter = try Greeter.create(prefix: "Hello")
+print(try greeter.greet(name: "Ana").text)
+_ = try greeter.announce(listener: SwiftGreetingListener(), name: "Bia")
+```
+
+Kotlin does the same. The greeter is closeable, so `use` releases it.
+
+```kotlin
+import com.example.greetings.Greeter
+import com.example.greetings.Greeting
+import com.example.greetings.GreetingListener
+
+class KotlinGreetingListener : GreetingListener {
+    override fun onGreeting(greeting: Greeting) {
+        println(greeting.text)
+    }
+}
+
+Greeter.create("Hello").use { greeter ->
+    println(greeter.greet("Ana").text)
+    greeter.announce(KotlinGreetingListener(), "Bia")
+}
+```
+
+Swift and Kotlin do not know the greeter is written in C++. They call an ordinary class or interface, and errors arrive as `PolyGlueRuntimeError`. Because `Greeter` is marked `+cpp`, Swift sees a final class and Kotlin a sealed interface: they can call it but not implement it.
+
+How to add the generated Swift and Kotlin sources to an Xcode or Gradle project is described in the [Swift](languages/swift.md) and [Kotlin](languages/kotlin.md) guides. The complete program is in [examples/greetings](../examples/greetings).
 
 ## What next
 
-- [Share services between layers](cross-layer-calls.md) explains service slots in depth, including observing changes and services implemented in Swift and Kotlin and used from C++.
+- PolyGlue has two ways to reach an implementation. `static` factories, as in this guide, create objects implemented in C++. [Service slots](cross-layer-calls.md) hold one shared instance that every platform reaches, whichever language implements it. Use a service slot when several layers must share the same object.
 - [IDL feature guide](idl-feature-guide.md) shows every IDL feature with C++, Swift and Kotlin examples.
 - [Configuration](configuration.md) lists every `module.yaml` setting.
 - Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Kotlin](languages/kotlin.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md) and [JavaScript](languages/javascript.md).

@@ -1,0 +1,16 @@
+record Greeting {
+    text: string;
+    count: int32;
+}
+
+/// The greeter is implemented in C++ and called from every language.
+interface Greeter +cpp {
+    static create(prefix: string): Greeter;
+    greet(name: string): Greeting;
+    announce(listener: GreetingListener, name: string): int32;
+}
+
+/// A listener is implemented in each calling language and called back from C++.
+interface GreetingListener +cpp +kotlin +swift {
+    onGreeting(greeting: Greeting): void;
+}

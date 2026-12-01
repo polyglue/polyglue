@@ -1,10 +1,23 @@
 {% include "kotlin/package.kt.jinja" %}
 
+{% if interface.implementable_in("kotlin") %}
 public interface {{ interface.cpp_name }} : AutoCloseable {
+{% else %}
+/** Implemented in {{ interface.implementations | join(", ") }}. Kotlin calls it and cannot implement it. */
+public sealed interface {{ interface.cpp_name }} : AutoCloseable {
+{% endif %}
 {% for operation in interface.operations %}
     {{ "suspend " if operation.async_contract else "" }}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }}
 {% endfor %}
 
-    /** Releases a reference obtained from a service slot. An implementation can override it to release its own resources. */
+    /** Releases this reference. An implementation can override it to release its own resources. */
     override fun close() {}
+{% if interface.statics %}
+
+    public companion object {
+{% for operation in interface.statics %}
+        public fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} = {{ interface.cpp_name }}Binding.`{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`{% if not loop.last %}, {% endif %}{% endfor %})
+{% endfor %}
+    }
+{% endif %}
 }

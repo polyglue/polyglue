@@ -129,6 +129,18 @@ jobs:
           xcrun simctl spawn "$device" "$work/ios-player"
           sh examples/apple/async/check.sh "$PWD/build/swift-async-ios" "$device"
 
+      - name: Direct calls
+        run: |
+          work="$PWD/build/apple"
+          bundle="$work/greetings-swift"
+          uv run --locked polyglue generate --target swift --config examples/greetings/module.yaml --output "$bundle"
+          uv run --locked polyglue generate --target cpp --config examples/greetings/module.yaml --output "$work/greetings-cpp"
+          cmake -S examples/greetings/cpp -B "$work/greetings-native" -DPOLYGLUE_GENERATED_DIR="$work/greetings-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/greetings-native" --parallel --target greetings-core
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name GreetingsBindings -emit-module -emit-module-path "$work/modules/GreetingsBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libGreetingsBindings.a"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/greetings/swift/GreetingsCheck.swift "$work/modules/libGreetingsBindings.a" "$work/greetings-native/libgreetings-core.a" "$work/greetings-native/support/libpolyglue-runtime.a" -lc++ -o "$work/greetings"
+          "$work/greetings" | grep -Fq "Swift direct calls passed"
+
       - name: Custom templates
         run: |
           work="$PWD/build/apple"

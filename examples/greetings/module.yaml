@@ -1,0 +1,9 @@
+module:
+  name: greetings
+sources: [greetings.idl]
+targets:
+  cpp:
+    namespace: app::greetings
+  swift: {}
+  kotlin:
+    package: polyglue.example.greetings

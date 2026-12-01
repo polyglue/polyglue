@@ -33,6 +33,10 @@ class WordLayout:
         if native_type.record:
             return self.records[native_type.c_name]
 
+        # An interface reference crosses as the four words of its owner token.
+        if native_type.interface:
+            return 4
+
         return int(native_type.c_name != "void")
 
     def fields(self, fields: tuple[NativeField, ...]) -> list[tuple[NativeField, int]]:

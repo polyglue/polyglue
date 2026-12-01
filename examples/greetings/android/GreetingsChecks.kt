@@ -1,0 +1,26 @@
+package polyglue.example
+
+import polyglue.example.greetings.Greeter
+import polyglue.example.greetings.Greeting
+import polyglue.example.greetings.GreetingListener
+
+internal class KotlinGreetingListener : GreetingListener {
+    var text: String = ""
+
+    override fun onGreeting(greeting: Greeting) {
+        text = greeting.text
+    }
+}
+
+internal object GreetingsChecks {
+    // Kotlin calls the C++ factory on the type itself and passes its own listener as an ordinary argument.
+    fun verify() {
+        Greeter.create("Hello").use { greeter ->
+            check(greeter.greet("Ana").text == "Hello, Ana")
+
+            val listener = KotlinGreetingListener()
+            check(greeter.announce(listener, "Bia") == 2)
+            check(listener.text == "Hello, Bia")
+        }
+    }
+}

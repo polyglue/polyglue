@@ -9,20 +9,22 @@
 {% macro to_c(type, value) -%}{% if type.cancellation %}::polyglue::detail::CancellationAbi::token({{ value }}){% elif type.temporal == "date" %}::polyglue::detail::Time::daysFromDate({{ value }}){% elif type.temporal == "timestamp" %}({{ value }}).time_since_epoch().count(){% elif type.temporal %}({{ value }}).count(){% elif type.buffer == "reference" %}::polyglue::detail::DataRefAbi::token({{ value }}){% elif type.buffer %}{{ type.c_name }}{ {{ value }}.data(), {{ value }}.size() }{% elif type.stream %}::polyglue::detail::StreamAbi::release({{ value }}){% elif type.interface %}{{ detail(type) }}Bridge<{{ type.interface }}_table>::toOwner(providers, {{ value }}){% elif type.record or type.result_arguments or type.optional_payload or type.record_element or type.set_key %}{{ detail(type) }}Conversion<{{ type.c_name }}>::toNative({{ value }}{% if type.captures_list %}, listValues{% endif %}{% if type.captures_providers %}, providers{% endif %}){% elif type.array_element and type.array_element.nominal %}polyglue_private_array_{{ type.c_name }}(listValues.viewNominal<{{ type.array_element.c_name }}>({{ value }}, {{ detail(type) }}Conversion<{{ type.c_name }}>::encode)){% elif type.array_element %}polyglue_private_array_{{ type.c_name }}({{ "listValues.view" if type.captures_list else "::polyglue::detail::ScalarArray::view" }}({{ value }})){% elif type.list_element %}polyglue_private_list_{{ type.c_name }}(listValues.view({{ value }})){% elif type.value_kind %}::polyglue::detail::Value::view({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
 {% from "native/owned-values.h.jinja" import release %}
 {% macro view_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ view_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}polyglue_bridge_{{ owner.c_name }}_{{ operation.function }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
-{% macro bridge(interface, operation, name) %}
-extern "C" inline polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+{% macro bridge(interface, operation, name, owner=none) %}
+extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ name }}(void*{% if not owner %} cookie{% endif %}{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+{% if not owner %}
     auto& holder = *static_cast<{{ interface.c_name }}_holder*>(cookie);
     auto& provider = *holder.provider;
 
+{% endif %}
     try {
 {% if operation.result.captures_list %}
         ::polyglue::detail::ListValue listValues;
 {% endif %}
 {% if operation.result.captures_providers %}
-        ::polyglue::detail::ProviderScope providers(holder.context.token());
+        ::polyglue::detail::ProviderScope providers({% if owner %}::polyglue::detail::Runtime::context(){% else %}holder.context.token(){% endif %});
 {% endif %}
 {% if operation.result.c_name != "void" %}
-        auto value = provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
+        auto value = {% if owner %}::{{ plan.namespace }}::{{ owner }}::{% else %}provider.{% endif %}{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.owned_name %}
         return submit(resultCookie, {{ to_c(operation.result, "value") }});
 {% else %}
@@ -30,7 +32,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for ar
         return POLYGLUE_OK;
 {% endif %}
 {% else %}
-        provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
+        {% if owner %}::{{ plan.namespace }}::{{ owner }}::{% else %}provider.{% endif %}{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
         return POLYGLUE_OK;
 {% endif %}
     } catch (const ::polyglue::RuntimeError& error) {
@@ -144,6 +146,16 @@ namespace {{ plan.namespace }} {
 {% for interface in plan.interfaces if not interface.callback %}
 class {{ interface.cpp_name }};
 {% endfor %}
+{% if plan.interfaces | rejectattr("callback") | list %}
+
+namespace detail {
+
+{% for interface in plan.interfaces if not interface.callback and not interface.implementable_in("cpp") %}
+class {{ interface.cpp_name }}Proxy;
+{% endfor %}
+
+}  // namespace detail
+{% endif %}
 
 {% include "native/enums.hpp.jinja" %}
 namespace detail {
@@ -238,6 +250,14 @@ using {{ callback.cpp_name }} = ::std::function<{{ qualified(invoke.result, loca
 class {{ interface.cpp_name }}{% if interface.ancestors %} : public {{ interface.ancestors[0].cpp_name }}{% endif %} {
    public:
     virtual ~{{ interface.cpp_name }}() = default;
+{% for operation in interface.statics %}
+
+    // The application defines this static operation, and every language calls it.
+    static {{ qualified(operation.result, local=true) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type, local=true) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% endfor %}
+{% if interface.statics %}
+
+{% endif %}
 {% for operation in interface.operations %}
 {% if interface.has_async %}
     virtual {{ result_type(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }}) = 0;
@@ -264,6 +284,16 @@ class {{ interface.cpp_name }}{% if interface.ancestors %} : public {{ interface
     // Returns the same provider as this interface when it implements it, or no value otherwise.
     static ::std::shared_ptr<{{ interface.cpp_name }}> cast(const ::std::shared_ptr<{{ interface.ancestors[-1].cpp_name }}>& value);
 {% endif %}
+{% endif %}
+{% if not interface.implementable_in("cpp") %}
+
+   private:
+    // Implemented in {{ interface.implementations | join(", ") }}, so C++ only calls it through the generated proxy.
+    {{ interface.cpp_name }}() = default;
+    friend class detail::{{ interface.cpp_name }}Proxy;
+{% for derived in plan.interfaces if derived.ancestors and derived.ancestors[0].cpp_name == interface.cpp_name %}
+    friend class {{ derived.cpp_name }};
+{% endfor %}
 {% endif %}
 };
 

@@ -51,6 +51,14 @@ jobs:
           cmake --build build/interface-consumer --parallel
           ctest --test-dir build/interface-consumer --output-on-failure --output-junit junit.xml
 
+      - name: Direct calls
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/greetings/module.yaml --target cpp --output build/generated-greetings
+          cmake -S examples/greetings/cpp -B build/greetings-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-greetings" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/greetings-consumer --parallel
+          ctest --test-dir build/greetings-consumer --output-on-failure --output-junit junit.xml
+
       - name: Modules
         run: |
           uv run --locked polyglue generate --config examples/native-modules/domain/module.yaml --target cpp --output build/generated-domain

@@ -75,7 +75,7 @@ def test_frontend_keeps_inherited_instance_capabilities_with_only_local_static_o
     manifest = tmp_path / "module.yaml"
     manifest.write_text("module: {name: app}", encoding="utf-8")
     source = tmp_path / "app.idl"
-    source.write_text("interface A { ping(): void; } interface B : A { static make(): B; } interface C : B {} record Holder { value: WeakRef<C>; }", encoding="utf-8")
+    source.write_text("interface A { ping(): void; } interface B : A +cpp { static make(): B; } interface C : B {} record Holder { value: WeakRef<C>; }", encoding="utf-8")
     modules = {("app",): SourceModule(manifest, sources=("app.idl",))}
 
     assert len(analyze_sources(modules, [("app",)]).symbols) == 4

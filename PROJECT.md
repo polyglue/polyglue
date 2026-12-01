@@ -32,7 +32,7 @@ Always write the product name as PolyGlue in documentation and user-facing text.
   - [4.5 Visibility, constants and defaults](#45-visibility-constants-and-defaults)
   - [4.6 Enums, flags and variants](#46-enums-flags-and-variants)
   - [4.7 Interfaces, inheritance and overloads](#47-interfaces-inheritance-and-overloads)
-  - [4.8 Static operations and factories](#48-static-operations-and-factories)
+  - [4.8 Implementation languages, static operations and factories](#48-implementation-languages-static-operations-and-factories)
   - [4.9 Generics and specialization](#49-generics-and-specialization)
 - [5. Type system](#5-type-system)
   - [5.1 Type catalog](#51-type-catalog)
@@ -539,37 +539,52 @@ Declaration order is semantic for record fields, parameters, variant tags and fu
 
 **Overloads.** An operation is identified by its declaring interface, logical name, ordered canonical argument types and instance or static discriminator. Parameter names, return type, `async` or display name alone cannot distinguish overloads. A redeclared inherited operation must match the declaring contract and keep its ID, or it is rejected. Collisions after lowering are rejected, including JVM erasure, Objective-C selectors, Swift labels and C symbols. C uses stable signature-derived symbols. A language without faithful overloads needs explicit distinct target names, never silent numbering. Adapters dispatch by resolved operation identity.
 
-### 4.8 Static operations and factories
+### 4.8 Implementation languages, static operations and factories
 
-A static operation is an explicitly bound typed operation without an instance receiver. It is not a service lookup or part of an instance method table, and `static` precedes `async`. A factory is an ordinary operation returning an owning interface reference. The name `create` is only a convention, and a factory implies no singleton, registration or construction in the caller's language.
+An interface may name the languages that implement it with markers after its name, as in Djinni: `+c`, `+cpp`, `+swift`, `+objc`, `+kotlin`, `+dart` and `+js`. An unknown or repeated marker is rejected. An interface without markers can be implemented in any language. The markers say where implementations live. They never change the canonical contract, so every language still calls every interface the same way.
+
+A static operation is a typed operation without an instance receiver, and `static` precedes the other modifiers. As in Djinni, it is allowed only on an interface marked `+cpp` or `+c`, because the application defines it in that language and every other language calls it directly, such as `Greeter.create()`. There is no registration, lookup or runtime binding. A factory is an ordinary static operation returning an owning interface reference. The name `create` is only a convention.
+
+The markers also split the roles. A language named by a marker can implement the interface. Every other language only calls it through a generated proxy and gets no implementable provider API for it, so a `+cpp` interface is call-only in Kotlin, Swift, Objective-C, Dart and JS/TS, and a `+kotlin +swift` interface is implementable in Kotlin and Swift and call-only in C++. An interface without markers can be implemented in any language, which service slots rely on.
 
 ```text
-import domain.ProductChapter;
-
-interface ProductChapterHelper {
-    @swift.name("index(of:in:)")
-    static getIndexByChapterIdAndList(chapterId: int64, chapters: list<ProductChapter>): int32;
+record Greeting {
+    text: string;
 }
 
-interface ProductChapterRepository {
-    static async create(catalogId: int64): ProductChapterRepository;
-    async findAll(): list<ProductChapter>;
+interface Greeter +cpp {
+    static create(prefix: string): Greeter;
+    greet(name: string): Greeting;
+}
+
+interface GreetingListener +kotlin +swift +objc +dart +js {
+    onGreeting(greeting: Greeting): void;
 }
 ```
+
+C++ declares the static operation in the generated class, and the application defines it next to its implementation:
+
+```cpp
+std::shared_ptr<app::Greeter> app::Greeter::create(std::string prefix) {
+    return std::make_shared<CppGreeter>(std::move(prefix));
+}
+```
+
+Every other language calls the type itself:
 
 ```swift
-let index = try ProductChapterHelper.index(of: chapterId, in: chapters)
-let repository = try await ProductChapterRepository.create(catalogId: catalogId)
-let chapters = try await repository.findAll()
+let greeter = try Greeter.create(prefix: "Hello")
 ```
 
-The generator emits a separate typed static contract identified by the declaring interface plus a static discriminator. Static and instance providers may live in different hosts. The declared public type owns its static and instance methods in every language with type-level calls, so no separate static helper type exists (section 7). C exposes typed prefixed functions and bound handles.
+```kotlin
+Greeter.create("Hello").use { greeter -> greeter.greet("Ana") }
+```
 
-**Binding.** The application explicitly supplies a static implementation to a context-bound facade or binds it as the context default for that contract, after validation of contract, context, owner and executor. Each context has one default slot per contract, not a stack. A duplicate binding fails without mutation, and there is no replacement, priority or registry lookup. A unique owning binding token controls the binding, with idempotent removal and cleanup on its last control reference, and it never removes another binding generation. Removal ends type-level discovery, while retained fixed facades stay valid while their provider is open. Detaching an attachment revokes the bindings it owns or provides, and closing the context revokes all. Importing a package never initializes a runtime.
+Internally the static operations of an interface form a hidden statics contract. Each static call reaches the C or C++ definitions through one statics provider and then uses the ordinary call path, so arguments, results, errors and ownership follow the instance rules (section 13). C exposes each static operation as a prefixed function. For a `+cpp` interface the generated C++ source provides the statics provider by calling the C++ static members. For a `+c` interface the application defines the generated statics function. An implementation in another language reaches C or C++ as an ordinary interface value passed as an argument or returned, such as a listener (section 14.1).
 
-Type-level call syntax is generated by default and works after the application binds an implementation in the process runtime (section 14.3). A missing or ambiguous binding reports a typed error, and the generator never guesses a context, thread or language. Explicit context-bound facades serve multiple contexts.
+Static operations are not inherited and are not part of the instance table or the instance contract. A pure static interface has no instance proxy and cannot be a base, value, registry key, weak target or factory result.
 
-Static bindings are not inherited through instance tables or rebound for a derived type. A pure static interface has no instance proxy and cannot be a base, value, registry key, weak target or factory result. A derived interface with inherited instance requirements is not pure static. Static operations follow the same executor, async, error and ownership contracts as instance operations (section 13).
+Status: markers, their validation and the static rule are implemented. Synchronous static operations are generated for C and C++, and Kotlin and Swift call them directly. Kotlin, Swift and C++ follow the role split: a call-only interface is a sealed interface in Kotlin, a final class in Swift and a C++ class only the generated proxy derives from, and only an implementing language has the service `set`. Kotlin and Swift pass and receive interface references as direct arguments and results of their calls. Static operations, interface values and the role split for Objective-C, Dart and JS/TS, interface values in Kotlin and Swift implementations and async static operations are planned, and generation rejects the unsupported cases with `NATIVE_UNSUPPORTED`.
 
 ### 4.9 Generics and specialization
 
@@ -1663,7 +1678,7 @@ A provider implements the same resolved native contract and dispatches to the sa
 
 The generator owns interoperability complexity. Ordinary application code uses domain names, native syntax and explicit lifetime or context controls only where they are real application responsibilities. It never needs an internal proxy, adapter, bridge, thunk, raw handle, extra static invocation type, language prefix or synthetic descriptor name to call, implement, inject, register or retrieve a service. When a host restriction prevents a faithful representation, generation fails. Typing, errors, async, ownership and execution guarantees are never weakened. C global function names, Objective-C runtime names, JVM binary identity and explicit executor selection are real constraints, not artifacts.
 
-**Static and instance methods share the declared type.** Static and instance contracts and bindings stay distinct internally (section 4). A factory returns the ordinary owning instance type. An all-static interface has no empty instance provider.
+**Static and instance methods share the declared type.** Static operations stay out of the instance contract (section 4.8). A factory returns the ordinary owning instance type. An all-static interface has no empty instance provider.
 
 ```text
 import domain.ProductChapter;
@@ -1706,7 +1721,7 @@ In C#, `static async create` becomes `CreateAsync` returning `Task<ProductChapte
 - A facade is used only when a native interface cannot express the surface. It wraps the existing owning capability, never a second business object, registry key or provider. It preserves weak references, base views, callbacks, identity and lifetime, and valid wrappers are reused.
 - Inheritance a host cannot express uses validated typed base-view conversion that preserves provider identity. No fake abstract methods with trap bodies, unsafe casts or untyped reflection.
 - A separate provider role exists only for a real separate implementation responsibility and is scoped under the domain type where legal, for example `ProductChapterRepository.Provider`.
-- Static bindings use typed closures for one operation or typed provider objects for several. The static implementation contract is not the public invocation surface.
+- A static operation calls the C or C++ function the application defines for a `+cpp` or `+c` interface (section 4.8). A language that no marker names gets a call-only proxy and no provider API.
 
 **Swift mixed interface.** A mixed interface becomes an owning class under the original name with a nested native `Provider` protocol (allowed in nongeneric types since Swift 5.10, SE-0404).
 
@@ -1722,9 +1737,9 @@ public final class ProductChapterRepository {
 }
 ```
 
-A handwritten provider conforms to `ProductChapterRepository.Provider`. A service set accepts the provider with `ProductChapterRepository.self`, creates its typed adapter once and uses the same descriptor as service get and factory results. Direct injection uses a generated typed `wrap(provider, in: attachment)` that validates ownership and executor and returns the ordinary public type. Static binding stays separate from service slots, and binding a factory never sets its result as a service.
+A handwritten provider conforms to `ProductChapterRepository.Provider`. A service set accepts the provider with `ProductChapterRepository.self`, creates its typed adapter once and uses the same descriptor as service get and factory results. Direct injection uses a generated typed `wrap(provider, in: attachment)` that validates ownership and executor and returns the ordinary public type. A factory result is an ordinary owning reference and never sets a service.
 
-**Static context and type tokens.** A static call resolves through the process runtime of section 14.3. It is never the last initialized context, a thread ID or a global search. The static binding lease is acquired atomically with admission, and detach and shutdown stop new admissions while accepted calls drain. Explicit context-bound facades serve other contexts. The native lifecycle operation is `acquireStatic` (section 11). C keeps explicit bound handles.
+**Static calls and type tokens.** A static call goes straight to the C or C++ definition of section 4.8, with no binding, lease or lookup. Interface results it returns belong to the process runtime of section 14.3.
 
 Typed service resolution uses real native identity: Java `Class<T>`, Kotlin `KClass` or reified `T`, Swift metatypes, C++ and C# typed generics, Python classes, Dart reified `T` limited to generated types in the selected integration, and a real same-name JS or TS runtime value. C and Objective-C may expose typed descriptor accessors. Unrelated types are never matched by spelling. Aliases of one public type resolve to one descriptor.
 
@@ -2239,7 +2254,7 @@ The handwritten support library is shared by all generated bindings. Its C++20 c
 
 | Owner | Responsibility |
 | --- | --- |
-| core | The process runtime, contexts, attachments, validated handles, ownership and allocation, status, buffer leases, admission, async and cancellation, streams, static bindings and service slots |
+| core | The process runtime, contexts, attachments, validated handles, ownership and allocation, status, buffer leases, admission, async and cancellation, streams and service slots |
 | c | ABI declarations, bootstrap and entry points forwarding to the core. Headers compile as C11 |
 | cpp | Typed RAII, conversion and async helpers. No separate runtime |
 | Host helpers | Host entry and exit, rooting, conversion primitives, scheduler dispatch, error translation and release on the required domain |
@@ -2344,7 +2359,7 @@ Loading code, creating a core, attaching a host, binding an executor, constructi
 
 Control stays with an external owner that does not depend on the drain. Awaiting a drain from work that must itself drain fails with a typed reentrant-wait error. No executor is blocked on work that needs it, and owned threads, including implicit std::jthread joins, are joined only from a safe external domain. Success, timeout with pending cleanup and irrecoverable destruction are reported distinctly. Destructors are never guaranteed on forced process exit.
 
-A normal integration attaches once and then makes typed calls, with no per-method lookup or repeated rooting. Extra contexts exist only for really different lifetimes. One lifecycle implementation serves attach, static binding, service slots and shutdown.
+A normal integration attaches once and then makes typed calls, with no per-method lookup or repeated rooting. Extra contexts exist only for really different lifetimes. One lifecycle implementation serves attach, service slots and shutdown.
 
 ### 11.5 Call and return across the ABI
 
@@ -2380,13 +2395,12 @@ Runtime errors and cancellation complete with their own status, never as an abse
 
 ### 11.6 Lifecycle operations and runtime errors
 
-Context control, attachment close authority, static binding controls and interface ownership are separate authorities. Releasing a facade never closes an unrelated context or attachment, and facades need no raw pointers.
+Context control, attachment close authority and interface ownership are separate authorities. Releasing a facade never closes an unrelated context or attachment, and facades need no raw pointers.
 
 | Operation | Contract |
 | --- | --- |
 | createContext(options) | New isolated context with owning control |
 | attach(context, executor) | Attach the current host domain to an Open context with explicit executors |
-| bindStatic(attachment, descriptor, implementation) | Explicit static binding (section 4) |
 | acquireStatic(attachment, contract) | Context-bound static facade without changing the default |
 | closeAttachment(control) | Revoke admission and start the attachment drain |
 | shutdownContext(control) | Revoke all admission and start full shutdown |
@@ -2582,7 +2596,7 @@ The ABI names the owner of every allocation, reference, lease and queued envelop
 | Retained callback | Independent callable root with explicit cleanup |
 | Operation | Independent result, start, execution and token owners |
 | Stream and subscription | Separate controls, independently owned queued items |
-| Service slot or static binding | Runtime-owned entry |
+| Service slot | Runtime-owned entry |
 | DataRef or slice | Storage owner and range. Deleter once after last owner and lease |
 | External resource | Its descriptor defines ownership, release, affinity and rollback |
 
@@ -3093,7 +3107,7 @@ interface ImageService {
 - Interface values are defaults, operations override them and inherited operations never weaken them. A callback declaration states its implementing host's executor, and method annotations never move foreign callbacks.
 - Target attributes such as `@swift.main_actor` must agree with the universal value, or generation or registration fails. There is no background value.
 - Names resolve per provider attachment. Headless hosts reject main. Isolate-bound Dart and JS objects never move by naming a worker, which needs its own attachment and provider. A provider that cannot meet a required binding cannot register. owner never implies CPU offload.
-- Affinity covers entry, host conversions and affine continuations, not a whole network request. Static bindings follow the same rules.
+- Affinity covers entry, host conversions and affine continuations, not a whole network request. Static operations follow the same rules.
 - Validation runs at generation, at attachment and registration, and at each call.
 - Continuations use the host await mechanism or an explicit delivery executor. Cleanup uses the resource owner's executor.
 - An annotation never turns a synchronous method into dispatch-and-block.
@@ -3311,6 +3325,8 @@ Permissions, background execution and entitlements are application capabilities.
 
 ### 14.1 Ordinary object references come first
 
+Direct calls are the normal way to reach an implementation. An application creates objects through static factories (section 4.8) and passes them as ordinary interface values in arguments, results and fields, in both directions. Service slots (section 14.2) are an optional feature for an implementation that several layers share by interface, not the way every call starts.
+
 Any interface can be created, passed, returned or injected without a service slot. A factory returns an ordinary owning reference.
 
 ```text
@@ -3352,7 +3368,7 @@ Lookup uses native type tokens: KClass on the JVM, Swift metatypes, C++ template
 | Objective-C | `[PKMediaPlayerService set:player error:&error]` | `[PKMediaPlayerService getWithError:&error]` | `[PKMediaPlayerService observeOnQueue:queue handler:block error:&error]` |
 | C | `polyglue_service_set(<prefix>_interface_<name>_service_key(), owner)` | `polyglue_service_get(key, &owner)` | `polyglue_service_observe(scope, key, &notification, &observation)` |
 
-Status: the core implements the slots, the process runtime and observation behind `polyglue/service.h`, with generated typed APIs for C, C++, Swift, Objective-C, Kotlin, Dart and JS/TS. Dart reaches the slots through `bindings.services` and clears the slots an isolate set through `services.close()`, while clearing them when an isolate ends without closing is planned. JS/TS reaches them through `bindings.services` with each interface's same-name runtime export as the token. Swift, Objective-C, Kotlin, Dart and JS/TS expose no other way to provide or reach an implementation: their public APIs have no `bind`, `connect`, context or owner ticket, and their examples pass implementations between languages only through service slots. Dart gives native code its isolate attachment through `bindings.attachment`, so a native call can mark its entry with `polyglue::dart::Entry` before it calls a Dart service. C++ reaches implementations the same way through `polyglue::ServiceRegistry`, and its cancellation sources, streams and `DataRef` storage belong to the process runtime, so its public API has no `bind`, `connect`, context or token either. C keeps its explicit ticket ABI. The `examples/player` media player implements and uses one service in every language.
+Status: the core implements the slots, the process runtime and observation behind `polyglue/service.h`, with generated typed APIs for C, C++, Swift, Objective-C, Kotlin, Dart and JS/TS. Dart reaches the slots through `bindings.services` and clears the slots an isolate set through `services.close()`, while clearing them when an isolate ends without closing is planned. JS/TS reaches them through `bindings.services` with each interface's same-name runtime export as the token. Swift, Objective-C, Kotlin, Dart and JS/TS have no `bind`, `connect`, context or owner ticket in their public APIs. Besides the slots, Kotlin and Swift reach C++ implementations through static factories and interface values (section 4.8), and only a language that may implement an interface has its `set` in C++, Kotlin and Swift. Dart gives native code its isolate attachment through `bindings.attachment`, so a native call can mark its entry with `polyglue::dart::Entry` before it calls a Dart service. C++ reaches implementations the same way through `polyglue::ServiceRegistry`, and its cancellation sources, streams and `DataRef` storage belong to the process runtime, so its public API has no `bind`, `connect`, context or token either. C keeps its explicit ticket ABI. The `examples/player` media player implements and uses one service in every language.
 
 ### 14.3 Process runtime
 
@@ -3996,7 +4012,7 @@ flowchart TD
 | idl.grammar-baseline | Every normative declaration form and typed literal parses. Malformed encodings, private types in exported signatures, wildcard imports, multiple bases, directly nested optionals (also after expansion), nonprimitive arrays and property mappings are rejected |
 | idl.identity | `User` and `user` stay distinct, target casing and aliases never alter identity, different names with equal parameters get distinct operation IDs, return-only, erasure and selector overload conflicts are rejected |
 | idl.specialization | Automatic ownership generates each specialization once, explicit owners only for real conflicts, competing owners rejected |
-| idl.static-and-factory | Explicit static bindings work and ignore service slots, pure-static types are rejected in value, service and base positions, async factories return owning instances, base views keep provider identity |
+| idl.static-and-factory | Static operations call the C or C++ definition directly and ignore service slots, markers are validated, pure-static types are rejected in value, service and base positions, async factories return owning instances, base views keep provider identity |
 | value.canonical | Exact Unicode key equality with distinct composed and decomposed forms, duplicates rejected before host collapse, float32 ties, signed zero, subnormals and explicit NaN and infinity, finite overflow rejected |
 | value.nested-legality | Forbidden borrowed, void, weak and stream positions are rejected through generic and external expansion |
 | types.independent-value | Record leaves cannot change through aliases, native copies mutate independently, deep snapshots compare structurally, reference leaves keep identity and release once |
@@ -4270,7 +4286,7 @@ Detailed work items, their status and evidence are tracked in KANBAN.md. The pro
 - The C/WASM ABI, layouts, handle encoding, status values and fingerprints in section 11 are frozen only after representative C/C++, Swift, Kotlin, Dart and WASM host proofs, and every earlier proof is rerun on the frozen ABI.
 - Memory, borrowing, DataRef and budget rules from section 12 pass sanitizers, partial-failure injection and counter baselines.
 - Async, callbacks, cancellation, streams, executors and application-owned threads from section 13 pass the deterministic cases in section 17 on every supported host.
-- Direct injection, static bindings, factories and the service slots from section 14 pass the service and listener lifecycle cases on Android, Apple and browser.
+- Direct injection, static operations, factories and the service slots from section 14 pass the service and listener lifecycle cases on Android, Apple and browser.
 - Each backend in section 15 delivers its common contract and generated consumers and providers compile and run in both directions with the version-matched support library.
 - Every feasible ordered language pair executes all supported types and distinct usage paths against an independently derived case inventory, with no missing, skipped or self-declared results.
 - Every platform in section 2 has build and execution evidence, with device, simulator or emulator, browser and build-only results reported separately and unavailable evidence recorded as blocked.

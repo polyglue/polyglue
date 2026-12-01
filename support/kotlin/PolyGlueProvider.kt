@@ -25,7 +25,16 @@ internal class PolyGlueProvider private constructor(private var owner: LongArray
             return provider
         }
 
+        // Takes over an owner token that native code returned, such as the result of a call.
+        internal fun adopt(words: LongArray, offset: Int): PolyGlueProvider = PolyGlueProvider(words.copyOfRange(offset, offset + 4))
+
+        // Retains an owner token that native code lends only for the current call.
+        internal fun retain(words: LongArray, offset: Int): PolyGlueProvider = acquire { owner -> nativeRetain(words.copyOfRange(offset, offset + 4), owner) }
+
         @JvmStatic
         private external fun nativeRelease(owner: LongArray): Int
+
+        @JvmStatic
+        private external fun nativeRetain(borrowed: LongArray, retained: LongArray): Int
     }
 }

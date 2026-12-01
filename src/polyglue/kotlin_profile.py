@@ -30,9 +30,16 @@ class KotlinProfile:
             self.validate_parameters(record.fields, span)
 
         for interface in plan.interfaces:
+            if interface.statics_of:
+                continue
+
             self.reserve(interface.cpp_name, names, span)
             self.reserve(f"{interface.cpp_name}Binding", names, span)
             self.reserve_facade(f"{interface.cpp_name}Registry", names, span)
+
+            # A Kotlin implementation receives and returns plain values. Interface references reach Kotlin only through its own calls.
+            if interface.implementable_in("kotlin") and any(item.interface for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"A Kotlin implementation of {interface.cpp_name} cannot take or return interface references yet. Mark the interface +cpp to call it from Kotlin", span)
 
             for operation in interface.operations:
                 if operation.cpp_name in OBJECT_MEMBERS:
@@ -127,7 +134,7 @@ class KotlinProfile:
         if native_type.value_kind:
             return "kotlin.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "kotlin.ByteArray"
 
-        if native_type.record or native_type.nominal:
+        if native_type.record or native_type.nominal or native_type.interface:
             return native_type.cpp_name
 
         return SCALAR_TYPES[native_type.c_name]
@@ -161,6 +168,10 @@ class KotlinProfile:
         if native_type.record:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
             return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload})"
+
+        # Kotlin only receives interface references as results of its own calls, so it adopts the owner token.
+        if native_type.interface:
+            return f"{native_type.cpp_name}Binding.adopt({words}, {offset})"
 
         if native_type.nominal:
             conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
@@ -212,6 +223,10 @@ class KotlinProfile:
                 payload += f", {failure}"
 
             return f"polyglueWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
+
+        # A lent reference stays valid until the call returns, and the caller then closes the providers it created.
+        if native_type.interface:
+            return f"{native_type.cpp_name}Binding.lend({value}, polyglueLent).copyInto({words}, {offset})"
 
         if native_type.nominal:
             return f"{words}[{offset}] = {value}.rawValue.toUInt().toLong()"

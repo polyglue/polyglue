@@ -64,6 +64,18 @@ class MemoryStore final : public app::demo::Store {
 
 Throw `polyglue::RuntimeError` with a status to report a failure. The caller in any language receives that status.
 
+## Static factories
+
+Mark an interface `+cpp` and declare a `static` operation, and C++ declares it in the generated class for you to define:
+
+```cpp
+std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::string prefix) {
+    return std::make_shared<CppGreeter>(std::move(prefix));
+}
+```
+
+Compile the generated `polyglue-native.cpp` with your code. It connects the static operations to every other language, which calls `Greeter.create(...)` directly. An interface whose markers do not include `+cpp` is call-only in C++: only the generated proxy can derive from its class. This code comes from [examples/greetings](../../examples/greetings).
+
 ## Set and use services
 
 Every interface has one service slot for the whole app. Set your implementation so other layers can use it, and get services that other layers set.
@@ -409,7 +421,7 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 ## Not available yet
 
 - `uuid`
-- `static` operations and factories
+- Async `static` operations
 - `WeakRef<T>`
 - `private` records, enums and interfaces
 - References to interfaces that have async operations

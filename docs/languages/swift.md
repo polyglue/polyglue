@@ -36,6 +36,18 @@ import DemoBindings
 
 The full working build is the "Service registry" step in [.github/workflows/swift.yml](../../.github/workflows/swift.yml).
 
+## Create and call C++ objects
+
+An interface marked `+cpp` is implemented in C++. Swift sees a final class: it can call it but not implement it. A `static` factory is a static method on that class, so you create the object on the type itself, with no registration. Swift releases the object when the last reference goes away.
+
+```swift
+let greeter = try Greeter.create(prefix: "Hello")
+let greeting = try greeter.greet(name: "Ana")
+_ = try greeter.announce(listener: SwiftGreetingListener(), name: "Bia")
+```
+
+An interface marked `+swift` is a protocol that Swift implements. Pass a `Sendable` implementation as an ordinary argument, and C++ calls it back. A Swift implementation cannot take or return interfaces yet, and Swift calls async operations only through protocols. This code comes from [examples/greetings](../../examples/greetings).
+
 ## Get a service
 
 Every interface has one service slot for the whole app. The C++ core sets its services when it starts. After that, Swift gets them by protocol.
@@ -265,13 +277,13 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 - Lists of records and enums, sets and maps
 - Variants, `date`, `timestamp` and `duration`
 - Constants
-- Interfaces as values, inheritance and overloads
+- Interfaces inside records, optionals and lists, interfaces taken or returned by a Swift implementation, inheritance and overloads
 - Generic records
 - Callbacks and streams
 - `DataView`, `MutableDataView` and `DataRef`
 - `CancellationToken`
 - Imports from other modules
-- `uuid`, `static` operations, `WeakRef` and `private` declarations
+- `uuid`, async `static` operations, `WeakRef` and `private` declarations
 
 ## Next steps
 

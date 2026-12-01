@@ -18,7 +18,7 @@ def make_module(root, name, source, dependencies=()):
     "methods", ["find(): int32; find(): string;", "find(first: int32): void; find(second: int32): void;", "find(x: int32): void; async find(x: int32): void;", "static find(): int32; static async find(): string;", "find(x: list<optional<Box<int32>>>): void; find(y: list<optional<Box<int32>>>): void;"]
 )
 def test_duplicate_logical_overloads_ignore_names_returns_and_async(tmp_path, methods):
-    source = f"record Box<T> {{ item: T; }} interface Service {{ {methods} }}"
+    source = f"record Box<T> {{ item: T; }} interface Service +cpp {{ {methods} }}"
     app = make_module(tmp_path, "app", source)
     with pytest.raises(SemanticError, match="Duplicate logical operation signature: app.Service.find") as raised:
         analyze_sources({("app",): app}, [("app",)])
@@ -45,7 +45,7 @@ def test_distinct_logical_signatures_are_allowed(tmp_path):
         """record User {}
 record Box<T> { value: T; }
 specialize Box<int32> as IntBox;
-interface Service {
+interface Service +cpp {
     find(): void;
     static find(): void;
     find(x: User): void;

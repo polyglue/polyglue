@@ -16,19 +16,27 @@ targets:
   kotlin: {}
 ```
 
-The C++ code lives in `namespace demo` and the Kotlin code in the package `polyglue.generated.demo`. The examples call an interface named `Store`. You get a `Store` from its service slot, as [Getting started](getting-started.md) shows:
+The C++ code lives in `namespace demo` and the Kotlin code in the package `polyglue.generated.demo`. The examples call an interface named `Store`, implemented in C++ and created by a static factory, as [Getting started](getting-started.md) shows:
+
+```idl
+interface Store +cpp {
+    static create(): Store;
+}
+```
 
 ```cpp
-auto store = polyglue::ServiceRegistry::get<demo::Store>();
+auto store = demo::Store::create();
 ```
 
 ```swift
-let store = try ServiceRegistry.get(Store.self)
+let store = try Store.create()
 ```
 
 ```kotlin
-val store = ServiceRegistry.get(Store::class)
+val store = Store.create()
 ```
+
+The examples leave out the factory and show only the operations that each section adds.
 
 ## Which language has what
 
@@ -42,6 +50,7 @@ val store = ServiceRegistry.get(Store::class)
 | [Optional values](#optional-values) | yes | yes | yes | yes | yes | yes | yes |
 | [Arrays and lists](#arrays-and-lists) of numbers, text and bytes | yes | yes | yes | yes | yes | yes | yes |
 | [Interfaces](#interfaces) | yes | yes | yes | yes | yes | yes | yes |
+| [Implementation markers and static factories](#implementation-markers-and-static-factories) | yes | yes | yes | yes | no | no | no |
 | [Service slots](#service-slots) | yes | yes | yes | yes | yes | yes | yes |
 | [Async operations](#async-operations) | yes | yes | yes | yes | no | yes | no |
 | [Results](#results) | yes | yes | yes | yes | no | yes | no |
@@ -50,7 +59,7 @@ val store = ServiceRegistry.get(Store::class)
 | [Variants](#variants) | yes | yes | no | no | no | no | no |
 | [Date and time](#date-and-time) | yes | yes | no | no | no | no | no |
 | [Constants](#constants) | yes | yes | no | no | no | no | no |
-| [Interfaces as values](#interfaces-as-values) | yes | yes | no | no | no | no | no |
+| [Interfaces as values](#interfaces-as-values) | yes | yes | arguments and results | arguments and results | no | no | no |
 | [Inheritance](#inheritance) | yes | yes | no | no | no | no | no |
 | [Overloads](#overloads) | yes | yes | no | no | no | no | no |
 | [Generic records](#generic-records) | yes | yes | no | no | no | no | no |
@@ -324,11 +333,46 @@ class MemoryStore : Store {
 }
 ```
 
-Make the implementation available to the other languages with its [service slot](#service-slots). A Swift or Kotlin operation can throw `PolyGlueRuntimeError` with a status, and a C++ operation can throw `polyglue::RuntimeError`. The caller receives the same status.
+Pass the implementation to another language as an ordinary [interface value](#interfaces-as-values), create it with a [static factory](#implementation-markers-and-static-factories) or share it through its [service slot](#service-slots). A Swift or Kotlin operation can throw `PolyGlueRuntimeError` with a status, and a C++ operation can throw `polyglue::RuntimeError`. The caller receives the same status.
+
+## Implementation markers and static factories
+
+Markers after the interface name say which languages implement it, as in Djinni and pyDjinni: `+c`, `+cpp`, `+swift`, `+objc`, `+kotlin`, `+dart` and `+js`. A marked language can implement the interface. Every other language only calls it: Swift gets a final class, Kotlin a sealed interface and C++ a class that only the generated proxy can derive from. An interface without markers can be implemented in any language.
+
+```idl
+interface Greeter +cpp {
+    static create(prefix: string): Greeter;
+    greet(name: string): string;
+}
+
+interface Listener +cpp +kotlin +swift {
+    onGreeting(text: string): void;
+}
+```
+
+A `static` operation belongs to the interface and is allowed only on an interface marked `+cpp` or `+c`. C++ declares it in the generated class and you define it:
+
+```cpp
+std::shared_ptr<demo::Greeter> demo::Greeter::create(std::string prefix) {
+    return std::make_shared<CppGreeter>(std::move(prefix));
+}
+```
+
+Compile the generated `polyglue-native.cpp` with your C++ code. Every other language calls the type directly, with no registration:
+
+```swift
+let greeter = try Greeter.create(prefix: "Hello")
+```
+
+```kotlin
+Greeter.create("Hello").use { greeter -> greeter.greet("Ana") }
+```
+
+Objective-C, Dart and JavaScript do not generate static operations yet, and generation stops with `NATIVE_UNSUPPORTED` when such a module declares them.
 
 ## Service slots
 
-Service slots are not an IDL keyword. Every interface has one slot for the whole app. Any language can set an implementation in it, the last one set wins, and every language gets it from there.
+Service slots are the other way to reach an implementation. A slot holds one instance for the whole app, shared by every platform. The language that implements the interface sets it, the last one set wins, and every language gets it from there. Service slots are not an IDL keyword: every interface has a slot. In Kotlin, Swift and C++, only a language that may implement the interface has `set`, while `get`, `observe`, `contains` and `clear` exist everywhere.
 
 ```cpp
 polyglue::ServiceRegistry::set<demo::Store>(std::make_shared<MemoryStore>());
@@ -528,6 +572,18 @@ std::string text = store->describe(item);
 
 When C++ passes its own object and gets it back, it gets the original object.
 
+Swift and Kotlin pass and receive interfaces directly in the arguments and results of their calls, such as a listener that C++ calls back:
+
+```swift
+let count = try greeter.announce(listener: SwiftListener(), name: "Ana")
+```
+
+```kotlin
+val count = greeter.announce(KotlinListener(), "Ana")
+```
+
+A Swift or Kotlin implementation cannot take or return interfaces yet, and interfaces inside records, optionals and lists still need C or C++.
+
 ## Inheritance
 
 An interface can extend one other interface.
@@ -685,7 +741,7 @@ auto account = store->fetchAccount(7);
 These IDL forms are accepted by the parser but no language generates them yet. Using them stops generation with `NATIVE_UNSUPPORTED`.
 
 - `uuid`
-- `static` operations and factories
+- Async `static` operations
 - `WeakRef<T>`
 - `private` records, enums, variants and interfaces. A `private` constant already works as a field default.
 

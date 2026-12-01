@@ -2,6 +2,8 @@
 
 An app often has a C++ core, a platform layer in Swift, Objective-C or Kotlin, and maybe a Dart or JavaScript layer on top. Each layer has code the other layers need. Service slots let one layer set an implementation of an interface and let every other layer get it by the interface type. No layer needs to know which language implements the service.
 
+PolyGlue has two ways to reach an implementation. A `static` factory creates objects implemented in C++, as in Djinni: every language calls `Greeter.create(...)` and passes objects as ordinary arguments and results. [Getting started](getting-started.md) shows it. A service slot, described on this page, holds one shared instance for the whole app, set by the language that implements it and reached from every platform. Use a slot when several layers must share the same object, whichever language implements it.
+
 This page builds one example from start to finish: a media player. A player has commands that change it, data that changes all the time and several layers that read that data. The page shows, for every language, how to implement the player, set it, get it, call it, read its status and observe its changes.
 
 The full code is in [examples/player](../examples/player) and runs in CI:
@@ -22,7 +24,7 @@ Dart on the command line has no audio output, so the Dart player only keeps time
 
 - A service is an implementation of an IDL interface. There is no special keyword and no base class.
 - Every interface has one service slot for the whole app. `ServiceRegistry` is how you reach the slots.
-- `set` puts an implementation in the slot. If the slot already had one, the new one replaces it. The last set wins.
+- `set` puts an implementation in the slot. If the slot already had one, the new one replaces it. The last set wins. When the interface names its languages with markers such as `+cpp` or `+kotlin`, only those languages have `set` in C++, Swift and Kotlin. `get`, `observe`, `contains` and `clear` exist in every language.
 - `get` returns the service as the interface type. Every call goes to the implementation that is in the slot at that moment, in whatever language it lives. You can call `get` before any layer sets the service.
 - `clear` empties the slot. It never brings back an earlier implementation.
 - `notify` tells observers that the service's data changed, and `observe` lets you hear about every change.
