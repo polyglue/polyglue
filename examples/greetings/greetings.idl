@@ -11,6 +11,6 @@ interface Greeter +cpp {
 }
 
 /// A listener is implemented in each calling language and called back from C++.
-interface GreetingListener +cpp +kotlin +swift {
+interface GreetingListener +cpp +kotlin +objc +swift +dart +js {
     onGreeting(greeting: Greeting): void;
 }

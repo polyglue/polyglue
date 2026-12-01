@@ -82,6 +82,21 @@ cmake --build build --parallel
 
 For the iOS simulator, add `-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator` and your deployment target to the first command. The [Objective-C workflow](../../.github/workflows/objective-c.yml) shows the full commands that CI runs on macOS and in the iOS simulator.
 
+## Create and call C++ objects
+
+An interface marked `+cpp` is implemented in C++. Objective-C sees a class that it can call but not implement. A `static` factory is a class method, so you create the object on the class itself, with no registration. ARC releases the object when you no longer use it.
+
+```objc
+NSError *error = nil;
+PolyGlueGreetingsGreeter *greeter = [PolyGlueGreetingsGreeter create:@"Hello" error:&error];
+PolyGlueGreetingsGreeting *greeting = [greeter greet:@"Ana" error:&error];
+
+int32_t count = 0;
+[greeter announce:[[ObjcGreetingListener alloc] init] name:@"Bia" result:&count error:&error];
+```
+
+An interface marked `+objc` is a protocol that Objective-C implements. Pass your object as an ordinary argument, and C++ calls it back during the call. Only a language that may implement an interface gets `set` on its service class, so a `+cpp` interface has `get` but no `set` in Objective-C. An Objective-C implementation cannot take or return interfaces yet. This code comes from [examples/greetings](../../examples/greetings).
+
 ## Implement and call an interface
 
 This example uses one IDL file, `calculator/idl/calculator.idl`.
@@ -436,7 +451,7 @@ Lists keep order, duplicates and empty elements. An element outside the declared
 
 ### Interfaces
 
-An interface becomes a protocol that you implement, plus a service class that sets and gets it.
+An interface without markers, or one marked `+objc`, becomes a protocol that you implement, plus a service class that sets and gets it. An interface Objective-C does not implement becomes a class you call, as in [Create and call C++ objects](#create-and-call-c-objects).
 
 ```idl
 interface Store {
@@ -485,7 +500,7 @@ The `objc` target rejects these IDL features today.
 - Variants.
 - `date`, `timestamp` and `duration`.
 - Public constants.
-- Interface references as values.
+- Interface references inside records, optionals and lists, and interfaces taken or returned by an Objective-C implementation.
 - Interface inheritance.
 - Overloads.
 - Generic records.
@@ -494,7 +509,7 @@ The `objc` target rejects these IDL features today.
 - `DataView`, `MutableDataView` and `DataRef`.
 - `CancellationToken`.
 - `uuid`.
-- Static operations.
+- Async static operations.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
 - Custom selectors with `@objc.selector`.

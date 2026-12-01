@@ -44,8 +44,7 @@ from polyglue.variant_body import VariantBody
 ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 REFERENCE_TARGETS = {"c", "cpp"}
-DIRECT_REFERENCE_TARGETS = frozenset({"kotlin", "swift"})
-STATIC_TARGETS = frozenset({"c", "cpp", "kotlin", "swift"})
+DIRECT_REFERENCE_TARGETS = frozenset({"dart", "kotlin", "objc", "swift", "wasm"})
 NAMES = frozenset({("c", "name"), ("cpp", "name")})
 VOID = NativeType(("void",), "void", "void")
 CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
@@ -596,9 +595,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if method.static and method.asynchronous:
             raise unsupported("Async static operations are not implemented", method.metadata.span)
 
-        if method.static and target not in STATIC_TARGETS:
-            raise unsupported("Static operations currently require the C, C++, Kotlin or Swift target", method.metadata.span)
-
         if method.asynchronous and target not in ASYNC_TARGETS:
             raise unsupported("Async operations currently require the C, C++, Dart, Kotlin or Swift target", method.metadata.span)
 
@@ -624,7 +620,7 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         references = [item for item in (result, *(argument.type for argument in arguments)) if item.captures_providers]
 
         if target not in REFERENCE_TARGETS and any(target not in DIRECT_REFERENCE_TARGETS or not item.interface or item.callback for item in references):
-            raise unsupported("Interface references currently require the C or C++ target, or a direct argument or result in Kotlin or Swift", method.metadata.span)
+            raise unsupported(f"Interface references currently require the C or C++ target, or a direct argument or result in one of these targets: {', '.join(sorted(DIRECT_REFERENCE_TARGETS))}", method.metadata.span)
 
         if references and method.asynchronous and target not in REFERENCE_TARGETS:
             raise unsupported("Async operations with interface references currently require the C or C++ target", method.metadata.span)

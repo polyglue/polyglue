@@ -17,7 +17,7 @@ interface Greeter +cpp {
     announce(listener: Listener, name: string): int32;
 }
 
-interface Listener +cpp +kotlin +swift {
+interface Listener +cpp +kotlin +objc +swift {
     onGreeting(greeting: Greeting): void;
 }
 
@@ -105,6 +105,31 @@ def test_swift_call_only_interfaces_are_final_classes_with_static_operations(tmp
     assert "public static func set(_ type: Greeter.Type" not in source
 
 
+def test_objc_call_only_interfaces_are_classes_with_static_operations(tmp_path):
+    compiler(tmp_path).generate("objc", tmp_path / "objc")
+    objc = tmp_path / "objc/objc"
+    greeter = (objc / "polyglue-greetings-interface-greeter.h").read_text(encoding="utf-8")
+    greeter_source = (objc / "polyglue-greetings-interface-greeter.mm").read_text(encoding="utf-8")
+    listener = (objc / "polyglue-greetings-interface-listener.h").read_text(encoding="utf-8")
+    listener_source = (objc / "polyglue-greetings-interface-listener.mm").read_text(encoding="utf-8")
+    private = (objc / "interfaces-private.h").read_text(encoding="utf-8")
+
+    assert "@interface PolyGlueGreetingsGreeter : NSObject" in greeter and "@protocol PolyGlueGreetingsGreeter " not in greeter
+    assert "+ (nullable PolyGlueGreetingsGreeter *)create:(NSString *)arg1 error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(create(_:));" in greeter
+    assert "- (BOOL)announce:(id<PolyGlueGreetingsListener>)arg1 name:(NSString *)arg2 result:(int32_t *)result" in greeter
+    assert "+ (BOOL)set:" not in greeter and "+ (nullable PolyGlueGreetingsGreeter *)getWithError:" in greeter
+    assert "const auto invoked = polyglue_greetings_static_greeter_create(capture.capture(arg1), &result);" in greeter_source
+    assert "ObjcInterface<polyglue_greetings_interface_greeter_table>::adopt(result)" in greeter_source
+    assert "PolyGlueObjcProvider *lent1 __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<polyglue_greetings_interface_listener_table>::lend(arg1, error);" in greeter_source
+    assert "polyglue_greetings_call_greeter_announce(owner, lentOwner1, capture.capture(arg2), result)" in greeter_source
+    assert "ObjcTable<polyglue_greetings_interface_greeter_table>" not in greeter_source
+    assert "@protocol PolyGlueGreetingsListener <NSObject>" in listener and "+ (BOOL)set:(id<PolyGlueGreetingsListener>)implementation" in listener
+    assert "polyglue_greetings_interface_listener_bind(context, &polyglue::ObjcTable<polyglue_greetings_interface_listener_table>::table" in listener_source
+    assert "@interface PolyGlueGreetingsGreeter ()" in private and "@interface PolyGlueGreetingsListener ()" not in private
+    assert "static id<PolyGlueGreetingsListener> _Nullable adopt(polyglue_token owner);" in private
+    assert 'exclude header "interfaces-private.h"' in (objc / "module.modulemap").read_text(encoding="utf-8")
+
+
 def test_swift_types_wrap_optional_implementable_interfaces():
     listener = NativeType(("demo", "Listener"), "polyglue_token", "Listener", owned_name="polyglue_token", interface="polyglue_demo_interface_listener", captures_providers=True)
     optional = NativeType(("optional", "listener"), "polyglue_demo_optional_listener", "", optional_payload=listener)
@@ -120,8 +145,9 @@ def test_swift_types_wrap_optional_implementable_interfaces():
         ("swift", "interface Greeter +cpp { greet(): string; } interface Relay +swift { forward(greeter: Greeter): void; }", "A Swift implementation of Relay"),
         ("swift", "interface Greeter +cpp { async greet(): string; }", "Swift cannot call async operations"),
         ("kotlin", "interface Greeter +cpp { greet(): string; } interface Relay +kotlin { forward(greeter: Greeter): void; }", "A Kotlin implementation of Relay"),
-        ("objc", "interface Greeter +cpp { static create(): Greeter; greet(): string; }", "Static operations currently require"),
-        ("objc", "interface Greeter +cpp { greet(): string; relay(): Greeter; }", "Interface references currently require"),
+        ("objc", "interface Greeter +cpp +objc { static create(): Greeter; greet(): string; }", "Objective-C calls static operations only"),
+        ("objc", "interface Greeter +cpp { greet(): string; } interface Relay +objc { forward(greeter: Greeter): void; }", "An Objective-C implementation of Relay"),
+        ("objc", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { badge(): Badge; }", "Interface references currently require"),
         ("kotlin", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { badge(): Badge; }", "Interface references currently require"),
         ("kotlin", "interface Greeter +cpp { greet(): string; } interface Desk +cpp { async open(): Greeter; }", "Async operations with interface references"),
     ],
@@ -131,4 +157,56 @@ def test_unsupported_direct_calls_fail_before_writing(tmp_path, target, source, 
         compiler(tmp_path, source).generate(target, tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
+    assert not (tmp_path / "out").exists()
+
+
+WASM_GREETINGS = """
+record Greeting { text: string; count: int32; }
+
+interface Greeter +cpp {
+    static create(prefix: string): Greeter;
+    greet(name: string): Greeting;
+    announce(listener: Listener, name: string): int32;
+}
+
+interface Listener +cpp +js {
+    onGreeting(greeting: Greeting): void;
+}
+"""
+
+
+def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
+    compiler(tmp_path, WASM_GREETINGS).generate("wasm", tmp_path / "wasm")
+    script = (tmp_path / "wasm/polyglue-wasm.mjs").read_text(encoding="utf-8")
+    types = (tmp_path / "wasm/polyglue-wasm.d.mts").read_text(encoding="utf-8")
+    glue = (tmp_path / "wasm/polyglue-wasm.cpp").read_text(encoding="utf-8")
+
+    assert 'return bridge.callStatic("_polyglue_wasm_static_polyglue_greetings_static_greeter_create", 1, 4, true, false, (input, inputValues) => {' in script
+    assert "}, (output, outputValues) => polyglueAdoptGreeter(bridge, output, 0));" in script
+    assert "input.set(polyglueLendListener(bridge, polyglueArg1, polyglueLent), 0);" in script
+    assert 'const provider = bridge.lend("_polyglue_wasm_lend_polyglue_greetings_interface_listener", polyglueDispatchListener(value));' in script
+    assert 'throw new TypeError("Expected a Greeter returned by a PolyGlue call, because it is implemented in another language");' in script
+    assert "function polyglueDispatchGreeter" not in script
+    assert 'suffix: "polyglue_greetings_interface_greeter", dispatch: null' in script
+    assert "return Object.freeze({ services, Greeter: polyglueGreeterStatics });" in script
+    assert "export declare const Greeter: ServiceType<Greeter>;" in types
+    assert "export declare const Listener: ImplementableServiceType<Listener>;" in types
+    assert "    create(polyglueArg1: string): Greeter & { close(): void };" in types
+    assert "    announce(polyglueArg1: Listener, polyglueArg2: string): number;" in types
+    assert "    readonly Greeter: GreeterStatics;" in types
+    assert "polyglue_wasm_static_polyglue_greetings_static_greeter_create(std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle) {" in glue
+    assert "const auto status = polyglue_greetings_static_greeter_create(argument1, &value);" in glue
+    assert "polyglue_wasm::Services::lend(key, WordBridge::polyglue_greetings_interface_listener_wasm_table, polyglue_greetings_interface_listener_bind, output);" in glue
+    assert "polyglue_wasm_service_set_polyglue_greetings_interface_greeter" not in glue and "polyglue_greetings_interface_greeter_wasm_table" not in glue
+
+
+@pytest.mark.parametrize(
+    ("source", "code", "message"),
+    [("interface Greeter +cpp { greet(): string; } interface Relay +js { forward(greeter: Greeter): void; }", "NATIVE_UNSUPPORTED", "A JavaScript implementation of Relay"), ("interface Greeter +cpp { static name(): string; greet(): string; }", "WASM_NAME_COLLISION", "JavaScript static name: name")],
+)
+def test_wasm_rejects_unsupported_direct_calls_before_writing(tmp_path, source, code, message):
+    with pytest.raises(SemanticError, match=message) as raised:
+        compiler(tmp_path, source).generate("wasm", tmp_path / "out")
+
+    assert raised.value.code == code
     assert not (tmp_path / "out").exists()

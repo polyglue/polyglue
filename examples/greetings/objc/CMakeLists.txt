@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueObjcGreetings LANGUAGES C CXX OBJC OBJCXX)
+
+enable_testing()
+set(POLYGLUE_OBJC_BUNDLE "" CACHE PATH "Directory containing generated Objective-C bindings")
+set(POLYGLUE_CPP_BUNDLE "" CACHE PATH "Directory containing generated C++ bindings")
+add_subdirectory("${POLYGLUE_OBJC_BUNDLE}/support" support)
+include("${POLYGLUE_OBJC_BUNDLE}/support/objc/objc-target.cmake")
+
+add_library(greetings-core STATIC ../cpp/greeter.cpp "${POLYGLUE_CPP_BUNDLE}/polyglue-native.cpp")
+set_target_properties(greetings-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_include_directories(greetings-core PUBLIC "${POLYGLUE_CPP_BUNDLE}")
+target_compile_options(greetings-core PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(greetings-core PUBLIC PolyGlue::cpp)
+
+file(GLOB generated_sources CONFIGURE_DEPENDS "${POLYGLUE_OBJC_BUNDLE}/objc/*.mm")
+add_library(greetings-objc STATIC ${generated_sources})
+target_include_directories(greetings-objc PUBLIC "${POLYGLUE_OBJC_BUNDLE}/objc")
+target_compile_options(greetings-objc PRIVATE -fobjc-arc -Wall -Wextra -Werror)
+target_link_libraries(greetings-objc PUBLIC PolyGlue::objc)
+set_target_properties(greetings-objc PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
+
+add_executable(greetings-objc-check greetings-check.m objc-greeting-listener.m)
+target_compile_options(greetings-objc-check PRIVATE -fobjc-arc -Wall -Wextra -Werror)
+target_link_libraries(greetings-objc-check PRIVATE greetings-objc greetings-core)
+add_test(NAME greetings-objc-check COMMAND greetings-objc-check)

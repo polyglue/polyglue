@@ -1,6 +1,6 @@
 {% from "objc/value-conversions.jinja" import to_objc %}
-{% macro method(operation, profile) -%}
-- ({% if profile.returns_object(operation.result) %}nullable {{ profile.type(operation.result) }}{% else %}BOOL{% endif %})
+{% macro method(operation, profile, kind="-") -%}
+{{ kind }} ({% if profile.returns_object(operation.result) %}nullable {{ profile.type(operation.result) }}{% else %}BOOL{% endif %})
 {%- for arg in operation.arguments -%}
 {{ operation.cpp_name if loop.first else " " ~ arg.cpp_name }}:({{ profile.parameter_type(arg.type) }})arg{{ loop.index }}
 {%- endfor -%}

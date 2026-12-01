@@ -28,34 +28,33 @@ class Services {
    public:
     template <typename Table, typename Bind>
     static polyglue_status set(std::uint32_t key, const Table& table, Bind attach, polyglue_service_key service) noexcept {
-        polyglue_token context{};
-        auto status = polyglue_runtime_context(&context);
-
-        if (status != POLYGLUE_OK) {
-            return status;
-        }
-
-        if (key == 0) {
-            return POLYGLUE_INVALID_ARGUMENT;
-        }
-
-        auto* provider = new (std::nothrow) Provider(key);
-
-        if (provider == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
-        }
-
         polyglue_token owner{};
-        status = attach(context, &table, provider, Provider::destroy, &owner);
+        auto status = bind(key, table, attach, owner);
 
         if (status != POLYGLUE_OK) {
-            delete provider;
             return status;
         }
 
         status = polyglue_service_set(service, owner);
         const auto released = polyglue_provider_release(owner);
         return status != POLYGLUE_OK ? status : released;
+    }
+
+    // Binds a JavaScript implementation that a call passes as an interface argument. JavaScript owns the returned reference and releases it when the call ends.
+    template <typename Table, typename Bind>
+    static polyglue_status lend(std::uint32_t key, const Table& table, Bind attach, std::uint32_t output) noexcept {
+        if (!Values::valid(output, sizeof(polyglue_token))) {
+            return POLYGLUE_INVALID_ARGUMENT;
+        }
+
+        polyglue_token owner{};
+        const auto status = bind(key, table, attach, owner);
+
+        if (status == POLYGLUE_OK) {
+            Values::writeToken(output, owner);
+        }
+
+        return status;
     }
 
     static polyglue_status get(polyglue_service_key service, std::uint32_t output) noexcept {
@@ -111,6 +110,35 @@ class Services {
 
         Values::writeToken(output, observation);
         return POLYGLUE_OK;
+    }
+
+   private:
+    template <typename Table, typename Bind>
+    static polyglue_status bind(std::uint32_t key, const Table& table, Bind attach, polyglue_token& owner) noexcept {
+        polyglue_token context{};
+        const auto status = polyglue_runtime_context(&context);
+
+        if (status != POLYGLUE_OK) {
+            return status;
+        }
+
+        if (key == 0) {
+            return POLYGLUE_INVALID_ARGUMENT;
+        }
+
+        auto* provider = new (std::nothrow) Provider(key);
+
+        if (provider == nullptr) {
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+        const auto attached = attach(context, &table, provider, Provider::destroy, &owner);
+
+        if (attached != POLYGLUE_OK) {
+            delete provider;
+        }
+
+        return attached;
     }
 };
 

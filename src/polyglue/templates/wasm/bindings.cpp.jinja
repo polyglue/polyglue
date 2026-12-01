@@ -1,5 +1,50 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, write_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
+{% macro consume(operation, receiver) %}
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_{{ "invoke" if receiver else "static" }}_{{ operation.function }}({% if receiver %}std::uint32_t owner, {% endif %}std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle) {
+{% if receiver %}
+    polyglue_token token{};
+{% endif %}
+    std::array<std::uint64_t, {{ input_width }}> input{};
+    std::array<std::uint64_t, {{ output_width }}> output{};
+    const auto inputLease = polyglue_wasm::ByteValueScope::owning(inputHandle);
+    const auto outputLease = polyglue_wasm::ByteValueScope::owning(outputHandle);
+    const auto* inputValues = inputLease.get();
+    auto* outputValues = outputLease.get();
+
+    if ((inputHandle != 0 && (inputValues == nullptr || inputHandle == outputHandle)) || (outputHandle != 0 && outputValues == nullptr) || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    if (!polyglue_wasm::Values::valid(result, output.size() * sizeof(std::uint64_t)) || {% if receiver %}!polyglue_wasm::Values::readToken(owner, token) || {% endif %}!polyglue_wasm::Values::read(arguments, input)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+{% if output_width %}
+
+    {{ operation.result.owned_name or operation.result.c_name }} value{};
+{% endif %}
+
+{{ decode_arguments(operation, profile, "input.data()", packed_lists=plan.lists) }}
+    const auto status = {{ operation.function }}({{ profile.call_arguments(operation, receiver) }});
+
+    if (status != POLYGLUE_OK) {
+        return status;
+    }
+{% if operation.result.owned_name and not operation.result.interface %}
+{% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+    const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
+{% endif %}
+{% if output_width %}
+{{ write_value(operation.result, "value", "output.data()", 0, "outputValues", owned=true, jni=false) | trim | indent(4, first=true) }}
+{% endif %}
+    polyglue_wasm::Values::write(result, output);
+    return POLYGLUE_OK;
+}
+{% endmacro %}
 #include "polyglue-native.h"
 
 #include <polyglue/float-word.hpp>
@@ -37,7 +82,7 @@ class WordBridge {
 {{ codec(layout, profile, jni=false, packed_lists=plan.lists) | trim }}
 
 {% endfor %}
-{% for interface in plan.interfaces %}
+{% for interface in plan.interfaces if interface.implementable_in("js") %}
 {% for operation in interface.operations %}
 {{ provide(operation, loop.index0, profile, "polyglue_wasm", packed_lists=plan.lists) -}}
 {% endfor %}
@@ -57,9 +102,15 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_tab
 using ::{{ plan.namespace }}::detail::WordBridge;
 
 {% for interface in plan.interfaces %}
+{% if interface.implementable_in("js") %}
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_set_{{ interface.c_name }}(std::uint32_t key) {
     return polyglue_wasm::Services::set(key, WordBridge::{{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
+
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_lend_{{ interface.c_name }}(std::uint32_t key, std::uint32_t output) {
+    return polyglue_wasm::Services::lend(key, WordBridge::{{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind, output);
+}
+{% endif %}
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_get_{{ interface.c_name }}(std::uint32_t owner) {
     return polyglue_wasm::Services::get({{ interface.c_name }}_service_key(), owner);
@@ -82,47 +133,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_observe_{{
 }
 
 {% for operation in interface.operations %}
-{% set input_width = profile.layout.field_width(operation.arguments) %}
-{% set output_width = profile.layout.width(operation.result) %}
-{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
-{% set output_slots = profile.layout.byte_slots(operation.result) %}
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_invoke_{{ operation.function }}(std::uint32_t owner, std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle) {
-    polyglue_token token{};
-    std::array<std::uint64_t, {{ input_width }}> input{};
-    std::array<std::uint64_t, {{ output_width }}> output{};
-    const auto inputLease = polyglue_wasm::ByteValueScope::owning(inputHandle);
-    const auto outputLease = polyglue_wasm::ByteValueScope::owning(outputHandle);
-    const auto* inputValues = inputLease.get();
-    auto* outputValues = outputLease.get();
-
-    if ((inputHandle != 0 && (inputValues == nullptr || inputHandle == outputHandle)) || (outputHandle != 0 && outputValues == nullptr) || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
-    if (!polyglue_wasm::Values::valid(result, output.size() * sizeof(std::uint64_t)) || !polyglue_wasm::Values::readToken(owner, token) || !polyglue_wasm::Values::read(arguments, input)) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-{% if output_width %}
-
-    {{ operation.result.owned_name or operation.result.c_name }} value{};
-{% endif %}
-
-{{ decode_arguments(operation, profile, "input.data()", packed_lists=plan.lists) }}
-    const auto status = {{ operation.function }}(token{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}{% if output_width %}, &value{% endif %});
-
-    if (status != POLYGLUE_OK) {
-        return status;
-    }
-{% if operation.result.owned_name %}
-{% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
-    const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
-{% endif %}
-{% if output_width %}
-{{ write_value(operation.result, "value", "output.data()", 0, "outputValues", owned=true, jni=false) | trim | indent(4, first=true) }}
-{% endif %}
-    polyglue_wasm::Values::write(result, output);
-    return POLYGLUE_OK;
-}
-
+{{ consume(operation, true) }}
+{% endfor %}
+{% for operation in interface.statics %}
+{{ consume(operation, false) }}
 {% endfor %}
 {% endfor %}

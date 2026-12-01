@@ -1,32 +1,85 @@
 {% from "dart/result.dart.jinja" import decode_result, encode_result %}
-{% if profile.result_imports(interface) or profile.needs_scalar_codec(profile.operation_types(interface)) or profile.operation_types(interface) | selectattr("nominal") | list or profile.operation_types(interface) | selectattr("optional_payload") | list %}
+{% set call_only = profile.call_only(interface) %}
+{% set types = profile.operation_types(interface) %}
+{% macro exchange(operation, call) %}
+{{ call }}{{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, (input, inputValues) {
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+    {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "PolyGlueStatus.invalidArgument") }}
+{% endfor %}
+}, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% elif operation.result.result_arguments %}=> {{ decode_result(operation.result, profile) }}{% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %})
+{%- endmacro %}
+{% macro body(operation, call, bridge) %}
+{% if profile.needs_bridge(operation) %}
+final polyglueBridge = {{ bridge }};
+{% endif %}
+{% if profile.lends(operation) %}
+final polyglueLent = <ProviderOwner>[];
+
+try {
+    return {{ exchange(operation, call) | indent(4) }};
+} finally {
+    for (final owner in polyglueLent) {
+        owner.close();
+    }
+}
+{% else %}
+return {{ exchange(operation, call) }};
+{% endif %}
+{%- endmacro %}
+{% if not interface.has_async or profile.result_imports(interface) or profile.needs_scalar_codec(types) or types | selectattr("nominal") | list or types | selectattr("optional_payload") | list %}
 import 'dart:ffi';
 {% endif %}
-{% if profile.uses_binary(profile.operation_types(interface)) %}
+{% if profile.uses_binary(types) %}
 import 'dart:typed_data';
 {% endif %}
 
 {% for name in profile.result_imports(interface) %}
 import 'support/{{ name }}.dart';
 {% endfor %}
-{% for name in profile.model_imports(profile.operation_types(interface)) %}
+{% for name in profile.model_imports(types) %}
 import '{{ name }}.dart';
 {% endfor %}
+{% if not call_only %}
 import '{{ interface.c_name }}.dart';
+{% endif %}
+{% for referenced in profile.referenced_interfaces(interface) %}
+{% if not profile.call_only(referenced) %}
+import '{{ referenced.c_name }}.dart';
+{% endif %}
+import '{{ referenced.c_name }}_adapter.dart';
+{% endfor %}
 import 'support/dart_bridge.dart';
-{% if profile.uses_arrays(profile.operation_types(interface)) %}
+{% if profile.uses_arrays(types) %}
 import 'support/scalar_arrays.dart' as _polyglueArray;
 {% endif %}
-{% if profile.uses_value_lists(profile.operation_types(interface)) %}
+{% if profile.uses_value_lists(types) %}
 import 'support/value_lists.dart' as _polyglueList;
 {% endif %}
-{% if profile.needs_scalar_codec(profile.operation_types(interface)) %}
+{% if profile.needs_scalar_codec(types) %}
 import 'support/scalar_values.dart';
 {% endif %}
-{% if not interface.has_async or profile.result_imports(interface) or profile.operation_types(interface) | selectattr("optional_payload") | list or profile.checks_values(profile.operation_types(interface)) %}
+{% if profile.uses_errors(interface) %}
 import 'support/polyglue_error.dart';
 {% endif %}
-{% if not interface.has_async %}
+{% if call_only %}
+
+/// Implemented in {{ interface.implementations | join(", ") }}. Dart calls it and cannot implement it. Close a reference when it is no longer needed.
+abstract final class {{ interface.cpp_name }} {
+    const {{ interface.cpp_name }}._();
+
+{% for operation in interface.statics %}
+    static {{ profile.type(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) => {{ profile.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
+
+{% endfor %}
+{% for operation in interface.operations %}
+    {% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% endfor %}
+
+    /// Releases this reference.
+    void close();
+}
+{% endif %}
+{% if not call_only and not interface.has_async %}
 
 DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
     return (operation, input, inputValues, output, outputValues) {
@@ -50,12 +103,47 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
         }
     };
 }
-
 {% endif %}
+{% for operation in interface.statics %}
+
+{{ profile.type(operation.result) }} {{ profile.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+    final bridge = DartBridge.current;
+{{ body(operation, "bridge.invokeStatic('polyglue_dart_invoke_" ~ operation.function ~ "', ", "bridge") | trim | indent(4, first=true) }}
+}
+{% endfor %}
+{% if not interface.has_async %}
+
+/// Lends a reference of {{ interface.cpp_name }} to native code for one call.
+void polyglueLend{{ interface.cpp_name }}(DartBridge bridge, {{ interface.cpp_name }} value, List<ProviderOwner> lent, Pointer<Uint64> words, int offset) {
+{% if call_only %}
+    bridge.lendOwner((value as _Proxy)._owner, words + offset);
+{% else %}
+    if (value is _Proxy) {
+        bridge.lendOwner(value._owner, words + offset);
+        return;
+    }
+
+    final owner = bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value));
+    lent.add(owner);
+    bridge.lendOwner(owner, words + offset);
+{% endif %}
+}
+{% if call_only %}
+
+/// Takes over a reference of {{ interface.cpp_name }} that a native call returned.
+{{ interface.cpp_name }} polyglueAdopt{{ interface.cpp_name }}(DartBridge bridge, Pointer<Uint64> words, int offset) => _Proxy(bridge, bridge.adoptOwner(words + offset));
+{% endif %}
+{% endif %}
+
 {{ interface.cpp_name }} make{{ interface.cpp_name }}Proxy(DartBridge bridge, ProviderOwner owner) => _Proxy(bridge, owner);
 
+{% if call_only %}
+final class _Proxy extends {{ interface.cpp_name }} {
+    const _Proxy(this._bridge, this._owner) : super._();
+{% else %}
 final class _Proxy implements {{ interface.cpp_name }} {
     const _Proxy(this._bridge, this._owner);
+{% endif %}
 
     final DartBridge _bridge;
     final ProviderOwner _owner;
@@ -65,14 +153,18 @@ final class _Proxy implements {{ interface.cpp_name }} {
     {% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {% if operation.async_contract %}
         return _bridge.invokeAsync(_owner, 'polyglue_dart_start_{{ operation.function }}', 'polyglue_dart_take_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, (input, inputValues) {
-{% else %}
-        return _bridge.invoke(_owner, 'polyglue_dart_invoke_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, (input, inputValues) {
-{% endif %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
             {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "PolyGlueStatus.invalidArgument") }}
 {% endfor %}
         }, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% elif operation.result.result_arguments %}=> {{ decode_result(operation.result, profile) }}{% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %});
+{% else %}
+{{ body(operation, "_bridge.invoke(_owner, 'polyglue_dart_invoke_" ~ operation.function ~ "', ", "_bridge") | trim | indent(8, first=true) }}
+{% endif %}
     }
 
 {% endfor %}
+{% if call_only %}
+    @override
+    void close() => _owner.close();
+{% endif %}
 }

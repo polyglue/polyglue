@@ -67,6 +67,34 @@ export class WasmBridge {
         });
     }
 
+    // Binds a JavaScript implementation as a provider for one call. The caller closes the returned owner when the call ends, and native code keeps the provider alive only while it holds its own reference.
+    lend(entryPoint, dispatch) {
+        const key = this.#allocateKey();
+        this.#providers.set(key, dispatch);
+
+        return this.#withWords(tokenWidth, (output) => {
+            this.#write(output, new BigUint64Array(tokenWidth));
+            const status = this.#module[entryPoint](key, output);
+
+            if (status !== 0) {
+                this.#providers.delete(key);
+                throw new PolyGlueError(statusOf(status));
+            }
+
+            return this.#remember(output);
+        });
+    }
+
+    // Takes over an owner that a native call returned in its result words.
+    adopt(words) {
+        return this.#token(words.slice(0, tokenWidth));
+    }
+
+    // The owner words of a live token, which native code borrows for the duration of one call.
+    words(token) {
+        return this.#find(token).words.slice();
+    }
+
     changeService(entryPoint) {
         check(this.#module[entryPoint]());
     }
@@ -113,19 +141,34 @@ export class WasmBridge {
     }
 
     invoke(owner, entryPoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode) {
-        const token = this.#find(owner);
+        return this.#call(this.#find(owner).words, entryPoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode);
+    }
+
+    // A static operation has no receiver, so its entry point takes no owner words.
+    callStatic(entryPoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode) {
+        return this.#call(null, entryPoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode);
+    }
+
+    #call(owner, entryPoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode) {
         const usesValues = inputValues || outputValues;
-        const width = tokenWidth + inputWidth + outputWidth + (usesValues ? 1 : 0);
+        const ownerWidth = owner === null ? 0 : tokenWidth;
+        const width = Math.max(ownerWidth + inputWidth + outputWidth + (usesValues ? 1 : 0), 1);
 
         return this.#withWords(width, (address) => this.#withValues(inputValues ? inputWidth : 0, (inputHandle) => this.#withValues(outputValues ? outputWidth : 0, (outputHandle) => {
-            const argumentsAt = address + tokenWidth * wordBytes;
+            const argumentsAt = address + ownerWidth * wordBytes;
             const resultAt = argumentsAt + inputWidth * wordBytes;
             const descriptor = usesValues ? resultAt + outputWidth * wordBytes : 0;
             const words = new BigUint64Array(inputWidth);
             encode(words, new ByteValues(this.#module, inputHandle, descriptor));
-            this.#write(address, token.words);
             this.#write(argumentsAt, words);
-            check(this.#module[entryPoint](address, argumentsAt, resultAt, inputHandle, outputHandle));
+
+            if (owner === null) {
+                check(this.#module[entryPoint](argumentsAt, resultAt, inputHandle, outputHandle));
+            } else {
+                this.#write(address, owner);
+                check(this.#module[entryPoint](address, argumentsAt, resultAt, inputHandle, outputHandle));
+            }
+
             return decode(this.#read(resultAt, outputWidth), new ByteValues(this.#module, outputHandle, descriptor));
         })));
     }
@@ -174,9 +217,11 @@ export class WasmBridge {
     }
 
     #remember(address) {
-        const words = this.#read(address, tokenWidth);
+        return this.#token(this.#read(address, tokenWidth));
+    }
 
-        if (words[3] === 0n) {
+    #token(words) {
+        if (words.length !== tokenWidth || words[3] === 0n) {
             throw new PolyGlueError(PolyGlueStatus.InternalError);
         }
 

@@ -10,26 +10,52 @@
 {% for name in profile.interface_classes(interface) %}
 @class {{ name }};
 {% endfor %}
+{% for name in profile.interface_protocols(interface) %}
+@protocol {{ name }};
+{% endfor %}
+{% set call_only = interface.cpp_name in profile.call_only %}
 
 NS_ASSUME_NONNULL_BEGIN
 
+{% if call_only %}
+/// Implemented in {{ interface.implementations | join(", ") }}. Objective-C calls it and cannot implement it.
+NS_SWIFT_NAME({{ interface.cpp_name }})
+__attribute__((objc_subclassing_restricted))
+@interface {{ profile.prefix }}{{ interface.cpp_name }} : NSObject
++ (instancetype)new NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
+{% for operation in interface.statics %}
+{{ method(operation, profile, "+") }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
+{% endfor %}
+{% for operation in interface.operations %}
+{{ method(operation, profile) }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
+{% endfor %}
+@end
+{% else %}
 NS_SWIFT_NAME({{ interface.cpp_name }})
 @protocol {{ profile.prefix }}{{ interface.cpp_name }} <NSObject>
 {% for operation in interface.operations %}
 {{ method(operation, profile) }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
 {% endfor %}
 @end
+{% endif %}
 
+{% if call_only %}
+/// The service slot of {{ interface.cpp_name }}. A layer that implements it sets it, and every caller reaches the implementation set last.
+{% else %}
 /// The service slot of {{ interface.cpp_name }}. Any layer can set it, the last implementation set wins and every caller reaches it.
+{% endif %}
 NS_SWIFT_NAME({{ interface.cpp_name }}Service)
 __attribute__((objc_subclassing_restricted))
 @interface {{ profile.prefix }}{{ interface.cpp_name }}Service : NSObject
 + (instancetype)new NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;
+{% if not call_only %}
 /// Sets the implementation every layer reaches, replacing the previous one.
 + (BOOL)set:(id<{{ profile.prefix }}{{ interface.cpp_name }}>)implementation error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(set(_:));
+{% endif %}
 /// The service reaches the current implementation at every call, so it can be obtained before any layer sets it.
-+ (nullable id<{{ profile.prefix }}{{ interface.cpp_name }}>)getWithError:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(get());
++ (nullable {{ profile.prefix ~ interface.cpp_name ~ " *" if call_only else "id<" ~ profile.prefix ~ interface.cpp_name ~ ">" }})getWithError:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(get());
 + (BOOL)clearWithError:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(clear());
 + (BOOL)containsWithError:(NSError * _Nullable * _Nullable)error __attribute__((swift_error(nonnull_error))) NS_SWIFT_NAME(contains());
 /// Tells every observer that the service's data changed. Observers read the new values through its methods.

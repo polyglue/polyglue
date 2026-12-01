@@ -19,6 +19,11 @@ part 'provider_owner.dart';
 typedef _InvokeNative = Uint32 Function(Uint32, Uint32, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
 typedef _CallNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
 typedef _CallDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _StaticNative = Uint32 Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _StaticDart = int Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _BindNative = Uint32 Function(Pointer<DartAttachment>, Uint32, Pointer<PolyGlueToken>);
+typedef _BindDart = int Function(Pointer<DartAttachment>, int, Pointer<PolyGlueToken>);
+typedef _Exchange = int Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
 typedef _NotifyNative = Void Function(Uint32);
 typedef DartDispatch = void Function(int, Pointer<Uint64>, DartByteValues, Pointer<Uint64>, DartByteValues);
 
@@ -34,6 +39,10 @@ final class DartBridge {
 
     final tokenSize = library.lookupFunction<Size Function(), int Function()>('polyglue_dart_token_size');
     _tokenSize = tokenSize();
+    if (_tokenSize != _tokenWords * 8) {
+      throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
+    }
+
     _allocate = library.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('polyglue_dart_allocate');
     _free = library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('polyglue_dart_free');
     _createValues = library.lookupFunction<Pointer<PolyGlueByteValues> Function(Uint32), Pointer<PolyGlueByteValues> Function(int)>('polyglue_dart_values_create');
@@ -58,6 +67,7 @@ final class DartBridge {
         _attachment = attachment;
         _invoke = invoke;
         _notify = notify;
+        _current = this;
       } catch (_) {
         notify.close();
         rethrow;
@@ -67,6 +77,12 @@ final class DartBridge {
       rethrow;
     }
   }
+
+  // A reference crosses as the four words of its owner token.
+  static const _tokenWords = 4;
+
+  // Static operations belong to the type, so they use the bridge that this isolate attached last.
+  static DartBridge? _current;
 
   final DynamicLibrary _library;
   final _roots = <int, _CallbackRoot>{};
@@ -99,27 +115,90 @@ final class DartBridge {
     return _attachment;
   }
 
+  /// The bridge of the module that this isolate attached last. Static operations call native code through it.
+  static DartBridge get current {
+    final bridge = _current;
+    if (bridge == null) {
+      throw const PolyGlueError(PolyGlueStatus.notReady);
+    }
+
+    bridge._ensureOpen();
+    return bridge;
+  }
+
   R invoke<R>(ProviderOwner owner, String symbol, int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
     _checkOwner(owner);
     final call = _library.lookupFunction<_CallNative, _CallDart>(symbol);
 
-    return owner._borrow((attachment, token) {
-      final words = _allocateBytes(8 * (inputWidth + resultWidth + 1)).cast<Uint64>();
+    return owner._borrow((attachment, token) => _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, (words, input, result, output) => call(attachment, token, words, input, result, output)));
+  }
 
-      try {
-        return _withValues(
-          hasInputValues ? inputWidth : 0,
-          (input) => _withValues(hasResultValues ? resultWidth : 0, (output) {
-            final result = words + inputWidth;
-            encode(words, input);
-            PolyGlueError.check(call(attachment, token, words, input._values, result, output._values));
-            return decode(result, output);
-          }),
-        );
-      } finally {
-        _free(words.cast());
+  R invokeStatic<R>(String symbol, int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
+    _ensureOpen();
+    final call = _library.lookupFunction<_StaticNative, _StaticDart>(symbol);
+
+    return _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, (words, input, result, output) => call(_attachment, words, input, result, output));
+  }
+
+  /// Binds a Dart implementation that native code receives as an argument. The caller closes the returned owner after the call.
+  ProviderOwner bindProvider(String symbol, DartDispatch dispatch) {
+    _ensureOpen();
+    final bind = _library.lookupFunction<_BindNative, _BindDart>(symbol);
+    final key = _allocateKey();
+    _roots[key] = _CallbackRoot(dispatch);
+
+    try {
+      return _own(_newToken((output) => bind(_attachment, key, output)));
+    } catch (_) {
+      _roots.remove(key)?.released.complete();
+      rethrow;
+    }
+  }
+
+  /// Writes the token of an owner into the words of a call. The owner stays open until the call returns.
+  void lendOwner(ProviderOwner owner, Pointer<Uint64> words) {
+    _checkOwner(owner);
+    owner._borrow((_, token) {
+      final source = token.cast<Uint64>();
+
+      for (var index = 0; index < _tokenWords; ++index) {
+        words[index] = source[index];
       }
     });
+  }
+
+  /// Takes over the owner token that a native call wrote into its result words.
+  ProviderOwner adoptOwner(Pointer<Uint64> words) {
+    _ensureOpen();
+    final token = _newToken((output) {
+      final target = output.cast<Uint64>();
+
+      for (var index = 0; index < _tokenWords; ++index) {
+        target[index] = words[index];
+      }
+
+      return 0;
+    });
+
+    return _own(token);
+  }
+
+  R _exchange<R>(int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode, _Exchange call) {
+    final words = _allocateBytes(8 * (inputWidth + resultWidth + 1)).cast<Uint64>();
+
+    try {
+      return _withValues(
+        hasInputValues ? inputWidth : 0,
+        (input) => _withValues(hasResultValues ? resultWidth : 0, (output) {
+          final result = words + inputWidth;
+          encode(words, input);
+          PolyGlueError.check(call(words, input._values, result, output._values));
+          return decode(result, output);
+        }),
+      );
+    } finally {
+      _free(words.cast());
+    }
   }
 
   R _withValues<R>(int width, R Function(DartByteValues) use) {
@@ -245,6 +324,10 @@ final class DartBridge {
 
     PolyGlueError.check(_detach(_attachment));
     _closed = true;
+    if (identical(_current, this)) {
+      _current = null;
+    }
+
     _invoke.close();
     _notify.close();
   }

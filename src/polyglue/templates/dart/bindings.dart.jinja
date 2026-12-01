@@ -1,7 +1,9 @@
 import 'dart:ffi';
 
 {% for interface in plan.interfaces %}
+{% if not profile.call_only(interface) %}
 import '{{ interface.c_name }}.dart';
+{% endif %}
 import '{{ interface.c_name }}_adapter.dart';
 {% endfor %}
 import 'support/dart_attachment.dart';
@@ -32,7 +34,7 @@ final class ServiceRegistry {
 
     /// Sets the implementation every layer reaches, replacing the previous one. Other languages call it only while this isolate is calling into native code.
     void set<T extends Object>(T implementation) {
-{% for interface in plan.interfaces if not interface.has_async %}
+{% for interface in plan.interfaces if not interface.has_async and not profile.call_only(interface) %}
         if (T == {{ interface.cpp_name }}) {
             _bridge.setService('polyglue_dart_service_set_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(implementation as {{ interface.cpp_name }}));
             return;

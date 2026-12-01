@@ -4866,7 +4866,7 @@ The owner wants each support library to follow its own language's naming. The C 
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** The IDL accepts the `+c`, `+cpp`, `+swift`, `+objc`, `+kotlin`, `+dart` and `+js` markers, `static` needs `+c` or `+cpp`, and a marked interface is call-only in the languages it does not name. C, C++, Kotlin and Swift call static factories directly and pass interface values in both directions, the getting started guide uses them and service slots are documented as the shared-instance alternative. Lint, 674 tests at 100% coverage, the CXX, C, Objective-C, Swift and Support workflows and the Android assemble pass locally. Objective-C, Dart and JS/TS are next, and they reject these declarations with `NATIVE_UNSUPPORTED` until then.
+- **Progress:** The IDL markers, call-only interfaces in the languages a marker does not name, `static` only on `+c` or `+cpp` interfaces, interface values in both directions and `set` only in implementing languages work for C, C++, Kotlin, Swift, Objective-C, Dart and JS/TS. `examples/greetings` checks a static factory, a call and a listener from each language. The getting started guide uses factories and listeners, and service slots are the shared-instance alternative. Locally lint, 682 tests at 100% coverage, the CXX, C, Objective-C, Swift and Support workflows, the Android assemble, the strict `tsc` checks and the Dart and WASM native syntax checks pass. Dart, WASM and the Android emulator run need hosted CI. Interfaces inside records, optionals and lists and with async operations on the managed targets, and managed implementations whose operations take interfaces, still fail with `NATIVE_UNSUPPORTED`.
 
 #### Description
 

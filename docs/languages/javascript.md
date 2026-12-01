@@ -443,6 +443,36 @@ store.close();
 
 Provider methods must return synchronously. If a JavaScript provider throws or returns a `Promise`, the caller gets the status `PolyGlueStatus.ProviderFailed`.
 
+### Static factories and interface values
+
+Mark an interface with the languages that implement it. A `+cpp` interface with a `static` factory is implemented in C++, and JavaScript calls it directly through the object that `loadBindings` returns. A listener marked `+js` can be implemented in JavaScript and passed to C++ as an argument.
+
+```idl
+interface Greeter +cpp {
+    static create(prefix: string): Greeter;
+    greet(name: string): Greeting;
+    announce(listener: GreetingListener, name: string): int32;
+}
+
+interface GreetingListener +cpp +js {
+    onGreeting(greeting: Greeting): void;
+}
+```
+
+```js
+const { Greeter } = await loadBindings(createModule);
+const greeter = Greeter.create("Hello");
+const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.text) }, "Ana");
+greeter.close();
+```
+
+- A returned interface is a proxy. Close it when you are done, and a call on a closed proxy throws `PolyGlueStatus.StaleHandle`.
+- A JavaScript object passed as an interface argument is bound for the call. C++ can keep its own reference and call it later.
+- JavaScript can only pass an object that implements an interface marked `+js`, or a proxy that a PolyGlue call returned. Anything else throws `TypeError`.
+- The object that `loadBindings` returns, such as `Greeter`, also names the service slot. `services.set` accepts only an interface JavaScript may implement, so TypeScript rejects `services.set(Greeter, ...)` for a `+cpp` interface.
+
+The full example is [greetings/interop-check.mjs](../../examples/wasm/greetings/interop-check.mjs).
+
 ### Names
 
 `@c.name` renames the C symbols of a declaration. JavaScript names do not change.
@@ -472,7 +502,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Variants.
 - `date`, `timestamp` and `duration`.
 - Public constants.
-- Interface references as values, such as parameters, results or record fields.
+- Interface references inside records, optionals or lists, and interface references in operations that a JavaScript implementation provides.
 - Interface inheritance.
 - Overloads.
 - Generic records and specialization aliases.
@@ -481,7 +511,6 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - `DataView`, `MutableDataView` and `DataRef`.
 - `CancellationToken`.
 - `uuid`.
-- Static operations.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

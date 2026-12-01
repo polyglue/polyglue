@@ -20,6 +20,7 @@ class ObjcProfile:
         default_scope = "".join(word.capitalize() for word in plan.namespace.replace("::", "_").split("_"))
         self.module = module if module is not None else default_scope
         self.prefix = prefix if prefix is not None else f"PolyGlue{default_scope}"
+        self.call_only = frozenset(interface.cpp_name for interface in plan.interfaces if not interface.implementable_in("objc"))
 
         if self.module in SYSTEM_MODULES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
@@ -72,9 +73,18 @@ class ObjcProfile:
         for interface in plan.interfaces:
             self.validate_type(interface.cpp_name, span)
 
-            for operation in interface.operations:
+            for operation in (*interface.operations, *interface.statics):
                 if METHOD_FAMILY.match(operation.cpp_name):
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C operation conflicts with an ARC method family: {operation.cpp_name}", span)
+
+            values = any(item.interface for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments)))
+
+            # Objective-C calls static operations through the class of a call-only interface, and its own implementations exchange only plain values.
+            if interface.implementable_in("objc") and interface.statics:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C calls static operations only on an interface it cannot implement. Remove +objc from {interface.cpp_name} or move the static operations", span)
+
+            if interface.implementable_in("objc") and values and not interface.statics_of:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"An Objective-C implementation of {interface.cpp_name} cannot take or return interface references yet. Mark the interface +cpp to call it from Objective-C", span)
 
     def validate_type(self, name: str, span: SourceSpan) -> None:
         if name in IMPORT_TYPES or f"{self.prefix}{name}" in {"NSData", "NSNumber", "NSObject", "NSString", "PolyGlueObjcProvider"}:
@@ -104,11 +114,15 @@ class ObjcProfile:
         if native_type.nominal:
             return f"{self.prefix}{native_type.cpp_name}"
 
+        # A call-only interface is a class Objective-C calls, and an implementable one is a protocol its own objects adopt.
+        if native_type.interface:
+            return f"{self.prefix}{native_type.cpp_name} *" if native_type.cpp_name in self.call_only else f"id<{self.prefix}{native_type.cpp_name}>"
+
         return native_type.c_name
 
     @staticmethod
     def is_object(native_type: NativeType) -> bool:
-        return native_type.record or bool(native_type.value_kind) or native_type.optional_payload is not None
+        return native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or native_type.optional_payload is not None
 
     @staticmethod
     def array_name(native_type: NativeType) -> str:
@@ -141,15 +155,24 @@ class ObjcProfile:
         return self.type(native_type) + (" _Nullable" if native_type.optional_payload is not None else "")
 
     @staticmethod
+    def interface_types(interface: NativeInterface) -> list[NativeType]:
+        return [native_type for operation in (*interface.operations, *interface.statics) for native_type in (*(argument.type for argument in operation.arguments), operation.result)]
+
+    @staticmethod
     def interface_imports(interface: NativeInterface) -> list[str]:
-        types = [native_type for operation in interface.operations for native_type in (*(argument.type for argument in operation.arguments), operation.result)]
+        types = ObjcProfile.interface_types(interface)
         arrays = {ObjcProfile.stem((native_type.optional_payload or native_type).c_name) for native_type in types if ObjcProfile.is_array(native_type.optional_payload or native_type)}
         nominals = {ObjcProfile.stem(native_type.c_name) for native_type in types if native_type.nominal}
         return sorted(arrays | nominals)
 
     def interface_classes(self, interface: NativeInterface) -> list[str]:
-        types = [native_type for operation in interface.operations for native_type in (*(argument.type for argument in operation.arguments), operation.result)]
-        return sorted({f"{self.prefix}{(native_type.optional_payload or native_type).cpp_name}" for native_type in types if (native_type.optional_payload or native_type).record})
+        types = self.interface_types(interface)
+        records = {f"{self.prefix}{(native_type.optional_payload or native_type).cpp_name}" for native_type in types if (native_type.optional_payload or native_type).record}
+        calls = {f"{self.prefix}{native_type.cpp_name}" for native_type in types if native_type.interface and native_type.cpp_name in self.call_only}
+        return sorted(records | calls)
+
+    def interface_protocols(self, interface: NativeInterface) -> list[str]:
+        return sorted({f"{self.prefix}{native_type.cpp_name}" for native_type in self.interface_types(interface) if native_type.interface and native_type.cpp_name not in self.call_only})
 
     @staticmethod
     def stem(c_name: str) -> str:
@@ -179,6 +202,10 @@ class ObjcProfile:
                 for extension in ("h", "mm"):
                     contents = environment.get_template(f"objc/record{suffix}.{extension}.jinja").render(record=record, profile=self)
                     files[f"objc/{self.stem(record.type.c_name)}{suffix}.{extension}"] = contents.encode("utf-8")
+
+        if plan.interfaces:
+            contents = environment.get_template("objc/interfaces-private.h.jinja").render(plan=plan, profile=self)
+            files["objc/interfaces-private.h"] = contents.encode("utf-8")
 
         for interface in plan.interfaces:
             for extension in ("h", "mm"):

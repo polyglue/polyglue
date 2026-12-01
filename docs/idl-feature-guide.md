@@ -50,7 +50,7 @@ The examples leave out the factory and show only the operations that each sectio
 | [Optional values](#optional-values) | yes | yes | yes | yes | yes | yes | yes |
 | [Arrays and lists](#arrays-and-lists) of numbers, text and bytes | yes | yes | yes | yes | yes | yes | yes |
 | [Interfaces](#interfaces) | yes | yes | yes | yes | yes | yes | yes |
-| [Implementation markers and static factories](#implementation-markers-and-static-factories) | yes | yes | yes | yes | no | no | no |
+| [Implementation markers and static factories](#implementation-markers-and-static-factories) | yes | yes | yes | yes | no | no | yes |
 | [Service slots](#service-slots) | yes | yes | yes | yes | yes | yes | yes |
 | [Async operations](#async-operations) | yes | yes | yes | yes | no | yes | no |
 | [Results](#results) | yes | yes | yes | yes | no | yes | no |
@@ -59,7 +59,7 @@ The examples leave out the factory and show only the operations that each sectio
 | [Variants](#variants) | yes | yes | no | no | no | no | no |
 | [Date and time](#date-and-time) | yes | yes | no | no | no | no | no |
 | [Constants](#constants) | yes | yes | no | no | no | no | no |
-| [Interfaces as values](#interfaces-as-values) | yes | yes | arguments and results | arguments and results | no | no | no |
+| [Interfaces as values](#interfaces-as-values) | yes | yes | arguments and results | arguments and results | no | no | arguments and results |
 | [Inheritance](#inheritance) | yes | yes | no | no | no | no | no |
 | [Overloads](#overloads) | yes | yes | no | no | no | no | no |
 | [Generic records](#generic-records) | yes | yes | no | no | no | no | no |
@@ -337,7 +337,7 @@ Pass the implementation to another language as an ordinary [interface value](#in
 
 ## Implementation markers and static factories
 
-Markers after the interface name say which languages implement it, as in Djinni and pyDjinni: `+c`, `+cpp`, `+swift`, `+objc`, `+kotlin`, `+dart` and `+js`. A marked language can implement the interface. Every other language only calls it: Swift gets a final class, Kotlin a sealed interface and C++ a class that only the generated proxy can derive from. An interface without markers can be implemented in any language.
+Markers after the interface name say which languages implement it, as in Djinni and pyDjinni: `+c`, `+cpp`, `+swift`, `+objc`, `+kotlin`, `+dart` and `+js`. A marked language can implement the interface. Every other language only calls it: Swift gets a final class, Kotlin a sealed interface, Dart an abstract final class, Objective-C a class whose class methods are the static operations and C++ a class that only the generated proxy can derive from. An interface without markers can be implemented in any language.
 
 ```idl
 interface Greeter +cpp {
@@ -368,11 +368,26 @@ let greeter = try Greeter.create(prefix: "Hello")
 Greeter.create("Hello").use { greeter -> greeter.greet("Ana") }
 ```
 
-Objective-C, Dart and JavaScript do not generate static operations yet, and generation stops with `NATIVE_UNSUPPORTED` when such a module declares them.
+```objc
+PolyGlueDemoGreeter *greeter = [PolyGlueDemoGreeter create:@"Hello" error:&error];
+```
+
+```js
+const { Greeter } = await loadBindings(createModule);
+const greeter = Greeter.create("Hello");
+```
+
+```dart
+final greeter = Greeter.create('Hello');
+greeter.greet('Ana');
+greeter.close();
+```
+
+In Dart, a call-only interface is an `abstract final class`, and static operations use the bindings the isolate attached last.
 
 ## Service slots
 
-Service slots are the other way to reach an implementation. A slot holds one instance for the whole app, shared by every platform. The language that implements the interface sets it, the last one set wins, and every language gets it from there. Service slots are not an IDL keyword: every interface has a slot. In Kotlin, Swift and C++, only a language that may implement the interface has `set`, while `get`, `observe`, `contains` and `clear` exist everywhere.
+Service slots are the other way to reach an implementation. A slot holds one instance for the whole app, shared by every platform. The language that implements the interface sets it, the last one set wins, and every language gets it from there. Service slots are not an IDL keyword: every interface has a slot. In Kotlin, Swift, Dart and C++, only a language that may implement the interface has `set`, while `get`, `observe`, `contains` and `clear` exist everywhere.
 
 ```cpp
 polyglue::ServiceRegistry::set<demo::Store>(std::make_shared<MemoryStore>());
@@ -572,7 +587,7 @@ std::string text = store->describe(item);
 
 When C++ passes its own object and gets it back, it gets the original object.
 
-Swift and Kotlin pass and receive interfaces directly in the arguments and results of their calls, such as a listener that C++ calls back:
+Swift, Kotlin and JavaScript pass and receive interfaces directly in the arguments and results of their calls, such as a listener that C++ calls back:
 
 ```swift
 let count = try greeter.announce(listener: SwiftListener(), name: "Ana")
@@ -582,7 +597,11 @@ let count = try greeter.announce(listener: SwiftListener(), name: "Ana")
 val count = greeter.announce(KotlinListener(), "Ana")
 ```
 
-A Swift or Kotlin implementation cannot take or return interfaces yet, and interfaces inside records, optionals and lists still need C or C++.
+```js
+const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.text) }, "Ana");
+```
+
+A Swift, Kotlin or JavaScript implementation cannot take or return interfaces yet, and interfaces inside records, optionals and lists still need C or C++.
 
 ## Inheritance
 

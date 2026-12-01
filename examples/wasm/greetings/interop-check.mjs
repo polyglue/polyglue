@@ -1,0 +1,44 @@
+function check(result, description) {
+    if (!result) {
+        throw new Error(description);
+    }
+}
+
+function throws(expected, action, description) {
+    try {
+        action();
+    } catch (error) {
+        check(expected(error), `${description}: received ${error}`);
+        return;
+    }
+
+    throw new Error(description);
+}
+
+// JavaScript calls the C++ factory directly, calls the object it returns and passes its own listener, which C++ calls back during the call.
+export async function verifyInterop(createModule, api) {
+    const { Greeter, services } = await api.loadBindings(createModule);
+    const greeter = Greeter.create("Hello");
+    const heard = [];
+    const listener = {
+        onGreeting(greeting) {
+            heard.push(`${greeting.text} ${greeting.count}`);
+        },
+    };
+
+    try {
+        const greeting = greeter.greet("Ana");
+        check(greeting instanceof api.Greeting && greeting.text === "Hello, Ana" && greeting.count === 1, "The C++ object returned by the factory answers calls");
+        check(greeter.announce(listener, "Bia") === 2, "C++ returns its count after calling the listener");
+        check(heard.join("|") === "Hello, Bia 2", "C++ called the JavaScript listener during the call");
+        check(Greeter.create("Hi").greet("Caio").text === "Hi, Caio", "Every factory call creates a separate C++ object");
+        throws((error) => error instanceof TypeError, () => greeter.announce({}, "Davi"), "A listener without onGreeting is rejected before C++ runs");
+        throws((error) => error instanceof TypeError, () => services.set(Greeter, greeter), "JavaScript cannot set a service that only C++ implements");
+        throws((error) => error instanceof TypeError, () => services.set(api.Greeter, greeter), "The exported token names the same C++ service");
+    } finally {
+        greeter.close();
+    }
+
+    throws((error) => error.status === api.PolyGlueStatus.StaleHandle, () => greeter.greet("Eva"), "A closed proxy no longer reaches C++");
+    check(heard.length === 1, "The listener was called exactly once");
+}

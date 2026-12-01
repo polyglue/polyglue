@@ -2,6 +2,7 @@ from jinja2 import Environment
 
 from polyglue.native_contract import contract_words
 from polyglue.native_defaults import WASM_ARRAY_TYPES, wasm_default
+from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
@@ -9,7 +10,7 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-RESERVED_TYPES = {"Array", "BigInt", "Bindings", "Context", "Error", "Map", "Object", "PolyGlueError", "ProviderOwner", "ReadonlyArray", "ServiceObservation", "ServiceType", "Services", "TypeError", "WasmBridge", "WeakSet"} | set(WASM_ARRAY_TYPES.values())
+RESERVED_TYPES = {"Array", "BigInt", "Bindings", "Context", "Error", "ImplementableServiceType", "Map", "Object", "PolyGlueError", "ProviderOwner", "ReadonlyArray", "ServiceObservation", "ServiceType", "Services", "TypeError", "WasmBridge", "WeakMap", "WeakSet", "services"} | set(WASM_ARRAY_TYPES.values())
 
 
 class WasmProfile:
@@ -24,9 +25,21 @@ class WasmProfile:
             raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript type name: {min(conflicts)}", span)
 
         for interface in plan.interfaces:
+            if interface.statics_of:
+                continue
+
             for operation in interface.operations:
                 if operation.cpp_name in {"close", "then"}:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript method name: {operation.cpp_name}", span)
+
+            # The static operations live on the object that also names the service slot, so they cannot use its name property.
+            for operation in interface.statics:
+                if operation.cpp_name in {"name", "then"}:
+                    raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript static name: {operation.cpp_name}", span)
+
+            # A JavaScript implementation receives and returns plain values. Interface references reach JavaScript only through its own calls.
+            if interface.implementable_in("js") and any(item.interface for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"A JavaScript implementation of {interface.cpp_name} cannot take or return interface references yet. Mark the interface +cpp to call it from JavaScript", span)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["wasm_default"] = wasm_default
@@ -55,13 +68,35 @@ class WasmProfile:
         if native_type.value_kind:
             return "string" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Uint8Array"
 
-        if native_type.record or native_type.nominal:
+        if native_type.record or native_type.nominal or native_type.interface:
             return native_type.cpp_name
 
         if native_type.c_name == "void":
             return "void"
 
         return "bigint" if TYPES[native_type.c_name][0] == 64 else "number"
+
+    # A returned interface reference is a proxy that the caller closes.
+    @staticmethod
+    def js_result_type(native_type: NativeType) -> str:
+        if native_type.interface:
+            return f"{native_type.cpp_name} & {{ close(): void }}"
+
+        return WasmProfile.js_type(native_type)
+
+    @staticmethod
+    def lends(operation: NativeOperation) -> bool:
+        return any(argument.type.interface for argument in operation.arguments)
+
+    @staticmethod
+    def call_arguments(operation: NativeOperation, receiver: bool) -> str:
+        names = ["token"] if receiver else []
+        names += [f"argument{index}" for index in range(1, len(operation.arguments) + 1)]
+
+        if operation.result.c_name != "void":
+            names.append("&value")
+
+        return ", ".join(names)
 
     @staticmethod
     def validate(native_type: NativeType, value: str) -> str:
@@ -106,6 +141,10 @@ class WasmProfile:
         return self.encode_value(native_type, value, words, offset, references, invalid) + ";"
 
     def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
+        # A proxy lends its own owner, and a JavaScript implementation gets a provider that the caller closes after the call.
+        if native_type.interface:
+            return f"{words}.set(polyglueLend{native_type.cpp_name}(bridge, {value}, polyglueLent), {offset})"
+
         if native_type.record:
             payload = f", {references}, {invalid}" if native_type.owned_name else ""
             return f"polyglueWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
@@ -147,6 +186,10 @@ class WasmProfile:
         if native_type.record:
             payload = f", {references}" if native_type.owned_name else ""
             return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload})"
+
+        # JavaScript only receives interface references as results of its own calls, so it adopts the owner.
+        if native_type.interface:
+            return f"polyglueAdopt{native_type.cpp_name}(bridge, {words}, {offset})"
 
         if native_type.array_element is not None:
             reader = "readScalarList" if native_type.identity[0] == "list" else "readArray"

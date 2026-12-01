@@ -250,6 +250,26 @@ jobs:
           cp examples/templates/dart/stamps_check.dart "$work/check/"
           cd "$work/check"
           dart run stamps_check.dart
+      - name: Direct calls
+        shell: bash
+        env:
+          NATIVE_LIBRARY: ${{ matrix.library }}
+        run: |
+          work="$PWD/build/dart-greetings"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/greetings/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/greetings/module.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_GREETINGS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/greetings/dart/pubspec.yaml examples/greetings/dart/pubspec.lock "$work/app/"
+          cp examples/greetings/dart/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          library="../native/${NATIVE_LIBRARY/arithmetic/greetings}"
+          dart run bin/greetings_check.dart "$library" | tee greetings.log
+          grep -q "Dart direct calls passed" greetings.log
 
       - name: Record evidence
         if: ${{ !cancelled() }}

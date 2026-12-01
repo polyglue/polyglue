@@ -5,5 +5,9 @@ targets:
   cpp:
     namespace: app::greetings
   swift: {}
+  objc: {}
   kotlin:
     package: polyglue.example.greetings
+  wasm: {}
+  dart:
+    package: polyglue_generated_greetings

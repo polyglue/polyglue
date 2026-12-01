@@ -33,7 +33,7 @@ class WordBridge {
 {{ codec(layout, profile, jni=false, packed_lists=plan.lists) | trim }}
 
 {% endfor %}
-{% for interface in plan.interfaces if not interface.has_async %}
+{% for interface in plan.interfaces if not interface.has_async and interface.implementable_in("dart") %}
 {% for operation in interface.operations %}
 {{ provide(operation, loop.index0, profile, "polyglue_dart", packed_lists=plan.lists) -}}
 {% endfor %}
@@ -53,9 +53,19 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_tab
 using ::{{ plan.namespace }}::detail::WordBridge;
 
 {% for interface in plan.interfaces %}
-{% if not interface.has_async %}
+{% if not interface.has_async and interface.implementable_in("dart") %}
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_set_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key) {
     return polyglue_dart::Services::set(attachment, key, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
+}
+
+// Binds a Dart implementation that Dart lends to native code as an argument. The caller owns the returned reference.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key, polyglue_token* owner) {
+    if (attachment == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    const auto scope = attachment->scope();
+    return polyglue_dart::Provider::bind(attachment, &scope, key, owner, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind);
 }
 
 {% endif %}
@@ -79,16 +89,17 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
     return polyglue_dart::Services::observe(attachment, key, {{ interface.c_name }}_service_key(), observation);
 }
 
-{% for operation in interface.operations %}
+{% for operation in (interface.operations | list) + (interface.statics | list) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
 {% set output_width = profile.layout.width(operation.result) %}
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
+{% set receiver = operation in interface.operations %}
 {% if operation.async_contract %}
 {% include "dart/async.cpp.jinja" %}
 {% else %}
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue_dart::Attachment* attachment, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, std::uint64_t* result, polyglue::detail::ByteValues* outputValues) {
-    if (owner == nullptr{% if input_width %} || arguments == nullptr{% endif %}{% if output_width %} || result == nullptr{% endif %} || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue_dart::Attachment* attachment, {% if receiver %}const polyglue_token* owner, {% endif %}const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, std::uint64_t* result, polyglue::detail::ByteValues* outputValues) {
+    if ({% if receiver %}owner == nullptr || {% endif %}{% if input_width %}arguments == nullptr || {% endif %}{% if output_width %}result == nullptr || {% endif %}!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -99,16 +110,19 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
     (void)result;
 {% endif %}
     const polyglue_dart::Entry entry(attachment);
-    const auto status = {{ operation.function }}(*owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}{% if output_width %}, &value{% endif %});
+    const auto status = {{ operation.function }}({% if receiver %}*owner{% if operation.arguments or output_width %}, {% endif %}{% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}{% if not loop.last or output_width %}, {% endif %}{% endfor %}{% if output_width %}&value{% endif %});
 {% if output_width %}
 
     if (status != POLYGLUE_OK) {
         return status;
     }
 
-{% if operation.result.owned_name %}
+{% if operation.result.owned_name and not operation.result.interface %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
+{% endif %}
+{% if operation.result.interface %}
+    // Dart adopts the returned reference and releases it when its proxy closes.
 {% endif %}
 {{ write_value(operation.result, "value", "result", 0, "outputValues", owned=true, jni=false) | trim | indent(4, first=true) }}
 {% endif %}

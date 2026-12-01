@@ -108,6 +108,16 @@ jobs:
           cmake --build "$work/native" --parallel
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
 
+      - name: Direct calls
+        run: |
+          work="$PWD/build/objc-greetings"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target objc --config examples/greetings/module.yaml --output "$work/objc"
+          uv run --locked polyglue generate --target cpp --config examples/greetings/module.yaml --output "$work/cpp"
+          cmake -S examples/greetings/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
+
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --kind simulator --tool "cmake=cmake --version" --tool "clang=clang --version" --tool "xcode=xcodebuild -version"

@@ -1,7 +1,7 @@
 {% from "objc/nominal-cast.jinja" import nominal_cast %}
 {% from "objc/interface-method.jinja" import method, send %}
 {% from "objc/value-conversions.jinja" import from_objc, to_objc %}
-#import "records-private.h"
+#import "interfaces-private.h"
 #import <polyglue/objc-bridge-private.h>
 #import <polyglue/objc-provider-private.h>
 #import <polyglue/objc-service-observation-private.h>
@@ -10,7 +10,10 @@
 #include <memory>
 
 {% set name = profile.prefix ~ interface.cpp_name %}
-{% set proxy = "POLYGLUE_Private_" ~ interface.c_name %}
+{% set call_only = interface.cpp_name in profile.call_only %}
+{% set proxy = name if call_only else "POLYGLUE_Private_" ~ interface.c_name %}
+{% set object = name ~ " *" if call_only else "id<" ~ name ~ "> " %}
+{% if not call_only %}
 namespace polyglue {
 
 template <>
@@ -88,14 +91,16 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 }  // namespace polyglue
 
 @interface {{ proxy }} : NSObject <{{ name }}>
-- (instancetype)initWithOwner:(PolyGlueObjcProvider *)owner;
+- (instancetype)initWithPolyglueOwner:(PolyGlueObjcProvider *)owner;
+@property(nonatomic, readonly) PolyGlueObjcProvider *polyglueOwner;
 @end
 
+{% endif %}
 @implementation {{ proxy }} {
     PolyGlueObjcProvider *storedOwner;
 }
 
-- (instancetype)initWithOwner:(PolyGlueObjcProvider *)owner {
+- (instancetype)initWithPolyglueOwner:(PolyGlueObjcProvider *)owner {
     self = [super init];
     if (self != nil) {
         storedOwner = owner;
@@ -104,23 +109,45 @@ struct ObjcTable<{{ interface.c_name }}_table> {
     return self;
 }
 
-{% macro invoke(operation, profile, captured_args) %}
+- (PolyGlueObjcProvider *)polyglueOwner {
+    return storedOwner;
+}
+
+{% macro invoke(operation, profile, captured_args, receiver=true) %}
 {% set object_result = profile.returns_object(operation.result) %}
 {% set failure = "nil" if object_result else "NO" %}
-{% set object_arguments = operation.arguments | map(attribute="type") | selectattr("record") | list %}
+{% set object_arguments = (operation.arguments | map(attribute="type") | selectattr("record") | list) + (operation.arguments | map(attribute="type") | selectattr("interface") | list) %}
 {% if object_arguments or captured_args or (not object_result and operation.result.c_name != "void") %}
 if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) and not arg.type.optional_payload %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}{{ "result == nullptr" if not object_result and operation.result.c_name != "void" else "false" }}) {
     polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
     return {{ failure }};
 }
-
 {% endif %}
+{% if receiver %}
+
 polyglue_token owner{};
 const auto status = [storedOwner readOwner:&owner];
 
 if (!polyglue::ObjcBridge::check(status, error)) {
     return {{ failure }};
 }
+{% endif %}
+{% for arg in operation.arguments %}
+{% if arg.type.interface %}
+
+PolyGlueObjcProvider *lent{{ loop.index }} __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<{{ arg.type.interface }}_table>::lend(arg{{ loop.index }}, error);
+
+if (lent{{ loop.index }} == nil) {
+    return {{ failure }};
+}
+
+polyglue_token lentOwner{{ loop.index }}{};
+
+if (!polyglue::ObjcBridge::check([lent{{ loop.index }} readOwner:&lentOwner{{ loop.index }}], error)) {
+    return {{ failure }};
+}
+{% endif %}
+{% endfor %}
 {% if operation.result.optional_payload %}
 
 {{ operation.result.owned_name }} nativeResult{};
@@ -132,10 +159,26 @@ if (!polyglue::ObjcBridge::check(status, error)) {
 {{ operation.result.c_name }} nativeResult{};
 {% endif %}
 {% if captured_args %}
+{% if operation.arguments | selectattr("type.interface") | list and not object_result and not operation.result.optional_payload and not operation.result.boolean and not operation.result.nominal %}
+
+{% endif %}
 polyglue::ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
 {% endif %}
-const auto invoked = {{ operation.function }}(owner{% for arg in operation.arguments %}, {{ from_objc(arg.type, "arg" ~ loop.index) }}{% endfor %}{% if object_result %}, &result{% elif operation.result.optional_payload or operation.result.boolean or operation.result.nominal %}, &nativeResult{% elif operation.result.c_name != "void" %}, result{% endif %});
-{% if operation.result.owned_name %}
+{% set parts = namespace(items=(["owner"] if receiver else [])) %}
+{% for arg in operation.arguments %}
+{% set parts.items = parts.items + [("lentOwner" ~ loop.index) if arg.type.interface else (from_objc(arg.type, "arg" ~ loop.index) | string)] %}
+{% endfor %}
+{% if object_result %}
+{% set parts.items = parts.items + ["&result"] %}
+{% elif operation.result.optional_payload or operation.result.boolean or operation.result.nominal %}
+{% set parts.items = parts.items + ["&nativeResult"] %}
+{% elif operation.result.c_name != "void" %}
+{% set parts.items = parts.items + ["result"] %}
+{% endif %}
+const auto invoked = {{ operation.function }}({{ parts.items | join(", ") }});
+{% if operation.result.interface %}
+return polyglue::ObjcBridge::check(invoked, error) ? polyglue::ObjcInterface<{{ operation.result.interface }}_table>::adopt(result) : nil;
+{% elif operation.result.owned_name %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
 
 if (!polyglue::ObjcBridge::check(invoked, error)) {
@@ -164,13 +207,13 @@ return YES;
 return polyglue::ObjcBridge::check(invoked, error);
 {% endif %}
 {% endmacro %}
-{% for operation in interface.operations %}
-{% set captured_args = operation.arguments | selectattr("type.owned_name") | list %}
-{{ method(operation, profile) }} {
-{% if captured_args or operation.result.owned_name %}
+{% macro emit(operation, receiver) %}
+{% set captured_args = operation.arguments | rejectattr("type.interface") | selectattr("type.owned_name") | list %}
+{{ method(operation, profile, "-" if receiver else "+") }} {
+{% if captured_args or (operation.result.owned_name and not operation.result.interface) %}
     try {
         @try {
-{{ invoke(operation, profile, captured_args) | trim | indent(12, first=true) }}
+{{ invoke(operation, profile, captured_args, receiver) | trim | indent(12, first=true) }}
         } @catch (id) {
             polyglue::ObjcBridge::check(POLYGLUE_PROVIDER_FAILED, error);
         }
@@ -182,14 +225,63 @@ return polyglue::ObjcBridge::check(invoked, error);
 
     return {{ "nil" if profile.returns_object(operation.result) else "NO" }};
 {% else %}
-{{ invoke(operation, profile, captured_args) | trim | indent(4, first=true) }}
+{{ invoke(operation, profile, captured_args, receiver) | trim | indent(4, first=true) }}
 {% endif %}
 }
-
+{% endmacro %}
+{% for operation in interface.statics %}
+{{ emit(operation, false) }}
+{% endfor %}
+{% for operation in interface.operations %}
+{{ emit(operation, true) }}
 {% endfor %}
 @end
 
+namespace polyglue {
+
+PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ object }}value, NSError **error) {
+    if (value == nil) {
+        polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
+        return nil;
+    }
+{% if call_only %}
+
+    return value.polyglueOwner;
+{% else %}
+
+    // A proxy lends the reference it already owns, and an Objective-C implementation is bound for as long as the caller keeps the owner.
+    if ([value isKindOfClass:[{{ proxy }} class]]) {
+        return (({{ proxy }} *)value).polyglueOwner;
+    }
+
+    polyglue_token context{};
+
+    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
+        return nil;
+    }
+
+    auto *cookie = (__bridge_retained void *)value;
+    polyglue_token token{};
+    const auto status = {{ interface.c_name }}_bind(context, &polyglue::ObjcTable<{{ interface.c_name }}_table>::table, cookie, polyglue::ObjcBridge::destroyProvider, &token);
+
+    if (!polyglue::ObjcBridge::check(status, error)) {
+        polyglue::ObjcBridge::destroyProvider(cookie);
+        return nil;
+    }
+
+    return [[PolyGlueObjcProvider alloc] initTakingOwner:token];
+{% endif %}
+}
+
+{{ object }}ObjcInterface<{{ interface.c_name }}_table>::adopt(polyglue_token owner) {
+    PolyGlueObjcProvider *provider = [[PolyGlueObjcProvider alloc] initTakingOwner:owner];
+    return [[{{ proxy }} alloc] initWithPolyglueOwner:provider];
+}
+
+}  // namespace polyglue
+
 @implementation {{ name }}Service
+{% if not call_only %}
 
 + (BOOL)set:(id<{{ name }}>)implementation error:(NSError **)error {
     polyglue_token context{};
@@ -215,16 +307,16 @@ return polyglue::ObjcBridge::check(invoked, error);
     const auto released = polyglue_provider_release(token);
     return polyglue::ObjcBridge::check(published, error) && polyglue::ObjcBridge::check(released, error);
 }
+{% endif %}
 
-+ (id<{{ name }}>)getWithError:(NSError **)error {
++ ({{ object | trim }})getWithError:(NSError **)error {
     polyglue_token token{};
 
     if (!polyglue::ObjcBridge::check(polyglue_service_get({{ interface.c_name }}_service_key(), &token), error)) {
         return nil;
     }
 
-    PolyGlueObjcProvider *owner = [[PolyGlueObjcProvider alloc] initTakingOwner:token];
-    return [[{{ proxy }} alloc] initWithOwner:owner];
+    return polyglue::ObjcInterface<{{ interface.c_name }}_table>::adopt(token);
 }
 
 + (BOOL)clearWithError:(NSError **)error {

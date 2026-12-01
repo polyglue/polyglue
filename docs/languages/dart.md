@@ -400,7 +400,7 @@ Lists keep order, duplicates and empty elements. Returned lists are read-only sn
 
 ### Interfaces
 
-An interface becomes an `abstract interface class`. Implement it in Dart and set it with `services.set`, or get the current implementation with `services.get`.
+An interface that Dart may implement becomes an `abstract interface class`. Implement it in Dart and set it with `services.set`, or get the current implementation with `services.get`.
 
 ```idl
 interface Store {
@@ -419,6 +419,39 @@ services.get<Store>().reset();
 ```
 
 Call `await services.close()` and await `drainCallbacks()` before you close the bindings.
+
+### Factories and listeners
+
+Markers after the interface name say which languages implement it. A `+cpp` interface is implemented in C++, and Dart only calls it. Its static operations are the normal way to get one, with no service slot. This comes from [greetings_check.dart](../../examples/greetings/dart/greetings_check.dart).
+
+```idl
+interface Greeter +cpp {
+    static create(prefix: string): Greeter;
+    greet(name: string): Greeting;
+    announce(listener: GreetingListener, name: string): int32;
+}
+
+interface GreetingListener +cpp +dart {
+    onGreeting(greeting: Greeting): void;
+}
+```
+
+```dart
+final bindings = NativeBindings.attach(library);
+final greeter = Greeter.create('Hello');
+
+try {
+  print(greeter.greet('Ana').text);
+  greeter.announce(DartGreetingListener(), 'Bia');
+} finally {
+  greeter.close();
+}
+```
+
+- A static operation is a static method on the type. It calls native code through the bindings that this isolate attached last, and it fails with `PolyGlueStatus.notReady` before `NativeBindings.attach`.
+- An interface that Dart does not implement is an `abstract final class`, so only the generated proxy extends it. Close a reference you receive when you no longer need it.
+- Pass a Dart implementation of a `+dart` interface as an ordinary argument. It stays bound for that call, and C++ can call it back during the call.
+- `services.set` exists only for an interface that Dart may implement: one that names `+dart` or has no markers.
 
 ### Async operations
 
@@ -484,7 +517,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Variants.
 - `date`, `timestamp` and `duration`.
 - Public constants.
-- Interface references as values, such as parameters, results or record fields.
+- Interface references inside records, optionals or lists, interface references in a Dart implementation and references to interfaces with async operations.
 - Interface inheritance.
 - Overloads.
 - Generic records and specializations.
@@ -493,7 +526,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - `DataView`, `MutableDataView` and `DataRef`.
 - `CancellationToken`.
 - `uuid`.
-- Static operations.
+- Async static operations.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Async providers written in Dart.
