@@ -24,9 +24,9 @@ internal object ArrayChecks {
             check(nativeSetCpp() == 0)
 
             val partialElement = arrayOf<ByteArray?>(byteArrayOf(1, 2, 3))
-            check(nativePacked(1, LongArray(1), partialElement, LongArray(1), arrayOfNulls(1)) == 1)
+            check(rejection { nativePacked(1, LongArray(1), partialElement, LongArray(1), arrayOfNulls(1)) } == PolyGlueStatus.InvalidArgument.code)
             val invalidBoolean = arrayOf(byteArrayOf(), byteArrayOf(2), null, null)
-            check(nativePacked(0, LongArray(4), invalidBoolean, LongArray(4), arrayOfNulls(4)) == 1)
+            check(rejection { nativePacked(0, LongArray(4), invalidBoolean, LongArray(4), arrayOfNulls(4)) } == PolyGlueStatus.InvalidArgument.code)
 
             ServiceRegistry.get(Store::class).use { store ->
                 val defaults = store.echo(Packet("x"))
@@ -68,12 +68,12 @@ internal object ArrayChecks {
         check(nativeSetCppLists() == 0)
 
         val truncated = arrayOf(null, byteArrayOf(1, 2, 3))
-        check(nativePackedList(1, longArrayOf(1, 0), truncated, LongArray(2), arrayOfNulls(2)) == 1)
+        check(rejection { nativePackedList(1, longArrayOf(1, 0), truncated, LongArray(2), arrayOfNulls(2)) } == PolyGlueStatus.InvalidArgument.code)
         val malformed = java.nio.ByteBuffer.allocate(17).order(java.nio.ByteOrder.LITTLE_ENDIAN)
         malformed.putLong(1).putLong(2).put(-1)
-        check(nativePackedList(3, LongArray(1), arrayOf(malformed.array()), LongArray(1), arrayOfNulls(1)) == 1)
+        check(rejection { nativePackedList(3, LongArray(1), arrayOf(malformed.array()), LongArray(1), arrayOfNulls(1)) } == PolyGlueStatus.InvalidArgument.code)
         malformed.putLong(8, 1)
-        check(nativePackedList(3, LongArray(1), arrayOf(malformed.array()), LongArray(1), arrayOfNulls(1)) == 1)
+        check(rejection { nativePackedList(3, LongArray(1), arrayOf(malformed.array()), LongArray(1), arrayOfNulls(1)) } == PolyGlueStatus.InvalidArgument.code)
 
         ServiceRegistry.get(ListStore::class).use { store ->
             val samples = mutableListOf(-0.0f, Float.POSITIVE_INFINITY, Float.NaN)
@@ -141,6 +141,15 @@ internal object ArrayChecks {
         check(failure is PolyGlueResult.Failure)
         failure.error.first().fill(8)
         check(failure == PolyGlueResult.Failure(listOf(byteArrayOf(0, -1), byteArrayOf())))
+    }
+
+    // A malformed input is rejected either before the C call, which only returns the status, or by the C call, which raises it with its details.
+    private fun rejection(call: () -> Int): Int {
+        try {
+            return call()
+        } catch (failure: PolyGlueRuntimeError) {
+            return failure.status.code
+        }
     }
 
     private external fun nativeSetCpp(): Int

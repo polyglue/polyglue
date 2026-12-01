@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <new>
 
 namespace polyglue::test {
@@ -276,6 +277,9 @@ class FaultSweep {
         releaseToken(fixture.first, polyglue_async_operation_release);
     }
 
+    static inline const char* currentScenario = "";
+    static inline long currentPoint = -1;
+
     static void runOnce(const Scenario& scenario) {
         Fixture fixture;
         scenario.prepare(fixture);
@@ -291,10 +295,13 @@ class FaultSweep {
     }
 
     static long sweep(const Scenario& scenario) {
+        currentScenario = scenario.name;
+        currentPoint = -1;
         runOnce(scenario);
         runOnce(scenario);
 
         for (long point = 0;; ++point) {
+            currentPoint = point;
             const auto baseline = FaultInjector::live.load();
             Fixture fixture;
             scenario.prepare(fixture);
@@ -328,7 +335,14 @@ class FaultSweep {
         }
     }
 
+    // An exception that escapes the C ABI ends the process, so the handler names the scenario and allocation point that let it out.
+    static void terminated() {
+        std::fprintf(stderr, "%s: allocation point %ld let an exception escape the C ABI\n", currentScenario, currentPoint);
+        std::abort();
+    }
+
     static int run() {
+        std::set_terminate(FaultSweep::terminated);
         std::size_t size = 0;
         const auto* all = scenarios(size);
         long points = 0;

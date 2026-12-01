@@ -7,7 +7,7 @@ namespace arithmetic {
 
 const polyglue_arithmetic_interface_probe_table ArithmeticProviders::nativeTable = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_arithmetic_interface_probe_table)}, echo, select, reset};
 
-polyglue_status POLYGLUE_CALL ArithmeticProviders::echo(void*, polyglue_arithmetic_value_sample input, polyglue_arithmetic_value_sample* output) {
+polyglue_status POLYGLUE_CALL ArithmeticProviders::echo(void*, polyglue_arithmetic_value_sample input, polyglue_arithmetic_value_sample* output, polyglue_error_details**) {
     if (input.index < 0) {
         return POLYGLUE_PROVIDER_FAILED;
     }
@@ -16,12 +16,12 @@ polyglue_status POLYGLUE_CALL ArithmeticProviders::echo(void*, polyglue_arithmet
     return POLYGLUE_OK;
 }
 
-polyglue_status POLYGLUE_CALL ArithmeticProviders::select(void*, uint64_t input, uint64_t* output) {
+polyglue_status POLYGLUE_CALL ArithmeticProviders::select(void*, uint64_t input, uint64_t* output, polyglue_error_details**) {
     *output = input ^ (UINT64_C(1) << 63);
     return POLYGLUE_OK;
 }
 
-polyglue_status POLYGLUE_CALL ArithmeticProviders::reset(void*) {
+polyglue_status POLYGLUE_CALL ArithmeticProviders::reset(void*, polyglue_error_details**) {
     return POLYGLUE_OK;
 }
 

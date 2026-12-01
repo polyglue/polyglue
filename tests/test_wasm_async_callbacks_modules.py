@@ -36,6 +36,10 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     assert "return polyglue_private_polyglue_tasks_async_scheduler_twice_deliver(token, materialize, &delivery);" in cpp
     assert "#include <polyglue/wasm-async.hpp>" in cpp
 
+    # An async start hands the provider no error details, because its failure travels through the completion, but it still names the operation.
+    assert 'return provider->call(0, input, output, inputValues.get(), nullptr, nullptr, "tasks.Worker.run");' in cpp
+    assert 'return provider->call(1, input, output, nullptr, nullptr, nullptr, "tasks.Worker.check");' in cpp
+
     # A JavaScript implementation receives its completion and execution after the argument words and settles them through finish.
     assert 'bridge.serve(input.subarray(2, 10), "_polyglue_wasm_finish_polyglue_tasks_call_worker_run", 1, true, () => provider.run(polyglueArgument1), (value, output, outputValues) => {' in js
     assert "std::memcpy(input.data() + 2, &completion, sizeof(completion));" in cpp

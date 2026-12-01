@@ -20,7 +20,8 @@ namespace polyglue {
 // source and subscription tickets. Every foreign callback runs after the stream lock is released.
 class Stream {
    public:
-    Stream(std::shared_ptr<Context> context, std::uint32_t capacity) noexcept : storedContext(std::move(context)), storedCapacity(capacity) {
+    // The constructor may throw, because libstdc++ allocates while it default-constructs the queue. The runtime builds a stream where an allocation failure becomes RESOURCE_EXHAUSTED.
+    Stream(std::shared_ptr<Context> context, std::uint32_t capacity) : storedContext(std::move(context)), storedCapacity(capacity) {
         storedCounted = storedContext->reserve(ContextCounter::streams);
     }
 

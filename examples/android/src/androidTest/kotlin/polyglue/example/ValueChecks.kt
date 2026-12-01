@@ -13,8 +13,12 @@ import polyglue.support.ServiceRegistry
 internal object ValueChecks {
     fun verify() {
         check(setCpp() == 0)
+
+        // Missing text bytes are rejected before the C call, so the JNI call only returns the status.
         check(invokeText(arrayOf(null)) == 1)
-        check(invokeText(arrayOf(byteArrayOf(-64, -128))) == 1)
+
+        // Invalid UTF-8 is rejected by the C call, and the JNI call raises that failure with its details.
+        checkStatus(PolyGlueStatus.InvalidArgument) { invokeText(arrayOf(byteArrayOf(-64, -128))) }
 
         ServiceRegistry.get(Store::class).use { store ->
             val text = "\uFEFFe\u0301\u0000\uD83D\uDCA1"

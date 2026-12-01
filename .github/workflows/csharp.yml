@@ -47,6 +47,7 @@ jobs:
       - name: Generate, build and run the C# ledger checks
         run: |
           work="$PWD/build/csharp-ledger"
+          mkdir -p "$work"
           uv run --locked polyglue generate --target cpp --config examples/csharp/module.yaml --output "$work/cpp"
           uv run --locked polyglue generate --target csharp --config examples/csharp/module.yaml --output "$work/csharp"
           cmake -S examples/csharp/cpp -B "$work/native" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_CSHARP_BUNDLE="$work/csharp" -DCMAKE_BUILD_TYPE=Release
