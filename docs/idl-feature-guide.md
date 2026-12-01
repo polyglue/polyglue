@@ -601,7 +601,29 @@ val count = greeter.announce(KotlinListener(), "Ana")
 const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.text) }, "Ana");
 ```
 
-An implementation in any language can take and return interfaces, such as a listener that receives a C++ object. Interfaces inside records, optionals and lists, and async operations that take or return interfaces, still need C or C++.
+An implementation in any language can take and return interfaces, such as a listener that receives a C++ object. In Kotlin, Swift and Objective-C an interface can also sit inside a record or an optional, and Kotlin passes interfaces to and from async operations. This comes from [subscriptions.idl](../examples/subscriptions/subscriptions.idl).
+
+```idl
+record Subscription {
+    topic: string;
+    listener: Listener;
+}
+
+interface Hub +cpp {
+    static create(): Hub;
+    subscribe(subscription: Subscription, fallback: optional<Listener>): int32;
+    latest(): optional<Listener>;
+}
+```
+
+```kotlin
+Hub.create().use { hub ->
+    hub.subscribe(Subscription("news", KotlinListener()), null)
+    hub.latest()?.heard("direct")
+}
+```
+
+Lists of interfaces, interfaces inside records and optionals in Dart and JS/TS, and async operations with interfaces in Swift and Dart still need C or C++.
 
 ## Inheritance
 

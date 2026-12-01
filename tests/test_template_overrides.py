@@ -1,12 +1,17 @@
 import json
 import os
+import re
+from pathlib import Path
 
 import pytest
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
+from polyglue.template_catalog import RENDER_MODEL_VERSIONS, builtin_template_ids, template_family
 
 SOURCE = "enum Mode { Idle = 0, Busy = 1 } record Value { mode: Mode; count: uint32; } interface Store { read(): Value; }"
+
+MODEL = "{# polyglue render-model 1 #}\n"
 
 
 def module(tmp_path, templates: str) -> Compiler:
@@ -27,7 +32,7 @@ def test_an_override_replaces_one_template_and_records_its_hash(tmp_path):
     templates = tmp_path / "templates"
     templates.mkdir()
     custom = templates / "header.jinja"
-    custom.write_text("// Custom header.\n{% include 'builtin/native/bindings.hpp.jinja' %}", encoding="utf-8")
+    custom.write_text(MODEL + "// Custom header.\n{% include 'builtin/native/bindings.hpp.jinja' %}", encoding="utf-8")
     compiler = module(tmp_path, "{overrides: {native/bindings.hpp.jinja: templates/header.jinja}}")
     plain = tmp_path / "plain"
 
@@ -50,7 +55,7 @@ def test_an_override_replaces_one_template_and_records_its_hash(tmp_path):
     compiler.generate("cpp", tmp_path / "custom")
     assert json.loads((tmp_path / "custom/polyglue-manifest.json").read_text(encoding="utf-8")) == manifest
 
-    custom.write_text("// Changed header.\n{% include 'builtin/native/bindings.hpp.jinja' %}", encoding="utf-8")
+    custom.write_text(MODEL + "// Changed header.\n{% include 'builtin/native/bindings.hpp.jinja' %}", encoding="utf-8")
     compiler.generate("cpp", tmp_path / "custom")
     changed = json.loads((tmp_path / "custom/polyglue-manifest.json").read_text(encoding="utf-8"))
     assert changed["templates"]["native/bindings.hpp.jinja"]["sha256"] != recorded["sha256"]
@@ -59,7 +64,7 @@ def test_an_override_replaces_one_template_and_records_its_hash(tmp_path):
 def test_a_directory_overrides_a_nested_partial_and_keeps_the_rest(tmp_path):
     partial = tmp_path / "custom/native/enums.h.jinja"
     partial.parent.mkdir(parents=True)
-    partial.write_text("/* Custom enums. */\n{% include 'builtin/native/enums.h.jinja' %}", encoding="utf-8")
+    partial.write_text(MODEL + "/* Custom enums. */\n{% include 'builtin/native/enums.h.jinja' %}", encoding="utf-8")
     compiler = module(tmp_path, "{directory: custom}")
 
     compiler.generate("c", tmp_path / "out")
@@ -77,7 +82,7 @@ def test_a_directory_overrides_a_nested_partial_and_keeps_the_rest(tmp_path):
 def test_disabled_inheritance_uses_only_custom_templates(tmp_path):
     directory = tmp_path / "custom/native"
     directory.mkdir(parents=True)
-    (directory / "bindings.h.jinja").write_text("/* {{ plan.module | join('.') }} */\n", encoding="utf-8")
+    (directory / "bindings.h.jinja").write_text(MODEL + "/* {{ plan.module | join('.') }} */\n", encoding="utf-8")
     compiler = module(tmp_path, "{directory: custom, inherit_builtin: false}")
 
     compiler.generate("c", tmp_path / "out")
@@ -88,7 +93,7 @@ def test_disabled_inheritance_uses_only_custom_templates(tmp_path):
     assert "native/bindings.hpp.jinja" in str(error)
     assert not (tmp_path / "cpp").exists()
 
-    (directory / "bindings.h.jinja").write_text("{% include 'builtin/native/enums.h.jinja' %}", encoding="utf-8")
+    (directory / "bindings.h.jinja").write_text(MODEL + "{% include 'builtin/native/enums.h.jinja' %}", encoding="utf-8")
     assert failure(compiler, "c", tmp_path / "builtin").code == "TEMPLATE_MISSING"
 
 
@@ -135,7 +140,7 @@ def test_a_directory_template_cannot_escape_through_a_symlink(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("contents", "code", "message"), [("{% if %}", "TEMPLATE_SYNTAX", "native/bindings.h.jinja line 1"), ("{{ missing_value }}", "TEMPLATE_RENDER", "'missing_value' is undefined"), ("{% include 'native/bindings.h.jinja' %}", "TEMPLATE_RECURSION", "recursive"), (b"\xff", "TEMPLATE_SYNTAX", "not valid UTF-8")]
+    ("contents", "code", "message"), [("{% if %}", "TEMPLATE_SYNTAX", "native/bindings.h.jinja line 2"), ("{{ missing_value }}", "TEMPLATE_RENDER", "'missing_value' is undefined"), ("{% include 'native/bindings.h.jinja' %}", "TEMPLATE_RECURSION", "recursive"), (b"\xff", "TEMPLATE_SYNTAX", "not valid UTF-8")]
 )
 def test_a_broken_custom_template_is_an_error_without_fallback(tmp_path, contents, code, message):
     custom = tmp_path / "broken.jinja"
@@ -143,7 +148,7 @@ def test_a_broken_custom_template_is_an_error_without_fallback(tmp_path, content
     if isinstance(contents, bytes):
         custom.write_bytes(contents)
     else:
-        custom.write_text(contents, encoding="utf-8")
+        custom.write_text(MODEL + contents, encoding="utf-8")
 
     compiler = module(tmp_path, "{overrides: {native/bindings.h.jinja: broken.jinja}}")
 
@@ -156,7 +161,33 @@ def test_a_broken_custom_template_is_an_error_without_fallback(tmp_path, content
 
 def test_a_traversing_include_is_not_found(tmp_path):
     (tmp_path / "custom").mkdir()
-    (tmp_path / "custom/header.jinja").write_text("{% include '../demo.idl' %}", encoding="utf-8")
+    (tmp_path / "custom/header.jinja").write_text(MODEL + "{% include '../demo.idl' %}", encoding="utf-8")
     compiler = module(tmp_path, "{directory: custom, overrides: {native/bindings.h.jinja: custom/header.jinja}}")
 
     assert failure(compiler, "c", tmp_path / "out").code == "TEMPLATE_MISSING"
+
+
+@pytest.mark.parametrize("contents", ["// No declaration.\n", "{# polyglue render-model 7 #}\n"])
+def test_a_custom_template_must_declare_the_render_model_of_its_family(tmp_path, contents):
+    (tmp_path / "header.jinja").write_text(contents, encoding="utf-8")
+    compiler = module(tmp_path, "{overrides: {native/bindings.h.jinja: header.jinja}}")
+
+    error = failure(compiler, "c", tmp_path / "out")
+
+    assert error.code == "TEMPLATE_CONTRACT"
+    assert "{# polyglue render-model 1 #}" in str(error) and "native" in str(error)
+    assert not (tmp_path / "out").exists()
+
+
+def test_every_built_in_template_belongs_to_a_versioned_family():
+    assert {template_family(template) for template in builtin_template_ids()} == set(RENDER_MODEL_VERSIONS)
+    assert template_family("tagged-word-codecs.cpp.jinja") == "native"
+
+
+def test_the_template_guide_lists_every_built_in_template_and_family_version():
+    guide = (Path(__file__).resolve().parents[1] / "docs/templates.md").read_text(encoding="utf-8")
+    listed = set(re.findall(r"^\| `([^`]+\.jinja)` \|", guide, re.MULTILINE))
+    families = dict(re.findall(r"^\| `([a-z]+)` \| .+ \| (\d+) \|$", guide, re.MULTILINE))
+
+    assert listed == builtin_template_ids()
+    assert {family: int(version) for family, version in families.items()} == RENDER_MODEL_VERSIONS

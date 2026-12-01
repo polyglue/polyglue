@@ -3,13 +3,13 @@
 {% set has_success = success.c_name != "void" %}
 {% set swift_void = not has_success and failure.nominal == "enum" %}
 {% set branches = (("success", success), ("failure", failure)) %}
-private func polyglueWithNative<Output>(_ value: {{ result | swift_type }}, _ body: ({{ result.c_name }}) throws -> Output) {{ "throws" if result.captures_list else "rethrows" }} -> Output {
+private func polyglueWithNative<Output>(_ value: {{ result | swift_type }}, _ body: ({{ result.c_name }}) throws -> Output) {{ "throws" if result.captures_list or result.captures_providers else "rethrows" }} -> Output {
     switch value {
 {% for label, type in branches %}
     case .{{ label }}{% if type.c_name != "void" %}(let payload){% endif %}:
 {% if type.owned_name %}
         try {{ with_view(type, "payload") }} { polyglueView1 in
-            try body({{ result.c_name }}_{{ label }}({{ to_c(type, "payload", 1) }}))
+            try body({{ result.c_name }}_{{ label }}({{ to_c(type, "payload", 1, nested=true) }}))
         }
 {% else %}
         try body({{ result.c_name }}_{{ label }}({% if type.c_name != "void" %}{{ to_c(type, "payload") }}{% endif %}))
@@ -27,7 +27,7 @@ private func polyglueFromNative(_ value: {{ native }}) throws -> {{ result | swi
     switch value.tag {
 {% for label, type in branches %}
     case {{ loop.index0 }}:
-        return .{{ label }}{% if type.c_name != "void" %}({{ from_c(type, "value.payload." ~ label) }}){% elif swift_void %}(()){% endif +%}
+        return .{{ label }}{% if type.c_name != "void" %}({{ from_c(type, "value.payload." ~ label, retained=true) }}){% elif swift_void %}(()){% endif +%}
 {% endfor %}
     default:
         throw PolyGlueRuntimeError(.invalidDescriptor)

@@ -59,6 +59,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_{{ "invoke" if rec
 {% endif %}
 #include <polyglue/wasm-provider.hpp>
 #include <polyglue/wasm-services.hpp>
+#include <polyglue/word-references.hpp>
 
 namespace polyglue_wasm = polyglue::wasm;
 {% if plan.lists %}

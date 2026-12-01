@@ -66,7 +66,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `NATIVE_UNSUPPORTED` | error | A construct is not generated for the selected target yet. | Use a supported construct or another target, as the message says. |
 | `OBJC_NAME_COLLISION` | error | Two generated Objective-C names collide. | Rename one declaration or set a different Objective-C prefix. |
 | `OUTPUT_BUSY` | error | Another generation holds the output lock. | Wait for the other run to finish, then generate again. |
-| `OUTPUT_INVENTORY` | error | The output manifest is missing, malformed or inconsistent. | Remove the output directory and generate again. |
+| `OUTPUT_INVENTORY` | error | The planned or recorded output inventory is invalid. | Rename declarations whose file names clash by case or use a reserved name, or remove a damaged output directory and generate again. |
 | `OUTPUT_MODIFIED` | error | A generated file was edited after generation. | Revert the edit or pass --overwrite-owned. |
 | `OUTPUT_PATH` | error | The output path is unsafe or invalid. | Use a directory under an existing parent without symlinks or traversal. |
 | `OUTPUT_UNOWNED` | error | The output directory holds files PolyGlue did not generate. | Choose an empty or PolyGlue-owned output directory. |
@@ -89,6 +89,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `SWIFT_NAME_COLLISION` | error | Two generated Swift names collide. | Rename one declaration or give it an explicit target name. |
 | `TARGET_REQUIRED` | error | The command needs a target. | Pass --target or declare targets in the module YAML. |
 | `TARGET_UNSUPPORTED` | error | The target is not a built-in target. | Use one of the targets the configuration reference lists. |
+| `TEMPLATE_CONTRACT` | error | A custom template does not declare the render-model version of its family. | Start the template with {# polyglue render-model N #} using the version in docs/templates.md, and update it for that model. |
 | `TEMPLATE_MISSING` | error | A required template was not found. | Provide the template or keep inherit_builtin enabled. |
 | `TEMPLATE_PATH` | error | A template file resolves outside its directory. | Keep template files inside the configured directory. |
 | `TEMPLATE_RECURSION` | error | A template includes itself. | Remove the recursive include. |

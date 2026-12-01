@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, read_value, write_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, read_value, release_value, write_value %}
 {% from "kotlin/operation-codecs.cpp.jinja" import decode_arguments, send_arguments %}
 {% macro consume(operation, receiver) %}
 {% set fields = profile.layout.fields(operation.arguments) %}
@@ -31,13 +31,31 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
 {% endif %}
 {% if output_width %}
     [[maybe_unused]] polyglue_jni::ByteArrays outputValues(env, resultBytes);
+{% if operation.result.captures_providers and not operation.result.interface %}
+    const auto encoded = JniBridge::{{ ("write_" ~ operation.result.c_name) | camel }}(nativeResult, output.data(), 0, outputValues);
+
+    // The references retained before a failed write never reach Kotlin, so they are released here.
+    if (encoded != POLYGLUE_OK) {
+        JniBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(output.data(), 0);
+        return encoded;
+    }
+{% else %}
 {{ write_value(operation.result, "nativeResult", "output.data()", 0, "outputValues", owned=true) | trim | indent(4, first=true) }}
+{% endif %}
 
 {% endif %}
 {% if operation.result.interface %}
     // Kotlin adopts the returned reference, so it is released here only when the words cannot reach Kotlin.
     if (!polyglue_jni::Values::write(env, result, output)) {
         polyglue_provider_release(nativeResult);
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    return POLYGLUE_OK;
+{% elif operation.result.captures_providers %}
+    // Kotlin adopts the references retained for it, so they are released here only when the words cannot reach Kotlin.
+    if (!polyglue_jni::Values::write(env, result, output)) {
+        JniBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(output.data(), 0);
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -55,6 +73,7 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
 #include <polyglue/float-word.hpp>
 #include <polyglue/jni-provider.hpp>
 #include <polyglue/jni-services.hpp>
+#include <polyglue/word-references.hpp>
 {% if plan.has_async %}
 #include <polyglue/jni-async-consumer.hpp>
 {% endif %}
@@ -112,6 +131,12 @@ static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | came
         const auto submitted = submit(resultCookie, value);
         const auto released = polyglue_provider_release(value);
         return submitted != POLYGLUE_OK ? submitted : released;
+{% elif operation.result.captures_providers %}
+
+        // Kotlin transferred owner tokens for the references in its result, and the caller retains what it keeps during submit.
+        const auto submitted = submit(resultCookie, value);
+        JniBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(output.data(), 0);
+        return submitted;
 {% else %}
         return submit(resultCookie, value);
 {% endif %}
@@ -179,7 +204,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
 }
 
 {% endif %}
-{% if interface.has_async %}
+{% if interface.has_async and interface.implementable_in("kotlin") %}
 extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeFinish(JNIEnv* env, jobject, jint operation, jlongArray completionWords, jlongArray executionWords, jint status, jlongArray result, jobjectArray resultBytes) {
     polyglue_token completion{};
     polyglue_token execution{};
@@ -205,6 +230,8 @@ extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
     (void)polyglue_async_completion_release(completion);
 }
 
+{% endif %}
+{% if interface.has_async %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeStart(JNIEnv* env, jobject, jlongArray context, jlongArray owner, jlongArray cancellation, jint operation, jlongArray arguments, jobjectArray argumentBytes, jobject consumer) {
     polyglue_token control{};
     polyglue_token provider{};

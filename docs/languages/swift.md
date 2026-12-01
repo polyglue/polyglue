@@ -48,6 +48,14 @@ _ = try greeter.announce(listener: SwiftGreetingListener(), name: "Bia")
 
 An interface marked `+swift` is a protocol that Swift implements. Pass a `Sendable` implementation as an ordinary argument, and C++ calls it back. A Swift implementation can take and return interfaces: it receives a C++ object as an ordinary value, and a value it returns stays alive until C++ has taken it. Swift calls async operations only through protocols. This code comes from [examples/greetings](../../examples/greetings).
 
+An interface can also sit inside a record or an optional, in arguments and results. Swift keeps the objects in a record you pass alive until the call returns, and releases the objects in a returned record when the last reference goes away. This code comes from [examples/subscriptions](../../examples/subscriptions).
+
+```swift
+let hub = try Hub.create()
+_ = try hub.subscribe(subscription: Subscription(topic: "news", listener: SwiftListener()), fallback: nil)
+try hub.latest()?.heard(topic: "direct")
+```
+
 ## Get a service
 
 Every interface has one service slot for the whole app. The C++ core sets its services when it starts. After that, Swift gets them by protocol.
@@ -277,7 +285,7 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 - Lists of records and enums, sets and maps
 - Variants, `date`, `timestamp` and `duration`
 - Constants
-- Interfaces inside records, optionals and lists, interfaces taken or returned by a Swift implementation, inheritance and overloads
+- Lists of interfaces, async operations that take or return interfaces, inheritance and overloads
 - Generic records
 - Callbacks and streams
 - `DataView`, `MutableDataView` and `DataRef`

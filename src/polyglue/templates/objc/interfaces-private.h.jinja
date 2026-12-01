@@ -1,7 +1,6 @@
 #pragma once
 
 #import "records-private.h"
-#import <polyglue/objc-interface-private.h>
 #import <polyglue/objc-provider-private.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -14,17 +13,3 @@ NS_ASSUME_NONNULL_BEGIN
 
 {% endfor %}
 NS_ASSUME_NONNULL_END
-
-namespace polyglue {
-{% for interface in plan.interfaces %}
-{% set object = profile.prefix ~ interface.cpp_name ~ " *" if interface.cpp_name in profile.call_only else "id<" ~ profile.prefix ~ interface.cpp_name ~ "> " %}
-
-template <>
-struct ObjcInterface<{{ interface.c_name }}_table> {
-    static PolyGlueObjcProvider *_Nullable lend({{ object }}_Nullable value, NSError *_Nullable *_Nullable error);
-    static {{ object }}_Nullable adopt(polyglue_token owner);
-    static {{ object }}_Nullable retain(polyglue_token owner);
-};
-{% endfor %}
-
-}  // namespace polyglue

@@ -4,6 +4,8 @@
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 
+#import <polyglue/objc-provider-private.h>
+
 #include <polyglue/array.h>
 #include <polyglue/list.h>
 #include <polyglue/value-capture.h>
@@ -87,6 +89,23 @@ class ObjcValues {
                     throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
             }
         }
+    }
+
+    // Keeps a lent provider alive for the call and returns its owner, for a reference nested in a record or optional.
+    polyglue_token lend(PolyGlueObjcProvider *provider) {
+        if (provider == nil) {
+            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+        }
+
+        keepObject(provider);
+        polyglue_token owner{};
+        const auto status = [provider readOwner:&owner];
+
+        if (status != POLYGLUE_OK) {
+            throw RuntimeError(::polyglue::StatusCode::from(status));
+        }
+
+        return owner;
     }
 
     polyglue_bytes_view capture(NSString *text, uint64_t limit = POLYGLUE_DEFAULT_MAX_VALUE_BYTES) {

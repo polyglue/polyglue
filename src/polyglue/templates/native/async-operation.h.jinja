@@ -87,7 +87,7 @@ static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token 
 
 {% if owned_arguments %}
     uint8_t *cursor = (uint8_t *)(arguments + 1);
-{% if owned_arguments | rejectattr("type.buffer", "eq", "reference") | list | length == 0 %}
+{% if owned_arguments | rejectattr("type.buffer", "eq", "reference") | rejectattr("type.interface") | list | length == 0 %}
     (void)cursor;
 {% endif %}
 {% endif %}

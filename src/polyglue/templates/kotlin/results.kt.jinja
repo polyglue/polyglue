@@ -6,7 +6,7 @@ import polyglue.support.PolyGlueStatus
 
 {% for result in plan.results %}
 {% set success, failure = result.result_arguments %}
-internal fun polyglueRead_{{ result.c_name }}(words: kotlin.LongArray, {% if not profile.layout.byte_slots(result) %}@Suppress("UNUSED_PARAMETER") {% endif %}bytes: kotlin.Array<kotlin.ByteArray?>?): {{ profile.type(result) }} {
+internal fun polyglueRead_{{ result.c_name }}(words: kotlin.LongArray, {% if not profile.layout.byte_slots(result) %}@Suppress("UNUSED_PARAMETER") {% endif %}bytes: kotlin.Array<kotlin.ByteArray?>?{% if result.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}): {{ profile.type(result) }} {
     return when (words[0]) {
         0L -> PolyGlueResult.Success({{ "kotlin.Unit" if success.c_name == "void" else profile.decode(success, "words", 1, "bytes") }})
         1L -> PolyGlueResult.Failure({{ profile.decode(failure, "words", 1, "bytes") }})
@@ -14,7 +14,7 @@ internal fun polyglueRead_{{ result.c_name }}(words: kotlin.LongArray, {% if not
     }
 }
 
-internal fun polyglueWrite_{{ result.c_name }}(value: {{ profile.type(result) }}, words: kotlin.LongArray, {% if not profile.layout.byte_slots(result) %}@Suppress("UNUSED_PARAMETER") {% endif %}bytes: kotlin.Array<kotlin.ByteArray?>?) {
+internal fun polyglueWrite_{{ result.c_name }}(value: {{ profile.type(result) }}, words: kotlin.LongArray, {% if not profile.layout.byte_slots(result) %}@Suppress("UNUSED_PARAMETER") {% endif %}bytes: kotlin.Array<kotlin.ByteArray?>?{% if result.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}) {
     when (value) {
         is PolyGlueResult.Success -> {
             words[0] = 0L

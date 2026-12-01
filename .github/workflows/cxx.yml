@@ -61,6 +61,10 @@ jobs:
           cmake -S examples/greetings/cpp -B build/greetings-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-greetings" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/greetings-consumer --parallel
           ctest --test-dir build/greetings-consumer --output-on-failure --output-junit junit.xml
+          uv run --locked polyglue generate --config examples/subscriptions/module.yaml --target cpp --output build/generated-subscriptions
+          cmake -S examples/subscriptions/cpp -B build/subscriptions-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-subscriptions" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/subscriptions-consumer --parallel
+          ctest --test-dir build/subscriptions-consumer --output-on-failure --output-junit junit.xml
 
       - name: Modules
         run: |

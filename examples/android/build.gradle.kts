@@ -33,6 +33,8 @@ val playerCppBundle = file(providers.gradleProperty("polygluePlayerCppBundle").g
 val templatesKotlinBundle = file(providers.gradleProperty("polyglueTemplatesKotlinBundle").get())
 val greetingsKotlinBundle = file(providers.gradleProperty("polyglueGreetingsKotlinBundle").get())
 val greetingsCppBundle = file(providers.gradleProperty("polyglueGreetingsCppBundle").get())
+val subscriptionsKotlinBundle = file(providers.gradleProperty("polyglueSubscriptionsKotlinBundle").get())
+val subscriptionsCppBundle = file(providers.gradleProperty("polyglueSubscriptionsCppBundle").get())
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
@@ -57,7 +59,7 @@ android {
         }
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DPOLYGLUE_KOTLIN_BUNDLE=${kotlinBundle.absolutePath}", "-DPOLYGLUE_CPP_BUNDLE=${cppBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_KOTLIN_BUNDLE=${nominalKotlinBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_CPP_BUNDLE=${nominalCppBundle.absolutePath}", "-DPOLYGLUE_VALUES_KOTLIN_BUNDLE=${valuesKotlinBundle.absolutePath}", "-DPOLYGLUE_VALUES_CPP_BUNDLE=${valuesCppBundle.absolutePath}", "-DPOLYGLUE_AUDIO_KOTLIN_BUNDLE=${audioKotlinBundle.absolutePath}", "-DPOLYGLUE_AUDIO_CPP_BUNDLE=${audioCppBundle.absolutePath}", "-DPOLYGLUE_ASYNC_KOTLIN_BUNDLE=${asyncKotlinBundle.absolutePath}", "-DPOLYGLUE_ASYNC_CPP_BUNDLE=${asyncCppBundle.absolutePath}", "-DPOLYGLUE_RESULT_KOTLIN_BUNDLE=${resultKotlinBundle.absolutePath}", "-DPOLYGLUE_RESULT_CPP_BUNDLE=${resultCppBundle.absolutePath}", "-DPOLYGLUE_OPTIONAL_KOTLIN_BUNDLE=${optionalKotlinBundle.absolutePath}", "-DPOLYGLUE_OPTIONAL_CPP_BUNDLE=${optionalCppBundle.absolutePath}", "-DPOLYGLUE_ARRAY_KOTLIN_BUNDLE=${arrayKotlinBundle.absolutePath}", "-DPOLYGLUE_ARRAY_CPP_BUNDLE=${arrayCppBundle.absolutePath}", "-DPOLYGLUE_REGISTRY_KOTLIN_BUNDLE=${registryKotlinBundle.absolutePath}", "-DPOLYGLUE_REGISTRY_CPP_BUNDLE=${registryCppBundle.absolutePath}", "-DPOLYGLUE_PLAYER_KOTLIN_BUNDLE=${playerKotlinBundle.absolutePath}", "-DPOLYGLUE_PLAYER_CPP_BUNDLE=${playerCppBundle.absolutePath}", "-DPOLYGLUE_GREETINGS_KOTLIN_BUNDLE=${greetingsKotlinBundle.absolutePath}", "-DPOLYGLUE_GREETINGS_CPP_BUNDLE=${greetingsCppBundle.absolutePath}")
+                arguments += listOf("-DPOLYGLUE_KOTLIN_BUNDLE=${kotlinBundle.absolutePath}", "-DPOLYGLUE_CPP_BUNDLE=${cppBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_KOTLIN_BUNDLE=${nominalKotlinBundle.absolutePath}", "-DPOLYGLUE_NOMINAL_CPP_BUNDLE=${nominalCppBundle.absolutePath}", "-DPOLYGLUE_VALUES_KOTLIN_BUNDLE=${valuesKotlinBundle.absolutePath}", "-DPOLYGLUE_VALUES_CPP_BUNDLE=${valuesCppBundle.absolutePath}", "-DPOLYGLUE_AUDIO_KOTLIN_BUNDLE=${audioKotlinBundle.absolutePath}", "-DPOLYGLUE_AUDIO_CPP_BUNDLE=${audioCppBundle.absolutePath}", "-DPOLYGLUE_ASYNC_KOTLIN_BUNDLE=${asyncKotlinBundle.absolutePath}", "-DPOLYGLUE_ASYNC_CPP_BUNDLE=${asyncCppBundle.absolutePath}", "-DPOLYGLUE_RESULT_KOTLIN_BUNDLE=${resultKotlinBundle.absolutePath}", "-DPOLYGLUE_RESULT_CPP_BUNDLE=${resultCppBundle.absolutePath}", "-DPOLYGLUE_OPTIONAL_KOTLIN_BUNDLE=${optionalKotlinBundle.absolutePath}", "-DPOLYGLUE_OPTIONAL_CPP_BUNDLE=${optionalCppBundle.absolutePath}", "-DPOLYGLUE_ARRAY_KOTLIN_BUNDLE=${arrayKotlinBundle.absolutePath}", "-DPOLYGLUE_ARRAY_CPP_BUNDLE=${arrayCppBundle.absolutePath}", "-DPOLYGLUE_REGISTRY_KOTLIN_BUNDLE=${registryKotlinBundle.absolutePath}", "-DPOLYGLUE_REGISTRY_CPP_BUNDLE=${registryCppBundle.absolutePath}", "-DPOLYGLUE_PLAYER_KOTLIN_BUNDLE=${playerKotlinBundle.absolutePath}", "-DPOLYGLUE_PLAYER_CPP_BUNDLE=${playerCppBundle.absolutePath}", "-DPOLYGLUE_GREETINGS_KOTLIN_BUNDLE=${greetingsKotlinBundle.absolutePath}", "-DPOLYGLUE_GREETINGS_CPP_BUNDLE=${greetingsCppBundle.absolutePath}", "-DPOLYGLUE_SUBSCRIPTIONS_KOTLIN_BUNDLE=${subscriptionsKotlinBundle.absolutePath}", "-DPOLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE=${subscriptionsCppBundle.absolutePath}")
             }
         }
     }
@@ -70,10 +72,10 @@ android {
     }
 
     sourceSets.named("main") {
-        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("support/kotlin-async").absolutePath, asyncKotlinBundle.resolve("kotlin").absolutePath, resultKotlinBundle.resolve("kotlin").absolutePath, optionalKotlinBundle.resolve("kotlin").absolutePath, arrayKotlinBundle.resolve("kotlin").absolutePath, registryKotlinBundle.resolve("kotlin").absolutePath, playerKotlinBundle.resolve("kotlin").absolutePath, templatesKotlinBundle.resolve("kotlin").absolutePath, greetingsKotlinBundle.resolve("kotlin").absolutePath))
+        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("support/kotlin-async").absolutePath, asyncKotlinBundle.resolve("kotlin").absolutePath, resultKotlinBundle.resolve("kotlin").absolutePath, optionalKotlinBundle.resolve("kotlin").absolutePath, arrayKotlinBundle.resolve("kotlin").absolutePath, registryKotlinBundle.resolve("kotlin").absolutePath, playerKotlinBundle.resolve("kotlin").absolutePath, templatesKotlinBundle.resolve("kotlin").absolutePath, greetingsKotlinBundle.resolve("kotlin").absolutePath, subscriptionsKotlinBundle.resolve("kotlin").absolutePath))
     }
 
     sourceSets.named("androidTest") {
-        kotlin.directories.addAll(listOf("../audio/android", "../registry/android", "../player/android", "../templates/android", "../greetings/android"))
+        kotlin.directories.addAll(listOf("../audio/android", "../registry/android", "../player/android", "../templates/android", "../greetings/android", "../subscriptions/android"))
     }
 }

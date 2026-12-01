@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueObjcSubscriptions LANGUAGES C CXX OBJC OBJCXX)
+
+enable_testing()
+set(POLYGLUE_OBJC_BUNDLE "" CACHE PATH "Directory containing generated Objective-C bindings")
+set(POLYGLUE_CPP_BUNDLE "" CACHE PATH "Directory containing generated C++ bindings")
+add_subdirectory("${POLYGLUE_OBJC_BUNDLE}/support" support)
+include("${POLYGLUE_OBJC_BUNDLE}/support/objc/objc-target.cmake")
+
+add_library(subscriptions-core STATIC ../cpp/hub.cpp "${POLYGLUE_CPP_BUNDLE}/polyglue-native.cpp")
+set_target_properties(subscriptions-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_include_directories(subscriptions-core PUBLIC "${POLYGLUE_CPP_BUNDLE}")
+target_compile_options(subscriptions-core PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(subscriptions-core PUBLIC PolyGlue::cpp)
+
+file(GLOB generated_sources CONFIGURE_DEPENDS "${POLYGLUE_OBJC_BUNDLE}/objc/*.mm")
+add_library(subscriptions-objc STATIC ${generated_sources})
+target_include_directories(subscriptions-objc PUBLIC "${POLYGLUE_OBJC_BUNDLE}/objc")
+target_compile_options(subscriptions-objc PRIVATE -fobjc-arc -Wall -Wextra -Werror)
+target_link_libraries(subscriptions-objc PUBLIC PolyGlue::objc)
+set_target_properties(subscriptions-objc PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
+
+add_executable(subscriptions-objc-check subscriptions-check.m objc-echo.m objc-listener.m)
+target_compile_options(subscriptions-objc-check PRIVATE -fobjc-arc -Wall -Wextra -Werror)
+target_link_libraries(subscriptions-objc-check PRIVATE subscriptions-objc subscriptions-core)
+add_test(NAME subscriptions-objc-check COMMAND subscriptions-objc-check)

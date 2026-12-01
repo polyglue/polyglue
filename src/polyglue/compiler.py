@@ -1,4 +1,5 @@
 from dataclasses import replace
+from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
 
@@ -6,7 +7,8 @@ from jinja2 import Environment, StrictUndefined, TemplateError, TemplateNotFound
 
 from polyglue.abi_inventory import AbiInventory
 from polyglue.dart_profile import DartProfile
-from polyglue.generated_output import publish_native
+from polyglue.generated_output import publish_native, reusable_manifest
+from polyglue.generation_inputs import GenerationInputs
 from polyglue.kotlin_profile import KotlinProfile
 from polyglue.native_constants import c_scalar, c_string, cpp_scalar
 from polyglue.native_defaults import cpp_default, swift_default
@@ -15,7 +17,11 @@ from polyglue.native_lowering import lower_native
 from polyglue.native_names import camel_from_snake, valid_cpp_namespace
 from polyglue.native_plan import NativePlan
 from polyglue.objc_profile import ObjcProfile
+from polyglue.output_inventory import OutputInventory
+from polyglue.planning_environment import PlanningEnvironment
+from polyglue.public_api import PublicApi
 from polyglue.semantic_error import SemanticError
+from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_config import load_source_config
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
@@ -37,8 +43,15 @@ class Compiler:
         _, _, selected = load_source_config(self.config)
         return selected
 
+    # Validation plans the complete output inventory without loading or rendering templates, so unportable paths fail before anything is written.
     def validate(self, target: str, module: tuple[str, ...] | None = None) -> NativePlan:
-        plan, _, _, _, _ = self.prepare(target, module)
+        plan, span, profile, manifest, dependencies, _ = self.prepare(target, module)
+        planned = tuple(self.render(target, plan, profile, manifest, dependencies, PlanningEnvironment())) + tuple(load_native_support(span, target=target))
+        problem = OutputInventory.problem(planned)
+
+        if problem is not None:
+            raise SemanticError("OUTPUT_INVENTORY", problem, span)
+
         return plan
 
     def declared_targets(self, module: tuple[str, ...] | None = None) -> tuple[str, ...]:
@@ -77,7 +90,7 @@ class Compiler:
 
         return module
 
-    def prepare(self, target: str, module: tuple[str, ...] | None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...]]:
+    def prepare(self, target: str, module: tuple[str, ...] | None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         span = self.config_span()
 
         if target not in {"c", "cpp", "dart", "swift", "kotlin", "objc", "wasm"}:
@@ -140,10 +153,19 @@ class Compiler:
         if target == "wasm":
             profile = WasmProfile(plan, span)
 
-        return plan, span, profile, manifest, dependencies
+        return plan, span, profile, manifest, dependencies, analysis
 
-    def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False) -> tuple[str, ...]:
-        plan, span, profile, manifest, dependencies = self.prepare(target, module)
+    def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False, cleanup_retired: bool = False) -> tuple[str, ...]:
+        plan, span, profile, manifest, dependencies, analysis = self.prepare(target, module)
+        support = load_native_support(span, target=target)
+        inputs = GenerationInputs.collect(manifest, target, version("polyglue"), support, dependencies)
+        identity = {"format": 1, "module": list(plan.module), "target": target}
+        current = reusable_manifest(output, identity)
+
+        # Output whose manifest records the same input fingerprint and whose files are intact is reused without rendering. Template lookup is resolved again, so a changed or newly added override invalidates it.
+        if current is not None and not cleanup_retired and self.reusable(target, manifest, span, inputs, current):
+            return tuple(name for name in current["files"] if name not in support)
+
         loader = TemplateLoader(manifest.templates.get(target), span)
         environment = Environment(loader=loader, undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
         environment.filters["camel"] = camel_from_snake
@@ -159,9 +181,38 @@ class Compiler:
         except RecursionError as error:
             raise SemanticError("TEMPLATE_RECURSION", "Template inclusion is recursive", span) from error
 
-        bundle = files | load_native_support(span, target=target)
-        publish_native(output, plan.module, target, version("polyglue"), bundle, overwrite_owned=overwrite_owned, templates=loader.selected)
+        templates = dict(sorted(loader.selected.items()))
+        owners = {name: {"definition": ".".join(instance.definition), "owner": ".".join(instance.owner)} for name, instance in sorted(analysis.instances.items()) if instance.owner == plan.module}
+        metadata = {
+            "generator_version": inputs.generator_version,
+            "declared_targets": list(manifest.targets),
+            "input_fingerprint": inputs.fingerprint(templates),
+            "templates": templates,
+            "support": {"files": len(support), "sha256": inputs.support},
+            "public_api": PublicApi.digest(plan),
+            "abi": sha256(files["polyglue-abi.json"]).hexdigest(),
+            "generic_owners": owners,
+            "capabilities": PublicApi.capabilities(plan),
+        }
+        publish_native(output, plan.module, target, files | support, metadata, overwrite_owned=overwrite_owned, cleanup_retired=cleanup_retired)
         return tuple(files)
+
+    def reusable(self, target: str, manifest: SourceManifest, span: SourceSpan, inputs: GenerationInputs, current: dict) -> bool:
+        recorded = current.get("templates")
+
+        if not isinstance(recorded, dict) or current.get("input_fingerprint") is None:
+            return False
+
+        loader = TemplateLoader(manifest.templates.get(target), span)
+        environment = Environment(loader=loader)
+
+        try:
+            for template in recorded:
+                loader.get_source(environment, template)
+        except TemplateNotFound:
+            return False
+
+        return inputs.fingerprint(dict(sorted(loader.selected.items()))) == current["input_fingerprint"]
 
     def render(self, target: str, plan: NativePlan, profile: DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))

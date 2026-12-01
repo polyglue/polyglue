@@ -97,6 +97,15 @@ int32_t count = 0;
 
 An interface marked `+objc` is a protocol that Objective-C implements. Pass your object as an ordinary argument, and C++ calls it back during the call. Only a language that may implement an interface gets `set` on its service class, so a `+cpp` interface has `get` but no `set` in Objective-C. An Objective-C implementation can take and return interfaces: it receives a C++ object as an ordinary value, and ARC releases it like any other object. This code comes from [examples/greetings](../../examples/greetings).
 
+An interface can also sit inside a record or an optional, in arguments and results. The objects in a record you pass stay alive until the call returns, and ARC releases the objects in a returned record. This code comes from [examples/subscriptions](../../examples/subscriptions).
+
+```objc
+PolyGlueSubscriptionsHub *hub = [PolyGlueSubscriptionsHub createWithError:&error];
+PolyGlueSubscriptionsSubscription *subscription = [[PolyGlueSubscriptionsSubscription alloc] initWithTopic:@"news" listener:[[ObjcListener alloc] init]];
+int32_t subscribed = 0;
+[hub subscribe:subscription fallback:nil result:&subscribed error:&error];
+```
+
 ## Implement and call an interface
 
 This example uses one IDL file, `calculator/idl/calculator.idl`.
@@ -500,7 +509,7 @@ The `objc` target rejects these IDL features today.
 - Variants.
 - `date`, `timestamp` and `duration`.
 - Public constants.
-- Interface references inside records, optionals and lists, and interfaces taken or returned by an Objective-C implementation.
+- Lists of interface references.
 - Interface inheritance.
 - Overloads.
 - Generic records.

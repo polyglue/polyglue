@@ -143,6 +143,14 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name GreetingsBindings -emit-module -emit-module-path "$work/modules/GreetingsBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libGreetingsBindings.a"
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/greetings/swift/GreetingsCheck.swift "$work/modules/libGreetingsBindings.a" "$work/greetings-native/libgreetings-core.a" "$work/greetings-native/support/libpolyglue-runtime.a" -lc++ -o "$work/greetings"
           "$work/greetings" | grep -Fq "Swift direct calls passed"
+          subscriptions="$work/subscriptions-swift"
+          uv run --locked polyglue generate --target swift --config examples/subscriptions/module.yaml --output "$subscriptions"
+          uv run --locked polyglue generate --target cpp --config examples/subscriptions/module.yaml --output "$work/subscriptions-cpp"
+          cmake -S examples/subscriptions/cpp -B "$work/subscriptions-native" -DPOLYGLUE_GENERATED_DIR="$work/subscriptions-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/subscriptions-native" --parallel --target subscriptions-core
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$subscriptions/native-abi" -Xcc "-I$subscriptions/support/c/include" -parse-as-library -module-name SubscriptionsBindings -emit-module -emit-module-path "$work/modules/SubscriptionsBindings.swiftmodule" -emit-library -static "$subscriptions/polyglue-native.swift" "$subscriptions/support/swift/"*.swift -o "$work/modules/libSubscriptionsBindings.a"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$subscriptions/native-abi" -I "$work/modules" -Xcc "-I$subscriptions/support/c/include" examples/subscriptions/swift/SubscriptionsCheck.swift "$work/modules/libSubscriptionsBindings.a" "$work/subscriptions-native/libsubscriptions-core.a" "$work/subscriptions-native/support/libpolyglue-runtime.a" -lc++ -o "$work/subscriptions"
+          "$work/subscriptions" | grep -Fq "Swift nested references passed"
 
       - name: Custom templates
         run: |

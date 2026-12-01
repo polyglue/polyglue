@@ -72,7 +72,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {% endif %}
 {% endif %}
 {%- endmacro %}
-{% macro write_value(type, value, words, offset, references, owned=false, jni=true) -%}
+{% macro write_value(type, value, words, offset, references, owned=false, jni=true, retain=false) -%}
 {% if type.record or type.result_arguments or type.optional_payload %}
 {
     const auto encoded = {{ "JniBridge" if jni else "WordBridge" }}::{{ ("write_" ~ type.c_name) | camel }}({{ value }}, {{ words }}, {{ offset }}, {{ references }});
@@ -107,16 +107,41 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 }
 {% elif type.interface %}
 {% set word = "polyglue_jni::Values::encode" if jni else "static_cast<std::uint64_t>" %}
+{% if retain %}
+{
+    // A reference nested in an owned value is retained for the managed side, because clearing the owned value releases the original.
+    polyglue_token retained{};
+    const auto kept = polyglue_provider_retain({{ value }}, &retained);
+
+    if (kept != POLYGLUE_OK) {
+        return kept;
+    }
+
+    {{ words }}[{{ offset }}] = {{ word }}(retained.origin[0]);
+    {{ words }}[{{ offset }} + 1] = {{ word }}(retained.origin[1]);
+    {{ words }}[{{ offset }} + 2] = {{ word }}(retained.context);
+    {{ words }}[{{ offset }} + 3] = {{ word }}(retained.ticket);
+}
+{% else %}
 {{ words }}[{{ offset }}] = {{ word }}({{ value }}.origin[0]);
 {{ words }}[{{ offset }} + 1] = {{ word }}({{ value }}.origin[1]);
 {{ words }}[{{ offset }} + 2] = {{ word }}({{ value }}.context);
 {{ words }}[{{ offset }} + 3] = {{ word }}({{ value }}.ticket);
+{% endif %}
 {% elif type.float_width %}
 {{ words }}[{{ offset }}] = {{ "polyglue_jni::Values::encode" if jni else "static_cast<std::uint64_t>" }}(polyglue::FloatWord::encode({{ value }}));
 {% elif type.nominal %}
 {{ words }}[{{ offset }}] = {{ "polyglue_jni::Values::encode" if jni else "static_cast<std::uint64_t>" }}(static_cast<std::uint32_t>({{ value }}));
 {% else %}
 {{ words }}[{{ offset }}] = {{ "polyglue_jni::Values::encode" if jni else "static_cast<std::uint64_t>" }}({{ value }});
+{% endif %}
+{%- endmacro %}
+{% macro release_value(type, words, offset, jni=true) -%}
+{% if type.record or type.result_arguments or type.optional_payload %}
+{{ "JniBridge" if jni else "WordBridge" }}::{{ ("release_" ~ type.c_name) | camel }}({{ words }}, {{ offset }});
+{% elif type.interface %}
+{% set word = "polyglue_jni::Values::decode<std::uint64_t>" if jni else "static_cast<std::uint64_t>" %}
+polyglue::detail::WordReferences::release({{ word }}({{ words }}[{{ offset }}]), {{ word }}({{ words }}[{{ offset }} + 1]), {{ word }}({{ words }}[{{ offset }} + 2]), {{ word }}({{ words }}[{{ offset }} + 3]));
 {% endif %}
 {%- endmacro %}
 {% macro codec(layout, profile, jni=true, packed_lists=false) %}
@@ -156,6 +181,29 @@ static polyglue_status {{ ("read_" ~ type.c_name) | camel }}([[maybe_unused]] co
 {% endif %}
 }
 
+{% if type.captures_providers %}
+// Releases the references a value holds in words, such as the owner tokens a managed implementation transferred for its result.
+static void {{ ("release_" ~ type.c_name) | camel }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset) noexcept {
+{% if optional or result %}
+    switch (words[offset]) {
+{% for field, payload in branches %}
+{% if payload and payload.captures_providers %}
+        case {{ loop.index0 }}:
+{{ release_value(payload, "words", "offset + 1", jni=jni) | trim | indent(12, first=true) }}
+            return;
+{% endif %}
+{% endfor %}
+        default:
+            return;
+    }
+{% else %}
+{% for field, offset in profile.layout.fields(layout.fields) if field.type.captures_providers %}
+{{ release_value(field.type, "words", "offset + " ~ offset, jni=jni) | trim | indent(4, first=true) }}
+{% endfor %}
+{% endif %}
+}
+
+{% endif %}
 {% for owned in (false, true) if not owned or type.owned_name %}
 static polyglue_status {{ ("write_" ~ type.c_name) | camel }}(const {{ type.owned_name if owned else type.c_name }}& value, [[maybe_unused]] {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {{ "polyglue_jni::ByteArrays&" if jni else "polyglue::detail::ByteValues*" }} references) noexcept {
 {% if optional or result %}
@@ -169,7 +217,7 @@ static polyglue_status {{ ("write_" ~ type.c_name) | camel }}(const {{ type.owne
 {% for field, payload in branches %}
         case {{ loop.index0 }}: {
 {% if payload and payload.c_name != "void" %}
-{{ write_value(payload, "value." ~ ("payload." if result else "") ~ field, "words", "offset + 1", "references", owned, jni=jni) | trim | indent(12, first=true) }}
+{{ write_value(payload, "value." ~ ("payload." if result else "") ~ field, "words", "offset + 1", "references", owned, jni=jni, retain=owned) | trim | indent(12, first=true) }}
 {% endif %}
             words[offset] = {{ loop.index0 }};
             return POLYGLUE_OK;
@@ -180,7 +228,7 @@ static polyglue_status {{ ("write_" ~ type.c_name) | camel }}(const {{ type.owne
     }
 {% else %}
 {% for field, offset in profile.layout.fields(layout.fields) %}
-{{ write_value(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset, "references", owned, jni=jni) | trim | indent(4, first=true) }}
+{{ write_value(field.type, "value." ~ field.c_name, "words", "offset + " ~ offset, "references", owned, jni=jni, retain=owned) | trim | indent(4, first=true) }}
 {% endfor %}
     return POLYGLUE_OK;
 {% endif %}

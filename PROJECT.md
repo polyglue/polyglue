@@ -584,7 +584,7 @@ Internally the static operations of an interface form a hidden statics contract.
 
 Static operations are not inherited and are not part of the instance table or the instance contract. A pure static interface has no instance proxy and cannot be a base, value, registry key, weak target or factory result.
 
-Status: markers, their validation and the static rule are implemented. Synchronous static operations are generated for C and C++, and Kotlin, Swift and Objective-C call them directly. Kotlin, Swift, Objective-C and C++ follow the role split: a call-only interface is a sealed interface in Kotlin, a final class in Swift, a class with class methods for its static operations in Objective-C and a C++ class only the generated proxy derives from, and only an implementing language has the service `set`. Kotlin, Swift and Objective-C pass and receive interface references as direct arguments and results of their calls. Dart calls static operations as static methods on the interface type through the bridge its isolate attached last, a call-only interface is an `abstract final class` that only the generated proxy extends, Dart lends its own implementations and proxies as direct interface arguments, adopts returned references of call-only interfaces as proxies with `close()` and has `services.set` only for an interface Dart may implement. Implementations in Kotlin, Swift, Objective-C, Dart and JS/TS take and return direct interface references: an argument is retained for the implementation, and a result is handed to native code, which releases it after the caller has retained it. In Kotlin, Dart and JS/TS a returned proxy hands its reference over, and Dart receives references only to interfaces it calls. Interfaces inside records, optionals and lists, async operations with interface references on the managed targets and async static operations are planned, and generation rejects them with `NATIVE_UNSUPPORTED`. JS/TS follows the role split too: it calls static operations through the object that `loadBindings` returns, such as `Greeter.create(...)`, passes JavaScript implementations and returned proxies as direct interface arguments, adopts returned references as proxies with `close()` and has `services.set` only for an interface JavaScript may implement.
+Status: markers, their validation and the static rule are implemented. Synchronous static operations are generated for C and C++, and Kotlin, Swift and Objective-C call them directly. Kotlin, Swift, Objective-C and C++ follow the role split: a call-only interface is a sealed interface in Kotlin, a final class in Swift, a class with class methods for its static operations in Objective-C and a C++ class only the generated proxy derives from, and only an implementing language has the service `set`. Kotlin, Swift and Objective-C pass and receive interface references as direct arguments and results of their calls. Dart calls static operations as static methods on the interface type through the bridge its isolate attached last, a call-only interface is an `abstract final class` that only the generated proxy extends, Dart lends its own implementations and proxies as direct interface arguments, adopts returned references of call-only interfaces as proxies with `close()` and has `services.set` only for an interface Dart may implement. Implementations in Kotlin, Swift, Objective-C, Dart and JS/TS take and return direct interface references: an argument is retained for the implementation, and a result is handed to native code, which releases it after the caller has retained it. In Kotlin, Dart and JS/TS a returned proxy hands its reference over, and Dart receives references only to interfaces it calls. Kotlin, Swift and Objective-C also pass interface references inside records, optionals and `Result` values in both directions: a caller lends the references it passes and adopts the ones a native result holds, which the native glue retains for it, and an implementation retains what it receives and transfers what it returns. Kotlin also passes direct interface references to and from async operations. Interface references inside records, optionals and results on Dart and JS/TS, lists of interface references on every managed target, async operations with interface references on Swift and Dart, Swift calls to async operations of a call-only interface, static operations on an interface Swift implements and async static operations are planned, and generation rejects them with `NATIVE_UNSUPPORTED`. JS/TS follows the role split too: it calls static operations through the object that `loadBindings` returns, such as `Greeter.create(...)`, passes JavaScript implementations and returned proxies as direct interface arguments, adopts returned references as proxies with `close()` and has `services.set` only for an interface JavaScript may implement.
 
 ### 4.9 Generics and specialization
 
@@ -2097,11 +2097,11 @@ The generation input fingerprint covers the generator and schema version, the se
 - Identical output and an identical manifest are not rewritten, so bytes and timestamps are preserved.
 - A target filter generates or verifies a shared artifact only as a whole. It never marks unselected plans complete or erases their ownership.
 
-Status: the current writer compares the complete expected bundle and manifest with the existing output and skips publication when they are identical. Input fingerprints are planned.
+Status: `generate` records an input fingerprint over the generator version and format, the target and declared target set, the module's effective settings, its relative source inventory with content hashes, the header, namespace, public API digest and ABI hash of every dependency, the support resource identity and the source and hash of every loaded template. Before rendering, it re-resolves every template the previous manifest recorded, and it reuses the output without rendering or writing when the fingerprint matches and every owned file is intact, with no unowned entry or pending backup. A changed dependency name changes its public API digest and invalidates the importing plan. External descriptor metadata and formatter identity join the fingerprint when those features exist.
 
 ### 10.4 Output ownership and publication
 
-Each output path has exactly one owning manifest. The generated manifest records the module, target, generator version and the SHA-256 of every owned file. The planned complete manifest adds the generation input fingerprint, declared target set and owners, template IDs and hashes, support identity, public and ABI fingerprints and the retired file inventory. It contains only relative paths and no timestamps.
+Each output path has exactly one owning manifest. The generated manifest records the module, target, generator version and the SHA-256 of every owned file, the generation input fingerprint, the declared target set, the source and hash of every loaded template, the support identity, the public API digest of the target's generated names, the ABI fingerprint, the owners of the module's generic instances, the capabilities the generated code contains and the retired file inventory. Capabilities list the type categories and call directions present, never verified cases, which come only from test evidence. It contains only relative paths and no timestamps.
 
 ```json
 {
@@ -2109,9 +2109,20 @@ Each output path has exactly one owning manifest. The generated manifest records
   "generator_version": "0.0.1",
   "module": ["domain"],
   "target": "cpp",
+  "declared_targets": ["c", "cpp"],
+  "input_fingerprint": "<sha256>",
   "files": {
     "include/app/domain/user.hpp": "<sha256>"
-  }
+  },
+  "retired": {},
+  "templates": {
+    "native/bindings.hpp.jinja": {"source": "builtin/native/bindings.hpp.jinja", "sha256": "<sha256>"}
+  },
+  "support": {"files": 120, "sha256": "<sha256>"},
+  "public_api": "<sha256>",
+  "abi": "<sha256>",
+  "generic_owners": {},
+  "capabilities": {"calls": ["sync"], "types": ["records"]}
 }
 ```
 
@@ -2127,7 +2138,7 @@ Each output path has exactly one owning manifest. The generated manifest records
 
 Tests cover killed writers, overlapping roots, sources changing during generation, stale manifests, edited owned files and path escapes.
 
-Status: lock, staging, backup recovery, unowned-output protection and `--overwrite-owned` are implemented. Retired file handling and explicit cleanup are planned.
+Status: lock, staging, backup recovery, unowned-output protection and `--overwrite-owned` are implemented. `validate` plans the complete output inventory without rendering or writing and reports case-folded duplicates and reserved names. A file the new plan no longer emits stays owned under `retired`, including an edited one, which never needs `--overwrite-owned`, and `generate --cleanup-retired` deletes a retired file only when its content still matches the recorded hash. Failing when a consumer build glob would still find a retired file is planned.
 
 ### 10.5 Template overrides
 
@@ -2183,7 +2194,7 @@ flowchart TD
 
 Tests cover single-file and nested partial overrides, disabled inheritance, missing, duplicate and unknown IDs, syntax and undefined-variable errors, schema mismatch, traversal, recursive inclusion, deterministic rerendering and fingerprint invalidation. Output from customized templates must compile and run in each target, and the installed wheel must ship the same catalog as a source checkout.
 
-Status: `targets.<target>.templates` is implemented with `directory`, `overrides`, `inherit_builtin` and the `builtin/` namespace, settings are validated before any output is written, and the manifest records the source and SHA-256 hash of every template the generation loaded, custom or built-in and including partials. A customized template compiles and runs in every target workflow: C, C++, Swift and Objective-C on their hosts, Kotlin on the Android emulator, Dart on Linux, macOS and Windows, and JS/TS in Node with a strict `tsc` check. Planned: versioned render-model schemas, reuse decisions driven by the recorded hashes, and reporting the full chain of a recursive inclusion.
+Status: `targets.<target>.templates` is implemented with `directory`, `overrides`, `inherit_builtin` and the `builtin/` namespace, settings are validated before any output is written, and the manifest records the source and SHA-256 hash of every template the generation loaded, custom or built-in and including partials. A customized template compiles and runs in every target workflow: C, C++, Swift and Objective-C on their hosts, Kotlin on the Android emulator, Dart on Linux, macOS and Windows, and JS/TS in Node with a strict `tsc` check. Every template family has a render-model version, and a custom template must start with `{# polyglue render-model N #}` for its family or generation fails with `TEMPLATE_CONTRACT`. The recorded hashes are part of the input fingerprint that decides reuse (section 10.3). Reporting the full chain of a recursive inclusion is planned.
 
 ### 10.6 Render context and safety
 
@@ -2195,6 +2206,8 @@ Each public template has a versioned render-model contract with examples. Backen
 - Render models expose no environment, tool execution or filesystem API.
 - A template cannot declare a new output path, change the file plan, bypass capability or ABI validation, invent imports or type identities, or replace the runtime.
 - Custom templates are trusted input, not a sandbox. A template that emits invalid or ABI-visible code must pass the downstream compiler and conformance gates. Rendering alone never certifies an override.
+
+Status: rendering uses `StrictUndefined` and one environment with a loader restricted to the built-in catalog and the configured template paths. `docs/templates.md` documents every template ID with its targets, output and render variables, and the render-model version of each family, which a custom template must declare.
 
 ### 10.7 Input limits and trust
 

@@ -1,12 +1,12 @@
 {% set payload = optional.optional_payload %}
-private func polyglueWithNative<Output>(_ value: {{ optional | swift_type }}, _ body: ({{ optional.c_name }}) throws -> Output) {{ "throws" if optional.captures_list else "rethrows" }} -> Output {
+private func polyglueWithNative<Output>(_ value: {{ optional | swift_type }}, _ body: ({{ optional.c_name }}) throws -> Output) {{ "throws" if optional.captures_list or optional.captures_providers else "rethrows" }} -> Output {
     guard let payload = value else {
         return try body({{ optional.c_name }}_none())
     }
 
 {% if payload.owned_name %}
     return try {{ with_view(payload, "payload") }} { polyglueView1 in
-        try body({{ optional.c_name }}_some({{ to_c(payload, "payload", 1) }}))
+        try body({{ optional.c_name }}_some({{ to_c(payload, "payload", 1, nested=true) }}))
     }
 {% else %}
     return try body({{ optional.c_name }}_some({{ to_c(payload, "payload") }}))
@@ -25,7 +25,7 @@ private func polyglueFromNative(_ value: {{ native }}) throws -> {{ optional | s
     case 0:
         return nil
     case 1:
-        return {{ from_c(payload, "value.value") }}
+        return {{ from_c(payload, "value.value", retained=true) }}
     default:
         throw PolyGlueRuntimeError(.invalidDescriptor)
     }

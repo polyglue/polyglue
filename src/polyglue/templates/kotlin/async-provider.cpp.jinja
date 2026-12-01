@@ -40,4 +40,9 @@ static void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, polygl
     } else {
         (void){{ operation.async_prefix }}_fail(completion, valid);
     }
+{% if operation.result.interface %}
+
+    // Completing retains the result for the caller, so the owner token Kotlin transferred is released here.
+{{ release_value(operation.result, "output.data()", 0) | trim | indent(4, first=true) }}
+{% endif %}
 }

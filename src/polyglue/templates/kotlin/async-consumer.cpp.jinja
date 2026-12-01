@@ -11,11 +11,22 @@ static polyglue_status deliver_{{ operation.function }}(polyglue_jni::AsyncConsu
         std::array<jlong, {{ output_width }}> words{};
         const auto copy = [&]([[maybe_unused]] polyglue_jni::ByteArrays& bytes) noexcept -> polyglue_status {
 {% if output_width %}
-{{ write_value(operation.result, "value", "words.data()", 0, "bytes") | trim | indent(12, first=true) }}
+{{ write_value(operation.result, "value", "words.data()", 0, "bytes", retain=operation.result.interface) | trim | indent(12, first=true) }}
 {% endif %}
             return POLYGLUE_OK;
         };
+{% if operation.result.interface %}
+        const auto delivered = target.consumer.materialize(target.env, words, {{ output_refs }}, copy);
+
+        // The operation keeps its own result, so Kotlin adopts a retained reference, which is released here when it never reaches Kotlin.
+        if (delivered != POLYGLUE_OK) {
+{{ release_value(operation.result, "words", 0) | trim | indent(12, first=true) }}
+        }
+
+        return delivered;
+{% else %}
         return target.consumer.materialize(target.env, words, {{ output_refs }}, copy);
+{% endif %}
     };
     return polyglue_private_{{ operation.async_prefix }}_deliver(operation, decode, &materializer);
 }

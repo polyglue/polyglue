@@ -1,0 +1,10 @@
+module:
+  name: subscriptions
+sources: [subscriptions.idl]
+targets:
+  cpp:
+    namespace: app::subscriptions
+  swift: {}
+  objc: {}
+  kotlin:
+    package: polyglue.example.subscriptions

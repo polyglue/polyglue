@@ -11,6 +11,14 @@
 {% for field in record.fields if (field.type.optional_payload or field.type).record %}
 @class {{ profile.prefix }}{{ (field.type.optional_payload or field.type).cpp_name }};
 {% endfor %}
+{% for field in record.fields if (field.type.optional_payload or field.type).interface %}
+{% set reference = field.type.optional_payload or field.type %}
+{% if reference.cpp_name in profile.call_only %}
+@class {{ profile.prefix }}{{ reference.cpp_name }};
+{% else %}
+@protocol {{ profile.prefix }}{{ reference.cpp_name }};
+{% endif %}
+{% endfor %}
 {% for field in record.fields if profile.is_array(field.type.optional_payload or field.type) %}
 #import "{{ profile.stem((field.type.optional_payload or field.type).c_name) }}.h"
 {% endfor %}

@@ -2,13 +2,13 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (109 tasks) | DOING (2 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (90 tasks, 30 days) |
+| TODO (104 tasks) | DOING (2 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (5 tasks) | DONE (90 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-529 · Call interfaces directly in the Djinni style, with service slots as an optional feature](#kb-529)**<br>🔴 critical · `feature` · 9/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | — | — | — | **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 |
-| **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-487 · Add the documentation workflow with link, anchor and snippet checks](#kb-487)**<br>🟡 medium · `ci` · 3/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-529 · Call interfaces directly in the Djinni style, with service slots as an optional feature](#kb-529)**<br>🔴 critical · `feature` · 9/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-431 · Document the template ID catalog and render-model contracts](#kb-431)**<br>🟡 medium · `docs` · 3/10 | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | — | — | **[KB-433 · Compute generation input fingerprints and base reuse on them](#kb-433)**<br>🟡 medium · `feature` · 5/10 | **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 |
+| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | **[KB-434 · Write the complete generated manifest](#kb-434)**<br>🟡 medium · `feature` · 4/10 | **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 |
+| **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | — | — | — | **[KB-435 · Track retired files and add explicit cleanup](#kb-435)**<br>🟡 medium · `feature` · 5/10 | **[KB-487 · Add the documentation workflow with link, anchor and snippet checks](#kb-487)**<br>🟡 medium · `ci` · 3/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | **[KB-436 · Plan the output file inventory during validate](#kb-436)**<br>🟢 low · `feature` · 3/10 | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 |
 | **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-479 · Complete the untrusted-input security review with negative tests](#kb-479)**<br>🟠 high · `test` · 4/10 |
 | **[KB-381 · Generate cross-module imports for Kotlin](#kb-381)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-476 · Add Hypothesis property tests for the generator](#kb-476)**<br>🟢 low · `test` · 3/10 |
 | **[KB-382 · Generate cross-module imports for Dart](#kb-382)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-437 · Add a typed diagnostic registry with severity and guidance](#kb-437)**<br>🟡 medium · `feature` · 5/10 |
@@ -80,24 +80,20 @@
 | **[KB-427 · Apply `@swift.name` and `@swift.label`](#kb-427)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
 | **[KB-428 · Apply `@objc.selector`](#kb-428)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
 | **[KB-430 · Apply `@platform.apple` and enforce availability](#kb-430)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-431 · Document the template ID catalog and render-model contracts](#kb-431)**<br>🟡 medium · `docs` · 3/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-432 · Resolve template partials through the built-in namespace](#kb-432)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-433 · Compute generation input fingerprints and base reuse on them](#kb-433)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-434 · Write the complete generated manifest](#kb-434)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-435 · Track retired files and add explicit cleanup](#kb-435)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-456 · Generate static operations for the managed targets](#kb-456)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-457 · Generate factories that return owning interface references](#kb-457)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-473 · Run host misuse diagnostics](#kb-473)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | — |
-| **[KB-477 · Add native fuzz targets for the ABI converters](#kb-477)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | — |
-| **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | — |
-| **[KB-485 · Record physical-device smoke tests for Android and iOS](#kb-485)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | — |
+| **[KB-432 · Resolve template partials through the built-in namespace](#kb-432)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-456 · Generate static operations for the managed targets](#kb-456)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-457 · Generate factories that return owning interface references](#kb-457)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-473 · Run host misuse diagnostics](#kb-473)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-477 · Add native fuzz targets for the ABI converters](#kb-477)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-485 · Record physical-device smoke tests for Android and iOS](#kb-485)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
 | **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | — |
 | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 | — | — | — | — | — |
 | **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | — |
@@ -109,7 +105,6 @@
 | **[KB-421 · Run an opt-in external formatter on staged output](#kb-421)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-425 · Use IDL parameter names in JS/TS declarations](#kb-425)**<br>🟢 low · `fix` · 2/10 | — | — | — | — | — |
 | **[KB-429 · Emit `@deprecated` on every target](#kb-429)**<br>🟢 low · `feature` · 2/10 | — | — | — | — | — |
-| **[KB-436 · Plan the output file inventory during validate](#kb-436)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | — |
 | **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | — |
 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | — |
@@ -2646,10 +2641,11 @@ Emit availability attributes and return `UNAVAILABLE_PLATFORM` before provider e
 ### KB-431
 
 - **Title:** Document the template ID catalog and render-model contracts
-- **Status:** todo
+- **Status:** testing
 - **Type:** docs
 - **Priority:** medium
 - **Complexity:** 3
+- **Progress:** `docs/templates.md` lists every template ID and the render-model version of each family, and a custom template must declare `{# polyglue render-model N #}` or fail with `TEMPLATE_CONTRACT`. Local tests pass, waiting for hosted CI.
 
 #### Description
 
@@ -2688,10 +2684,11 @@ Let overrides extend built-in partials explicitly (section 10). Depends on [KB-3
 ### KB-433
 
 - **Title:** Compute generation input fingerprints and base reuse on them
-- **Status:** todo
+- **Status:** testing
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
+- **Progress:** The input fingerprint covers the generator, targets, settings, sources, dependencies, support files and every loaded template, and `generate` reuses intact output without rendering when it matches. Local tests pass, waiting for hosted CI.
 
 #### Description
 
@@ -2710,10 +2707,11 @@ Output reuse compares the rendered bundle today (section 10).
 ### KB-434
 
 - **Title:** Write the complete generated manifest
-- **Status:** todo
+- **Status:** testing
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 4
+- **Progress:** The manifest records the declared targets, the input fingerprint, the support identity, a public API digest, the ABI hash, generic owners, capabilities and retired files, with relative paths only. Local tests pass, waiting for hosted CI.
 
 #### Description
 
@@ -2732,10 +2730,11 @@ The manifest holds only format, module, target, generator version and file hashe
 ### KB-435
 
 - **Title:** Track retired files and add explicit cleanup
-- **Status:** todo
+- **Status:** testing
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
+- **Progress:** A file the new plan no longer emits is kept and listed as retired with its hash, and `generate --cleanup-retired` deletes it only when unedited. Failing a consumer build that still globs a retired file is planned. Local tests pass, waiting for hosted CI.
 
 #### Description
 
@@ -2754,10 +2753,11 @@ Publication replaces the whole bundle, which silently deletes files no longer em
 ### KB-436
 
 - **Title:** Plan the output file inventory during validate
-- **Status:** todo
+- **Status:** testing
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 3
+- **Progress:** `validate` plans every output file without rendering templates and rejects case-folded collisions and reserved names with `OUTPUT_INVENTORY`. Local tests pass, waiting for hosted CI.
 
 #### Description
 
@@ -4907,7 +4907,7 @@ The owner wants each support library to follow its own language's naming. The C 
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** Every target has the markers, call-only interfaces, `static` on `+c` or `+cpp` interfaces, interface values in both directions, `set` only in implementing languages, and managed implementations that take and return interface references. `examples/greetings` checks a factory, a call, a listener and a relay that receives and returns a C++ object from each language. Locally lint, 732 tests at 100% coverage, the CXX, C, Objective-C, Swift and Support workflows, the Android assemble, the strict `tsc` checks and the Dart and WASM native syntax checks pass, while Dart, WASM and the emulator run need hosted CI. Interfaces inside records, optionals and lists, async operations carrying interfaces on the managed targets, Swift statics on an interface Swift implements and Swift calls to async operations of a call-only interface still fail with `NATIVE_UNSUPPORTED`.
+- **Progress:** Every target has the markers, call-only interfaces, static factories on `+c` or `+cpp` interfaces, interface values in both directions, `set` only in implementing languages and managed implementations that take and return references. Kotlin, Swift and Objective-C also carry references inside records, optionals and results, and Kotlin carries them through async operations, checked by `examples/subscriptions`. Locally 754 tests at 100% coverage, the CXX, C, Objective-C, Swift and Support workflows and the Android assemble pass. Dart and JS/TS references inside records and async operations, Swift async with references and statics on a Swift-implemented interface, and lists of references on every managed target still fail with `NATIVE_UNSUPPORTED`.
 
 #### Description
 

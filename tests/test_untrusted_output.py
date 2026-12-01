@@ -68,7 +68,7 @@ def test_regeneration_never_writes_through_a_hard_linked_owned_file(tmp_path):
 @pytest.mark.parametrize("name", ["../escape.h", "/absolute.h", "nested/../../escape.h", "CON.h", ".hidden/file.h", "a\\b.h"])
 def test_a_generated_path_outside_the_bundle_is_rejected_before_writing(tmp_path, monkeypatch, name):
     compiler = project(tmp_path / "module")
-    monkeypatch.setattr(Compiler, "render", lambda *arguments: {name: b"payload"})
+    monkeypatch.setattr(Compiler, "render", lambda *arguments: {name: b"payload", "polyglue-abi.json": b"{}"})
 
     with pytest.raises(SemanticError) as raised:
         compiler.generate("c", tmp_path / "generated")

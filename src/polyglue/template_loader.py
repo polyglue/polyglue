@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from hashlib import sha256
 from pathlib import Path
@@ -7,8 +8,10 @@ from jinja2.loaders import split_template_path
 
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
-from polyglue.template_catalog import BUILTIN_NAMESPACE
+from polyglue.template_catalog import BUILTIN_NAMESPACE, RENDER_MODEL_VERSIONS, template_family
 from polyglue.template_settings import TemplateSettings
+
+RENDER_MODEL = re.compile(r"\{#\s*polyglue render-model (\d+)\s*#\}")
 
 
 # Lookup follows an explicit override, then the template directory, then the built-in catalog when inheritance is on. The builtin/ namespace names a built-in template directly, so an override can wrap the template it replaces. Every loaded template, including partials, is recorded with its source and content hash.
@@ -60,6 +63,13 @@ class TemplateLoader(BaseLoader):
             text = contents.decode("utf-8")
         except UnicodeDecodeError as error:
             raise SemanticError("TEMPLATE_SYNTAX", f"Template {source} is not valid UTF-8", self.span) from error
+
+        family = template_family(template)
+        expected = RENDER_MODEL_VERSIONS[family]
+        declared = RENDER_MODEL.match(text)
+
+        if declared is None or int(declared.group(1)) != expected:
+            raise SemanticError("TEMPLATE_CONTRACT", f"Template {source} must start with {{# polyglue render-model {expected} #}}, the {family} render-model version it is written for", self.span)
 
         self.selected[template] = {"source": source, "sha256": sha256(contents).hexdigest()}
         return text, source, lambda: True

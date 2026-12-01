@@ -1,22 +1,22 @@
 {% macro c_type(type) -%}
 {% if type.interface %}polyglue_token{% elif type.record or type.nominal or type.value_kind or type.optional_payload %}{{ type.c_name }}{% elif type.boolean %}Swift.UInt8{% else %}{{ type | swift_type }}{% endif %}
 {%- endmacro %}
-{% macro to_c(type, value, index=0) -%}
-{% if type.interface %}polyglueLent{{ index }}.borrow(){% elif type.owned_name %}polyglueView{{ index }}{% elif type.record %}polyglueToNative({{ value }}){% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
+{% macro to_c(type, value, index=0, nested=false) -%}
+{% if type.interface and not nested %}polyglueLent{{ index }}.borrow(){% elif type.owned_name %}polyglueView{{ index }}{% elif type.record %}polyglueToNative({{ value }}){% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro from_c(type, value, retained=false) -%}
 {% if type.c_name in throwing_types or type.value_kind or (type.interface and retained) %}try {% endif -%}
 {% if type.interface %}{{ type.cpp_name if type.cpp_name in call_only else "polyglue_swift_" ~ type.interface ~ "_Proxy" }}(provider: PolyGlueProvider({{ "retaining" if retained else "taking" }}: {{ value }})){% elif type.array_element or type.list_element %}polyglueFromNative_{{ type.c_name }}({{ value }}){% elif type.value_kind %}PolyGlueValue.{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record or type.nominal or type.result_arguments or type.optional_payload %}polyglueFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro with_view(type, value) -%}
-{{ "polyglueWithNative" if type.record or type.result_arguments or type.optional_payload or type.array_element or type.list_element else "PolyGlueValue.withView" }}({{ value }})
+{{ "polyglueWithLent" if type.interface else "polyglueWithNative" if type.record or type.result_arguments or type.optional_payload or type.array_element or type.list_element else "PolyGlueValue.withView" }}({{ value }})
 {%- endmacro %}
 {% macro with_views(fields, prefix, indentation, members=false, throwing_body=false) -%}
 {% set scope = namespace(depth=0) %}
 {% for field in fields %}
-{% if field.type.owned_name and not field.type.interface %}
+{% if field.type.owned_name and (members or not field.type.interface) %}
 {% set value = prefix ~ (field.cpp_name | swift_id if members else loop.index) %}
-{% if scope.depth %}{{ " " * (indentation + scope.depth * 4) }}{% endif %}{% if throwing_body or fields[loop.index0:] | selectattr("type.captures_list") | list %}try {% endif %}{{ with_view(field.type, value) }} { polyglueView{{ loop.index }} in
+{% if scope.depth %}{{ " " * (indentation + scope.depth * 4) }}{% endif %}{% if throwing_body or fields[loop.index0:] | selectattr("type.captures_list") | list or fields[loop.index0:] | selectattr("type.captures_providers") | list %}try {% endif %}{{ with_view(field.type, value) }} { polyglueView{{ loop.index }} in
 {% set scope.depth = scope.depth + 1 %}
 {% endif %}
 {% endfor %}
@@ -82,12 +82,12 @@ public struct {{ record.type.cpp_name }}: Swift.Sendable {
 }
 
 {% if record.type.owned_name %}
-private func polyglueWithNative<Result>(_ value: {{ record.type.cpp_name }}, _ body: ({{ record.type.c_name }}) throws -> Result) {{ "throws" if record.type.captures_list else "rethrows" }} -> Result {
-{{ "    " }}{% call with_views(record.fields, "value.", 4, members=true, throwing_body=true) %}try body({{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name }}: {{ to_c(field.type, "value." ~ (field.cpp_name | swift_id), loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %})){% endcall +%}
+private func polyglueWithNative<Result>(_ value: {{ record.type.cpp_name }}, _ body: ({{ record.type.c_name }}) throws -> Result) {{ "throws" if record.type.captures_list or record.type.captures_providers else "rethrows" }} -> Result {
+{{ "    " }}{% call with_views(record.fields, "value.", 4, members=true, throwing_body=true) %}try body({{ record.type.c_name }}({% for field in record.fields %}{{ field.c_name }}: {{ to_c(field.type, "value." ~ (field.cpp_name | swift_id), loop.index, nested=true) }}{% if not loop.last %}, {% endif %}{% endfor %})){% endcall +%}
 }
 
 private func polyglueFromNative(_ value: {{ record.type.owned_name }}) throws -> {{ record.type.cpp_name }} {
-    {{ record.type.cpp_name }}({% for field in record.fields %}{{ field.cpp_name }}: {{ from_c(field.type, "value." ~ (field.c_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
+    {{ record.type.cpp_name }}({% for field in record.fields %}{{ field.cpp_name }}: {{ from_c(field.type, "value." ~ (field.c_name | swift_id), retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 {% else %}
 private func polyglueToNative(_ value: {{ record.type.cpp_name }}) -> {{ record.type.c_name }} {
@@ -96,7 +96,7 @@ private func polyglueToNative(_ value: {{ record.type.cpp_name }}) -> {{ record.
 {% endif %}
 
 private func polyglueFromNative(_ value: {{ record.type.c_name }}){% if record.type.c_name in throwing_types %} throws{% endif %} -> {{ record.type.cpp_name }} {
-    {{ record.type.cpp_name }}({% for field in record.fields %}{{ field.cpp_name }}: {{ from_c(field.type, "value." ~ (field.c_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
+    {{ record.type.cpp_name }}({% for field in record.fields %}{{ field.cpp_name }}: {{ from_c(field.type, "value." ~ (field.c_name | swift_id), retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 
 {% endfor %}
@@ -107,7 +107,7 @@ private func polyglueFromNative(_ value: {{ record.type.c_name }}){% if record.t
 {% for interface in plan.interfaces %}
 {% if not interface.implementable_in("swift") %}
 /// Implemented in {{ interface.implementations | join(", ") }}. Swift calls it and cannot implement it.
-public final class {{ interface.cpp_name }} {
+public final class {{ interface.cpp_name }}: Swift.Sendable {
     fileprivate let provider: PolyGlueProvider
 
     fileprivate init(provider: PolyGlueProvider) {
@@ -126,6 +126,12 @@ public final class {{ interface.cpp_name }} {
 // Lending has the same throwing signature for every interface, so the generated calls treat call-only and implementable interfaces alike.
 private func polyglueLend(_ value: {{ interface.cpp_name }}) throws -> PolyGlueProvider {
     value.provider
+}
+
+// Lends a reference nested in a record or optional until the body returns.
+private func polyglueWithLent<Output>(_ value: {{ interface.cpp_name }}, _ body: (polyglue_token) throws -> Output) throws -> Output {
+    let lent = try polyglueLend(value)
+    return try withExtendedLifetime(lent) { try body(lent.borrow()) }
 }
 
 extension ServiceRegistry {
@@ -181,7 +187,7 @@ private func polyglue_swift_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?
         let lent = try polyglueLend(value)
         return submit(resultCookie, lent.borrow())
 {% elif op.result.owned_name %}
-        return {% if op.result.captures_list %}try {% endif %}{{ with_view(op.result, "value") }} { native in
+        return {% if op.result.captures_list or op.result.captures_providers %}try {% endif %}{{ with_view(op.result, "value") }} { native in
             submit(resultCookie, native)
         }
 {% else %}
@@ -201,7 +207,7 @@ private func polyglue_swift_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?
 
 {% endif %}
 {% endfor %}
-private final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }} {
+private final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }}, Swift.Sendable {
 {% if interface.has_async %}
     private let owner: polyglue_token
     private let context: polyglue_token
@@ -257,6 +263,12 @@ private func polyglueLend(_ value: any {{ interface.cpp_name }} & Swift.Sendable
 
 {% endif %}
     return try polyglueBind(value, in: ServiceRegistry.context())
+}
+
+// Lends a reference nested in a record or optional until the body returns.
+private func polyglueWithLent<Output>(_ value: any {{ interface.cpp_name }} & Swift.Sendable, _ body: (polyglue_token) throws -> Output) throws -> Output {
+    let lent = try polyglueLend(value)
+    return try withExtendedLifetime(lent) { try body(lent.borrow()) }
 }
 
 extension ServiceRegistry {

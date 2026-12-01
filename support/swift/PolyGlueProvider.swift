@@ -1,6 +1,7 @@
 import PolyGlueNativeABI
 
-final class PolyGlueProvider {
+// The owner token never changes and is released once, so a provider can cross concurrency domains, for example inside a record that holds a reference.
+final class PolyGlueProvider: @unchecked Sendable {
     private let owner: polyglue_token
 
     init(taking token: polyglue_token) {

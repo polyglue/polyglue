@@ -66,11 +66,11 @@ public {% if not captured_fields %}data {% endif %}class {{ record.type.cpp_name
 }
 {% endif %}
 
-internal fun polyglueRead{{ record.type.cpp_name }}(words: kotlin.LongArray, offset: kotlin.Int{% if profile.layout.byte_slots(record.type) %}, references: kotlin.Array<kotlin.ByteArray?>?{% endif %}): {{ record.type.cpp_name }} {
+internal fun polyglueRead{{ record.type.cpp_name }}(words: kotlin.LongArray, offset: kotlin.Int{% if profile.layout.byte_slots(record.type) %}, references: kotlin.Array<kotlin.ByteArray?>?{% endif %}{% if record.type.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}): {{ record.type.cpp_name }} {
     return {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "references") }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 
-internal fun polyglueWrite{{ record.type.cpp_name }}(value: {{ record.type.cpp_name }}, words: kotlin.LongArray, offset: kotlin.Int{% if profile.layout.byte_slots(record.type) %}, references: kotlin.Array<kotlin.ByteArray?>{% endif %}{% if profile.needs_failure_status(record.type) %}, failure: kotlin.Int{% endif %}) {
+internal fun polyglueWrite{{ record.type.cpp_name }}(value: {{ record.type.cpp_name }}, words: kotlin.LongArray, offset: kotlin.Int{% if profile.layout.byte_slots(record.type) %}, references: kotlin.Array<kotlin.ByteArray?>{% endif %}{% if profile.needs_failure_status(record.type) %}, failure: kotlin.Int{% endif %}{% if record.type.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}) {
 {% for field, offset in profile.layout.fields(record.fields) %}
     {{ profile.encode(field.type, "value.`" ~ field.cpp_name ~ "`", "words", "offset + " ~ offset, "references", "failure") }}
 {% endfor %}

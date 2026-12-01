@@ -4,6 +4,8 @@
 #import "polyglue-objc.h"
 #include "../polyglue-native.h"
 #include <polyglue/objc-conversion-private.h>
+#include <polyglue/objc-interface-private.h>
+#include <polyglue/objc-provider-private.h>
 {% if plan.has_owned_values %}
 #include <polyglue/objc-values-private.h>
 {% endif %}
@@ -14,6 +16,17 @@
 NS_ASSUME_NONNULL_BEGIN
 
 namespace polyglue {
+{% for interface in plan.interfaces %}
+{% set object = profile.prefix ~ interface.cpp_name ~ " *" if interface.cpp_name in profile.call_only else "id<" ~ profile.prefix ~ interface.cpp_name ~ "> " %}
+
+// Lends an Objective-C object to a call as a provider owner and adopts or retains the owners native code passes back.
+template <>
+struct ObjcInterface<{{ interface.c_name }}_table> {
+    static PolyGlueObjcProvider *_Nullable lend({{ object }}_Nullable value, NSError *_Nullable *_Nullable error);
+    static {{ object }}_Nullable adopt(polyglue_token owner);
+    static {{ object }}_Nullable retain(polyglue_token owner);
+};
+{% endfor %}
 
 {% for array in profile.arrays(plan) %}
 template <>

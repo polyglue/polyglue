@@ -1002,12 +1002,12 @@ def test_optional_record_operation_fingerprint_tracks_payload_layout(tmp_path):
     assert original.interfaces[0].operations[0].async_contract != changed.interfaces[0].operations[0].async_contract
 
 
-@pytest.mark.parametrize(("declarations", "message"), [("record Badge { owner: Service; } interface Service { id(): int32; }", "Interface references currently require the C or C\\+\\+ target")])
+@pytest.mark.parametrize(("declarations", "message"), [("record Badge { owner: Service; } interface Service { id(): int32; }", "Interface references in record fields currently require the C or C\\+\\+ target")])
 def test_interface_references_require_a_native_target(tmp_path, declarations, message):
     compiler = Compiler.from_file(project(tmp_path, declarations))
 
     with pytest.raises(SemanticError, match=message):
-        compiler.validate("objc")
+        compiler.validate("dart")
 
     plan = compiler.validate("cpp")
     assert any(field.type.interface for record in plan.records for field in record.fields) or any(argument.type.interface for argument in plan.interfaces[0].operations[0].arguments)

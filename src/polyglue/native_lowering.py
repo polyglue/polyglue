@@ -45,6 +45,10 @@ ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 REFERENCE_TARGETS = {"c", "cpp"}
 DIRECT_REFERENCE_TARGETS = frozenset({"dart", "kotlin", "objc", "swift", "wasm"})
+# These managed targets also pass interface references inside records, optionals and results. Lists of references still need C or C++.
+NESTED_REFERENCE_TARGETS = frozenset({"kotlin", "objc", "swift"})
+# These managed targets also pass direct interface references to and from async operations.
+ASYNC_REFERENCE_TARGETS = frozenset({"kotlin"})
 NAMES = frozenset({("c", "name"), ("cpp", "name")})
 VOID = NativeType(("void",), "void", "void")
 CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
@@ -284,8 +288,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             if field.type.captures_buffers and target not in REFERENCE_TARGETS:
                 raise unsupported("Buffers currently cross synchronous C and C++ operations", entries[identity][0].span)
 
-            if field.type.captures_providers and target not in REFERENCE_TARGETS:
-                raise unsupported("Interface references currently require the C or C++ target", entries[identity][0].span)
+            if field.type.captures_providers and target not in REFERENCE_TARGETS and (target not in NESTED_REFERENCE_TARGETS or lists_references(field.type)):
+                raise unsupported(f"Interface references in record fields currently require the C or C++ target, or one of these targets without lists: {', '.join(sorted(NESTED_REFERENCE_TARGETS))}", entries[identity][0].span)
 
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)
@@ -619,11 +623,11 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         # A managed target passes interface references directly as arguments and results. Nested references still need C or C++.
         references = [item for item in (result, *(argument.type for argument in arguments)) if item.captures_providers]
 
-        if target not in REFERENCE_TARGETS and any(target not in DIRECT_REFERENCE_TARGETS or not item.interface or item.callback for item in references):
-            raise unsupported(f"Interface references currently require the C or C++ target, or a direct argument or result in one of these targets: {', '.join(sorted(DIRECT_REFERENCE_TARGETS))}", method.metadata.span)
+        if target not in REFERENCE_TARGETS and any(target not in DIRECT_REFERENCE_TARGETS or item.callback or (not item.interface and (target not in NESTED_REFERENCE_TARGETS or lists_references(item))) for item in references):
+            raise unsupported(f"Interface references currently require the C or C++ target, a direct argument or result in one of these targets: {', '.join(sorted(DIRECT_REFERENCE_TARGETS))}, or a record, optional or result in one of these targets: {', '.join(sorted(NESTED_REFERENCE_TARGETS))}", method.metadata.span)
 
-        if references and method.asynchronous and target not in REFERENCE_TARGETS:
-            raise unsupported("Async operations with interface references currently require the C or C++ target", method.metadata.span)
+        if references and method.asynchronous and target not in REFERENCE_TARGETS | ASYNC_REFERENCE_TARGETS:
+            raise unsupported(f"Async operations with interface references currently require the C or C++ target or one of these targets: {', '.join(sorted(ASYNC_REFERENCE_TARGETS))}", method.metadata.span)
 
         if result.stream and target not in REFERENCE_TARGETS:
             raise unsupported("Streams currently require the C or C++ target", method.metadata.span)
@@ -1017,6 +1021,11 @@ def declaration_category(declaration: Declaration) -> str:
         return "flags" if declaration.kind == DeclarationKind.FLAGS else "enums"
 
     return "callbacks" if isinstance(declaration.body, CallableSignature) else "interfaces"
+
+
+# A list of interface references needs a managed list of owners, which only C and C++ have so far.
+def lists_references(native_type: NativeType) -> bool:
+    return any(candidate.list_element is not None and candidate.captures_providers for candidate in (native_type.optional_payload or native_type, *native_type.result_arguments))
 
 
 def reaches(native_type: NativeType, attribute: str) -> bool:

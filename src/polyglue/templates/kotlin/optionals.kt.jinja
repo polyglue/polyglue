@@ -6,7 +6,7 @@ import polyglue.support.PolyGlueStatus
 {% for optional in plan.optionals %}
 {% set payload = optional.optional_payload %}
 {% set has_bytes = profile.layout.byte_slots(optional) %}
-internal fun polyglueRead_{{ optional.c_name }}(words: kotlin.LongArray, offset: kotlin.Int{% if has_bytes %}, bytes: kotlin.Array<kotlin.ByteArray?>?{% endif %}): {{ profile.type(optional) }} {
+internal fun polyglueRead_{{ optional.c_name }}(words: kotlin.LongArray, offset: kotlin.Int{% if has_bytes %}, bytes: kotlin.Array<kotlin.ByteArray?>?{% endif %}{% if optional.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}): {{ profile.type(optional) }} {
     return when (words[offset]) {
         0L -> null
         1L -> {{ profile.decode(payload, "words", "offset + 1", "bytes") }}
@@ -14,7 +14,7 @@ internal fun polyglueRead_{{ optional.c_name }}(words: kotlin.LongArray, offset:
     }
 }
 
-internal fun polyglueWrite_{{ optional.c_name }}(value: {{ profile.type(optional) }}, words: kotlin.LongArray, offset: kotlin.Int{% if has_bytes %}, bytes: kotlin.Array<kotlin.ByteArray?>{% endif %}{% if profile.needs_failure_status(optional) %}, failure: kotlin.Int{% endif %}) {
+internal fun polyglueWrite_{{ optional.c_name }}(value: {{ profile.type(optional) }}, words: kotlin.LongArray, offset: kotlin.Int{% if has_bytes %}, bytes: kotlin.Array<kotlin.ByteArray?>{% endif %}{% if profile.needs_failure_status(optional) %}, failure: kotlin.Int{% endif %}{% if optional.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}) {
     if (value == null) {
         words[offset] = 0L
         return

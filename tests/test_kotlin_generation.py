@@ -109,27 +109,32 @@ def test_kotlin_package_override_keeps_the_logical_module_and_c_contract(tmp_pat
     assert compiler.validate("kotlin").module == ("demo_tools",)
 
 
-def test_kotlin_regeneration_updates_the_owned_file_set_without_losing_edits(tmp_path):
+def test_kotlin_regeneration_retires_files_it_no_longer_emits_without_losing_edits(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
     source = tmp_path / "demo.idl"
-    source.write_text("record First { id: uint64; }", encoding="utf-8")
+    source.write_text("record First { id: uint64; } record Kept { id: uint64; }", encoding="utf-8")
     compiler = Compiler.from_file(config)
     root = tmp_path / "output"
     compiler.generate("kotlin", root)
     kotlin = root / "kotlin/polyglue/generated/demo"
-    old = kotlin / "First.kt"
-    old.write_text("edited", encoding="utf-8")
+    edited = kotlin / "First.kt"
+    edited.write_text("edited", encoding="utf-8")
     source.write_text("record Second { id: uint64; }", encoding="utf-8")
 
-    with pytest.raises(SemanticError) as raised:
-        compiler.generate("kotlin", root)
+    compiler.generate("kotlin", root)
+    manifest = json.loads((root / "polyglue-manifest.json").read_text(encoding="utf-8"))
 
-    assert raised.value.code == "OUTPUT_MODIFIED"
-    assert old.read_text(encoding="utf-8") == "edited"
-    compiler.generate("kotlin", root, overwrite_owned=True)
-    assert not old.exists()
-    assert (kotlin / "Second.kt").is_file()
+    assert edited.read_text(encoding="utf-8") == "edited"
+    assert (kotlin / "Kept.kt").is_file() and (kotlin / "Second.kt").is_file()
+    assert set(manifest["retired"]) == {"kotlin/polyglue/generated/demo/First.kt", "kotlin/polyglue/generated/demo/Kept.kt"}
+
+    compiler.generate("kotlin", root, cleanup_retired=True)
+    manifest = json.loads((root / "polyglue-manifest.json").read_text(encoding="utf-8"))
+
+    assert edited.read_text(encoding="utf-8") == "edited"
+    assert not (kotlin / "Kept.kt").exists()
+    assert set(manifest["retired"]) == {"kotlin/polyglue/generated/demo/First.kt"}
 
 
 def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path):

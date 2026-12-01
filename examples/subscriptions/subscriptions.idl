@@ -1,0 +1,24 @@
+/// A listener is implemented in each calling language and called back from C++.
+interface Listener +cpp +kotlin +objc +swift {
+    heard(topic: string): void;
+}
+
+/// A subscription carries a listener inside a record.
+record Subscription {
+    topic: string;
+    listener: Listener;
+}
+
+/// An echo is implemented in each calling language. It receives a subscription from C++ and returns one.
+interface Echo +cpp +kotlin +objc +swift {
+    bounce(subscription: Subscription): Subscription;
+}
+
+/// The hub is implemented in C++ and called from every language.
+interface Hub +cpp {
+    static create(): Hub;
+    subscribe(subscription: Subscription, fallback: optional<Listener>): int32;
+    publish(topic: string): int32;
+    latest(): optional<Listener>;
+    echo(echo: Echo, topic: string): Subscription;
+}

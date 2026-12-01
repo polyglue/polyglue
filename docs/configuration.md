@@ -49,12 +49,19 @@ polyglue generate --config greetings/module.yaml
 | `polyglue generate --config module.yaml` | Writes the code for every declared target |
 | `polyglue generate --config module.yaml --target cpp` | Writes one target only |
 | `polyglue generate --config module.yaml --target cpp --output build/cpp` | Writes one target to another folder |
+| `polyglue generate --config module.yaml --cleanup-retired` | Writes the code and deletes files the IDL no longer produces, unless you edited them |
 | `polyglue config --config module.yaml` | Prints every effective setting and where it came from: the file and line that set it, or `default` |
 | `polyglue schema` | Prints the schema of every setting as JSON: path, scope, type, allowed values, default and merge rule |
 
 Add `--json` to print results and errors as JSON. A failure exits with status 1 and prints an error code with the file and line, such as `demo.idl:3:12: NATIVE_UNSUPPORTED: ...`.
 
 PolyGlue owns the files it writes. If you edit a generated file, the next `generate` stops instead of overwriting your change. Pass `--overwrite-owned` to replace it anyway. PolyGlue never overwrites a file it did not write.
+
+`validate` also plans every file the targets would write. Two declarations whose files differ only by letter case, or a file name Windows reserves such as `Con.kt`, fail before anything is written.
+
+`generate` records an input fingerprint in `polyglue-manifest.json`. It covers the IDL files, the settings, every template it loaded, the support files, the generator version and the public names of the modules you depend on. When nothing changed and the generated files are intact, `generate` leaves the output untouched.
+
+When a new IDL no longer produces a file, PolyGlue keeps the old file as retired and lists it under `retired` in the manifest. Pass `--cleanup-retired` to `generate` to delete retired files. A retired file you edited is never deleted.
 
 ## Module settings
 

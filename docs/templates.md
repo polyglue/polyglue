@@ -32,11 +32,33 @@ Includes and imports inside a template use the same lookup. So you can replace a
 
 Paths are relative to `module.yaml` and must stay inside its folder. Neither a `..` component nor a symlink can point elsewhere.
 
+## Declare the render model
+
+Every custom template starts with the version of the render model it was written for:
+
+```jinja
+{# polyglue render-model 1 #}
+```
+
+The render model is the set of variables, filters and macros a template family receives. Each family has its own version:
+
+| Family | Template IDs | Render-model version |
+| --- | --- | --- |
+| `native` | `native/...`, `native-word-operations.cpp.jinja` and `tagged-word-codecs.cpp.jinja` | 1 |
+| `swift` | `swift/...` | 1 |
+| `objc` | `objc/...` | 1 |
+| `kotlin` | `kotlin/...` | 1 |
+| `dart` | `dart/...` | 1 |
+| `wasm` | `wasm/...` | 1 |
+
+A family's version changes when its variables, filters or macros change. A custom template without the line, or with another version, stops generation with `TEMPLATE_CONTRACT`. Update the template for the new model, then change its version line.
+
 ## Wrap a built-in template
 
 The `builtin/` prefix names the built-in template directly. Use it to add text around a template instead of copying it:
 
 ```jinja
+{# polyglue render-model 1 #}
 // Reviewed output of {{ plan.module | join(".") }}.
 {% include "builtin/native/bindings.hpp.jinja" %}
 ```
@@ -66,7 +88,7 @@ PolyGlue checks the settings before it writes anything. Each of these stops the 
 
 A template that cannot be found, does not parse, uses an undefined variable or includes itself is an error too. PolyGlue never falls back to another template.
 
-`polyglue-manifest.json` lists every template the generation loaded under `templates`, including partials and the built-in templates a wrapper includes. Each entry has its source and SHA-256 hash. The source is the path relative to `module.yaml` for a custom template and `builtin/<template ID>` for a built-in one. Any changed template, custom or built-in, changes the manifest.
+`polyglue-manifest.json` lists every template the generation loaded under `templates`, including partials and the built-in templates a wrapper includes. Each entry has its source and SHA-256 hash. The source is the path relative to `module.yaml` for a custom template and `builtin/<template ID>` for a built-in one. These hashes are part of the input fingerprint, so any changed template, custom or built-in, makes the next `generate` render again.
 
 Templates are trusted input, like your build scripts. A custom template can produce code that does not compile, so build and test the output as you would any generated code.
 
@@ -147,6 +169,7 @@ Every template can also use these helpers:
 | `objc/interface-method.jinja` | `objc` | Partial | The including template's variables |
 | `objc/interface.h.jinja` | `objc` | One file per interface | `interface`, `profile` |
 | `objc/interface.mm.jinja` | `objc` | One file per interface | `interface`, `profile` |
+| `objc/interfaces-private.h.jinja` | `objc` | One file per module | `plan`, `profile` |
 | `objc/module.modulemap.jinja` | `objc` | One file per module | `plan`, `profile` |
 | `objc/nominal-cast.jinja` | `objc` | Partial | The including template's variables |
 | `objc/record-method.jinja` | `objc` | Partial | The including template's variables |

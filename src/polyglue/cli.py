@@ -36,6 +36,7 @@ def command_parser() -> argparse.ArgumentParser:
 
     generate.add_argument("--output", type=Path, help="Output directory. Defaults to targets.<target>.output or generated/<target> beside the module YAML")
     generate.add_argument("--overwrite-owned", action="store_true")
+    generate.add_argument("--cleanup-retired", action="store_true", help="Delete retired generated files whose content still matches the manifest")
     return parser
 
 
@@ -75,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
                     for target in targets:
                         scope.update(module=".".join(module), target=target)
                         output = options.output or compiler.prepare_output(target, module)
-                        files = compiler.generate(target, output, module=module, overwrite_owned=options.overwrite_owned)
+                        files = compiler.generate(target, output, module=module, overwrite_owned=options.overwrite_owned, cleanup_retired=options.cleanup_retired)
                         results.append({"module": ".".join(module), "target": target, "output": str(output), "files": list(files)})
 
                 counts = {"outputs": results}

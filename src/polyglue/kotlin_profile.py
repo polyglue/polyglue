@@ -135,13 +135,15 @@ class KotlinProfile:
 
         return SCALAR_TYPES[native_type.c_name]
 
-    def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, *, provider: bool = False) -> str:
+    def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
+        handles = f", {exchange}" if native_type.captures_providers else ""
+
         if native_type.optional_payload is not None:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
-            return f"polyglueRead_{native_type.c_name}({words}, {offset}{payload})"
+            return f"polyglueRead_{native_type.c_name}({words}, {offset}{payload}{handles})"
 
         if native_type.result_arguments:
-            return f"polyglueRead_{native_type.c_name}({words}, {references})"
+            return f"polyglueRead_{native_type.c_name}({words}, {references}{handles})"
 
         if native_type.boolean:
             return f"polyglue.support.decodeBoolean({words}[{offset}])"
@@ -163,12 +165,11 @@ class KotlinProfile:
 
         if native_type.record:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
-            return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload})"
+            return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload}{handles})"
 
-        # A call result hands Kotlin its owner token, and an argument of a Kotlin implementation is lent only for the call, so Kotlin retains it.
+        # The exchange decides the ownership: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
         if native_type.interface:
-            conversion = "retain" if provider else "adopt"
-            return f"{native_type.cpp_name}Binding.{conversion}({words}, {offset})"
+            return f"{native_type.cpp_name}Binding.read({words}, {offset}, {exchange})"
 
         if native_type.nominal:
             conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
@@ -180,17 +181,19 @@ class KotlinProfile:
     def needs_failure_status(self, native_type: NativeType) -> bool:
         return any(kind == "POLYGLUE_VALUE_UTF8" or kind.startswith("POLYGLUE_LIST_") for _, _, kind in self.layout.byte_slots(native_type))
 
-    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, *, provider: bool = False) -> str:
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
+        handles = f", {exchange}" if native_type.captures_providers else ""
+
         if native_type.optional_payload is not None:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
 
             if self.needs_failure_status(native_type):
                 payload += f", {failure}"
 
-            return f"polyglueWrite_{native_type.c_name}({value}, {words}, {offset}{payload})"
+            return f"polyglueWrite_{native_type.c_name}({value}, {words}, {offset}{payload}{handles})"
 
         if native_type.result_arguments:
-            return f"polyglueWrite_{native_type.c_name}({value}, {words}, {references})"
+            return f"polyglueWrite_{native_type.c_name}({value}, {words}, {references}{handles})"
 
         if native_type.boolean:
             return f"{words}[{offset}] = if ({value}) 1L else 0L"
@@ -219,14 +222,11 @@ class KotlinProfile:
             if self.needs_failure_status(native_type):
                 payload += f", {failure}"
 
-            return f"polyglueWrite{native_type.cpp_name}({value}, {words}, {offset}{payload})"
+            return f"polyglueWrite{native_type.cpp_name}({value}, {words}, {offset}{payload}{handles})"
 
-        # A lent reference stays valid until the call returns, and the caller then closes the providers it created. A Kotlin implementation transfers an owner token for its result, which the native glue releases after delivering it.
+        # The exchange decides the ownership: a caller lends a reference until the call returns, and an implementation transfers an owner token for its result.
         if native_type.interface:
-            if provider:
-                return f"{native_type.cpp_name}Binding.transfer({value}).copyInto({words}, {offset})"
-
-            return f"{native_type.cpp_name}Binding.lend({value}, polyglueLent).copyInto({words}, {offset})"
+            return f"{native_type.cpp_name}Binding.write({value}, {exchange}).copyInto({words}, {offset})"
 
         if native_type.nominal:
             return f"{words}[{offset}] = {value}.rawValue.toUInt().toLong()"

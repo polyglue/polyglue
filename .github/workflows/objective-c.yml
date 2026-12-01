@@ -120,6 +120,11 @@ jobs:
           cmake -S examples/greetings/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
+          uv run --locked polyglue generate --target objc --config examples/subscriptions/module.yaml --output "$work/subscriptions-objc"
+          uv run --locked polyglue generate --target cpp --config examples/subscriptions/module.yaml --output "$work/subscriptions-cpp"
+          cmake -S examples/subscriptions/objc -B "$work/subscriptions-native" -DPOLYGLUE_OBJC_BUNDLE="$work/subscriptions-objc" -DPOLYGLUE_CPP_BUNDLE="$work/subscriptions-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/subscriptions-native" --parallel
+          ctest --test-dir "$work/subscriptions-native" --output-on-failure --output-junit junit.xml
 
       - name: Record evidence
         if: ${{ !cancelled() }}
