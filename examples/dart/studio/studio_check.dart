@@ -63,7 +63,10 @@ Future<void> main(List<String> args) async {
       check(throws<UnsupportedError>(() => tags.add(Tag('four', 4))), 'A received list of records cannot change');
       check(studio.reverse([]).isEmpty, 'An empty list of records round-trips');
 
-      final event = Event(PolyGlueDate(2026, 12, 1), PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('-9223372036854775808')), PolyGlueDuration.fromNanoseconds(BigInt.parse('9223372036854775807')), ShapeLabel('note'), [Tag('a', 1)], [[Tag('b', 2)], [], [Tag('c', 3), Tag('d', 4)]], [Tag('e', 5), null]);
+      final earliest = PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('-9223372036854775808'));
+      final longest = PolyGlueDuration.fromNanoseconds(BigInt.parse('9223372036854775807'));
+      final groups = [[Tag('b', 2)], <Tag>[], [Tag('c', 3), Tag('d', 4)]];
+      final event = Event(PolyGlueDate(2026, 12, 1), earliest, longest, ShapeLabel('note'), [Tag('a', 1)], groups, [Tag('e', 5), null]);
       check(studio.echo(event) == event, 'A record with dates, a variant and nested lists round-trips exactly');
 
       check(studio.describe(ShapeCircle(Tag('dot', 1))) == 'circle dot', 'C++ reads the circle case');
