@@ -207,8 +207,20 @@ class RecordListWords {
                     continue;
                 }
 
-                if (!cursor.bytes(size, bytes) || values->borrow(slots[slot], bytes) != POLYGLUE_OK) {
+                if (!cursor.bytes(size, bytes)) {
                     return invalid;
+                }
+
+                // A slot starts at any byte offset in the packed value, so it gets its own allocation and an array inside it keeps the alignment of its element type.
+                polyglue_bytes_view copy{};
+                const auto allocated = values->allocate(slots[slot], size, copy);
+
+                if (allocated != POLYGLUE_OK) {
+                    return allocated == POLYGLUE_RESOURCE_EXHAUSTED ? allocated : invalid;
+                }
+
+                if (size != 0) {
+                    std::memcpy(const_cast<std::uint8_t*>(copy.data), bytes.data, static_cast<std::size_t>(size));
                 }
             }
 

@@ -154,6 +154,33 @@ class RecordListWordsTest {
         CHECK(owner == nullptr);
     }
 
+    // A slot that follows an odd-sized slot starts at an odd offset in the packed value, and its int32 array still reads as an aligned array.
+    static void testArraySlotsStayAlignedAfterOddSlots() {
+        static constexpr std::uint32_t arraySlots[] = {0, 1};
+        const std::vector<std::int32_t> modes{7, -3};
+        std::vector<std::uint8_t> packed;
+        const auto write = [&modes](std::uint64_t, std::uint64_t*, detail::ByteValues* values) noexcept -> polyglue_status {
+            const auto named = values->borrow(0, view("apple"));
+            return named == POLYGLUE_OK ? values->borrowArray<std::int32_t>(1, POLYGLUE_LIST_I32, {modes.data(), modes.size()}) : named;
+        };
+        CHECK(detail::RecordListWords::encode(packed, 2, 2, arraySlots, 2, write) == POLYGLUE_OK);
+
+        const auto read = [](const std::uint64_t*, const detail::ByteValues* values, detail::ListViews&, polyglue_status invalid, polyglue_array_view& item) noexcept -> polyglue_status {
+            const auto status = values->array<std::int32_t>(1, POLYGLUE_LIST_I32, item);
+            return status == POLYGLUE_OK ? status : invalid;
+        };
+        std::shared_ptr<void> owner;
+        const polyglue_array_view* items = nullptr;
+        std::uint64_t count = 0;
+        CHECK(detail::RecordListWords::decode<polyglue_array_view>({packed.data(), packed.size()}, POLYGLUE_INVALID_DESCRIPTOR, 2, arraySlots, 2, read, owner, items, count) == POLYGLUE_OK);
+        CHECK(count == 2);
+
+        for (std::uint64_t index = 0; index < count; ++index) {
+            const auto* values = static_cast<const std::int32_t*>(items[index].data);
+            CHECK(items[index].count == 2 && reinterpret_cast<std::uintptr_t>(values) % alignof(std::int32_t) == 0 && values[0] == 7 && values[1] == -3);
+        }
+    }
+
     static void testAWriteFailureStopsTheList() {
         std::vector<std::uint8_t> packed;
         const auto write = [](std::uint64_t at, std::uint64_t*, detail::ByteValues*) noexcept -> polyglue_status {
@@ -172,6 +199,7 @@ int main() {
     polyglue::test::RecordListWordsTest::testAnEmptyListHasNoElements();
     polyglue::test::RecordListWordsTest::testByteValuesKeepTheDecodedElements();
     polyglue::test::RecordListWordsTest::testMalformedListsAreRejected();
+    polyglue::test::RecordListWordsTest::testArraySlotsStayAlignedAfterOddSlots();
     polyglue::test::RecordListWordsTest::testAWriteFailureStopsTheList();
     return 0;
 }
