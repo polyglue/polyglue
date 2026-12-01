@@ -41,6 +41,7 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     detail::Token delivery{};
     bool executionEnded = false;
     bool claimed = false;
+    bool counted = false;
     bool watched = false;
 
    private:

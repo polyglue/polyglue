@@ -17,16 +17,18 @@ namespace polyglue {
 // The deleter runs once when the last reference ends, which the runtime arranges outside its lock.
 class DataStorage {
    public:
-    DataStorage(std::shared_ptr<Context> context, std::vector<std::uint8_t> bytes) noexcept : storedContext(std::move(context)), owned(std::move(bytes)), storedData(owned.data()), storedSize(owned.size()) { storedContext->liveData.fetch_add(1, std::memory_order_relaxed); }
+    DataStorage(std::shared_ptr<Context> context, std::vector<std::uint8_t> bytes) noexcept : storedContext(std::move(context)), owned(std::move(bytes)), storedData(owned.data()), storedSize(owned.size()) { storedCounted = storedContext->reserve(ContextCounter::data); }
 
-    DataStorage(std::shared_ptr<Context> context, std::uint8_t* data, std::uint64_t size, polyglue_data_deleter deleter, void* cookie) noexcept : storedContext(std::move(context)), storedData(data), storedSize(size), storedDeleter(deleter), storedCookie(cookie) { storedContext->liveData.fetch_add(1, std::memory_order_relaxed); }
+    DataStorage(std::shared_ptr<Context> context, std::uint8_t* data, std::uint64_t size, polyglue_data_deleter deleter, void* cookie) noexcept : storedContext(std::move(context)), storedData(data), storedSize(size), storedDeleter(deleter), storedCookie(cookie) { storedCounted = storedContext->reserve(ContextCounter::data); }
 
     ~DataStorage() {
         if (storedAccepted && storedDeleter != nullptr) {
             storedDeleter(storedCookie, storedData, storedSize);
         }
 
-        storedContext->retire(storedContext->liveData);
+        if (storedCounted) {
+            storedContext->retire(storedContext->liveData);
+        }
     }
 
     DataStorage(const DataStorage&) = delete;
@@ -34,6 +36,7 @@ class DataStorage {
 
     // Adopted storage owns its deleter only after publication, so a failed adoption leaves the memory with the caller.
     void accept() noexcept { storedAccepted = true; }
+    bool counted() const noexcept { return storedCounted; }
     std::uint8_t* data() const noexcept { return storedData; }
     std::uint64_t size() const noexcept { return storedSize; }
     std::atomic<std::uint64_t> owners{0};
@@ -48,6 +51,7 @@ class DataStorage {
     polyglue_data_deleter storedDeleter = nullptr;
     void* storedCookie = nullptr;
     bool storedAccepted = false;
+    bool storedCounted = false;
 };
 
 // An owner ticket names a range of storage. Only the ticket that created writable storage may write, and only while it is the sole owner.

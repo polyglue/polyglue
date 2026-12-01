@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 
 from polyglue.annotation_validation import annotation_string
@@ -7,14 +8,21 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 from polyglue.syntax_metadata import SyntaxMetadata
 
-# Operation names that a target's own name annotation can replace, because the target uses the public name as its method name.
-METHOD_NAME_TARGETS = {"dart": frozenset({"methods", "async_methods"}), "objc": frozenset({"methods", "async_methods"}), "wasm": frozenset({"methods", "async_methods"})}
+# The annotation namespaces that name a target's declarations. JavaScript and TypeScript share the WebAssembly bindings, so both namespaces name them.
+NAME_NAMESPACES = {"cpp": ("cpp",), "swift": ("swift",), "objc": ("objc",), "kotlin": ("kotlin",), "dart": ("dart",), "wasm": ("javascript", "typescript")}
 
-# The annotation namespace that names a target's declarations. JavaScript and TypeScript share the WebAssembly bindings, so @javascript.name names them.
-NAME_NAMESPACES = {"wasm": "javascript"}
+# The annotations each target renders beyond its names. Every target generates the C header, so @c.name always applies.
+TARGET_ANNOTATIONS = {"swift": frozenset({("swift", "label")}), "objc": frozenset({("objc", "selector")})}
+
+# A target name outside C and C++ is a plain identifier. Each target escapes or rejects its own keywords.
+IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+
+# A Swift callable name is a base name with an optional list of argument labels, where `_` omits a label.
+SWIFT_CALLABLE = re.compile(r"([A-Za-z][A-Za-z0-9]*)(?:\(((?:(?:[A-Za-z][A-Za-z0-9]*|_):)*)\))?")
+SWIFT_LABEL = re.compile(r"[A-Za-z][A-Za-z0-9]*|_")
 
 
-# Every target generates the C header, so @c.name always applies. The C++ names are also the default public names of the managed targets, so @cpp.name and the C++ naming policy apply only to the C++ target. Objective-C methods take @objc.name.
+# Each target takes its own name annotation for every public declaration. The C++ names and the C++ naming policy are the default public names of the managed targets, so @cpp.name and the C++ policy apply only to the C++ target.
 @dataclass(frozen=True, slots=True)
 class NativeNaming:
     policy: NamingPolicy
@@ -22,27 +30,43 @@ class NativeNaming:
 
     def names(self, metadata: SyntaxMetadata, name: str, span: SourceSpan, category: str | None, *, type_name: bool = False, c_prefixed: bool = False) -> tuple[str, str]:
         explicit_c = explicit_name(metadata, "c")
-        explicit_cpp = explicit_name(metadata, "cpp") if self.target == "cpp" else explicit_name(metadata, name_namespace(self.target)) if category in METHOD_NAME_TARGETS.get(self.target, ()) else None
+        explicit_public = self.explicit_public(metadata, category)
         c_name = explicit_c or ""
-        cpp_name = explicit_cpp or ""
+        public_name = explicit_public or ""
 
-        if explicit_c is None or (explicit_cpp is None and category is None):
-            default_c, default_cpp = lower_names(name, span, type_name=type_name, c_prefixed=c_prefixed)
+        if explicit_c is None or (explicit_public is None and category is None):
+            default_c, default_public = lower_names(name, span, type_name=type_name, c_prefixed=c_prefixed)
             c_name = explicit_c or default_c
-            cpp_name = explicit_cpp or default_cpp
+            public_name = explicit_public or default_public
 
-        if explicit_cpp is None and category is not None:
-            cpp_name = self.public(category, name, span)
+        if explicit_public is None and category is not None:
+            public_name = self.public(category, name, span)
 
-        return c_name, cpp_name
+        return c_name, public_name
 
     def public(self, category: str, name: str, span: SourceSpan) -> str:
         public = self.policy.apply(category, name)
 
-        if not valid_cpp_identifier(public):
-            raise SemanticError("NATIVE_NAME", f"Name cannot be emitted as a public C++ identifier: {public}", span)
+        if not valid_identifier(public, self.target):
+            raise SemanticError("NATIVE_NAME", f"Name cannot be emitted as a public {self.target} identifier: {public}", span)
 
         return public
+
+    def explicit_public(self, metadata: SyntaxMetadata, category: str | None) -> str | None:
+        if self.target == "swift" and category in {"methods", "async_methods"}:
+            callable_name = swift_callable(metadata)
+            return None if callable_name is None else callable_name[0]
+
+        if self.target == "swift" and category == "parameters":
+            return swift_label(metadata) or target_name(metadata, "swift")
+
+        return target_name(metadata, self.target)
+
+
+# The annotations a target renders: its names, @c.name, which every target's C header uses, @deprecated and its own target annotations.
+def handled_annotations(target: str) -> frozenset[tuple[str, ...]]:
+    names = {(namespace, "name") for namespace in ("c", *NAME_NAMESPACES.get(target, ()))}
+    return frozenset(names) | {("deprecated",)} | TARGET_ANNOTATIONS.get(target, frozenset())
 
 
 def explicit_name(metadata: SyntaxMetadata, namespace: str) -> str | None:
@@ -50,13 +74,57 @@ def explicit_name(metadata: SyntaxMetadata, namespace: str) -> str | None:
         if annotation.name == (namespace, "name"):
             value = annotation_string(annotation)
 
-            if not valid_cpp_identifier(value):
-                raise SemanticError("NATIVE_NAME", f"@{namespace}.name must be a valid C and C++ identifier: {value}", annotation.span)
+            if not valid_identifier(value, namespace):
+                raise SemanticError("NATIVE_NAME", f"@{namespace}.name must be a valid identifier: {value}", annotation.span)
 
             return value
 
     return None
 
 
+# A target's own name, from the first of its namespaces that names the declaration. JavaScript and TypeScript names must agree, because both describe one export.
+def target_name(metadata: SyntaxMetadata, target: str) -> str | None:
+    names = {namespace: value for namespace in NAME_NAMESPACES.get(target, ()) if (value := explicit_name(metadata, namespace)) is not None}
+
+    if len(set(names.values())) > 1:
+        span = next(annotation.span for annotation in metadata.annotations if annotation.name[-1] == "name" and annotation.name[0] in names)
+        raise SemanticError("NATIVE_NAME", f"@javascript.name and @typescript.name disagree: {names['javascript']} and {names['typescript']}", span)
+
+    return next(iter(names.values()), None)
+
+
+def valid_identifier(name: str, target: str) -> bool:
+    return valid_cpp_identifier(name) if target in {"c", "cpp"} else IDENTIFIER.fullmatch(name) is not None
+
+
 def name_namespace(target: str) -> str:
-    return NAME_NAMESPACES.get(target, target)
+    return NAME_NAMESPACES.get(target, (target,))[0]
+
+
+# The base name and argument labels of a @swift.name on an operation. A plain name keeps the default labels.
+def swift_callable(metadata: SyntaxMetadata) -> tuple[str, tuple[str, ...] | None] | None:
+    for annotation in metadata.annotations:
+        if annotation.name == ("swift", "name"):
+            value = annotation_string(annotation)
+            match = SWIFT_CALLABLE.fullmatch(value)
+
+            if match is None:
+                raise SemanticError("SWIFT_NAME", f"@swift.name must be a Swift name such as index(of:in:): {value}", annotation.span)
+
+            labels = match.group(2)
+            return match.group(1), None if labels is None else tuple(label for label in labels.split(":") if label)
+
+    return None
+
+
+def swift_label(metadata: SyntaxMetadata) -> str | None:
+    for annotation in metadata.annotations:
+        if annotation.name == ("swift", "label"):
+            value = annotation_string(annotation)
+
+            if SWIFT_LABEL.fullmatch(value) is None:
+                raise SemanticError("SWIFT_NAME", f"@swift.label must be a Swift argument label or _: {value}", annotation.span)
+
+            return value
+
+    return None

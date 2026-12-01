@@ -36,7 +36,7 @@ int main(void) {
     polyglue_token owner = {{0, 0}, 0, 0};
     polyglue_owned_polyglue_names_value_account account = {0, {{0, 0}, 0, 0}};
     polyglue_names_enum_mode current = POLYGLUE_NAMES_ENUM_MODE_PAUSED;
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_names_interface_store_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
     CHECK(polyglue_names_call_store_fetch(owner, 9, &account) == POLYGLUE_OK && account.accountId == 9);
     polyglue_owned_polyglue_names_value_account_clear(&account);

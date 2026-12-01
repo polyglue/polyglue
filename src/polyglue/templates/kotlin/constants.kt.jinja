@@ -4,7 +4,7 @@
 
 {% for constant in plan.constants %}
 {% set value = constant | kotlin_default(members) %}
-{% if constant.type.array_element and constant.type.identity[0] == "array" %}
+{{ notes.doc(constant.c_name) }}{{ notes.deprecated(constant.c_name) }}{% if constant.type.array_element and constant.type.identity[0] == "array" %}
 // An array is mutable in Kotlin, so every read returns a new copy and no caller can change the constant for another.
 public val {{ constant.cpp_name }}: {{ profile.type(constant.type) }}
     get() = {{ value }}

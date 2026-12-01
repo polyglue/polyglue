@@ -1,13 +1,15 @@
 {% from "objc/value-conversions.jinja" import to_objc %}
 {% macro method(operation, profile, kind="-") -%}
+{%- set parts = profile.selector_parts(operation) -%}
+{%- set values = profile.returns_value(operation) -%}
 {{ kind }} ({% if profile.returns_object(operation.result) %}nullable {{ profile.type(operation.result) }}{% else %}BOOL{% endif %})
 {%- for arg in operation.arguments -%}
-{{ operation.cpp_name if loop.first else " " ~ arg.cpp_name }}:({{ profile.parameter_type(arg.type) }})arg{{ loop.index }}
+{{ "" if loop.first else " " }}{{ parts[loop.index0] }}:({{ profile.parameter_type(arg.type) }})arg{{ loop.index }}
 {%- endfor -%}
-{%- if not profile.returns_object(operation.result) and operation.result.c_name != "void" -%}
-{{ " result" if operation.arguments else operation.cpp_name ~ "WithResult" }}:({{ profile.parameter_type(operation.result) }} *{% if operation.result.optional_payload %} _Nonnull{% endif %})result
+{%- if values -%}
+{{ " " if operation.arguments else "" }}{{ parts[operation.arguments | length] }}:({{ profile.parameter_type(operation.result) }} *{% if operation.result.optional_payload %} _Nonnull{% endif %})result
 {%- endif -%}
-{{ " error" if operation.arguments or (not profile.returns_object(operation.result) and operation.result.c_name != "void") else operation.cpp_name ~ "WithError" }}:(NSError * _Nullable * _Nullable)error
+{{ " " if operation.arguments or values else "" }}{{ parts[-1] }}:(NSError * _Nullable * _Nullable)error
 {%- endmacro %}
 
 {% macro swift_name(operation, profile) -%}
@@ -15,22 +17,24 @@
 {%- endmacro %}
 
 {% macro send(operation, profile) -%}
+{%- set parts = profile.selector_parts(operation) -%}
 [provider
 {%- for arg in operation.arguments %}
- {{ operation.cpp_name if loop.first else arg.cpp_name }}:{{ to_objc(arg.type, "arg" ~ loop.index, profile) }}
+ {{ parts[loop.index0] }}:{{ to_objc(arg.type, "arg" ~ loop.index, profile) }}
 {%- endfor %}
-{%- if not profile.returns_object(operation.result) and operation.result.c_name != "void" %}
- {{ "result" if operation.arguments else operation.cpp_name ~ "WithResult" }}:&value
+{%- if profile.returns_value(operation) %}
+ {{ parts[operation.arguments | length] }}:&value
 {%- endif %}
- {{ "error" if operation.arguments or (not profile.returns_object(operation.result) and operation.result.c_name != "void") else operation.cpp_name ~ "WithError" }}:&error]
+ {{ parts[-1] }}:&error]
 {%- endmacro %}
 
 {% macro async_method(operation, profile) -%}
+{%- set parts = profile.selector_parts(operation) -%}
 - (void)
 {%- for arg in operation.arguments -%}
-{{ operation.cpp_name if loop.first else " " ~ arg.cpp_name }}:({{ profile.parameter_type(arg.type) }})arg{{ loop.index }}
+{{ "" if loop.first else " " }}{{ parts[loop.index0] }}:({{ profile.parameter_type(arg.type) }})arg{{ loop.index }}
 {%- endfor -%}
-{{ " completion" if operation.arguments else operation.cpp_name ~ "WithCompletion" }}:(NS_SWIFT_SENDABLE {{ profile.completion_block(operation) }})completion
+{{ " " if operation.arguments else "" }}{{ parts[-1] }}:(NS_SWIFT_SENDABLE {{ profile.completion_block(operation) }})completion
 {%- endmacro %}
 
 {% macro async_swift_names(operation) -%}

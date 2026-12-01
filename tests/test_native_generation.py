@@ -40,8 +40,8 @@ def test_native_bindings_emit_same_c_abi_for_both_targets_and_are_reproducible(t
     left = tmp_path / "c"
     right = tmp_path / "cpp"
 
-    assert compiler.generate("c", left) == ("polyglue-native.h", "polyglue-abi.json")
-    assert compiler.generate("cpp", right) == ("polyglue-native.h", "polyglue-abi.json", "polyglue-native.hpp")
+    assert compiler.generate("c", left) == ("polyglue-native.h", "polyglue-abi.json", "polyglue-integration.cmake")
+    assert compiler.generate("cpp", right) == ("polyglue-native.h", "polyglue-abi.json", "polyglue-native.hpp", "polyglue-integration.cmake")
 
     header = (left / "polyglue-native.h").read_bytes()
     assert header == (right / "polyglue-native.h").read_bytes()
@@ -178,7 +178,7 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
     assert json.loads(capsys.readouterr().out) == {"modules": [{"module": "demo", "targets": ["c"]}]}
     assert set(tmp_path.iterdir()) == initial
     assert main(["generate", *arguments, "--output", str(destination)]) == 0
-    assert json.loads(capsys.readouterr().out) == {"outputs": [{"module": "demo", "target": "c", "output": str(destination), "files": ["polyglue-native.h", "polyglue-abi.json"]}]}
+    assert json.loads(capsys.readouterr().out) == {"outputs": [{"module": "demo", "target": "c", "output": str(destination), "files": ["polyglue-native.h", "polyglue-abi.json", "polyglue-integration.cmake"]}]}
 
 
 def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path, capsys):
@@ -195,7 +195,7 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
     assert main(["generate", *no_targets, "--output", str(tmp_path / "out")]) == 1
     assert "Choose --target when --output is used" in capsys.readouterr().err
     assert main(["generate", *no_targets]) == 0
-    assert capsys.readouterr().out == f"Generated 2 c files for demo in {tmp_path / 'build/native/c'}.\nGenerated 3 cpp files for demo in {tmp_path / 'generated/cpp'}.\n"
+    assert capsys.readouterr().out == f"Generated 3 c files for demo in {tmp_path / 'build/native/c'}.\nGenerated 4 cpp files for demo in {tmp_path / 'generated/cpp'}.\n"
     assert "struct app_demo_value_outer" in (tmp_path / "build/native/c/polyglue-native.h").read_text(encoding="utf-8")
     assert (tmp_path / "generated/cpp/polyglue-native.hpp").is_file()
 
@@ -583,10 +583,10 @@ def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
 
     assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "cpp/polyglue-native.h").read_bytes()
     types = (output / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
-    assert "sequence(polyglueArg1: globalThis.ReadonlyArray<bigint>): globalThis.ReadonlyArray<bigint>;" in types
-    assert "wide(polyglueArg1: globalThis.BigUint64Array): globalThis.BigUint64Array;" in types
+    assert "sequence(input: globalThis.ReadonlyArray<bigint>): globalThis.ReadonlyArray<bigint>;" in types
+    assert "wide(input: globalThis.BigUint64Array): globalThis.BigUint64Array;" in types
     assert "readonly rates: globalThis.ReadonlyArray<number> | null;" in types
-    assert "texts(polyglueArg1: globalThis.ReadonlyArray<string>): globalThis.ReadonlyArray<string>;" in types
+    assert "texts(input: globalThis.ReadonlyArray<string>): globalThis.ReadonlyArray<string>;" in types
     assert "readonly blobs: globalThis.ReadonlyArray<globalThis.Uint8Array> | null;" in types
     js = (output / "polyglue-wasm.mjs").read_text(encoding="utf-8")
     assert "options.decisions : [true, false, true]" in js
@@ -739,7 +739,7 @@ def test_project_generates_every_module_like_separate_generation(tmp_path, capsy
 
     assert main(["generate", "--config", str(together)]) == 0
     output = capsys.readouterr().out.splitlines()
-    assert output[0] == f"Generated 2 c files for domain in {tmp_path / 'together/domain/generated/c'}."
+    assert output[0] == f"Generated 3 c files for domain in {tmp_path / 'together/domain/generated/c'}."
     assert len(output) == 4
     assert main(["generate", "--config", str(together), "--target", "c", "--output", str(tmp_path / "out")]) == 1
     assert "MODULE_REQUIRED: Use a module YAML when --output is used" in capsys.readouterr().err
@@ -1076,16 +1076,15 @@ def test_cpp_naming_rejects_invalid_identifiers_and_other_scopes(tmp_path):
     original = config.read_text(encoding="utf-8")
     config.write_text(original + "targets: {cpp: {naming: {methods: {prefix: '9'}}}}\n", encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="Name cannot be emitted as a public C\\+\\+ identifier: 9load") as raised:
+    with pytest.raises(SemanticError, match="Name cannot be emitted as a public cpp identifier: 9load") as raised:
         Compiler.from_file(config).validate("cpp")
 
     assert raised.value.code == "NATIVE_NAME"
 
-    for text in ("naming: {methods: snake_case}\n", "targets: {swift: {naming: {methods: snake_case}}}\n"):
-        config.write_text(original + text, encoding="utf-8")
+    config.write_text(original + "targets: {c: {naming: {methods: snake_case}}}\n", encoding="utf-8")
 
-        with pytest.raises(SemanticError, match="Unknown or unsupported"):
-            Compiler.from_file(config).validate("cpp")
+    with pytest.raises(SemanticError, match="Unknown or unsupported"):
+        Compiler.from_file(config).validate("cpp")
 
 
 def test_include_prefix_publishes_umbrella_headers_under_include(tmp_path):
@@ -1093,8 +1092,8 @@ def test_include_prefix_publishes_umbrella_headers_under_include(tmp_path):
     config.write_text(config.read_text(encoding="utf-8") + "targets:\n  c: {include_prefix: app/store}\n  cpp: {include_prefix: app/store}\n", encoding="utf-8")
     compiler = Compiler.from_file(config)
 
-    assert compiler.generate("c", tmp_path / "c") == ("include/app/store/async-store.h", "polyglue-abi.json")
-    assert compiler.generate("cpp", tmp_path / "cpp") == ("include/app/store/async-store.h", "polyglue-abi.json", "include/app/store/async-store.hpp")
+    assert compiler.generate("c", tmp_path / "c") == ("include/app/store/async-store.h", "polyglue-abi.json", "polyglue-integration.cmake")
+    assert compiler.generate("cpp", tmp_path / "cpp") == ("include/app/store/async-store.h", "polyglue-abi.json", "include/app/store/async-store.hpp", "polyglue-integration.cmake")
     assert "#include <app/store/async-store.h>\n" in (tmp_path / "cpp/include/app/store/async-store.hpp").read_text(encoding="utf-8")
     assert (tmp_path / "c/include/app/store/async-store.h").read_bytes() == (tmp_path / "cpp/include/app/store/async-store.h").read_bytes()
 
@@ -1429,12 +1428,10 @@ def test_explicit_names_apply_to_their_own_target_only(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "code", "message"),
     [
-        ('record User { @swift.name("label") name: string; }', "swift", "NATIVE_UNSUPPORTED", "@swift.name is not implemented here for the swift target"),
-        ('@deprecated("old") record User { id: int32; }', "cpp", "NATIVE_UNSUPPORTED", "@deprecated is not implemented here for the cpp target"),
         ('record User { @c.name("b") a: int32; b: int32; }', "c", "NATIVE_NAME_COLLISION", "Native identifier collision: b"),
         ('record User { @cpp.name("count") a: int32; count: int32; }', "cpp", "NATIVE_NAME_COLLISION", "Native identifier collision: count"),
-        ('record User { @cpp.name("2x") a: int32; }', "cpp", "NATIVE_NAME", "@cpp.name must be a valid C and C\\+\\+ identifier: 2x"),
-        ('record User { @c.name("delete") a: int32; }', "c", "NATIVE_NAME", "@c.name must be a valid C and C\\+\\+ identifier: delete"),
+        ('record User { @cpp.name("2x") a: int32; }', "cpp", "NATIVE_NAME", "@cpp.name must be a valid identifier: 2x"),
+        ('record User { @c.name("delete") a: int32; }', "c", "NATIVE_NAME", "@c.name must be a valid identifier: delete"),
     ],
 )
 def test_explicit_names_keep_collision_and_target_checks(tmp_path, source, target, code, message):

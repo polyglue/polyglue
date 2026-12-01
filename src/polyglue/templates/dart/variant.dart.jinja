@@ -1,4 +1,8 @@
-{% set types = record.fields | map(attribute="type") | rejectattr("c_name", "eq", "void") | list %}
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
+
+{% endif %}{% set types = record.fields | map(attribute="type") | rejectattr("c_name", "eq", "void") | list %}
 import 'dart:ffi';
 {% if profile.uses_binary(types) %}
 import 'dart:typed_data';
@@ -28,13 +32,13 @@ import 'package:polyglue_support/result_value.dart';
 import 'package:polyglue_support/polyglue_error.dart';
 
 /// One of the cases of the {{ record.type.cpp_name }} variant.
-sealed class {{ record.type.cpp_name }} {
+{{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}sealed class {{ record.type.cpp_name }} {
     const {{ record.type.cpp_name }}();
 }
 {% for case in record.fields %}
 {% set name = profile.case_name(record, case) %}
 
-final class {{ name }} extends {{ record.type.cpp_name }} {
+{{ notes.doc(record.type.c_name ~ "." ~ case.c_name) }}final class {{ name }} extends {{ record.type.cpp_name }} {
 {% if case.type.c_name == "void" %}
     const {{ name }}();
 

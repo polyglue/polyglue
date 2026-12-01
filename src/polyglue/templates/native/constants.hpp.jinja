@@ -1,15 +1,15 @@
 {% for constant in plan.constants %}
-{% set element = constant.type.array_element or constant.type.list_element %}
+{{ notes.doc(constant.c_name) }}{% set element = constant.type.array_element or constant.type.list_element %}
 {% set single = constant.type.optional_payload or constant.type %}
 {% if element %}
-inline const {{ qualified(constant.type, local=true) }} {{ constant.cpp_name }}{% if constant.default.payload %}{ {% for item in constant.default.payload %}{{ cpp_scalar(element, item) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% else %}{}{% endif %};
+{{ notes.deprecated(constant.c_name) }}inline const {{ qualified(constant.type, local=true) }} {{ constant.cpp_name }}{% if constant.default.payload %}{ {% for item in constant.default.payload %}{{ cpp_scalar(element, item) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% else %}{}{% endif %};
 {% elif constant.type.optional_payload %}
-inline {{ "const" if single.value_kind else "constexpr" }} {{ qualified(constant.type, local=true) }} {{ constant.cpp_name }}{% if constant.default.payload is none %}{}{% else %}{ {{ cpp_scalar(single, constant.default) }} }{% endif %};
+{{ notes.deprecated(constant.c_name) }}inline {{ "const" if single.value_kind else "constexpr" }} {{ qualified(constant.type, local=true) }} {{ constant.cpp_name }}{% if constant.default.payload is none %}{}{% else %}{ {{ cpp_scalar(single, constant.default) }} }{% endif %};
 {% elif constant.type.value_kind == "POLYGLUE_VALUE_BYTES" %}
-inline const {{ qualified(constant.type, local=true) }} {{ constant.cpp_name }} = {{ cpp_scalar(constant.type, constant.default) }};
+{{ notes.deprecated(constant.c_name) }}inline const {{ qualified(constant.type, local=true) }} {{ constant.cpp_name }} = {{ cpp_scalar(constant.type, constant.default) }};
 {% elif constant.type.value_kind %}
-inline constexpr ::std::string_view {{ constant.cpp_name }}{ {{ c_string(constant.default.payload) }}, {{ constant.default.payload | length }} };
+{{ notes.deprecated(constant.c_name) }}inline constexpr ::std::string_view {{ constant.cpp_name }}{ {{ c_string(constant.default.payload) }}, {{ constant.default.payload | length }} };
 {% else %}
-inline constexpr {{ qualified(constant.type, local=true) }} {{ constant.cpp_name }} = {{ cpp_scalar(constant.type, constant.default) }};
+{{ notes.deprecated(constant.c_name) }}inline constexpr {{ qualified(constant.type, local=true) }} {{ constant.cpp_name }} = {{ cpp_scalar(constant.type, constant.default) }};
 {% endif %}
 {% endfor %}

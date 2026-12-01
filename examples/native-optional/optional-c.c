@@ -134,7 +134,7 @@ int main(void) {
     lookup_work work = {0};
     polyglue_token context = {0};
     polyglue_token owner = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_preferences_interface_preferences_bind(context, &table, &work, destroy, &owner) == POLYGLUE_OK);
     verify_selection(owner, &work);
     verify_lookup(context, owner, &work);

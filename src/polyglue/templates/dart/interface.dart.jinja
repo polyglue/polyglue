@@ -1,4 +1,8 @@
-{% if profile.call_only(interface) %}
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
+
+{% endif %}{% if profile.call_only(interface) %}
 export '{{ interface.c_name }}_adapter.dart' show {{ interface.cpp_name }};
 {% else %}
 {% if profile.uses_binary(profile.operation_types(interface)) %}
@@ -18,13 +22,13 @@ import '{{ profile.source(referenced.c_name, "_adapter" if profile.call_only(ref
 import '{{ interface.c_name }}_adapter.dart';
 {% endif %}
 
-abstract interface class {{ interface.cpp_name }} {
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract interface class {{ interface.cpp_name }} {
 {% for operation in interface.statics %}
     static {{ profile.type(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) => {{ profile.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
 
 {% endfor %}
 {% for operation in interface.operations %}
-    {% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% endfor %}
 }
 {% endif %}

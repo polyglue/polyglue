@@ -1,7 +1,11 @@
-import 'package:polyglue_support/polyglue_error.dart';
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
+
+{% endif %}import 'package:polyglue_support/polyglue_error.dart';
 
 {% set name = definition.type.cpp_name %}
-final class {{ name }} {
+{{ notes.doc(definition.type.c_name) }}{{ notes.deprecated(definition.type.c_name) }}final class {{ name }} {
     const {{ name }}._(this.bits);
 
     factory {{ name }}.fromBits(int bits) {

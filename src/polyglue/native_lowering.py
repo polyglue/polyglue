@@ -25,7 +25,8 @@ from polyglue.native_field import NativeField
 from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
 from polyglue.native_names import camel_from_snake, lower_names, reserved_c_prefix
-from polyglue.native_naming import NativeNaming, explicit_name, name_namespace
+from polyglue.native_naming import NativeNaming, explicit_name, handled_annotations, name_namespace, swift_callable, swift_label, target_name
+from polyglue.native_note import NativeNote
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -47,8 +48,6 @@ NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
 CANCELLATION_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
 STREAM_TARGETS = {"c", "cpp", "kotlin", "swift", "wasm"}
 INHERITANCE_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
-NAMES = frozenset({("c", "name"), ("cpp", "name")})
-METHOD_NAMES = {"dart": NAMES | {("dart", "name")}, "objc": NAMES | {("objc", "name")}, "wasm": NAMES | {("javascript", "name")}}
 VOID = NativeType(("void",), "void", "void")
 CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
 KEY_INTEGERS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t"}
@@ -407,7 +406,66 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         tuple(sorted(templates.items())),
         final_aliases,
         frozenset(types[identity].c_name for identity in recursive),
+        collect_notes(analysis, entries, types, records, enums, lowered_interfaces, lowered_constants),
     )
+
+
+# Notes are keyed by C names, which are unique in a plan: a declaration by its C name and a member by the C names of its owner and itself.
+def collect_notes(
+    analysis: SourceAnalysis,
+    entries: Mapping[tuple[str, ...], tuple[Declaration, SourceScope]],
+    types: Mapping[tuple[str, ...], NativeType],
+    records: Mapping[tuple[str, ...], NativeRecord],
+    enums: Iterable[NativeEnum],
+    interfaces: Iterable[tuple[tuple[str, ...], Declaration, NativeInterface]],
+    constants: Iterable[tuple[tuple[str, ...], NativeField]],
+) -> dict[str, NativeNote]:
+    notes: dict[str, NativeNote] = {}
+
+    def add(key: str, metadata: SyntaxMetadata) -> None:
+        deprecated = annotation_value(metadata, ("deprecated",))
+
+        if metadata.documentation or deprecated is not None:
+            notes[key] = NativeNote(metadata.documentation, deprecated)
+
+    for identity, record in records.items():
+        if identity not in entries:
+            continue
+
+        declaration = entries[identity][0]
+        add(record.type.c_name, declaration.metadata)
+        members = declaration.body.cases if isinstance(declaration.body, VariantBody) else declaration.body.fields if isinstance(declaration.body, RecordBody) else ()
+
+        for field, member in zip(record.fields, members, strict=False):
+            add(f"{record.type.c_name}.{field.c_name}", member.metadata)
+
+    for definition in enums:
+        declaration = entries[definition.type.identity][0]
+        assert isinstance(declaration.body, EnumBody)
+        add(definition.type.c_name, declaration.metadata)
+
+        for native_member, member in zip(definition.members, declaration.body.members, strict=True):
+            add(f"{definition.type.c_name}.{native_member.c_name}", member.metadata)
+
+    for identity, declaration, interface in interfaces:
+        if interface.statics_of or not isinstance(declaration.body, InterfaceBody):
+            add(interface.c_name, declaration.metadata)
+            continue
+
+        add(interface.c_name, declaration.metadata)
+        own = {operation.span for operation in analysis.operations[identity] if operation.declaring == identity}
+        methods = [method for method in declaration.body.methods if method.metadata.span in own]
+        operations = iter(interface.operations)
+        statics = iter(interface.statics)
+
+        for method in methods:
+            operation = next(statics) if method.static else next(operations)
+            add(f"{interface.c_name}.{operation.c_name}", method.metadata)
+
+    for identity, constant in constants:
+        add(constant.c_name, entries[identity][0].metadata)
+
+    return notes
 
 
 # A public constant holds an evaluated value, so only scalars, text, bytes, enums, flags, their optionals and their lists and arrays are materialized.
@@ -664,10 +722,10 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
     overloaded = {name for name, count in Counter(method.name for method in body.methods).items() if count > 1}
 
     for method in body.methods:
-        check_metadata(method.metadata, target, METHOD_NAMES.get(target, NAMES))
+        check_metadata(method.metadata, target)
 
         # A target without faithful overloads needs an explicit name on every overload, never a silent numbering.
-        if method.name in overloaded and target in NAMED_OVERLOAD_TARGETS and explicit_name(method.metadata, name_namespace(target)) is None:
+        if method.name in overloaded and target in NAMED_OVERLOAD_TARGETS and target_name(method.metadata, target) is None:
             raise unsupported(f"Overloaded operation {method.name} needs @{name_namespace(target)}.name on every overload for the {target} target", method.metadata.span)
 
         if method.static and method.asynchronous:
@@ -675,6 +733,9 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         c_method, cpp_method = naming.names(method.metadata, method.name, method.metadata.span, "async_methods" if method.asynchronous else "methods")
         arguments = lower_fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, naming, parameters=True, results=results)
+
+        if target == "swift":
+            arguments = swift_arguments(method, arguments, naming.policy.labels)
 
         # A Result parameter reuses the result codecs of the C ABI, which only C and C++ read in argument position today.
         if any(argument.type.result_arguments for argument in arguments) and (target not in REFERENCE_TARGETS or method.asynchronous):
@@ -742,7 +803,8 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         # Symbols keep the snake_case C name, and the function table member uses camelCase like every other member.
         c_member = c_method if explicit_name(method.metadata, "c") else camel_from_snake(c_method)
-        lowered = NativeOperation(method.name, c_member, cpp_method, function, arguments, result, async_prefix, None)
+        selector = annotation_value(method.metadata, ("objc", "selector")) if target == "objc" else None
+        lowered = NativeOperation(method.name, c_member, cpp_method, function, arguments, result, async_prefix, None, selector or "")
 
         # A static operation is a function the application defines in C or C++, so it stays out of the instance table and the instance contract.
         if method.static:
@@ -839,7 +901,11 @@ def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], s
         c_name, cpp_name = naming.names(metadata, name, node.span, "parameters" if parameters else "fields")
         c_name = c_name if explicit_name(metadata, "c") else camel_from_snake(c_name)
         reserve(c_name, c_names, node.span)
-        reserve(cpp_name, cpp_names, node.span)
+
+        # Swift argument labels may repeat, and the generated parameters have their own names.
+        if not (parameters and naming.target == "swift"):
+            reserve(cpp_name, cpp_names, node.span)
+
         native_type = lower_return_type(node, scope, types, prefix, results) if results is not None and node.name == ("Result",) else lower_type(node, scope, types, prefix)
 
         if native_type.callback and not parameters:
@@ -849,7 +915,7 @@ def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], s
             raise unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)
 
         if native_type.callback:
-            check_metadata(metadata, naming.target, NAMES | {("ownership",)})
+            check_metadata(metadata, naming.target, frozenset({("ownership",)}))
             native_type = replace(native_type, lifetime=callback_lifetime(metadata))
         else:
             check_metadata(metadata, naming.target)
@@ -859,6 +925,26 @@ def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], s
     return tuple(lowered)
 
 
+# Swift labels come from the labels of @swift.name, from @swift.label on each parameter, or from the label policy. A label given in both places must agree.
+def swift_arguments(method: CallableSignature, arguments: tuple[NativeField, ...], policy: str) -> tuple[NativeField, ...]:
+    callable_name = swift_callable(method.metadata)
+    labels = None if callable_name is None else callable_name[1]
+    explicit = [swift_label(parameter.metadata) is not None or explicit_name(parameter.metadata, "swift") is not None for parameter in method.parameters]
+
+    if labels is not None:
+        if len(labels) != len(arguments):
+            raise SemanticError("SWIFT_NAME", f"@swift.name gives {len(labels)} argument labels, but {method.name} has {len(arguments)} parameters", method.metadata.span)
+
+        for argument, label, named in zip(arguments, labels, explicit, strict=True):
+            if named and argument.cpp_name != label:
+                raise SemanticError("SWIFT_NAME", f"@swift.label {argument.cpp_name} disagrees with the label {label} that @swift.name gives {method.name}", method.metadata.span)
+
+        return tuple(replace(argument, cpp_name=label) for argument, label in zip(arguments, labels, strict=True))
+
+    omitted = {"parameter_names": 0, "omit_first": 1, "omit_all": len(arguments)}[policy]
+    return tuple(replace(argument, cpp_name="_") if index < omitted and not explicit[index] else argument for index, argument in enumerate(arguments))
+
+
 def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming) -> tuple[NativeField, ...]:
     cases = []
     c_names: dict[str, SourceSpan | None] = {}
@@ -866,7 +952,7 @@ def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, 
 
     for case in body.cases:
         check_metadata(case.metadata, naming.target)
-        c_name, cpp_name = naming.names(case.metadata, case.name, case.metadata.span, None, type_name=True)
+        c_name, cpp_name = naming.names(case.metadata, case.name, case.metadata.span, "enum_values", type_name=True)
         reserve(c_name, c_names, case.metadata.span)
         reserve(cpp_name, cpp_names, case.metadata.span)
         payload = VOID if case.payload is None else lower_type(case.payload, scope, types, prefix)
@@ -1123,7 +1209,13 @@ def reserve(name: str, used: dict[str, SourceSpan | None], span: SourceSpan) -> 
 
 
 # An annotation for another target was validated against the catalog and is ignored here. Any other annotation must be one this position renders.
-def check_metadata(metadata: SyntaxMetadata, target: str, handled: frozenset[tuple[str, ...]] = NAMES) -> None:
+def annotation_value(metadata: SyntaxMetadata, name: tuple[str, ...]) -> str | None:
+    return next((annotation_string(annotation) for annotation in metadata.annotations if annotation.name == name), None)
+
+
+def check_metadata(metadata: SyntaxMetadata, target: str, extra: frozenset[tuple[str, ...]] = frozenset()) -> None:
+    handled = handled_annotations(target) | extra
+
     for annotation in metadata.annotations:
         rule = ANNOTATIONS[annotation.name]
 

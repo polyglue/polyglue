@@ -1,0 +1,98 @@
+name: Compilers
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer revision of the same ref supersedes older runs, so the latest revision always gets complete evidence.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: GCC (Linux)
+            os: ubuntu-latest
+            cc: gcc
+            cxx: g++
+            probe: g++ --version
+          - label: Clang (Linux)
+            os: ubuntu-latest
+            cc: clang
+            cxx: clang++
+            probe: clang++ --version
+          - label: Apple Clang (macOS)
+            os: macos-latest
+            cc: clang
+            cxx: clang++
+            probe: clang++ --version
+          - label: MSVC (Windows)
+            os: windows-latest
+            cc: ""
+            cxx: ""
+            probe: cmake --version
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - run: uv sync --locked
+      - name: Generate, build and test the C and C++ examples
+        run: |
+          # MSVC comes from the Visual Studio generator, so only the Unix entries name their compilers.
+          if [ -n "${{ matrix.cc }}" ]; then
+            export CC="${{ matrix.cc }}" CXX="${{ matrix.cxx }}"
+          fi
+
+          mkdir -p build
+          for sample in native native-async native-values native-result native-arrays native-lists native-lists/nominal; do
+            name=$(printf '%s' "$sample" | tr '/' '-')
+            uv run --locked polyglue generate --config "examples/$sample/module.yaml" --target cpp --output "build/generated-$name"
+            cmake -S "examples/$sample" -B "build/$name-consumer" -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-$name" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+            cmake --build "build/$name-consumer" --config Release --parallel
+            ctest --test-dir "build/$name-consumer" --build-config Release --output-on-failure --output-junit junit.xml
+          done
+      - name: Generate, build and test modules that import each other
+        run: |
+          if [ -n "${{ matrix.cc }}" ]; then
+            export CC="${{ matrix.cc }}" CXX="${{ matrix.cxx }}"
+          fi
+
+          uv run --locked polyglue generate --config examples/native-modules/domain/module.yaml --target cpp --output build/generated-domain
+          uv run --locked polyglue generate --config examples/native-modules/repository/module.yaml --target cpp --output build/generated-repository
+          cmake -S examples/native-modules -B build/module-consumer -DPOLYGLUE_DOMAIN_DIR="$PWD/build/generated-domain" -DPOLYGLUE_REPOSITORY_DIR="$PWD/build/generated-repository" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/module-consumer --config Release --parallel
+          ctest --test-dir build/module-consumer --build-config Release --output-on-failure --output-junit junit.xml
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "compiler=${{ matrix.probe }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error

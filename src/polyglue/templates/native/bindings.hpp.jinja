@@ -146,6 +146,9 @@ extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ 
 #include <vector>
 {% endif %}
 
+{% if notes.deprecates %}
+{% include "native/deprecations-push.jinja" %}
+{% endif %}
 namespace {{ plan.namespace }} {
 
 {% for interface in plan.interfaces if not interface.callback %}
@@ -209,7 +212,7 @@ struct {{ record.type.cpp_name }};
 {% endfor %}
 {% for record in plan.records %}
 {% if record.type.variant %}
-struct {{ record.type.cpp_name }} {
+{{ notes.doc(record.type.c_name) }}struct {{ notes.deprecated(record.type.c_name) }}{{ record.type.cpp_name }} {
 {% for case in record.fields %}
     struct {{ case.cpp_name }} {
 {% if case.type.c_name != "void" %}
@@ -222,12 +225,12 @@ struct {{ record.type.cpp_name }} {
 };
 
 {% else %}
-{% if record.type.generic %}
+{{ notes.doc(record.type.c_name) }}{% if record.type.generic %}
 template <>
 {% endif %}
-struct {{ record.type.cpp_name }} {
+struct {{ notes.deprecated(record.type.c_name) }}{{ record.type.cpp_name }} {
 {% for field in record.fields %}
-    {{ qualified(field.type, local=true) }} {{ field.cpp_name }};
+{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    {{ qualified(field.type, local=true) }} {{ field.cpp_name }};
 {% endfor %}
 {% if record.has_defaults %}
 
@@ -254,11 +257,11 @@ struct {{ stream.stream_codec }};
 {% endif %}
 {% for callback in plan.interfaces if callback.callback %}
 {% set invoke = callback.operations[0] %}
-using {{ callback.cpp_name }} = ::std::function<{{ qualified(invoke.result, local=true) }}({% for arg in invoke.arguments %}{{ qualified(arg.type, local=true) }}{% if not loop.last %}, {% endif %}{% endfor %})>;
+{{ notes.doc(callback.c_name) }}using {{ callback.cpp_name }} {{ notes.deprecated(callback.c_name) }}= ::std::function<{{ qualified(invoke.result, local=true) }}({% for arg in invoke.arguments %}{{ qualified(arg.type, local=true) }}{% if not loop.last %}, {% endif %}{% endfor %})>;
 
 {% endfor %}
 {% for interface in plan.interfaces if not interface.callback %}
-class {{ interface.cpp_name }}{% if interface.ancestors %} : public {{ interface.ancestors[0].cpp_name }}{% endif %} {
+{{ notes.doc(interface.c_name) }}class {{ notes.deprecated(interface.c_name) }}{{ interface.cpp_name }}{% if interface.ancestors %} : public {{ interface.ancestors[0].cpp_name }}{% endif %} {
    public:
 {% if interface.pure_static %}
     // Only static operations live here, so there are no instances.
@@ -269,13 +272,13 @@ class {{ interface.cpp_name }}{% if interface.ancestors %} : public {{ interface
 {% for operation in interface.statics %}
 
     // The application defines this static operation, and every language calls it.
-    static {{ qualified(operation.result, local=true) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type, local=true) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    static {{ qualified(operation.result, local=true) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type, local=true) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% endfor %}
 {% if interface.statics %}
 
 {% endif %}
 {% for operation in interface.operations %}
-{% if interface.has_async %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{% if interface.has_async %}
     virtual {{ result_type(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }}) = 0;
 {% else %}
     virtual {% if operation.result.result_arguments %}{{ qualified(operation.result) }}{% else %}{{ qualified(operation.result, local=true) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type, local=true) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) = 0;
@@ -694,4 +697,8 @@ struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
 }  // namespace polyglue::detail
 {% endif %}
 
+{% if notes.deprecates %}
+
+{% include "native/deprecations-pop.jinja" %}
+{% endif %}
 #endif

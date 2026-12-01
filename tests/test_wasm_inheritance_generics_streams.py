@@ -45,13 +45,13 @@ def test_wasm_generic_instances_become_concrete_classes_with_specialize_aliases(
     assert "export type UserPage = PageUser;" in types
     assert "export declare const UserPage: typeof PageUser;" in types
     assert "Page<" not in js
-    assert "users(polyglueArg1: number): PageUser;" in types
+    assert "users(page: number): PageUser;" in types
 
 
 def test_wasm_cancellation_tokens_are_abort_signals_in_both_directions(tmp_path):
     js, types, cpp = generate(EXAMPLES / "native-cancellation/module.yaml", tmp_path / "bundle")
 
-    assert "probe(polyglueArg1: number, polyglueArg2: globalThis.AbortSignal): number;" in types
+    assert "probe(size: number, cancellation: globalThis.AbortSignal): number;" in types
     assert "input.set(polyglueExchange.bridge.cancellation(polyglueArg2, polyglueExchange.lent), 1);" in js
     assert "polyglueExchange.bridge.observeCancellation(input.subarray(1, 1 + 4), polyglueExchange.lent)" in js
     # The declared token also cancels the caller's async operation.
@@ -62,7 +62,7 @@ def test_wasm_cancellation_tokens_are_abort_signals_in_both_directions(tmp_path)
 def test_wasm_streams_are_async_iterables_backed_by_typed_take_and_offer_exports(tmp_path):
     js, types, cpp = generate(EXAMPLES / "native-streams/module.yaml", tmp_path / "bundle")
 
-    assert "readings(polyglueArg1: number): globalThis.AsyncIterable<Reading>;" in types
+    assert "readings(count: number): globalThis.AsyncIterable<Reading>;" in types
     assert 'return bridge.stream(words.subarray(offset, offset + 4), "_polyglue_wasm_take_polyglue_telemetry_stream_value_reading", 4, false, (output, outputValues) => polyglueReadReading(output, 0));' in js
     assert 'return bridge.produce(value, "_polyglue_wasm_offer_polyglue_telemetry_stream_int64",' in js
     assert 'extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_polyglue_telemetry_stream_value_reading(std::uint32_t subscription, std::uint32_t header, std::uint32_t result, std::uint32_t outputHandle) {' in cpp

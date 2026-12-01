@@ -1,4 +1,8 @@
-import '{{ profile.source(alias.type.c_name) }}';
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
+
+{% endif %}import '{{ profile.source(alias.type.c_name) }}';
 
 /// The `specialize` name of {{ alias.type.cpp_name }}.
 typedef {{ alias.cpp_name }} = {{ alias.type.cpp_name }};

@@ -102,9 +102,29 @@ typedef struct polyglue_provider_call {
     void* cookie;
 } polyglue_provider_call;
 
+// A limit is unset when isSet is zero. A set limit is a positive maximum, because zero has no meaning of its own.
+typedef struct polyglue_limit {
+    uint32_t isSet;
+    uint32_t reserved;
+    uint64_t maximum;
+} polyglue_limit;
+
+// Each limit bounds the live objects of one kind in the context. A creation beyond a limit fails with POLYGLUE_RESOURCE_EXHAUSTED.
+typedef struct polyglue_context_options {
+    polyglue_abi_header header;
+    polyglue_limit providers;
+    polyglue_limit operations;
+    polyglue_limit cancellations;
+    polyglue_limit values;
+    polyglue_limit references;
+    polyglue_limit attachments;
+    polyglue_limit streams;
+    polyglue_limit data;
+} polyglue_context_options;
+
 POLYGLUE_API const char* POLYGLUE_CALL polyglue_status_name(polyglue_status status);
 
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_open(polyglue_token* control);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_open(const polyglue_context_options* options, polyglue_token* control);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_close(polyglue_token control);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_release(polyglue_token control);
 

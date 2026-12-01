@@ -102,7 +102,7 @@ class AsyncRacesTest {
     static void verifyCancelDuringMaterialization() {
         Fixture fixture;
         polyglue_token context{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         const auto prepared = prepare(context, fixture);
         polyglue_token operation{};
         CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
@@ -147,7 +147,7 @@ class AsyncRacesTest {
     static void verifyObserverRelease() {
         Fixture fixture;
         polyglue_token context{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         const auto prepared = prepare(context, fixture);
         polyglue_token operation{};
         CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
@@ -174,7 +174,7 @@ class AsyncRacesTest {
     static void verifyNotificationReleaseRace() {
         Fixture fixture;
         polyglue_token context{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         const auto prepared = prepare(context, fixture);
         polyglue_token operation{};
         CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
@@ -208,7 +208,7 @@ class AsyncRacesTest {
     static void verifyNotificationOnClose() {
         Fixture fixture;
         polyglue_token context{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         const auto prepared = prepare(context, fixture);
         polyglue_token operation{};
         CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
@@ -229,7 +229,7 @@ class AsyncRacesTest {
     static void verifyNotificationOnMissingCompletion() {
         Fixture fixture;
         polyglue_token context{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         const auto prepared = prepare(context, fixture);
         polyglue_token operation{};
         CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
@@ -252,7 +252,7 @@ class AsyncRacesTest {
     static void verifyDelayedCompletion() {
         Fixture fixture;
         polyglue_token context{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         const auto prepared = prepare(context, fixture);
         polyglue_token operation{};
         CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
@@ -288,7 +288,7 @@ class AsyncRacesTest {
         for (unsigned iteration = 0; iteration < 32; ++iteration) {
             Fixture fixture;
             polyglue_token context{};
-            CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+            CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
             const auto prepared = prepare(context, fixture);
             polyglue_token operation{};
             polyglue_status started = POLYGLUE_INTERNAL_ERROR;

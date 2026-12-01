@@ -73,7 +73,7 @@ int main(void) {
     const polyglue_garden_interface_garden_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, count, echo, plant};
     polyglue_token context = {0};
     polyglue_token owner = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_garden_interface_garden_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     polyglue_garden_value_node leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};

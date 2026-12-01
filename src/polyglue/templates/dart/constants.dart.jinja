@@ -1,4 +1,8 @@
-{% if profile.constants_use_typed_data(plan) %}
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
+
+{% endif %}{% if profile.constants_use_typed_data(plan) %}
 import 'dart:typed_data';
 
 {% endif %}
@@ -10,5 +14,5 @@ import '{{ profile.source(name) }}';
 {% endif %}
 {% for constant in plan.constants %}
 {% set keyword, value = profile.constant(constant, members) %}
-{{ keyword }} {{ profile.type(constant.type) }} {{ profile.constant_name(constant) }} = {{ value }};
+{{ notes.doc(constant.c_name) }}{{ notes.deprecated(constant.c_name) }}{{ keyword }} {{ profile.type(constant.type) }} {{ profile.constant_name(constant) }} = {{ value }};
 {% endfor %}

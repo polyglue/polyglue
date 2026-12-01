@@ -32,6 +32,10 @@ Status Runtime::createData(detail::Token scope, std::shared_ptr<DataStorage> sto
         return Status::ResourceExhausted;
     }
 
+    if (!storage->counted()) {
+        return Status::ResourceExhausted;
+    }
+
     const auto size = storage->size();
     auto* published = storage.get();
     storedData.emplace(token.ticket, DataTicket{std::move(storage), 0, size, true});

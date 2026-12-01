@@ -255,14 +255,17 @@ jobs:
         shell: bash
         run: |
           work="$PWD/build/dart-templates"
-          mkdir -p "$work/check"
+          mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/templates/module.yaml --output "$work/bundle"
           grep -q "templates/dart-barrel.jinja" "$work/bundle/polyglue-manifest.json"
           dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
-          cp examples/templates/dart/stamps_check.dart "$work/check/"
-          cd "$work/check"
-          dart run stamps_check.dart
+          cp examples/templates/dart/pubspec.yaml examples/templates/dart/pubspec.lock "$work/app/"
+          cp examples/templates/dart/stamps_check.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          dart run bin/stamps_check.dart
       - name: Enum and flags lists
         shell: bash
         env:
@@ -330,13 +333,16 @@ jobs:
         shell: bash
         run: |
           work="$PWD/build/dart-constants"
-          mkdir -p "$work/check"
+          mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/native-constants/module.yaml --output "$work/bundle"
           dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
-          cp examples/dart/constants/constants_check.dart "$work/check/"
-          cd "$work/check"
-          dart run constants_check.dart | tee constants.log
+          cp examples/dart/constants/pubspec.yaml examples/dart/constants/pubspec.lock "$work/app/"
+          cp examples/dart/constants/constants_check.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          dart run bin/constants_check.dart | tee constants.log
           grep -q "Dart constants passed" constants.log
       - name: Direct calls
         shell: bash

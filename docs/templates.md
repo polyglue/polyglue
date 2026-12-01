@@ -92,6 +92,16 @@ A template that cannot be found, does not parse, uses an undefined variable or i
 
 Templates are trusted input, like your build scripts. A custom template can produce code that does not compile, so build and test the output as you would any generated code.
 
+## Documentation and deprecation in templates
+
+Every template can call two helpers. `notes` renders for the target being generated, and `c_notes` renders for the C header.
+
+- `notes.doc(key, indent)` returns the declaration's `///` documentation as that language's comment, or an empty string.
+- `notes.deprecated(key, indent)` returns that language's deprecation attribute, or an empty string.
+- `notes.deprecates` tells whether the module deprecates anything.
+
+A key is a C name: the C name of a record, enum, interface, callback or constant, or that name, a dot and the C name of a field, enum member or operation.
+
 ## Template catalog
 
 The template ID is the template's path inside PolyGlue's `templates` folder. A partial is a template that other templates include or import. It renders with the variables of the template that includes it.
@@ -157,6 +167,8 @@ Every template can also use these helpers:
 | `native/checked-arguments.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `native/constants.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
 | `native/constants.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `native/deprecations-pop.jinja` | `cpp` | Partial | None |
+| `native/deprecations-push.jinja` | `cpp` | Partial | None |
 | `native/cpp-async-bridge.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/cpp-async-method.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/enums.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
@@ -179,6 +191,7 @@ Every template can also use these helpers:
 | `native/result.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/stream.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
 | `native/statics.cpp.jinja` | `cpp` | One file per module with static operations | `abi`, `c_header`, `checked_types`, `cpp_header`, `dependencies`, `external`, `plan`, `statics` |
+| `native/integration.cmake.jinja` | `c`, `cpp`, `objc`, `kotlin`, `dart`, `wasm` | One file per bundle that compiles native sources | `arc`, `components`, `include_dirs`, `module`, `sources` |
 | `native/statics.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `native/sync-operation.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `native/variant.h.jinja` | `c`, `cpp` | Partial | The including template's variables |

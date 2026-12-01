@@ -65,7 +65,7 @@ int main(void) {
     const polyglue_ledger_interface_ledger_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, echo, entry, maybe, keys};
     polyglue_token context = {0};
     polyglue_token owner = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_ledger_interface_ledger_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     const polyglue_uuid first = identifier(0x12, 0xff);

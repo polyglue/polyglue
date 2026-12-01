@@ -54,7 +54,7 @@ class AttachmentLifecycleTest {
         polyglue_token late{};
         polyglue_provider_call call{};
         polyglue_provider_call rejected{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         CHECK(polyglue_context_attach(context, &ownerExecutor, &attachment) == POLYGLUE_OK && attachment.context == context.context);
         CHECK(polyglue_attachment_await_closed(attachment, 0) == POLYGLUE_INVALID_STATE);
         CHECK(bind(attachment, &owner) == POLYGLUE_OK);
@@ -92,7 +92,7 @@ class AttachmentLifecycleTest {
         polyglue_token second{};
         polyglue_token owner{};
         polyglue_token late{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         CHECK(polyglue_context_reference(context, &reference) == POLYGLUE_OK);
         CHECK(polyglue_context_attach(context, &ownerExecutor, &first) == POLYGLUE_OK);
         CHECK(polyglue_context_attach(reference, &ownerExecutor, &second) == POLYGLUE_OK);
@@ -121,7 +121,7 @@ class AttachmentLifecycleTest {
         for (int failure = 0; attached == POLYGLUE_RESOURCE_EXHAUSTED; ++failure) {
             polyglue_token context{};
             polyglue_token attachment{};
-            CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+            CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
             allocationsBeforeFailure = failure;
             attached = polyglue_context_attach(context, &ownerExecutor, &attachment);
             allocationsBeforeFailure = -1;

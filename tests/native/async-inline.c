@@ -112,7 +112,7 @@ static polyglue_token bind(polyglue_token context, struct fixture* fixture) {
 static void check_inline(void) {
     struct fixture fixture = {0};
     polyglue_token context = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     const polyglue_token provider = bind(context, &fixture);
     polyglue_async_payload args = {&fixture, destroy_arguments};
     polyglue_token prepared = {0};
@@ -139,7 +139,7 @@ static void check_inline(void) {
 static void check_failures(void) {
     struct fixture fixture = {0};
     polyglue_token context = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     const polyglue_token provider = bind(context, &fixture);
     const polyglue_async_entry entries[] = {reject_entry, end_without_completion};
     const polyglue_status outcomes[] = {POLYGLUE_SCHEDULER_REJECTED, POLYGLUE_PROVIDER_FAILED};

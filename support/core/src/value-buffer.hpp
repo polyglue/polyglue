@@ -23,12 +23,14 @@ class ValueBuffer {
     std::span<std::uint8_t> allocate(std::uint64_t size);
     polyglue_bytes_view view() const noexcept;
     polyglue_value_kind kind() const noexcept { return storedKind; }
+    bool counted() const noexcept { return storedCounted; }
 
    private:
     const std::shared_ptr<Context> storedContext;
     const polyglue_value_kind storedKind;
     std::unique_ptr<void, decltype(&std::free)> storedStorage{nullptr, std::free};
     std::uint64_t storedSize{};
+    bool storedCounted = false;
 };
 
 }  // namespace polyglue

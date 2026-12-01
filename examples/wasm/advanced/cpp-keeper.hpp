@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <polyglue/cancellation-source.hpp>
+#include <polyglue/runtime-error.hpp>
 #include <string>
 
 #include "count-pump.hpp"
@@ -52,12 +53,23 @@ class CppKeeper final : public Keeper {
         return feed->values();
     }
 
-    // A JavaScript feed sees a token cancelled before its call as an aborted signal, and a fresh token as an open one.
+    // A JavaScript feed sees an open token as an open signal, and a token cancelled before the call stops the call before it reaches JavaScript.
     int32_t check(std::shared_ptr<Feed> feed) override {
         polyglue::CancellationSource cancelled;
         cancelled.cancel();
         const polyglue::CancellationSource open;
-        return feed->aborted(cancelled.token()) && !feed->aborted(open.token()) ? 1 : 0;
+
+        if (feed->aborted(open.token())) {
+            return 0;
+        }
+
+        try {
+            static_cast<void>(feed->aborted(cancelled.token()));
+        } catch (const polyglue::RuntimeError& error) {
+            return error.status() == polyglue::Status::Cancelled ? 1 : 0;
+        }
+
+        return 0;
     }
 };
 

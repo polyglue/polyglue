@@ -95,7 +95,7 @@ class ExecutorAffinityTest {
         polyglue_token attachment{};
         polyglue_token provider{};
         polyglue_provider_call call{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         CHECK(polyglue_context_attach(context, &ownerExecutor, &attachment) == POLYGLUE_OK);
         const polyglue_provider_descriptor descriptor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table, nullptr, destroyProvider};
         CHECK(polyglue_provider_create(attachment, &descriptor, &provider) == POLYGLUE_OK);
@@ -129,7 +129,7 @@ class ExecutorAffinityTest {
         polyglue_token first{};
         polyglue_token second{};
         uint8_t current = 9;
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         CHECK(polyglue_context_attach(context, &firstExecutor, &first) == POLYGLUE_OK);
         CHECK(polyglue_context_attach(context, &secondExecutor, &second) == POLYGLUE_OK);
         worker.other = second;
@@ -176,7 +176,7 @@ class ExecutorAffinityTest {
         auto invalid = executor(owner);
         polyglue_token context{};
         polyglue_token attachment{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         invalid.submit = nullptr;
         CHECK(polyglue_context_attach(context, &invalid, &attachment) == POLYGLUE_INVALID_DESCRIPTOR);
         invalid = executor(owner);

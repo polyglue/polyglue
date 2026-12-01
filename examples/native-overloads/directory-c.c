@@ -69,7 +69,7 @@ int main(void) {
     polyglue_token owner = {{0, 0}, 0, 0};
     polyglue_owned_polyglue_overloads_value_user user = {0, {{0, 0}, 0, 0}};
     int32_t count = 0;
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_overloads_interface_directory_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     CHECK(polyglue_overloads_call_directory_find_uint64(owner, 7, &user) == POLYGLUE_OK && user.id == 7);

@@ -117,3 +117,8 @@ add_executable(record-list-words record-list-words.cpp)
 set_target_properties(record-list-words PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(record-list-words PRIVATE PolyGlue::cpp)
 add_test(NAME record-list-words COMMAND record-list-words)
+
+add_executable(context-limits context-limits.cpp)
+set_target_properties(context-limits PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(context-limits PRIVATE PolyGlue::runtime Threads::Threads)
+add_test(NAME context-limits COMMAND context-limits)

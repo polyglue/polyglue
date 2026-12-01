@@ -67,7 +67,7 @@ The examples leave out the factory and show only the operations that each sectio
 | [Streams](#streams) | yes | yes | elements without references | synchronous results | no | no | scalars, enums, flags, uuids and records of them |
 | [Buffers](#buffers) | yes | yes | no | no | no | no | no |
 | [Cancellation](#cancellation) | yes | yes | yes | yes | yes | no | `AbortSignal` |
-| [Custom names](#custom-names) | yes | yes | no | no | no | no | no |
+| [Custom names](#custom-names) | yes | yes | yes | yes | yes | yes | yes |
 | [Imports](#files-modules-and-imports) | yes | yes | yes | yes | yes | yes | yes |
 
 Each "no" is planned work. If a module uses a feature that a declared target does not generate, `polyglue validate` and `polyglue generate` stop with `NATIVE_UNSUPPORTED` and write nothing.
@@ -98,7 +98,7 @@ In JavaScript the importing module imports the dependency's JavaScript module fr
 
 In Dart the importing package depends on the dependency's package and both share one `polyglue_support` package. See [the Dart guide](languages/dart.md#several-modules).
 
-Comments use `//` and `/* */`. A `///` comment documents the next declaration. See [Configuration](configuration.md#several-modules) for modules that depend on each other.
+Comments use `//` and `/* */`. A `///` comment documents the next declaration, see [Documentation and deprecation](#documentation-and-deprecation). See [Configuration](configuration.md#several-modules) for modules that depend on each other.
 
 ## Numbers and booleans
 
@@ -866,7 +866,38 @@ interface Store {
 auto account = store->fetchAccount(7);
 ```
 
-`@swift.name`, `@objc.selector` and the other target annotations are accepted but not applied yet.
+Each language takes its own name annotation: `@swift.name`, `@objc.name`, `@kotlin.name`, `@dart.name`, and `@javascript.name` or `@typescript.name` for JavaScript and TypeScript, which must agree. The C names and the other languages do not change.
+
+```idl
+@kotlin.name("AccountStore") @swift.name("Accounts")
+interface Store {
+    @swift.name("account(for:)") @objc.selector("accountFor:error:") find(id: uint64): string;
+    move(@swift.label("_") id: uint64, @swift.label("to") folder: string): void;
+}
+```
+
+```swift
+let account = try accounts.account(for: 7)
+try accounts.move(7, to: "archive")
+```
+
+- A Swift name on an operation may list its argument labels, such as `account(for:)`, with one label per parameter. `_` omits a label. `@swift.label` names one label, and it must agree with the labels of `@swift.name`. `targets.swift.argument_labels.policy` sets the labels of everything else, see [Configuration](configuration.md#target-settings).
+- `@objc.selector` gives the whole Objective-C selector, one keyword for every parameter, including the result, `error:` and `completion:` parameters the method has.
+
+## Documentation and deprecation
+
+A `///` comment documents the next declaration, field, enum member or operation. Every language gets it in its own format: Doxygen in C and C++, DocC in Swift, KDoc in Kotlin, dartdoc in Dart and JSDoc in TypeScript.
+
+`@deprecated("message")` marks a record, variant, enum, flags, interface, callback or constant. C++ gets `[[deprecated]]`, Swift `@available(*, deprecated)`, Kotlin and Dart `@Deprecated` and TypeScript a `@deprecated` JSDoc tag, so your compiler warns where your code uses it. The generated C++, Kotlin and Dart code does not warn about its own uses. Swift has no way to silence one file, so the generated Swift module warns about its own uses too. If you build it with `-warnings-as-errors`, add `-Wwarning DeprecatedDeclaration` to keep those warnings. C and Objective-C keep the message as a `@deprecated` documentation tag, because every language's glue includes the C header.
+
+```idl
+/// A customer account.
+@deprecated("Use Customer")
+record Account {
+    /// The display name.
+    name: string;
+}
+```
 
 ## Not generated yet
 

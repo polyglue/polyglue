@@ -37,7 +37,7 @@ class Runtime {
    public:
     static Runtime& instance();
 
-    Status open(detail::Token& control);
+    Status open(const ContextLimits& limits, detail::Token& control);
     Status close(detail::Token control);
     Status releaseContext(detail::Token control);
     Status create(detail::Token scope, const polyglue_provider_descriptor& descriptor, detail::Token& owner);

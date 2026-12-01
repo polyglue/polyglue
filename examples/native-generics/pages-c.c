@@ -55,7 +55,7 @@ int main(void) {
     static const polyglue_directory_interface_directory_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_directory_interface_directory_table)}, users, labels, pair, report};
     polyglue_token context = {{0, 0}, 0, 0};
     polyglue_token owner = {{0, 0}, 0, 0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_directory_interface_directory_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     polyglue_owned_polyglue_directory_value_page_user page = {{NULL, 0}, 0, 0};

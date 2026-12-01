@@ -57,6 +57,10 @@ Status Runtime::captureValue(detail::Token scope, polyglue_value_kind kind, std:
         }
 
         value = std::make_shared<ValueBuffer>(context, kind);
+
+        if (!value->counted()) {
+            return Status::ResourceExhausted;
+        }
     }
 
     const auto captured = capture(input, value->allocate(size));

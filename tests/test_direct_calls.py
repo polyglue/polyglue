@@ -188,8 +188,8 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert "return globalThis.Object.freeze({ services, Greeter: polyglueGreeterStatics, [polyglueBridgeKey]: bridge });" in script
     assert "export declare const Greeter: ServiceType<Greeter>;" in types
     assert "export declare const Listener: ImplementableServiceType<Listener>;" in types
-    assert "    create(polyglueArg1: string): Greeter & { close(): void };" in types
-    assert "    announce(polyglueArg1: Listener, polyglueArg2: string): number;" in types
+    assert "    create(prefix: string): Greeter & { close(): void };" in types
+    assert "    announce(listener: Listener, name: string): number;" in types
     assert "    readonly Greeter: GreeterStatics;" in types
     assert "polyglue_wasm_static_polyglue_greetings_static_greeter_create(std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle) {" in glue
     assert "const auto status = polyglue_greetings_static_greeter_create(argument1, &value);" in glue

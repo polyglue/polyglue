@@ -14,3 +14,4 @@ class NativeOperation:
     result: NativeType
     async_prefix: str
     async_contract: bytes | None
+    selector: str = ""

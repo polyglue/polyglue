@@ -50,13 +50,13 @@ package enum polyglue_swift_{{ interface.c_name }}_Native {
 
 // Native code lends a scoped or one-shot callback only for the current call, so the closure borrows its reference.
 package func polyglue_swift_{{ interface.c_name }}_scoped(_ owner: polyglue_token) -> {{ closure }} {
-    { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(owner{% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_id }}: polyglueValue{{ loop.index }}{% endfor %}) }
+    { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(owner{% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_argument }}polyglueValue{{ loop.index }}{% endfor %}) }
 }
 
 // A retained callback may be kept after the call, so the closure retains its own reference.
 package func polyglue_swift_{{ interface.c_name }}_retained(_ owner: polyglue_token) throws -> @Sendable {{ closure }} {
     let reference = try PolyGlueSupport.Provider(retaining: owner)
-    return { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(reference.borrow(){% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_id }}: polyglueValue{{ loop.index }}{% endfor %}) }
+    return { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(reference.borrow(){% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_argument }}polyglueValue{{ loop.index }}{% endfor %}) }
 }
 
 // Binds a Swift closure as the provider of one callback argument.

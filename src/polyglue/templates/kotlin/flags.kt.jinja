@@ -1,6 +1,9 @@
-package {{ profile.package_declaration }}
+{% if notes.deprecates %}
+@file:kotlin.Suppress("DEPRECATION")
 
-@kotlin.jvm.JvmInline
+{% endif %}package {{ profile.package_declaration }}
+
+{{ notes.doc(definition.type.c_name) }}{{ notes.deprecated(definition.type.c_name) }}@kotlin.jvm.JvmInline
 public value class {{ definition.type.cpp_name }} private constructor(public val rawValue: kotlin.UInt) {
     public infix fun or(other: {{ definition.type.cpp_name }}): {{ definition.type.cpp_name }} = {{ definition.type.cpp_name }}(rawValue or other.rawValue)
 
@@ -12,7 +15,7 @@ public value class {{ definition.type.cpp_name }} private constructor(public val
 
     public companion object {
 {% for member in definition.members %}
-        public val `{{ member.cpp_name }}`: {{ definition.type.cpp_name }} = {{ definition.type.cpp_name }}({{ member.value }}u)
+{{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "        ") }}        public val `{{ member.cpp_name }}`: {{ definition.type.cpp_name }} = {{ definition.type.cpp_name }}({{ member.value }}u)
 {% endfor %}
 
         public fun fromBits(value: kotlin.UInt): {{ definition.type.cpp_name }} {

@@ -53,8 +53,8 @@ int main(void) {
     const polyglue_contract_id wrongContract = {{9}};
     int32_t result = 0;
 
-    CHECK(polyglue_context_open(NULL) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_context_open(&state.context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_context_open(NULL, &state.context) == POLYGLUE_OK);
     CHECK(polyglue_context_release(state.context) == POLYGLUE_INVALID_STATE);
 
     polyglue_provider_descriptor descriptor = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table.header, &state, destroy_provider};
@@ -75,7 +75,7 @@ int main(void) {
     CHECK(polyglue_provider_release(wrongOrigin) == POLYGLUE_INVALID_ORIGIN);
 
     polyglue_token otherContext = {0};
-    CHECK(polyglue_context_open(&otherContext) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &otherContext) == POLYGLUE_OK);
     polyglue_token wrongContext = owner;
     wrongContext.context = otherContext.context;
     CHECK(polyglue_provider_release(wrongContext) == POLYGLUE_STALE_HANDLE);

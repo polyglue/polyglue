@@ -2,4 +2,7 @@
 @file:kotlin.OptIn(kotlin.ExperimentalUnsignedTypes::class)
 
 {% endif %}
-package {{ profile.package_declaration }}
+{% if notes.deprecates %}
+@file:kotlin.Suppress("DEPRECATION")
+
+{% endif %}package {{ profile.package_declaration }}

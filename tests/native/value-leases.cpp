@@ -33,7 +33,7 @@ int main() {
     polyglue_token context{};
     polyglue_token owner{};
     const std::array<std::uint8_t, 2> input{0, 255};
-    ValueLeasesTest::check(polyglue_context_open(&context) == POLYGLUE_OK);
+    ValueLeasesTest::check(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
     ValueLeasesTest::check(polyglue_value_copy(context, POLYGLUE_VALUE_BYTES, {input.data(), input.size()}, &owner) == POLYGLUE_OK);
 
     polyglue::test::CallbackGate gate;

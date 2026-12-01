@@ -1,4 +1,8 @@
-{% macro decode_result(result, profile) -%}
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
+
+{% endif %}{% macro decode_result(result, profile) -%}
 {% set success, failure = result.result_arguments %}
 {% set type = profile.type(result) %}
 switch (output[0]) {

@@ -1,5 +1,5 @@
 {% for constant in plan.constants if not constant.type.optional_payload %}
-{% set element = constant.type.array_element or constant.type.list_element %}
+{{ c_notes.doc(constant.c_name) }}{% set element = constant.type.array_element or constant.type.list_element %}
 {% if element %}
 {% if constant.default.payload %}
 static const {{ element.c_name }} polyglue_private_constant_{{ constant.c_name | lower }}[] = { {% for item in constant.default.payload %}{{ c_scalar(element, item, members) }}{% if not loop.last %}, {% endif %}{% endfor %} };

@@ -57,6 +57,11 @@ Status Runtime::prepare(detail::Token control, detail::Token owner, polyglue_con
     }
 
     state = std::make_shared<AsyncOperation>(context, operationContract);
+
+    if (!state->counted) {
+        return Status::ResourceExhausted;
+    }
+
     state->work = std::make_shared<AsyncWork>(provider, entry);
     asyncTickets.emplace(token.ticket, AsyncTicket{token.context, state});
     state->work->arguments.accept(arguments);

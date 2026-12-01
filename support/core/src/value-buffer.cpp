@@ -7,12 +7,15 @@
 namespace polyglue {
 
 ValueBuffer::ValueBuffer(std::shared_ptr<Context> context, polyglue_value_kind kind) : storedContext(std::move(context)), storedKind(kind) {
-    storedContext->liveValues.fetch_add(1, std::memory_order_relaxed);
+    storedCounted = storedContext->reserve(ContextCounter::values);
 }
 
 ValueBuffer::~ValueBuffer() {
     storedStorage.reset();
-    storedContext->retire(storedContext->liveValues);
+
+    if (storedCounted) {
+        storedContext->retire(storedContext->liveValues);
+    }
 }
 
 std::span<std::uint8_t> ValueBuffer::allocate(std::uint64_t size) {

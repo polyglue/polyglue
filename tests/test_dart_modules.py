@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+from generated_files import body
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -94,6 +95,6 @@ def test_dart_names_generic_instances_after_their_c_names_and_aliases_them(tmp_p
     barrel = read(output / "dart/lib/polyglue.dart")
     assert "export 'src/polyglue_kit_value_box_int32.dart' show BoxInt32;" in barrel
     assert "export 'src/polyglue_kit_value_text_box.dart';" in barrel
-    assert read(output / "dart/lib/src/polyglue_kit_value_text_box.dart") == "import 'polyglue_kit_value_box_string.dart';\n\n/// The `specialize` name of BoxString.\ntypedef TextBox = BoxString;\n"
+    assert body(read(output / "dart/lib/src/polyglue_kit_value_text_box.dart")) == "import 'polyglue_kit_value_box_string.dart';\n\n/// The `specialize` name of BoxString.\ntypedef TextBox = BoxString;\n"
     assert "final class BoxInt32 {" in read(output / "dart/lib/src/polyglue_kit_value_box_int32.dart")
     assert "List<BoxInt32> boxes" in read(output / "dart/lib/src/polyglue_kit_value_holder.dart")

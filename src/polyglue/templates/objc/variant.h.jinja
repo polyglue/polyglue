@@ -23,7 +23,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// Holds exactly one of its cases. Create it with the factory of a case and read the case it holds from tag.
+{{ notes.doc(variant.type.c_name) }}/// Holds exactly one of its cases. Create it with the factory of a case and read the case it holds from tag.
 NS_SWIFT_NAME({{ variant.type.cpp_name }})
 __attribute__((objc_subclassing_restricted))
 @interface {{ name }} : NSObject

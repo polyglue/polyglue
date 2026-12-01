@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from generated_files import body
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -76,7 +77,7 @@ def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_modul
     compiler.generate("c", tmp_path / "native")
 
     assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "native/polyglue-native.h").read_bytes()
-    assert (output / "objc/module.modulemap").read_text(encoding="utf-8").startswith(f"module {expected_module} {{")
+    assert body((output / "objc/module.modulemap").read_text(encoding="utf-8")).startswith(f"module {expected_module} {{")
     assert f"@interface {expected_prefix}Item : NSObject" in (output / "objc/polyglue-demo-value-item.h").read_text(encoding="utf-8")
     reader = (output / "objc/polyglue-demo-interface-reader.h").read_text(encoding="utf-8")
     assert f"@interface {expected_prefix}ReaderService : NSObject" in reader

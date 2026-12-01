@@ -39,7 +39,7 @@ int main(void) {
     polyglue_token subscription = {{0, 0}, 0, 0};
     const polyglue_token empty = {{0, 0}, 0, 0};
     polyglue_ticker_stream_value_quote_event event;
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_ticker_interface_ticker_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     CHECK(polyglue_ticker_call_ticker_quotes(context, owner, 1, &operation) == POLYGLUE_OK);

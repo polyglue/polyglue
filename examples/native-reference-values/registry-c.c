@@ -77,7 +77,7 @@ int main(void) {
     polyglue_token owner = {{0, 0}, 0, 0};
     const polyglue_bytes_view hello = {(const uint8_t*)"hello", 5};
     const polyglue_bytes_view other = {(const uint8_t*)"x", 1};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_registry_interface_greeter_bind(context, &greeterTable, NULL, destroy_greeter, &greeter) == POLYGLUE_OK);
     CHECK(polyglue_registry_interface_registry_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 

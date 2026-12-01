@@ -2,7 +2,7 @@
 
 {% if interface.pure_static %}
 /** Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances. */
-public object {{ interface.cpp_name }} {
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public object {{ interface.cpp_name }} {
 {% for operation in interface.statics %}
     public fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} = {{ profile.binding(interface) }}.`{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`{% if not loop.last %}, {% endif %}{% endfor %})
 {% endfor %}
@@ -10,13 +10,13 @@ public object {{ interface.cpp_name }} {
 {% else %}
 {% set parent = interface.ancestors[0].cpp_name if interface.ancestors else "java.lang.AutoCloseable" %}
 {% if interface.implementable_in("kotlin") %}
-public interface {{ interface.cpp_name }} : {{ parent }} {
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public interface {{ interface.cpp_name }} : {{ parent }} {
 {% else %}
 /** Implemented in {{ interface.implementations | join(", ") }}. Kotlin calls it and cannot implement it. */
-public sealed interface {{ interface.cpp_name }} : {{ parent }} {
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public sealed interface {{ interface.cpp_name }} : {{ parent }} {
 {% endif %}
 {% for operation in interface.operations %}
-    {{ "suspend " if operation.async_contract else "" }}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ "suspend " if operation.async_contract else "" }}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }}
 {% endfor %}
 
     /** Releases this reference. An implementation can override it to release its own resources. */

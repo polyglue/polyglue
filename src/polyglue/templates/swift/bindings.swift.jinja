@@ -72,7 +72,7 @@
 {%- endmacro %}
 {% macro call_method(op, receiver, signature) %}
 {% set scoped = op.arguments | selectattr("type.callback") | rejectattr("type.lifetime", "eq", "retained") | list %}
-    {{ signature }}({% if receiver == "parameter" %}_ owner: polyglue_token{% if op.arguments %}, {% endif %}{% endif %}{% for arg in op.arguments %}{{ arg.cpp_name | swift_id }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+    {{ signature }}({% if receiver == "parameter" %}_ owner: polyglue_token{% if op.arguments %}, {% endif %}{% endif %}{% for arg in op.arguments %}{{ arg.cpp_name | swift_label }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
 {% if scoped %}
 {# A scoped or one-shot closure only lives for the call, so it is lent without escaping and cleared when the call returns. #}
 {% set depth = namespace(value=0) %}
@@ -118,7 +118,7 @@ package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op
 
     do {
 {% if op.result.c_name != "void" %}
-        let value = try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name }}: {{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
+        let value = try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_argument }}{{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% if op.result.interface %}
         // The lent reference stays alive until the caller has retained the result during submit.
         let lent = try polyglueLend(value)
@@ -142,7 +142,7 @@ package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op
         return POLYGLUE_OK
 {% endif %}
 {% else %}
-        try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name }}: {{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
+        try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_argument }}{{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
         return POLYGLUE_OK
 {% endif %}
     } catch let error as PolyGlueRuntimeError {
@@ -184,9 +184,9 @@ public typealias PolyGlueVoidResult<Failure: Swift.Sendable> = PolyGlue.PolyGlue
 {% if record.type.variant %}
 {% include "swift/variant.swift.jinja" %}
 {% else %}
-public struct {{ record.type | swift_type }}: Swift.Sendable {
+{{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}public struct {{ record.type | swift_type }}: Swift.Sendable {
 {% for field in record.fields %}
-    public let {{ field.cpp_name | swift_id }}: {{ field.type | swift_type }}
+{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    public let {{ field.cpp_name | swift_id }}: {{ field.type | swift_type }}
 {% endfor %}
 
     public init({% for field in record.fields %}{{ field.cpp_name | swift_id }} polyglueField{{ loop.index }}: {{ field.type | swift_type }}{% if field.default is not none %} = {{ field | swift_default(members) }}{% elif field.type.optional_payload %} = nil{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}) {
@@ -267,10 +267,10 @@ package func polyglueOffer_{{ stream.stream }}(_ producer: polyglue_token, _ val
 {% if interface.callback %}
 {% include "swift/callback.swift.jinja" %}
 {% elif interface.pure_static %}
-/// Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances.
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}/// Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances.
 public enum {{ interface.cpp_name }} {
 {% for op in interface.statics %}
-{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
 {% if not loop.last %}
 
 {% endif %}
@@ -280,7 +280,7 @@ public enum {{ interface.cpp_name }} {
 {% set parent = interface.ancestors[0] if interface.ancestors else none %}
 {% set subclass = parent and not parent.implementable_in("swift") %}
 {% set inherited = interface.c_name in descendants %}
-/// Implemented in {{ interface.implementations | join(", ") }}. Swift calls it and cannot implement it.
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}/// Implemented in {{ interface.implementations | join(", ") }}. Swift calls it and cannot implement it.
 public {{ "class" if inherited else "final class" }} {{ interface.cpp_name }}: {% if subclass %}{{ parent.cpp_name }}, @unchecked Swift.Sendable{% else %}{% if parent %}{{ parent.cpp_name }}, {% endif %}PolyGlueSupport.ProviderBacked, {{ "@unchecked Swift.Sendable" if inherited else "Swift.Sendable" }}{% endif %} {
 {% if not subclass %}
     package let provider: PolyGlueSupport.Provider
@@ -291,15 +291,15 @@ public {{ "class" if inherited else "final class" }} {{ interface.cpp_name }}: {
 {% endif %}
 {% for op in interface.statics %}
 
-{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
 {% endfor %}
 {% for op in interface.operations %}
 
 {% if op.async_contract %}
 {% set receiver = "provider" %}
-{% include "swift/async-consumer.swift.jinja" %}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{% include "swift/async-consumer.swift.jinja" %}
 {% else %}
-{{ call_method(op, "borrow", "public func " ~ (op.cpp_name | swift_id)) }}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ call_method(op, "borrow", "public func " ~ (op.cpp_name | swift_id)) }}
 {% endif %}
 {% endfor %}
 {% for ancestor, op in swift_inherited(interface) %}
@@ -348,9 +348,9 @@ extension ServiceRegistry {
 }
 {% else %}
 {# A derived protocol refines Sendable, so a conditional cast to it keeps the Sendable implementation a binding needs. #}
-public protocol {{ interface.cpp_name }}: {{ interface.ancestors[0].cpp_name if interface.ancestors else "Swift.AnyObject" }}{% if interface.has_async or interface.ancestors %}, Swift.Sendable{% endif %} {
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public protocol {{ interface.cpp_name }}: {{ interface.ancestors[0].cpp_name if interface.ancestors else "Swift.AnyObject" }}{% if interface.has_async or interface.ancestors %}, Swift.Sendable{% endif %} {
 {% for op in interface.operations %}
-    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) {% if op.async_contract %}async {% endif %}throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif +%}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) {% if op.async_contract %}async {% endif %}throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif +%}
 {% endfor %}
 }
 
@@ -358,7 +358,7 @@ public protocol {{ interface.cpp_name }}: {{ interface.ancestors[0].cpp_name if 
 /// The static operations of {{ interface.cpp_name }}, implemented in {{ interface.implementations | reject("eq", "swift") | join(", ") }}. A Swift protocol cannot host type-level calls, so they live here.
 public enum {{ interface.cpp_name }}Statics {
 {% for op in interface.statics %}
-{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
 {% if not loop.last %}
 
 {% endif %}

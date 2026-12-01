@@ -95,7 +95,7 @@ class SensorChecks {
     static void verifyCloseBeforeWatch() {
         polyglue_token context{};
         polyglue_token owner{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         CHECK(bind_inline_sensor(context, &owner) == POLYGLUE_OK);
         // clang-format off
         const auto start = [&](polyglue_token* operation) {

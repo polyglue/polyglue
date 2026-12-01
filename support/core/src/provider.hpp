@@ -19,7 +19,7 @@ class Provider {
     Provider(const Provider&) = delete;
     Provider& operator=(const Provider&) = delete;
 
-    void accept() noexcept;
+    bool accept() noexcept;
     const polyglue_provider_descriptor& descriptor() const noexcept;
     Attachment* attachment() const noexcept;
     const std::vector<polyglue_provider_view>& views() const noexcept;

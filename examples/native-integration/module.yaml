@@ -1,0 +1,6 @@
+module:
+  name: tally
+sources: [tally.idl]
+targets:
+  cpp:
+    namespace: tally

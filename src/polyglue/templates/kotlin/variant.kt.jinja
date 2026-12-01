@@ -1,7 +1,7 @@
 {% include "kotlin/package.kt.jinja" %}
 
 {% set variant = record %}
-public sealed class {{ variant.type.cpp_name }} {
+{{ notes.doc(variant.type.c_name) }}{{ notes.deprecated(variant.type.c_name) }}public sealed class {{ variant.type.cpp_name }} {
 {% for case in variant.fields %}
 {% set payload = case.type.optional_payload or case.type %}
 {% if case.type.c_name == "void" %}

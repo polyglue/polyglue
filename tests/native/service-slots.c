@@ -273,7 +273,7 @@ static void test_rejections(void) {
     device local = {2, 0};
     device spare = {3, 0};
     int32_t name = 0;
-    CHECK(polyglue_context_open(&other) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &other) == POLYGLUE_OK);
 
     const polyglue_token outsider = create(other, &foreign);
     CHECK(polyglue_service_set(key, outsider) == POLYGLUE_INVALID_ORIGIN);

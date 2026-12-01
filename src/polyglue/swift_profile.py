@@ -1,6 +1,5 @@
 from polyglue.name_words import NAME_WORDS
 from polyglue.native_interface import NativeInterface
-from polyglue.native_names import lower_names
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -115,6 +114,15 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
 
 def swift_identifier(name: str) -> str:
     return f"`{name}`" if name in KEYWORDS else name
+
+
+# An argument label of `_` omits the label at the call site, so it is never escaped.
+def swift_label(name: str) -> str:
+    return name if name == "_" else swift_identifier(name)
+
+
+def swift_argument(name: str) -> str:
+    return "" if name == "_" else f"{swift_identifier(name)}: "
 
 
 # A date and a variant validate what they read, so every value that holds one can fail to convert.
@@ -292,16 +300,16 @@ def swift_arena_values(plan: NativePlan) -> list[NativeRecord | NativeType]:
 
 # Swift names constants in camelCase (section 7.2), while the shared plan carries the C++ names.
 def swift_constant_names(plan: NativePlan, span: SourceSpan) -> dict[str, str]:
-    return {constant.c_name: lower_names(constant.logical_name, span)[1] for constant in plan.constants}
+    return {constant.c_name: constant.cpp_name for constant in plan.constants}
 
 
-# Swift names enum cases, flags members and variant cases in camelCase (section 7.2).
+# Swift names enum cases and flags members through its naming policy, camelCase by default (section 7.2), or @swift.name.
 def swift_member_names(plan: NativePlan) -> dict[tuple[str, int], str]:
-    return {(definition.type.c_name, member.value): NAME_WORDS.resolve(member.logical_name, "camelCase") for definition in plan.enums for member in definition.members}
+    return {(definition.type.c_name, member.value): member.cpp_name for definition in plan.enums for member in definition.members}
 
 
 def swift_variant_cases(plan: NativePlan) -> dict[tuple[str, str], str]:
-    return {(record.type.c_name, case.c_name): NAME_WORDS.resolve(case.logical_name, "camelCase") for record in plan.records if record.type.variant for case in record.fields}
+    return {(record.type.c_name, case.c_name): case.cpp_name for record in plan.records if record.type.variant for case in record.fields}
 
 
 # The interfaces that inherit an interface, deepest first, so a received reference becomes the most derived type its provider advertises.

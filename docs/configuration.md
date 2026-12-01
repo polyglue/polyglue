@@ -73,6 +73,12 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 | `excludes` | `[]` | Files or patterns removed from `sources`. |
 | `dependencies.<alias>.path` | None | The `module.yaml` of a module whose types you import. |
 | `dependencies.<alias>.version` | Any version | The exact version the dependency must declare. |
+| `file_header.generated_warning` | `true` | Starts every generated source with a comment that says PolyGlue generated it. |
+| `file_header.copyright` | None | A copyright line added to the header. |
+| `file_header.license` | None | A license identifier, written as `SPDX-License-Identifier: <license>`. |
+| `file_header.include_generator_version` | `false` | Adds the PolyGlue version to the header. |
+| `file_header.include_source_path` | `false` | Adds the `sources` patterns of the module to the header. |
+| `naming.<category>` | See [Naming](#naming) | Case style and affixes of public names in every target. |
 
 ## Target settings
 
@@ -85,7 +91,9 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.c.prefix` | `polyglue_` plus the module name | Prefix of every C symbol. All languages share the C layer, so this prefix applies to every target. |
 | `targets.c.include_prefix`, `targets.cpp.include_prefix` | None | Writes the headers as `include/<prefix>/<module>.h` and `.hpp`, so you include them as `<prefix>/<module>.hpp`. Required when another module imports this one in C or C++. |
 | `targets.cpp.namespace` | The module name, with `.` replaced by `::` | C++ namespace. |
-| `targets.cpp.naming.<category>` | See [C++ naming](#c-naming) | Case style and affixes of C++ names. |
+| `targets.<named>.naming.<category>` | The module `naming`, see [Naming](#naming) | Case style and affixes of one target's public names. `<named>` is `cpp`, `swift`, `objc`, `kotlin`, `dart` or `wasm`. |
+| `targets.swift.argument_labels` | None | Swift argument label settings. |
+| `targets.swift.argument_labels.policy` | `parameter_names` | Swift argument labels: `parameter_names` labels every argument with its name, `omit_first` omits the first label and `omit_all` omits every label. `@swift.label` and the labels of `@swift.name` win over the policy. |
 | `targets.objc.module` | The module name in PascalCase | Clang module name for Objective-C and Swift imports. |
 | `targets.swift.module` | The module name in PascalCase | Swift module name. Modules that import this one write `import` with it, so compile the generated Swift with the same `-module-name`. |
 | `targets.objc.prefix` | `PolyGlue` plus the module name in PascalCase | Objective-C class prefix. An empty string means no prefix. |
@@ -97,26 +105,30 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.objc.include_prefix` | None | Writes the C header of the Objective-C bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Objective-C. |
 | `targets.dart.package` | `polyglue_generated_<module>` | Dart package name in the generated `pubspec.yaml`. |
 | `targets.dart.include_prefix` | None | Writes the C header of the Dart bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Dart. |
+| `targets.<target>.file_header` | The module `file_header` | Header settings for one target. |
+| `targets.<target>.file_header.<header>` | The module `file_header` key | One header key for one target, which wins over the module key. |
 | `targets.<target>.templates.directory` | None | Folder searched for custom templates. See [Custom templates](templates.md). |
 | `targets.<target>.templates.overrides.<template>` | None | File that replaces one built-in template, keyed by its template ID. |
 | `targets.<target>.templates.inherit_builtin` | `true` | Whether templates without a custom file come from the built-in catalog. |
 
 Unknown keys and invalid values stop the command with the key path and the line of that key in the YAML file. Nothing is written.
 
-## C++ naming
+## Naming
 
-`targets.cpp.naming` changes the case and affixes of C++ names. The IDL names and the C layer do not change.
+`naming` changes the case and affixes of the public names of every target. `targets.<target>.naming` changes one target and wins over the module setting one property at a time, so a target can change only a prefix and keep the module's case. The IDL names and the C layer do not change.
 
 ```yaml
+naming:
+  types: {suffix: Model}
 targets:
   cpp:
     naming:
-      types: {suffix: Model}
       interfaces: {prefix: I, suffix: ""}
       methods: snake_case
+  kotlin: {}
 ```
 
-With this, `record User` becomes `UserModel`, `interface Store` becomes `IStore` and `findUser` becomes `find_user`.
+With this, `record User` becomes `UserModel` in C++ and Kotlin, `interface Store` becomes `IStore` in C++ and `findUser` becomes `find_user` in C++.
 
 | Category | Default | Inherits from |
 | --- | --- | --- |
@@ -128,7 +140,7 @@ With this, `record User` becomes `UserModel`, `interface Store` becomes `IStore`
 | `enum_values` | PascalCase | |
 | `constants` | SCREAMING_SNAKE_CASE | |
 
-The case styles are `PascalCase`, `camelCase`, `snake_case` and `SCREAMING_SNAKE_CASE`. Naming settings for the other languages are not available yet.
+The case styles are `PascalCase`, `camelCase`, `snake_case` and `SCREAMING_SNAKE_CASE`. A name annotation such as `@kotlin.name` always wins over the naming settings. Swift and Kotlin spell enum cases and constants in their own style.
 
 ## Several modules
 

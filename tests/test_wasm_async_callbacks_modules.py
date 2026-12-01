@@ -28,9 +28,9 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     # A JavaScript caller starts the operation and takes the result after the readiness signal.
     assert 'return bridge.invokeAsync(retained, "_polyglue_wasm_start_polyglue_tasks_call_scheduler_twice", "_polyglue_wasm_take_polyglue_tasks_call_scheduler_twice", 1, 1, false, false, (input, inputValues) => {' in js
     assert "}, (output, outputValues) => outputValues.readText(0), []);" in js
-    assert "twice(polyglueArg1: bigint): globalThis.Promise<bigint>;" in types
+    assert "twice(value: bigint): globalThis.Promise<bigint>;" in types
     assert "refuse(): globalThis.Promise<void>;" in types
-    assert "run(polyglueArg1: Job): globalThis.Promise<string>;" in types
+    assert "run(job: Job): globalThis.Promise<string>;" in types
     assert 'extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_polyglue_tasks_call_scheduler_twice(std::uint32_t owner, std::uint32_t arguments, std::uint32_t inputHandle, std::uint32_t pending, std::uint32_t key) {' in cpp
     assert "return started == POLYGLUE_OK ? polyglue_wasm::AsyncWatch::start(operation, pending, key) : started;" in cpp
     assert "return polyglue_private_polyglue_tasks_async_scheduler_twice_deliver(token, materialize, &delivery);" in cpp
@@ -59,8 +59,8 @@ def test_wasm_async_operations_lend_and_hand_over_interface_references(tmp_path)
 def test_wasm_callbacks_are_functions_with_their_declared_lifetimes(tmp_path):
     js, types, cpp = generate(EXAMPLES / "tasks/module.yaml", tmp_path / "bundle")
 
-    assert "export type Progress = (polyglueArg1: number, polyglueArg2: number) => boolean;" in types
-    assert "export type Label = (polyglueArg1: string) => string;" in types
+    assert "export type Progress = (done: number, total: number) => boolean;" in types
+    assert "export type Label = (value: string) => string;" in types
     assert "input.set(polyglueLendProgress(polyglueExchange.bridge, polyglueArg2, polyglueExchange.lent), 1);" in js
     assert "function polyglueCallableProgress(bridge, token) {" in js
     assert 'provider.watch(polyglueReceiveProgress(polyglueExchange, input, 0, "scoped"))' in js

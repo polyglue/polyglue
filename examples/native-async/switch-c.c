@@ -67,7 +67,7 @@ int main(void) {
     Fixture fixture = {0};
     polyglue_token context = {0};
     polyglue_token owner = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_async_example_interface_toggle_bind(context, &table, &fixture, destroy, &owner) == POLYGLUE_OK);
 
     uint8_t value = 0;

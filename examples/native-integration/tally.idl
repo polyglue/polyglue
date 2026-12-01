@@ -1,0 +1,4 @@
+interface Counter +cpp {
+    static create(start: int32): Counter;
+    next(): int32;
+}

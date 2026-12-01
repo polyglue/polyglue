@@ -40,14 +40,14 @@ def test_wasm_enum_and_flags_lists_check_every_element_in_both_directions(tmp_pa
     assert 'inputValues.writeScalarList(0, polyglueArg1, "Int32Array", (item) => polyglueRequireMode(item), PolyGlueStatus.InvalidArgument);' in js
     assert 'outputValues.readCheckedList(0, "Uint32Array", polyglueRequireAccess)' in js
     assert 'outputValues.writeScalarList(0, value, "Int32Array", (item) => polyglueRequireMode(item), PolyGlueStatus.InvalidDescriptor);' in js
-    assert "modes(polyglueArg1: globalThis.ReadonlyArray<Mode>): globalThis.ReadonlyArray<Mode>;" in types
+    assert "modes(input: globalThis.ReadonlyArray<Mode>): globalThis.ReadonlyArray<Mode>;" in types
 
 
 def test_wasm_results_are_tagged_objects_and_discriminated_unions(tmp_path):
     js, types, cpp = generate(tmp_path)
 
-    assert "login(polyglueArg1: string): { readonly ok: true; readonly value: number } | { readonly ok: false; readonly error: Denial };" in types
-    assert "reset(polyglueArg1: string): { readonly ok: true } | { readonly ok: false; readonly error: Failure };" in types
+    assert "login(user: string): { readonly ok: true; readonly value: number } | { readonly ok: false; readonly error: Denial };" in types
+    assert "reset(user: string): { readonly ok: true } | { readonly ok: false; readonly error: Failure };" in types
     assert "decodeResult(output[0], () => globalThis.Object.freeze({ ok: true }), () => globalThis.Object.freeze({ ok: false, error: polyglueReadFailure(output, 1, outputValues) }))" in js
     assert "const polyglueResult = requireResult(value); if (polyglueResult.ok) { output[0] = 0n; output[1] = globalThis.BigInt.asUintN(64, globalThis.BigInt(requireInteger(polyglueResult.value, 32, true))); }" in js
     assert "decodeResult, decodeSet, decodeUuid, encodeFloat, encodeUuid" in js and "requireRecord, requireResult, requireSet, requireUuid }" in js
@@ -63,8 +63,8 @@ def test_wasm_lists_of_records_sets_and_maps_cross_packed_and_overloads_keep_the
     assert "this.#tags = requireKeys(polyglueField2, (key) => requireText(key));" in js
     assert "return new globalThis.Set(this.#tags);" in js and "return this.#grid.map((item) => item.slice());" in js
     assert "readonly books: globalThis.ReadonlyArray<Book>;" in types and "readonly ratings: globalThis.ReadonlyMap<string, number>;" in types
-    assert "merge(polyglueArg1: globalThis.ReadonlySet<bigint>, polyglueArg2: globalThis.ReadonlySet<bigint>): globalThis.ReadonlySet<bigint>;" in types
-    assert "findByCode(polyglueArg1: number): string;" in types and "findByTitle(polyglueArg1: string): number;" in types and "find(" not in types
+    assert "merge(left: globalThis.ReadonlySet<bigint>, right: globalThis.ReadonlySet<bigint>): globalThis.ReadonlySet<bigint>;" in types
+    assert "findByCode(code: number): string;" in types and "findByTitle(title: string): number;" in types and "find(" not in types
     assert "static polyglue_status readPolyglueChecksListValueBook(" in cpp and "static polyglue_status readPolyglueChecksSetString(" in cpp
     assert "#include <polyglue/record-list-words.hpp>" in cpp
 

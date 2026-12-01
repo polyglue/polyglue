@@ -7,9 +7,9 @@
 {% set _ = captured_fields.append(field) %}
 {% endif %}
 {% endfor %}
-public {% if not captured_fields %}data {% endif %}class {{ record.type.cpp_name }}(
+{{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}public {% if not captured_fields %}data {% endif %}class {{ record.type.cpp_name }}(
 {% for field in record.fields %}
-{{ "    " }}{% if field not in captured_fields %}val {% endif %}`{{ field.cpp_name }}`: {{ profile.type(field.type) }}{% if field.default is not none %} = {{ field | kotlin_default(members) }}{% elif field.type.optional_payload %} = null{% endif %},
+{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}{{ "    " }}{% if field not in captured_fields %}val {% endif %}`{{ field.cpp_name }}`: {{ profile.type(field.type) }}{% if field.default is not none %} = {{ field | kotlin_default(members) }}{% elif field.type.optional_payload %} = null{% endif %},
 {% endfor %}
 ){% if captured_fields %} {
 {% for field in captured_fields %}

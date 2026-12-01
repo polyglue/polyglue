@@ -1,4 +1,4 @@
-    {{ "public " if receiver == "provider" else "package " }}func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+    {{ "public " if receiver == "provider" else "package " }}func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
 {% if receiver == "provider" %}
         let owner = provider.borrow()
         let context = try ServiceRegistry.context()

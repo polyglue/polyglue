@@ -18,6 +18,9 @@ select_flutter_target() {
             deployment=15.0
             deployment_setting=MACOSX_DEPLOYMENT_TARGET
             ;;
+        linux | windows)
+            platform=$device
+            ;;
         *)
             platform=ios
             deployment=18.0
@@ -38,6 +41,11 @@ configure_flutter_native_target() {
             ;;
         ios)
             set -- "$@" -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator "-DCMAKE_OSX_ARCHITECTURES=$architecture" "-DCMAKE_OSX_DEPLOYMENT_TARGET=$deployment"
+            ;;
+        windows)
+            # MSVC comes from the Visual Studio generator, which needs no developer prompt.
+            cmake -DCMAKE_BUILD_TYPE=Release "$@"
+            return
             ;;
     esac
 

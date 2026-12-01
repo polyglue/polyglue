@@ -1,4 +1,8 @@
-import 'dart:ffi';
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
+
+{% endif %}import 'dart:ffi';
 
 {% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
 {% if not profile.call_only(interface) %}

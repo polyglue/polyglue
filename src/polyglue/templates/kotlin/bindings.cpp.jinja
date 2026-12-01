@@ -347,7 +347,7 @@ using ::{{ plan.namespace }}::detail::JniBridge;
 
 {% for interface in plan.interfaces %}
 {% if interface.implementable_in("kotlin") %}
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeBind(JNIEnv* env, jobject, jlongArray context, jobject callback, jlongArray output) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeBind(JNIEnv* env, jobject, jlongArray context, jobject callback, jlongArray output) {
     polyglue_token control{};
 
     if (!polyglue_jni::Values::matches<4>(env, output) || !polyglue_jni::Values::readToken(env, context, control)) {
@@ -374,7 +374,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(in
 
 {% endif %}
 {% if interface.has_async and interface.implementable_in("kotlin") %}
-extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeFinish(JNIEnv* env, jobject, jint operation, jlongArray completionWords, jlongArray executionWords, jint status, jlongArray result, jobjectArray resultBytes) {
+extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeFinish(JNIEnv* env, jobject, jint operation, jlongArray completionWords, jlongArray executionWords, jint status, jlongArray result, jobjectArray resultBytes) {
     polyglue_token completion{};
     polyglue_token execution{};
 
@@ -401,7 +401,7 @@ extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ profile.binding(in
 
 {% endif %}
 {% if interface.has_async %}
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeStart(JNIEnv* env, jobject, jlongArray context, jlongArray owner, jlongArray cancellation, jint operation, jlongArray arguments, jobjectArray argumentBytes, jobject consumer) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeStart(JNIEnv* env, jobject, jlongArray context, jlongArray owner, jlongArray cancellation, jint operation, jlongArray arguments, jobjectArray argumentBytes, jobject consumer) {
     polyglue_token control{};
     polyglue_token provider{};
     polyglue_token token{};
@@ -424,35 +424,35 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(in
 
 {% endif %}
 {% if interface.implementable_in("kotlin") and not interface.callback %}
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeSet(JNIEnv* env, jobject, jlongArray owner) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeSet(JNIEnv* env, jobject, jlongArray owner) {
     return polyglue_jni::Values::statusWord(polyglue_jni::Services::set(env, {{ interface.c_name }}_service_key(), owner));
 }
 {% endif %}
 
 {% if not interface.pure_static and not interface.callback %}
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeGet(JNIEnv* env, jobject, jlongArray owner) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeGet(JNIEnv* env, jobject, jlongArray owner) {
     return polyglue_jni::Values::statusWord(polyglue_jni::Services::get(env, {{ interface.c_name }}_service_key(), owner));
 }
 
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeClear(JNIEnv*, jobject) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeClear(JNIEnv*, jobject) {
     return polyglue_jni::Values::statusWord(polyglue_service_clear({{ interface.c_name }}_service_key()));
 }
 
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeContains(JNIEnv* env, jobject, jintArray present) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeContains(JNIEnv* env, jobject, jintArray present) {
     return polyglue_jni::Values::statusWord(polyglue_jni::Services::contains(env, {{ interface.c_name }}_service_key(), present));
 }
 
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeNotify(JNIEnv*, jobject) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeNotify(JNIEnv*, jobject) {
     return polyglue_jni::Values::statusWord(polyglue_service_notify({{ interface.c_name }}_service_key()));
 }
 
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeObserve(JNIEnv* env, jobject, jobject observer, jlongArray observation) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeObserve(JNIEnv* env, jobject, jobject observer, jlongArray observation) {
     return polyglue_jni::Values::statusWord(polyglue_jni::Services::observe(env, {{ interface.c_name }}_service_key(), observer, observation));
 }
 {% endif %}
 
 {% if profile.operations(interface) | rejectattr("async_contract") | list %}
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeInvoke(JNIEnv* env, jobject, jlongArray owner, jint operation, jlongArray arguments, jobjectArray argumentBytes, jlongArray result, jobjectArray resultBytes) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeInvoke(JNIEnv* env, jobject, jlongArray owner, jint operation, jlongArray arguments, jobjectArray argumentBytes, jlongArray result, jobjectArray resultBytes) {
     polyglue_token token{};
 
     if (!polyglue_jni::Values::readToken(env, owner, token)) {
@@ -473,7 +473,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(in
 
 {% endif %}
 {% if interface.ancestors %}
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeSupports(JNIEnv* env, jobject, jlongArray owner) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeSupports(JNIEnv* env, jobject, jlongArray owner) {
     polyglue_token token{};
 
     if (!polyglue_jni::Values::readToken(env, owner, token)) {
@@ -485,7 +485,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(in
 
 {% endif %}
 {% if interface.statics %}
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeStatic(JNIEnv* env, jobject, jint operation, jlongArray arguments, jobjectArray argumentBytes, jlongArray result, jobjectArray resultBytes) {
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeStatic(JNIEnv* env, jobject, jint operation, jlongArray arguments, jobjectArray argumentBytes, jlongArray result, jobjectArray resultBytes) {
     switch (operation) {
 {% for operation in interface.statics %}
         case {{ loop.index0 }}:

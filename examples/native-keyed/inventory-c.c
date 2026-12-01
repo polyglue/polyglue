@@ -53,7 +53,7 @@ int main(void) {
     static const polyglue_inventory_interface_inventory_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_inventory_interface_inventory_table)}, echo, codes, group, lookup};
     polyglue_token context = {{0, 0}, 0, 0};
     polyglue_token owner = {{0, 0}, 0, 0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_inventory_interface_inventory_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     const int64_t distinct[3] = {9, -1, 4};

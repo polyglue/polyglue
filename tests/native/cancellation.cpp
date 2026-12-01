@@ -60,7 +60,7 @@ class CancellationTest {
         polyglue_token source{};
         polyglue_token token{};
         polyglue_token retained{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
         CHECK(polyglue_cancel_token_retain(token, &retained) == POLYGLUE_OK);
@@ -88,7 +88,7 @@ class CancellationTest {
         polyglue_token context{};
         polyglue_token source{};
         polyglue_token token{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
         polyglue::test::CallbackGate gate;
@@ -130,7 +130,7 @@ class CancellationTest {
             polyglue_token context{};
             polyglue_token source{};
             polyglue_token token{};
-            CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+            CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
             CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK);
             CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
             std::barrier gate(2);
@@ -180,7 +180,7 @@ class CancellationTest {
         polyglue_token context{};
         polyglue_token source{};
         polyglue_token token{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
         polyglue::test::CallbackGate gate;
@@ -245,7 +245,7 @@ class CancellationTest {
         polyglue_token otherContext{};
         polyglue_token otherSource{};
         polyglue_token otherToken{};
-        CHECK(polyglue_context_open(&otherContext) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &otherContext) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_create(otherContext, &otherSource) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_token(otherSource, &otherToken) == POLYGLUE_OK);
         const auto foreign = prepare(context, untouched);

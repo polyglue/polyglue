@@ -72,6 +72,8 @@ cmake --build build/app
 
 The runtime builds as a static library by default. Pass `-DPOLYGLUE_SHARED=ON` to build it as a shared library.
 
+The bundle also has a `polyglue-integration.cmake`. Instead of adding the support folder yourself, include that file and call `polyglue_attach_generated(app)`. The [C++ guide](cpp.md#use-the-integration-file) shows it.
+
 ## Contexts and providers
 
 Everything in PolyGlue happens inside a context. A context owns the providers and handles that you create in it. You open it once, use it, and close it at the end.
@@ -79,6 +81,19 @@ Everything in PolyGlue happens inside a context. A context owns the providers an
 A provider is your implementation of an interface. You write one C function per operation, put the functions in the generated table, and bind the table. Binding gives you an owner handle of type `polyglue_token`. You pass that handle to the generated call functions. When you release the last owner handle, PolyGlue calls your `destroy` function with your cookie.
 
 Every function returns a `polyglue_status`. `POLYGLUE_OK` means success. `polyglue_status_name` turns any status into a readable name.
+
+`polyglue_context_open` takes the context options first. Pass `NULL` for a context without limits. To bound how many objects of a kind the context may hold at once, fill `polyglue_context_options` and set the limits you need. A limit counts only when `isSet` is 1, and a set limit must be at least 1. An unset limit leaves that kind unbounded. Creating one more object than a limit allows fails with `POLYGLUE_RESOURCE_EXHAUSTED` and creates nothing, and releasing an object frees its place again.
+
+```c
+polyglue_context_options options = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_context_options)}};
+options.providers = (polyglue_limit){1, 0, 16};
+options.operations = (polyglue_limit){1, 0, 64};
+
+polyglue_token context = {0};
+polyglue_status status = polyglue_context_open(&options, &context);
+```
+
+The limits are `providers`, `operations`, `cancellations`, `values`, `references`, `attachments`, `streams` and `data`.
 
 This complete program implements the calculator above in C and calls it from C. It is a short version of [examples/native/calculator-fixture.c](../../examples/native/calculator-fixture.c) and [examples/native/calculator-c.c](../../examples/native/calculator-c.c).
 
@@ -119,7 +134,7 @@ int main(void) {
     polyglue_token context = {0};
     polyglue_token calculator = {0};
 
-    if (polyglue_context_open(&context) != POLYGLUE_OK) {
+    if (polyglue_context_open(NULL, &context) != POLYGLUE_OK) {
         return 1;
     }
 

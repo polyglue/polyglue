@@ -22,6 +22,9 @@ __pycache__/
 /examples/android/.cxx/
 /examples/android/build/
 /examples/android/local.properties
+/examples/jvm/.gradle/
+/examples/jvm/.kotlin/
+/examples/jvm/build/
 /examples/wasm/node_modules/
 /examples/dart/.dart_tool/
 /dist/

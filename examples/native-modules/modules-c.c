@@ -59,7 +59,7 @@ int main(void) {
     polyglue_token context = {0};
     polyglue_token clockOwner = {0};
     polyglue_token users = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     streamScope = context;
     CHECK(dom_interface_clock_bind(context, &clockTable, NULL, destroy, &clockOwner) == POLYGLUE_OK);
     CHECK(polyglue_repository_interface_users_bind(context, &usersTable, &clockOwner, destroy, &users) == POLYGLUE_OK);

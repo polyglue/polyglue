@@ -4,7 +4,7 @@
 #define {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }} {{ loop.index0 }}u
 {% endfor %}
 
-typedef struct {{ variant.type.c_name }} {
+{{ c_notes.doc(variant.type.c_name) }}typedef struct {{ variant.type.c_name }} {
     uint32_t tag;
 {% if payloads %}
     union {

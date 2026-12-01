@@ -23,7 +23,7 @@ Runtime& Runtime::instance() {
     return *runtime;
 }
 
-Status Runtime::open(detail::Token& control) {
+Status Runtime::open(const ContextLimits& limits, detail::Token& control) {
     const std::lock_guard lock(storedMutex);
     auto token = issue(0, TicketKind::context);
 
@@ -32,7 +32,7 @@ Status Runtime::open(detail::Token& control) {
     }
 
     token.context = token.ticket;
-    contexts.emplace(token.context, std::make_shared<Context>());
+    contexts.emplace(token.context, std::make_shared<Context>(limits));
     control = token;
     return Status::Ok;
 }
@@ -87,8 +87,12 @@ Status Runtime::create(detail::Token scope, const polyglue_provider_descriptor& 
     }
 
     auto provider = std::make_shared<Provider>(context, attachment, descriptor);
+
+    if (!provider->accept()) {
+        return Status::ResourceExhausted;
+    }
+
     storedTickets.emplace(token.ticket, Ticket{token.context, provider});
-    provider->accept();
     owner = token;
     return Status::Ok;
 }
@@ -142,7 +146,12 @@ Status Runtime::referenceContext(detail::Token ticket, detail::Token& reference)
     }
 
     storedReferences.emplace(token.ticket, context);
-    context->liveReferences.fetch_add(1, std::memory_order_relaxed);
+
+    if (!context->reserve(ContextCounter::references)) {
+        storedReferences.erase(token.ticket);
+        return Status::ResourceExhausted;
+    }
+
     reference = token;
     return Status::Ok;
 }
@@ -189,8 +198,13 @@ Status Runtime::attach(detail::Token scope, const polyglue_executor& owner, deta
     // Allocation and insertion finish before the counter, the executor ownership and the output change, so a failure publishes nothing.
     auto binding = std::make_shared<ExecutorBinding>(owner);
     attachments.emplace(token.ticket, std::make_shared<Attachment>(context, binding));
+
+    if (!context->reserve(ContextCounter::attachments)) {
+        attachments.erase(token.ticket);
+        return Status::ResourceExhausted;
+    }
+
     binding->accept();
-    context->liveAttachments.fetch_add(1, std::memory_order_relaxed);
     attachment = token;
     return Status::Ok;
 }

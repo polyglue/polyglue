@@ -1,7 +1,7 @@
 {% for definition in plan.enums %}
 {% set name = definition.type.cpp_name %}
 {% set native = definition.type.c_name %}
-{% if definition.flags %}
+{{ notes.doc(native) }}{{ notes.deprecated(native) }}{% if definition.flags %}
 public struct {{ name }}: Swift.OptionSet, Swift.Sendable {
     public let rawValue: Swift.UInt32
 
@@ -10,7 +10,7 @@ public struct {{ name }}: Swift.OptionSet, Swift.Sendable {
     }
 
 {% for member in definition.members %}
-    public static let {{ members[native, member.value] | swift_id }}: Self = {{ "Self(rawValue: " ~ member.value ~ ")" if member.value else "[]" }}
+{{ notes.doc(native ~ "." ~ member.c_name, "    ") }}    public static let {{ members[native, member.value] | swift_id }}: Self = {{ "Self(rawValue: " ~ member.value ~ ")" if member.value else "[]" }}
 {% endfor %}
 }
 
@@ -24,7 +24,7 @@ package func polyglueFromNative(_ value: {{ native }}) throws -> {{ name }} {
 {% else %}
 public enum {{ name }}: Swift.Int32, Swift.Sendable{% if native in error_enums %}, Swift.Error{% endif %} {
 {% for member in definition.members %}
-    case {{ members[native, member.value] | swift_id }} = {{ member.value }}
+{{ notes.doc(native ~ "." ~ member.c_name, "    ") }}    case {{ members[native, member.value] | swift_id }} = {{ member.value }}
 {% endfor %}
 }
 

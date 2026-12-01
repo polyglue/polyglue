@@ -26,6 +26,10 @@ TIME_CLASSES = {"date": "PolyGlueDate", "timestamp": "PolyGlueTimestamp", "durat
 VARIANT_MEMBERS = {"tag"}
 
 
+# A selector keyword is an Objective-C identifier.
+SELECTOR_PART = re.compile(r"[A-Za-z][A-Za-z0-9]*")
+
+
 class ObjcProfile:
     def __init__(self, plan: NativePlan, span: SourceSpan, *, module: str | None, prefix: str | None, imports: dict[tuple[str, ...], ObjcProfile] | None = None, header: str = "polyglue-native") -> None:
         plan = InstanceNaming.plan(plan)
@@ -135,6 +139,8 @@ class ObjcProfile:
             self.validate_type(interface.cpp_name, span)
 
             for operation in (*interface.operations, *interface.statics):
+                self.check_selector(operation, span)
+
                 if METHOD_FAMILY.match(operation.cpp_name):
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C operation conflicts with an ARC method family: {operation.cpp_name}", span)
 
@@ -384,21 +390,42 @@ class ObjcProfile:
     def parameter_type(self, native_type: NativeType) -> str:
         return self.type(native_type) + (" _Nullable" if native_type.optional_payload is not None else "")
 
-    # The selector mirrors the generated method declaration: the operation name, the argument labels, then the result and error parameters, or the completion block of an async operation.
-    def selector(self, operation: NativeOperation) -> str:
+    # The selector keywords mirror the generated method declaration: the operation name, the argument labels, then the result and error parameters, or the completion block of an async operation. @objc.selector replaces them with the same number of keywords.
+    def selector_parts(self, operation: NativeOperation) -> list[str]:
+        if operation.selector:
+            return operation.selector.split(":")[:-1]
+
+        return self.default_selector_parts(operation)
+
+    def default_selector_parts(self, operation: NativeOperation) -> list[str]:
         parts = [operation.cpp_name if index == 0 else argument.cpp_name for index, argument in enumerate(operation.arguments)]
 
         if operation.async_prefix:
             parts.append("completion" if operation.arguments else f"{operation.cpp_name}WithCompletion")
-            return "".join(f"{part}:" for part in parts)
+            return parts
 
-        returns_value = not self.returns_object(operation.result) and operation.result.c_name != "void"
-
-        if returns_value:
+        if self.returns_value(operation):
             parts.append("result" if operation.arguments else f"{operation.cpp_name}WithResult")
 
-        parts.append("error" if operation.arguments or returns_value else f"{operation.cpp_name}WithError")
-        return "".join(f"{part}:" for part in parts)
+        parts.append("error" if operation.arguments or self.returns_value(operation) else f"{operation.cpp_name}WithError")
+        return parts
+
+    def returns_value(self, operation: NativeOperation) -> bool:
+        return not self.returns_object(operation.result) and operation.result.c_name != "void"
+
+    def selector(self, operation: NativeOperation) -> str:
+        return "".join(f"{part}:" for part in self.selector_parts(operation))
+
+    # A selector names every parameter of the Objective-C method, including the result, error and completion parameters, so its keyword count must match them.
+    def check_selector(self, operation: NativeOperation, span: SourceSpan) -> None:
+        if not operation.selector:
+            return
+
+        expected = len(self.default_selector_parts(operation))
+        parts = operation.selector.split(":")
+
+        if not operation.selector.endswith(":") or len(parts) - 1 != expected or any(SELECTOR_PART.fullmatch(part) is None for part in parts[:-1]):
+            raise SemanticError("OBJC_SELECTOR", f"@objc.selector for {operation.logical_name} must have {expected} keywords, each ending with a colon: {operation.selector}", span)
 
     # An async completion block receives the result or an error. An optional result may be nil on success, which Swift imports as an optional result.
     def completion_value(self, operation: NativeOperation) -> str:

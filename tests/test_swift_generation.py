@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from generated_files import body
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -26,7 +27,7 @@ def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
     assert "public let id: Swift.UInt64" in source
     assert "provider: any Store & Swift.Sendable" in source
     assert "struct Part" in source and source.index("struct Part") < source.index("struct Widget")
-    assert (swift / "native-abi/module.modulemap").read_text(encoding="utf-8") == 'module WidgetsNativeABI {\n    header "Widgets.h"\n    export *\n}\n'
+    assert body((swift / "native-abi/module.modulemap").read_text(encoding="utf-8")) == 'module WidgetsNativeABI {\n    header "Widgets.h"\n    export *\n}\n'
     assert "import polyglue\nimport PolyGlue\nimport WidgetsNativeABI\n" in source
     assert "public typealias ServiceRegistry = PolyGlue.ServiceRegistry" in source
 

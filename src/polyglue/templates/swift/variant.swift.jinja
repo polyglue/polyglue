@@ -1,8 +1,8 @@
 {% set name = record.type.cpp_name %}
 {% set native = record.type.c_name %}
-public enum {{ name }}: Swift.Sendable {
+{{ notes.doc(native) }}{{ notes.deprecated(native) }}public enum {{ name }}: Swift.Sendable {
 {% for case in record.fields %}
-    case {{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}({{ case.type | swift_type }}){% endif +%}
+{{ notes.doc(native ~ "." ~ case.c_name, "    ") }}    case {{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}({{ case.type | swift_type }}){% endif +%}
 {% endfor %}
 }
 

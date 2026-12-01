@@ -64,8 +64,8 @@ static void verify_ownership(void) {
     polyglue_token foreign = {0};
     polyglue_token value = {0};
     polyglue_token empty = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    CHECK(polyglue_context_open(&foreign) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &foreign) == POLYGLUE_OK);
 
     uint8_t source[] = {'a', 0, 0xf0, 0x9f, 0x99, 0x82};
     const uint8_t unchanged[] = {'a', 0, 0xf0, 0x9f, 0x99, 0x82};
@@ -110,7 +110,7 @@ static void verify_admitted_conversion(void) {
     const polyglue_contract_id contract = {{8}};
     const polyglue_provider_descriptor descriptor = {{POLYGLUE_ABI_VERSION, sizeof(descriptor)}, contract, &table, NULL, destroy_provider};
 
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_provider_create(context, &descriptor, &owner) == POLYGLUE_OK);
     CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);

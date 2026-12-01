@@ -89,14 +89,14 @@ export interface Services {
 
 {% include "wasm/enums.d.mts.jinja" %}
 {% for constant in plan.constants %}
-export declare const {{ constant.cpp_name }}: {{ profile.constant_type(constant.type) }};
+{{ notes.doc(constant.c_name) }}export declare const {{ constant.cpp_name }}: {{ profile.constant_type(constant.type) }};
 {% if loop.last %}
 
 {% endif %}
 {% endfor %}
 {% for record in plan.records %}
 {% if record.type.variant %}
-export type {{ record.type.cpp_name }} = {% for case in record.fields %}{ readonly tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}; readonly value: {{ profile.js_type(case.type) }}{% endif %} }{% if not loop.last %} | {% endif %}{% endfor %};
+{{ notes.doc(record.type.c_name) }}export type {{ record.type.cpp_name }} = {% for case in record.fields %}{ readonly tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}; readonly value: {{ profile.js_type(case.type) }}{% endif %} }{% if not loop.last %} | {% endif %}{% endfor %};
 export declare const {{ record.type.cpp_name }}: {
 {% for case in record.fields %}
     {{ case.cpp_name }}({% if case.type.c_name != "void" %}value: {{ profile.js_type(case.type) }}{% endif %}): globalThis.Extract<{{ record.type.cpp_name }}, { readonly tag: "{{ case.cpp_name }}" }>;
@@ -106,13 +106,13 @@ export declare const {{ record.type.cpp_name }}: {
 {% else %}
 {% set required_fields = record.fields | rejectattr("omittable") | list %}
 {% set option_fields = record.fields | selectattr("omittable") | list %}
-export class {{ record.type.cpp_name }} {
-    constructor({% for field in required_fields %}polyglueField{{ loop.index }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %});
+{{ notes.doc(record.type.c_name) }}export class {{ record.type.cpp_name }} {
+    constructor({% for field in required_fields %}{{ field.cpp_name }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if option_fields %}
-    constructor({% for field in required_fields %}polyglueField{{ loop.index }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ ", " if required_fields }}options: { {% for field in option_fields %}{{ field.cpp_name }}?: {{ profile.js_type(field.type) }}{% if not loop.last %}; {% endif %}{% endfor %} });
+    constructor({% for field in required_fields %}{{ field.cpp_name }}: {{ profile.js_type(field.type) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ ", " if required_fields }}options: { {% for field in option_fields %}{{ field.cpp_name }}?: {{ profile.js_type(field.type) }}{% if not loop.last %}; {% endif %}{% endfor %} });
 {% endif %}
 {% for field in record.fields %}
-    readonly {{ field.cpp_name }}: {{ profile.js_type(field.type) }};
+{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    readonly {{ field.cpp_name }}: {{ profile.js_type(field.type) }};
 {% endfor %}
 }
 
@@ -129,18 +129,18 @@ export declare const {{ alias.cpp_name }}: typeof {{ alias.type.cpp_name }};
 {% if interface.callback %}
 {% set invoke = interface.operations[0] %}
 /** A callback is a JavaScript function. A retained one a native call hands to a JavaScript implementation also has `close()` to release it before garbage collection. */
-export type {{ interface.cpp_name }} = ({% for arg in invoke.arguments %}polyglueArg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}) => {{ profile.js_type(invoke.result) }};
+{{ notes.doc(interface.c_name) }}export type {{ interface.cpp_name }} = ({% for arg in invoke.arguments %}{{ arg.cpp_name }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}) => {{ profile.js_type(invoke.result) }};
 {% elif interface.pure_static %}
 /** The static operations of {{ interface.cpp_name }}, which call its C++ implementation directly. It has no instances and no service slot. */
 export interface {{ interface.cpp_name }}Statics {
 {% for operation in interface.statics %}
-    {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_result_type(operation.result) }};
+    {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ arg.cpp_name }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_result_type(operation.result) }};
 {% endfor %}
 }
 {% else %}
-export interface {{ interface.cpp_name }}{% if interface.ancestors %} extends {{ interface.ancestors[0].cpp_name }}{% endif %} {
+{{ notes.doc(interface.c_name) }}export interface {{ interface.cpp_name }}{% if interface.ancestors %} extends {{ interface.ancestors[0].cpp_name }}{% endif %} {
 {% for operation in interface.operations %}
-    {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_operation_type(operation) }};
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ arg.cpp_name }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_operation_type(operation) }};
 {% endfor %}
 {% if not interface.implementable_in("js") %}
     /** Releases this reference. Every value of a call-only interface comes from a PolyGlue call. */
@@ -159,7 +159,7 @@ export declare const {{ interface.cpp_name }}: {{ service_type }}<{{ interface.c
 /** The static operations of {{ interface.cpp_name }}, which call its C++ implementation directly. The object also names the service slot. */
 export interface {{ interface.cpp_name }}Statics extends {{ service_type }}<{{ interface.cpp_name }}> {
 {% for operation in interface.statics %}
-    {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_result_type(operation.result) }};
+    {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ arg.cpp_name }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_result_type(operation.result) }};
 {% endfor %}
 }
 {% endif %}

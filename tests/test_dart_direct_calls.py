@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from generated_files import body
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -44,7 +45,7 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
     bindings = (src / "native_bindings.dart").read_text(encoding="utf-8")
     glue = (tmp_path / "dart/polyglue-dart.cpp").read_text(encoding="utf-8")
 
-    assert greeter == "export 'polyglue_greetings_interface_greeter_adapter.dart' show Greeter;\n"
+    assert body(greeter) == "export 'polyglue_greetings_interface_greeter_adapter.dart' show Greeter;\n"
     assert "abstract final class Greeter {" in greeter_adapter
     assert "static Greeter create(String prefix) => polyglueStaticGreeterCreate(prefix);" in greeter_adapter
     assert "bridge.invokeStatic('polyglue_dart_invoke_polyglue_greetings_static_greeter_create', 1, true, 4, false" in greeter_adapter

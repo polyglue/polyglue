@@ -346,6 +346,22 @@ jobs:
           cmake -S examples/player/native -B build/player-consumer -DPOLYGLUE_CPP_BUNDLE="$PWD/build/generated-player" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/player-consumer --parallel
           ctest --test-dir build/player-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Integration file
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-integration/module.yaml --target cpp --output build/generated-integration
+          mv build/generated-integration build/relocated-integration
+          cmake -S examples/native-integration -B build/integration-consumer -DPOLYGLUE_INTEGRATION_FILE="$PWD/build/relocated-integration/polyglue-integration.cmake" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/integration-consumer --parallel
+          ctest --test-dir build/integration-consumer --output-on-failure --output-junit junit.xml
+          cp -R build/relocated-integration build/conflicting-integration
+          echo "# Another support identity." >> build/conflicting-integration/support/CMakeLists.txt
+          if cmake -S examples/native-integration/conflict -B build/integration-conflict -DPOLYGLUE_FIRST_INTEGRATION_FILE="$PWD/build/relocated-integration/polyglue-integration.cmake" -DPOLYGLUE_SECOND_INTEGRATION_FILE="$PWD/build/conflicting-integration/polyglue-integration.cmake" > build/integration-conflict.log 2>&1; then
+            echo "A conflicting support tree was accepted"
+            exit 1
+          fi
+          grep -q "conflicts with the support already attached" build/integration-conflict.log
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "c++=c++ --version"

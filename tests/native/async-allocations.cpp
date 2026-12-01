@@ -59,7 +59,7 @@ class AsyncAllocationsTest {
     static void testRejectedCaptureAndStart() {
         Fixture fixture;
         polyglue_token context{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         const auto provider = bind(context, fixture);
         polyglue_async_payload arguments{&fixture, destroy};
         polyglue_token prepared{};
@@ -90,7 +90,7 @@ class AsyncAllocationsTest {
         polyglue_token context{};
         polyglue_token source{};
         polyglue_token token{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
         const auto provider = bind(context, fixture);
@@ -129,7 +129,7 @@ class AsyncAllocationsTest {
         polyglue_token source{};
         polyglue_token token{};
         polyglue_token observer{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK);
         CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
         polyglue_notification notification{&fixture, notify, destroy};
@@ -152,7 +152,7 @@ class AsyncAllocationsTest {
         for (int remaining = 0; remaining < 3; ++remaining) {
             polyglue_token context{};
             polyglue_token owner{};
-            CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+            CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
 
             allocationsBeforeFailure = remaining;
             const auto copied = polyglue_value_copy(context, POLYGLUE_VALUE_BYTES, {input, sizeof(input)}, &owner);
@@ -165,7 +165,7 @@ class AsyncAllocationsTest {
 
         polyglue_token context{};
         polyglue_token owner{};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
         CHECK(polyglue_value_copy(context, POLYGLUE_VALUE_BYTES, {input, sizeof(input)}, &owner) == POLYGLUE_OK);
 
         allocationsBeforeFailure = 0;

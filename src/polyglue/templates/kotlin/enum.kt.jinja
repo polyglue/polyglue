@@ -1,8 +1,11 @@
-package {{ profile.package_declaration }}
+{% if notes.deprecates %}
+@file:kotlin.Suppress("DEPRECATION")
 
-public enum class {{ definition.type.cpp_name }}(public val rawValue: kotlin.Int) {
+{% endif %}package {{ profile.package_declaration }}
+
+{{ notes.doc(definition.type.c_name) }}{{ notes.deprecated(definition.type.c_name) }}public enum class {{ definition.type.cpp_name }}(public val rawValue: kotlin.Int) {
 {% for member in definition.members %}
-    `{{ member.cpp_name }}`({{ member.value }}){{ ";" if loop.last else "," }}
+{{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    `{{ member.cpp_name }}`({{ member.value }}){{ ";" if loop.last else "," }}
 {% endfor %}
 
     public companion object {

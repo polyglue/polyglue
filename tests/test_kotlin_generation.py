@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from generated_files import body
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -21,7 +22,7 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
 
     assert (result / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     kotlin = result / "kotlin/polyglue/generated/demo_tools"
-    assert set(paths) == {"polyglue-native.h", "polyglue-abi.json", "polyglue-kotlin.cpp", *(f"kotlin/polyglue/generated/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry"))}
+    assert set(paths) == {"polyglue-native.h", "polyglue-abi.json", "polyglue-kotlin.cpp", "polyglue-integration.cmake", *(f"kotlin/polyglue/generated/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry"))}
     assert "val `id`: kotlin.ULong" in (kotlin / "Part.kt").read_text(encoding="utf-8")
     assert "val `object`: kotlin.Short" in (kotlin / "Box.kt").read_text(encoding="utf-8")
     assert "fun `roundTrip`(`item`: Box, `count`: kotlin.UInt): Box" in (kotlin / "Store.kt").read_text(encoding="utf-8")
@@ -102,7 +103,7 @@ def test_kotlin_package_override_keeps_the_logical_module_and_c_contract(tmp_pat
 
     assert "kotlin/com/example/store_bindings/Store.kt" in paths
     assert "kotlin/com/example/store_bindings/Request.kt" in paths
-    assert (output / "kotlin/com/example/store_bindings/Store.kt").read_text(encoding="utf-8").startswith("package `com`.`example`.`store_bindings`\n")
+    assert body((output / "kotlin/com/example/store_bindings/Store.kt").read_text(encoding="utf-8")).startswith("package `com`.`example`.`store_bindings`\n")
     assert "Java_com_example_store_1bindings_StoreBinding_nativeBind" in (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
     assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "default/polyglue-native.h").read_bytes()
     assert compiler.validate("kotlin").module == ("demo_tools",)

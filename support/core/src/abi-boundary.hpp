@@ -59,6 +59,37 @@ class AbiBoundary {
         return executor->header.abiVersion == POLYGLUE_ABI_VERSION ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_ABI;
     }
 
+    // Absent options leave every counter unbounded. A set limit is a positive count, so a zero maximum, a flag other than zero or one or reserved bits is a malformed descriptor.
+    static polyglue_status contextLimits(const polyglue_context_options* options, ContextLimits& limits) noexcept {
+        if (options == nullptr) {
+            return POLYGLUE_OK;
+        }
+
+        if (!aligned(options) || options->header.structSize != sizeof(*options)) {
+            return POLYGLUE_INVALID_DESCRIPTOR;
+        }
+
+        if (options->header.abiVersion != POLYGLUE_ABI_VERSION) {
+            return POLYGLUE_INCOMPATIBLE_ABI;
+        }
+
+        const polyglue_limit* const entries[] = {&options->providers, &options->operations, &options->cancellations, &options->values, &options->references, &options->attachments, &options->streams, &options->data};
+
+        for (std::size_t index = 0; index < ContextLimits::count; ++index) {
+            const auto& entry = *entries[index];
+
+            if (entry.isSet > 1 || entry.reserved != 0 || (entry.isSet == 1 && entry.maximum == 0)) {
+                return POLYGLUE_INVALID_DESCRIPTOR;
+            }
+
+            if (entry.isSet == 1) {
+                limits.set(static_cast<ContextCounter>(index), entry.maximum);
+            }
+        }
+
+        return POLYGLUE_OK;
+    }
+
     // Executor names are short lowercase identifiers, and the owner executor is always bound at attach.
     static polyglue_status executorName(polyglue_bytes_view name, std::string& key) noexcept {
         if (name.data == nullptr || name.size == 0 || name.size > POLYGLUE_MAX_EXECUTOR_NAME_BYTES) {

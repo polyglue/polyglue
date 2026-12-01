@@ -1,8 +1,12 @@
-import 'package:polyglue_support/polyglue_error.dart';
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
 
-enum {{ definition.type.cpp_name }} {
+{% endif %}import 'package:polyglue_support/polyglue_error.dart';
+
+{{ notes.doc(definition.type.c_name) }}{{ notes.deprecated(definition.type.c_name) }}enum {{ definition.type.cpp_name }} {
 {% for member in definition.members %}
-    {{ member.cpp_name }}({{ member.value }}){{ ";" if loop.last else "," }}
+{{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    {{ member.cpp_name }}({{ member.value }}){{ ";" if loop.last else "," }}
 {% endfor %}
 
     const {{ definition.type.cpp_name }}(this.rawValue);

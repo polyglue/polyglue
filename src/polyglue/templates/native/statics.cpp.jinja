@@ -4,7 +4,10 @@
 #include <polyglue/runtime.hpp>
 #include <polyglue/status-code.hpp>
 #include <polyglue/token.hpp>
-{% for interface in statics %}
+{% if notes.deprecates %}
+
+{% include "native/deprecations-push.jinja" %}
+{% endif %}{% for interface in statics %}
 
 namespace {{ plan.namespace }}::detail {
 {% for operation in interface.operations %}
@@ -58,3 +61,7 @@ extern "C" polyglue_status POLYGLUE_CALL {{ interface.c_name }}_provider(polyglu
     return ::polyglue::StatusCode::code(status);
 }
 {% endfor %}
+{% if notes.deprecates %}
+
+{% include "native/deprecations-pop.jinja" %}
+{% endif %}

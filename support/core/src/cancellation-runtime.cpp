@@ -22,6 +22,11 @@ Status Runtime::createCancellation(detail::Token control, detail::Token& source)
     }
 
     auto state = std::make_shared<CancellationState>(context);
+
+    if (!state->counted) {
+        return Status::ResourceExhausted;
+    }
+
     cancellationTickets.emplace(ticket.ticket, CancellationTicket{ticket.context, std::move(state), nullptr});
     source = ticket;
     return Status::Ok;

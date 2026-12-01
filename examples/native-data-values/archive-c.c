@@ -86,7 +86,7 @@ int main(void) {
     const polyglue_bytes_view source = {bytes, 4};
     uint64_t before = 0;
     uint64_t after = 0;
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_data_copy(context, source, &stored) == POLYGLUE_OK);
     CHECK(polyglue_archive_interface_archive_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
     polyglue_data_copy_count(&before, NULL);

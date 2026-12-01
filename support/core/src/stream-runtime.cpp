@@ -23,6 +23,11 @@ Status Runtime::createStream(detail::Token scope, std::uint32_t capacity, detail
     }
 
     auto stream = std::make_shared<Stream>(context, capacity);
+
+    if (!stream->counted()) {
+        return Status::ResourceExhausted;
+    }
+
     streams.emplace(producerToken.ticket, std::pair{TicketKind::streamProducer, stream});
 
     try {

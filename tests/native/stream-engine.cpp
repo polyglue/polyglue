@@ -54,7 +54,7 @@ class StreamEngineTest {
         polyglue_token subscription{};
 
         explicit Stream(std::uint32_t capacity) {
-            CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+            CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
             CHECK(polyglue_stream_create(context, capacity, &producer, &source) == POLYGLUE_OK);
         }
 

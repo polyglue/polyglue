@@ -115,7 +115,7 @@ int main() {
     using polyglue::test::WeakProviderTest;
 
     polyglue_token context{};
-    WeakProviderTest::require(polyglue_context_open(&context) == POLYGLUE_OK);
+    WeakProviderTest::require(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
     WeakProviderTest::verifyUpgradeAndExpiry(context);
     WeakProviderTest::verifyRejections(context);
     WeakProviderTest::verifyRace(context);

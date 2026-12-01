@@ -35,6 +35,19 @@ def test_kotlin_lends_declared_tokens_and_leases_them_to_implementations(tmp_pat
     assert "provider.`stopped`(polyglue.support.CancellationToken.lease(input, 0))" in watch
 
 
+def test_kotlin_async_calls_observe_both_the_declared_token_and_the_coroutine(tmp_path):
+    source = "interface Clinic +cpp { async treat(name: string, cancellation: CancellationToken): string; async rest(name: string): string; }"
+    output = tmp_path / "out"
+    module(tmp_path, source).generate("kotlin", output)
+    clinic = (output / "kotlin/app/zoo/ClinicBinding.kt").read_text(encoding="utf-8")
+    consumer = (output / "support/kotlin-async/AsyncConsumer.kt").read_text(encoding="utf-8")
+
+    assert "polyglue.support.AsyncConsumer.await(context, `cancellation`, {" in clinic
+    assert "polyglue.support.AsyncConsumer.await(context, null, {" in clinic
+    assert "nativeLink(declared.borrow(), source, observer)" in consumer
+    assert "CancellationException" not in consumer
+
+
 def test_kotlin_rejects_async_implementations_that_take_a_token(tmp_path):
     with pytest.raises(SemanticError, match="Kotlin cannot implement the async operations of Clinic that take a CancellationToken"):
         module(tmp_path, "interface Clinic { async treat(cancellation: CancellationToken): int32; }").generate("kotlin", tmp_path / "out")

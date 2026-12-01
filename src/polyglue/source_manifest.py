@@ -1,7 +1,8 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from polyglue.config_document import ConfigDocument
+from polyglue.file_header import FileHeader
 from polyglue.naming_policy import NamingPolicy
 from polyglue.template_settings import TemplateSettings
 
@@ -23,7 +24,7 @@ class SourceManifest:
     kotlin_package: str | None
     dart_package: str | None
     limits: dict[str, int]
-    cpp_naming: NamingPolicy
+    naming: dict[str, NamingPolicy]
     include_prefixes: dict[str, str]
     templates: dict[str, TemplateSettings]
     aliases: tuple[str, ...]
@@ -31,6 +32,7 @@ class SourceManifest:
     kotlin_min_sdk: int
     swift_module: str | None
     wasm_module: str | None = None
+    file_headers: dict[str, FileHeader] = field(default_factory=dict)
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

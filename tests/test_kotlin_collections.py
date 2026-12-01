@@ -1,4 +1,5 @@
 import pytest
+from generated_files import body
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -33,7 +34,7 @@ def test_kotlin_constants_are_immutable_and_exact(tmp_path):
     constants = (output / "kotlin/polyglue/generated/demo/polyglue-constants.kt").read_text(encoding="utf-8")
 
     assert "kotlin/polyglue/generated/demo/polyglue-constants.kt" in paths
-    assert constants.startswith('@file:kotlin.jvm.JvmName("PolyGlueConstants")\n')
+    assert body(constants).startswith('@file:kotlin.jvm.JvmName("PolyGlueConstants")\n')
     assert "public val TINY: kotlin.Byte = kotlin.Byte.MIN_VALUE" in constants
     assert "public val SMALL: kotlin.Short = kotlin.Short.MIN_VALUE" in constants
     assert "public val LEAST: kotlin.Int = kotlin.Int.MIN_VALUE" in constants

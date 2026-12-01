@@ -67,6 +67,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `NATIVE_NAME_COLLISION` | error | Two generated native names collide. | Rename one declaration or give it an explicit target name. |
 | `NATIVE_UNSUPPORTED` | error | A construct is not generated for the selected target yet. | Use a supported construct or another target, as the message says. |
 | `OBJC_NAME_COLLISION` | error | Two generated Objective-C names collide. | Rename one declaration or set a different Objective-C prefix. |
+| `OBJC_SELECTOR` | error | An Objective-C selector does not match its method. | Give @objc.selector one keyword for every parameter, including the result, error and completion parameters. |
 | `OUTPUT_BUSY` | error | Another generation holds the output lock. | Wait for the other run to finish, then generate again. |
 | `OUTPUT_INVENTORY` | error | The planned or recorded output inventory is invalid. | Rename declarations whose file names clash by case or use a reserved name, or remove a damaged output directory and generate again. |
 | `OUTPUT_MODIFIED` | error | A generated file was edited after generation. | Revert the edit or pass --overwrite-owned. |
@@ -88,6 +89,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `SPECIALIZATION_LIMIT` | error | Generic specializations exceed the depth or count limit. | Reduce the nesting of generic instances. |
 | `STATIC_WITHOUT_NATIVE` | error | A static operation is declared on an interface not implemented in C or C++. | Add `+cpp` or `+c` to the interface or remove the static operation. |
 | `SUPPORT_RESOURCES` | error | The packaged support sources are missing or unreadable. | Reinstall PolyGlue. |
+| `SWIFT_NAME` | error | A Swift name or argument label is not valid. | Write @swift.name as a Swift name such as index(of:in:) with one label per parameter, and use @swift.label or the labels of @swift.name, not both. |
 | `SWIFT_NAME_COLLISION` | error | Two generated Swift names collide. | Rename one declaration or give it an explicit target name. |
 | `TARGET_REQUIRED` | error | The command needs a target. | Pass --target or declare targets in the module YAML. |
 | `TARGET_UNSUPPORTED` | error | The target is not a built-in target. | Use one of the targets the configuration reference lists. |

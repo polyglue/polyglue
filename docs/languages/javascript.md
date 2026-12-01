@@ -687,7 +687,7 @@ page instanceof TagPage && page instanceof PageTag; // true
 
 ### Cancellation
 
-A `CancellationToken` parameter takes an `AbortSignal`. Aborting it requests cancellation and grants no other authority. A signal that is already aborted reaches the implementation as a requested token, and an async operation fails with `PolyGlueStatus.Cancelled` before the implementation runs. Aborting while the promise is pending cancels the operation. A JavaScript implementation receives an `AbortSignal` that aborts when its caller cancels, and it is observed until the call or its promise settles.
+A `CancellationToken` parameter takes an `AbortSignal`. Aborting it requests cancellation and grants no other authority. A call with a signal that is already aborted fails with `PolyGlueStatus.Cancelled` before the implementation runs, whether the operation is synchronous or async. Aborting while the promise is pending cancels the operation. A JavaScript implementation receives an `AbortSignal` that aborts when its caller cancels, and it is observed until the call or its promise settles.
 
 ```js
 const controller = new AbortController();

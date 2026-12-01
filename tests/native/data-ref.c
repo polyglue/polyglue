@@ -68,7 +68,7 @@ int main(void) {
     uint64_t copies = 0;
     uint64_t bytes = 0;
     Access access = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
 
     CHECK(polyglue_data_allocate(context, 4, &owner) == POLYGLUE_OK);
     CHECK(polyglue_data_read(owner, inspect, &access) == POLYGLUE_OK && access.size == 4 && access.seen[0] == 0 && access.seen[3] == 0);

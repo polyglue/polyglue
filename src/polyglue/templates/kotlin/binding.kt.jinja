@@ -210,7 +210,8 @@ internal object {{ profile.binding(interface) }} {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "polyglueInput", offset, "polyglueInputBytes", "1") }}
 {% endfor %}
-return polyglue.support.AsyncConsumer.await(context, { {{ "polyglueResult" if operation.result.c_name != "void" else "_" }}, {{ "polyglueResultBytes" if profile.layout.byte_slots(operation.result) or operation.result.result_arguments else "_" }} -> {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }} }) { token, consumer ->
+{% set declared = operation.arguments | selectattr("type.cancellation") | list %}
+return polyglue.support.AsyncConsumer.await(context, {% if declared %}`{{ declared[0].cpp_name }}`{% else %}null{% endif %}, { {{ "polyglueResult" if operation.result.c_name != "void" else "_" }}, {{ "polyglueResultBytes" if profile.layout.byte_slots(operation.result) or operation.result.result_arguments else "_" }} -> {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }} }) { token, consumer ->
     nativeStart(context.token, owner.borrow(), token, {{ loop.index0 }}, polyglueInput, polyglueInputBytes, consumer)
 }
 {% endset %}

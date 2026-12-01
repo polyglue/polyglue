@@ -6,7 +6,7 @@ int main(void) {
     polyglue_token context = {0};
     polyglue_token owner = {0};
 
-    if (polyglue_context_open(&context) != POLYGLUE_OK || bind_c_list_store(context, &owner) != POLYGLUE_OK) {
+    if (polyglue_context_open(NULL, &context) != POLYGLUE_OK || bind_c_list_store(context, &owner) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 

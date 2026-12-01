@@ -351,6 +351,10 @@ class KotlinProfile:
 
         return self.bindings[native_type.cpp_name]
 
+    # A JNI symbol escapes each underscore of a class name as _1, so a binding renamed by a naming policy still links.
+    def jni_binding(self, interface: NativeInterface) -> str:
+        return self.binding(interface).replace("_", "_1")
+
     # Kotlin overloads compile to JVM methods, so two overloads whose parameters erase to the same JVM types cannot both exist.
     def check_erasure(self, owner: str, operations: tuple[NativeOperation, ...], span: SourceSpan) -> None:
         signatures: dict[tuple[str, tuple[str, ...]], NativeOperation] = {}

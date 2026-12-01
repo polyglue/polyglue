@@ -24,6 +24,59 @@ TIME_HELPERS = {"PolyGlueDate", "PolyGlueTimestamp"}
 # The bundle exports these names itself, so a user type with one of them is a genuine public collision. Generated code reaches JavaScript globals through globalThis, so a user type may shadow them.
 PUBLIC_NAMES = {"Bindings", "ImplementableServiceType", "PolyGlueError", "PolyGlueStatus", "ServiceObservation", "ServiceType", "Services"}
 RESERVED_TYPES = PUBLIC_NAMES | TIME_HELPERS
+# TypeScript declarations name parameters after the IDL, so a parameter cannot use a word that strict JavaScript reserves.
+RESERVED_PARAMETERS = frozenset(
+    {
+        "arguments",
+        "await",
+        "break",
+        "case",
+        "catch",
+        "class",
+        "const",
+        "continue",
+        "debugger",
+        "default",
+        "delete",
+        "do",
+        "else",
+        "enum",
+        "eval",
+        "export",
+        "extends",
+        "false",
+        "finally",
+        "for",
+        "function",
+        "if",
+        "implements",
+        "import",
+        "in",
+        "instanceof",
+        "interface",
+        "let",
+        "new",
+        "null",
+        "package",
+        "private",
+        "protected",
+        "public",
+        "return",
+        "static",
+        "super",
+        "switch",
+        "this",
+        "throw",
+        "true",
+        "try",
+        "typeof",
+        "var",
+        "void",
+        "while",
+        "with",
+        "yield",
+    }
+)
 
 
 class WasmProfile:
@@ -54,6 +107,12 @@ class WasmProfile:
             for operation in interface.statics:
                 if operation.cpp_name in {"name", "then"}:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript static name: {operation.cpp_name}", span)
+
+        parameters = [argument.cpp_name for interface in plan.interfaces for operation in (*interface.operations, *interface.statics) for argument in operation.arguments] + [field.cpp_name for record in plan.records for field in record.fields if not field.omittable]
+        reserved = sorted(set(parameters) & RESERVED_PARAMETERS)
+
+        if reserved:
+            raise SemanticError("WASM_NAME_COLLISION", f"TypeScript declarations cannot name a parameter with the reserved JavaScript word: {reserved[0]}", span)
 
         # A packed list, set or map element that holds interface references would need the exchange of its call inside the packed bytes, so JavaScript rejects it.
         if any(WasmProfile.element(native_type).captures_providers for native_type in WasmProfile.packed(plan)):

@@ -1,11 +1,14 @@
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 
 from polyglue.compiler_limits import LIMIT_KEYS, CompilerLimits
 from polyglue.config_document import ConfigDocument, ConfigValue
 from polyglue.config_yaml import config_error, read_config_yaml
-from polyglue.naming_policy import CASES, CATEGORIES, NamingPolicy
+from polyglue.file_header import KEYS as HEADER_KEYS
+from polyglue.file_header import FileHeader
+from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, LABEL_POLICIES, SWIFT_DEFAULTS, NamingPolicy
 from polyglue.naming_rule import NamingRule
 from polyglue.native_names import reserved_c_prefix, valid_clang_module, valid_cpp_namespace
 from polyglue.parser import valid_identifier
@@ -23,7 +26,17 @@ DART_PACKAGE = re.compile(r"[a-z][a-z0-9_]*")
 OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
 DEFAULT_MIN_SDK = 26
 MIN_SDK_FLOOR = 21
-TARGET_KEYS = {"c": {"prefix", "include_prefix"}, "cpp": {"namespace", "naming", "include_prefix"}, "swift": {"module"}, "objc": {"module", "prefix", "include_prefix"}, "kotlin": {"package", "min_sdk", "include_prefix"}, "dart": {"package", "include_prefix"}, "wasm": {"include_prefix", "module"}}
+TARGET_KEYS = {
+    "c": {"file_header", "include_prefix", "prefix"},
+    "cpp": {"file_header", "include_prefix", "namespace", "naming"},
+    "swift": {"argument_labels", "file_header", "module", "naming"},
+    "objc": {"file_header", "include_prefix", "module", "naming", "prefix"},
+    "kotlin": {"file_header", "include_prefix", "min_sdk", "naming", "package"},
+    "dart": {"file_header", "include_prefix", "naming", "package"},
+    "wasm": {"file_header", "include_prefix", "module", "naming"},
+}
+# The targets whose public names follow a naming policy. C names come only from @c.name and the C ABI rules.
+NAMED_TARGETS = ("cpp", "swift", "objc", "kotlin", "dart", "wasm")
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 MAX_MANIFESTS = 256
 AFFIX = re.compile(r"[A-Za-z0-9_]*")
@@ -114,7 +127,7 @@ def load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceMa
 
 def read_module(document: ConfigDocument) -> SourceManifest:
     path = document.path
-    config = mapping(document, document.value, "module configuration", {"module", "sources", "excludes", "dependencies", "targets", "compiler"})
+    config = mapping(document, document.value, "module configuration", {"module", "sources", "excludes", "dependencies", "targets", "compiler", "naming", "file_header"})
     metadata = mapping(document, config.get("module", {}), "module", {"name", "version"})
     name = module_name(document, metadata)
     version = parse_version(document, metadata, "module")
@@ -145,14 +158,41 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     include_prefixes = {target: prefix for target in ("c", "cpp", "kotlin", "wasm", "objc", "dart") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
     templates = {target: parse_templates(document, block["templates"], target) for target, block in blocks.items() if "templates" in block}
     limits = parse_limits(document, config)
-    cpp_naming = naming(document, blocks.get("cpp", {}), "targets.cpp.naming")
+    module_naming = naming_rules(document, config, "naming")
+    target_naming = {target: merged_naming(module_naming, naming_rules(document, blocks.get(target, {}), f"targets.{target}.naming"), SWIFT_DEFAULTS if target == "swift" else CPP_DEFAULTS) for target in NAMED_TARGETS}
+    target_naming["swift"] = replace(target_naming["swift"], labels=label_policy(document, blocks.get("swift", {})))
+    module_header = header_settings(document, config, "file_header")
+    file_headers = {target: FileHeader(**(module_header | header_settings(document, blocks.get(target, {}), f"targets.{target}.file_header"))) for target in TARGET_KEYS}
 
     return SourceManifest(
-        path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, limits, cpp_naming, include_prefixes, templates, tuple(dependencies), document, kotlin_min_sdk, swift_module, wasm_module=wasm_module
+        path,
+        tuple(name.split(".")),
+        version,
+        sources,
+        excludes,
+        tuple(edges),
+        tuple(blocks),
+        outputs,
+        c_prefix,
+        cpp_namespace,
+        objc_module,
+        objc_prefix,
+        kotlin_package,
+        dart_package,
+        limits,
+        target_naming,
+        include_prefixes,
+        templates,
+        tuple(dependencies),
+        document,
+        kotlin_min_sdk,
+        swift_module,
+        wasm_module=wasm_module,
+        file_headers=file_headers,
     )
 
 
-def naming(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> NamingPolicy:
+def naming_rules(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> dict[str, NamingRule]:
     categories = mapping(document, block.get("naming", {}), label, set(CATEGORIES))
     rules = {}
 
@@ -169,7 +209,52 @@ def naming(document: ConfigDocument, block: dict[str, ConfigValue], label: str) 
 
         rules[category] = NamingRule(settings.get("case"), settings.get("prefix"), settings.get("suffix"))
 
-    return NamingPolicy(rules)
+    return rules
+
+
+# Header settings come from the module and from each target, which wins one key at a time.
+def header_settings(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> dict[str, bool | str]:
+    settings = mapping(document, block.get("file_header", {}), label, set(HEADER_KEYS))
+    parsed: dict[str, bool | str] = {}
+
+    for key, value in settings.items():
+        path = f"{label}.{key}"
+
+        if key in {"copyright", "license"}:
+            if not isinstance(value, str) or not value.strip() or "\n" in value or "\r" in value:
+                raise document.error("CONFIG_VALUE", f"{path} must be one nonempty line of text", path)
+
+            parsed[key] = value.strip()
+            continue
+
+        if not isinstance(value, bool):
+            raise document.error("CONFIG_TYPE", f"{path} must be true or false", path)
+
+        parsed[key] = value
+
+    return parsed
+
+
+def label_policy(document: ConfigDocument, block: dict[str, ConfigValue]) -> str:
+    labels = mapping(document, block.get("argument_labels", {}), "targets.swift.argument_labels", {"policy"})
+    policy = labels.get("policy", "parameter_names")
+
+    if policy not in LABEL_POLICIES:
+        raise document.error("CONFIG_VALUE", f"targets.swift.argument_labels.policy must be one of {', '.join(LABEL_POLICIES)}", "targets.swift.argument_labels.policy")
+
+    return policy
+
+
+# A target's naming overrides the module's naming one property at a time, so a target can change only a prefix and keep the module's case.
+def merged_naming(module: dict[str, NamingRule], target: dict[str, NamingRule], defaults: Mapping[str, NamingRule]) -> NamingPolicy:
+    rules = {}
+
+    for category in module.keys() | target.keys():
+        base = module.get(category, NamingRule())
+        override = target.get(category, NamingRule())
+        rules[category] = NamingRule(override.case if override.case is not None else base.case, override.prefix if override.prefix is not None else base.prefix, override.suffix if override.suffix is not None else base.suffix)
+
+    return NamingPolicy(rules, defaults=defaults)
 
 
 # The Android API level the generated Kotlin must run on, which decides whether java.time is available.

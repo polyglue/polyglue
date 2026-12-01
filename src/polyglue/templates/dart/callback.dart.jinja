@@ -1,4 +1,8 @@
-{% set types = profile.operation_types(interface) %}
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
+
+{% endif %}{% set types = profile.operation_types(interface) %}
 {% set operation = interface.operations[0] %}
 {% if profile.uses_binary(types) %}
 import 'dart:typed_data';
@@ -12,4 +16,4 @@ import '{{ profile.source(name) }}';
 {% endfor %}
 
 /// A Dart function that native code calls while this isolate is calling into native code.
-typedef {{ interface.cpp_name }} = {{ profile.type(operation.result) }} Function({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}typedef {{ interface.cpp_name }} = {{ profile.type(operation.result) }} Function({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});

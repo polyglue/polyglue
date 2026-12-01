@@ -123,7 +123,7 @@ static void check_invalid_inputs(polyglue_token context) {
 
 int main(void) {
     list_state state = {0};
-    CHECK(polyglue_context_open(&state.context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &state.context) == POLYGLUE_OK);
     check_invalid_inputs(state.context);
     check_packed_list();
 

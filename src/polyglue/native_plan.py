@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from polyglue.contract_fingerprint import ContractFingerprint
 from polyglue.native_alias import NativeAlias
@@ -6,6 +7,7 @@ from polyglue.native_enum import NativeEnum
 from polyglue.native_field import NativeField
 from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
+from polyglue.native_note import NativeNote
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 
@@ -28,6 +30,7 @@ class NativePlan:
     templates: tuple[tuple[str, tuple[str, ...]], ...]
     aliases: tuple[NativeAlias, ...]
     recursive: frozenset[str] = frozenset()
+    notes: Mapping[str, NativeNote] = field(default_factory=dict)
 
     @property
     def records(self) -> tuple[NativeRecord, ...]:

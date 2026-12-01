@@ -32,7 +32,7 @@ int main(void) {
     const polyglue_outcomes_interface_judge_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, score};
     polyglue_token context = {0};
     polyglue_token owner = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_outcomes_interface_judge_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     const polyglue_outcomes_value_note note = {{(const uint8_t *)"four", 4}};

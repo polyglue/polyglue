@@ -1,4 +1,8 @@
-{% from "dart/result.dart.jinja" import decode_result, encode_result %}
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
+
+{% endif %}{% from "dart/result.dart.jinja" import decode_result, encode_result %}
 {% from "dart/calls.dart.jinja" import body with context %}
 {% set call_only = profile.call_only(interface) %}
 {% set types = profile.operation_types(interface) %}
@@ -47,10 +51,10 @@ import 'package:polyglue_support/polyglue_error.dart';
 
 {% if interface.pure_static %}
 /// Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances.
-abstract final class {{ interface.cpp_name }} {
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract final class {{ interface.cpp_name }} {
 {% else %}
 /// Implemented in {{ interface.implementations | join(", ") }}. Dart calls it and cannot implement it. Close a reference when it is no longer needed.
-abstract final class {{ interface.cpp_name }} {
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract final class {{ interface.cpp_name }} {
     const {{ interface.cpp_name }}._();
 {% endif %}
 

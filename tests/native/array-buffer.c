@@ -87,7 +87,7 @@ static void validate_shapes(void) {
 static void verify_copies(void) {
     polyglue_token context = {0};
     polyglue_token owner = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
 
     const uint8_t invalid[] = {0, 2};
     CHECK(polyglue_array_copy(context, POLYGLUE_SCALAR_BOOL, (polyglue_array_view){invalid, 2}, &owner) == POLYGLUE_INVALID_ARGUMENT);

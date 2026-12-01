@@ -21,12 +21,15 @@ namespace polyglue {
 class Stream {
    public:
     Stream(std::shared_ptr<Context> context, std::uint32_t capacity) noexcept : storedContext(std::move(context)), storedCapacity(capacity) {
-        storedContext->liveStreams.fetch_add(1, std::memory_order_relaxed);
+        storedCounted = storedContext->reserve(ContextCounter::streams);
     }
 
     ~Stream() {
         release(storedQueue);
-        storedContext->retire(storedContext->liveStreams);
+
+        if (storedCounted) {
+            storedContext->retire(storedContext->liveStreams);
+        }
     }
 
     Stream(const Stream&) = delete;
@@ -203,6 +206,8 @@ class Stream {
         ready.dispatch();
     }
 
+    bool counted() const noexcept { return storedCounted; }
+
    private:
     template <typename Ready>
     Status watch(polyglue_notification& notification, Notification& slot, Ready readyNow) {
@@ -240,6 +245,7 @@ class Stream {
     std::mutex storedMutex;
     std::deque<polyglue_async_payload> storedQueue;
     const std::uint32_t storedCapacity;
+    bool storedCounted = false;
     std::uint64_t storedDemand = 0;
     bool subscribed = false;
     bool ended = false;

@@ -28,7 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 {% set parent = interface.ancestors[0] if interface.ancestors else none %}
 {% if call_only %}
-/// Implemented in {{ interface.implementations | join(", ") }}. Objective-C calls it and cannot implement it.
+{{ notes.doc(interface.c_name) }}/// Implemented in {{ interface.implementations | join(", ") }}. Objective-C calls it and cannot implement it.
 NS_SWIFT_NAME({{ interface.cpp_name }})
 {% if not profile.subclassed(interface) %}
 __attribute__((objc_subclassing_restricted))
@@ -47,10 +47,10 @@ __attribute__((objc_subclassing_restricted))
 + (nullable {{ profile.prefix }}{{ interface.cpp_name }} *)cast:({{ profile.object_type(interface.ancestors[-1]) }})value error:(NSError * _Nullable * _Nullable)error __attribute__((swift_error(nonnull_error))) NS_SWIFT_NAME(cast(_:));
 {% endif %}
 {% for operation in interface.statics %}
-{{ method(operation, profile, "+") }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name) }}{{ method(operation, profile, "+") }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
 {% endfor %}
 {% for operation in interface.operations %}
-{% if operation.async_prefix %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name) }}{% if operation.async_prefix %}
 {{ async_method(operation, profile) }} {{ async_swift_names(operation) }};
 /// Starts the same operation and returns the call, which can cancel it. The completion still runs exactly once.
 {{ start_method(operation, profile) }} {{ start_swift_name(operation) }};
@@ -60,10 +60,10 @@ __attribute__((objc_subclassing_restricted))
 {% endfor %}
 @end
 {% else %}
-NS_SWIFT_NAME({{ interface.cpp_name }})
+{{ notes.doc(interface.c_name) }}NS_SWIFT_NAME({{ interface.cpp_name }})
 @protocol {{ profile.prefix }}{{ interface.cpp_name }} <{{ profile.prefix ~ parent.cpp_name if parent else "NSObject" }}>
 {% for operation in interface.operations %}
-{% if operation.async_prefix %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name) }}{% if operation.async_prefix %}
 {{ async_method(operation, profile) }} {{ async_swift_names(operation) }};
 {% else %}
 {{ method(operation, profile) }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});

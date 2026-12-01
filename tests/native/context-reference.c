@@ -29,7 +29,7 @@ int main(void) {
     polyglue_token owner = {0};
     polyglue_token late = {0};
 
-    CHECK(polyglue_context_open(&control) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &control) == POLYGLUE_OK);
     CHECK(polyglue_context_reference(control, &reference) == POLYGLUE_OK);
     CHECK(create(reference, &owner) == POLYGLUE_OK && owner.context == control.context);
     CHECK(polyglue_context_reference(owner, &peer) == POLYGLUE_OK && peer.context == control.context);

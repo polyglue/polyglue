@@ -3,11 +3,12 @@ import re
 from polyglue.compiler_limits import DEFAULT_LIMITS, LIMIT_KEYS
 from polyglue.config_document import ConfigValue
 from polyglue.config_setting import ConfigSetting
-from polyglue.naming_policy import CASES, CATEGORIES
+from polyglue.naming_policy import CASES, CATEGORIES, LABEL_POLICIES
 
 SCHEMA_FORMAT = 1
 TARGETS = ("c", "cpp", "swift", "objc", "kotlin", "dart", "wasm")
-PLACEHOLDERS = {"<target>": "|".join(TARGETS), "<alias>": "[^.]+", "<category>": "|".join(CATEGORIES), "<template>": ".+"}
+NAMED_TARGETS = ("cpp", "swift", "objc", "kotlin", "dart", "wasm")
+PLACEHOLDERS = {"<target>": "|".join(TARGETS), "<named>": "|".join(NAMED_TARGETS), "<alias>": "[^.]+", "<category>": "|".join(CATEGORIES), "<template>": ".+", "<header>": "generated_warning|copyright|license|include_generator_version|include_source_path"}
 
 # The schema is the single list of accepted keys. Validation, the documentation check and the effective settings report all read it.
 SETTINGS = (
@@ -31,7 +32,17 @@ SETTINGS = (
     ConfigSetting("targets.dart.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
     ConfigSetting("targets.wasm.module", "target", "string", "ESM package name or relative path", None, "The module name in kebab-case", False, "replace"),
     ConfigSetting("targets.cpp.namespace", "target", "string", "C++ namespace of identifiers, no reserved names", None, "The module name, with `.` replaced by `::`", False, "replace"),
-    ConfigSetting("targets.cpp.naming.<category>", "target", "string or mapping", f"a case ({', '.join(CASES)}) or a mapping of case, prefix and suffix", None, "See [C++ naming](#c-naming)", False, "inherit"),
+    ConfigSetting("naming.<category>", "module", "string or mapping", f"a case ({', '.join(CASES)}) or a mapping of case, prefix and suffix", None, "See [Naming](#naming)", False, "inherit"),
+    ConfigSetting("targets.<named>.naming.<category>", "target", "string or mapping", f"a case ({', '.join(CASES)}) or a mapping of case, prefix and suffix", None, "The module `naming`, see [Naming](#naming)", False, "inherit"),
+    ConfigSetting("file_header.generated_warning", "module", "boolean", "true or false", True, "`true`", False, "replace"),
+    ConfigSetting("file_header.copyright", "module", "string", "one line of text", None, "None", True, "replace"),
+    ConfigSetting("file_header.license", "module", "string", "one line of text, such as an SPDX identifier", None, "None", True, "replace"),
+    ConfigSetting("file_header.include_generator_version", "module", "boolean", "true or false", False, "`false`", False, "replace"),
+    ConfigSetting("file_header.include_source_path", "module", "boolean", "true or false", False, "`false`", False, "replace"),
+    ConfigSetting("targets.<target>.file_header", "target", "mapping", "the `file_header` keys", None, "The module `file_header`", False, "merge"),
+    ConfigSetting("targets.<target>.file_header.<header>", "target", "boolean or string", "a `file_header` key", None, "The module `file_header` key", True, "replace"),
+    ConfigSetting("targets.swift.argument_labels", "target", "mapping", "policy", None, "None", False, "merge"),
+    ConfigSetting("targets.swift.argument_labels.policy", "target", "string", ", ".join(LABEL_POLICIES), "parameter_names", "`parameter_names`", False, "replace"),
     ConfigSetting("targets.objc.module", "target", "string", "Clang module name", None, "The module name in PascalCase", False, "replace"),
     ConfigSetting("targets.swift.module", "target", "string", "Swift module name", None, "The module name in PascalCase", False, "replace"),
     ConfigSetting("targets.objc.prefix", "target", "string", "Objective-C identifier prefix or empty", None, "`PolyGlue` plus the module name in PascalCase", False, "replace"),

@@ -50,7 +50,7 @@ def test_wasm_dates_are_calendar_wrappers_and_instants_and_durations_are_bigint(
     assert "decodeInteger(words[offset + 2], 64, true)" in js
     assert "    readonly day: PolyGlueDate;" in types
     assert "    readonly length: bigint;" in types
-    assert "    shift(polyglueArg1: PolyGlueDate, polyglueArg2: bigint, polyglueArg3: bigint): bigint;" in types
+    assert "    shift(day: PolyGlueDate, at: bigint, length: bigint): bigint;" in types
     assert "    static toDate(microseconds: bigint): globalThis.Date;" in types
 
 

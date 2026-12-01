@@ -88,7 +88,7 @@ int main(void) {
     polyglue_token operation = {0};
     polyglue_async_example_value_reading result = {0};
     polyglue_async_example_value_reading reading = {UINT64_MAX - 2, 781};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_async_example_interface_sensor_bind(context, &table, &sensor, destroy_sensor, &owner) == POLYGLUE_OK);
 
     CHECK(polyglue_async_example_call_sensor_calibrate(context, owner, reading, 58, &operation) == POLYGLUE_OK);

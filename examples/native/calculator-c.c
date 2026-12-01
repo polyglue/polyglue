@@ -7,7 +7,7 @@ int main(void) {
     polyglue_token owner = {0};
     unsigned destructions = 0;
 
-    if (polyglue_context_open(&context) != POLYGLUE_OK || bind_c_fixture(context, &destructions, &owner) != POLYGLUE_OK) {
+    if (polyglue_context_open(NULL, &context) != POLYGLUE_OK || bind_c_fixture(context, &destructions, &owner) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 

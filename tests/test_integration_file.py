@@ -1,0 +1,57 @@
+from pathlib import Path
+
+from polyglue.compiler import Compiler
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def generate(tmp_path: Path, config: Path, target: str) -> Path:
+    bundle = tmp_path / target
+    Compiler.from_file(config).generate(target, bundle)
+    return bundle
+
+
+def integration(bundle: Path) -> str:
+    return (bundle / "polyglue-integration.cmake").read_text(encoding="utf-8")
+
+
+def test_a_native_bundle_attaches_its_sources_and_only_the_support_it_needs(tmp_path):
+    cpp = integration(generate(tmp_path, ROOT / "examples/native-integration/module.yaml", "cpp"))
+    c = integration(generate(tmp_path, ROOT / "examples/native-uuid/module.yaml", "c"))
+
+    assert 'include("${CMAKE_CURRENT_LIST_DIR}/support/cmake/support-lib.cmake")' in cpp
+    assert "function(polyglue_attach_tally target)" in cpp
+    assert "    polyglue_attach_support(${target} COMPONENTS cpp)" in cpp
+    assert 'target_sources(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/polyglue-native.cpp")' in cpp
+    assert "    polyglue_attach_tally(${target})" in cpp
+    assert "COMPONENTS c)" in c
+    assert "target_sources" not in c
+    assert "-fobjc-arc" not in c
+
+
+def test_each_bridge_selects_its_component_and_swift_has_no_integration_file(tmp_path):
+    config = ROOT / "examples/greetings/module.yaml"
+    kotlin = integration(generate(tmp_path, config, "kotlin"))
+    dart = integration(generate(tmp_path, config, "dart"))
+    wasm = integration(generate(tmp_path, config, "wasm"))
+    objc = integration(generate(tmp_path, config, "objc"))
+    swift = generate(tmp_path, config, "swift")
+
+    assert "COMPONENTS jni)" in kotlin and "/polyglue-kotlin.cpp" in kotlin
+    assert "COMPONENTS dart)" in dart and "/polyglue-dart.cpp" in dart
+    assert "COMPONENTS wasm)" in wasm and "/polyglue-wasm.cpp" in wasm
+    assert "COMPONENTS objc)" in objc
+    assert 'target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/objc")' in objc
+    assert "PROPERTIES COMPILE_OPTIONS -fobjc-arc)" in objc
+    assert not (swift / "polyglue-integration.cmake").exists()
+
+
+def test_a_prefixed_header_is_reached_from_the_include_folder(tmp_path):
+    module = tmp_path / "module.yaml"
+    (tmp_path / "shop.idl").write_text("record Item { id: int32; }\n", encoding="utf-8")
+    module.write_text("module:\n  name: shop\nsources: [shop.idl]\ntargets:\n  c:\n    include_prefix: shop\n", encoding="utf-8")
+
+    text = integration(generate(tmp_path, module, "c"))
+
+    assert 'target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/include")' in text
+    assert 'target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")' in text

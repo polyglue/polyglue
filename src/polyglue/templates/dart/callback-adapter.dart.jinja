@@ -1,4 +1,8 @@
-{% from "dart/result.dart.jinja" import encode_result %}
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
+
+{% endif %}{% from "dart/result.dart.jinja" import encode_result %}
 {% from "dart/calls.dart.jinja" import body with context %}
 {% set types = profile.operation_types(interface) %}
 {% set operation = interface.operations[0] %}

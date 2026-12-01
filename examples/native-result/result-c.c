@@ -82,7 +82,7 @@ int main(void) {
     int errors = 0;
     polyglue_token context = {0};
     polyglue_token provider = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_auth_interface_login_service_bind(context, &table, &errors, destroy, &provider) == POLYGLUE_OK);
     polyglue_bytes_view email = view("user@example.org", 16);
     const polyglue_bytes_view password = view("test", 4);

@@ -53,7 +53,7 @@ int main(void) {
     const polyglue_contract_id base = {{1}};
     const polyglue_contract_id derived = {{2}};
     const polyglue_contract_id unrelated = {{3}};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
 
     {
         polyglue_provider_view views[1] = {{base, &table.base.header}};

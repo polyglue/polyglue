@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from generated_files import body
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -41,7 +42,7 @@ def test_dart_constants_are_compile_time_values_or_frozen_finals(tmp_path):
     barrel = (tmp_path / "dart/dart/lib/polyglue.dart").read_text(encoding="utf-8")
 
     assert "export 'src/constants.dart';" in barrel
-    assert constants.startswith("import 'dart:typed_data';\n\nimport 'polyglue_limits_enum_level.dart';\nimport 'polyglue_limits_flags_access.dart';\n\n")
+    assert body(constants).startswith("import 'dart:typed_data';\n\nimport 'polyglue_limits_enum_level.dart';\nimport 'polyglue_limits_flags_access.dart';\n\n")
     assert "const int maxItems = 128;\n" in constants
     assert "final BigInt smallest = BigInt.parse('-9223372036854775808');\n" in constants
     assert "final BigInt largest = BigInt.parse('18446744073709551615');\n" in constants
@@ -62,7 +63,7 @@ def test_dart_constants_freeze_wide_and_boolean_sequences_and_import_only_what_t
 
     expected = "final List<bool> bits = List<bool>.unmodifiable([true, false]);\nconst int count = 2;\nfinal List<BigInt> huge = List<BigInt>.unmodifiable([BigInt.parse('18446744073709551615')]);\nfinal List<BigInt> wide = List<BigInt>.unmodifiable([BigInt.parse('-9223372036854775808'), BigInt.parse('1')]);\n"
 
-    assert constants == expected
+    assert body(constants) == expected
 
 
 def test_dart_rejects_a_constant_named_like_a_keyword(tmp_path):

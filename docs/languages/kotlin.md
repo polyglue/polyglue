@@ -63,6 +63,8 @@ System.loadLibrary("app-native")
 
 The complete working project is [examples/android](../../examples/android). It runs on the Android emulator in CI with CheckJNI turned on.
 
+The same sources run on a desktop JVM. Outside Android, `jni-target.cmake` finds the JDK's JNI headers with CMake's `FindJNI`, and you load the library by its path with `System.load`. [examples/jvm](../../examples/jvm) builds the JNI library with CMake and runs the Kotlin checks with Gradle on Linux, macOS and Windows, with `-Xcheck:jni`.
+
 ## Create and call C++ objects
 
 An interface marked `+cpp` is implemented in C++. Kotlin sees a sealed interface: it can call it but not implement it. A `static` factory is a function on the interface's companion object, so you create the object on the type itself, with no registration. The object is closeable.

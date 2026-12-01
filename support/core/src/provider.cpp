@@ -28,14 +28,17 @@ Provider::~Provider() {
     storedContext->retire(storedContext->liveProviders);
 }
 
-void Provider::accept() noexcept {
-    storedContext->liveProviders.fetch_add(1, std::memory_order_relaxed);
+bool Provider::accept() noexcept {
+    if (!storedContext->reserve(ContextCounter::providers)) {
+        return false;
+    }
 
     if (storedAttachment) {
         storedAttachment->liveProviders.fetch_add(1, std::memory_order_relaxed);
     }
 
     storedAccepted = true;
+    return true;
 }
 
 const polyglue_provider_descriptor& Provider::descriptor() const noexcept {

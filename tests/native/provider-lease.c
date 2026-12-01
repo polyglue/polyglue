@@ -36,7 +36,7 @@ int main(void) {
     polyglue_token copy = {0};
     const polyglue_provider_descriptor descriptor = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table, NULL, destroy_provider};
 
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_provider_create(context, &descriptor, &owner) == POLYGLUE_OK);
     CHECK(polyglue_provider_lease(owner, POLYGLUE_LEASE_SCOPED, &scoped) == POLYGLUE_OK);
     CHECK(polyglue_provider_lease(owner, POLYGLUE_LEASE_ONE_SHOT, &once) == POLYGLUE_OK);

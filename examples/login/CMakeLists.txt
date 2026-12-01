@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.25)
 project(PolyGlueHttpLogin LANGUAGES C CXX)
 
-if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "iOS")
+# Android, iOS and Windows have no system libcurl, so they build the HTTP-only copy.
+if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "iOS" OR WIN32)
     include(mobile-curl.cmake)
 else()
     find_package(CURL 7.84 REQUIRED)
@@ -11,6 +12,10 @@ include("${POLYGLUE_DART_BUNDLE}/support/dart/dart-target.cmake")
 
 add_library(login-dart SHARED login-provider.cpp http-login-worker.cpp "${POLYGLUE_DART_BUNDLE}/polyglue-dart.cpp")
 target_include_directories(login-dart PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_DART_BUNDLE}")
-target_compile_options(login-dart PRIVATE -Wall -Wextra -Werror)
+if(MSVC)
+    target_compile_options(login-dart PRIVATE /W4 /WX)
+else()
+    target_compile_options(login-dart PRIVATE -Wall -Wextra -Werror)
+endif()
 target_link_libraries(login-dart PRIVATE PolyGlue::dart CURL::libcurl)
 set_target_properties(login-dart PROPERTIES CXX_EXTENSIONS OFF)

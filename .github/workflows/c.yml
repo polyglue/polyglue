@@ -218,6 +218,15 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -I "$work/bundle" -I "$work/bundle/support/c/include" examples/templates/c/stamps-check.c -o "$work/stamps-check"
           "$work/stamps-check"
 
+      - name: Core modes
+        run: |
+          for mode in embedded shared; do
+            cmake -S tests/native/core-modes -B "build/core-modes-$mode" -DPOLYGLUE_TEST_CORE_MODE="$mode" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "build/core-modes-$mode" --parallel
+            ctest --test-dir "build/core-modes-$mode" --output-on-failure --output-junit junit.xml
+          done
+          ! nm -D --defined-only build/core-modes-embedded/libcore-mode-first.so | grep -q ' polyglue_'
+
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "cc=cc --version" --tool "c++=c++ --version"

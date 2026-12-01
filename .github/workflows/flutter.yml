@@ -128,3 +128,70 @@ jobs:
             build/**/junit.xml
             build/**/polyglue-manifest.json
           if-no-files-found: error
+
+  desktop:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux
+            os: ubuntu-24.04
+          - platform: Windows
+            os: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - name: Linux desktop toolchain
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libcurl4-openssl-dev xvfb
+      - name: Flutter SDK
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            archive="$RUNNER_TEMP/flutter.tar.xz"
+            curl --fail --silent --show-error --location https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.1-stable.tar.xz -o "$archive"
+            printf '%s  %s\n' 4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678 "$archive" | sha256sum --check
+            tar -xf "$archive" -C "$RUNNER_TEMP"
+          else
+            archive="$RUNNER_TEMP/flutter.zip"
+            curl --fail --silent --show-error --location https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.1-stable.zip -o "$archive"
+            printf '%s  %s\n' 33c1e3d4dd08f1136ddb9c7976cfd2b0ab20296f1565b78ba176a4cbb4e140eb "$archive" | sha256sum --check
+            unzip -q "$archive" -d "$RUNNER_TEMP"
+          fi
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Tests
+        run: |
+          uv sync --locked
+          flutter --version
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run --auto-servernum sh examples/flutter/login/check.sh "$PWD/build/flutter-login-linux" linux
+          else
+            sh examples/flutter/login/check.sh "$PWD/build/flutter-login-windows" windows
+          fi
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "flutter=flutter --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error

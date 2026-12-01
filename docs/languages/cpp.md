@@ -37,6 +37,18 @@ set_target_properties(app-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED 
 
 Each app links the runtime once, even when it uses several modules.
 
+### Use the integration file
+
+Every C and C++ bundle also has a `polyglue-integration.cmake`. Include it and attach the module to your target. It adds the generated sources, the include folders and only the support parts the module needs, so you never list support files yourself. This comes from [examples/native-integration/CMakeLists.txt](../../examples/native-integration/CMakeLists.txt), which CI builds from a bundle moved to another folder.
+
+```cmake
+include("${POLYGLUE_INTEGRATION_FILE}")
+add_executable(integration-check integration-check.cpp counter.cpp)
+polyglue_attach_generated(integration-check)
+```
+
+The function is also named after the module, here `polyglue_attach_tally`. When a project uses several modules, include each integration file and call each module's own function. Attaching a module twice changes nothing. Two bundles whose support differs cannot join one build, and CMake stops with an error.
+
 ## The runtime
 
 PolyGlue starts its runtime by itself the first time you use it, and it lives until the app ends. You never open or close it. Services, cancellation sources, streams and `DataRef` storage all belong to it.
@@ -478,7 +490,7 @@ interface Store {
 }
 ```
 
-The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` changes the case of every name, see [Configuration](../configuration.md#c-naming).
+The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` changes the case of every name, see [Configuration](../configuration.md#naming).
 
 ## Not available yet
 

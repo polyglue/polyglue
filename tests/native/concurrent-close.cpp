@@ -53,7 +53,7 @@ int main() {
     const polyglue_contract_id contract{{11}};
     const polyglue_provider_descriptor descriptor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table.header, &state, ConcurrentCloseTest::destroy};
 
-    ConcurrentCloseTest::require(polyglue_context_open(&context) == POLYGLUE_OK);
+    ConcurrentCloseTest::require(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
     ConcurrentCloseTest::require(polyglue_provider_create(context, &descriptor, &owner) == POLYGLUE_OK);
 
     std::latch entered{1};

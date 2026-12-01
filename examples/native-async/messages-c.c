@@ -62,7 +62,7 @@ int main(void) {
     message_work work = {0};
     polyglue_token context = {0};
     polyglue_token owner = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_async_example_interface_messages_bind(context, &table, &work, destroy, &owner) == POLYGLUE_OK);
 
     uint8_t inputText[] = {0xc3, 0xa9, 0, 0xf0, 0x9f, 0x92, 0xa1};

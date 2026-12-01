@@ -4,7 +4,7 @@ int main(void) {
     polyglue_token context = {0};
     polyglue_token owner = {0};
     value_fixture fixture = {0};
-    REQUIRE(polyglue_context_open(&context) == POLYGLUE_OK);
+    REQUIRE(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     REQUIRE(bind_c_store(context, &fixture, &owner) == POLYGLUE_OK);
     check_c_values(owner);
 

@@ -2,6 +2,7 @@
 
 #include <new>
 #include <polyglue/jni-async-consumer.hpp>
+#include <polyglue/jni-cancellation-link.hpp>
 #include <polyglue/jni-global-references.hpp>
 #include <polyglue/jni-thread.hpp>
 
@@ -177,6 +178,37 @@ extern "C" JNIEXPORT void JNICALL Java_polyglue_support_AsyncConsumer_nativeRele
     }
 
     polyglue_cancel_source_release(source);
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_AsyncConsumer_nativeLink(JNIEnv* env, jclass, jlongArray declaredWords, jlongArray sourceWords, jlongArray observerWords) {
+    polyglue_token declared{};
+    polyglue_token source{};
+
+    if (!polyglue_jni::Values::readToken(env, declaredWords, declared) || !polyglue_jni::Values::readToken(env, sourceWords, source) || !polyglue_jni::Values::matches<4>(env, observerWords)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    polyglue_token observer{};
+    const auto linked = polyglue_jni::CancellationLink::link(declared, source, observer);
+
+    if (linked != POLYGLUE_OK) {
+        return polyglue_jni::Values::statusWord(linked);
+    }
+
+    if (!polyglue_jni::Values::writeToken(env, observerWords, observer)) {
+        polyglue_cancel_observer_release(observer);
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    return POLYGLUE_OK;
+}
+
+extern "C" JNIEXPORT void JNICALL Java_polyglue_support_AsyncConsumer_nativeReleaseObserver(JNIEnv* env, jclass, jlongArray words) {
+    polyglue_token observer{};
+
+    if (polyglue_jni::Values::readToken(env, words, observer)) {
+        polyglue_cancel_observer_release(observer);
+    }
 }
 
 extern "C" JNIEXPORT void JNICALL Java_polyglue_support_AsyncConsumer_nativeReleaseToken(JNIEnv* env, jclass, jlongArray words) {

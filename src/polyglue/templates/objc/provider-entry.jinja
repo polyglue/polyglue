@@ -78,11 +78,12 @@
     }
 {%- endmacro %}
 {% macro async_block_send(operation, profile) -%}
+{%- set parts = profile.selector_parts(operation) -%}
 [provider
 {%- for arg in operation.arguments %}
- {{ operation.cpp_name if loop.first else arg.cpp_name }}:input{{ loop.index }}
+ {{ parts[loop.index0] }}:input{{ loop.index }}
 {%- endfor %}
- {{ "completion" if operation.arguments else operation.cpp_name ~ "WithCompletion" }}:^({% if operation.result.c_name != "void" %}{{ profile.completion_value(operation) }} result, {% endif %}NSError *_Nullable error)
+ {{ parts[-1] }}:^({% if operation.result.c_name != "void" %}{{ profile.completion_value(operation) }} result, {% endif %}NSError *_Nullable error)
 {%- endmacro %}
 {% macro async_entry(operation, profile, provider_type) %}
 {% set result = operation.result %}

@@ -1,4 +1,7 @@
 @file:JvmName("{{ interface.cpp_name }}Registry")
+{% if notes.deprecates %}
+@file:kotlin.Suppress("DEPRECATION")
+{% endif %}
 
 package {{ profile.package_declaration }}
 

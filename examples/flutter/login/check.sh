@@ -9,20 +9,36 @@ select_flutter_target "${2:-macos}"
 mkdir -p "$work"
 work=$(CDPATH='' cd -- "$work" && pwd -P)
 
+# The Windows toolchain reads drive paths, so Git Bash paths are converted once here.
+if [ "$platform" = windows ]; then
+    work=$(cygpath -m "$work")
+fi
+
 cd "$repo"
 uv run --locked polyglue generate --target dart --config examples/login/module.yaml --output "$work/bundle"
 uv run --locked polyglue generate --target cpp --config examples/login/module.yaml --output "$work/cpp"
 native="$work/native"
+built="$native"
 library=liblogin-dart.dylib
 assets="$work/app/native"
-if [ "$platform" = android ]; then
-    native="$work/native-$architecture"
-    library=liblogin-dart.so
-    assets="$assets/$architecture"
-fi
+case "$platform" in
+    android)
+        native="$work/native-$architecture"
+        built="$native"
+        library=liblogin-dart.so
+        assets="$assets/$architecture"
+        ;;
+    linux)
+        library=liblogin-dart.so
+        ;;
+    windows)
+        built="$native/Release"
+        library=login-dart.dll
+        ;;
+esac
 
 configure_flutter_native_target -S examples/login -B "$native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp"
-cmake --build "$native" --parallel
+cmake --build "$native" --config Release --parallel
 
 if [ ! -d "$work/app/$platform" ]; then
     flutter create --platforms="$platform" --empty --no-pub --project-name polyglue_flutter_login "$work/app"
@@ -37,12 +53,12 @@ cp "$example/pubspec.yaml" "$example/pubspec.lock" "$work/app/"
 cp "$example/lib/"*.dart "$repo/examples/login/login_session.dart" "$work/app/lib/"
 cp "$example/hook/build.dart" "$work/app/hook/"
 cp "$example/integration_test/login_test.dart" "$work/app/integration_test/"
-cp "$native/$library" "$assets/"
+cp "$built/$library" "$assets/"
 
 if [ "$platform" = macos ]; then
     cp "$example/macos/DebugProfile.entitlements" "$work/app/macos/Runner/"
 fi
-if [ "$platform" != android ]; then
+if [ "$platform" = macos ] || [ "$platform" = ios ]; then
     select_flutter_xcode_deployment "$work"
 fi
 

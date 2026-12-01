@@ -47,7 +47,7 @@ int main(void) {
     unsigned calls = 0;
     polyglue_token context = {0};
     polyglue_token owner = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_async_example_interface_mode_selector_bind(context, &table, &calls, destroy, &owner) == POLYGLUE_OK);
     const polyglue_async_example_value_selection input = {{POLYGLUE_ASYNC_EXAMPLE_ENUM_MODE_DEFAULT, POLYGLUE_ASYNC_EXAMPLE_FLAGS_ACCESS_COMBINED}};
     polyglue_async_example_value_selection result = {0};

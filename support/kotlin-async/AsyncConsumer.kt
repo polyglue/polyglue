@@ -1,7 +1,6 @@
 package polyglue.support
 
 import java.util.concurrent.atomic.AtomicReference
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -22,9 +21,9 @@ internal class AsyncConsumer<T>(private val continuation: CancellableContinuatio
     }
 
     fun complete(status: Int) {
+        // A cancelled coroutine ignores this result, so a Cancelled status here comes from a declared token or the provider.
         val result = when (status) {
             0 -> outcome ?: Result.failure(PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor))
-            14 -> Result.failure(CancellationException("Native operation cancelled"))
             else -> Result.failure(PolyGlueRuntimeError(PolyGlueStatus.of(status)))
         }
 
@@ -32,13 +31,19 @@ internal class AsyncConsumer<T>(private val continuation: CancellableContinuatio
     }
 
     companion object {
-        suspend fun <T> await(context: PolyGlueContext, decode: (LongArray, Array<ByteArray?>?) -> T, start: (LongArray, AsyncConsumer<T>) -> Int): T {
+        // The call observes one token: the coroutine's own source, which a declared token also requests when it is cancelled.
+        suspend fun <T> await(context: PolyGlueContext, declared: CancellationToken?, decode: (LongArray, Array<ByteArray?>?) -> T, start: (LongArray, AsyncConsumer<T>) -> Int): T {
             val source = LongArray(4)
             val token = LongArray(4)
+            val observer = LongArray(4)
             val authority = AtomicReference<LongArray?>(source)
             PolyGlueRuntimeError.check(nativeCancellation(context.token, source, token))
 
             try {
+                if (declared != null) {
+                    PolyGlueRuntimeError.check(nativeLink(declared.borrow(), source, observer))
+                }
+
                 return suspendCancellableCoroutine { continuation ->
                     val consumer = AsyncConsumer(continuation, decode)
                     continuation.invokeOnCancellation {
@@ -51,6 +56,10 @@ internal class AsyncConsumer<T>(private val continuation: CancellableContinuatio
                     }
                 }
             } finally {
+                if (declared != null) {
+                    nativeReleaseObserver(observer)
+                }
+
                 authority.getAndSet(null)?.let { nativeReleaseSource(it, false) }
                 nativeReleaseToken(token)
             }
@@ -64,5 +73,11 @@ internal class AsyncConsumer<T>(private val continuation: CancellableContinuatio
 
         @JvmStatic
         private external fun nativeReleaseToken(token: LongArray)
+
+        @JvmStatic
+        private external fun nativeLink(declared: LongArray, source: LongArray, observer: LongArray): Int
+
+        @JvmStatic
+        private external fun nativeReleaseObserver(observer: LongArray)
     }
 }

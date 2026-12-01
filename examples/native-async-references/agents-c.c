@@ -63,7 +63,7 @@ int main(void) {
     polyglue_token broker = {{0, 0}, 0, 0};
     polyglue_token operation = {{0, 0}, 0, 0};
     polyglue_token hired = {{0, 0}, 0, 0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_agents_interface_agent_bind(context, &agentTable, NULL, destroy_agent, &agent) == POLYGLUE_OK);
     CHECK(polyglue_agents_interface_broker_bind(context, &brokerTable, NULL, destroy, &broker) == POLYGLUE_OK);
 

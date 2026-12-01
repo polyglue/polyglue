@@ -2,12 +2,13 @@ from dataclasses import replace
 from hashlib import sha256
 from importlib.metadata import version
 from os.path import relpath
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from jinja2 import Environment, StrictUndefined, TemplateError, TemplateNotFound, TemplateSyntaxError
 
 from polyglue.abi_inventory import AbiInventory
 from polyglue.dart_profile import DartProfile
+from polyglue.file_header import FileHeader
 from polyglue.generated_output import publish_native, reusable_manifest
 from polyglue.generation_inputs import GenerationInputs
 from polyglue.kotlin_profile import KotlinProfile
@@ -17,6 +18,7 @@ from polyglue.native_dependency import NativeDependency
 from polyglue.native_lowering import lower_native
 from polyglue.native_names import camel_from_snake, valid_cpp_namespace
 from polyglue.native_plan import NativePlan
+from polyglue.note_renderer import NoteRenderer
 from polyglue.objc_profile import ObjcProfile
 from polyglue.output_inventory import OutputInventory
 from polyglue.planning_environment import PlanningEnvironment
@@ -27,9 +29,12 @@ from polyglue.source_config import load_source_config
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
-from polyglue.swift_profile import swift_arena_values, swift_callbacks, swift_closure, swift_constant_names, swift_descendants, swift_identifier, swift_inherited, swift_member_names, swift_module_name, swift_throwing_types, swift_type, swift_variant_cases, validate_swift
+from polyglue.swift_profile import swift_arena_values, swift_argument, swift_callbacks, swift_closure, swift_constant_names, swift_descendants, swift_identifier, swift_inherited, swift_label, swift_member_names, swift_module_name, swift_throwing_types, swift_type, swift_variant_cases, validate_swift
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
+
+# The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
+INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",)}
 
 
 class Compiler:
@@ -110,7 +115,7 @@ class Compiler:
         analysis, manifests, selected = load_source_config(self.config)
         manifest = manifests[self.select(selected, module)]
         c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
-        naming = {name: dependency.cpp_naming for name, dependency in manifests.items()} if target == "cpp" else None
+        naming = {name: dependency.naming[target] for name, dependency in manifests.items()} if target != "c" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming)
 
         cache: dict[tuple[str, ...], NativeDependency] = {}
@@ -229,6 +234,9 @@ class Compiler:
         except RecursionError as error:
             raise SemanticError("TEMPLATE_RECURSION", "Template inclusion is recursive", span) from error
 
+        header = manifest.file_headers.get(target, FileHeader())
+        header_lines = header.lines(".".join(plan.module), inputs.generator_version, manifest.sources)
+        files = {name: header.apply(name, contents, header_lines) for name, contents in files.items()}
         templates = dict(sorted(loader.selected.items()))
         owners = {name: {"definition": ".".join(instance.definition), "owner": ".".join(instance.owner)} for name, instance in sorted(analysis.instances.items()) if instance.owner == plan.module}
         metadata = {
@@ -289,6 +297,14 @@ class Compiler:
 
         return next(iter(folders))
 
+    # A header under include/ is reached through its prefix, so the folder above the prefix is the include directory.
+    @staticmethod
+    def include_folder(header: PurePosixPath) -> str:
+        if header.parts[0] == "include":
+            return "/include"
+
+        return "" if header.parent == PurePosixPath(".") else f"/{header.parent}"
+
     def render(self, target: str, plan: NativePlan, profile: DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
         checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))
@@ -297,6 +313,8 @@ class Compiler:
         c_header = self.c_include(manifest, target)
 
         context = {"plan": plan, "abi": abi, "checked_types": checked_types, "dependencies": dependencies, "external": external}
+        note_style = {"wasm": "typescript"}.get(target, target)
+        environment.globals.update(c_notes=NoteRenderer(plan.notes, "c"), notes=NoteRenderer(plan.notes, note_style))
         environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.enums for member in definition.members})
         files = {f"{header}.h": environment.get_template("native/bindings.h.jinja").render(context).encode("utf-8"), "polyglue-abi.json": abi.document()}
 
@@ -320,7 +338,7 @@ class Compiler:
             environment.globals.update(call_only=call_only, descendants=swift_descendants(plan), swift_inherited=swift_inherited)
             callbacks = swift_callbacks(plan)
             environment.globals["swift_closure"] = lambda invoke: swift_closure(invoke, call_only, external)
-            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_type=lambda native_type: swift_type(native_type, call_only, callbacks, external))
+            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_label=swift_label, swift_argument=swift_argument, swift_type=lambda native_type: swift_type(native_type, call_only, callbacks, external))
             throwing_types = swift_throwing_types(plan).union(*(swift_throwing_types(dependency.plan) for dependency in dependencies))
             error_enums = {result.result_arguments[1].c_name for result in plan.results}
             arena_values = swift_arena_values(plan)
@@ -344,5 +362,14 @@ class Compiler:
 
         if profile is not None:
             files.update(profile.render(environment, plan))
+
+        components = INTEGRATION_COMPONENTS.get(target)
+
+        # Every bundle that compiles native sources gets one integration file, so a consumer attaches it to its target instead of listing support files.
+        if components is not None:
+            sources = sorted(name for name in files if name.endswith((".c", ".cpp", ".mm")))
+            folders = sorted({Compiler.include_folder(PurePosixPath(name)) for name in files if name.endswith(".h")} | {""})
+            module = "_".join(manifest.name).replace("-", "_")
+            files["polyglue-integration.cmake"] = environment.get_template("native/integration.cmake.jinja").render(module=module, components=components, sources=sources, include_dirs=folders, arc=target == "objc").encode("utf-8")
 
         return files

@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+from generated_files import body
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -41,7 +42,7 @@ def test_an_override_replaces_one_template_and_records_its_hash(tmp_path):
     Compiler.from_file(tmp_path / "module.yaml").generate("cpp", plain)
 
     header = (tmp_path / "custom/polyglue-native.hpp").read_text(encoding="utf-8")
-    assert header == "// Custom header.\n" + (plain / "polyglue-native.hpp").read_text(encoding="utf-8")
+    assert body(header) == "// Custom header.\n" + body((plain / "polyglue-native.hpp").read_text(encoding="utf-8"))
     assert (tmp_path / "custom/polyglue-native.h").read_bytes() == (plain / "polyglue-native.h").read_bytes()
     manifest = json.loads((tmp_path / "custom/polyglue-manifest.json").read_text(encoding="utf-8"))
     recorded = manifest["templates"]["native/bindings.hpp.jinja"]
@@ -83,11 +84,12 @@ def test_disabled_inheritance_uses_only_custom_templates(tmp_path):
     directory = tmp_path / "custom/native"
     directory.mkdir(parents=True)
     (directory / "bindings.h.jinja").write_text(MODEL + "/* {{ plan.module | join('.') }} */\n", encoding="utf-8")
+    (directory / "integration.cmake.jinja").write_text(MODEL + "# {{ module }}\n", encoding="utf-8")
     compiler = module(tmp_path, "{directory: custom, inherit_builtin: false}")
 
     compiler.generate("c", tmp_path / "out")
 
-    assert (tmp_path / "out/polyglue-native.h").read_text(encoding="utf-8") == "/* demo */\n"
+    assert body((tmp_path / "out/polyglue-native.h").read_text(encoding="utf-8")) == "/* demo */\n"
     error = failure(compiler, "cpp", tmp_path / "cpp")
     assert error.code == "TEMPLATE_MISSING"
     assert "native/bindings.hpp.jinja" in str(error)

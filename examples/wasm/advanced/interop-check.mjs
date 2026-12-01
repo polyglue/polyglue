@@ -43,13 +43,13 @@ function verifyGenerics(api, keeper) {
     check(counts instanceof api.PageInt64 && counts.items[0] === -(2n ** 63n) && counts.items[1] === -(2n ** 63n) + 1n, "A Page<int64> keeps exact 64-bit items");
 }
 
-// A declared CancellationToken is an AbortSignal: an aborted signal reaches C++ as a requested token, and aborting later cancels a pending call.
+// A declared CancellationToken is an AbortSignal: an aborted signal stops the call before C++ runs, and aborting later cancels a pending call.
 async function verifyCancellation(api, bindings) {
     const hasStatus = (status) => (error) => error instanceof api.PolyGlueError && error.status === status;
     bindings.Keeper.installTimer();
     const timer = bindings.services.get(api.Timer);
     check(timer.probe(5, new AbortController().signal) === 5, "An open signal reaches C++ as an open token");
-    check(timer.probe(5, AbortSignal.abort()) === -1, "An aborted signal reaches C++ as a requested token");
+    await rejects(hasStatus(api.PolyGlueStatus.Cancelled), () => timer.probe(5, AbortSignal.abort()), "An aborted signal stops a synchronous call before C++ runs");
     check((await timer.wait(7, new AbortController().signal)) === 7, "An async call with an open signal completes");
     await rejects(hasStatus(api.PolyGlueStatus.Cancelled), () => timer.wait(7, AbortSignal.abort()), "An aborted signal fails the async call before C++ runs");
     const controller = new AbortController();
@@ -91,6 +91,7 @@ async function verifyStreams(api, keeper) {
 
     check(threw, "A stream admits one subscription");
     let returned = false;
+    let entries = 0;
     const feed = {
         async *values() {
             try {
@@ -101,7 +102,10 @@ async function verifyStreams(api, keeper) {
                 returned = true;
             }
         },
-        aborted: (signal) => signal.aborted,
+        aborted: (signal) => {
+            entries += 1;
+            return signal.aborted;
+        },
     };
     const relayed = [];
 
@@ -110,7 +114,7 @@ async function verifyStreams(api, keeper) {
     }
 
     check(relayed.join(",") === "10,11,12" && returned, "A JavaScript stream reaches C++ and comes back in order");
-    check(keeper.check(feed) === 1, "A JavaScript feed sees a cancelled token as an aborted signal and an open token as an open one");
+    check(keeper.check(feed) === 1 && entries === 1, "A JavaScript feed sees an open token as an open signal, and a cancelled token stops the call before it reaches JavaScript");
 }
 
 export async function verifyInterop(createModule, api) {

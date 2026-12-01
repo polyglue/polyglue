@@ -47,7 +47,7 @@ int main(void) {
     polyglue_token operation = {{0, 0}, 0, 0};
     const polyglue_token invalid = {{0, 0}, 0, 0};
     int32_t result = 0;
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_downloads_interface_downloader_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
     CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK && polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
 

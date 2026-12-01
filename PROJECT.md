@@ -1309,7 +1309,7 @@ targets:
 | `targets.objc.prefix` | `PolyGlue` followed by the module name in PascalCase. An empty string emits unprefixed names | Accepted |
 | `targets.objc.swift_names.*` | `enabled`, `remove_prefix` and `remove_suffix` all `true` | Planned |
 | `targets.swift.module` | Module name in PascalCase | Accepted |
-| `targets.swift.argument_labels.policy` | `parameter_names` | Planned |
+| `targets.swift.argument_labels.policy` | `parameter_names` | Accepted |
 | `targets.swift.model_source` | `objc` when `objc` is also declared, otherwise `swift` | Planned |
 | `targets.java.package` | `polyglue.generated.<module>` | Planned |
 | `targets.kotlin.package` | `polyglue.generated.<module>`. When Java is also declared, the Java package plus `.kotlin` (section 9.5) | Accepted. The paired default is planned |
@@ -1320,9 +1320,9 @@ targets:
 | `targets.csharp.namespace`, `targets.csharp.assembly` | Module name in PascalCase | Planned |
 | `targets.javascript.module`, `targets.typescript.module`, `targets.wasm.module` | Module name in kebab-case | Planned |
 | `targets.typescript.implementation_source` | `javascript` when `javascript` is also declared | Planned |
-| `naming.*`, `targets.<id>.naming.*` | Section 7.2 | `targets.cpp.naming` categories, cases and affixes are accepted. Module-level naming, acronyms and the other targets are planned |
+| `naming.*`, `targets.<id>.naming.*` | Section 7.2 | Accepted for C++, Swift, Objective-C, Kotlin, Dart and JS/TS, with module-level naming that each target overrides one property at a time. C names follow only `@c.name` and the C ABI rules |
 | `formatting.*`, `targets.<id>.formatting.*` | Section 7.6 | Planned |
-| `file_header.*`, `targets.<id>.file_header.*` | Generated warning on, other header fields off | Planned |
+| `file_header.*`, `targets.<id>.file_header.*` | Generated warning on, other header fields off | Accepted |
 | `targets.<id>.templates.*` | Built-in templates, `inherit_builtin: true` | Accepted |
 | `compiler.limits.*` | Section 10.7 | Accepted |
 
@@ -1603,6 +1603,8 @@ targets:
 - An explicitly enabled external formatter (clang-format, google-java-format, ktlint, swift-format, Ruff, dart format, dotnet format or Prettier) runs only on staged output. Its executable, version and options are fingerprint inputs. If it is unavailable or fails, generation fails. Formatters never touch user files. Default generation and `validate` need no SDK.
 - Tests cover custom formatting, byte reproducibility and preservation of unchanged files.
 
+Status: `file_header` and `targets.<target>.file_header` are implemented with `generated_warning`, `copyright`, `license`, `include_generator_version` and `include_source_path`, which writes the configured `sources` patterns. Every generated source except JSON starts with the header in its own comment syntax. The `formatting` keys and the external formatter are planned.
+
 ### 7.7 Public signature resolution
 
 A consumer or provider must never need to know another language's spelling or the bridge's representation. Public names come from the IDL declaration and the target naming policy before any bridge name is computed. They are never parsed from a C symbol, JNI export or Objective-C selector. Defaults preserve the IDL words. A deliberate short name such as `findAll` for `findAllByCatalogIdOrderBySequence` is an explicit annotation, and the ordering behavior stays part of the contract.
@@ -1793,7 +1795,7 @@ Annotations are typed metadata from one registered catalog. Each entry defines i
 - There is no raw compiler attribute passthrough, vendor namespace, host expression or code injection. `public`, `private`, `async` and `static` are modifiers, not annotations.
 - A new public annotation needs a concrete interoperability need, semantic validation and tests.
 
-Status: source analysis validates every annotation against this catalog, including its placement, arguments and repetition, for every target. Generation renders `@ownership`, `@c.name` and `@cpp.name`, ignores the annotations of targets it does not generate, and rejects the other catalog entries for its own target as not implemented.
+Status: source analysis validates every annotation against this catalog, including its placement, arguments and repetition, for every target. Generation renders `@ownership`, `@c.name`, each target's own name annotation (`@cpp.name`, `@swift.name` with the callable grammar of section 7.8, `@objc.name`, `@kotlin.name`, `@dart.name`, and `@javascript.name` with `@typescript.name`, which must agree), `@swift.label`, `@objc.selector`, validated against the full lowered arity, and `@deprecated`. A deprecation becomes `[[deprecated]]` in C++, `@available(*, deprecated)` in Swift, `@Deprecated` in Kotlin and Dart and a JSDoc `@deprecated` tag in TypeScript, and generated C++, Kotlin and Dart code suppresses the warnings its own uses would raise. Swift cannot silence one file, so the generated Swift module reports its own uses as warnings. C and Objective-C build on the C header that every target's glue includes, so they record the deprecation as a documentation tag instead of an attribute. `///` documentation is copied as Doxygen, DocC, KDoc, dartdoc and JSDoc onto declarations, fields, enum members and operations. `@swift.main_actor`, `@thread` and `@platform.apple` are still rejected for their own targets.
 
 ### 8.2 Universal annotations
 
@@ -2612,6 +2614,8 @@ Linking does not share a runtime by itself. Shared mode has one core owner expor
 
 Conformance proves shared and isolated ownership, direct and service slot calls, partial detach and outstanding code leases (section 17).
 
+Status: two shared libraries in one process that attach the support in the embedded mode each get their own core with hidden symbols, so a ticket from one is rejected by the other with `INVALID_ORIGIN`. In the shared mode both use the one shared core and accept each other's tickets. `tests/native/core-modes` proves both on Linux in the C workflow and on macOS locally. The versioned bootstrap entry point and descriptor, the borrowed mode that routes every call through it, loader leases and the Windows and Apple framework verifications are planned.
+
 ## 12. Memory and buffers
 
 ### 12.1 Buffer contracts
@@ -2784,6 +2788,8 @@ ResourceLimits is a typed context option with snake_case keys whose finite defau
 - Counters are overflow-checked and thread-safe, with separate active, retiring, pending, released and irrecoverable metrics.
 
 Limits are protective accounting, not a process memory guarantee.
+
+Status: `polyglue_context_open` takes `polyglue_context_options` with an optional positive limit on the live providers, operations, cancellation sources, value buffers, context references, attachments, streams and data owners of the context, where an unset limit leaves the kind unbounded and a set limit of zero is rejected. Each kind is reserved atomically before its object is published, a refused creation returns `RESOURCE_EXHAUSTED` without side effects, and releasing an object returns its place, proven by a threaded native test under the sanitizers. Byte budgets for owned, temporary and queued bytes and per-attachment and per-subscription limits are planned.
 
 **Quiescence.** Shutdown is quiescent when no admitted or starting execution, prepared capture, materializer, notification, mandatory release or rollback remains. Inert metadata and independent native owners may remain and are reported separately. Admission is blocked first. Quiescence is tested through an atomic predicate on counter transitions, never by polling. Unrelated attachments and application threads are not awaited.
 
@@ -3864,6 +3870,8 @@ A core is reused only with matching ABI profile, support identity and dependenci
 
 The consumer never lists support files manually. The generator wheel and sdist ship the canonical support tree, the generator materializes it as immutable owned output and rejects missing, modified or escaping paths. Changed support resources require a new identity. Support integration cases are in section 17.
 
+Status: every C, C++, Objective-C, Kotlin, Dart and WASM bundle has a `polyglue-integration.cmake` that includes `support/cmake/support-lib.cmake` and defines `polyglue_attach_<module>(target)` and `polyglue_attach_generated(target)`. They attach the bundle's generated sources and include folders and call `polyglue_attach_support(target COMPONENTS ...)` with only the components the target needs, which adds the core once per build and links the component targets. Repeating an attachment is a no-op, a second support tree with another identity stops the configure step, and a relocated bundle builds with CMake alone, proven by the CXX workflow. The `POLYGLUE_CORE_MODE` target property accepts `embedded`, the default, and `shared`, and a target whose mode disagrees with the core already in the build stops the configure step. Attaching dependencies of an importing module is left to the consumer, and the borrowed mode and reading the consumer's SDK and target properties to select components are planned.
+
 ## 16. Example applications
 
 ### 16.1 Shared modules
@@ -4274,6 +4282,8 @@ Each target has one independently runnable baseline job. Workflow files are name
 | httpbin-live | Sample providers | Optional live HTTP smoke with separate network failure reporting |
 
 Status: `docs.yml` runs `tools/check-docs.py`, which fails on a broken relative link, a missing heading anchor, an unlabeled or unclosed code fence and a documented `polyglue` command the CLI does not accept. Running the documented snippets is planned.
+
+Status: `compilers.yml` builds and runs the C and C++ examples that set no compiler-specific warning flags with GCC and Clang on Linux, Apple Clang on macOS and MSVC on Windows, each entry generating fresh bindings and running CTest with `fail-fast: false`. The other C and C++ examples still run only in `c.yml` and `cxx.yml` on Linux. `kotlin.yml` has a desktop JVM job on Linux, macOS and Windows that builds the Kotlin and C++ checks of `examples/greetings` and `examples/shelter` into one JNI library with CMake and runs them on the JVM with `-Xcheck:jni`. `apple.yml` builds the C, C++, Objective-C and Swift checks for iPadOS, tvOS, watchOS and visionOS and runs them on a simulator when the runner has its runtime, reporting the entry as build-only otherwise, and builds and runs them for Mac Catalyst on the host. `flutter.yml` runs the login example on Linux and Windows. The audio example needs a platform host that only Android, iOS and macOS have, and Flutter Web waits for the planned Dart Web implementation.
 
 ### 18.2 Isolated execution
 

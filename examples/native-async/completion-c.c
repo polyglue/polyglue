@@ -83,7 +83,7 @@ int main(void) {
     Outcome failed = {0};
     polyglue_token context = {0};
     polyglue_token owner = {0};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_async_example_interface_sensor_bind(context, &table, &sensor, destroy_sensor, &owner) == POLYGLUE_OK);
 
     const polyglue_async_example_value_reading input = {7, 40};

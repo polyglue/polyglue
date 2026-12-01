@@ -1,4 +1,8 @@
-{% set required_fields = record.fields | rejectattr("omittable") | list %}
+{% if notes.deprecates %}
+// Generated code uses the declarations it marks deprecated.
+// ignore_for_file: deprecated_member_use_from_same_package
+
+{% endif %}{% set required_fields = record.fields | rejectattr("omittable") | list %}
 {% set named_fields = record.fields | selectattr("omittable") | list %}
 {% set optional_fields = record.fields | selectattr("type.optional_payload") | list %}
 {% set optional_comparison = optional_fields | selectattr("type.optional_payload.value_kind", "equalto", "POLYGLUE_VALUE_BYTES") | list + optional_fields | selectattr("type.optional_payload.float_width") | list %}
@@ -70,7 +74,7 @@ import 'package:polyglue_support/polyglue_error.dart';
 import 'package:polyglue_support/polyglue_exchange.dart';
 {% endif %}
 
-final class {{ record.type.cpp_name }} {
+{{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}final class {{ record.type.cpp_name }} {
     {{ record.type.cpp_name }}({% for field in required_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if named_fields %}{{ ", " if required_fields }}{{ "{" }}{% for field in named_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }}{% endif %}){% for field in record.fields if not (field.type.record or field.type.nominal or field.type.interface or field.type.temporal) %}{{ " : " if loop.first else ", " }}{{ initialize(field) }}{% endfor %};
 
 {% for field in wrapped_fields %}
@@ -80,7 +84,7 @@ final class {{ record.type.cpp_name }} {
 
 {% endif %}
 {% for field in record.fields %}
-{% if field.type.value_kind == "POLYGLUE_VALUE_BYTES" %}
+{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}{% if field.type.value_kind == "POLYGLUE_VALUE_BYTES" %}
     final Uint8List _{{ field.cpp_name }};
     Uint8List get {{ field.cpp_name }} => Uint8List.fromList(_{{ field.cpp_name }});
 {% elif field.type.optional_payload and field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES" %}

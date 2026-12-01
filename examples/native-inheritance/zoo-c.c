@@ -69,7 +69,7 @@ int main(void) {
     polyglue_token value = {{0, 0}, 0, 0};
     int destroyed = 0;
     int32_t legs = 0;
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_zoo_interface_dog_bind(context, &dogTable, &destroyed, destroy, &dog) == POLYGLUE_OK);
     CHECK(polyglue_zoo_interface_animal_bind(context, &catTable, &destroyed, destroy, &cat) == POLYGLUE_OK);
 

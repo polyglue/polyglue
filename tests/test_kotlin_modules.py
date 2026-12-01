@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from generated_files import body
+
 from polyglue.compiler import Compiler
 
 PANTRY = "record Item { name: string; grams: int32; } enum Measure { Gram = 1, Piece = 2 } flags Diet { Vegan = 1 } interface Scale { weigh(item: Item): int32; }"
@@ -32,7 +34,7 @@ def test_kotlin_refers_to_dependency_declarations_through_their_own_package_and_
     assert "return `app`.`pantry`.ScaleBinding.read(polyglueResult, 0, polyglueExchange)" in binding
     assert "items.add(`app`.`pantry`.polyglueReadItem(words, 0, bytes))" in lists
     assert "static polyglue_status readPolygluePantryValueItem(" in glue
-    assert glue.startswith('#include "polyglue-native.h"')
+    assert body(glue).startswith('#include "polyglue-native.h"')
     assert "#include <app/pantry/pantry.h>" in header
     assert not (output / "kotlin/app/kitchen/Item.kt").exists()
 
@@ -48,5 +50,5 @@ def test_kotlin_bundle_publishes_its_header_under_the_include_prefix(tmp_path):
 
     assert (output / "include/app/pantry/pantry.h").is_file()
     assert not (output / "polyglue-native.h").exists()
-    assert (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8").startswith('#include "include/app/pantry/pantry.h"')
+    assert body((output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")).startswith('#include "include/app/pantry/pantry.h"')
     assert compiler.validate("kotlin").module == ("kitchen",)

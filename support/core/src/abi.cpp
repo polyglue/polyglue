@@ -15,13 +15,20 @@ using polyglue::AbiBoundary;
 using polyglue::Runtime;
 using polyglue::TicketKind;
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_context_open(polyglue_token* control) {
+extern "C" polyglue_status POLYGLUE_CALL polyglue_context_open(const polyglue_context_options* options, polyglue_token* control) {
     if (!AbiBoundary::aligned(control)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
     *control = {};
-    return AbiBoundary::callRuntime(&Runtime::open, *control);
+    polyglue::ContextLimits limits;
+    const auto checked = AbiBoundary::contextLimits(options, limits);
+
+    if (checked != POLYGLUE_OK) {
+        return checked;
+    }
+
+    return AbiBoundary::callRuntime(&Runtime::open, limits, *control);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_context_close(polyglue_token control) {

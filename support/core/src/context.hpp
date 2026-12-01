@@ -6,12 +6,22 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <optional>
+#include <utility>
+
+#include "context-counter.hpp"
+#include "context-limits.hpp"
 
 namespace polyglue {
 
 class AsyncOperation;
 
 struct Context {
+    Context() noexcept = default;
+
+    explicit Context(ContextLimits configured) noexcept : limits(std::move(configured)) {}
+
+    const ContextLimits limits;
     std::atomic<std::uint64_t> liveProviders{0};
     std::atomic<std::uint64_t> liveOperations{0};
     std::atomic<std::uint64_t> liveCancellations{0};
@@ -25,6 +35,44 @@ struct Context {
 
     bool drained() const noexcept {
         return liveProviders.load(std::memory_order_acquire) == 0 && liveOperations.load(std::memory_order_acquire) == 0 && liveCancellations.load(std::memory_order_acquire) == 0 && liveValues.load(std::memory_order_acquire) == 0 && liveReferences.load(std::memory_order_acquire) == 0 && liveAttachments.load(std::memory_order_acquire) == 0 && liveStreams.load(std::memory_order_acquire) == 0 && liveData.load(std::memory_order_acquire) == 0;
+    }
+
+    // A reservation counts one live object only while the counter stays within its limit, so concurrent creations never exceed it and a refused one changes nothing.
+    bool reserve(ContextCounter counter) noexcept {
+        auto& live = counterFor(counter);
+        const auto limit = limits.limit(counter);
+        auto current = live.load(std::memory_order_relaxed);
+
+        do {
+            if (limit && current >= *limit) {
+                return false;
+            }
+        } while (!live.compare_exchange_weak(current, current + 1, std::memory_order_acq_rel, std::memory_order_relaxed));
+
+        return true;
+    }
+
+    std::atomic<std::uint64_t>& counterFor(ContextCounter counter) noexcept {
+        switch (counter) {
+            case ContextCounter::providers:
+                return liveProviders;
+            case ContextCounter::operations:
+                return liveOperations;
+            case ContextCounter::cancellations:
+                return liveCancellations;
+            case ContextCounter::values:
+                return liveValues;
+            case ContextCounter::references:
+                return liveReferences;
+            case ContextCounter::attachments:
+                return liveAttachments;
+            case ContextCounter::streams:
+                return liveStreams;
+            case ContextCounter::data:
+                return liveData;
+        }
+
+        return liveData;
     }
 
     // Every drain counter is decremented under the drain mutex, so a waiter never misses the last release.
