@@ -1,0 +1,8 @@
+module:
+  name: stamps
+sources: [stamps.idl]
+targets:
+  cpp:
+    templates:
+      overrides:
+        native/bindings.hpp.jinja: templates/header.jinja

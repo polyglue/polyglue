@@ -1,0 +1,63 @@
+from collections.abc import Callable
+from hashlib import sha256
+from pathlib import Path
+
+from jinja2 import BaseLoader, Environment, PackageLoader, TemplateNotFound
+from jinja2.loaders import split_template_path
+
+from polyglue.semantic_error import SemanticError
+from polyglue.source_span import SourceSpan
+from polyglue.template_catalog import BUILTIN_NAMESPACE
+from polyglue.template_settings import TemplateSettings
+
+
+# Lookup follows an explicit override, then the template directory, then the built-in catalog when inheritance is on. The builtin/ namespace names a built-in template directly, so an override can wrap the template it replaces.
+class TemplateLoader(BaseLoader):
+    def __init__(self, settings: TemplateSettings | None, span: SourceSpan) -> None:
+        self.settings = settings
+        self.span = span
+        self.builtin = PackageLoader("polyglue", "templates")
+        self.selected: dict[str, dict[str, str]] = {}
+
+    def get_source(self, environment: Environment, template: str) -> tuple[str, str, Callable[[], bool]]:
+        if template.startswith(BUILTIN_NAMESPACE):
+            return self.builtin_source(environment, template.removeprefix(BUILTIN_NAMESPACE), template)
+
+        if self.settings is None:
+            return self.builtin.get_source(environment, template)
+
+        override = self.settings.overrides.get(template)
+
+        if override is not None:
+            return self.custom_source(template, override)
+
+        if self.settings.directory is not None:
+            candidate = self.settings.directory.joinpath(*split_template_path(template))
+
+            if candidate.exists() or candidate.is_symlink():
+                resolved = candidate.resolve()
+
+                if not resolved.is_relative_to(self.settings.directory) or not resolved.is_file():
+                    raise SemanticError("TEMPLATE_PATH", f"Template {template} in the template directory must be a regular file inside that directory", self.span)
+
+                return self.custom_source(template, resolved)
+
+        return self.builtin_source(environment, template, template)
+
+    def builtin_source(self, environment: Environment, template: str, requested: str) -> tuple[str, str, Callable[[], bool]]:
+        if self.settings is not None and not self.settings.inherit_builtin:
+            raise TemplateNotFound(requested)
+
+        return self.builtin.get_source(environment, template)
+
+    def custom_source(self, template: str, path: Path) -> tuple[str, str, Callable[[], bool]]:
+        contents = path.read_bytes()
+        source = path.relative_to(self.settings.root).as_posix()
+
+        try:
+            text = contents.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise SemanticError("TEMPLATE_SYNTAX", f"Template {source} is not valid UTF-8", self.span) from error
+
+        self.selected[template] = {"source": source, "sha256": sha256(contents).hexdigest()}
+        return text, source, lambda: True

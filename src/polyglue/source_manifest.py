@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from polyglue.naming_policy import NamingPolicy
+from polyglue.template_settings import TemplateSettings
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +24,7 @@ class SourceManifest:
     limits: dict[str, int]
     cpp_naming: NamingPolicy
     include_prefixes: dict[str, str]
+    templates: dict[str, TemplateSettings]
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

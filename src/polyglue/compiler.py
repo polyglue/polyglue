@@ -2,7 +2,7 @@ from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 
-from jinja2 import Environment, PackageLoader, StrictUndefined
+from jinja2 import Environment, StrictUndefined, TemplateError, TemplateNotFound, TemplateSyntaxError
 
 from polyglue.abi_inventory import AbiInventory
 from polyglue.dart_profile import DartProfile
@@ -21,6 +21,7 @@ from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
 from polyglue.swift_profile import swift_identifier, swift_throwing_types, swift_type, validate_swift
+from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
 
 
@@ -142,8 +143,26 @@ class Compiler:
 
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False) -> tuple[str, ...]:
         plan, span, profile, manifest, dependencies = self.prepare(target, module)
-        environment = Environment(loader=PackageLoader("polyglue", "templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
+        loader = TemplateLoader(manifest.templates.get(target), span)
+        environment = Environment(loader=loader, undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
         environment.filters["camel"] = camel_from_snake
+
+        try:
+            files = self.render(target, plan, profile, manifest, dependencies, environment)
+        except TemplateNotFound as error:
+            raise SemanticError("TEMPLATE_MISSING", f"Template {error.name} was not found in targets.{target}.templates or, when inherited, in the built-in catalog", span) from error
+        except TemplateSyntaxError as error:
+            raise SemanticError("TEMPLATE_SYNTAX", f"Template {error.name} line {error.lineno}: {error.message}", span) from error
+        except TemplateError as error:
+            raise SemanticError("TEMPLATE_RENDER", f"Template rendering failed: {error.message}", span) from error
+        except RecursionError as error:
+            raise SemanticError("TEMPLATE_RECURSION", "Template inclusion is recursive", span) from error
+
+        bundle = files | load_native_support(span, target=target)
+        publish_native(output, plan.module, target, version("polyglue"), bundle, overwrite_owned=overwrite_owned, templates=loader.selected)
+        return tuple(files)
+
+    def render(self, target: str, plan: NativePlan, profile: DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
         checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))
         external = {native_type.identity: dependency.namespace for dependency in dependencies for item in plan.imports if item.module == dependency.plan.module for native_type in item.types}
@@ -175,6 +194,4 @@ class Compiler:
         if profile is not None:
             files.update(profile.render(environment, plan))
 
-        bundle = files | load_native_support(span, target=target)
-        publish_native(output, plan.module, target, version("polyglue"), bundle, overwrite_owned=overwrite_owned)
-        return tuple(files)
+        return files

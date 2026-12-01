@@ -12,6 +12,8 @@ from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_frontend import analyze_sources
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_module import SourceModule
+from polyglue.template_catalog import builtin_template_ids
+from polyglue.template_settings import TemplateSettings
 
 PACKAGE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*")
 OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
@@ -124,7 +126,7 @@ def read_module(path: Path, document: ConfigValue) -> SourceManifest:
         edges.append((manifest_path(path.parent / relative_path), dependency_version))
 
     targets = mapping(path, config.get("targets", {}), "targets", set(TARGET_KEYS))
-    blocks = {target: mapping(path, entry, f"targets.{target}", TARGET_KEYS[target] | {"output"}) for target, entry in targets.items()}
+    blocks = {target: mapping(path, entry, f"targets.{target}", TARGET_KEYS[target] | {"output", "templates"}) for target, entry in targets.items()}
     outputs = tuple((target, parse_output(path, block["output"], target)) for target, block in blocks.items() if "output" in block)
     c_prefix = setting(path, blocks, "c", "prefix", valid_c_prefix)
     cpp_namespace = setting(path, blocks, "cpp", "namespace", valid_cpp_namespace)
@@ -133,8 +135,9 @@ def read_module(path: Path, document: ConfigValue) -> SourceManifest:
     kotlin_package = setting(path, blocks, "kotlin", "package", valid_kotlin_package)
     dart_package = setting(path, blocks, "dart", "package", valid_dart_package)
     include_prefixes = {target: prefix for target in ("c", "cpp") if (prefix := setting(path, blocks, target, "include_prefix", valid_include_prefix)) is not None}
+    templates = {target: parse_templates(path, block["templates"], target) for target, block in blocks.items() if "templates" in block}
 
-    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, parse_limits(path, config), naming(path, blocks.get("cpp", {}), "targets.cpp.naming"), include_prefixes)
+    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, parse_limits(path, config), naming(path, blocks.get("cpp", {}), "targets.cpp.naming"), include_prefixes, templates)
 
 
 def naming(path: Path, block: dict[str, ConfigValue], label: str) -> NamingPolicy:
@@ -208,6 +211,53 @@ def parse_output(path: Path, value: ConfigValue, target: str) -> str:
         raise config_error(path, f"{label} must be a relative path of plain directory names inside the module directory")
 
     return output
+
+
+def parse_templates(path: Path, value: ConfigValue, target: str) -> TemplateSettings:
+    label = f"targets.{target}.templates"
+    block = mapping(path, value, label, {"directory", "overrides", "inherit_builtin"})
+    root = path.parent
+    directory = template_path(path, block["directory"], f"{label}.directory") if "directory" in block else None
+
+    if directory is not None and not directory.is_dir():
+        raise config_error(path, f"{label}.directory must be a directory")
+
+    inherit_builtin = block.get("inherit_builtin", True)
+
+    if not isinstance(inherit_builtin, bool):
+        raise config_error(path, f"{label}.inherit_builtin must be true or false")
+
+    overrides = {}
+    known = builtin_template_ids()
+
+    for template, file in mapping(path, block.get("overrides", {}), f"{label}.overrides").items():
+        if template not in known:
+            raise config_error(path, f"{label}.overrides names an unknown template ID: {template}")
+
+        overrides[template] = template_path(path, file, f"{label}.overrides.{template}")
+
+        if not overrides[template].is_file():
+            raise config_error(path, f"{label}.overrides.{template} must name a regular file")
+
+    return TemplateSettings(root, directory, overrides, inherit_builtin)
+
+
+# A template path is relative to the module file and resolves inside the module directory, so neither a parent component nor a symlink can reach elsewhere.
+def template_path(path: Path, value: ConfigValue, label: str) -> Path:
+    relative = Path(text(path, value, label))
+
+    if relative.is_absolute() or ".." in relative.parts:
+        raise config_error(path, f"{label} must be a relative path inside the module directory")
+
+    try:
+        resolved = (path.parent / relative).resolve(strict=True)
+    except OSError as error:
+        raise config_error(path, f"{label} does not exist") from error
+
+    if not resolved.is_relative_to(path.parent.resolve()):
+        raise config_error(path, f"{label} must resolve inside the module directory")
+
+    return resolved
 
 
 def valid_c_prefix(prefix: str) -> bool:

@@ -1,0 +1,165 @@
+# Custom templates
+
+PolyGlue writes every generated file from a built-in Jinja2 template. You can replace any of them for one target of one module. The rest keep using the built-in templates.
+
+## Configure overrides
+
+Add a `templates` block to the target in `module.yaml`:
+
+```yaml
+targets:
+  cpp:
+    templates:
+      directory: templates/cpp
+      overrides:
+        native/bindings.hpp.jinja: templates/special/header.jinja
+      inherit_builtin: true
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `directory` | None | A folder of templates. A file at `<directory>/<template ID>` replaces that template. |
+| `overrides` | None | A map from template ID to a template file. It wins over `directory`. |
+| `inherit_builtin` | `true` | When `false`, PolyGlue uses no built-in template for this target, not even a partial. Every template the target needs must come from `overrides` or `directory`. |
+
+PolyGlue looks up each template ID in this order:
+
+1. The file named in `overrides`.
+2. `<directory>/<template ID>`.
+3. The built-in template, when `inherit_builtin` is `true`.
+
+Includes and imports inside a template use the same lookup. So you can replace a single partial, such as `native/enums.h.jinja`, and every template that includes it uses your version.
+
+Paths are relative to `module.yaml` and must stay inside its folder. Neither a `..` component nor a symlink can point elsewhere.
+
+## Wrap a built-in template
+
+The `builtin/` prefix names the built-in template directly. Use it to add text around a template instead of copying it:
+
+```jinja
+// Reviewed output of {{ plan.module | join(".") }}.
+{% include "builtin/native/bindings.hpp.jinja" %}
+```
+
+The `builtin/` prefix works only while `inherit_builtin` is `true`.
+
+## Errors and the manifest
+
+PolyGlue checks the settings before it writes anything. Each of these stops the command with the key path:
+
+- An unknown template ID in `overrides`.
+- A missing file or folder.
+- A path that leaves the module folder.
+- A value of the wrong type.
+
+A template that cannot be found, does not parse, uses an undefined variable or includes itself is an error too. PolyGlue never falls back to another template.
+
+`polyglue-manifest.json` lists every custom template it used under `templates`, with its path and SHA-256 hash. A changed template changes the manifest.
+
+Templates are trusted input, like your build scripts. A custom template can produce code that does not compile, so build and test the output as you would any generated code.
+
+## Template catalog
+
+The template ID is the template's path inside PolyGlue's `templates` folder. A partial is a template that other templates include or import. It renders with the variables of the template that includes it.
+
+Every template can also use these helpers:
+
+- The globals `c_scalar`, `cpp_scalar`, `c_string` and `members`.
+- The filter `camel`.
+- In C++, the filter `cpp_default`.
+- In Swift, the filters `swift_default`, `swift_id` and `swift_type`.
+
+| Template ID | Targets | Output | Render variables |
+| --- | --- | --- | --- |
+| `dart/adapter.dart.jinja` | `dart` | One file per interface | `interface`, `profile` |
+| `dart/async.cpp.jinja` | `dart` | Partial | The including template's variables |
+| `dart/barrel.dart.jinja` | `dart` | One file per module | `plan`, `profile` |
+| `dart/bindings.cpp.jinja` | `dart` | One file per module | `plan`, `profile` |
+| `dart/bindings.dart.jinja` | `dart` | One file per module | `plan`, `profile` |
+| `dart/enum.dart.jinja` | `dart` | One file per enum or flags type | `definition` |
+| `dart/flags.dart.jinja` | `dart` | One file per enum or flags type | `definition` |
+| `dart/interface.dart.jinja` | `dart` | One file per interface | `interface`, `profile` |
+| `dart/pubspec.yaml.jinja` | `dart` | One file per module | `plan`, `profile` |
+| `dart/record.dart.jinja` | `dart` | One file per record | `members`, `profile`, `record` |
+| `dart/result.dart.jinja` | `dart` | Partial | The including template's variables |
+| `kotlin/arrays.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
+| `kotlin/async-consumer.cpp.jinja` | `kotlin` | Partial | The including template's variables |
+| `kotlin/async-provider.cpp.jinja` | `kotlin` | Partial | The including template's variables |
+| `kotlin/binding.kt.jinja` | `kotlin` | One file per interface | `interface`, `profile` |
+| `kotlin/bindings.cpp.jinja` | `kotlin` | One file per module | `plan`, `profile` |
+| `kotlin/enum.kt.jinja` | `kotlin` | One file per enum or flags type | `definition`, `profile` |
+| `kotlin/flags.kt.jinja` | `kotlin` | One file per enum or flags type | `definition`, `profile` |
+| `kotlin/interface.kt.jinja` | `kotlin` | One file per interface | `interface`, `profile` |
+| `kotlin/operation-codecs.cpp.jinja` | `kotlin` | Partial | The including template's variables |
+| `kotlin/optionals.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
+| `kotlin/package.kt.jinja` | `kotlin` | Partial | The including template's variables |
+| `kotlin/record.kt.jinja` | `kotlin` | One file per record | `members`, `profile`, `record` |
+| `kotlin/registry.kt.jinja` | `kotlin` | One file per interface | `interface`, `profile` |
+| `kotlin/results.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
+| `native-word-operations.cpp.jinja` | `dart`, `wasm` | Partial | The including template's variables |
+| `native/async-completion.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
+| `native/async-delivery.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
+| `native/async-operation.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
+| `native/async-owned-result.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
+| `native/bindings.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | One file per module | `abi`, `checked_types`, `dependencies`, `external`, `plan` |
+| `native/bindings.hpp.jinja` | `cpp` | One file per module | `abi`, `c_header`, `checked_types`, `dependencies`, `external`, `plan` |
+| `native/callback.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `native/checked-arguments.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
+| `native/constants.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
+| `native/constants.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `native/cpp-async-bridge.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `native/cpp-async-method.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `native/enums.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
+| `native/enums.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `native/keyed.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
+| `native/keyed.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `native/layout-assertions.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
+| `native/optional.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
+| `native/optional.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `native/owned-record.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
+| `native/owned-result.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
+| `native/owned-values.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
+| `native/record-list.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
+| `native/record-list.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `native/result.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
+| `native/result.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `native/stream.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
+| `native/sync-operation.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
+| `native/variant.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
+| `native/variant.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `objc/array.h.jinja` | `objc` | One file per array type | `array`, `profile` |
+| `objc/array.mm.jinja` | `objc` | One file per array type | `array`, `profile` |
+| `objc/enum.h.jinja` | `objc` | One file per enum or flags type | `definition`, `profile` |
+| `objc/interface-method.jinja` | `objc` | Partial | The including template's variables |
+| `objc/interface.h.jinja` | `objc` | One file per interface | `interface`, `profile` |
+| `objc/interface.mm.jinja` | `objc` | One file per interface | `interface`, `profile` |
+| `objc/module.modulemap.jinja` | `objc` | One file per module | `plan`, `profile` |
+| `objc/nominal-cast.jinja` | `objc` | Partial | The including template's variables |
+| `objc/record-method.jinja` | `objc` | Partial | The including template's variables |
+| `objc/record-options.h.jinja` | `objc` | One file per record | `profile`, `record` |
+| `objc/record-options.mm.jinja` | `objc` | One file per record | `profile`, `record` |
+| `objc/record.h.jinja` | `objc` | One file per record | `profile`, `record` |
+| `objc/record.mm.jinja` | `objc` | One file per record | `profile`, `record` |
+| `objc/records-private.h.jinja` | `objc` | One file per module | `plan`, `profile` |
+| `objc/umbrella.h.jinja` | `objc` | One file per module | `plan`, `profile` |
+| `objc/value-conversions.jinja` | `objc` | Partial | The including template's variables |
+| `swift/arrays.swift.jinja` | `swift` | Partial | The including template's variables |
+| `swift/async-consumer.swift.jinja` | `swift` | Partial | The including template's variables |
+| `swift/async-provider.swift.jinja` | `swift` | Partial | The including template's variables |
+| `swift/bindings.swift.jinja` | `swift` | One file per module | `error_enums`, `members`, `plan`, `throwing_types` |
+| `swift/enums.swift.jinja` | `swift` | Partial | The including template's variables |
+| `swift/lists.swift.jinja` | `swift` | Partial | The including template's variables |
+| `swift/module.modulemap.jinja` | `swift` | One file per module | None |
+| `swift/optional.swift.jinja` | `swift` | Partial | The including template's variables |
+| `swift/results.swift.jinja` | `swift` | Partial | The including template's variables |
+| `tagged-word-codecs.cpp.jinja` | `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
+| `wasm/bindings.cpp.jinja` | `wasm` | One file per module | `plan`, `profile` |
+| `wasm/bindings.d.mts.jinja` | `wasm` | One file per module | `plan`, `profile` |
+| `wasm/bindings.mjs.jinja` | `wasm` | One file per module | `plan`, `profile` |
+| `wasm/enums.d.mts.jinja` | `wasm` | Partial | The including template's variables |
+| `wasm/enums.mjs.jinja` | `wasm` | Partial | The including template's variables |
+
+## Next steps
+
+- [Configuration](configuration.md)
+- [Getting started](getting-started.md)

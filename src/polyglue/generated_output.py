@@ -16,7 +16,7 @@ OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
 SHA256 = re.compile(r"[a-f0-9]{64}")
 
 
-def publish_native(output: Path, module: tuple[str, ...], target: str, generator_version: str, files: dict[str, bytes], *, overwrite_owned: bool) -> None:
+def publish_native(output: Path, module: tuple[str, ...], target: str, generator_version: str, files: dict[str, bytes], *, overwrite_owned: bool, templates: dict[str, dict[str, str]]) -> None:
     root = output.absolute()
 
     if not root.name or "\x00" in str(root):
@@ -25,6 +25,10 @@ def publish_native(output: Path, module: tuple[str, ...], target: str, generator
     identity = {"format": 1, "module": list(module), "target": target}
     hashes = {name: sha256(contents).hexdigest() for name, contents in files.items()}
     manifest = dict(identity, generator_version=generator_version, files=hashes)
+
+    # A customized template is recorded with its source and content hash, so a changed override is visible in the manifest.
+    if templates:
+        manifest["templates"] = templates
     expected = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
     if not valid_inventory(hashes) or len(expected) > MAX_MANIFEST_BYTES:

@@ -177,6 +177,15 @@ jobs:
           cmake --build build/constant-consumer --parallel
           ctest --test-dir build/constant-consumer --output-on-failure --output-junit junit.xml
 
+      - name: Custom templates
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/templates/module.yaml --target cpp --output build/generated-templates
+          grep -q "templates/header.jinja" build/generated-templates/polyglue-manifest.json
+          cmake -S examples/templates -B build/templates-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-templates" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/templates-consumer --parallel
+          ctest --test-dir build/templates-consumer --output-on-failure --output-junit junit.xml
+
       - name: Time
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

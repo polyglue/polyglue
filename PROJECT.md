@@ -1194,9 +1194,9 @@ targets:                        # Declared targets and their settings (section 6
     formatting:
       indent: 4
     templates:                  # Section 10.5.
-      directory: ./templates/cpp
+      directory: templates/cpp
       overrides:
-        interface.hpp.j2: ./templates/special/repository-interface.j2
+        native/bindings.hpp.jinja: templates/special/repository-header.jinja
       inherit_builtin: true
   objc:
     module: AppRepository       # Default: module name in PascalCase.
@@ -2114,19 +2114,18 @@ Status: lock, staging, backup recovery, unowned-output protection and `--overwri
 
 Template overrides are a first-class feature. Every template-generated file has a stable, documented template ID independent of target filenames, prefixes and output directories. This covers models, enums, variants, interfaces, callbacks, proxies, provider adapters, ABI glue, marshallers, module exports and integration metadata. The handwritten support files ship with the generator and are never replaced through templates.
 
-The built-in catalog is packaged in the wheel. Each entry declares its target, ID, output kind, render-model schema version, required variables and related partials. Reusable macros and partials are allowed when they simplify rendering. Redundant placeholder templates are not created. A proposed naming convention:
+The built-in catalog is packaged in the wheel. A template ID is the template's path inside the packaged `templates` folder, such as `native/bindings.hpp.jinja`, `swift/bindings.swift.jinja` or the partial `native/enums.h.jinja`. Templates shared by several targets, such as the C ABI header and the C++ glue, live under `native/`. The catalog in [docs/templates.md](docs/templates.md) lists each ID with its targets, output kind and render variables. Reusable macros and partials are allowed when they simplify rendering. Redundant placeholder templates are not created.
 
 ```text
 templates/
-├── common/
-│   └── file-header.j2
-├── cpp/
-│   ├── record.hpp.j2
-│   ├── interface.hpp.j2
-│   ├── proxy.cpp.j2
-│   └── provider.cpp.j2
-└── swift/
-    └── interface.swift.j2
+├── native/
+│   ├── bindings.h.jinja
+│   ├── bindings.hpp.jinja
+│   └── enums.h.jinja
+├── swift/
+│   └── bindings.swift.jinja
+└── kotlin/
+    └── record.kt.jinja
 ```
 
 Overrides are configured per target in `module.yaml`:
@@ -2135,18 +2134,18 @@ Overrides are configured per target in `module.yaml`:
 targets:
   cpp:
     templates:
-      directory: ./templates/cpp       # Default: none.
+      directory: templates/cpp         # Default: none.
       overrides:                       # Default: none. Template ID to file.
-        interface.hpp.j2: ./templates/special/repository-interface.j2
+        native/bindings.hpp.jinja: templates/special/header.jinja
       inherit_builtin: true            # Default: true.
 ```
 
 - Lookup per template ID is an explicit `overrides` mapping, then a matching file in `directory`, then the built-in catalog when `inherit_builtin` is true. Only matching IDs are overridden, so a directory never needs a full copy of the built-in tree.
-- Included, imported and extended partials resolve with the same order. A template may name a built-in partial through the documented built-in namespace only when `inherit_builtin` is true. Otherwise the reference fails with its source.
+- Included, imported and extended partials resolve with the same order. A template may name a built-in template through the `builtin/` namespace, such as `builtin/native/bindings.hpp.jinja`, only when `inherit_builtin` is true. Otherwise the reference fails with its source.
 - `inherit_builtin: false` disables every built-in lookup for that target, including partials.
 - A missing required template, a missing mapped file, an unknown ID or conflicting overrides fail before any output is written. A selected template that fails to parse or render is an error, and no other template is tried.
 - The effective template source and content hash, including transitive dependencies, are recorded in the manifest. Changes invalidate reuse.
-- Paths resolve relative to the declaring `module.yaml`. Templates are explicit trusted developer input and are never loaded from IDL.
+- Paths resolve relative to the declaring `module.yaml` and must stay inside its directory, without `..` components or symlinks that leave it. A template file found in `directory` must resolve inside that directory. Templates are explicit trusted developer input and are never loaded from IDL.
 
 ```mermaid
 flowchart TD
@@ -2165,7 +2164,7 @@ flowchart TD
 
 Tests cover single-file and nested partial overrides, disabled inheritance, missing, duplicate and unknown IDs, syntax and undefined-variable errors, schema mismatch, traversal, recursive inclusion, deterministic rerendering and fingerprint invalidation. Output from customized templates must compile and run in each target, and the installed wheel must ship the same catalog as a source checkout.
 
-Status: built-in Jinja2 templates exist for the current profiles. Override keys are planned.
+Status: `targets.<target>.templates` is implemented with `directory`, `overrides`, `inherit_builtin` and the `builtin/` namespace, settings are validated before any output is written, and the manifest records the source path and SHA-256 hash of each custom template used. A customized C++ template compiles and runs in the CXX workflow. Planned: versioned render-model schemas, recording the hashes of built-in templates and transitive partials for reuse decisions, reporting the full chain of a recursive inclusion, and a customized compile and run for every other target.
 
 ### 10.6 Render context and safety
 

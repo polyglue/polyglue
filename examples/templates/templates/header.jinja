@@ -1,0 +1,22 @@
+{% include "builtin/native/bindings.hpp.jinja" %}
+
+#ifndef POLYGLUE_STAMPS_GENERATED_HPP
+#define POLYGLUE_STAMPS_GENERATED_HPP
+
+namespace {{ plan.namespace }} {
+
+// This class comes from the module's custom template, not from the built-in catalog.
+class Generated {
+   public:
+    static constexpr const char* module() noexcept {
+        return "{{ plan.module | join('.') }}";
+    }
+
+    static constexpr int recordCount() noexcept {
+        return {{ plan.records | length }};
+    }
+};
+
+}  // namespace {{ plan.namespace }}
+
+#endif

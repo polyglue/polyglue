@@ -951,7 +951,7 @@ A project YAML now selects every listed module and its dependency closure, and t
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** Started. A background agent implements `targets.<target>.templates` with `directory`, `overrides` and `inherit_builtin`, the template ID catalog it needs from [KB-431](#kb-431), validation before writing, override hashes in the manifest and a customized template that compiles and runs in CI.
+- **Progress:** `targets.<target>.templates` with `directory`, `overrides` and `inherit_builtin` is implemented for every target, with the 87-entry template ID catalog in `docs/templates.md`, a `builtin/` namespace to wrap a built-in, validation before writing, `TEMPLATE_*` diagnostics and the source and SHA-256 of each custom template in the manifest. A customized C++ template compiles and runs under ASan and UBSan in the CXX workflow. A customized compile and run for the other targets and hashes of built-in and transitive partials in the manifest remain.
 
 #### Description
 

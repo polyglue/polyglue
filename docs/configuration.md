@@ -80,6 +80,7 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.objc.prefix` | `PolyGlue` plus the module name in PascalCase | Objective-C class prefix. An empty string means no prefix. |
 | `targets.kotlin.package` | `polyglue.generated.<module>` | Kotlin package. It cannot start with `java` or `kotlin`. |
 | `targets.dart.package` | `polyglue_generated_<module>` | Dart package name in the generated `pubspec.yaml`. |
+| `targets.<target>.templates` | None | Custom Jinja2 templates for this target. See [Custom templates](templates.md). |
 
 Unknown keys and invalid values stop the command with the key path. Nothing is written.
 
@@ -185,3 +186,4 @@ PolyGlue uses YAML 1.2. Only `true`, `false`, `null` and plain decimal numbers a
 - [Getting started](getting-started.md)
 - [IDL feature guide](idl-feature-guide.md)
 - [Share services between layers](cross-layer-calls.md)
+- [Custom templates](templates.md)

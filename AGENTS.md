@@ -37,7 +37,7 @@ The pipeline is: module YAML → source discovery → parsing → source analysi
 - support/: C11/C++20 companion support and host helpers for Swift, Objective-C, Kotlin/JNI, Dart Native and WASM32, copied into generated bundles.
 - tests/: Python tests for the parser, analysis, configuration, generation and CLI. tests/native/ holds native support tests.
 - examples/: IDL modules with real consumers and providers for each implemented target, used by CI.
-- docs/: user documentation in simple English. getting-started.md is the first walkthrough, idl-feature-guide.md covers every IDL construct with C++, Swift and Kotlin usage, cross-layer-calls.md covers the service registry, configuration.md is the module YAML and CLI reference, and languages/ holds one guide per language. Every page states only what is generated today, and its code comes from or is checked against code CI runs.
+- docs/: user documentation in simple English. getting-started.md is the first walkthrough, idl-feature-guide.md covers every IDL construct with C++, Swift and Kotlin usage, cross-layer-calls.md covers the service registry, configuration.md is the module YAML and CLI reference, templates.md covers custom templates and the template ID catalog, and languages/ holds one guide per language. Every page states only what is generated today, and its code comes from or is checked against code CI runs.
 - .github/workflows/: one independent workflow per target plus the Python tooling and support workflows.
 - tools/check-coverage.py: exact coverage verification.
 - tools/ci-evidence.py: the per-job CI evidence record that every workflow uploads.
