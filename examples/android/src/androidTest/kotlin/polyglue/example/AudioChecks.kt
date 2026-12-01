@@ -16,11 +16,13 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import polyglue.generated.playback.AudioPlayerBinding
-import polyglue.support.PolyGlueContext
+import polyglue.generated.playback.AudioPlayer
+import polyglue.generated.playback.clear
+import polyglue.generated.playback.set
+import polyglue.support.ServiceRegistry
 
 internal object AudioChecks {
-    fun verify(instrumentation: Instrumentation, context: PolyGlueContext) = runBlocking {
+    fun verify(instrumentation: Instrumentation) = runBlocking {
         val handler = Handler(Looper.getMainLooper())
         val dispatcher = Executor { task ->
             if (!handler.post(task)) {
@@ -36,17 +38,12 @@ internal object AudioChecks {
             val player = withContext(dispatcher) { AndroidAudioPlayer() }
 
             try {
-                AudioPlayerBinding.bind(player, context, scope).use { owner ->
-                    val token = owner.retainNativeOwner()
-                    try {
-                        val source = tone.toURI().toString().encodeToByteArray()
-                        check(verifyPlayback(token, source) == 0)
-                        job.cancelAndJoin()
-                        check(verifyPlayback(token, source) == 14)
-                    } finally {
-                        check(releaseNative(token) == 0)
-                    }
-                }
+                ServiceRegistry.set(AudioPlayer::class, player, scope)
+                val source = tone.toURI().toString().encodeToByteArray()
+                check(verifyPlayback(source) == 0)
+                job.cancelAndJoin()
+                check(verifyPlayback(source) == 14)
+                ServiceRegistry.clear(AudioPlayer::class)
             } finally {
                 job.cancelAndJoin()
                 withContext(dispatcher) { player.close() }
@@ -79,6 +76,5 @@ internal object AudioChecks {
         return buffer.array()
     }
 
-    private external fun verifyPlayback(owner: LongArray, path: ByteArray): Int
-    private external fun releaseNative(owner: LongArray): Int
+    private external fun verifyPlayback(path: ByteArray): Int
 }

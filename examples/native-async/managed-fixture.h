@@ -7,9 +7,6 @@
 extern "C" {
 #endif
 
-polyglue_status polyglue_async_fixture_bind_sensor(polyglue_token context, polyglue_token* owner);
-polyglue_status polyglue_async_fixture_bind_messages(polyglue_token context, polyglue_token* owner);
-
 /* Set the C++ sensor and messages as their services. */
 polyglue_status polyglue_async_fixture_set_sensor(void);
 polyglue_status polyglue_async_fixture_set_messages(void);

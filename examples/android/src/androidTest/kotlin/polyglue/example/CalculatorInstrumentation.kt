@@ -3,17 +3,22 @@ package polyglue.example
 import android.app.Activity
 import android.app.Instrumentation
 import android.os.Bundle
-import polyglue.generated.calculator.CalculatorBinding
+import polyglue.generated.calculator.Calculator
+import polyglue.generated.calculator.clear
+import polyglue.generated.calculator.get
+import polyglue.generated.calculator.set
 import polyglue.generated.calculator.Operands
 import polyglue.example.modes_bindings.Access
-import polyglue.example.modes_bindings.ConfigurationBinding
+import polyglue.example.modes_bindings.Configuration
 import polyglue.example.modes_bindings.Envelope
 import polyglue.example.modes_bindings.Mode
 import polyglue.example.modes_bindings.Settings
-import polyglue.support.PolyGlueContext
-import polyglue.support.PolyGlueProvider
+import polyglue.example.modes_bindings.clear
+import polyglue.example.modes_bindings.get
+import polyglue.example.modes_bindings.set
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
+import polyglue.support.ServiceRegistry
 
 public class CalculatorInstrumentation : Instrumentation() {
     override fun onCreate(arguments: Bundle?) {
@@ -36,90 +41,63 @@ public class CalculatorInstrumentation : Instrumentation() {
     }
 
     private fun verifyCalls() {
-        val control = LongArray(4)
-        check(openContext(control) == 0)
-
         try {
-            val cpp = LongArray(4)
-            check(bindCpp(control, cpp) == 0)
-
-            try {
-                PolyGlueProvider.retainingNative(cpp).use { owner ->
-                    val escaped = CalculatorBinding.connect(owner) { calculator ->
-                        val answer = calculator.sum(Operands(Int.MAX_VALUE, 23))
-                        check(answer.value == 2_147_483_670L && answer.nonnegativeRight && answer.ratio.toRawBits() == Int.MIN_VALUE && answer.precision.toRawBits() == 1L)
-                        val special = calculator.sum(Operands(10, -1))
-                        check(!special.nonnegativeRight && special.ratio.isInfinite() && special.precision.isNaN())
-                        checkStatus(PolyGlueStatus.ProviderFailed) { calculator.sum(Operands(-1, 0)) }
-                        calculator.reset()
-                        calculator
-                    }
-                    checkStatus(PolyGlueStatus.StaleHandle) { escaped.reset() }
-                }
-            } finally {
-                check(releaseOnCppThread(cpp) == 0)
-            }
-
-            val context = PolyGlueContext.borrowingNative(control)
-            verifyNominalCalls(control, context)
-            ValueChecks.verify(control, context)
-            AudioChecks.verify(this, context)
-            AsyncChecks.verify(control, context)
-            ResultChecks.verify(control, context)
-            OptionalChecks.verify(control, context)
-            ArrayChecks.verify(control, context)
+            verifyCalculator()
+            verifyNominalCalls()
+            ValueChecks.verify()
+            AudioChecks.verify(this)
+            AsyncChecks.verify()
+            ResultChecks.verify()
+            OptionalChecks.verify()
+            ArrayChecks.verify()
             RegistryChecks.verify(this)
             PlayerChecks.verify(this)
-            val provider = KotlinCalculator(Thread.currentThread())
-            val native = CalculatorBinding.bind(provider, context).use { it.retainNativeOwner() }
-
-            try {
-                check(verifyKotlin(native) == 0)
-                check(closeContext(control) == 11)
-                checkStatus(PolyGlueStatus.ClosedContext) { CalculatorBinding.bind(provider, context) }
-            } finally {
-                check(releaseOnCppThread(native) == 0)
-            }
-
-            check(verifyKotlin(native) == 4)
         } finally {
-            PolyGlueProvider.drainDeferredReleases()
-            check(closeContext(control) == 0)
-            check(releaseContext(control) == 0)
+            ServiceRegistry.drainDeferredReleases()
         }
     }
 
-    private fun verifyNominalCalls(control: LongArray, context: PolyGlueContext) {
-        val cpp = LongArray(4)
-        check(bindCppConfiguration(control, cpp) == 0)
+    private fun verifyCalculator() {
+        check(setCppCalculator() == 0)
 
-        try {
-            PolyGlueProvider.retainingNative(cpp).use { owner ->
-                ConfigurationBinding.connect(owner) { configuration ->
-                    val access = Access.Read or Access.Remote
-                    check(access.rawValue == 2_147_483_649u && access == Access.All)
-                    check((access and Access.Remote) == Access.Remote && (access xor Access.Read) == Access.Remote && Access.Read.inv() == Access.Remote)
-                    val settings = Settings(Mode.Default, access)
-                    check(configuration.configure(Envelope(settings)).settings == settings)
-                    check(Mode.fromRawValue(Int.MIN_VALUE) == Mode.Default)
-                    check(configuration.configure(Envelope(Settings(Mode.Current, Access.None))).settings.access.rawValue == 0u)
-                    checkStatus(PolyGlueStatus.InvalidArgument) { Mode.fromRawValue(42) }
-                    checkStatus(PolyGlueStatus.InvalidArgument) { Access.fromBits(2u) }
-                    checkStatus(PolyGlueStatus.InvalidDescriptor) { configuration.invalidResult() }
-                }
-            }
-            check(verifyRejectedNominalWords(cpp) == 0)
-        } finally {
-            check(releaseOnCppThread(cpp) == 0)
+        val escaped = ServiceRegistry.get(Calculator::class).use { calculator ->
+            val answer = calculator.sum(Operands(Int.MAX_VALUE, 23))
+            check(answer.value == 2_147_483_670L && answer.nonnegativeRight && answer.ratio.toRawBits() == Int.MIN_VALUE && answer.precision.toRawBits() == 1L)
+            val special = calculator.sum(Operands(10, -1))
+            check(!special.nonnegativeRight && special.ratio.isInfinite() && special.precision.isNaN())
+            checkStatus(PolyGlueStatus.ProviderFailed) { calculator.sum(Operands(-1, 0)) }
+            calculator.reset()
+            calculator
         }
 
-        val retained = ConfigurationBinding.bind(KotlinConfiguration(), context).use { it.retainNativeOwner() }
+        checkStatus(PolyGlueStatus.StaleHandle) { escaped.reset() }
 
-        try {
-            check(verifyKotlinConfiguration(retained) == 0)
-        } finally {
-            check(releaseOnCppThread(retained) == 0)
+        ServiceRegistry.set(Calculator::class, KotlinCalculator(Thread.currentThread()))
+        check(verifyCalculatorService() == 0)
+        ServiceRegistry.clear(Calculator::class)
+    }
+
+    private fun verifyNominalCalls() {
+        check(setCppConfiguration() == 0)
+
+        ServiceRegistry.get(Configuration::class).use { configuration ->
+            val access = Access.Read or Access.Remote
+            check(access.rawValue == 2_147_483_649u && access == Access.All)
+            check((access and Access.Remote) == Access.Remote && (access xor Access.Read) == Access.Remote && Access.Read.inv() == Access.Remote)
+            val settings = Settings(Mode.Default, access)
+            check(configuration.configure(Envelope(settings)).settings == settings)
+            check(Mode.fromRawValue(Int.MIN_VALUE) == Mode.Default)
+            check(configuration.configure(Envelope(Settings(Mode.Current, Access.None))).settings.access.rawValue == 0u)
+            checkStatus(PolyGlueStatus.InvalidArgument) { Mode.fromRawValue(42) }
+            checkStatus(PolyGlueStatus.InvalidArgument) { Access.fromBits(2u) }
+            checkStatus(PolyGlueStatus.InvalidDescriptor) { configuration.invalidResult() }
         }
+
+        check(verifyRejectedNominalWords() == 0)
+
+        ServiceRegistry.set(Configuration::class, KotlinConfiguration())
+        check(verifyConfigurationService() == 0)
+        ServiceRegistry.clear(Configuration::class)
     }
 
     private fun checkStatus(expected: PolyGlueStatus, operation: () -> Unit) {
@@ -133,13 +111,9 @@ public class CalculatorInstrumentation : Instrumentation() {
         error("Expected PolyGlue status $expected")
     }
 
-    private external fun openContext(output: LongArray): Int
-    private external fun closeContext(context: LongArray): Int
-    private external fun releaseContext(context: LongArray): Int
-    private external fun bindCpp(context: LongArray, output: LongArray): Int
-    private external fun bindCppConfiguration(context: LongArray, output: LongArray): Int
-    private external fun verifyKotlin(owner: LongArray): Int
-    private external fun verifyKotlinConfiguration(owner: LongArray): Int
-    private external fun verifyRejectedNominalWords(owner: LongArray): Int
-    private external fun releaseOnCppThread(owner: LongArray): Int
+    private external fun setCppCalculator(): Int
+    private external fun verifyCalculatorService(): Int
+    private external fun setCppConfiguration(): Int
+    private external fun verifyConfigurationService(): Int
+    private external fun verifyRejectedNominalWords(): Int
 }

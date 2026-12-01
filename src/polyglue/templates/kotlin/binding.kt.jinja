@@ -15,8 +15,8 @@ import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.ServiceChanges
 import polyglue.support.ServiceRegistry
 
-public object {{ interface.cpp_name }}Binding {
-    public fun bind(provider: {{ interface.cpp_name }}, context: PolyGlueContext{% if interface.has_async %}, scope: CoroutineScope{% endif %}): PolyGlueProvider {
+internal object {{ interface.cpp_name }}Binding {
+    private fun bind(provider: {{ interface.cpp_name }}, context: PolyGlueContext{% if interface.has_async %}, scope: CoroutineScope{% endif %}): PolyGlueProvider {
 {% if interface.has_async %}
         AsyncProvider.validate(scope)
 {% endif %}
@@ -68,11 +68,6 @@ public object {{ interface.cpp_name }}Binding {
             }
         }
         return PolyGlueProvider.acquire { owner -> nativeBind(context.token, callback, owner) }
-    }
-
-    public {% if interface.has_async %}suspend {% endif %}fun <PolyGlueConnectResult> connect(owner: PolyGlueProvider, {% if interface.has_async %}context: PolyGlueContext, {% endif %}use: {% if interface.has_async %}suspend {% endif %}({{ interface.cpp_name }}) -> PolyGlueConnectResult): PolyGlueConnectResult {
-        val retained = PolyGlueProvider.acquire { token -> nativeConnect(owner.borrow(), {% if interface.has_async %}context.token, {% endif %}token) }
-        return Proxy(retained{% if interface.has_async %}, context{% endif %}).use { proxy -> use(proxy) }
     }
 
     internal fun set(implementation: {{ interface.cpp_name }}{% if interface.has_async %}, scope: CoroutineScope{% endif %}) {
@@ -133,7 +128,6 @@ public object {{ interface.cpp_name }}Binding {
     private external fun nativeContains(present: kotlin.IntArray): kotlin.Int
     private external fun nativeNotify(): kotlin.Int
     private external fun nativeObserve(observer: polyglue.support.PolyGlueServiceObserver, observation: kotlin.LongArray): kotlin.Int
-    private external fun nativeConnect(owner: kotlin.LongArray, {% if interface.has_async %}context: kotlin.LongArray, {% endif %}retained: kotlin.LongArray): kotlin.Int
 {% if interface.has_async %}
     private external fun nativeFinish(operation: kotlin.Int, completion: kotlin.LongArray, execution: kotlin.LongArray, status: kotlin.Int, output: kotlin.LongArray, outputBytes: kotlin.Array<kotlin.ByteArray?>?)
     private external fun nativeStart(context: kotlin.LongArray, owner: kotlin.LongArray, cancellation: kotlin.LongArray, operation: kotlin.Int, input: kotlin.LongArray, inputBytes: kotlin.Array<kotlin.ByteArray?>?, consumer: AsyncConsumer<*>): kotlin.Int

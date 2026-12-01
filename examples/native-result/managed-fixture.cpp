@@ -6,10 +6,6 @@
 #include "login-provider.hpp"
 #include "polyglue-native.hpp"
 
-extern "C" polyglue_status polyglue_result_fixture_bind(polyglue_token context, polyglue_token* owner) {
-    return auth::sample::LoginProviders::bind(context, owner);
-}
-
 namespace auth::sample {
 
 class LoginChecks {
@@ -34,14 +30,6 @@ class LoginChecks {
 };
 
 }  // namespace auth::sample
-
-extern "C" polyglue_status polyglue_result_fixture_verify(polyglue_token owner) {
-    try {
-        return auth::sample::LoginChecks::verify(auth::LoginService::connect(owner));
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    }
-}
 
 extern "C" polyglue_status polyglue_result_fixture_set_service(void) {
     try {

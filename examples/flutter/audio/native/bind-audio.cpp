@@ -1,3 +1,5 @@
+#include <polyglue/abi.h>
+
 #include <polyglue/jni-thread.hpp>
 
 namespace playback::flutter {

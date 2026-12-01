@@ -55,27 +55,6 @@ class Provider {
         return POLYGLUE_OK;
     }
 
-    static polyglue_status retain(const polyglue_token* owner, polyglue_token* output, polyglue_contract_id contract, std::uint32_t tableSize) noexcept {
-        if (owner == nullptr || output == nullptr) {
-            return POLYGLUE_INVALID_ARGUMENT;
-        }
-
-        polyglue_provider_call call{};
-        const auto entered = polyglue_provider_enter(*owner, contract, tableSize, &call);
-
-        if (entered != POLYGLUE_OK) {
-            return entered;
-        }
-
-        const auto left = polyglue_provider_leave(call.pin);
-
-        if (left != POLYGLUE_OK) {
-            return left;
-        }
-
-        return polyglue_provider_retain(*owner, output);
-    }
-
    private:
     Attachment* storedAttachment;
     std::uint32_t storedKey;

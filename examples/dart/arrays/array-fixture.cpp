@@ -2,7 +2,8 @@
 #include <limits>
 #include <memory>
 #include <new>
-#include <polyglue/dart-provider.hpp>
+#include <polyglue/dart-entry.hpp>
+#include <polyglue/service-registry.hpp>
 #include <vector>
 
 #include "array-provider.h"
@@ -11,23 +12,25 @@
 
 namespace dart = polyglue::dart;
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_arrays(const polyglue_token* context, polyglue_token* owner) {
-    return polyglue_fixture_array_bind_cpp(*context, owner);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_arrays() {
+    return polyglue_fixture_array_set_service();
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_lists(const polyglue_token* context, polyglue_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_lists() {
     try {
-        std::unique_ptr<arrays::ListStore::Provider> provider = std::make_unique<ListProvider>();
-        return arrays::ListStore::bind(*context, provider, owner);
+        polyglue::ServiceRegistry::set<arrays::ListStore>(std::make_shared<ListProvider>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
     } catch (const std::bad_alloc&) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_arrays(dart::Attachment* attachment, const polyglue_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_arrays(dart::Attachment* attachment) {
     try {
         const dart::Entry entry(attachment);
-        const auto store = arrays::SyncStore::connect(*owner);
+        const auto store = polyglue::ServiceRegistry::get<arrays::SyncStore>();
         const auto packet = store->echo(arrays::Packet{"x"});
         const std::vector<std::uint64_t> values{std::numeric_limits<std::uint64_t>::max(), UINT64_C(9007199254740993)};
         const auto success = store->inspect(std::vector<float>{1.5f});

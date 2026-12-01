@@ -5,6 +5,7 @@
 #include <vector>
 
 #include <polyglue/dart-entry.hpp>
+#include <polyglue/service-registry.hpp>
 
 #include "managed-fixture.h"
 #include "polyglue-native.hpp"
@@ -20,20 +21,26 @@ class SettingsEcho final : public preferences::ProfileSettingsStore {
 
 using preferences::fixture::SettingsEcho;
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_preferences(const polyglue_token* context, polyglue_token* owner) {
-    return polyglue_optional_fixture_bind(*context, owner);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_preferences() {
+    return polyglue_optional_fixture_set_service();
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_settings(const polyglue_token* context, polyglue_token* owner) {
-    std::unique_ptr<preferences::ProfileSettingsStore> provider = std::make_unique<SettingsEcho>();
-    return preferences::ProfileSettingsStore::bind(*context, provider, owner);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_settings() {
+    try {
+        polyglue::ServiceRegistry::set<preferences::ProfileSettingsStore>(std::make_shared<SettingsEcho>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
+    } catch (...) {
+        return POLYGLUE_INTERNAL_ERROR;
+    }
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_settings(polyglue::dart::Attachment* attachment, const polyglue_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_settings(polyglue::dart::Attachment* attachment) {
     const polyglue::dart::Entry entry(attachment);
 
     try {
-        const auto provider = preferences::ProfileSettingsStore::connect(*owner);
+        const auto provider = polyglue::ServiceRegistry::get<preferences::ProfileSettingsStore>();
         auto input = preferences::ProfileSettings{7};
         input.biography = std::nullopt;
         input.revision = std::nullopt;
@@ -47,11 +54,11 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_v
     }
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_selection(polyglue::dart::Attachment* attachment, const polyglue_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_selection(polyglue::dart::Attachment* attachment) {
     const polyglue::dart::Entry entry(attachment);
 
     try {
-        const auto provider = preferences::OptionalSelection::connect(*owner);
+        const auto provider = polyglue::ServiceRegistry::get<preferences::OptionalSelection>();
         const auto absent = provider->select(std::nullopt);
         const std::vector<std::uint8_t> bytes{0, 255};
         const auto present = provider->select(preferences::Selection{std::string{}, false, 0, bytes});

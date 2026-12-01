@@ -8,11 +8,11 @@
 
 namespace polyglue {
 
+class ServiceRegistry;
+
 // An observation receives change signals for one service until it is closed or destroyed.
 class ServiceObservation {
    public:
-    explicit ServiceObservation(polyglue_token handle) noexcept : storedHandle(handle) {}
-
     ~ServiceObservation() { close(); }
 
     ServiceObservation(ServiceObservation&& other) noexcept : storedHandle(std::exchange(other.storedHandle, polyglue_token{})) {}
@@ -43,6 +43,10 @@ class ServiceObservation {
     }
 
    private:
+    friend class ServiceRegistry;
+
+    explicit ServiceObservation(polyglue_token handle) noexcept : storedHandle(handle) {}
+
     polyglue_token storedHandle;
 };
 

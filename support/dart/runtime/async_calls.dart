@@ -1,7 +1,7 @@
 part of 'dart_bridge.dart';
 
-typedef _StartNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
-typedef _StartDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
+typedef _StartNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
+typedef _StartDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
 typedef _MaterializeNative = Uint32 Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>);
 typedef _TakeNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>);
 typedef _TakeDart = int Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>);
@@ -10,10 +10,6 @@ extension DartAsyncCalls on DartBridge {
   Future<R> invokeAsync<R>(ProviderOwner owner, String startSymbol, String takeSymbol, int inputWidth, bool hasInputValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
     _ensureOpen();
     _checkOwner(owner);
-    final context = owner._context._token;
-    if (context == nullptr || owner._context._busy) {
-      throw const PolyGlueError(PolyGlueStatus.closedContext);
-    }
 
     final start = _library.lookupFunction<_StartNative, _StartDart>(startSymbol);
     final take = _library.lookupFunction<_TakeNative, _TakeDart>(takeSymbol);
@@ -23,13 +19,13 @@ extension DartAsyncCalls on DartBridge {
     _operations[key] = () => _finishAsync(operation, take, decode, outcome);
 
     try {
-      operation = owner.withNativeOwner((attachment, provider) {
+      operation = owner._borrow((attachment, provider) {
         final words = _allocateBytes(8 * (inputWidth + 1)).cast<Uint64>();
 
         try {
           return _withValues(hasInputValues ? inputWidth : 0, (input) {
             encode(words, input);
-            return _newToken((pending) => start(attachment, context, provider, words, input._values, pending));
+            return _newToken((pending) => start(attachment, provider, words, input._values, pending));
           });
         } finally {
           _free(words.cast());

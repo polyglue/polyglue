@@ -145,7 +145,8 @@ def test_dart_async_consumers_use_the_shared_native_contract(tmp_path):
     bridge = (dart / "polyglue-dart.cpp").read_text(encoding="utf-8")
     assert "Future<Payload> send(Payload payload);" in interface
     assert "Future<void> reset();" in interface
-    assert "Future<R> connectProbe<R>" in library
+    assert "return makeProbeProxy(_bridge, owner);" in library
+    assert "connectProbe" not in library and "openContext" not in library
     assert "return _bridge.invokeAsync" in adapter
     assert "polyglue_dart_start_polyglue_demo_call_probe_send" in bridge
     assert "polyglue_dart_take_polyglue_demo_call_probe_send" in bridge

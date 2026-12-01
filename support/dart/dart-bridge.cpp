@@ -89,19 +89,6 @@ extern "C" POLYGLUE_DART_EXPORT std::size_t POLYGLUE_CALL polyglue_dart_token_si
     return sizeof(polyglue_token);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_context_open(polyglue_token* output) {
-    return polyglue_context_open(output);
-}
-
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_context_close(const polyglue_token* control) {
-    if (control == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
-    const auto status = polyglue_context_close(*control);
-    return status == POLYGLUE_OK ? polyglue_context_release(*control) : status;
-}
-
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_provider_release(const polyglue_token* owner) {
     return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_release(*owner);
 }

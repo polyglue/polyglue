@@ -1,12 +1,12 @@
 #include <polyglue/jni-values.hpp>
+#include <polyglue/service-registry.hpp>
+#include <string>
 #include <thread>
 
 #include "polyglue-native.hpp"
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayback(JNIEnv* env, jobject, jlongArray ownerWords, jbyteArray pathBytes) {
-    polyglue_token owner{};
-
-    if (!polyglue::jni::Values::readToken(env, ownerWords, owner) || pathBytes == nullptr) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayback(JNIEnv* env, jobject, jbyteArray pathBytes) {
+    if (pathBytes == nullptr) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -21,9 +21,10 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayba
         polyglue_status status = POLYGLUE_INTERNAL_ERROR;
 
         {
+            // clang-format off
             const std::jthread consumer([&] {
                 try {
-                    const auto player = playback::AudioPlayer::connect(owner);
+                    const auto player = polyglue::ServiceRegistry::get<playback::AudioPlayer>();
                     player->play(std::move(path)).get();
                     player->pause().get();
                     status = POLYGLUE_OK;
@@ -33,20 +34,11 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayba
                     status = POLYGLUE_INTERNAL_ERROR;
                 }
             });
+            // clang-format on
         }
 
         return polyglue::jni::Values::statusWord(status);
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }
-}
-
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_releaseNative(JNIEnv* env, jobject, jlongArray ownerWords) {
-    polyglue_token owner{};
-
-    if (!polyglue::jni::Values::readToken(env, ownerWords, owner)) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
-    return polyglue::jni::Values::statusWord(polyglue_provider_release(owner));
 }

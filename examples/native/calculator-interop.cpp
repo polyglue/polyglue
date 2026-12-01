@@ -29,18 +29,6 @@ class NativeCalculator final : public Calculator {
     void reset() override {}
 };
 
-}  // namespace calculator
-
-extern "C" polyglue_status bind_cpp_calculator(polyglue_token context, polyglue_token* owner) {
-    try {
-        std::unique_ptr<calculator::Calculator> provider = std::make_unique<calculator::NativeCalculator>();
-        return calculator::Calculator::bind(context, provider, owner);
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
-    }
-}
-
-namespace calculator {
 
 // Checks a calculator implemented in another language from a thread that language did not create.
 class CalculatorChecks {
@@ -84,16 +72,6 @@ class CalculatorChecks {
 };
 
 }  // namespace calculator
-
-extern "C" polyglue_status verify_foreign_calculator(polyglue_token owner) {
-    try {
-        return calculator::CalculatorChecks::verifyOnOtherThread(calculator::Calculator::connect(owner));
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
-    }
-}
 
 extern "C" polyglue_status set_cpp_calculator_service(void) {
     try {

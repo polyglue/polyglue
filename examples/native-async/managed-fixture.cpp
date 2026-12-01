@@ -83,16 +83,6 @@ using app::async_example::fixture::pending;
 
 namespace example = app::async_example;
 
-extern "C" polyglue_status polyglue_async_fixture_bind_sensor(polyglue_token context, polyglue_token* owner) {
-    std::unique_ptr<example::Sensor::Provider> sensor = std::make_unique<Sensor>();
-    return example::Sensor::bind(context, sensor, owner);
-}
-
-extern "C" polyglue_status polyglue_async_fixture_bind_messages(polyglue_token context, polyglue_token* owner) {
-    std::unique_ptr<example::Messages::Provider> messages = std::make_unique<Messages>();
-    return example::Messages::bind(context, messages, owner);
-}
-
 extern "C" polyglue_status polyglue_async_fixture_set_sensor(void) {
     try {
         polyglue::ServiceRegistry::set<example::Sensor>(std::make_shared<Sensor>());

@@ -15,6 +15,7 @@ from polyglue.word_layout import WordLayout
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
 RESERVED_TYPES = {
     "BigInt",
+    "DartAttachment",
     "DartBridge",
     "DartByteValues",
     "DynamicLibrary",
@@ -24,7 +25,6 @@ RESERVED_TYPES = {
     "List",
     "Native",
     "NativeBindings",
-    "NativeContext",
     "Never",
     "Null",
     "Object",
@@ -32,6 +32,7 @@ RESERVED_TYPES = {
     "PolyGlueByteValues",
     "PolyGlueBytesView",
     "PolyGlueError",
+    "PolyGlueStatus",
     "PolyGlueToken",
     "ProviderOwner",
     "Result",

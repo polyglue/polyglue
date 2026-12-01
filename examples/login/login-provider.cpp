@@ -3,6 +3,7 @@
 #include <memory>
 
 #include <polyglue/dart-attachment.hpp>
+#include <polyglue/service-registry.hpp>
 
 #include "http-login-worker.hpp"
 
@@ -48,15 +49,18 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_login_sta
     }
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_login_bind(HttpLoginWorker* worker, const polyglue_token* context, polyglue_token* owner) noexcept {
-    if (worker == nullptr || context == nullptr || owner == nullptr) {
+// Sets the HTTP login as the login service. The worker must outlive the service, so Dart clears the slot before it releases the worker.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_login_set_service(HttpLoginWorker* worker) noexcept {
+    if (worker == nullptr) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
     try {
-        std::unique_ptr<auth::LoginService::Provider> provider = std::make_unique<Login>(*worker);
-        return auth::LoginService::bind(*context, provider, owner);
-    } catch (const std::bad_alloc&) {
+        polyglue::ServiceRegistry::set<auth::LoginService>(std::make_shared<Login>(*worker));
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
+    } catch (...) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 }

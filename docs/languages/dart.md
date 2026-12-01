@@ -65,7 +65,7 @@ dependencies:
     path: ../bundle/dart
 ```
 
-Open the library, attach the bindings and open a context. `NativeBindings.attach` checks that the library was built from the same bundle. A library from another bundle fails with a `PolyGlueError`.
+Open the library and attach the bindings. `NativeBindings.attach` checks that the library was built from the same bundle. A library from another bundle fails with a `PolyGlueError`.
 
 ```dart
 import 'dart:ffi';
@@ -74,10 +74,10 @@ import 'package:polyglue_generated_messages/polyglue.dart';
 
 final library = DynamicLibrary.open(path);
 final bindings = NativeBindings.attach(library);
-final context = bindings.openContext();
+final services = bindings.services;
 ```
 
-Close everything in reverse order when you are done. Close each `ProviderOwner` first. If Dart provided an interface, `await bindings.drainCallbacks()`. Then call `context.close()` and `bindings.close()`.
+Close everything in reverse order when you are done. Call `await services.close()`, then `await bindings.drainCallbacks()` if Dart set an implementation, and then `bindings.close()`.
 
 The full commands that CI runs, including `dart pub get` and an AOT build with `dart compile exe`, are in the Values step of [.github/workflows/dart.yml](../../.github/workflows/dart.yml).
 
@@ -104,12 +104,13 @@ interface Store {
 }
 ```
 
-### Dart calls a C++ provider
+### Dart calls a C++ implementation
 
-Implement the interface in C++ with the generated C++ class. Then export one C function that binds your provider into a context. Dart calls that function to get a provider. This pattern comes from [values-interop.cpp](../../examples/native-values/values-interop.cpp) and [login-provider.cpp](../../examples/login/login-provider.cpp).
+Implement the interface in C++ with the generated C++ class and set it as the service. Export one C function that does it, so Dart can call it. This pattern comes from [values-interop.cpp](../../examples/native-values/values-interop.cpp) and [login-provider.cpp](../../examples/login/login-provider.cpp).
 
 ```cpp
 #include <polyglue/dart-attachment.hpp>
+#include <polyglue/service-registry.hpp>
 
 #include "polyglue-native.hpp"
 
@@ -121,37 +122,28 @@ class StoreProvider final : public messages::Store {
     std::uint64_t length(std::string input) override { return input.size(); }
 };
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind(const polyglue_token* context, polyglue_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_native() {
     try {
-        std::unique_ptr<messages::Store> provider = std::make_unique<StoreProvider>();
-        return messages::Store::bind(*context, provider, owner);
-    } catch (const std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        polyglue::ServiceRegistry::set<messages::Store>(std::make_shared<StoreProvider>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
     }
 }
 ```
 
-In Dart, look up that function and pass it to `bindNative`. You get a `ProviderOwner`. Call the provider inside `connectStore`. This comes from [values_check.dart](../../examples/dart/values/values_check.dart).
+In Dart, call that function and get the service. This comes from [values_check.dart](../../examples/dart/values/values_check.dart).
 
 ```dart
-typedef _BindNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
-typedef _Bind = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
+final setNative = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_fixture_set_native');
+PolyGlueError.check(setNative());
 
-final bind = library.lookupFunction<_BindNative, _Bind>('polyglue_fixture_bind');
-final cpp = bindings.bindNative(context, bind);
-try {
-  bindings.connectStore(cpp, (store) {
-    print(store.text('Olá'));
-    print(store.length('Olá'));
-  });
-} finally {
-  cpp.close();
-}
+final store = services.get<Store>();
+print(store.text('Olá'));
+print(store.length('Olá'));
 ```
 
-The `store` object is valid only inside the `connectStore` callback. For an interface without async operations, the callback must be synchronous.
-
-### C++ calls a Dart provider
+### C++ calls a Dart implementation
 
 Implement the generated Dart interface. This comes from [checking_store.dart](../../examples/dart/values/checking_store.dart).
 
@@ -171,33 +163,29 @@ final class CheckingStore implements Store {
 }
 ```
 
-Bind it with `bindStore`. Then hand the owner to a native function with `withNativeOwner`.
+Set it as the service. Then call a native function and pass it `bindings.attachment`, the attachment of this isolate.
 
 ```dart
-typedef _OwnerNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
-typedef _OwnerCall = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>);
+typedef _AttachedNative = Uint32 Function(Pointer<DartAttachment>);
+typedef _AttachedCall = int Function(Pointer<DartAttachment>);
 
-final verify = library.lookupFunction<_OwnerNative, _OwnerCall>('polyglue_fixture_verify');
-final dartOwner = bindings.bindStore(context, CheckingStore());
-try {
-  final status = dartOwner.withNativeOwner(verify);
-} finally {
-  dartOwner.close();
-  await bindings.drainCallbacks();
-}
+final verify = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_verify');
+services.set<Store>(CheckingStore());
+final status = verify(bindings.attachment);
 ```
 
-The native function opens a `polyglue::dart::Entry` and then uses the Dart provider through the normal C++ API. This comes from [values-fixture.cpp](../../examples/dart/values/values-fixture.cpp) and [values-interop.cpp](../../examples/native-values/values-interop.cpp).
+The native function opens a `polyglue::dart::Entry` with the attachment and then uses the service through the normal C++ API. This comes from [values-fixture.cpp](../../examples/dart/values/values-fixture.cpp) and [values-interop.cpp](../../examples/native-values/values-interop.cpp).
 
 ```cpp
 #include <polyglue/dart-entry.hpp>
+#include <polyglue/service-registry.hpp>
 
 #include "polyglue-native.hpp"
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify(polyglue::dart::Attachment* attachment, const polyglue_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify(polyglue::dart::Attachment* attachment) {
     const polyglue::dart::Entry entry(attachment);
     try {
-        const auto store = messages::Store::connect(*owner);
+        const auto store = polyglue::ServiceRegistry::get<messages::Store>();
         return store->text("hello") == "hello" ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
     } catch (const polyglue::RuntimeError& error) {
         return polyglue::StatusCode::code(error.status());
@@ -205,17 +193,17 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_v
 }
 ```
 
-If the Dart provider throws, C++ receives a `polyglue::RuntimeError`. A thrown `PolyGlueError` keeps its status. Any other exception becomes `PolyGlueStatus.providerFailed`.
+If the Dart implementation throws, C++ receives a `polyglue::RuntimeError`. A thrown `PolyGlueError` keeps its status. Any other exception becomes `PolyGlueStatus.providerFailed`.
 
 ### Isolates
 
 PolyGlue respects Dart isolates. These rules come from [interop_check.dart](../../examples/dart/interop_check.dart).
 
-- Each isolate opens the library and calls `NativeBindings.attach` itself. Contexts and owners belong to the attachment that created them. Using them from another attachment fails with `PolyGlueStatus.invalidOrigin`.
+- Each isolate opens the library and calls `NativeBindings.attach` itself. The services it gets belong to its own attachment.
 - A Dart provider runs only on its own isolate thread, during an FFI call that the isolate started. The native code marks that call with `polyglue::dart::Entry`. A call from any other native thread fails with `PolyGlueStatus.invalidState` and never enters Dart.
 - Synchronous calls into Dart run inline. PolyGlue never uses `NativeCallable.listener` for them.
 - Async results come back on the isolate that made the call.
-- A worker isolate can use PolyGlue too. Attach, open a context and close everything inside that isolate, for example inside `Isolate.run`.
+- A worker isolate can use PolyGlue too. Attach, use the services and close everything inside that isolate, for example inside `Isolate.run`.
 
 ## Set and use services
 
@@ -412,7 +400,7 @@ Lists keep order, duplicates and empty elements. Returned lists are read-only sn
 
 ### Interfaces
 
-An interface becomes an `abstract interface class`. Use `bindNative` to get a native provider, `bind<Name>` to provide it from Dart and `connect<Name>` to call it.
+An interface becomes an `abstract interface class`. Implement it in Dart and set it with `services.set`, or get the current implementation with `services.get`.
 
 ```idl
 interface Store {
@@ -426,16 +414,15 @@ final class LocalStore implements Store {
   void reset() {}
 }
 
-final owner = bindings.bindStore(context, LocalStore());
-bindings.connectStore(owner, (store) => store.reset());
-owner.close();
+services.set<Store>(LocalStore());
+services.get<Store>().reset();
 ```
 
-Close every owner yourself. Await `drainCallbacks()` before you close the context of a Dart provider.
+Call `await services.close()` and await `drainCallbacks()` before you close the bindings.
 
 ### Async operations
 
-An `async` operation returns a `Future`. The `connect<Name>` call also returns a `Future` and accepts an async callback.
+An `async` operation returns a `Future`.
 
 ```idl
 interface Store {
@@ -444,10 +431,10 @@ interface Store {
 ```
 
 ```dart
-final text = await bindings.connectStore(owner, (store) => store.load(7));
+final text = await services.get<Store>().load(7);
 ```
 
-Dart can await async operations of a native provider. An interface with async operations has no `bind<Name>` method, so Dart cannot provide it yet.
+Dart can await async operations of an implementation in another language. `services.set` rejects an interface with async operations, so Dart cannot implement it yet.
 
 ### Results
 
@@ -482,8 +469,8 @@ interface Store {
 ```
 
 ```dart
-final owner = bindings.bindStore(context, LocalStore());
-bindings.connectStore(owner, (store) => store.reset());
+services.set<Store>(LocalStore());
+services.get<Store>().reset();
 ```
 
 In a module named `shop`, the C bind function becomes `polyglue_shop_interface_key_store_bind`. `@cpp.name` changes only the C++ names.

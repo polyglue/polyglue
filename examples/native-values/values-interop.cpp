@@ -1,5 +1,7 @@
 #include "values-interop.h"
 
+#include <polyglue/service.h>
+
 #include <cstdint>
 #include <memory>
 #include <new>
@@ -93,32 +95,6 @@ extern "C" polyglue_status bind_cpp_value_store(polyglue_token context, polyglue
     }
 }
 
-extern "C" polyglue_status verify_foreign_value_store(polyglue_token owner) {
-    try {
-        const auto consumer = messages::Store::connect(owner);
-        const std::string text("\xef\xbb\xbf\x65\xcc\x81\x00\xf0\x9f\x92\xa1", 11);
-        const std::vector<std::uint8_t> bytes{0xff, 0, 0x80};
-        const auto response = consumer->echo({bytes, {text, true}});
-
-        if (response.payload != bytes || response.header.text != text || !response.header.active || consumer->text(text) != text || consumer->binary(bytes) != bytes || consumer->length(text) != text.size()) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
-        }
-
-        if (!consumer->text({}).empty() || !consumer->binary({}).empty()) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
-        }
-
-        try {
-            (void)consumer->text("provider error");
-            return POLYGLUE_INVALID_DESCRIPTOR;
-        } catch (const polyglue::RuntimeError& error) {
-            return error.status() == polyglue::Status::ProviderFailed ? POLYGLUE_OK : polyglue::StatusCode::code(error.status());
-        }
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (const std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
-    } catch (...) {
-        return POLYGLUE_PROVIDER_FAILED;
-    }
+extern "C" polyglue_status get_value_store_service(polyglue_token* owner) {
+    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_get(polyglue_messages_interface_store_service_key(), owner);
 }

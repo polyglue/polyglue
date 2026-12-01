@@ -14,7 +14,6 @@ import 'value_lists.dart';
 part 'async_calls.dart';
 part 'callback_root.dart';
 part 'dart_byte_values.dart';
-part 'native_context.dart';
 part 'provider_owner.dart';
 
 typedef _InvokeNative = Uint32 Function(Uint32, Uint32, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
@@ -22,7 +21,6 @@ typedef _CallNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueT
 typedef _CallDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
 typedef _NotifyNative = Void Function(Uint32);
 typedef DartDispatch = void Function(int, Pointer<Uint64>, DartByteValues, Pointer<Uint64>, DartByteValues);
-typedef NativeBind = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
 
 final class DartBridge {
   DartBridge(DynamicLibrary library, List<int> contract) : _library = library {
@@ -42,8 +40,6 @@ final class DartBridge {
     _releaseValues = library.lookupFunction<Void Function(Pointer<PolyGlueByteValues>), void Function(Pointer<PolyGlueByteValues>)>('polyglue_dart_values_release');
     _allocateValue = library.lookupFunction<Uint32 Function(Pointer<PolyGlueByteValues>, Uint32, Uint64, Pointer<PolyGlueBytesView>), int Function(Pointer<PolyGlueByteValues>, int, int, Pointer<PolyGlueBytesView>)>('polyglue_dart_values_allocate');
     _readValue = library.lookupFunction<Uint32 Function(Pointer<PolyGlueByteValues>, Uint32, Pointer<PolyGlueBytesView>), int Function(Pointer<PolyGlueByteValues>, int, Pointer<PolyGlueBytesView>)>('polyglue_dart_values_read');
-    _openContext = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_context_open');
-    _closeContext = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_context_close');
     _release = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_provider_release');
     _detach = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_detach');
     _closeServices = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_close_services');
@@ -77,7 +73,6 @@ final class DartBridge {
   final _operations = <int, void Function()>{};
   final _observers = <int, StreamController<void>>{};
   final _observations = <int, Pointer<PolyGlueToken>>{};
-  late final _services = NativeContext._(this, nullptr);
   late final _watch = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_async_watch');
   late final _releaseOperation = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_async_release');
   late final int _tokenSize;
@@ -90,67 +85,25 @@ final class DartBridge {
   late final void Function(Pointer<PolyGlueByteValues>) _releaseValues;
   late final int Function(Pointer<PolyGlueByteValues>, int, int, Pointer<PolyGlueBytesView>) _allocateValue;
   late final int Function(Pointer<PolyGlueByteValues>, int, Pointer<PolyGlueBytesView>) _readValue;
-  late final int Function(Pointer<PolyGlueToken>) _openContext;
-  late final int Function(Pointer<PolyGlueToken>) _closeContext;
   late final int Function(Pointer<PolyGlueToken>) _release;
   late final int Function(Pointer<DartAttachment>) _detach;
   late final int Function(Pointer<DartAttachment>) _closeServices;
   late final int Function(Pointer<PolyGlueToken>) _closeObservation;
   int _nextKey = 1;
-  int _contexts = 0;
   int _owners = 0;
   bool _closed = false;
 
-  NativeContext openContext() {
+  /// The attachment of this isolate. Native code that calls a Dart service receives it and marks the call with `polyglue::dart::Entry`.
+  Pointer<DartAttachment> get attachment {
     _ensureOpen();
-    final token = _newToken(_openContext);
-    _contexts++;
-    return NativeContext._(this, token);
-  }
-
-  ProviderOwner bind(NativeContext context, String symbol, DartDispatch dispatch) {
-    final attach = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32, Pointer<PolyGlueToken>), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int, Pointer<PolyGlueToken>)>(symbol);
-    final key = _allocateKey();
-    _roots[key] = _CallbackRoot(dispatch);
-    try {
-      return bindNative(context, (control, output) => attach(_attachment, control, key, output));
-    } catch (_) {
-      _onReleased(key);
-      rethrow;
-    }
-  }
-
-  ProviderOwner bindNative(NativeContext context, NativeBind bind) {
-    if (!identical(this, context._bridge)) {
-      throw const PolyGlueError(PolyGlueStatus.invalidOrigin);
-    }
-
-    final control = context._token;
-    if (control == nullptr || context._busy) {
-      throw const PolyGlueError(PolyGlueStatus.staleHandle);
-    }
-
-    context._busy = true;
-    try {
-      final token = _newToken((output) => bind(control, output));
-      return _own(context, token);
-    } finally {
-      context._busy = false;
-    }
-  }
-
-  ProviderOwner retain(ProviderOwner owner, String symbol) {
-    _checkOwner(owner);
-    final retain = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), NativeBind>(symbol);
-    final token = owner.withNativeOwner((_, input) => _newToken((output) => retain(input, output)));
-    return _own(owner._context, token);
+    return _attachment;
   }
 
   R invoke<R>(ProviderOwner owner, String symbol, int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
     _checkOwner(owner);
     final call = _library.lookupFunction<_CallNative, _CallDart>(symbol);
 
-    return owner.withNativeOwner((attachment, token) {
+    return owner._borrow((attachment, token) {
       final words = _allocateBytes(8 * (inputWidth + resultWidth + 1)).cast<Uint64>();
 
       try {
@@ -207,7 +160,7 @@ final class DartBridge {
   ProviderOwner getService(String symbol) {
     _ensureOpen();
     final get = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>(symbol);
-    return _own(_services, _newToken(get));
+    return _own(_newToken(get));
   }
 
   void changeService(String symbol) {
@@ -286,7 +239,7 @@ final class DartBridge {
       return;
     }
 
-    if (_contexts != 0 || _owners != 0 || _roots.isNotEmpty || _operations.isNotEmpty || _observers.isNotEmpty) {
+    if (_owners != 0 || _roots.isNotEmpty || _operations.isNotEmpty || _observers.isNotEmpty) {
       throw const PolyGlueError(PolyGlueStatus.drainPending);
     }
 
@@ -296,9 +249,9 @@ final class DartBridge {
     _notify.close();
   }
 
-  ProviderOwner _own(NativeContext context, Pointer<PolyGlueToken> token) {
+  ProviderOwner _own(Pointer<PolyGlueToken> token) {
     _owners++;
-    return ProviderOwner._(this, context, token);
+    return ProviderOwner._(this, token);
   }
 
   void _ensureOpen() {

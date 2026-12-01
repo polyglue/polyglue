@@ -177,7 +177,8 @@ def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_p
     assert "scope: CoroutineScope" in binding
     assert "AsyncProvider.dispatch" in binding
     assert "AsyncConsumer.await" in binding
-    assert "use: suspend (Player) -> PolyGlueConnectResult" in binding
+    assert "internal object PlayerBinding" in binding
+    assert "fun connect" not in binding and "private fun bind(" in binding
     assert (kotlin / "support/kotlin-async/AsyncProvider.kt").is_file()
     assert not (native / "support/kotlin-async").exists()
     assert not (kotlin / "kotlin/polyglue/support/AsyncProvider.kt").exists()

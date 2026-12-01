@@ -11,7 +11,7 @@ public object ServiceRegistry {
         get() {
             val token = LongArray(4)
             PolyGlueRuntimeError.check(nativeContext(token))
-            return PolyGlueContext.borrowingNative(token)
+            return PolyGlueContext(token)
         }
 
     internal fun setProvider(bind: (PolyGlueContext) -> PolyGlueProvider, publish: (LongArray) -> Int) {
@@ -26,6 +26,14 @@ public object ServiceRegistry {
         return present[0] != 0
     }
 
+    /** Releases the Kotlin implementations whose last native reference was dropped on a thread without a JVM. Call it from a JVM thread. */
+    public fun drainDeferredReleases() {
+        PolyGlueRuntimeError.check(nativeDrain())
+    }
+
     @JvmStatic
     private external fun nativeContext(output: LongArray): Int
+
+    @JvmStatic
+    private external fun nativeDrain(): Int
 }

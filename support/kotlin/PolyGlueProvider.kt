@@ -1,12 +1,6 @@
 package polyglue.support
 
-public class PolyGlueProvider private constructor(private var owner: LongArray?) : AutoCloseable {
-    public fun retainNativeOwner(): LongArray {
-        val retained = LongArray(4)
-        PolyGlueRuntimeError.check(nativeRetain(borrow(), retained))
-        return retained
-    }
-
+internal class PolyGlueProvider private constructor(private var owner: LongArray?) : AutoCloseable {
     override fun close() {
         val released = synchronized(this) {
             val previous = owner
@@ -23,15 +17,7 @@ public class PolyGlueProvider private constructor(private var owner: LongArray?)
         owner ?: throw PolyGlueRuntimeError(PolyGlueStatus.StaleHandle)
     }
 
-    public companion object {
-        public fun retainingNative(token: LongArray): PolyGlueProvider {
-            return acquire { output -> nativeRetain(token.copyOf(), output) }
-        }
-
-        public fun drainDeferredReleases() {
-            PolyGlueRuntimeError.check(nativeDrain())
-        }
-
+    internal companion object {
         internal fun acquire(attach: (LongArray) -> Int): PolyGlueProvider {
             val token = LongArray(4)
             val provider = PolyGlueProvider(token)
@@ -40,12 +26,6 @@ public class PolyGlueProvider private constructor(private var owner: LongArray?)
         }
 
         @JvmStatic
-        private external fun nativeRetain(owner: LongArray, retained: LongArray): Int
-
-        @JvmStatic
         private external fun nativeRelease(owner: LongArray): Int
-
-        @JvmStatic
-        private external fun nativeDrain(): Int
     }
 }

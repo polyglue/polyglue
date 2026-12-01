@@ -6,20 +6,20 @@ final class _Worker extends Opaque {}
 
 typedef _StartNative = Uint32 Function(Uint16, Pointer<Pointer<_Worker>>);
 typedef _StartDart = int Function(int, Pointer<Pointer<_Worker>>);
-typedef _BindNative = Uint32 Function(Pointer<_Worker>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
-typedef _BindDart = int Function(Pointer<_Worker>, Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
+typedef _SetNative = Uint32 Function(Pointer<_Worker>);
+typedef _SetDart = int Function(Pointer<_Worker>);
 typedef _ControlNative = Void Function(Pointer<_Worker>);
 typedef _ControlDart = void Function(Pointer<_Worker>);
 
 final class LoginSession implements LoginService {
-  LoginSession._(this._bindings, this._context, this._owner, this._worker, this._drain, this._release);
+  LoginSession._(this._bindings, this._service, this._worker, this._drain, this._release);
 
   factory LoginSession.open(DynamicLibrary library, int port) {
     RangeError.checkValueInInterval(port, 1, 65535, 'port');
     final allocate = library.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('polyglue_dart_allocate');
     final free = library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('polyglue_dart_free');
     final start = library.lookupFunction<_StartNative, _StartDart>('polyglue_login_start_worker');
-    final bind = library.lookupFunction<_BindNative, _BindDart>('polyglue_login_bind');
+    final set = library.lookupFunction<_SetNative, _SetDart>('polyglue_login_set_service');
     final drain = library.lookupFunction<_ControlNative, _ControlDart>('polyglue_login_drain');
     final release = library.lookupFunction<_ControlNative, _ControlDart>('polyglue_login_release_worker');
     final slot = allocate(sizeOf<IntPtr>()).cast<Pointer<_Worker>>();
@@ -30,22 +30,20 @@ final class LoginSession implements LoginService {
     try {
       PolyGlueError.check(start(port, slot));
       final worker = slot.value;
+      final NativeBindings bindings;
       try {
-        final bindings = NativeBindings.attach(library);
-        try {
-          final context = bindings.openContext();
-          try {
-            final owner = bindings.bindNative(context, (control, output) => bind(worker, control, output));
-            return LoginSession._(bindings, context, owner, worker, drain, release);
-          } catch (_) {
-            context.close();
-            rethrow;
-          }
-        } catch (_) {
-          bindings.close();
-          rethrow;
-        }
+        bindings = NativeBindings.attach(library);
       } catch (_) {
+        release(worker);
+        rethrow;
+      }
+
+      try {
+        PolyGlueError.check(set(worker));
+        return LoginSession._(bindings, bindings.services.get<LoginService>(), worker, drain, release);
+      } catch (_) {
+        bindings.services.clear<LoginService>();
+        bindings.close();
         release(worker);
         rethrow;
       }
@@ -55,8 +53,7 @@ final class LoginSession implements LoginService {
   }
 
   final NativeBindings _bindings;
-  final NativeContext _context;
-  final ProviderOwner _owner;
+  final LoginService _service;
   final Pointer<_Worker> _worker;
   final _ControlDart _drain;
   final _ControlDart _release;
@@ -69,7 +66,7 @@ final class LoginSession implements LoginService {
       return Future.error(const PolyGlueError(PolyGlueStatus.staleHandle));
     }
 
-    final call = _bindings.connectLoginService(_owner, (service) => service.login(email, password));
+    final call = _service.login(email, password);
     _active.add(call);
     return call.whenComplete(() => _active.remove(call));
   }
@@ -82,8 +79,8 @@ final class LoginSession implements LoginService {
     }
 
     _drain(_worker);
-    _owner.close();
-    _context.close();
+    _bindings.services.clear<LoginService>();
+    await _bindings.services.close();
     _bindings.close();
     _release(_worker);
   }

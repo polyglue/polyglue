@@ -54,16 +54,6 @@ using ::{{ plan.namespace }}::detail::WordBridge;
 
 {% for interface in plan.interfaces %}
 {% if not interface.has_async %}
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, const polyglue_token* control, std::uint32_t key, polyglue_token* owner) {
-    return polyglue_dart::Provider::bind(attachment, control, key, owner, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind);
-}
-
-{% endif %}
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_retain_{{ interface.c_name }}(const polyglue_token* owner, polyglue_token* retained) {
-    return polyglue_dart::Provider::retain(owner, retained, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
-}
-
-{% if not interface.has_async %}
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_set_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key) {
     return polyglue_dart::Services::set(attachment, key, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }

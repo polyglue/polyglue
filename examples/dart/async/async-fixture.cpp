@@ -1,9 +1,11 @@
 #include <cstdlib>
+#include <memory>
 #include <optional>
 #include <thread>
 #include <utility>
 
 #include <polyglue/dart-attachment.hpp>
+#include <polyglue/service-registry.hpp>
 
 #include "polyglue-native.hpp"
 
@@ -79,30 +81,47 @@ class Sensor final : public example::Sensor::Provider {
 
 Messages* provider = nullptr;
 
-}  // namespace app::async_example::fixture
-
-using app::async_example::fixture::Messages;
-using app::async_example::fixture::Sensor;
-using app::async_example::fixture::provider;
-
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind(const polyglue_token* context, polyglue_token* owner) {
-    auto messages = std::make_unique<Messages>();
-    auto* pointer = messages.get();
-    std::unique_ptr<example::Messages::Provider> implementation = std::move(messages);
-    const auto status = example::Messages::bind(*context, implementation, owner);
-
-    if (status == POLYGLUE_OK) {
-        provider = pointer;
+// Sets the C++ implementations as services and reports a failure as a status.
+class Services {
+   public:
+    static polyglue_status setMessages() {
+        try {
+            auto messages = std::make_shared<Messages>();
+            polyglue::ServiceRegistry::set<example::Messages>(messages);
+            provider = messages.get();
+            return POLYGLUE_OK;
+        } catch (const polyglue::RuntimeError& error) {
+            return polyglue::StatusCode::code(error.status());
+        } catch (...) {
+            return POLYGLUE_INTERNAL_ERROR;
+        }
     }
 
-    return status;
+    static polyglue_status setSensor() {
+        try {
+            polyglue::ServiceRegistry::set<example::Sensor>(std::make_shared<Sensor>());
+            return POLYGLUE_OK;
+        } catch (const polyglue::RuntimeError& error) {
+            return polyglue::StatusCode::code(error.status());
+        } catch (...) {
+            return POLYGLUE_INTERNAL_ERROR;
+        }
+    }
+};
+
+}  // namespace app::async_example::fixture
+
+using app::async_example::fixture::provider;
+using app::async_example::fixture::Services;
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_messages() {
+    return Services::setMessages();
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_finish() {
     return provider->finish();
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_sensor(const polyglue_token* context, polyglue_token* owner) {
-    std::unique_ptr<example::Sensor::Provider> sensor = std::make_unique<Sensor>();
-    return example::Sensor::bind(*context, sensor, owner);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_sensor() {
+    return Services::setSensor();
 }

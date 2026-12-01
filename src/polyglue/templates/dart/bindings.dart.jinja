@@ -1,12 +1,10 @@
-{% if plan.has_async %}
-import 'dart:async';
-{% endif %}
 import 'dart:ffi';
 
 {% for interface in plan.interfaces %}
 import '{{ interface.c_name }}.dart';
 import '{{ interface.c_name }}_adapter.dart';
 {% endfor %}
+import 'support/dart_attachment.dart';
 import 'support/dart_bridge.dart';
 
 final class NativeBindings {
@@ -17,39 +15,11 @@ final class NativeBindings {
     /// The service slots of this module, reached from this isolate.
     late final ServiceRegistry services = ServiceRegistry._(_bridge);
 
-    NativeContext openContext() => _bridge.openContext();
-    ProviderOwner bindNative(NativeContext context, NativeBind bind) => _bridge.bindNative(context, bind);
+    /// The attachment of this isolate. Native code that calls a Dart service receives it and marks the call with `polyglue::dart::Entry`.
+    Pointer<DartAttachment> get attachment => _bridge.attachment;
+
     Future<void> drainCallbacks() => _bridge.drainCallbacks();
     void close() => _bridge.close();
-
-{% for interface in plan.interfaces %}
-{% if interface.has_async %}
-    Future<R> connect{{ interface.cpp_name }}<R>(ProviderOwner owner, FutureOr<R> Function({{ interface.cpp_name }}) use) async {
-        final retained = _bridge.retain(owner, 'polyglue_dart_retain_{{ interface.c_name }}');
-        try {
-            return await use(make{{ interface.cpp_name }}Proxy(_bridge, retained));
-        } finally {
-            retained.close();
-        }
-    }
-{% else %}
-    ProviderOwner bind{{ interface.cpp_name }}(NativeContext context, {{ interface.cpp_name }} provider) => _bridge.bind(context, 'polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(provider));
-
-    R connect{{ interface.cpp_name }}<R>(ProviderOwner owner, R Function({{ interface.cpp_name }}) use) {
-        final retained = _bridge.retain(owner, 'polyglue_dart_retain_{{ interface.c_name }}');
-        try {
-            final result = use(make{{ interface.cpp_name }}Proxy(_bridge, retained));
-            if (result is Future) {
-                throw ArgumentError('The connection scope must be synchronous');
-            }
-            return result;
-        } finally {
-            retained.close();
-        }
-    }
-
-{% endif %}
-{% endfor %}
 }
 
 /// Every interface has one service slot in the process runtime. Any layer can set it, the last implementation set wins and every caller reaches it.

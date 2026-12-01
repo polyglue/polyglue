@@ -212,54 +212,6 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
     return polyglue_jni::Values::statusWord(polyglue_jni::Services::observe(env, {{ interface.c_name }}_service_key(), observer, observation));
 }
 
-extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeConnect(JNIEnv* env, jobject, jlongArray owner, {% if interface.has_async %}jlongArray context, {% endif %}jlongArray output) {
-    polyglue_token token{};
-
-    if (!polyglue_jni::Values::matches<4>(env, output) || !polyglue_jni::Values::readToken(env, owner, token)) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
-{% if interface.has_async %}
-    polyglue_token control{};
-
-    if (!polyglue_jni::Values::readToken(env, context, control)) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
-    const auto validated = polyglue_async_binding_validate(control, token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
-
-    if (validated != POLYGLUE_OK) {
-        return polyglue_jni::Values::statusWord(validated);
-    }
-{% else %}
-    polyglue_provider_call call{};
-    const auto entered = polyglue_provider_enter(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
-
-    if (entered != POLYGLUE_OK) {
-        return polyglue_jni::Values::statusWord(entered);
-    }
-{% endif %}
-
-    polyglue_token retained{};
-    const auto status = polyglue_provider_retain(token, &retained);
-{% if not interface.has_async %}
-    const auto left = polyglue_provider_leave(call.pin);
-{% endif %}
-
-    if (status != POLYGLUE_OK) {
-        return polyglue_jni::Values::statusWord(status);
-    }
-
-{% if not interface.has_async %}
-    if (left != POLYGLUE_OK) {
-        polyglue_provider_release(retained);
-        return polyglue_jni::Values::statusWord(left);
-    }
-{% endif %}
-
-    return polyglue_jni::Values::statusWord(polyglue_jni::Values::publishOwner(env, output, retained));
-}
-
 {% if interface.operations | rejectattr("async_contract") | list %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeInvoke(JNIEnv* env, jobject, jlongArray owner, jint operation, jlongArray arguments, jobjectArray argumentBytes, jlongArray result, jobjectArray resultBytes) {
     polyglue_token token{};
