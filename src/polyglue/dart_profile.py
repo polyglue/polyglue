@@ -242,7 +242,7 @@ class DartProfile:
     def decode(native_type: NativeType, words: str, offset: str | int, references: str) -> str:
         if native_type.optional_payload is not None:
             payload = DartProfile.decode(native_type.optional_payload, words, f"{offset} + 1", references)
-            return f"switch ({words}[{offset}]) {{ 0 => null, 1 => {payload}, _ => throw const PolyGlueError(2) }}"
+            return f"switch ({words}[{offset}]) {{ 0 => null, 1 => {payload}, _ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor) }}"
 
         if native_type.boolean:
             return f"decodeBool({words}[{offset}])"
