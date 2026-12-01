@@ -1,4 +1,5 @@
 import { PolyGlueError } from "./polyglue-error.mjs";
+import { PolyGlueStatus } from "./polyglue-status.mjs";
 
 const floatBits = new DataView(new ArrayBuffer(8));
 
@@ -12,7 +13,7 @@ export function requireBoolean(value) {
 
 export function decodeBoolean(word) {
     if (word !== 0n && word !== 1n) {
-        throw new PolyGlueError("invalidDescriptor");
+        throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
     }
 
     return word === 1n;
@@ -24,7 +25,7 @@ export function decodeOptional(tag, read) {
     }
 
     if (tag !== 1n) {
-        throw new PolyGlueError("invalidDescriptor");
+        throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
     }
 
     return read();
@@ -87,7 +88,7 @@ export function encodeFloat(value, width) {
 export function decodeFloat(word, width) {
     if (width === 32) {
         if (word < 0n || word > 0xffffffffn) {
-            throw new PolyGlueError("invalidDescriptor");
+            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
         }
 
         floatBits.setUint32(0, Number(word));

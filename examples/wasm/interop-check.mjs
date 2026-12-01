@@ -21,7 +21,7 @@ function rejects(operation, matches) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // JavaScript and C++ take turns setting the probe service. Every caller reaches the latest one, and observers hear each change.
-async function verifyServices(createModule, { Probe, Integers, Sample, PolyGlueError, loadBindings }) {
+async function verifyServices(createModule, { Probe, Integers, Sample, PolyGlueError, PolyGlueStatus, loadBindings }) {
     const hasStatus = (status) => (error) => error instanceof PolyGlueError && error.status === status;
     const unsignedMax = (1n << 64n) - 1n;
     const signedMin = -(1n << 63n);
@@ -40,7 +40,7 @@ async function verifyServices(createModule, { Probe, Integers, Sample, PolyGlueE
 
     check(!services.contains(Probe), "The probe slot starts empty");
     const probe = services.get(Probe);
-    rejects(() => probe.reset(), hasStatus("missingService"));
+    rejects(() => probe.reset(), hasStatus(PolyGlueStatus.MissingService));
 
     services.set(Probe, {
         echo(value) {

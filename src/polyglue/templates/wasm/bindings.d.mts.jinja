@@ -2,7 +2,39 @@ declare const contextBrand: unique symbol;
 declare const ownerBrand: unique symbol;
 declare const serviceBrand: unique symbol;
 
-export type PolyGlueStatus = "ok" | "invalidArgument" | "invalidDescriptor" | "invalidOrigin" | "staleHandle" | "wrongHandleKind" | "incompatibleContract" | "incompatibleAbi" | "closedContext" | "invalidState" | "resourceExhausted" | "drainPending" | "internalError" | "providerFailed" | "cancelled" | "hostLost" | "notReady" | "schedulerRejected" | "closedAttachment" | "missingService" | "missingStaticBinding" | "duplicateStaticBinding" | "unsupportedCapability" | "unavailablePlatform" | "wrongExecutor" | "unsupportedSync" | "reentrantWait" | "conversionFailed" | "precisionLoss" | "deadlineExceeded";
+export const PolyGlueStatus: {
+    readonly Ok: "ok";
+    readonly InvalidArgument: "invalidArgument";
+    readonly InvalidDescriptor: "invalidDescriptor";
+    readonly InvalidOrigin: "invalidOrigin";
+    readonly StaleHandle: "staleHandle";
+    readonly WrongHandleKind: "wrongHandleKind";
+    readonly IncompatibleContract: "incompatibleContract";
+    readonly IncompatibleAbi: "incompatibleAbi";
+    readonly ClosedContext: "closedContext";
+    readonly InvalidState: "invalidState";
+    readonly ResourceExhausted: "resourceExhausted";
+    readonly DrainPending: "drainPending";
+    readonly InternalError: "internalError";
+    readonly ProviderFailed: "providerFailed";
+    readonly Cancelled: "cancelled";
+    readonly HostLost: "hostLost";
+    readonly NotReady: "notReady";
+    readonly SchedulerRejected: "schedulerRejected";
+    readonly ClosedAttachment: "closedAttachment";
+    readonly MissingService: "missingService";
+    readonly MissingStaticBinding: "missingStaticBinding";
+    readonly DuplicateStaticBinding: "duplicateStaticBinding";
+    readonly UnsupportedCapability: "unsupportedCapability";
+    readonly UnavailablePlatform: "unavailablePlatform";
+    readonly WrongExecutor: "wrongExecutor";
+    readonly UnsupportedSync: "unsupportedSync";
+    readonly ReentrantWait: "reentrantWait";
+    readonly ConversionFailed: "conversionFailed";
+    readonly PrecisionLoss: "precisionLoss";
+    readonly DeadlineExceeded: "deadlineExceeded";
+};
+export type PolyGlueStatus = (typeof PolyGlueStatus)[keyof typeof PolyGlueStatus];
 
 export class PolyGlueError extends Error {
     constructor(status: Exclude<PolyGlueStatus, "ok">);

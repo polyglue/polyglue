@@ -31,7 +31,7 @@ def test_every_target_names_the_complete_status_set_in_abi_order():
         "Swift": ("swift/PolyGlueStatus.swift", r"\{\n(.*?)\n\}", r"case (\w+) = \d+", [camel(name) for name in expected]),
         "Kotlin": ("kotlin/PolyGlueStatus.kt", r"\{\n(.*?);", r"(\w+)\(\d+\)", [pascal(name) for name in expected]),
         "Dart": ("dart/runtime/polyglue_status.dart", r"\{\n(.*?);", r"(\w+)", [camel(name) for name in expected]),
-        "JavaScript": ("wasm/polyglue-error.mjs", r"Object\.freeze\(\[(.*?)\]\)", r"\"(\w+)\"", [camel(name) for name in expected]),
+        "JavaScript": ("wasm/polyglue-status.mjs", r"Object\.freeze\(\{(.*?)\}\)", r"(\w+: \"\w+\")", [f'{pascal(name)}: "{camel(name)}"' for name in expected]),
     }
 
     assert len(expected) == 30

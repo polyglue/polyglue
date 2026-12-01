@@ -1,12 +1,11 @@
 import { ByteValues } from "./byte-values.mjs";
-import { PolyGlueError, codeOf, statusOf } from "./polyglue-error.mjs";
+import { PolyGlueError } from "./polyglue-error.mjs";
+import { PolyGlueStatus, codeOf, statusOf } from "./polyglue-status.mjs";
 
 const abiVersion = 3;
 const tokenWidth = 4;
 const wordBytes = 8;
-const invalidArgument = 1;
-const staleHandle = 4;
-const providerFailed = 13;
+const providerFailed = codeOf(PolyGlueStatus.ProviderFailed);
 const attachments = new WeakSet();
 const attachmentsByToken = new WeakMap();
 
@@ -33,15 +32,15 @@ export class WasmBridge {
         });
 
         if (module?._polyglue_wasm_abi?.() !== abiVersion || !(module.HEAPU8 instanceof Uint8Array)) {
-            throw new PolyGlueError("incompatibleAbi");
+            throw new PolyGlueError(PolyGlueStatus.IncompatibleAbi);
         }
 
         if (module._polyglue_wasm_check_contract?.(...contract) !== 0) {
-            throw new PolyGlueError("incompatibleContract");
+            throw new PolyGlueError(PolyGlueStatus.IncompatibleContract);
         }
 
         if (attachments.has(module)) {
-            throw new PolyGlueError("invalidOrigin");
+            throw new PolyGlueError(PolyGlueStatus.InvalidOrigin);
         }
 
         attachments.add(module);
@@ -162,7 +161,7 @@ export class WasmBridge {
         const key = this.#nextKey;
 
         if (key > 0xffffffff) {
-            throw new PolyGlueError("resourceExhausted");
+            throw new PolyGlueError(PolyGlueStatus.ResourceExhausted);
         }
 
         this.#nextKey += 1;
@@ -191,7 +190,7 @@ export class WasmBridge {
         const handle = this.#module._polyglue_wasm_values_create(width) >>> 0;
 
         if (handle === 0) {
-            throw new PolyGlueError("resourceExhausted");
+            throw new PolyGlueError(PolyGlueStatus.ResourceExhausted);
         }
 
         try {
@@ -216,7 +215,7 @@ export class WasmBridge {
         const words = this.#read(address, tokenWidth);
 
         if (words[3] === 0n) {
-            throw new PolyGlueError("internalError");
+            throw new PolyGlueError(PolyGlueStatus.InternalError);
         }
 
         const token = { close: () => this.#close(token, kind) };
@@ -248,17 +247,17 @@ export class WasmBridge {
         const attachment = attachmentsByToken.get(token);
 
         if (attachment !== undefined && attachment !== this) {
-            throw new PolyGlueError("invalidOrigin");
+            throw new PolyGlueError(PolyGlueStatus.InvalidOrigin);
         }
 
         const entry = this.#tokens.get(token);
 
         if (entry === undefined || entry.closing) {
-            throw new PolyGlueError("staleHandle");
+            throw new PolyGlueError(PolyGlueStatus.StaleHandle);
         }
 
         if (entry.kind !== kind) {
-            throw new PolyGlueError("wrongHandleKind");
+            throw new PolyGlueError(PolyGlueStatus.WrongHandleKind);
         }
 
         return entry;
@@ -286,14 +285,14 @@ export class WasmBridge {
         const dispatch = this.#providers.get(key);
 
         if (dispatch === undefined) {
-            return staleHandle;
+            return codeOf(PolyGlueStatus.StaleHandle);
         }
 
         const call = (descriptor) => {
             const result = dispatch(operation, this.#read(input, width), new ByteValues(this.#module, inputHandle, descriptor), new ByteValues(this.#module, outputHandle, descriptor));
 
             if (result.length !== resultWidth) {
-                return invalidArgument;
+                return codeOf(PolyGlueStatus.InvalidArgument);
             }
 
             this.#write(output, result);
@@ -312,7 +311,7 @@ export class WasmBridge {
         const address = this.#module._malloc(width * wordBytes) >>> 0;
 
         if (address === 0) {
-            throw new PolyGlueError("resourceExhausted");
+            throw new PolyGlueError(PolyGlueStatus.ResourceExhausted);
         }
 
         try {
@@ -327,7 +326,7 @@ export class WasmBridge {
         const bytes = width * wordBytes;
 
         if (address === 0 || address % wordBytes !== 0 || bytes > heap.byteLength - address) {
-            throw new PolyGlueError("invalidArgument");
+            throw new PolyGlueError(PolyGlueStatus.InvalidArgument);
         }
 
         return new DataView(heap.buffer, heap.byteOffset + address, bytes);

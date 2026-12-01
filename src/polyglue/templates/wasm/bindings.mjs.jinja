@@ -2,10 +2,11 @@
 import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% endif %}snapshotBytes{% if plan.lists %}, snapshotValueList{% endif %} } from "./support/wasm/byte-values.mjs";
 {% endif %}
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
+import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
 import { WasmBridge } from "./support/wasm/wasm-bridge.mjs";
 import { decodeBoolean, decodeFloat, decodeInteger, {% if plan.optionals %}decodeOptional, {% endif %}encodeFloat, requireBoolean, requireFloat, requireInteger, requireRecord } from "./support/wasm/word-values.mjs";
 
-export { PolyGlueError };
+export { PolyGlueError, PolyGlueStatus };
 
 {% include "wasm/enums.mjs.jinja" %}
 {% for record in plan.records %}
@@ -71,7 +72,7 @@ function polyglueDispatch{{ interface.cpp_name }}(provider) {
             const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.c_name != "void" %}
             const output = new BigUint64Array({{ profile.layout.width(operation.result) }});
-            {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "2") }}
+            {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
             return output;
 {% else %}
             if (value !== undefined) {
@@ -83,7 +84,7 @@ function polyglueDispatch{{ interface.cpp_name }}(provider) {
         }
 {% endfor %}
         default:
-            throw new PolyGlueError("invalidArgument");
+            throw new PolyGlueError(PolyGlueStatus.InvalidArgument);
         }
     };
 }
@@ -101,7 +102,7 @@ function polyglueProxy{{ interface.cpp_name }}(bridge, retained) {
         {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
             return bridge.invoke(retained, "_polyglue_wasm_invoke_{{ operation.function }}", {{ profile.layout.field_width(operation.arguments) }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, (input, inputValues) => {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-                {{ profile.encode(arg.type, "polyglueArg" ~ loop.index, "input", offset, "inputValues", "1") }}
+                {{ profile.encode(arg.type, "polyglueArg" ~ loop.index, "input", offset, "inputValues", "PolyGlueStatus.InvalidArgument") }}
 {% endfor %}
             }, (output, outputValues) => {% if operation.result.c_name == "void" %}undefined{% else %}{{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %});
         },

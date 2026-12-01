@@ -257,7 +257,7 @@ jsOwner.close();
 context.close();
 ```
 
-A context does not close while it still has open owners. The close throws a `PolyGlueError` whose `status` is `"drainPending"`. Close the owners and call `close()` again.
+A context does not close while it still has open owners. The close throws a `PolyGlueError` whose `status` is `PolyGlueStatus.DrainPending`. Close the owners and call `close()` again.
 
 The full code that CI runs in Node and Chromium is in [examples/wasm/values](../../examples/wasm/values) and [examples/native-values](../../examples/native-values).
 
@@ -279,7 +279,7 @@ const reply = service.text("hello");
 service.close();
 ```
 
-`get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. Close it when you are done. A call made while the slot is empty throws `PolyGlueError` whose `status` is `"missingService"`. The last set wins, `clear` empties the slot and never brings back an earlier implementation, and `contains` tells you whether the slot holds an implementation right now.
+`get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. Close it when you are done. A call made while the slot is empty throws `PolyGlueError` whose `status` is `PolyGlueStatus.MissingService`. The last set wins, `clear` empties the slot and never brings back an earlier implementation, and `contains` tells you whether the slot holds an implementation right now.
 
 After the data of your implementation changes, call `services.notify(Store)`. `observe` calls your listener in a microtask after every set, clear and notify, never inside the call that made the change.
 
@@ -354,7 +354,7 @@ const text: string = store.text("héllo 💡");
 const bytes: Uint8Array = store.binary(new Uint8Array([1, 2, 3]));
 ```
 
-Every call copies the values, and every returned `Uint8Array` is new. A string with an unpaired surrogate is rejected with the status `"invalidArgument"`.
+Every call copies the values, and every returned `Uint8Array` is new. A string with an unpaired surrogate is rejected with the status `PolyGlueStatus.InvalidArgument`.
 
 ### Enums
 
@@ -468,7 +468,7 @@ store.close();
 owner.close();
 ```
 
-Provider methods must return synchronously. If a JavaScript provider throws or returns a `Promise`, the caller gets the status `"providerFailed"`.
+Provider methods must return synchronously. If a JavaScript provider throws or returns a `Promise`, the caller gets the status `PolyGlueStatus.ProviderFailed`.
 
 ### Names
 

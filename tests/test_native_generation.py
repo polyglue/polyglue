@@ -591,9 +591,9 @@ def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
     assert "options.digits : [18446744073709551615n, 9007199254740993n]" in js
     assert "return this.#rates === null ? null : this.#rates.slice();" in js
     assert "return this.#blobs === null ? null : this.#blobs.map((item) => new Uint8Array(item));" in js
-    assert "inputValues.writeValueList(0, polyglueArg1, true, 1)" in js
+    assert "inputValues.writeValueList(0, polyglueArg1, true, PolyGlueStatus.InvalidArgument)" in js
     assert "outputValues.readValueList(0, false)" in js
-    assert 'inputValues.writeScalarList(0, polyglueArg1, "BigUint64Array", (item) => requireInteger(item, 64, false), 1)' in js
+    assert 'inputValues.writeScalarList(0, polyglueArg1, "BigUint64Array", (item) => requireInteger(item, 64, false), PolyGlueStatus.InvalidArgument)' in js
     bridge = (output / "polyglue-wasm.cpp").read_text(encoding="utf-8")
     assert "inputValues->array<uint64_t>(0, POLYGLUE_LIST_U64, view)" in bridge
     assert "outputValues->copyArray<uint64_t>(0, POLYGLUE_LIST_U64, value)" in bridge

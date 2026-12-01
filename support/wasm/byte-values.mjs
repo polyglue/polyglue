@@ -1,4 +1,5 @@
-import { PolyGlueError, statusOf } from "./polyglue-error.mjs";
+import { PolyGlueError } from "./polyglue-error.mjs";
+import { PolyGlueStatus, statusOf } from "./polyglue-status.mjs";
 
 const maxValueBytes = 64 * 1024 * 1024;
 const wordBytes = 8;
@@ -14,13 +15,13 @@ const littleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
 function checkSize(size, limit = maxValueBytes) {
     if (size > limit) {
-        throw new PolyGlueError("resourceExhausted");
+        throw new PolyGlueError(PolyGlueStatus.ResourceExhausted);
     }
 }
 
 function textSize(value, invalid, limit = maxValueBytes) {
     if (typeof value !== "string") {
-        throw new PolyGlueError(statusOf(invalid));
+        throw new PolyGlueError(invalid);
     }
 
     let bytes = 0;
@@ -38,7 +39,7 @@ function textSize(value, invalid, limit = maxValueBytes) {
             const next = value.charCodeAt(i + 1);
 
             if (unit > 0xdbff || !(next >= 0xdc00 && next <= 0xdfff)) {
-                throw new PolyGlueError(statusOf(invalid));
+                throw new PolyGlueError(invalid);
             }
 
             i += 1;
@@ -56,16 +57,16 @@ export function requireText(value) {
     return value;
 }
 
-export function snapshotBytes(value, invalid = 1) {
+export function snapshotBytes(value, invalid = PolyGlueStatus.InvalidArgument) {
     return snapshotArray(value, "Uint8Array", invalid);
 }
 
-export function snapshotArray(value, kind, invalid = 1, limit = maxValueBytes) {
+export function snapshotArray(value, kind, invalid = PolyGlueStatus.InvalidArgument, limit = maxValueBytes) {
     const name = kind === "bool" ? "Uint8Array" : kind;
     const Type = globalThis[name];
 
     if (typeof Type !== "function" || arrayTag.call(value) !== name) {
-        throw new PolyGlueError(statusOf(invalid));
+        throw new PolyGlueError(invalid);
     }
 
     checkSize(arrayLength.call(value), limit);
@@ -77,7 +78,7 @@ export function snapshotArray(value, kind, invalid = 1, limit = maxValueBytes) {
         return copy;
     } catch (error) {
         if (error instanceof TypeError) {
-            throw new PolyGlueError(statusOf(invalid));
+            throw new PolyGlueError(invalid);
         }
 
         throw error;
@@ -86,18 +87,18 @@ export function snapshotArray(value, kind, invalid = 1, limit = maxValueBytes) {
 
 function listLength(value, invalid) {
     if (!Array.isArray(value)) {
-        throw new PolyGlueError(statusOf(invalid));
+        throw new PolyGlueError(invalid);
     }
 
     const length = value.length;
     if (!Number.isSafeInteger(length) || length < 0) {
-        throw new PolyGlueError(statusOf(invalid));
+        throw new PolyGlueError(invalid);
     }
 
     return length;
 }
 
-export function snapshotScalarList(value, kind, check, invalid = 1, typed = false) {
+export function snapshotScalarList(value, kind, check, invalid = PolyGlueStatus.InvalidArgument, typed = false) {
     const length = listLength(value, invalid);
     const Type = kind === "bool" ? Uint8Array : globalThis[kind];
     checkSize(length * Type.BYTES_PER_ELEMENT);
@@ -105,14 +106,14 @@ export function snapshotScalarList(value, kind, check, invalid = 1, typed = fals
 
     for (let index = 0; index < length; index += 1) {
         if (!Object.hasOwn(value, index)) {
-            throw new PolyGlueError(statusOf(invalid));
+            throw new PolyGlueError(invalid);
         }
 
         try {
             copy[index] = check(value[index]);
         } catch (error) {
             if (error instanceof TypeError || error instanceof RangeError) {
-                throw new PolyGlueError(statusOf(invalid));
+                throw new PolyGlueError(invalid);
             }
 
             throw error;
@@ -130,7 +131,7 @@ function prepareValueList(value, text, invalid) {
 
     for (let index = 0; index < length; index += 1) {
         if (!Object.hasOwn(value, index)) {
-            throw new PolyGlueError(statusOf(invalid));
+            throw new PolyGlueError(invalid);
         }
 
         const item = value[index];
@@ -158,7 +159,7 @@ function decodeText(view) {
         return decoder.decode(view);
     } catch (error) {
         if (error instanceof TypeError) {
-            throw new PolyGlueError("invalidDescriptor");
+            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
         }
 
         throw error;
@@ -172,7 +173,7 @@ function checkBooleanBytes(values, kind, invalid) {
 
     for (const value of values) {
         if (value > 1) {
-            throw new PolyGlueError(statusOf(invalid));
+            throw new PolyGlueError(invalid);
         }
     }
 }
@@ -208,7 +209,7 @@ export class ByteValues {
         const { read, written } = encoder.encodeInto(value, view);
 
         if (read !== value.length || written !== size) {
-            throw new PolyGlueError("internalError");
+            throw new PolyGlueError(PolyGlueStatus.InternalError);
         }
     }
 
@@ -248,7 +249,7 @@ export class ByteValues {
                 const { read, written } = encoder.encodeInto(item, payload.subarray(end));
 
                 if (read !== item.length) {
-                    throw new PolyGlueError("internalError");
+                    throw new PolyGlueError(PolyGlueStatus.InternalError);
                 }
 
                 end += written;
@@ -275,7 +276,7 @@ export class ByteValues {
         const width = Type.BYTES_PER_ELEMENT;
 
         if (view.byteLength % width !== 0) {
-            throw new PolyGlueError("invalidDescriptor");
+            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
         }
 
         const result = new Type(view.byteLength / width);
@@ -295,7 +296,7 @@ export class ByteValues {
         const view = this.#read(index);
 
         if (view.length < wordBytes) {
-            throw new PolyGlueError("invalidDescriptor");
+            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
         }
 
         const table = new DataView(view.buffer, view.byteOffset, view.length);
@@ -303,7 +304,7 @@ export class ByteValues {
         const start = (count + 1) * wordBytes;
 
         if (count > maxListElements || start > view.length) {
-            throw new PolyGlueError("invalidDescriptor");
+            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
         }
 
         const result = new Array(count);
@@ -314,7 +315,7 @@ export class ByteValues {
             const end = Number(table.getBigUint64((index + 1) * wordBytes, true));
 
             if (end < offset || end > payload.length) {
-                throw new PolyGlueError("invalidDescriptor");
+                throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
             }
 
             const item = payload.subarray(offset, end);
@@ -323,7 +324,7 @@ export class ByteValues {
         }
 
         if (offset !== payload.length) {
-            throw new PolyGlueError("invalidDescriptor");
+            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
         }
 
         return result;
@@ -360,7 +361,7 @@ export class ByteValues {
         }
 
         if (address === 0 || length > maxValueBytes || length > heap.length - address) {
-            throw new PolyGlueError("invalidDescriptor");
+            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
         }
 
         return heap.subarray(address, address + length);
