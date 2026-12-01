@@ -2,7 +2,7 @@
 
 > **Current development version:** `0.0.1` (unreleased, local and CI testing only).
 >
-> **Status:** The installed generator analyzes IDL selected by module YAML manifests and generates [C11](docs/languages/c.md), [C++20](docs/languages/cpp.md), [Swift](docs/languages/swift.md), [Objective-C](docs/languages/objective-c.md), [Kotlin/JNI](docs/languages/kotlin.md), [Dart Native](docs/languages/dart.md) and [WASM32 with JavaScript and TypeScript](docs/languages/javascript.md) bindings for each module a module or project YAML selects. C, C++, Kotlin, Swift and JS/TS bindings can refer to declarations of a dependency module, and the other targets are planned. Generated contracts cover records, enums, flags, scalars, text, bytes, optionals, business results, scalar arrays, lists and declared defaults in both call directions. Async instance operations are generated for C, C++, Swift, Kotlin, Dart Native and JS/TS consumers. C and C++ also pass interface references of synchronous interfaces as parameters, results and record fields. Synchronous callbacks are generated for C, C++, Swift and JS/TS as scoped, retained or one-shot operation parameters. The [service registry](docs/cross-layer-calls.md) is implemented for C, C++, Swift and Kotlin. The [module YAML](docs/configuration.md) configures every implemented target. Everything else in this document is the planned contract, and detailed progress lives in [KANBAN.md](KANBAN.md).
+> **Status:** The installed generator analyzes IDL selected by module YAML manifests and generates [C11](docs/languages/c.md), [C++20](docs/languages/cpp.md), [Swift](docs/languages/swift.md), [Objective-C](docs/languages/objective-c.md), [Kotlin/JNI](docs/languages/kotlin.md), [Java/JNI](docs/languages/java.md), [Dart Native](docs/languages/dart.md) and [WASM32 with JavaScript and TypeScript](docs/languages/javascript.md) bindings for each module a module or project YAML selects. C, C++, Kotlin, Swift and JS/TS bindings can refer to declarations of a dependency module, and the other targets are planned. Generated contracts cover records, enums, flags, scalars, text, bytes, optionals, business results, scalar arrays, lists and declared defaults in both call directions. Async instance operations are generated for C, C++, Swift, Kotlin, Dart Native and JS/TS consumers. C and C++ also pass interface references of synchronous interfaces as parameters, results and record fields. Synchronous callbacks are generated for C, C++, Swift and JS/TS as scoped, retained or one-shot operation parameters. The [service registry](docs/cross-layer-calls.md) is implemented for C, C++, Swift and Kotlin. The [module YAML](docs/configuration.md) configures every implemented target. Everything else in this document is the planned contract, and detailed progress lives in [KANBAN.md](KANBAN.md).
 
 PolyGlue is a source generator. It writes bindings, the generated source manifest, ordinary integration metadata and the version-matched companion support sources. Consumers compile, package and distribute the result with their own toolchains. PolyGlue never builds, packages, publishes or deploys consumer artifacts.
 
@@ -1311,13 +1311,13 @@ targets:
 | `targets.swift.module` | Module name in PascalCase | Accepted |
 | `targets.swift.argument_labels.policy` | `parameter_names` | Accepted |
 | `targets.swift.model_source` | `objc` when `objc` is also declared, otherwise `swift` | Planned |
-| `targets.java.package` | `polyglue.generated.<module>` | Planned |
-| `targets.kotlin.package` | `polyglue.generated.<module>`. When Java is also declared, the Java package plus `.kotlin` (section 9.5) | Accepted. The paired default is planned |
+| `targets.java.package` | `polyglue.generated.<module>` | Accepted |
+| `targets.kotlin.package` | `polyglue.generated.<module>`. When Java is also declared, the Java package plus `.kotlin` (section 9.5) | Accepted, including the paired default |
 | `targets.kotlin.model_source` | `java` when `java` is also declared, otherwise `kotlin` | Planned |
 | `targets.dart.package` | `polyglue_generated_<module>` | Accepted |
 | `targets.flutter.package` | Dart package name plus `_flutter` | Planned |
-| `targets.python.package` | Module name in snake_case | Planned |
-| `targets.csharp.namespace`, `targets.csharp.assembly` | Module name in PascalCase | Planned |
+| `targets.python.package` | Module name in snake_case | Accepted |
+| `targets.csharp.namespace`, `targets.csharp.library` | Module name in PascalCase, and `polyglue-` plus the module name in kebab-case | Accepted. `targets.csharp.assembly` is planned |
 | `targets.javascript.module`, `targets.typescript.module`, `targets.wasm.module` | Module name in kebab-case | Planned |
 | `targets.typescript.implementation_source` | `javascript` when `javascript` is also declared | Planned |
 | `naming.*`, `targets.<id>.naming.*` | Section 7.2 | Accepted for C++, Swift, Objective-C, Kotlin, Dart and JS/TS, with module-level naming that each target overrides one property at a time. C names follow only `@c.name` and the C ABI rules |
@@ -1429,7 +1429,7 @@ The `targets` mapping declares the module's targets and holds their settings. An
 - The CLI chooses only the configuration path, the target and the output directory. Every other setting lives in YAML.
 - Internal bridge representations never imply a public target.
 
-Target IDs are `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `python`, `dart`, `flutter`, `csharp`, `javascript`, `typescript` and `wasm`. The current generator implements `c`, `cpp`, `objc`, `swift`, `kotlin`, `dart` and `wasm`, where `wasm` also emits the JavaScript module and TypeScript declarations.
+Target IDs are `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `python`, `dart`, `flutter`, `csharp`, `javascript`, `typescript` and `wasm`. The current generator implements `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `dart`, `python`, `csharp` and `wasm`, where `wasm` also emits the JavaScript module and TypeScript declarations.
 
 ## 7. Naming and formatting
 
@@ -2480,7 +2480,7 @@ Concurrent close requests converge on one transition. Names and layouts are froz
 - The primary error is preserved and cleanup failure recorded separately with bounded fallback diagnostics. No throwing destructor or swallowed release error.
 - Managed APIs map statuses to native exceptions or typed results matching their signatures. Each language names the status in its own style, and only C uses the `POLYGLUE_` constants: `polyglue::Status::MissingService` in C++, `PolyGlueStatus.missingService` in Swift and Dart, `PolyGlueStatusMissingService` in an Objective-C `NSError` code, `PolyGlueStatus.MissingService` in Kotlin and in JS/TS, where the value is the string `"missingService"`. A code outside the ABI range reaches every language except C as the internal error status.
 
-Status: the C ABI defines every family above with `polyglue_status_name`, and `polyglue/error-details.h` creates, reads and destroys owned details with a code, operation, phase and UTF-8 message of at most 4096 bytes each. The C++, Swift, Objective-C, Kotlin, Dart and JavaScript error types carry that language's typed status. Returning details from each fallible ABI operation is planned.
+Status: the C ABI defines every family above with `polyglue_status_name`, and `polyglue/error-details.h` creates, reads and destroys owned details with a code, operation, phase and UTF-8 message of at most 4096 bytes each. The C++, Swift, Objective-C, Kotlin, Java, Dart and JavaScript error types carry that language's typed status. Every generated synchronous operation and every synchronous provider table entry take an optional `polyglue_error_details **` output: a failure publishes the operation's IDL identity, the phase and a safe message through `polyglue_error_details_publish`, which keeps details a nested call already published, bounds and repairs the text and leaves the output empty on allocation failure. Every target publishes its implementation's failure message and exposes the details on its error type in both directions. Details from async completions, streams and the support runtime's own C functions, such as `polyglue_context_open`, are planned.
 
 ### 11.7 Handles and ownership tickets
 
@@ -3604,6 +3604,8 @@ UserRepository repo = ServiceRegistry.get(UserRepository.class);
 CompletableFuture<List<User>> users = repo.findAll();
 ```
 
+Status: the `java` target generates final record classes with accessors, `equals`, `hashCode` and `toString`, Java enums, flags classes, interfaces for the interfaces Java implements and abstract classes for call-only ones, Djinni-style static methods, direct interface references and references inside records and optionals in both directions, service slots through `ServiceRegistry.get(Type.class)`, async operations as `CompletableFuture` in both directions with cancellation of the native operation, `date`, `timestamp` and `duration` as `java.time` values, `uuid` as `java.util.UUID` and unsigned values widened and checked, or `BigInteger` for `uint64`. Java shares the Kotlin JNI glue and native support, and its own `polyglue.support` runtime in Java binds the same natives, so a Java app needs no Kotlin library. `examples/java` runs on a desktop JVM with CheckJNI in the `java` workflow on Linux, macOS and Windows. Lists, arrays, sets, maps, `Result`, variants, constants, field defaults, callbacks, streams, buffers, weak references, cancellation tokens, inheritance, aliases, imports, references to interfaces with async operations, service observation, Android and sharing one support runtime and the Java models with paired Kotlin output are planned for Java and fail with `NATIVE_UNSUPPORTED` until then.
+
 ### 15.5 Kotlin
 
 **Artifacts:** Kotlin classes, interfaces and adapters in `.kt` files, package and Gradle integration snippet. Android output integrates with the consumer's library and JNI setup and never requires an application rewrite. With Java selected, value owners are shared and simple callable names stay identical, in distinct packages when binary identity requires it (section 9). JNI signatures are validated after Kotlin name mangling. `@JvmName`, `@JvmStatic` and `@JvmOverloads` are used only where legal and needed.
@@ -3659,6 +3661,8 @@ let users = try await repo.findAll()
 repo = ServiceRegistry.get(UserRepository)
 users = await repo.find_all()
 ```
+
+Status: the `python` target generates a package of frozen dataclasses, `Enum` and `IntFlag` types, variant case classes and interface classes, with `api.py` re-exports and an empty `__init__.py`, plus one CPython extension module source over the shared word glue and the `polyglue_support` runtime with `PolyGlueStatus`, `PolyGlueError` and `ServiceRegistry`. Interfaces Python may implement are abstract base classes bound as providers through one dispatcher that takes the interpreter lock for each call, and the extension releases the lock while native code runs. Static operations, interface values in arguments and results and service slots work in both directions, typed failures carry their error details, and `examples/python` runs a Python consumer and Python providers against C++ on CPython 3.14 and 3.15 in the `python-bindings` workflow on Linux, macOS and Windows. Async operations as awaitables, callbacks, streams, lists, sets, maps, `Result`, uuid, dates, inheritance, nested interface references, constants, field defaults, imports between modules, DataRef buffers, subinterpreters and free-threaded builds are planned and fail with `NATIVE_UNSUPPORTED`.
 
 ### 15.9 Dart
 
@@ -3721,6 +3725,8 @@ ServiceRegistry.Set<UserRepository>(implementation);
 var repo = ServiceRegistry.Get<UserRepository>();
 var users = await repo.FindAllAsync();
 ```
+
+Status: the `csharp` target generates C# 11 sources for .NET 11 with one P/Invoke strategy: `LibraryImport` over a generated native glue file that the consumer links into one native library together with the C++ implementation. Records are immutable sealed records that copy byte arrays, enums and flags are checked in both directions, and optionals are nullable. An interface C# implements is a public interface, and one implemented only in other languages is a sealed `IDisposable` class whose `SafeHandle` owner releases the native reference. Static operations on C++ interfaces, interface references as direct arguments and results, service slots through `ServiceRegistry`, async operations C# calls as `Task` with a `CancellationToken`, constants and failures as `PolyGlueException` with a `PolyGlueStatus` work, and the `csharp` workflow runs the example on Linux, macOS and Windows. Lists, sets, maps, variants, `Result`, dates, uuids, callbacks, streams, buffers, inheritance, imports, C# implementations of async operations, interface references inside values, `@csharp.name` and service observation are planned and rejected with `NATIVE_UNSUPPORTED`.
 
 ### 15.12 JavaScript
 
@@ -4143,6 +4149,12 @@ flowchart TD
 
 Use instrumented builds, repeated initialization, forced collections, randomized seeds, failure injection and subprocess isolation for deliberate faults. Each sanitizer harness must detect a seeded fault. Native fixtures use minimal test-only barriers and counters that are never shipped as public hooks.
 
+Status:
+- `tests/native/fault-sweep.cpp` fails each core allocation of 21 fallible ABI operations in turn through a test-only replacement of operator new: context open, provider create, retain and weaken, value, array, list and data copies, cancellation, streams, async prepare and start, attachments and service set, get and observe. Each injected failure returns `RESOURCE_EXHAUSTED`, publishes no ticket, keeps the caller's cookie, payload or notification, and the context closes without pending work with live allocations back at their baseline. It runs in the release build and under ASan, UBSan and TSan, and it found that a failed ticket insertion destroyed a new provider's cookie, now fixed.
+- `tests/native/host-misuse.cpp` seeds stale and repeated releases, tickets of another kind, forged origins and use after a context or attachment closes, and requires each documented status. The Swift workflow compiles a seeded data race that Swift 6 strict concurrency must reject. CheckJNI runs on the Android emulator and the desktop JVM, and the JS checks assert stale handles in Node and Chromium.
+- Nine fuzz targets in `tests/fuzz` cover UTF-8 against an independent decoder, value, array and list copies, packed lists, packed record lists with a round trip, uuid text, status decoding and async binding validation. The Support workflow replays them under sanitizers on macOS and runs libFuzzer for 30 seconds each on Linux, and the Fuzz workflow runs a longer stress on demand.
+- Planned: injected failures in the host roots of the generated JNI, ARC, Dart and JS glue, and Dart isolate restart tests.
+
 ### 17.7 Async, streams, executors and threads
 
 | Case ID | Required observation |
@@ -4250,6 +4262,8 @@ Configure, compile, link and execute where applicable, and inspect actual symbol
 
 Measure real hot paths with existing test infrastructure: native direct baseline, each host-to-native call and reverse callback, direct versus service slot calls, sync and async dispatch and materialization, small and large conversions, DataRef slice and read versus explicit copy, allocation and root churn and concurrent close. Record machine and toolchain, sample count, input size, warmup, median and tail latency, throughput, allocations, copies, dispatch count, retained bytes and roots and queue depth. Separate I/O latency from bridge overhead with a no-op provider and a local fixture. Compare like-for-like profiles, with sanitizer and release builds kept apart. Numeric thresholds come only after a baseline exists. There is no universal latency promise, and performance evidence never replaces conformance.
 
+Status: `tests/bench/bridge-bench.cpp` records the native direct baseline, a provider call through the C ABI, an async start with inline completion and claim, text, array, list and 64 KiB value copies and a 64 KiB DataRef share with the median, 95th and 99th percentile, allocations and data copies per operation. The Support workflow writes a release baseline on Linux and an ASan and UBSan baseline on macOS into the job evidence, labeled by build. Host-to-native calls, reverse callbacks, service slots and root churn per language are planned.
+
 ## 18. Continuous integration
 
 ### 18.1 Jobs
@@ -4283,7 +4297,7 @@ Each target has one independently runnable baseline job. Workflow files are name
 
 Status: `docs.yml` runs `tools/check-docs.py`, which fails on a broken relative link, a missing heading anchor, an unlabeled or unclosed code fence and a documented `polyglue` command the CLI does not accept. Running the documented snippets is planned.
 
-Status: `compilers.yml` builds and runs the C and C++ examples that set no compiler-specific warning flags with GCC and Clang on Linux, Apple Clang on macOS and MSVC on Windows, each entry generating fresh bindings and running CTest with `fail-fast: false`. The other C and C++ examples still run only in `c.yml` and `cxx.yml` on Linux. `kotlin.yml` has a desktop JVM job on Linux, macOS and Windows that builds the Kotlin and C++ checks of `examples/greetings` and `examples/shelter` into one JNI library with CMake and runs them on the JVM with `-Xcheck:jni`. `apple.yml` builds the C, C++, Objective-C and Swift checks for iPadOS, tvOS, watchOS and visionOS and runs them on a simulator when the runner has its runtime, reporting the entry as build-only otherwise, and builds and runs them for Mac Catalyst on the host. `flutter.yml` runs the login example on Linux and Windows. The audio example needs a platform host that only Android, iOS and macOS have, and Flutter Web waits for the planned Dart Web implementation.
+Status: `compilers.yml` builds and runs the C and C++ examples that set no compiler-specific warning flags with GCC and Clang on Linux and MSVC on Windows, each entry generating fresh bindings and running CTest with `fail-fast: false`. The other C and C++ examples still run only in `c.yml` and `cxx.yml` on Linux. `kotlin.yml` has a desktop JVM job on Linux and Windows that builds the Kotlin and C++ checks of `examples/greetings` and `examples/shelter` into one JNI library with CMake and runs them on the JVM with `-Xcheck:jni`. `apple.yml` runs one macOS job that builds the C, C++, Objective-C and Swift checks for iPadOS, tvOS, watchOS and visionOS and runs them on a simulator when the runner has its runtime, reporting the entry as build-only otherwise, and builds and runs them for Mac Catalyst on the host. `flutter.yml` runs the login example on Linux and Windows. Apple Clang already builds the C++ of every Swift and Objective-C job, so the desktop JVM, Java, Python and C# jobs and the compiler matrix run on Linux and Windows only, which keeps each push within the hosted macOS runner capacity. The audio example needs a platform host that only Android, iOS and macOS have, and Flutter Web waits for the planned Dart Web implementation.
 
 ### 18.2 Isolated execution
 

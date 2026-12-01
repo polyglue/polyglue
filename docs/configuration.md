@@ -97,13 +97,17 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.objc.module` | The module name in PascalCase | Clang module name for Objective-C and Swift imports. |
 | `targets.swift.module` | The module name in PascalCase | Swift module name. Modules that import this one write `import` with it, so compile the generated Swift with the same `-module-name`. |
 | `targets.objc.prefix` | `PolyGlue` plus the module name in PascalCase | Objective-C class prefix. An empty string means no prefix. |
-| `targets.kotlin.package` | `polyglue.generated.<module>` | Kotlin package. It cannot start with `java` or `kotlin`. |
+| `targets.java.package` | `polyglue.generated.<module>` | Java package. It cannot start with `java` or `kotlin`. |
+| `targets.kotlin.package` | `polyglue.generated.<module>`, or the Java package plus `.kotlin` when the module also declares Java | Kotlin package. It cannot start with `java` or `kotlin`. |
 | `targets.kotlin.min_sdk` | `26` | The lowest Android API level the generated Kotlin runs on, at least 21. Dates, timestamps and durations use `java.time`, which needs 26. |
 | `targets.kotlin.include_prefix` | None | Writes the C header of the Kotlin bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Kotlin. |
 | `targets.wasm.include_prefix` | None | Writes the C header of the WebAssembly bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in JavaScript. |
 | `targets.wasm.module` | The module name in kebab-case | The ESM specifier that importing modules write to import this module's JavaScript, a package name or a path relative to the importing bundle. |
 | `targets.objc.include_prefix` | None | Writes the C header of the Objective-C bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Objective-C. |
 | `targets.dart.package` | `polyglue_generated_<module>` | Dart package name in the generated `pubspec.yaml`. |
+| `targets.python.package` | The module name in snake_case | The Python package name. It must be snake_case and not a Python keyword. |
+| `targets.csharp.namespace` | The module name in PascalCase | C# namespace of the generated types. |
+| `targets.csharp.library` | `polyglue-` plus the module name in kebab-case | Name of the native library the generated C# loads with P/Invoke. Build the generated C# glue into a shared library with this name. |
 | `targets.dart.include_prefix` | None | Writes the C header of the Dart bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Dart. |
 | `targets.<target>.file_header` | The module `file_header` | Header settings for one target. |
 | `targets.<target>.file_header.<header>` | The module `file_header` key | One header key for one target, which wins over the module key. |

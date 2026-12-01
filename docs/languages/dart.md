@@ -194,7 +194,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_v
 }
 ```
 
-If the Dart implementation throws, C++ receives a `polyglue::RuntimeError`. A thrown `PolyGlueError` keeps its status. Any other exception becomes `PolyGlueStatus.providerFailed`.
+If the Dart implementation throws, C++ receives a `polyglue::RuntimeError`. A thrown `PolyGlueError` keeps its status. Any other exception becomes `PolyGlueStatus.providerFailed`. The exception's `toString()` becomes the safe message the caller receives. A failed call throws `PolyGlueError` whose `details` hold the failing operation, the phase and the safe message the other side published.
 
 ### Isolates
 

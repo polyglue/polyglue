@@ -253,7 +253,7 @@ const reply = service.text("hello");
 service.close();
 ```
 
-`get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. Close it when you are done. A call made while the slot is empty throws `PolyGlueError` whose `status` is `PolyGlueStatus.MissingService`. The last set wins, `clear` empties the slot and never brings back an earlier implementation, and `contains` tells you whether the slot holds an implementation right now.
+`get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. Close it when you are done. A call made while the slot is empty throws `PolyGlueError` whose `status` is `PolyGlueStatus.MissingService`. Every failed call's `PolyGlueError` also has `details`, the failing operation, phase and safe message the other side published, or `null`, and its `message` is that safe message. When a JavaScript implementation throws, the caller receives the error's `message`. The last set wins, `clear` empties the slot and never brings back an earlier implementation, and `contains` tells you whether the slot holds an implementation right now.
 
 After the data of your implementation changes, call `services.notify(Store)`. `observe` calls your listener in a microtask after every set, clear and notify, never inside the call that made the change.
 

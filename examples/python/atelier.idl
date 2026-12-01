@@ -1,0 +1,58 @@
+enum Mood {
+    Calm = 0,
+    Busy = 1,
+}
+
+flags Access {
+    Read = 1,
+    Write = 2,
+}
+
+record Point {
+    x: int32;
+    y: int32;
+}
+
+/// A profile that carries every value kind the Python bindings support.
+record Profile {
+    name: string;
+    age: uint8;
+    nickname: optional<string>;
+    mood: Mood;
+    access: Access;
+    avatar: bytes;
+    origin: Point;
+    score: float64;
+    ratio: float32;
+    smallest: int64;
+    largest: uint64;
+    active: bool;
+}
+
+variant Shape {
+    Circle: float64;
+    Label: string;
+    Empty;
+}
+
+interface Listener +cpp +python {
+    heard(profile: Profile): int32;
+}
+
+interface Store {
+    put(key: string, amount: int64): void;
+    find(key: string): optional<int64>;
+}
+
+interface Studio +cpp {
+    static create(prefix: string): Studio;
+    static install(): void;
+    static total(key: string): int64;
+    greet(name: string): string;
+    echo(profile: Profile): Profile;
+    describe(shape: Shape): string;
+    mirror(shape: Shape): Shape;
+    announce(listener: Listener, profile: Profile): int32;
+    remember(listener: Listener): Listener;
+    fail(code: int32): int32;
+}

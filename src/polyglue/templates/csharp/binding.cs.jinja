@@ -1,0 +1,126 @@
+{% from "csharp/signature.jinja" import parameters %}
+{% set proxy = interface.cpp_name ~ "Proxy" if profile.provided(interface) else interface.cpp_name %}
+{% macro call_body(operation, receiver) %}
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) | length > 0 %}
+{% set output_slots = profile.layout.byte_slots(operation.result) | length > 0 %}
+{% if operation.async_contract %}
+        var operation = new PolyGlueOperation<{{ "bool" if operation.result.c_name == "void" else profile.type(operation.result) }}>(static (words, values) => {{ "true" if operation.result.c_name == "void" else profile.decode(operation.result, "words", "0", "values") }}, static (pending, state) => PolyGlueNative.{{ profile.native_name(operation, "Take") }}(pending, &PolyGlueHost.Deliver, state), cancellationToken);
+        uint status;
+
+        using (var call = new PolyGlueCall({{ input_width }}, {{ "true" if input_slots else "false" }}, 0, false))
+        {
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+            {{ profile.encode(arg.type, profile.escape(arg.cpp_name), "call.Input", offset | string, "call.InputValues") }}
+{% endfor %}
+            status = PolyGlueNative.{{ profile.native_name(operation, "Start") }}(call.Lease(owner), call.Input, call.InputValues, operation.Pending);
+        }
+
+        if (status != (uint)PolyGlueStatus.Ok)
+        {
+            operation.Abandon();
+            throw PolyGlueException.From(status);
+        }
+
+        operation.Watch();
+        return operation.Task;
+{% else %}
+        using var call = new PolyGlueCall({{ input_width }}, {{ "true" if input_slots else "false" }}, {{ output_width }}, {{ "true" if output_slots else "false" }});
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+        {{ profile.encode(arg.type, profile.escape(arg.cpp_name), "call.Input", offset | string, "call.InputValues") }}
+{% endfor %}
+        nint details = 0;
+        var status = PolyGlueNative.{{ profile.native_name(operation) }}({% if receiver %}call.Lease(owner), {% endif %}call.Input, call.InputValues, call.Output, call.OutputValues, &details);
+        PolyGlueException.Check(status, details);
+{% if operation.result.c_name != "void" %}
+        return {{ profile.decode(operation.result, "call.Output", "0", "call.OutputValues") }};
+{% endif %}
+{% endif %}
+{% endmacro %}
+#nullable enable
+
+using PolyGlue;
+
+namespace {{ profile.namespace }};
+
+// The calls, references and lifetimes of {{ interface.cpp_name }} on the native boundary.
+internal static unsafe class {{ interface.cpp_name }}Binding
+{
+{% for operation in interface.statics %}
+    internal static {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation, cancellable=false) }}{% if operation.async_contract %}{% if operation.arguments %}, {% endif %}global::System.Threading.CancellationToken cancellationToken{% endif %})
+    {
+{{ call_body(operation, false) }}    }
+
+{% endfor %}
+{% for operation in interface.operations %}
+    internal static {{ profile.result_type(operation) }} {{ operation.cpp_name }}(PolyGlueOwner owner{% if operation.arguments %}, {% endif %}{{ parameters(profile, operation, cancellable=false) }}{% if operation.async_contract %}, global::System.Threading.CancellationToken cancellationToken{% endif %})
+    {
+{{ call_body(operation, true) }}    }
+
+{% endfor %}
+{% if not interface.pure_static %}
+    // A caller lends a reference for one call: its own when the value already reaches native code, or one bound for the call.
+    internal static void Lend({{ interface.cpp_name }} value, PolyGlueCall call, ulong* words, int offset)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(value);
+{% if profile.provided(interface) %}
+
+        if (value is {{ proxy }} proxy)
+        {
+            call.Borrow(proxy.Owner, words, offset);
+            return;
+        }
+
+        call.Own(Bind(value), words, offset);
+{% else %}
+        call.Borrow(value.Owner, words, offset);
+{% endif %}
+    }
+
+    internal static {{ interface.cpp_name }} Adopt(ulong* words, int offset)
+    {
+        return new {{ proxy }}(PolyGlueOwner.Adopt(words, offset));
+    }
+
+    internal static {{ interface.cpp_name }} Retain(ulong* words, int offset)
+    {
+        return new {{ proxy }}(PolyGlueOwner.Retain(words, offset));
+    }
+
+    // An implementation hands native code an owner of its result, which native code releases.
+    internal static void Transfer({{ interface.cpp_name }} value, ulong* words, int offset)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(value);
+{% if profile.provided(interface) %}
+
+        if (value is {{ proxy }} proxy)
+        {
+            proxy.Owner.Retained().Transfer(words, offset);
+            return;
+        }
+
+        Bind(value).Transfer(words, offset);
+{% else %}
+        value.Owner.Retained().Transfer(words, offset);
+{% endif %}
+    }
+{% if profile.provided(interface) %}
+
+    internal static PolyGlueOwner Bind({{ interface.cpp_name }} value)
+    {
+        var key = PolyGlueProvider.Allocate(value, {{ interface.cpp_name }}Dispatcher.Instance);
+        var token = PolyGlueOwner.Allocate();
+        var status = PolyGlueNative.{{ "Bind" ~ profile.pascal(interface.c_name) }}(key, token);
+
+        if (status != (uint)PolyGlueStatus.Ok)
+        {
+            global::System.Runtime.InteropServices.NativeMemory.Free(token);
+            throw PolyGlueException.From(status);
+        }
+
+        return PolyGlueOwner.Take(token);
+    }
+{% endif %}
+{% endif %}
+}

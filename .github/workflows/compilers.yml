@@ -33,11 +33,6 @@ jobs:
             cc: clang
             cxx: clang++
             probe: clang++ --version
-          - label: Apple Clang (macOS)
-            os: macos-latest
-            cc: clang
-            cxx: clang++
-            probe: clang++ --version
           - label: MSVC (Windows)
             os: windows-latest
             cc: ""

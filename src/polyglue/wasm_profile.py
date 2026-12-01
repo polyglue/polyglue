@@ -22,7 +22,7 @@ from polyglue.source_span import SourceSpan
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
 TIME_HELPERS = {"PolyGlueDate", "PolyGlueTimestamp"}
 # The bundle exports these names itself, so a user type with one of them is a genuine public collision. Generated code reaches JavaScript globals through globalThis, so a user type may shadow them.
-PUBLIC_NAMES = {"Bindings", "ImplementableServiceType", "PolyGlueError", "PolyGlueStatus", "ServiceObservation", "ServiceType", "Services"}
+PUBLIC_NAMES = {"Bindings", "ImplementableServiceType", "PolyGlueError", "PolyGlueErrorDetails", "PolyGlueStatus", "ServiceObservation", "ServiceType", "Services"}
 RESERVED_TYPES = PUBLIC_NAMES | TIME_HELPERS
 # TypeScript declarations name parameters after the IDL, so a parameter cannot use a word that strict JavaScript reserves.
 RESERVED_PARAMETERS = frozenset(
@@ -332,6 +332,7 @@ class WasmProfile:
         if operation.result.c_name != "void":
             names.append("&value")
 
+        names.append("details")
         return ", ".join(names)
 
     @staticmethod

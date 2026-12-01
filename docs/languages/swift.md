@@ -135,7 +135,7 @@ for await _ in try ServiceRegistry.observe(Store.self) {
 
 ## Errors
 
-Every generated operation `throws`. A failure in the other language arrives as `PolyGlueRuntimeError`, and its `status` tells you what happened.
+Every generated operation `throws`. A failure in the other language arrives as `PolyGlueRuntimeError`, and its `status` tells you what happened. Its `details` hold the failing operation, the phase and the safe message the other side published, such as `greetings.Greeter.greet` and `A greeting needs a name`, and `description` returns that message. When a Swift implementation throws, the caller receives the operation it implements and `String(describing:)` of the error as the message.
 
 ```swift
 do {

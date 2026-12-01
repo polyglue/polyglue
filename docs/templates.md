@@ -47,9 +47,12 @@ The render model is the set of variables, filters and macros a template family r
 | `native` | `native/...`, `native-word-operations.cpp.jinja` and `tagged-word-codecs.cpp.jinja` | 1 |
 | `swift` | `swift/...` | 1 |
 | `objc` | `objc/...` | 1 |
+| `java` | `java/...` | 1 |
 | `kotlin` | `kotlin/...` | 1 |
 | `dart` | `dart/...` | 1 |
+| `csharp` | `csharp/...` | 1 |
 | `wasm` | `wasm/...` | 1 |
+| `python` | `python/...` | 1 |
 
 A family's version changes when its variables, filters or macros change. A custom template without the line, or with another version, stops generation with `TEMPLATE_CONTRACT`. Update the template for the new model, then change its version line.
 
@@ -115,6 +118,20 @@ Every template can also use these helpers:
 
 | Template ID | Targets | Output | Render variables |
 | --- | --- | --- | --- |
+| `csharp/binding.cs.jinja` | `csharp` | One file per interface | `interface`, `profile` |
+| `csharp/bindings.cpp.jinja` | `csharp` | One file, the native glue | `plan`, `profile` |
+| `csharp/codecs.cs.jinja` | `csharp` | One file | `plan`, `profile` |
+| `csharp/constants.cs.jinja` | `csharp` | One file when the module declares constants | `plan`, `profile` |
+| `csharp/dispatcher.cs.jinja` | `csharp` | One file per interface C# implements | `interface`, `profile` |
+| `csharp/enum.cs.jinja` | `csharp` | One file per enum or flags | `definition`, `profile` |
+| `csharp/interface.cs.jinja` | `csharp` | One file per interface | `interface`, `profile` |
+| `csharp/library.cs.jinja` | `csharp` | One file | `plan`, `profile` |
+| `csharp/native.cs.jinja` | `csharp` | One file | `plan`, `profile` |
+| `csharp/proxy.cs.jinja` | `csharp` | One file per interface C# implements | `interface`, `profile` |
+| `csharp/record.cs.jinja` | `csharp` | One file per record | `profile`, `record` |
+| `csharp/service.cs.jinja` | `csharp` | One file per interface with a service slot | `interface`, `profile` |
+| `csharp/services.cs.jinja` | `csharp` | One file | `plan`, `profile` |
+| `csharp/signature.jinja` | `csharp` | Partial | The including template's variables |
 | `dart/adapter.dart.jinja` | `dart` | One file per interface | `interface`, `profile` |
 | `dart/alias.dart.jinja` | `dart` | One file per `specialize` name | `alias`, `profile` |
 | `dart/async-provider.cpp.jinja` | `dart` | Partial | The including template's variables |
@@ -134,6 +151,13 @@ Every template can also use these helpers:
 | `dart/result.dart.jinja` | `dart` | Partial | The including template's variables |
 | `dart/support-pubspec.yaml.jinja` | `dart` | One file per module without Dart dependencies | None |
 | `dart/variant.dart.jinja` | `dart` | One file per variant | `members`, `profile`, `record` |
+| `java/binding.java.jinja` | `java` | One file per interface | `interface`, `profile` |
+| `java/codecs.java.jinja` | `java` | One file per module with records or optionals | `plan`, `profile` |
+| `java/enum.java.jinja` | `java` | One file per enum | `definition`, `profile` |
+| `java/flags.java.jinja` | `java` | One file per flags type | `definition`, `profile` |
+| `java/interface.java.jinja` | `java` | One file per interface | `interface`, `profile` |
+| `java/package.java.jinja` | `java` | Partial | The including template's variables |
+| `java/record.java.jinja` | `java` | One file per record | `profile`, `record` |
 | `kotlin/alias.kt.jinja` | `kotlin` | One file per `specialize` name | `alias`, `profile` |
 | `kotlin/arrays.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/async-consumer.cpp.jinja` | `kotlin` | Partial | The including template's variables |
@@ -156,7 +180,7 @@ Every template can also use these helpers:
 | `kotlin/results.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/streams.kt.jinja` | `kotlin` | One file per module that returns streams | `plan`, `profile` |
 | `kotlin/variant.kt.jinja` | `kotlin` | One file per variant | `members`, `profile`, `record` |
-| `native-word-operations.cpp.jinja` | `dart`, `wasm` | Partial | The including template's variables |
+| `native-word-operations.cpp.jinja` | `dart`, `wasm`, `python` | Partial | The including template's variables |
 | `native/async-completion.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
 | `native/async-delivery.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
 | `native/async-operation.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
@@ -226,6 +250,9 @@ Every template can also use these helpers:
 | `objc/variant-tag.h.jinja` | `objc` | One file per variant | `profile`, `variant` |
 | `objc/variant.h.jinja` | `objc` | One file per variant | `profile`, `variant` |
 | `objc/variant.mm.jinja` | `objc` | One file per variant | `profile`, `variant` |
+| `python/api.py.jinja` | `python` | One file per module | `plan`, `profile` |
+| `python/bindings.cpp.jinja` | `python` | One file per module | `plan`, `profile` |
+| `python/bindings.py.jinja` | `python` | One file per module | `plan`, `profile` |
 | `swift/arrays.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/async-consumer.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/async-provider.swift.jinja` | `swift` | Partial | The including template's variables |
@@ -239,7 +266,7 @@ Every template can also use these helpers:
 | `swift/record-lists.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/results.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/variant.swift.jinja` | `swift` | Partial | The including template's variables |
-| `tagged-word-codecs.cpp.jinja` | `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
+| `tagged-word-codecs.cpp.jinja` | `kotlin`, `dart`, `wasm`, `python` | Partial | The including template's variables |
 | `wasm/bindings.cpp.jinja` | `wasm` | One file per module | `plan`, `profile` |
 | `wasm/bindings.d.mts.jinja` | `wasm` | One file per module | `plan`, `profile` |
 | `wasm/bindings.mjs.jinja` | `wasm` | One file per module | `plan`, `profile` |

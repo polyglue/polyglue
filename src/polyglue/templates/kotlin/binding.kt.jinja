@@ -55,7 +55,7 @@ internal object {{ profile.binding(interface) }} {
 {% if provided.present %}
         val polyglueProvided = polyglue.support.PolyGlueExchange.implementation()
 {% endif %}
-        val callback = polyglue.support.PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes.present else "_" }}, {{ "output" if sync_results else "_" }}, {{ "outputBytes" if sync_bytes.present else "_" }}, {{ "completion, execution" if interface.has_async else "_, _" }} ->
+        val callback = polyglue.support.PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes.present else "_" }}, {{ "output" if sync_results else "_" }}, {{ "outputBytes" if sync_bytes.present else "_" }}, {{ "completion, execution" if interface.has_async else "_, _" }}, failure ->
             try {
                 when (operation) {
 {% for operation in profile.operations(interface) %}
@@ -90,7 +90,11 @@ internal object {{ profile.binding(interface) }} {
                     else -> 1
                 }
             } catch (error: polyglue.support.PolyGlueRuntimeError) {
+                error.record(failure)
                 error.status.code
+            } catch (error: java.lang.Exception) {
+                polyglue.support.PolyGlueRuntimeError.record(failure, error)
+                polyglue.support.PolyGlueStatus.ProviderFailed.code
             }
         }
         return polyglue.support.PolyGlueProvider.acquire { owner -> nativeBind(context.token, callback, owner) }

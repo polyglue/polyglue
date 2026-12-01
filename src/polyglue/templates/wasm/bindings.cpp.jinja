@@ -6,7 +6,7 @@
 {% set output_width = profile.layout.width(operation.result) %}
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_{{ "invoke" if receiver else "static" }}_{{ operation.function }}({% if receiver %}std::uint32_t owner, {% endif %}std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle) {
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_{{ "invoke" if receiver else "static" }}_{{ operation.function }}({% if receiver %}std::uint32_t owner, {% endif %}std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle, polyglue_error_details** details) {
 {% if receiver %}
     polyglue_token token{};
 {% endif %}
@@ -263,7 +263,7 @@ class WordBridge {
 {% if operation.async_contract %}
 {{ provide_async(operation, loop.index0) -}}
 {% else %}
-{{ provide(operation, loop.index0, profile, "polyglue_wasm", packed_lists=profile.packed_lists(profile.glue), name=profile.provide_name(interface, operation)) -}}
+{{ provide(operation, loop.index0, profile, "polyglue_wasm", interface.identity ~ "." ~ operation.logical_name, packed_lists=profile.packed_lists(profile.glue), name=profile.provide_name(interface, operation)) -}}
 {% endif %}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_table = {

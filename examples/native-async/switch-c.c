@@ -20,14 +20,18 @@ static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
-static polyglue_status POLYGLUE_CALL accepts(void* cookie, int32_t count, uint8_t enabled, uint8_t* output) {
+static polyglue_status POLYGLUE_CALL accepts(void* cookie, int32_t count, uint8_t enabled, uint8_t* output, polyglue_error_details** details) {
+    (void)details;
+
     Fixture* fixture = cookie;
     ++fixture->calls;
     *output = count < 0 ? 2 : enabled;
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL inspect(void* cookie, polyglue_async_example_value_switch_reading input, polyglue_async_example_value_switch_reading* output) {
+static polyglue_status POLYGLUE_CALL inspect(void* cookie, polyglue_async_example_value_switch_reading input, polyglue_async_example_value_switch_reading* output, polyglue_error_details** details) {
+    (void)details;
+
     Fixture* fixture = cookie;
     ++fixture->calls;
     *output = input;
@@ -71,14 +75,14 @@ int main(void) {
     CHECK(polyglue_async_example_interface_toggle_bind(context, &table, &fixture, destroy, &owner) == POLYGLUE_OK);
 
     uint8_t value = 0;
-    CHECK(polyglue_async_example_call_toggle_accepts(owner, 80, 1, &value) == POLYGLUE_OK && value == 1);
-    CHECK(polyglue_async_example_call_toggle_accepts(owner, 80, 2, &value) == POLYGLUE_INVALID_ARGUMENT && fixture.calls == 1);
-    CHECK(polyglue_async_example_call_toggle_accepts(owner, -1, 1, &value) == POLYGLUE_INVALID_DESCRIPTOR && value == 0);
+    CHECK(polyglue_async_example_call_toggle_accepts(owner, 80, 1, &value, NULL) == POLYGLUE_OK && value == 1);
+    CHECK(polyglue_async_example_call_toggle_accepts(owner, 80, 2, &value, NULL) == POLYGLUE_INVALID_ARGUMENT && fixture.calls == 1);
+    CHECK(polyglue_async_example_call_toggle_accepts(owner, -1, 1, &value, NULL) == POLYGLUE_INVALID_DESCRIPTOR && value == 0);
     polyglue_async_example_value_switch_reading reading = {{0}};
     const polyglue_async_example_value_switch_reading valid = {{1, 255}};
     const polyglue_async_example_value_switch_reading invalid = {{255, 1}};
-    CHECK(polyglue_async_example_call_toggle_inspect(owner, valid, &reading) == POLYGLUE_OK && reading.state.enabled == 1 && reading.state.level == 255);
-    CHECK(polyglue_async_example_call_toggle_inspect(owner, invalid, &reading) == POLYGLUE_INVALID_ARGUMENT && fixture.calls == 3);
+    CHECK(polyglue_async_example_call_toggle_inspect(owner, valid, &reading, NULL) == POLYGLUE_OK && reading.state.enabled == 1 && reading.state.level == 255);
+    CHECK(polyglue_async_example_call_toggle_inspect(owner, invalid, &reading, NULL) == POLYGLUE_INVALID_ARGUMENT && fixture.calls == 3);
 
     polyglue_token operation = {0};
     CHECK(polyglue_async_example_call_toggle_apply(context, owner, 255, &operation) == POLYGLUE_INVALID_ARGUMENT && operation.ticket == 0 && fixture.calls == 3);

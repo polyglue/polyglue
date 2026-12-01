@@ -11,7 +11,7 @@ package final class polyglue_swift_{{ interface.c_name }}_Closure: @unchecked Sw
 
 package typealias polyglue_swift_{{ interface.c_name }}_Storage = PolyGlueSupport.ProviderStorage<polyglue_swift_{{ interface.c_name }}_Closure, {{ interface.c_name }}_table>
 
-package func polyglue_swift_{{ invoke.function }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in invoke.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if invoke.result.owned_name %}, _ submit: polyglue_submit_{{ invoke.function }}?, _ resultCookie: Swift.UnsafeMutableRawPointer?{% elif invoke.result.c_name != "void" %}, _ result: Swift.UnsafeMutablePointer<{{ c_type(invoke.result) }}>?{% endif %}) -> polyglue_status {
+package func polyglue_swift_{{ invoke.function }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in invoke.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if invoke.result.owned_name %}, _ submit: polyglue_submit_{{ invoke.function }}?, _ resultCookie: Swift.UnsafeMutableRawPointer?{% elif invoke.result.c_name != "void" %}, _ result: Swift.UnsafeMutablePointer<{{ c_type(invoke.result) }}>?{% endif %}, _ details: Swift.UnsafeMutablePointer<Swift.OpaquePointer?>?) -> polyglue_status {
     guard let cookie{% if invoke.result.owned_name %}, let submit, let resultCookie{% elif invoke.result.c_name != "void" %}, let result{% endif %} else {
         return POLYGLUE_INVALID_ARGUMENT
     }
@@ -36,10 +36,8 @@ package func polyglue_swift_{{ invoke.function }}(_ cookie: Swift.UnsafeMutableR
         try function({% for arg in invoke.arguments %}{{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
         return POLYGLUE_OK
 {% endif %}
-    } catch let error as PolyGlueRuntimeError {
-        return error.status == .ok ? POLYGLUE_PROVIDER_FAILED : error.code
     } catch {
-        return POLYGLUE_PROVIDER_FAILED
+        return PolyGlueSupport.ErrorDetails.fail(details, operation: "{{ interface.identity }}", error: error)
     }
 }
 

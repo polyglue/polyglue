@@ -2,6 +2,7 @@
 #define POLYGLUE_DART_ATTACHMENT_HPP
 
 #include <polyglue/abi.h>
+#include <polyglue/error-details.h>
 #include <polyglue/executor.h>
 
 #include <atomic>
@@ -18,7 +19,7 @@
 
 namespace polyglue::dart {
 
-using Invoke = polyglue_status(POLYGLUE_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, std::uint64_t*, detail::ByteValues*);
+using Invoke = polyglue_status(POLYGLUE_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, std::uint64_t*, detail::ByteValues*, polyglue_error_details**);
 using Materialize = polyglue_status(POLYGLUE_CALL*)(const std::uint64_t*, const detail::ByteValues*);
 using Notify = void(POLYGLUE_CALL*)(std::uint32_t);
 
@@ -72,8 +73,8 @@ class Attachment {
 
     static void POLYGLUE_CALL release(void*) noexcept {}
 
-    polyglue_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, std::uint64_t* output, detail::ByteValues* outputValues) const noexcept {
-        return storedInvoke(key, operation, input, inputValues, output, outputValues);
+    polyglue_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, std::uint64_t* output, detail::ByteValues* outputValues, polyglue_error_details** details) const noexcept {
+        return storedInvoke(key, operation, input, inputValues, output, outputValues, details);
     }
 
     // Queues an async operation for a Dart implementation and wakes the isolate, which takes it on its event loop. Key 0 is never a Dart key, so it marks the queue.

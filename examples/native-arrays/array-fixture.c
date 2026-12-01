@@ -18,17 +18,23 @@ typedef struct array_work {
     polyglue_arrays_array_float64 readings;
 } array_work;
 
-static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_arrays_value_packet input, polyglue_submit_polyglue_arrays_call_store_echo submit, void* result) {
+static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_arrays_value_packet input, polyglue_submit_polyglue_arrays_call_store_echo submit, void* result, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     return submit(result, input);
 }
 
-static polyglue_status POLYGLUE_CALL wide(void* cookie, polyglue_arrays_array_uint64 input, polyglue_submit_polyglue_arrays_call_store_wide submit, void* result) {
+static polyglue_status POLYGLUE_CALL wide(void* cookie, polyglue_arrays_array_uint64 input, polyglue_submit_polyglue_arrays_call_store_wide submit, void* result, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     return submit(result, input);
 }
 
-static polyglue_status POLYGLUE_CALL inspect(void* cookie, polyglue_arrays_optional_array_float32 input, polyglue_submit_polyglue_arrays_call_store_inspect submit, void* result) {
+static polyglue_status POLYGLUE_CALL inspect(void* cookie, polyglue_arrays_optional_array_float32 input, polyglue_submit_polyglue_arrays_call_store_inspect submit, void* result, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
 
     if (input.present == 1) {
@@ -98,21 +104,21 @@ int polyglue_fixture_array_check(polyglue_token context, polyglue_token owner) {
     const float sample = 1.5f;
     polyglue_arrays_value_packet input = {{label, 1}, {boolean, 2}, polyglue_arrays_optional_array_float32_some((polyglue_arrays_array_float32){&sample, 1})};
     polyglue_owned_polyglue_arrays_value_packet result = {0};
-    CHECK(polyglue_arrays_call_store_echo(owner, input, &result) == POLYGLUE_OK);
+    CHECK(polyglue_arrays_call_store_echo(owner, input, &result, NULL) == POLYGLUE_OK);
     CHECK(polyglue_array_read(result.enabled, POLYGLUE_SCALAR_BOOL, compare_bool, NULL) == POLYGLUE_OK && result.samples.present == 1);
     polyglue_owned_polyglue_arrays_value_packet_clear(&result);
 
     input.enabled.count = 3;
-    CHECK(polyglue_arrays_call_store_echo(owner, input, &result) == POLYGLUE_INVALID_ARGUMENT && polyglue_value_is_empty(result.enabled));
+    CHECK(polyglue_arrays_call_store_echo(owner, input, &result, NULL) == POLYGLUE_INVALID_ARGUMENT && polyglue_value_is_empty(result.enabled));
 
     const uint64_t wide[] = {UINT64_MAX, UINT64_C(9007199254740993)};
     polyglue_token output = {0};
-    CHECK(polyglue_arrays_call_store_wide(owner, (polyglue_arrays_array_uint64){wide, 2}, &output) == POLYGLUE_OK);
+    CHECK(polyglue_arrays_call_store_wide(owner, (polyglue_arrays_array_uint64){wide, 2}, &output, NULL) == POLYGLUE_OK);
     CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_U64, compare_uint64, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&output);
 
     polyglue_owned_polyglue_arrays_result_13_array_float32_array_bool inspected = {0};
-    CHECK(polyglue_arrays_call_store_inspect(owner, polyglue_arrays_optional_array_float32_none(), &inspected) == POLYGLUE_OK);
+    CHECK(polyglue_arrays_call_store_inspect(owner, polyglue_arrays_optional_array_float32_none(), &inspected, NULL) == POLYGLUE_OK);
     CHECK(inspected.initialized == 1 && inspected.tag == 1 && polyglue_array_read(inspected.payload.failure, POLYGLUE_SCALAR_BOOL, compare_bool, NULL) == POLYGLUE_OK);
     polyglue_owned_polyglue_arrays_result_13_array_float32_array_bool_clear(&inspected);
 

@@ -1,0 +1,26 @@
+{% from "csharp/signature.jinja" import parameters, arguments %}
+#nullable enable
+
+namespace {{ profile.namespace }};
+
+// Reaches an implementation of {{ interface.cpp_name }} in another language, or a C# one through native code. Disposing it releases the native reference.
+internal sealed class {{ interface.cpp_name }}Proxy : {{ interface.cpp_name }}, global::System.IDisposable
+{
+    private readonly global::PolyGlue.PolyGlueOwner storedOwner;
+
+    internal {{ interface.cpp_name }}Proxy(global::PolyGlue.PolyGlueOwner owner)
+    {
+        storedOwner = owner;
+    }
+
+    internal global::PolyGlue.PolyGlueOwner Owner => storedOwner;
+{% for operation in interface.operations %}
+
+    public {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ interface.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "storedOwner") }});
+{% endfor %}
+
+    public void Dispose()
+    {
+        storedOwner.Dispose();
+    }
+}

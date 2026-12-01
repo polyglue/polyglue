@@ -1,0 +1,87 @@
+#ifndef POLYGLUE_JNI_ERRORS_HPP
+#define POLYGLUE_JNI_ERRORS_HPP
+
+#include <jni.h>
+#include <polyglue/error-details.h>
+
+#include <cstdint>
+#include <memory>
+#include <polyglue/jni-byte-slot.hpp>
+#include <string_view>
+
+namespace polyglue::jni {
+
+// Moves error details between the C ABI and Kotlin. A Kotlin implementation reports its failure in three UTF-8 slots, and a failed native call reaches Kotlin as a PolyGlueRuntimeError that carries the details.
+class Errors {
+   public:
+    static constexpr jsize slots = 3;
+
+    // Publishes what a Kotlin implementation reported, naming this operation and the provider phase when Kotlin left them empty.
+    static void publish(JNIEnv* env, jobjectArray failure, polyglue_status status, polyglue_error_details** details, std::string_view operation) noexcept {
+        if (failure == nullptr || details == nullptr || status == POLYGLUE_OK) {
+            return;
+        }
+
+        const ByteSlot reportedOperation(env, failure, 0);
+        const ByteSlot reportedPhase(env, failure, 1);
+        const ByteSlot message(env, failure, 2);
+        const auto operationView = reportedOperation.empty() ? view(operation) : reportedOperation.view();
+        const auto phaseView = reportedPhase.empty() ? view("provider") : reportedPhase.view();
+        polyglue_error_details_publish(details, status, operationView, phaseView, message.view());
+    }
+
+    // Raises a failed call in Kotlin with its details. Without details, or when the exception cannot be built, Kotlin raises the bare status itself.
+    static void raise(JNIEnv* env, polyglue_status status, polyglue_error_details* details) noexcept {
+        const std::unique_ptr<polyglue_error_details, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
+
+        if (!owned || env->ExceptionCheck()) {
+            return;
+        }
+
+        const auto type = env->FindClass("polyglue/support/PolyGlueRuntimeError");
+
+        if (type == nullptr) {
+            env->ExceptionClear();
+            return;
+        }
+
+        const auto factory = env->GetStaticMethodID(type, "failure", "(I[B[B[B)Lpolyglue/support/PolyGlueRuntimeError;");
+        const auto operation = bytes(env, polyglue_error_details_operation(owned.get()));
+        const auto phase = bytes(env, polyglue_error_details_phase(owned.get()));
+        const auto message = bytes(env, polyglue_error_details_message(owned.get()));
+
+        if (factory == nullptr || operation == nullptr || phase == nullptr || message == nullptr) {
+            env->ExceptionClear();
+            return;
+        }
+
+        const auto error = static_cast<jthrowable>(env->CallStaticObjectMethod(type, factory, static_cast<jint>(status), operation, phase, message));
+
+        if (error == nullptr || env->ExceptionCheck()) {
+            env->ExceptionClear();
+            return;
+        }
+
+        env->Throw(error);
+    }
+
+   private:
+    static polyglue_bytes_view view(std::string_view text) noexcept {
+        return polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
+    }
+
+    static jbyteArray bytes(JNIEnv* env, polyglue_bytes_view text) noexcept {
+        const auto array = env->NewByteArray(static_cast<jsize>(text.size));
+
+        if (array == nullptr) {
+            return nullptr;
+        }
+
+        env->SetByteArrayRegion(array, 0, static_cast<jsize>(text.size), reinterpret_cast<const jbyte*>(text.data));
+        return array;
+    }
+};
+
+}  // namespace polyglue::jni
+
+#endif

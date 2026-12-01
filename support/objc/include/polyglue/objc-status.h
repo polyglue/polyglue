@@ -6,6 +6,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 FOUNDATION_EXPORT NSErrorDomain const PolyGlueObjcErrorDomain;
 
+// A failed call's error carries the operation and phase the failing side published, next to its safe message in NSLocalizedDescriptionKey.
+FOUNDATION_EXPORT NSErrorUserInfoKey const PolyGlueObjcErrorOperationKey;
+FOUNDATION_EXPORT NSErrorUserInfoKey const PolyGlueObjcErrorPhaseKey;
+
 // Each value is the matching status code of the C ABI.
 typedef NS_ERROR_ENUM(PolyGlueObjcErrorDomain, PolyGlueStatus){
     PolyGlueStatusOk = 0,

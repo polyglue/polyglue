@@ -1,0 +1,88 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Books;
+using PolyGlue;
+
+namespace LedgerChecks;
+
+// Calls the C++ ledger from C#, hands C++ a C# listener and clock, and awaits the C++ bank.
+public static class Program
+{
+    public static async Task<int> Main()
+    {
+        Setup.Install();
+        VerifyLedger();
+        VerifyServices();
+        await VerifyBankAsync();
+        VerifyConstants();
+        Console.WriteLine("C# ledger checks passed");
+        return 0;
+    }
+
+    private static void VerifyLedger()
+    {
+        using var ledger = Ledger.Create("Ana");
+        Expect.True(ledger.Holder() == "Ana", "A static factory reaches the C++ implementation");
+
+        var salary = new Entry("Salário 💡", new Amount(500_000, "BRL"), Kind.Income, Marks.Starred | Marks.Locked, null, new byte[] { 0, 255, 7 }, 0.5, sbyte.MinValue);
+        var rent = new Entry("rent", new Amount(long.MaxValue / 2, "BRL"), Kind.Expense, Marks.Starred, "May", null, -0.0, 127);
+        Expect.True(ledger.Add(salary) == 1 && ledger.Add(rent) == 2, "C++ counts the entries C# adds");
+
+        var found = ledger.Find("Salário 💡");
+        Expect.True(found is not null && found.Title == salary.Title && found.Amount == salary.Amount && found.Kind == Kind.Income && found.Marks == (Marks.Starred | Marks.Locked), "A record with text, a nested record, an enum and flags round-trips");
+        Expect.True(found!.Note is null && found.Receipt is not null && found.Receipt.AsSpan().SequenceEqual(new byte[] { 0, 255, 7 }) && found.Small == sbyte.MinValue, "Optional text, bytes and extreme integers round-trip");
+        Expect.True(ledger.Find("rent") is { Note: "May", Receipt: null } r && double.IsNegative(r.Rate) && r.Small == 127, "Present optionals and negative zero round-trip");
+        Expect.True(ledger.Find("missing") is null, "An absent optional record reaches C# as null");
+        Expect.True(ledger.Total() == new Amount(500_000 - long.MaxValue / 2, "BRL"), "A record result reaches C#");
+
+        var listener = new RecordingListener();
+        Expect.True(ledger.Watch(listener, "rent") == 1 && listener.Titles.Count == 1 && listener.Titles[0] == "rent", "C++ calls a C# listener passed as an argument");
+
+        var failure = Expect.Throws<PolyGlueException>(() => ledger.Add(new Entry("", new Amount(1, "BRL"), Kind.Income, Marks.Starred, null, null, 0, 0)));
+        Expect.True(failure.Status == PolyGlueStatus.InvalidArgument, "A C++ failure reaches C# with its status");
+
+        var undeclared = Expect.Throws<PolyGlueException>(() => ledger.Add(new Entry("x", new Amount(1, "BRL"), (Kind)7, Marks.Starred, null, null, 0, 0)));
+        Expect.True(undeclared.Status == PolyGlueStatus.InvalidArgument, "An undeclared enum value is rejected before it crosses");
+
+        var lone = Expect.Throws<PolyGlueException>(() => ledger.Find("\ud800"));
+        Expect.True(lone.Status == PolyGlueStatus.InvalidArgument, "Text with an unpaired surrogate is rejected before it crosses");
+    }
+
+    private static void VerifyServices()
+    {
+        using var ledger = Ledger.Create("Bia");
+        ServiceRegistry.Clear<Clock>();
+        Expect.True(!ServiceRegistry.Contains<Clock>(), "An empty slot reports no implementation");
+
+        var missing = Expect.Throws<PolyGlueException>(() => ledger.CheckClock());
+        Expect.True(missing.Status == PolyGlueStatus.MissingService, "C++ reading an empty slot fails with MissingService");
+
+        ServiceRegistry.Set<Clock>(new FixedClock(42));
+        Expect.True(ServiceRegistry.Contains<Clock>() && ledger.CheckClock() == 42, "C++ reads the clock C# set in its service slot");
+
+        ServiceRegistry.Set<Clock>(new FixedClock(7));
+        Expect.True(ledger.CheckClock() == 7 && ServiceRegistry.Get<Clock>().Now() == 7, "The last set wins in every language");
+
+        ServiceRegistry.Clear<Clock>();
+        Expect.True(!ServiceRegistry.Contains<Clock>(), "Clear empties the slot");
+    }
+
+    private static async Task VerifyBankAsync()
+    {
+        using var bank = ServiceRegistry.Get<Bank>();
+        var settled = await bank.SettleAsync(3);
+        Expect.True(settled == new Amount(300, "BRL"), "An async C++ result reaches C# through a Task");
+        await bank.CloseAsync();
+
+        using var cancellation = new CancellationTokenSource();
+        var pending = bank.SettleAsync(-1, cancellation.Token);
+        cancellation.Cancel();
+        await Expect.ThrowsAsync<OperationCanceledException>(() => pending);
+    }
+
+    private static void VerifyConstants()
+    {
+        Expect.True(PolyGlueConstants.MaxEntries == 100 && PolyGlueConstants.Greeting == "Olá" && PolyGlueConstants.Lowest == long.MinValue && PolyGlueConstants.Half == 0.5f, "Constants keep their exact values");
+    }
+}

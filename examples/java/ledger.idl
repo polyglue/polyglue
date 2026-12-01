@@ -1,0 +1,78 @@
+/// How much a member may spend.
+enum Tier {
+    Basic = 0,
+    Gold = 1,
+    Frozen = -1,
+}
+
+/// What a member may do. Bit 31 checks that flags keep their full 32 bits.
+flags Access {
+    Read = 1,
+    Write = 2,
+    Audit = 2147483648,
+}
+
+/// A member of the ledger with every value kind Java maps.
+record Member {
+    id: uuid;
+    name: string;
+    avatar: bytes;
+    age: uint8;
+    visits: uint16;
+    points: uint32;
+    limit: uint64;
+    balance: int64;
+    level: int8;
+    rank: int16;
+    rating: float32;
+    score: float64;
+    tier: Tier;
+    access: Access;
+    joined: date;
+    seen: timestamp;
+    session: duration;
+    nickname: optional<string>;
+    cap: optional<uint64>;
+    active: bool;
+}
+
+/// A receipt points back at the member it was written for.
+record Receipt {
+    member: Member;
+    note: optional<string>;
+    total: int64;
+}
+
+/// Java implements the notifier, and C++ calls it back.
+interface Notifier +cpp +java {
+    deliver(message: string): int32;
+}
+
+/// The ledger is implemented in C++. Java creates it with a static factory and calls it directly.
+interface Ledger +cpp {
+    static create(owner: string): Ledger;
+    save(member: Member): Receipt;
+    find(name: string): optional<Member>;
+    count(): uint32;
+    announce(notifier: Notifier, message: string): int32;
+    relay(notifier: Notifier): Notifier;
+}
+
+/// The bank is implemented in C++ and set in its service slot, so Java reaches its async operations there.
+interface Bank +cpp {
+    async total(first: int64, second: int64): int64;
+    async fail(): int32;
+}
+
+/// Java implements the clock and sets it in its service slot, so C++ reaches it there.
+interface Clock +java {
+    now(): timestamp;
+    async later(by: duration): timestamp;
+}
+
+/// The checks only have static operations. They run on the C++ side.
+interface Checks +cpp {
+    static install(): void;
+    static verifyClock(): int32;
+    static verifyNotifier(notifier: Notifier): int32;
+}

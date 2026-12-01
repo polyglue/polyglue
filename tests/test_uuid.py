@@ -21,7 +21,7 @@ def test_c_and_cpp_carry_a_uuid_as_sixteen_network_order_bytes(tmp_path):
     cpp = read(bundle / "polyglue-native.hpp")
 
     assert "#include <polyglue/uuid.h>" in header
-    assert "    polyglue_status (POLYGLUE_CALL *echo)(void *cookie, polyglue_uuid arg1, polyglue_uuid *result);" in header
+    assert "    polyglue_status (POLYGLUE_CALL *echo)(void *cookie, polyglue_uuid arg1, polyglue_uuid *result, polyglue_error_details **details);" in header
     assert "    return memcmp(first.bytes, second.bytes, sizeof(first.bytes));" in header
     assert "virtual ::polyglue::Uuid echo(::polyglue::Uuid id) = 0;" in cpp
     assert "::std::set<::polyglue::Uuid> tags;" in cpp

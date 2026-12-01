@@ -38,9 +38,18 @@ export const PolyGlueStatus: {
 };
 export type PolyGlueStatus = (typeof PolyGlueStatus)[keyof typeof PolyGlueStatus];
 
+/** The operation, phase and safe message that explain a failed call across languages. */
+export interface PolyGlueErrorDetails {
+    readonly operation: string;
+    readonly phase: string;
+    readonly message: string;
+}
+
 export class PolyGlueError extends globalThis.Error {
-    constructor(status: globalThis.Exclude<PolyGlueStatus, "ok">);
+    constructor(status: globalThis.Exclude<PolyGlueStatus, "ok">, details?: PolyGlueErrorDetails | null);
     readonly status: globalThis.Exclude<PolyGlueStatus, "ok">;
+    /** The details the failing side published, or null when it published none. */
+    readonly details: PolyGlueErrorDetails | null;
 }
 
 /** A calendar date between 0001-01-01 and 9999-12-31 without a time or time zone. */

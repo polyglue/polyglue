@@ -4,14 +4,19 @@ polyglue_status POLYGLUE_CALL {{ interface.c_name }}_provider(polyglue_token *ow
 {% for operation in interface.operations %}
 {% set result_type = operation.result.owned_name or operation.result.c_name %}
 
-static inline polyglue_status {{ operation.function | replace("_call_statics_", "_static_") }}({% for arg in operation.arguments %}{{ arg.type.c_name }} arg{{ loop.index }}{% if not loop.last or result_type != "void" %}, {% endif %}{% endfor %}{% if result_type != "void" %}{{ result_type }} *result{% endif %}{% if not operation.arguments and result_type == "void" %}void{% endif %}) {
+static inline polyglue_status {{ operation.function | replace("_call_statics_", "_static_") }}({% for arg in operation.arguments %}{{ arg.type.c_name }} arg{{ loop.index }}, {% endfor %}{% if result_type != "void" %}{{ result_type }} *result, {% endif %}polyglue_error_details **details) {
     polyglue_token owner = {{ plan.guard }}_ZERO;
     const polyglue_status status = {{ interface.c_name }}_provider(&owner);
 
     if (status != POLYGLUE_OK) {
+        if (details) {
+            *details = NULL;
+        }
+
+        polyglue_error_details_publish(details, status, polyglue_error_text("{{ interface.identity }}.{{ operation.logical_name }}"), polyglue_error_text("provider lookup"), polyglue_error_text(polyglue_status_name(status)));
         return status;
     }
 
-    return {{ operation.function }}(owner{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}{% if result_type != "void" %}, result{% endif %});
+    return {{ operation.function }}(owner{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}{% if result_type != "void" %}, result{% endif %}, details);
 }
 {% endfor %}

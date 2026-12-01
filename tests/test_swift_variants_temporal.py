@@ -37,8 +37,8 @@ def test_swift_temporal_values_use_exact_wrappers_and_validate_dates(tmp_path):
     source = generate(tmp_path, "record Event { day: date; at: timestamp; length: duration; reminder: optional<timestamp>; } interface Calendar { next(day: date): date; shift(at: timestamp, by: duration): timestamp; echo(event: Event): Event; }")
 
     assert "    public let day: PolyGlueDate\n    public let at: PolyGlueTimestamp\n    public let length: PolyGlueDuration\n    public let reminder: PolyGlueTimestamp?" in source
-    assert "polyglue_demo_call_calendar_next(owner, polyglueArg1.epochDays, &result)" in source
-    assert "polyglue_demo_call_calendar_shift(owner, polyglueArg1.microseconds, polyglueArg2.nanoseconds, &result)" in source
+    assert "polyglue_demo_call_calendar_next(owner, polyglueArg1.epochDays, &result, &polyglueDetails)" in source
+    assert "polyglue_demo_call_calendar_shift(owner, polyglueArg1.microseconds, polyglueArg2.nanoseconds, &result, &polyglueDetails)" in source
     assert "return try PolyGlueDate(epochDays: result)" in source
     assert "return PolyGlueTimestamp(microseconds: result)" in source
     assert "length: PolyGlueDuration(nanoseconds: value.length)" in source

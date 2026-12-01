@@ -1,0 +1,80 @@
+name: Python bindings
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer revision of the same ref supersedes older runs, so the latest revision always gets complete evidence.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.platform }} (CPython ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: Linux
+            python: "3.14"
+          - os: ubuntu-latest
+            platform: Linux
+            python: "3.15"
+          - os: windows-latest
+            platform: Windows
+            python: "3.15"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ hashFiles('.python-version') }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - id: consumer
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          update-environment: false
+      - run: uv sync --locked
+      - name: Build the extension and run the Python consumer and providers against C++
+        run: |
+          # Windows tools need a drive path, which Git Bash prints with pwd -W.
+          work="$(pwd -W 2>/dev/null || pwd)/build/python-bindings"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --config examples/python/module.yaml --target python --output "$work/python"
+          uv run --locked polyglue generate --config examples/python/module.yaml --target cpp --output "$work/cpp"
+          cmake -S examples/python -B "$work/build" -DPOLYGLUE_PYTHON_BUNDLE="$work/python" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPython3_EXECUTABLE="${{ steps.consumer.outputs.python-path }}" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/build" --config Release --parallel
+          separator=":"
+          if [ "$RUNNER_OS" = "Windows" ]; then separator=";"; fi
+          PYTHONPATH="$work/python/python${separator}$work/build/modules" "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/python/check.py | tee "$work/check.log"
+          grep -q "Python bindings passed on CPython ${{ matrix.python }}" "$work/check.log"
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: |
+          consumer="${{ steps.consumer.outputs.python-path }}"
+          uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "python=${consumer//\\//} --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/polyglue-manifest.json
+          if-no-files-found: error

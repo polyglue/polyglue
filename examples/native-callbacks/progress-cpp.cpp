@@ -4,13 +4,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <thread>
 #include <utility>
 
 #include "polyglue-native.hpp"
-
-#include <polyglue/service-registry.hpp>
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -128,7 +127,7 @@ class CallbackChecks {
 
     static inline int cProgressCalls = 0;
 
-    static polyglue_status POLYGLUE_CALL cProgress(void*, int64_t, int64_t, uint8_t* result) {
+    static polyglue_status POLYGLUE_CALL cProgress(void*, int64_t, int64_t, uint8_t* result, [[maybe_unused]] polyglue_error_details** details) {
         ++cProgressCalls;
         *result = 1;
         return POLYGLUE_OK;
@@ -151,15 +150,15 @@ class CallbackChecks {
         CHECK(polyglue_transfers_callback_progress_bind(callerAttachment, &table, nullptr, cDestroy, &progress) == POLYGLUE_OK);
 
         int64_t done = 0;
-        CHECK(polyglue_transfers_call_downloader_run(downloader, 3, progress, &done) == POLYGLUE_OK && done == 3 && cProgressCalls == 3);
+        CHECK(polyglue_transfers_call_downloader_run(downloader, 3, progress, &done, nullptr) == POLYGLUE_OK && done == 3 && cProgressCalls == 3);
 
         int32_t status = POLYGLUE_OK;
-        CHECK(polyglue_transfers_call_downloader_elsewhere(downloader, progress, &status) == POLYGLUE_OK && status == POLYGLUE_WRONG_EXECUTOR && cProgressCalls == 3);
+        CHECK(polyglue_transfers_call_downloader_elsewhere(downloader, progress, &status, nullptr) == POLYGLUE_OK && status == POLYGLUE_WRONG_EXECUTOR && cProgressCalls == 3);
 
         std::thread([downloader] {
             int64_t remote = 0;
             polyglue_token empty{};
-            CHECK(polyglue_transfers_call_downloader_run(downloader, 1, empty, &remote) == POLYGLUE_INVALID_ARGUMENT);
+            CHECK(polyglue_transfers_call_downloader_run(downloader, 1, empty, &remote, nullptr) == POLYGLUE_INVALID_ARGUMENT);
         }).join();
 
         CHECK(polyglue_provider_release(progress) == POLYGLUE_OK);
@@ -170,8 +169,8 @@ class CallbackChecks {
 
 }  // namespace transfers::check
 
-using transfers::check::Downloader;
 using transfers::check::CallbackChecks;
+using transfers::check::Downloader;
 
 int main() {
     polyglue::ServiceRegistry::set<transfers::Downloader>(std::make_shared<Downloader>());

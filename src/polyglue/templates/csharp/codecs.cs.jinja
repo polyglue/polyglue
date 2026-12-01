@@ -1,0 +1,75 @@
+#nullable enable
+
+using PolyGlue;
+
+namespace {{ profile.namespace }};
+
+// The word codecs of this module's records, enums and flags. Every value is checked on its way in and out.
+internal static unsafe class PolyGlueCodecs
+{
+{% for record in plan.records %}
+    internal static void Write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, ulong* words, int offset, nint values)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(value);
+{% for field, field_offset in profile.layout.fields(record.fields) %}
+        {{ profile.encode(field.type, "value." ~ field.cpp_name, "words", "offset + " ~ field_offset, "values") }}
+{% endfor %}
+    }
+
+    internal static {{ record.type.cpp_name }} Read{{ record.type.cpp_name }}(ulong* words, int offset, nint values)
+    {
+        return new {{ record.type.cpp_name }}({% for field, field_offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ field_offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %});
+    }
+
+{% endfor %}
+{% for definition in plan.enums %}
+{% set name = definition.type.cpp_name %}
+{% if definition.flags %}
+    internal static void Write{{ name }}({{ name }} value, ulong* words, int offset, nint values)
+    {
+        if (((uint)value & ~{{ definition.known_mask }}U) != 0)
+        {
+            throw new PolyGlueException(PolyGlueStatus.InvalidArgument);
+        }
+
+        words[offset] = (uint)value;
+    }
+
+    internal static {{ name }} Read{{ name }}(ulong word)
+    {
+        if (word > uint.MaxValue || (word & ~{{ definition.known_mask }}UL) != 0)
+        {
+            throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor);
+        }
+
+        return ({{ name }})(uint)word;
+    }
+{% else %}
+    internal static void Write{{ name }}({{ name }} value, ulong* words, int offset, nint values)
+    {
+        words[offset] = value switch
+        {
+            {{ profile.declared(definition) }} => unchecked((uint)(int)value),
+            _ => throw new PolyGlueException(PolyGlueStatus.InvalidArgument),
+        };
+    }
+
+    internal static {{ name }} Read{{ name }}(ulong word)
+    {
+        if (word > uint.MaxValue)
+        {
+            throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor);
+        }
+
+        return unchecked((int)(uint)word) switch
+        {
+{% for member in definition.members %}
+            {{ member.value }} => {{ name }}.{{ member.cpp_name }},
+{% endfor %}
+            _ => throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor),
+        };
+    }
+{% endif %}
+
+{% endfor %}
+}

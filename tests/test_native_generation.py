@@ -104,7 +104,7 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     assert "polyglue_demo_async_store_load_take(polyglue_token operation, polyglue_demo_value_value *result)" in header
     assert "polyglue_demo_async_store_load_observing(polyglue_token context, polyglue_token owner, polyglue_token cancellation, polyglue_demo_value_value arg1, polyglue_token *operation)" in header
     assert "polyglue_demo_async_store_reset_complete(polyglue_token completion)" in header
-    assert "polyglue_demo_call_store_load_complete(polyglue_token owner, int32_t *result)" in header
+    assert "polyglue_demo_call_store_load_complete(polyglue_token owner, int32_t *result, polyglue_error_details **details)" in header
     assert "polyglue_demo_async_store_reset_destroy" not in header
     cpp_output = tmp_path / "generated-cpp"
     compiler.generate("cpp", cpp_output)
@@ -234,7 +234,7 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("interface Service { static load(): int32; loadData(): int32; }", "STATIC_WITHOUT_NATIVE"),
         ("interface Service +kotlin +swift { static load(): int32; loadData(): int32; }", "STATIC_WITHOUT_NATIVE"),
         ("interface Service +cpp { static async load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
-        ("interface Service +java { loadData(): int32; }", "UNKNOWN_IMPLEMENTATION"),
+        ("interface Service +ruby { loadData(): int32; }", "UNKNOWN_IMPLEMENTATION"),
         ("interface Service +cpp +kotlin +cpp { loadData(): int32; }", "DUPLICATE_IMPLEMENTATION"),
         ("record ServiceStatics { id: int32; } interface Service +cpp { static load(): int32; loadData(): int32; }", "NATIVE_NAME_COLLISION"),
         ("interface Parent { async id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
@@ -662,7 +662,7 @@ def test_rejects_wrong_targets_empty_selection_and_ambiguous_module_choice(tmp_p
     first = tmp_path / "first"
     config = project(first)
     with pytest.raises(SemanticError) as raised:
-        Compiler.from_file(config).validate("java")
+        Compiler.from_file(config).validate("flutter")
     assert raised.value.code == "TARGET_UNSUPPORTED"
 
     (first / "main.idl").unlink()

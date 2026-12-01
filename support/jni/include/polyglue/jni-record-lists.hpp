@@ -18,7 +18,7 @@ namespace polyglue::jni {
 class RecordLists {
    public:
     template <typename Element, typename Read>
-    static polyglue_status read(ByteArrays& references, jsize index, ByteArrays::Snapshot& snapshot, polyglue_status invalid, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Read read, const Element*& items, std::uint64_t& count) noexcept {
+    static polyglue_status read(ByteArrays& references, std::size_t index, ByteArrays::Snapshot& snapshot, polyglue_status invalid, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Read read, const Element*& items, std::uint64_t& count) noexcept {
         const auto status = references.read(index, snapshot, invalid);
 
         if (status != POLYGLUE_OK) {
@@ -41,7 +41,7 @@ class RecordLists {
     }
 
     template <typename Write>
-    static polyglue_status write(ByteArrays& references, jsize index, std::uint64_t count, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Write write) noexcept {
+    static polyglue_status write(ByteArrays& references, std::size_t index, std::uint64_t count, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Write write) noexcept {
         try {
             std::vector<std::uint8_t> packed;
             const auto encoded = polyglue::detail::RecordListWords::encode(packed, count, width, slots, slotCount, write);

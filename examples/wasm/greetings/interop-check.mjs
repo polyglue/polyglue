@@ -49,6 +49,9 @@ export async function verifyInterop(createModule, api) {
         check(greeter.post(new api.Note("Fia", noted), copy) === 3, "C++ greets through the note");
         check(notes.join("|") === "Hello, Fia|copy Hello, Fia", "C++ calls the listener inside the record and the optional copy");
         throws((error) => error.status === api.PolyGlueStatus.ProviderFailed, () => greeter.announce({ onGreeting: async () => {} }, "Hugo"), "A listener that answers with a Promise fails the call");
+        throws((error) => error.status === api.PolyGlueStatus.ProviderFailed && error.details?.operation === "greetings.Greeter.greet" && error.details?.message === "A greeting needs a name" && error.message === "A greeting needs a name", () => greeter.greet(""), "A C++ failure reaches JavaScript with the operation and safe message it published");
+        const refusing = { onGreeting: () => { throw new Error("The listener refused"); } };
+        throws((error) => error.status === api.PolyGlueStatus.ProviderFailed && error.details?.operation === "greetings.GreetingListener.onGreeting" && error.details?.message === "The listener refused", () => greeter.announce(refusing, "Gil"), "A JavaScript listener's failure crosses into C++ and comes back with its operation and message");
         throws((error) => error instanceof TypeError, () => new api.Note("Gil", null), "A record rejects a missing listener");
         throws((error) => error instanceof TypeError, () => greeter.announce({}, "Davi"), "A listener without onGreeting is rejected before C++ runs");
         throws((error) => error instanceof TypeError, () => services.set(Greeter, greeter), "JavaScript cannot set a service that only C++ implements");

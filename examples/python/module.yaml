@@ -1,0 +1,8 @@
+module:
+  name: atelier
+sources: [atelier.idl]
+targets:
+  cpp:
+    namespace: atelier
+  python:
+    package: atelier

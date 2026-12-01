@@ -1,0 +1,44 @@
+{% include "java/package.java.jinja" %}
+{% macro static_operations(prefix) %}
+{% for operation in interface.statics %}
+
+    {{ prefix }}static {{ profile.type(operation.result) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
+        {{ "" if operation.result.c_name == "void" else "return " }}{{ profile.binding(interface) }}.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
+    }
+{% endfor %}
+{%- endmacro %}
+
+{% if interface.pure_static %}
+/** Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances. */
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public final class {{ interface.cpp_name }} {
+    private {{ interface.cpp_name }}() {}
+{{ static_operations("public ") }}
+}
+{% elif profile.implementable(interface) %}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}@polyglue.support.PolyGlueService({{ profile.binding(interface) }}.class)
+public interface {{ interface.cpp_name }} extends java.lang.AutoCloseable {
+{% for operation in interface.operations %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ profile.result_type(operation.result, operation.async_contract) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }});
+
+{% endfor %}
+    /** Releases this reference. An implementation can override it to release its own resources. */
+    @Override
+    default void close() {}
+{{ static_operations("") }}
+}
+{% else %}
+/** Implemented in {{ interface.implementations | join(", ") }}. Java calls it and cannot implement it. */
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}@polyglue.support.PolyGlueService({{ profile.binding(interface) }}.class)
+public abstract class {{ interface.cpp_name }} implements java.lang.AutoCloseable {
+    {{ interface.cpp_name }}() {}
+{% for operation in interface.operations %}
+
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    public abstract {{ profile.result_type(operation.result, operation.async_contract) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }});
+{% endfor %}
+
+    /** Releases this reference. */
+    @Override
+    public void close() {}
+{{ static_operations("public ") }}
+}
+{% endif %}

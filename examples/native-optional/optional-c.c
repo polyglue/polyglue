@@ -19,7 +19,9 @@ typedef struct lookup_work {
     int invalidResult;
 } lookup_work;
 
-static polyglue_status POLYGLUE_CALL select_filter(void* cookie, polyglue_preferences_value_search search, polyglue_submit_polyglue_preferences_call_preferences_select submit, void* result) {
+static polyglue_status POLYGLUE_CALL select_filter(void* cookie, polyglue_preferences_value_search search, polyglue_submit_polyglue_preferences_call_preferences_select submit, void* result, polyglue_error_details** details) {
+    (void)details;
+
     lookup_work* work = cookie;
     ++work->selections;
 
@@ -38,7 +40,9 @@ static polyglue_status POLYGLUE_CALL lookup(void* cookie, polyglue_token complet
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL probe(void* cookie, polyglue_preferences_optional_int32 limit, polyglue_submit_polyglue_preferences_call_preferences_probe submit, void* result) {
+static polyglue_status POLYGLUE_CALL probe(void* cookie, polyglue_preferences_optional_int32 limit, polyglue_submit_polyglue_preferences_call_preferences_probe submit, void* result, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     return submit(result, polyglue_preferences_result_14_optional_int32_optional_string_success(limit));
 }
@@ -65,7 +69,7 @@ static void verify_selection(polyglue_token owner, lookup_work* work) {
     polyglue_preferences_value_search search = {polyglue_preferences_optional_value_selection_some(selection)};
     polyglue_owned_polyglue_preferences_optional_value_selection result = {0};
 
-    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result) == POLYGLUE_OK);
+    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result, NULL) == POLYGLUE_OK);
     CHECK(result.initialized == 1 && result.present == 1);
     CHECK(result.value.enabled.initialized == 1 && result.value.enabled.present == 1 && result.value.enabled.value == 0);
     CHECK(result.value.limit.initialized == 1 && result.value.limit.present == 1 && result.value.limit.value == 0);
@@ -74,25 +78,25 @@ static void verify_selection(polyglue_token owner, lookup_work* work) {
     CHECK(polyglue_value_read(result.value.label.value, POLYGLUE_VALUE_UTF8, compare_bytes, &expected) == POLYGLUE_OK);
     CHECK(result.value.attachment.initialized == 1 && result.value.attachment.present == 1);
     CHECK(polyglue_value_read(result.value.attachment.value, POLYGLUE_VALUE_BYTES, compare_bytes, &expected) == POLYGLUE_OK);
-    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
     polyglue_owned_polyglue_preferences_optional_value_selection_clear(&result);
     CHECK(result.initialized == 0);
 
     search.filter.value.enabled.present = 2;
-    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
     search.filter.value.enabled.present = 1;
     search.filter.value.enabled.value = 2;
-    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(work->selections == 1);
 
     search.filter.present = 0;
     search.filter.value.label.value = (polyglue_bytes_view){NULL, 2};
-    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result) == POLYGLUE_OK);
+    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result, NULL) == POLYGLUE_OK);
     CHECK(result.initialized == 1 && result.present == 0 && work->selections == 2);
     polyglue_owned_polyglue_preferences_optional_value_selection_clear(&result);
 
     work->invalidResult = 1;
-    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(polyglue_preferences_call_preferences_select(owner, search, &result, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(result.initialized == 0);
 }
 
@@ -139,7 +143,7 @@ int main(void) {
     verify_selection(owner, &work);
     verify_lookup(context, owner, &work);
     polyglue_owned_polyglue_preferences_result_14_optional_int32_optional_string result = {0};
-    CHECK(polyglue_preferences_call_preferences_probe(owner, polyglue_preferences_optional_int32_none(), &result) == POLYGLUE_OK);
+    CHECK(polyglue_preferences_call_preferences_probe(owner, polyglue_preferences_optional_int32_none(), &result, NULL) == POLYGLUE_OK);
     CHECK(result.initialized == 1 && result.tag == 0 && result.payload.success.initialized == 1 && result.payload.success.present == 0);
     polyglue_owned_polyglue_preferences_result_14_optional_int32_optional_string_clear(&result);
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);

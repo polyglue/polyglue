@@ -1,0 +1,8 @@
+module:
+  name: ledger
+sources: [ledger.idl]
+targets:
+  cpp:
+    namespace: app::ledger
+  java:
+    package: polyglue.example.ledger

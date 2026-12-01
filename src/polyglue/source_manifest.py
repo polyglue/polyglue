@@ -33,6 +33,10 @@ class SourceManifest:
     swift_module: str | None
     wasm_module: str | None = None
     file_headers: dict[str, FileHeader] = field(default_factory=dict)
+    python_package: str | None = None
+    java_package: str | None = None
+    csharp_namespace: str | None = None
+    csharp_library: str | None = None
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

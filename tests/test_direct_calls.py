@@ -44,8 +44,8 @@ def test_cpp_declares_static_operations_and_keeps_other_languages_call_only(tmp_
     assert "static ::std::shared_ptr<Greeter> create(::std::string prefix);" in bindings
     assert "static int32_t version();" in bindings
     assert "polyglue_status POLYGLUE_CALL polyglue_greetings_statics_greeter_provider(polyglue_token *owner);" in header
-    assert "static inline polyglue_status polyglue_greetings_static_greeter_create(polyglue_bytes_view arg1, polyglue_token *result) {" in header
-    assert "static inline polyglue_status polyglue_greetings_static_greeter_version(int32_t *result) {" in header
+    assert "static inline polyglue_status polyglue_greetings_static_greeter_create(polyglue_bytes_view arg1, polyglue_token *result, polyglue_error_details **details) {" in header
+    assert "static inline polyglue_status polyglue_greetings_static_greeter_version(int32_t *result, polyglue_error_details **details) {" in header
     assert "auto value = ::app::Greeter::create(" in source
     assert 'extern "C" polyglue_status POLYGLUE_CALL polyglue_greetings_statics_greeter_provider(polyglue_token* owner) {' in source
     assert "GreeterStatics" not in bindings
@@ -86,7 +86,7 @@ def test_kotlin_calls_static_operations_and_implements_only_its_marked_interface
     assert "throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)" in greeter_binding
     assert "val provider = bind(value, polyglue.support.ServiceRegistry.context)" in listener_binding
     assert "Java_app_greetings_GreeterBinding_nativeStatic" in jni
-    assert "polyglue_greetings_static_greeter_create(argument1, &nativeResult);" in jni
+    assert "polyglue_greetings_static_greeter_create(argument1, &nativeResult, &details);" in jni
     assert "Java_app_greetings_GreeterBinding_nativeBind" not in jni and "Java_app_greetings_ListenerBinding_nativeBind" in jni
 
 
@@ -96,7 +96,7 @@ def test_swift_call_only_interfaces_are_final_classes_with_static_operations(tmp
 
     assert "public final class Greeter: PolyGlueSupport.ProviderBacked, Swift.Sendable {" in source
     assert "    public static func create(prefix polyglueArg1: Swift.String) throws -> Greeter {" in source
-    assert "polyglue_greetings_static_greeter_create(polyglueView1, &result)" in source
+    assert "polyglue_greetings_static_greeter_create(polyglueView1, &result, &polyglueDetails)" in source
     assert "return Greeter(provider: PolyGlueSupport.Provider(taking: result))" in source
     assert "public func announce(listener polyglueArg1: any Listener & Swift.Sendable, name polyglueArg2: Swift.String) throws -> Swift.Int32 {" in source
     assert "let polyglueLent1 = try polyglueLend(polyglueArg1)" in source
@@ -118,10 +118,10 @@ def test_objc_call_only_interfaces_are_classes_with_static_operations(tmp_path):
     assert "+ (nullable PolyGlueGreetingsGreeter *)create:(NSString *)arg1 error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(create(_:));" in greeter
     assert "- (BOOL)announce:(id<PolyGlueGreetingsListener>)arg1 name:(NSString *)arg2 result:(int32_t *)result" in greeter
     assert "+ (BOOL)set:" not in greeter and "+ (nullable PolyGlueGreetingsGreeter *)getWithError:" in greeter
-    assert "const auto invoked = polyglue_greetings_static_greeter_create(capture.capture(arg1), &result);" in greeter_source
+    assert "const auto invoked = polyglue_greetings_static_greeter_create(capture.capture(arg1), &result, &details);" in greeter_source
     assert "ObjcInterface<polyglue_greetings_interface_greeter_table>::adopt(result)" in greeter_source
     assert "PolyGlueObjcProvider *lent1 __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<polyglue_greetings_interface_listener_table>::lend(arg1, error);" in greeter_source
-    assert "polyglue_greetings_call_greeter_announce(owner, lentOwner1, capture.capture(arg2), result)" in greeter_source
+    assert "polyglue_greetings_call_greeter_announce(owner, lentOwner1, capture.capture(arg2), result, &details)" in greeter_source
     assert "ObjcTable<polyglue_greetings_interface_greeter_table>" not in greeter_source
     assert "@protocol PolyGlueGreetingsListener <NSObject>" in listener and "+ (BOOL)set:(id<PolyGlueGreetingsListener>)implementation" in listener
     assert "polyglue_greetings_interface_listener_bind(context, &polyglue::ObjcTable<polyglue_greetings_interface_listener_table>::table" in listener_source
@@ -191,8 +191,8 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert "    create(prefix: string): Greeter & { close(): void };" in types
     assert "    announce(listener: Listener, name: string): number;" in types
     assert "    readonly Greeter: GreeterStatics;" in types
-    assert "polyglue_wasm_static_polyglue_greetings_static_greeter_create(std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle) {" in glue
-    assert "const auto status = polyglue_greetings_static_greeter_create(argument1, &value);" in glue
+    assert "polyglue_wasm_static_polyglue_greetings_static_greeter_create(std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle, polyglue_error_details** details) {" in glue
+    assert "const auto status = polyglue_greetings_static_greeter_create(argument1, &value, details);" in glue
     assert "polyglue_wasm::Services::lend(key, WordBridge::polyglue_greetings_interface_listener_wasm_table, polyglue_greetings_interface_listener_bind, output);" in glue
     assert "polyglue_wasm_service_set_polyglue_greetings_interface_greeter" not in glue and "polyglue_greetings_interface_greeter_wasm_table" not in glue
 
@@ -422,7 +422,7 @@ PURE_STATIC = "interface CalculatorFixture +cpp { static install(): void; static
 @pytest.mark.parametrize(
     ("target", "path", "expected", "absent"),
     [
-        ("c", "polyglue-native.h", ("polyglue_fix_static_calculator_fixture_install(void)",), ("polyglue_fix_interface_calculator_fixture_service_key", "polyglue_fix_interface_calculator_fixture_bind", "polyglue_fix_interface_calculator_fixture_table")),
+        ("c", "polyglue-native.h", ("polyglue_fix_static_calculator_fixture_install(polyglue_error_details **details)",), ("polyglue_fix_interface_calculator_fixture_service_key", "polyglue_fix_interface_calculator_fixture_bind", "polyglue_fix_interface_calculator_fixture_table")),
         ("cpp", "polyglue-native.hpp", ("CalculatorFixture() = delete;", "static int32_t verify();"), ("CalculatorFixtureProxy", "ServiceTraits<::app::CalculatorFixture>", "polyglue_fix_interface_calculator_fixture_holder")),
         ("swift", "polyglue-native.swift", ("public enum CalculatorFixture {", "public static func verify() throws -> Swift.Int32 {"), ("extension ServiceRegistry", "polyglueLend")),
         ("objc", "objc/polyglue-fix-interface-calculator-fixture.h", ("+ (BOOL)installWithError:",), ("CalculatorFixtureService", "initWithPolyglueOwner")),

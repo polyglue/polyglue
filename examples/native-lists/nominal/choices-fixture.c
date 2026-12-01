@@ -17,12 +17,16 @@ static polyglue_token pendingCompletion;
 static polyglue_token pendingExecution;
 static polyglue_nominal_lists_list_enum_mode pendingModes;
 
-static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_nominal_lists_value_selection input, polyglue_submit_polyglue_nominal_lists_call_choices_echo submit, void* output) {
+static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_nominal_lists_value_selection input, polyglue_submit_polyglue_nominal_lists_call_choices_echo submit, void* output, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     return submit(output, input);
 }
 
-static polyglue_status POLYGLUE_CALL report(void* cookie, polyglue_nominal_lists_list_flags_access input, polyglue_submit_polyglue_nominal_lists_call_choices_report submit, void* output) {
+static polyglue_status POLYGLUE_CALL report(void* cookie, polyglue_nominal_lists_list_flags_access input, polyglue_submit_polyglue_nominal_lists_call_choices_report submit, void* output, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
 
     if (input.count == 0) {
@@ -92,23 +96,23 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
     const polyglue_nominal_lists_list_flags_access grantView = {grants, 2};
     polyglue_nominal_lists_value_selection input = {modeView, polyglue_nominal_lists_optional_list_flags_access_some(grantView)};
     polyglue_owned_polyglue_nominal_lists_value_selection selection = {0};
-    CHECK(polyglue_nominal_lists_call_choices_echo(owner, input, &selection) == POLYGLUE_OK);
+    CHECK(polyglue_nominal_lists_call_choices_echo(owner, input, &selection, NULL) == POLYGLUE_OK);
     grants[0] = 4;
     CHECK(polyglue_array_read(selection.modes, POLYGLUE_LIST_I32, check_modes, NULL) == POLYGLUE_OK);
     CHECK(selection.grants.present == 1 && polyglue_array_read(selection.grants.value, POLYGLUE_LIST_U32, check_grants, NULL) == POLYGLUE_OK);
     polyglue_owned_polyglue_nominal_lists_value_selection_clear(&selection);
-    CHECK(polyglue_nominal_lists_call_choices_echo(owner, input, &selection) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_nominal_lists_call_choices_echo(owner, input, &selection, NULL) == POLYGLUE_INVALID_ARGUMENT);
     input.grants = polyglue_nominal_lists_optional_list_flags_access_none();
-    CHECK(polyglue_nominal_lists_call_choices_echo(owner, input, &selection) == POLYGLUE_OK && selection.grants.present == 0);
+    CHECK(polyglue_nominal_lists_call_choices_echo(owner, input, &selection, NULL) == POLYGLUE_OK && selection.grants.present == 0);
     polyglue_owned_polyglue_nominal_lists_value_selection_clear(&selection);
 
     polyglue_owned_polyglue_nominal_lists_result_14_list_enum_mode_list_flags_access outcome = {0};
     const polyglue_nominal_lists_list_flags_access empty = {0};
-    CHECK(polyglue_nominal_lists_call_choices_report(owner, empty, &outcome) == POLYGLUE_OK && outcome.tag == 0);
+    CHECK(polyglue_nominal_lists_call_choices_report(owner, empty, &outcome, NULL) == POLYGLUE_OK && outcome.tag == 0);
     CHECK(polyglue_array_read(outcome.payload.success, POLYGLUE_LIST_I32, check_modes, NULL) == POLYGLUE_OK);
     polyglue_owned_polyglue_nominal_lists_result_14_list_enum_mode_list_flags_access_clear(&outcome);
     grants[0] = highMask;
-    CHECK(polyglue_nominal_lists_call_choices_report(owner, grantView, &outcome) == POLYGLUE_OK && outcome.tag == 1);
+    CHECK(polyglue_nominal_lists_call_choices_report(owner, grantView, &outcome, NULL) == POLYGLUE_OK && outcome.tag == 1);
     CHECK(polyglue_array_read(outcome.payload.failure, POLYGLUE_LIST_U32, check_grants, NULL) == POLYGLUE_OK);
     polyglue_owned_polyglue_nominal_lists_result_14_list_enum_mode_list_flags_access_clear(&outcome);
 
@@ -131,7 +135,7 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
 
     if (finish != NULL) {
         grants[0] = POLYGLUE_NOMINAL_LISTS_FLAGS_ACCESS_READ;
-        CHECK(polyglue_nominal_lists_call_choices_report(owner, grantView, &outcome) == POLYGLUE_INVALID_DESCRIPTOR);
+        CHECK(polyglue_nominal_lists_call_choices_report(owner, grantView, &outcome, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
         CHECK(outcome.initialized == 0);
         CHECK(polyglue_nominal_lists_call_choices_confirm(context, owner, (polyglue_nominal_lists_list_enum_mode){0}, &operation) == POLYGLUE_OK);
         finish();

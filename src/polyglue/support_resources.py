@@ -1,12 +1,12 @@
 from base64 import urlsafe_b64encode
 from hashlib import sha256
 from importlib.metadata import distribution
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-COMPONENT_TARGETS = {"dart": {"dart"}, "jni": {"kotlin"}, "kotlin": {"kotlin"}, "kotlin-async": {"kotlin"}, "objc": {"objc"}, "swift": {"swift"}, "wasm": {"wasm"}}
+COMPONENT_TARGETS = {"csharp": {"csharp"}, "dart": {"dart"}, "java": {"java"}, "jni": {"java", "kotlin"}, "kotlin": {"kotlin"}, "kotlin-async": {"kotlin"}, "objc": {"objc"}, "python": {"python"}, "swift": {"swift"}, "wasm": {"wasm"}}
 
 
 def load_native_support(span: SourceSpan, *, target: str = "c") -> dict[str, bytes]:
@@ -56,6 +56,10 @@ def load_native_support(span: SourceSpan, *, target: str = "c") -> dict[str, byt
 
         # The Dart runtime is its own package, so every generated module package and the modules that import it share one copy of its classes.
         name = f"dart-support/lib/{relative.name}" if component == "dart" and relative.suffix == ".dart" else f"support/{relative.as_posix()}"
+
+        # The Python runtime is an importable package next to the generated package, so both are found on one import path.
+        if component == "python" and relative.parts[1] == "runtime":
+            name = PurePosixPath("python", *relative.parts[2:]).as_posix()
         resources[name] = contents
 
     return resources

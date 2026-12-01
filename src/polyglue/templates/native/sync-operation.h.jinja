@@ -5,7 +5,7 @@
 {% include "native/owned-result.h.jinja" %}
 
 {% endif %}
-static inline polyglue_status {{ operation.function }}(polyglue_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if result_type != "void" %}, {{ result_type }} *result{% endif %}) {
+static inline polyglue_status polyglue_private_{{ operation.function }}_call(polyglue_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if result_type != "void" %}, {{ result_type }} *result{% endif %}, polyglue_error_details **details) {
 {% if result_type != "void" %}
     if (!result || (uintptr_t)result % {{ plan.guard }}_ALIGNOF({{ result_type }}) != 0{% if owned_result %} || !{{ empty(operation.result, "(*result)") }}{% endif %}) {
         return POLYGLUE_INVALID_ARGUMENT;
@@ -80,7 +80,7 @@ static inline polyglue_status {{ operation.function }}(polyglue_token owner{% fo
         const {{ interface.c_name }}_table *table = (const {{ interface.c_name }}_table *)call.table;
 
         if (table->{{ operation.c_name }}) {
-            status = table->{{ operation.c_name }}(call.cookie{% for arg in operation.arguments %}, {{ "callback" if arg.type.callback and arg.type.lifetime != "retained" else "arg" }}{{ loop.index }}{% endfor %}{% if owned_result %}, polyglue_private_{{ operation.function }}_submit, &resultCapture{% elif result_type != "void" %}, &value{% endif %});
+            status = table->{{ operation.c_name }}(call.cookie{% for arg in operation.arguments %}, {{ "callback" if arg.type.callback and arg.type.lifetime != "retained" else "arg" }}{{ loop.index }}{% endfor %}{% if owned_result %}, polyglue_private_{{ operation.function }}_submit, &resultCapture{% elif result_type != "void" %}, &value{% endif %}, details);
         }
     }
 
@@ -135,4 +135,24 @@ static inline polyglue_status {{ operation.function }}(polyglue_token owner{% fo
 
     return leaveStatus;
 {% endif %}
+}
+
+/* Calls {{ interface.identity }}.{{ operation.logical_name }}. A failure publishes details into the optional output, keeping the provider's own details when it published some. */
+static inline polyglue_status {{ operation.function }}(polyglue_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if result_type != "void" %}, {{ result_type }} *result{% endif %}, polyglue_error_details **details) {
+    if (details) {
+        *details = NULL;
+    }
+
+    const polyglue_status status = polyglue_private_{{ operation.function }}_call(owner{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}{% if result_type != "void" %}, result{% endif %}, details);
+
+    if (status == POLYGLUE_OK && details && *details) {
+        polyglue_error_details_destroy(*details);
+        *details = NULL;
+    }
+
+    if (status != POLYGLUE_OK) {
+        polyglue_error_details_publish(details, status, polyglue_error_text("{{ interface.identity }}.{{ operation.logical_name }}"), polyglue_error_text("call"), polyglue_error_text(polyglue_status_name(status)));
+    }
+
+    return status;
 }

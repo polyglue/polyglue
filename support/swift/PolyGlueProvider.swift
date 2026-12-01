@@ -41,5 +41,14 @@ extension PolyGlueSupport {
                 throw PolyGlueRuntimeError(code: status)
             }
         }
+
+        // A failed call carries the details the other side published, and a successful call never leaves any.
+        package static func check(_ status: polyglue_status, details: Swift.OpaquePointer?) throws {
+            let adopted = PolyGlueSupport.ErrorDetails.adopt(details)
+
+            if status != POLYGLUE_OK {
+                throw PolyGlueRuntimeError(code: status, details: adopted)
+            }
+        }
     }
 }

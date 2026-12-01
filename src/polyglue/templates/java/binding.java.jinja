@@ -1,0 +1,240 @@
+{% include "java/package.java.jinja" %}
+{% macro call_body(operation, invoke) %}
+{% set exchanges = operation.arguments | selectattr("type.captures_providers") | list or operation.result.captures_providers %}
+long[] polyglueInput = new long[{{ profile.layout.field_width(operation.arguments) }}];
+long[] polyglueResult = new long[{{ profile.layout.width(operation.result) }}];
+byte[][] polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}new byte[{{ profile.layout.field_width(operation.arguments) }}][]{% else %}null{% endif %};
+byte[][] polyglueResultBytes = {% if profile.layout.byte_slots(operation.result) %}new byte[{{ profile.layout.width(operation.result) }}][]{% else %}null{% endif %};
+{% if exchanges %}
+try (polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller()) {
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+    {{ profile.encode(arg.type, arg.cpp_name, "polyglueInput", offset, "polyglueInputBytes", "1") }}
+{% endfor %}
+    polyglue.support.PolyGlueRuntimeError.check({{ invoke }});
+{% if operation.result.c_name != "void" %}
+    return {{ profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }};
+{% endif %}
+}
+{% else %}
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{{ profile.encode(arg.type, arg.cpp_name, "polyglueInput", offset, "polyglueInputBytes", "1") }}
+{% endfor %}
+polyglue.support.PolyGlueRuntimeError.check({{ invoke }});
+{% if operation.result.c_name != "void" %}
+return {{ profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }};
+{% endif %}
+{% endif %}
+{%- endmacro %}
+{% set implementable = profile.implementable(interface) %}
+
+// Connects {{ interface.cpp_name }} to the native runtime: the service slot, the proxies of other languages' implementations and the provider of Java implementations.
+@SuppressWarnings({"unused", "deprecation"})
+final class {{ profile.binding(interface) }}{% if not interface.pure_static %} implements polyglue.support.ServiceBinding<{{ interface.cpp_name }}>{% endif %} {
+    private {{ profile.binding(interface) }}() {}
+{% if not interface.pure_static %}
+
+    @Override
+    public void set({{ interface.cpp_name }} implementation) {
+{% if implementable %}
+        polyglue.support.ServiceRegistry.setProvider(context -> bind(implementation, context), owner -> nativeSet(owner));
+{% else %}
+        throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.UnsupportedCapability);
+{% endif %}
+    }
+
+    @Override
+    public {{ interface.cpp_name }} get() {
+        return new Proxy(polyglue.support.ServiceRegistry.lookUp(owner -> nativeGet(owner)){% if interface.has_async %}, polyglue.support.ServiceRegistry.context(){% endif %});
+    }
+
+    @Override
+    public void clear() {
+        polyglue.support.PolyGlueRuntimeError.check(nativeClear());
+    }
+
+    @Override
+    public boolean contains() {
+        return polyglue.support.ServiceRegistry.query(present -> nativeContains(present));
+    }
+{% endif %}
+{% if implementable %}
+{% set sync_results = interface.operations | rejectattr("async_contract") | rejectattr("result.c_name", "eq", "void") | list %}
+
+    private static polyglue.support.PolyGlueProvider bind({{ interface.cpp_name }} provider, polyglue.support.PolyGlueContext context) {
+        polyglue.support.Values.require(provider);
+        polyglue.support.PolyGlueCallback callback = (operation, input, inputBytes, output, outputBytes, completion, execution, failure) -> {
+            try {
+                polyglue.support.PolyGlueExchange polyglueProvided = polyglue.support.PolyGlueExchange.implementation();
+
+                switch (operation) {
+{% for operation in interface.operations %}
+                    case {{ loop.index0 }}: {
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+                        final {{ profile.type(arg.type) }} {{ arg.cpp_name }} = {{ profile.decode(arg.type, "input", offset, "inputBytes", "polyglueProvided") }};
+{% endfor %}
+{% if operation.async_contract %}
+                        if (completion == null || execution == null) {
+                            return 1;
+                        }
+
+                        final long[] words = new long[{{ profile.layout.width(operation.result) }}];
+                        final byte[][] bytes = {% if profile.layout.byte_slots(operation.result) %}new byte[{{ profile.layout.width(operation.result) }}][]{% else %}null{% endif %};
+                        return polyglue.support.AsyncProvider.dispatch(execution, () -> provider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }}), value -> {
+{% if operation.result.c_name != "void" %}
+                            {{ profile.encode(operation.result, "value", "words", 0, "bytes", "2", "polyglueProvided") }}
+{% endif %}
+                        }, status -> nativeFinish({{ loop.index0 }}, completion, execution, status, words, bytes));
+{% else %}
+{% if operation.result.c_name != "void" %}
+                        final {{ profile.type(operation.result) }} value = provider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
+{% if profile.layout.byte_slots(operation.result) %}
+
+                        if (outputBytes == null) {
+                            return 2;
+                        }
+
+{% endif %}
+                        {{ profile.encode(operation.result, "value", "output", 0, "outputBytes", "2", "polyglueProvided") }}
+{% else %}
+                        provider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
+{% endif %}
+                        return 0;
+{% endif %}
+                    }
+{% endfor %}
+                    default:
+                        return 1;
+                }
+            } catch (polyglue.support.PolyGlueRuntimeError error) {
+                error.record(failure);
+                return error.status().code();
+            } catch (java.lang.Exception error) {
+                polyglue.support.PolyGlueRuntimeError.record(failure, error);
+                return polyglue.support.PolyGlueStatus.ProviderFailed.code();
+            }
+        };
+        return polyglue.support.PolyGlueProvider.acquire(owner -> nativeBind(context.token(), callback, owner));
+    }
+{% endif %}
+{% if not interface.pure_static %}
+
+    // Reads a reference as the exchange says: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
+    static {{ interface.cpp_name }} read(long[] words, int offset, polyglue.support.PolyGlueExchange exchange) {
+        polyglue.support.PolyGlueProvider owner = exchange.isImplementation() ? polyglue.support.PolyGlueProvider.retain(words, offset) : polyglue.support.PolyGlueProvider.adopt(words, offset);
+        return new Proxy(owner{% if interface.has_async %}, polyglue.support.ServiceRegistry.context(){% endif %});
+    }
+
+    // Writes a reference as the exchange says: a caller lends it until the call returns, and an implementation transfers an owner token for its result.
+    static long[] write({{ interface.cpp_name }} value, polyglue.support.PolyGlueExchange exchange) {
+        polyglue.support.Values.require(value);
+
+        if (value instanceof polyglue.support.PolyGlueReference) {
+            polyglue.support.PolyGlueProvider owner = ((polyglue.support.PolyGlueReference) value).owner();
+            return exchange.isImplementation() ? owner.transfer() : owner.borrow();
+        }
+{% if implementable %}
+
+        polyglue.support.PolyGlueProvider provider = bind(value, polyglue.support.ServiceRegistry.context());
+
+        if (exchange.isImplementation()) {
+            return provider.transfer();
+        }
+
+        exchange.lent().add(provider);
+        return provider.borrow();
+{% else %}
+
+        throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument);
+{% endif %}
+    }
+{% endif %}
+{% for operation in interface.statics %}
+
+    static {{ profile.type(operation.result) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
+{{ call_body(operation, "nativeStatic(" ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | indent(8, first=true) }}
+    }
+{% endfor %}
+{% if not interface.pure_static %}
+
+    // A proxy forwards calls to a provider in another language and releases its reference when closed.
+    static final class Proxy {{ "implements" if implementable else "extends" }} {{ interface.cpp_name }}{{ "," if implementable else " implements" }} polyglue.support.PolyGlueReference {
+        private final polyglue.support.PolyGlueProvider storedOwner;
+{% if interface.has_async %}
+        private final polyglue.support.PolyGlueContext storedContext;
+{% endif %}
+
+        Proxy(polyglue.support.PolyGlueProvider owner{% if interface.has_async %}, polyglue.support.PolyGlueContext context{% endif %}) {
+            storedOwner = owner;
+{% if interface.has_async %}
+            storedContext = context;
+{% endif %}
+        }
+
+        @Override
+        public polyglue.support.PolyGlueProvider owner() {
+            return storedOwner;
+        }
+{% for operation in interface.operations %}
+
+        @Override
+        public {{ profile.result_type(operation.result, operation.async_contract) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
+{% if operation.async_contract %}
+            long[] polyglueInput = new long[{{ profile.layout.field_width(operation.arguments) }}];
+            byte[][] polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}new byte[{{ profile.layout.field_width(operation.arguments) }}][]{% else %}null{% endif %};
+{% set start %}
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{{ profile.encode(arg.type, arg.cpp_name, "polyglueInput", offset, "polyglueInputBytes", "1") }}
+{% endfor %}
+return polyglue.support.AsyncConsumer.start(storedContext, (polyglueResult, polyglueResultBytes) -> {{ "null" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }}, (token, consumer) -> nativeStart(storedContext.token(), storedOwner.borrow(), token, {{ loop.index0 }}, polyglueInput, polyglueInputBytes, consumer));
+{% endset %}
+{% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list %}
+            // The runtime retains lent references when the operation starts, so the exchange closes them once the start returns.
+            try (polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller()) {
+{{ start | trim | indent(16, first=true) }}
+            }
+{% else %}
+{{ start | trim | indent(12, first=true) }}
+{% endif %}
+{% else %}
+{{ call_body(operation, "nativeInvoke(storedOwner.borrow(), " ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | indent(12, first=true) }}
+{% endif %}
+        }
+{% endfor %}
+
+        @Override
+        public void close() {
+            storedOwner.close();
+        }
+    }
+{% endif %}
+{% if implementable %}
+
+    private static native int nativeBind(long[] context, polyglue.support.PolyGlueCallback provider, long[] owner);
+
+    private static native int nativeSet(long[] owner);
+{% endif %}
+{% if not interface.pure_static %}
+
+    private static native int nativeGet(long[] owner);
+
+    private static native int nativeClear();
+
+    private static native int nativeContains(int[] present);
+{% endif %}
+{% if interface.has_async and implementable %}
+
+    private static native void nativeFinish(int operation, long[] completion, long[] execution, int status, long[] output, byte[][] outputBytes);
+{% endif %}
+{% if interface.has_async %}
+
+    private static native int nativeStart(long[] context, long[] owner, long[] cancellation, int operation, long[] input, byte[][] inputBytes, polyglue.support.AsyncConsumer<?> consumer);
+{% endif %}
+{% if interface.statics %}
+
+    private static native int nativeStatic(int operation, long[] input, byte[][] inputBytes, long[] output, byte[][] outputBytes);
+{% endif %}
+{% if interface.operations | rejectattr("async_contract") | list %}
+
+    private static native int nativeInvoke(long[] owner, int operation, long[] input, byte[][] inputBytes, long[] output, byte[][] outputBytes);
+{% endif %}
+}

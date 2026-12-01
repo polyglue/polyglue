@@ -1,3 +1,4 @@
+import keyword
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -8,7 +9,7 @@ from polyglue.config_document import ConfigDocument, ConfigValue
 from polyglue.config_yaml import config_error, read_config_yaml
 from polyglue.file_header import KEYS as HEADER_KEYS
 from polyglue.file_header import FileHeader
-from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, LABEL_POLICIES, SWIFT_DEFAULTS, NamingPolicy
+from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
 from polyglue.naming_rule import NamingRule
 from polyglue.native_names import reserved_c_prefix, valid_clang_module, valid_cpp_namespace
 from polyglue.parser import valid_identifier
@@ -23,6 +24,10 @@ PACKAGE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*"
 OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
 C_PREFIX = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 DART_PACKAGE = re.compile(r"[a-z][a-z0-9_]*")
+PYTHON_PACKAGE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
+TARGET_DEFAULTS = {"swift": SWIFT_DEFAULTS, "python": PYTHON_DEFAULTS, "csharp": CSHARP_DEFAULTS}
+CSHARP_NAMESPACE = re.compile(r"[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)*")
+CSHARP_LIBRARY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
 DEFAULT_MIN_SDK = 26
 MIN_SDK_FLOOR = 21
@@ -31,12 +36,15 @@ TARGET_KEYS = {
     "cpp": {"file_header", "include_prefix", "namespace", "naming"},
     "swift": {"argument_labels", "file_header", "module", "naming"},
     "objc": {"file_header", "include_prefix", "module", "naming", "prefix"},
+    "java": {"file_header", "naming", "package"},
     "kotlin": {"file_header", "include_prefix", "min_sdk", "naming", "package"},
     "dart": {"file_header", "include_prefix", "naming", "package"},
     "wasm": {"file_header", "include_prefix", "module", "naming"},
+    "python": {"file_header", "naming", "package"},
+    "csharp": {"file_header", "library", "namespace", "naming"},
 }
 # The targets whose public names follow a naming policy. C names come only from @c.name and the C ABI rules.
-NAMED_TARGETS = ("cpp", "swift", "objc", "kotlin", "dart", "wasm")
+NAMED_TARGETS = ("cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 MAX_MANIFESTS = 256
 AFFIX = re.compile(r"[A-Za-z0-9_]*")
@@ -151,15 +159,19 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     objc_module = setting(document, blocks, "objc", "module", valid_clang_module)
     swift_module = setting(document, blocks, "swift", "module", valid_clang_module)
     objc_prefix = parse_objc_prefix(document, blocks.get("objc", {}))
+    java_package = setting(document, blocks, "java", "package", valid_kotlin_package)
     kotlin_package = setting(document, blocks, "kotlin", "package", valid_kotlin_package)
     kotlin_min_sdk = parse_min_sdk(document, blocks.get("kotlin", {}))
     dart_package = setting(document, blocks, "dart", "package", valid_dart_package)
     wasm_module = setting(document, blocks, "wasm", "module", valid_esm_specifier)
+    python_package = setting(document, blocks, "python", "package", valid_python_package)
+    csharp_namespace = setting(document, blocks, "csharp", "namespace", valid_csharp_namespace)
+    csharp_library = setting(document, blocks, "csharp", "library", valid_csharp_library)
     include_prefixes = {target: prefix for target in ("c", "cpp", "kotlin", "wasm", "objc", "dart") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
     templates = {target: parse_templates(document, block["templates"], target) for target, block in blocks.items() if "templates" in block}
     limits = parse_limits(document, config)
     module_naming = naming_rules(document, config, "naming")
-    target_naming = {target: merged_naming(module_naming, naming_rules(document, blocks.get(target, {}), f"targets.{target}.naming"), SWIFT_DEFAULTS if target == "swift" else CPP_DEFAULTS) for target in NAMED_TARGETS}
+    target_naming = {target: merged_naming(module_naming, naming_rules(document, blocks.get(target, {}), f"targets.{target}.naming"), TARGET_DEFAULTS.get(target, CPP_DEFAULTS)) for target in NAMED_TARGETS}
     target_naming["swift"] = replace(target_naming["swift"], labels=label_policy(document, blocks.get("swift", {})))
     module_header = header_settings(document, config, "file_header")
     file_headers = {target: FileHeader(**(module_header | header_settings(document, blocks.get(target, {}), f"targets.{target}.file_header"))) for target in TARGET_KEYS}
@@ -189,6 +201,10 @@ def read_module(document: ConfigDocument) -> SourceManifest:
         swift_module,
         wasm_module=wasm_module,
         file_headers=file_headers,
+        python_package=python_package,
+        java_package=java_package,
+        csharp_namespace=csharp_namespace,
+        csharp_library=csharp_library,
     )
 
 
@@ -395,6 +411,19 @@ def valid_esm_specifier(specifier: str) -> bool:
 
 def valid_dart_package(package: str) -> bool:
     return DART_PACKAGE.fullmatch(package) is not None
+
+
+def valid_csharp_namespace(namespace: str) -> bool:
+    return CSHARP_NAMESPACE.fullmatch(namespace) is not None
+
+
+def valid_csharp_library(library: str) -> bool:
+    return CSHARP_LIBRARY.fullmatch(library) is not None
+
+
+# A Python package is one importable snake_case name that is not a keyword.
+def valid_python_package(package: str) -> bool:
+    return PYTHON_PACKAGE.fullmatch(package) is not None and not keyword.iskeyword(package)
 
 
 def module_name(document: ConfigDocument, metadata: dict[str, ConfigValue]) -> str:

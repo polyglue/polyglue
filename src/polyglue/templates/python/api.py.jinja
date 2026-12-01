@@ -1,0 +1,7 @@
+{% set names = [] %}
+{% for definition in plan.enums %}{% set _ = names.append(definition.type.cpp_name) %}{% endfor %}
+{% for record in plan.records %}{% set _ = names.append(record.type.cpp_name) %}{% if record.type.variant %}{% for case in record.fields %}{% set _ = names.append(profile.case_name(record.type, case.cpp_name)) %}{% endfor %}{% endif %}{% endfor %}
+{% for interface in plan.interfaces %}{% set _ = names.append(interface.cpp_name) %}{% endfor %}
+from .bindings import {{ names | sort | join(", ") }}
+
+__all__ = [{% for name in names | sort %}"{{ name }}"{% if not loop.last %}, {% endif %}{% endfor %}]

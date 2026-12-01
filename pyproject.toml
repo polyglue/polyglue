@@ -58,6 +58,8 @@ addopts = "--cov --cov-report=term-missing --cov-report=xml --cov-report=json"
 [tool.coverage.run]
 branch = true
 source = ["src/polyglue"]
+# Jinja compiles each template under its own file name, so a rendered template would otherwise count as source code.
+omit = ["*.jinja"]
 
 [tool.coverage.report]
 fail_under = 100

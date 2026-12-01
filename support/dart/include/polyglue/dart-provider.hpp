@@ -1,11 +1,15 @@
 #ifndef POLYGLUE_DART_PROVIDER_HPP
 #define POLYGLUE_DART_PROVIDER_HPP
 
+#include <polyglue/error-details.h>
+
+#include <cstdint>
 #include <memory>
 #include <new>
 #include <polyglue/dart-entry.hpp>
 #include <polyglue/dart-job.hpp>
 #include <span>
+#include <string_view>
 
 namespace polyglue::dart {
 
@@ -21,12 +25,26 @@ class Provider {
         attachment->notifyAndRemovePending(key);
     }
 
-    polyglue_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues = nullptr, detail::ByteValues* outputValues = nullptr) const noexcept {
+    // A failure that never reaches Dart names this operation, and a Dart failure publishes its own details through the dispatcher.
+    polyglue_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, polyglue_error_details** details, std::string_view operationName) const noexcept {
         if (!Entry::admits(storedAttachment)) {
+            polyglue_error_details_publish(details, POLYGLUE_INVALID_STATE, polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()}, polyglue_error_text("entry"), polyglue_error_text("A Dart implementation runs only during a native call its isolate started"));
             return POLYGLUE_INVALID_STATE;
         }
 
-        return storedAttachment->invoke(storedKey, operation, input.data(), inputValues, output.data(), outputValues);
+        polyglue_error_details* reported = nullptr;
+        const auto status = storedAttachment->invoke(storedKey, operation, input.data(), inputValues, output.data(), outputValues, &reported);
+        const std::unique_ptr<polyglue_error_details, decltype(&polyglue_error_details_destroy)> owned(reported, polyglue_error_details_destroy);
+
+        if (status != POLYGLUE_OK && owned) {
+            const auto reportedOperation = polyglue_error_details_operation(owned.get());
+            const auto reportedPhase = polyglue_error_details_phase(owned.get());
+            const auto name = reportedOperation.size != 0 ? reportedOperation : polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()};
+            const auto phase = reportedPhase.size != 0 ? reportedPhase : polyglue_error_text("provider");
+            polyglue_error_details_publish(details, status, name, phase, polyglue_error_details_message(owned.get()));
+        }
+
+        return status;
     }
 
     template <typename Table, typename Bind>

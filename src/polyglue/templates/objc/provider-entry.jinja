@@ -1,7 +1,7 @@
 {% from "objc/value-conversions.jinja" import from_objc, to_objc %}
 {% from "objc/nominal-cast.jinja" import nominal_cast %}
-{% macro sync_entry(operation, profile, provider_type, call) %}
-    static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void *resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}) noexcept {
+{% macro sync_entry(operation, profile, provider_type, call, label) %}
+    static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void *resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}, polyglue_error_details **details) noexcept {
         @autoreleasepool {
             try {
                 @try {
@@ -11,7 +11,7 @@
                     {{ profile.type(operation.result) }}value = nil;
 
                     if (!{{ call }}) {
-                        return polyglue::ObjcBridge::providerFailure(error);
+                        return polyglue::ObjcBridge::providerFailure(error, details, "{{ label }}");
                     }
 
                     polyglue::ObjcValues capture(POLYGLUE_INVALID_DESCRIPTOR);
@@ -20,7 +20,7 @@
                     {{ profile.type(operation.result) }}value = {{ call }};
 
                     if (value == nil) {
-                        return polyglue::ObjcBridge::providerFailure(error);
+                        return polyglue::ObjcBridge::providerFailure(error, details, "{{ label }}");
                     }
 
 {% if operation.result.interface %}
@@ -28,7 +28,7 @@
                     PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<{{ operation.result.interface }}_table>::lend(value, &error);
 
                     if (lent == nil) {
-                        return polyglue::ObjcBridge::providerFailure(error);
+                        return polyglue::ObjcBridge::providerFailure(error, details, "{{ label }}");
                     }
 
                     polyglue_token owner{};
@@ -51,7 +51,7 @@
 {% endif %}
 
                     if (!{{ call }}) {
-                        return polyglue::ObjcBridge::providerFailure(error);
+                        return polyglue::ObjcBridge::providerFailure(error, details, "{{ label }}");
                     }
 {% if operation.result.c_name != "void" %}
 
@@ -62,17 +62,13 @@
 {% if not operation.result.owned_name %}
                     return POLYGLUE_OK;
 {% endif %}
+                } @catch (NSException *exception) {
+                    return polyglue::ObjcBridge::exceptionFailure(exception, details, "{{ label }}");
                 } @catch (id) {
-                    return POLYGLUE_PROVIDER_FAILED;
+                    return polyglue::ObjcBridge::exceptionFailure([NSException exceptionWithName:@"PolyGlueProviderFailed" reason:@"The provider threw a value that is not an exception" userInfo:nil], details, "{{ label }}");
                 }
-{% if operation.result.owned_name or operation.arguments | selectattr("type.owned_name") | list %}
-            } catch (const polyglue::RuntimeError& error) {
-                return ::polyglue::StatusCode::code(error.status());
-            } catch (const std::bad_alloc&) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
-{% endif %}
             } catch (...) {
-                return POLYGLUE_PROVIDER_FAILED;
+                return ::polyglue::detail::ErrorDetailsAbi::fail(details, "{{ label }}", std::current_exception());
             }
         }
     }

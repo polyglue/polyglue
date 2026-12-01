@@ -6,6 +6,7 @@
 #define {{ plan.guard }}_H
 
 #include <polyglue/abi.h>
+#include <polyglue/error-details.h>
 {% for dependency in dependencies %}
 #include <{{ dependency.header }}.h>
 {% endfor %}
@@ -190,9 +191,9 @@ typedef polyglue_status (POLYGLUE_CALL *polyglue_submit_{{ operation.function }}
 {{ c_notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{% if operation.async_contract %}
     polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %});
 {% elif operation.result.owned_name %}
-    polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_submit_{{ operation.function }} submit, void *resultCookie);
+    polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_submit_{{ operation.function }} submit, void *resultCookie, polyglue_error_details **details);
 {% else %}
-    polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %});
+    polyglue_status (POLYGLUE_CALL *{{ operation.c_name }})(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}, polyglue_error_details **details);
 {% endif %}
 {% endfor %}
 } {{ interface.c_name }}_table;

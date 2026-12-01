@@ -1,0 +1,47 @@
+{% include "java/package.java.jinja" %}
+
+// Reads and writes the records and optionals of this package as the words and byte slots that cross JNI.
+@SuppressWarnings({"unused", "deprecation"})
+final class PolyGlueCodecs {
+    private PolyGlueCodecs() {}
+{% for record in plan.records %}
+{% set has_bytes = profile.layout.byte_slots(record.type) %}
+
+    static {{ record.type.cpp_name }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if record.type.captures_providers %}, polyglue.support.PolyGlueExchange polyglueExchange{% endif %}) {
+        return new {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "references") }}{% if not loop.last %}, {% endif %}{% endfor %});
+    }
+
+    static void {{ profile.codec("write", record.type) }}({{ record.type.cpp_name }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{% if record.type.captures_providers %}, polyglue.support.PolyGlueExchange polyglueExchange{% endif %}) {
+        polyglue.support.Values.require(value);
+{% for field, offset in profile.layout.fields(record.fields) %}
+        {{ profile.encode(field.type, "value." ~ field.cpp_name ~ "()", "words", "offset + " ~ offset, "references", "failure") }}
+{% endfor %}
+    }
+{% endfor %}
+{% for optional in plan.optionals %}
+{% set payload = optional.optional_payload %}
+{% set has_bytes = profile.layout.byte_slots(optional) %}
+
+    static {{ profile.type(optional) }} {{ profile.codec("read", optional) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if optional.captures_providers %}, polyglue.support.PolyGlueExchange polyglueExchange{% endif %}) {
+        if (words[offset] == 0L) {
+            return null;
+        }
+
+        if (words[offset] != 1L) {
+            throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor);
+        }
+
+        return {{ profile.decode(payload, "words", "offset + 1", "references") }};
+    }
+
+    static void {{ profile.codec("write", optional) }}({{ profile.type(optional) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(optional) %}, int failure{% endif %}{% if optional.captures_providers %}, polyglue.support.PolyGlueExchange polyglueExchange{% endif %}) {
+        if (value == null) {
+            words[offset] = 0L;
+            return;
+        }
+
+        words[offset] = 1L;
+        {{ profile.encode(payload, "value", "words", "offset + 1", "references", "failure") }}
+    }
+{% endfor %}
+}

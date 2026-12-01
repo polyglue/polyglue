@@ -1,0 +1,106 @@
+package polyglue.support;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
+
+/** Completes the future of one async call that native code runs. Native code calls materialize with the result and then complete with the status. */
+public final class AsyncConsumer<T> {
+    /** Decodes the result words and byte slots of an async call. */
+    @FunctionalInterface
+    public interface Decoder<T> {
+        T decode(long[] words, byte[][] bytes);
+    }
+
+    /** Starts the native operation with the cancellation token the call observes. */
+    @FunctionalInterface
+    public interface Starter {
+        int start(long[] token, AsyncConsumer<?> consumer);
+    }
+
+    // Cancelling the returned future requests the cancellation source of the call, which the native operation observes.
+    private static final class Call<T> extends CompletableFuture<T> {
+        private final AtomicReference<long[]> storedAuthority;
+
+        Call(long[] source) {
+            storedAuthority = new AtomicReference<>(source);
+        }
+
+        @Override
+        public boolean cancel(boolean mayInterruptIfRunning) {
+            release(true);
+            return super.cancel(mayInterruptIfRunning);
+        }
+
+        void release(boolean cancel) {
+            long[] source = storedAuthority.getAndSet(null);
+
+            if (source != null) {
+                nativeReleaseSource(source, cancel);
+            }
+        }
+    }
+
+    private final Decoder<T> storedDecoder;
+    private final Call<T> storedCall;
+    private final long[] storedToken;
+    private T storedValue;
+    private boolean storedMaterialized;
+
+    private AsyncConsumer(Decoder<T> decoder, long[] source, long[] token) {
+        storedDecoder = decoder;
+        storedCall = new Call<>(source);
+        storedToken = token;
+    }
+
+    public static <T> CompletableFuture<T> start(PolyGlueContext context, Decoder<T> decoder, Starter starter) {
+        long[] source = new long[4];
+        long[] token = new long[4];
+        PolyGlueRuntimeError.check(nativeCancellation(context.token(), source, token));
+        AsyncConsumer<T> consumer = new AsyncConsumer<>(decoder, source, token);
+        int status = starter.start(token, consumer);
+
+        if (status != 0) {
+            consumer.complete(status);
+        }
+
+        return consumer.storedCall;
+    }
+
+    int materialize(long[] words, byte[][] bytes) {
+        try {
+            storedValue = storedDecoder.decode(words, bytes);
+            storedMaterialized = true;
+            return 0;
+        } catch (PolyGlueRuntimeError error) {
+            return error.status().code();
+        } catch (OutOfMemoryError error) {
+            return PolyGlueStatus.ResourceExhausted.code();
+        } catch (RuntimeException error) {
+            return PolyGlueStatus.InvalidDescriptor.code();
+        }
+    }
+
+    // Native code calls this once, after the operation ends, so the call releases its source and token before the future completes.
+    void complete(int status) {
+        storedCall.release(false);
+        nativeReleaseToken(storedToken);
+
+        if (status != 0) {
+            storedCall.completeExceptionally(new PolyGlueRuntimeError(PolyGlueStatus.of(status)));
+            return;
+        }
+
+        if (!storedMaterialized) {
+            storedCall.completeExceptionally(new PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor));
+            return;
+        }
+
+        storedCall.complete(storedValue);
+    }
+
+    private static native int nativeCancellation(long[] context, long[] source, long[] token);
+
+    private static native void nativeReleaseSource(long[] source, boolean cancel);
+
+    private static native void nativeReleaseToken(long[] token);
+}

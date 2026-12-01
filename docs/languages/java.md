@@ -1,0 +1,154 @@
+# PolyGlue for Java
+
+PolyGlue generates Java classes, interfaces and enums for your IDL, plus a JNI bridge to the shared C layer. A Java app can call services written in C++ and can provide services that C++ calls. Java and Kotlin share the same JNI bridge and native support. This page shows how to build the generated code, call and implement interfaces and use service slots from Java.
+
+The code on this page comes from [examples/java](../../examples/java), which CI builds and runs on a desktop JVM on Linux and Windows.
+
+## Generate and build
+
+Generate Java for the app and C++ for the native core.
+
+```yaml
+module:
+  name: ledger
+sources: [ledger.idl]
+targets:
+  cpp:
+    namespace: app::ledger
+  java:
+    package: polyglue.example.ledger
+```
+
+```bash
+polyglue generate --config module.yaml
+```
+
+The Java folder contains:
+
+- `java/`: the generated Java sources, in the package you chose.
+- `polyglue-java.cpp`: the JNI bridge. Compile it into your native library.
+- `support/java/`: PolyGlue Java helpers such as `ServiceRegistry` and `PolyGlueRuntimeError`.
+- `support/jni/`: the JNI support library.
+- `support/CMakeLists.txt`: the PolyGlue runtime.
+
+Add `java/` and `support/java/` to your Java sources. The generated code needs Java 17 and no other library.
+
+```kotlin
+sourceSets {
+    main {
+        java.srcDirs(ledgerJavaBundle.resolve("java"), ledgerJavaBundle.resolve("support/java"))
+    }
+}
+```
+
+Build the JNI bridge into one shared library with your C++ code.
+
+```cmake
+add_subdirectory("${POLYGLUE_LEDGER_JAVA_BUNDLE}/support" support)
+include("${POLYGLUE_LEDGER_JAVA_BUNDLE}/support/jni/jni-target.cmake")
+
+add_library(ledger-java SHARED "${POLYGLUE_LEDGER_JAVA_BUNDLE}/polyglue-java.cpp")
+target_link_libraries(ledger-java PRIVATE PolyGlue::cpp PolyGlue::jni ledger-fixture)
+```
+
+Load the library once with `System.load` or `System.loadLibrary` before the first call.
+
+## Types
+
+| IDL | Java |
+| --- | --- |
+| `bool` | `boolean` |
+| `int8`, `int16`, `int32`, `int64` | `byte`, `short`, `int`, `long` |
+| `uint8`, `uint16`, `uint32` | `short`, `int`, `long`, checked against the unsigned range when they cross |
+| `uint64` | `java.math.BigInteger`, checked against the unsigned range |
+| `float32`, `float64` | `float`, `double` |
+| `string` | `String`, as strict UTF-8 |
+| `bytes` | `byte[]`, copied when it enters and leaves a record |
+| `date`, `timestamp`, `duration` | `java.time.LocalDate`, `java.time.Instant` and `java.time.Duration` |
+| `uuid` | `java.util.UUID` |
+| `optional<T>` | The boxed type of `T`, where `null` means absent |
+| `record` | A final class with a constructor, accessors, `equals`, `hashCode` and `toString` |
+| `enum` | A Java enum with `rawValue()` and `fromRawValue` |
+| `flags` | A final class with constants, `or`, `and`, `xor`, `inverted`, `contains` and `fromBits` |
+| `interface` | A Java interface, or an abstract class when Java may only call it |
+
+A value outside its range, such as `uint8` 256, an instant finer than a microsecond or a string with an unpaired surrogate, fails with `PolyGlueRuntimeError` before it crosses.
+
+## Call C++
+
+An interface that only C++ implements, marked `+cpp`, is an abstract class in Java. Java cannot subclass it, and its static operations are static methods.
+
+```java
+try (Ledger ledger = Ledger.create("bank")) {
+    Receipt receipt = ledger.save(member);
+    Member found = ledger.find("Ana");
+}
+```
+
+Close a reference when you no longer need it. Every interface is `AutoCloseable`.
+
+## Implement an interface in Java
+
+An interface marked `+java` is a Java interface. Pass your implementation as an argument, and C++ calls it during the call or keeps it.
+
+```java
+private static final class JavaNotifier implements Notifier {
+    @Override
+    public int deliver(String message) {
+        return message.length();
+    }
+}
+
+int answer = ledger.announce(new JavaNotifier(), "hi");
+```
+
+## Service slots
+
+Every interface has one service slot that every language shares. Reach it through the interface class.
+
+```java
+ServiceRegistry.set(Clock.class, new JavaClock());
+
+try (Bank bank = ServiceRegistry.get(Bank.class)) {
+    long total = bank.total(40, 2).get();
+}
+
+ServiceRegistry.clear(Bank.class);
+boolean present = ServiceRegistry.contains(Bank.class);
+```
+
+`set` works only for interfaces Java may implement. A call on an empty slot fails with `PolyGlueStatus.MissingService`. Call `ServiceRegistry.drainDeferredReleases()` from a JVM thread to release Java implementations whose last native reference was dropped on a thread without a JVM.
+
+## Async operations
+
+An async operation returns `java.util.concurrent.CompletableFuture`. A failure completes the future exceptionally with `PolyGlueRuntimeError`, and cancelling the future cancels the native operation.
+
+```java
+CompletableFuture<Long> total = bank.total(40, 2);
+```
+
+A Java implementation of an async operation returns a future, and C++ waits for it. The future may complete on any thread.
+
+```java
+@Override
+public CompletableFuture<Instant> later(Duration by) {
+    return CompletableFuture.supplyAsync(() -> NOW.plus(by));
+}
+```
+
+## Errors
+
+A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `details()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
+
+## Not available yet
+
+These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
+
+- Lists, arrays, sets, maps, `Result`, variants and constants.
+- Record field defaults, because Java has no default arguments.
+- Callbacks, streams, buffers, `WeakRef` and `CancellationToken`.
+- Interface inheritance, generic specialization aliases and imports from other modules.
+- References to interfaces that have async operations. Reach those through their service slot instead.
+- Service observation.
+
+When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

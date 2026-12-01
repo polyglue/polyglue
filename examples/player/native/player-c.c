@@ -28,7 +28,9 @@ static void announce_change(void) {
     (void)polyglue_service_notify(polyglue_player_interface_media_player_service_key());
 }
 
-static polyglue_status POLYGLUE_CALL player_load(void* cookie, polyglue_bytes_view url) {
+static polyglue_status POLYGLUE_CALL player_load(void* cookie, polyglue_bytes_view url, polyglue_error_details** details) {
+    (void)details;
+
     c_player* player = (c_player*)cookie;
 
     if (url.size >= sizeof(player->url)) {
@@ -46,7 +48,9 @@ static polyglue_status POLYGLUE_CALL player_load(void* cookie, polyglue_bytes_vi
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL player_play(void* cookie) {
+static polyglue_status POLYGLUE_CALL player_play(void* cookie, polyglue_error_details** details) {
+    (void)details;
+
     c_player* player = (c_player*)cookie;
     pthread_mutex_lock(&player->mutex);
     const uint8_t loaded = player->loaded;
@@ -61,7 +65,9 @@ static polyglue_status POLYGLUE_CALL player_play(void* cookie) {
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL player_pause(void* cookie) {
+static polyglue_status POLYGLUE_CALL player_pause(void* cookie, polyglue_error_details** details) {
+    (void)details;
+
     c_player* player = (c_player*)cookie;
     pthread_mutex_lock(&player->mutex);
     player->playing = 0;
@@ -70,7 +76,9 @@ static polyglue_status POLYGLUE_CALL player_pause(void* cookie) {
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL player_seek(void* cookie, double position) {
+static polyglue_status POLYGLUE_CALL player_seek(void* cookie, double position, polyglue_error_details** details) {
+    (void)details;
+
     c_player* player = (c_player*)cookie;
     pthread_mutex_lock(&player->mutex);
     player->position = position < 0 ? 0 : position > player->length ? player->length
@@ -80,7 +88,9 @@ static polyglue_status POLYGLUE_CALL player_seek(void* cookie, double position) 
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL player_set_volume(void* cookie, float volume) {
+static polyglue_status POLYGLUE_CALL player_set_volume(void* cookie, float volume, polyglue_error_details** details) {
+    (void)details;
+
     c_player* player = (c_player*)cookie;
     pthread_mutex_lock(&player->mutex);
     player->volume = volume < 0 ? 0 : volume > 1 ? 1
@@ -90,7 +100,9 @@ static polyglue_status POLYGLUE_CALL player_set_volume(void* cookie, float volum
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL player_status(void* cookie, polyglue_submit_polyglue_player_call_media_player_status submit, void* resultCookie) {
+static polyglue_status POLYGLUE_CALL player_status(void* cookie, polyglue_submit_polyglue_player_call_media_player_status submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
     c_player* player = (c_player*)cookie;
     pthread_mutex_lock(&player->mutex);
     const polyglue_player_value_player_status status = {{player->loaded, {(const uint8_t*)player->url, strlen(player->url)}}, player->playing, player->position, player->length, player->volume};
@@ -139,15 +151,15 @@ int main(void) {
     /* Any C code gets the service, controls it and reads its status. */
     CHECK(polyglue_service_get(key, &player) == POLYGLUE_OK);
     CHECK(polyglue_service_observe(context, key, &notification, &observation) == POLYGLUE_OK);
-    CHECK(polyglue_player_call_media_player_load(player, (polyglue_bytes_view){(const uint8_t*)url, sizeof(url) - 1}) == POLYGLUE_OK);
-    CHECK(polyglue_player_call_media_player_play(player) == POLYGLUE_OK);
-    CHECK(polyglue_player_call_media_player_seek(player, 42) == POLYGLUE_OK);
-    CHECK(polyglue_player_call_media_player_status(player, &status) == POLYGLUE_OK);
+    CHECK(polyglue_player_call_media_player_load(player, (polyglue_bytes_view){(const uint8_t*)url, sizeof(url) - 1}, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_player_call_media_player_play(player, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_player_call_media_player_seek(player, 42, NULL) == POLYGLUE_OK);
+    CHECK(polyglue_player_call_media_player_status(player, &status, NULL) == POLYGLUE_OK);
     CHECK(status.playing == 1 && status.position == 42 && status.length == 180 && signals == 3);
     polyglue_owned_polyglue_player_value_player_status_clear(&status);
 
     CHECK(polyglue_service_clear(key) == POLYGLUE_OK && signals == 4);
-    CHECK(polyglue_player_call_media_player_play(player) == POLYGLUE_MISSING_SERVICE);
+    CHECK(polyglue_player_call_media_player_play(player, NULL) == POLYGLUE_MISSING_SERVICE);
     CHECK(polyglue_service_observation_close(observation) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(player) == POLYGLUE_OK);
     puts("C media player passed");

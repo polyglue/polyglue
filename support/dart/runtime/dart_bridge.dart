@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 
@@ -18,14 +19,18 @@ part 'callback_root.dart';
 part 'dart_byte_values.dart';
 part 'provider_owner.dart';
 
-typedef _InvokeNative = Uint32 Function(Uint32, Uint32, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
-typedef _CallNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
-typedef _CallDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
-typedef _StaticNative = Uint32 Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
-typedef _StaticDart = int Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _InvokeNative = Uint32 Function(Uint32, Uint32, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
+typedef _CallNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
+typedef _CallDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
+typedef _StaticNative = Uint32 Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
+typedef _StaticDart = int Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
 typedef _BindNative = Uint32 Function(Pointer<DartAttachment>, Uint32, Pointer<PolyGlueToken>);
 typedef _BindDart = int Function(Pointer<DartAttachment>, int, Pointer<PolyGlueToken>);
-typedef _Exchange = int Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>);
+typedef _Exchange = int Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
+typedef _DetailsReadNative = Uint32 Function(Pointer<Void>, Uint32, Pointer<PolyGlueBytesView>);
+typedef _DetailsReadDart = int Function(Pointer<Void>, int, Pointer<PolyGlueBytesView>);
+typedef _DetailsReportNative = Void Function(Pointer<Pointer<Void>>, Uint32, Pointer<Uint8>, Uint64, Pointer<Uint8>, Uint64, Pointer<Uint8>, Uint64);
+typedef _DetailsReportDart = void Function(Pointer<Pointer<Void>>, int, Pointer<Uint8>, int, Pointer<Uint8>, int, Pointer<Uint8>, int);
 typedef _NotifyNative = Void Function(Uint32);
 typedef DartDispatch = void Function(int, Pointer<Uint64>, DartByteValues, Pointer<Uint64>, DartByteValues);
 
@@ -59,6 +64,9 @@ final class DartBridge {
     _detach = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_detach');
     _closeServices = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_close_services');
     _closeObservation = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_service_observation_close');
+    _readDetails = library.lookupFunction<_DetailsReadNative, _DetailsReadDart>('polyglue_dart_error_details_read');
+    _destroyDetails = library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('polyglue_dart_error_details_destroy');
+    _reportDetails = library.lookupFunction<_DetailsReportNative, _DetailsReportDart>('polyglue_dart_error_details_report');
     final attach = library.lookupFunction<Pointer<DartAttachment> Function(Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>), Pointer<DartAttachment> Function(Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>)>('polyglue_dart_attach');
 
     final invoke = NativeCallable<_InvokeNative>.isolateLocal(_dispatch, exceptionalReturn: 13);
@@ -114,6 +122,9 @@ final class DartBridge {
   late final int Function(Pointer<DartAttachment>) _detach;
   late final int Function(Pointer<DartAttachment>) _closeServices;
   late final int Function(Pointer<PolyGlueToken>) _closeObservation;
+  late final _DetailsReadDart _readDetails;
+  late final void Function(Pointer<Void>) _destroyDetails;
+  late final _DetailsReportDart _reportDetails;
   int _nextKey = 1;
   int _owners = 0;
   int _jobs = 0;
@@ -140,14 +151,14 @@ final class DartBridge {
     _checkOwner(owner);
     final call = _library.lookupFunction<_CallNative, _CallDart>(symbol);
 
-    return owner._borrow((attachment, token) => _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, (words, input, result, output) => call(attachment, token, words, input, result, output)));
+    return owner._borrow((attachment, token) => _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, (words, input, result, output, details) => call(attachment, token, words, input, result, output, details)));
   }
 
   R invokeStatic<R>(String symbol, int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
     _ensureOpen();
     final call = _library.lookupFunction<_StaticNative, _StaticDart>(symbol);
 
-    return _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, (words, input, result, output) => call(_attachment, words, input, result, output));
+    return _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, (words, input, result, output, details) => call(_attachment, words, input, result, output, details));
   }
 
   /// Binds a Dart implementation that native code receives as an argument. The caller closes the returned owner after the call.
@@ -215,6 +226,8 @@ final class DartBridge {
 
   R _exchange<R>(int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode, _Exchange call) {
     final words = _allocateBytes(8 * (inputWidth + resultWidth + 1)).cast<Uint64>();
+    final details = (words + inputWidth + resultWidth).cast<Pointer<Void>>();
+    details.value = nullptr;
 
     try {
       return _withValues(
@@ -222,12 +235,75 @@ final class DartBridge {
         (input) => _withValues(hasResultValues ? resultWidth : 0, (output) {
           final result = words + inputWidth;
           encode(words, input);
-          PolyGlueError.check(call(words, input._values, result, output._values));
+          final status = call(words, input._values, result, output._values, details);
+
+          if (status != 0) {
+            throw PolyGlueError(PolyGlueStatus.of(status), _adoptDetails(details.value));
+          }
+
           return decode(result, output);
         }),
       );
     } finally {
       _free(words.cast());
+    }
+  }
+
+  // Reads and releases the details a failed call published, so the Dart error carries the operation, phase and safe message.
+  PolyGlueErrorDetails? _adoptDetails(Pointer<Void> details) {
+    if (details == nullptr) {
+      return null;
+    }
+
+    try {
+      return PolyGlueErrorDetails(_detailsText(details, 0), _detailsText(details, 1), _detailsText(details, 2));
+    } finally {
+      _destroyDetails(details);
+    }
+  }
+
+  String _detailsText(Pointer<Void> details, int part) {
+    final view = _allocateBytes(16).cast<PolyGlueBytesView>();
+
+    try {
+      if (_readDetails(details, part, view) != 0 || view.ref.size == 0) {
+        return '';
+      }
+
+      return utf8.decode(view.ref.data.asTypedList(view.ref.size), allowMalformed: true);
+    } finally {
+      _free(view.cast());
+    }
+  }
+
+  // Publishes what a Dart implementation reported for its failure, so the native caller receives the operation, phase and message.
+  void _reportFailure(Pointer<Pointer<Void>> details, int status, Object error) {
+    if (details == nullptr) {
+      return;
+    }
+
+    final known = error is PolyGlueError ? error.details : null;
+    final operation = known?.operation ?? '';
+    final phase = known?.phase ?? 'provider';
+    final message = known?.message ?? error.toString();
+    final parts = [utf8.encode(operation), utf8.encode(phase), utf8.encode(message)];
+    final size = parts.fold<int>(0, (total, part) => total + part.length);
+    final buffer = _allocateBytes(size == 0 ? 1 : size).cast<Uint8>();
+
+    try {
+      final bytes = buffer.asTypedList(size == 0 ? 1 : size);
+      var offset = 0;
+
+      for (final part in parts) {
+        bytes.setAll(offset, part);
+        offset += part.length;
+      }
+
+      final operationSize = parts[0].length;
+      final phaseSize = parts[1].length;
+      _reportDetails(details, status, buffer, operationSize, buffer + operationSize, phaseSize, buffer + operationSize + phaseSize, parts[2].length);
+    } finally {
+      _free(buffer.cast());
     }
   }
 
@@ -398,7 +474,7 @@ final class DartBridge {
     }
   }
 
-  int _dispatch(int key, int operation, Pointer<Uint64> input, Pointer<PolyGlueByteValues> inputValues, Pointer<Uint64> output, Pointer<PolyGlueByteValues> outputValues) {
+  int _dispatch(int key, int operation, Pointer<Uint64> input, Pointer<PolyGlueByteValues> inputValues, Pointer<Uint64> output, Pointer<PolyGlueByteValues> outputValues, Pointer<Pointer<Void>> details) {
     final root = _roots[key];
     if (root == null) {
       return 4;
@@ -411,9 +487,12 @@ final class DartBridge {
       root.invoke(operation, input, inputBytes, output, outputBytes);
       return 0;
     } on PolyGlueError catch (error) {
-      return error.status.code > 0 && error.status.code <= PolyGlueStatus.providerFailed.code ? error.status.code : PolyGlueStatus.providerFailed.code;
-    } catch (_) {
-      return 13;
+      final status = error.status.code > 0 && error.status.code <= PolyGlueStatus.providerFailed.code ? error.status.code : PolyGlueStatus.providerFailed.code;
+      _reportFailure(details, status, error);
+      return status;
+    } catch (error) {
+      _reportFailure(details, PolyGlueStatus.providerFailed.code, error);
+      return PolyGlueStatus.providerFailed.code;
     } finally {
       inputBytes._close();
       outputBytes._close();

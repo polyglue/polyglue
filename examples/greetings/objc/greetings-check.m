@@ -2,6 +2,7 @@
 
 #import "objc-greeter-relay.h"
 #import "objc-greeting-listener.h"
+#import "objc-refusing-listener.h"
 #import "polyglue-objc.h"
 
 // Objective-C calls the C++ factory on the class itself and passes its own listener as an ordinary argument.
@@ -30,6 +31,20 @@ int main(void) {
         PolyGlueGreetingsGreeting *relayed = [greeter relay:[[ObjcGreeterRelay alloc] init] name:@"Caio" error:&error];
 
         if (relayed == nil || ![relayed.text isEqualToString:@"Relayed, Caio"] || relayed.count != 2) {
+            return EXIT_FAILURE;
+        }
+
+        // A C++ failure reaches Objective-C with the operation and safe message it published.
+        error = nil;
+
+        if ([greeter greet:@"" error:&error] != nil || error.code != PolyGlueStatusProviderFailed || ![error.localizedDescription isEqualToString:@"A greeting needs a name"] || ![error.userInfo[PolyGlueObjcErrorOperationKey] isEqualToString:@"greetings.Greeter.greet"]) {
+            return EXIT_FAILURE;
+        }
+
+        // An Objective-C listener's error crosses into C++ and comes back with the listener's operation and message.
+        error = nil;
+
+        if ([greeter announce:[[ObjcRefusingListener alloc] init] name:@"Gil" result:&count error:&error] || error.code != PolyGlueStatusProviderFailed || ![error.localizedDescription isEqualToString:@"The listener refused"] || ![error.userInfo[PolyGlueObjcErrorOperationKey] isEqualToString:@"greetings.GreetingListener.onGreeting"]) {
             return EXIT_FAILURE;
         }
 

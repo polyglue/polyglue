@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The generated bundle and the native library this check loads. -->
+    <PolyGlueBundle Condition="'$(PolyGlueBundle)' == ''">$(MSBuildProjectDirectory)/../../../build/csharp-ledger/csharp</PolyGlueBundle>
+    <PolyGlueNative Condition="'$(PolyGlueNative)' == ''">$(MSBuildProjectDirectory)/../../../build/csharp-ledger/native</PolyGlueNative>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(PolyGlueBundle)/csharp/**/*.cs" />
+    <Compile Include="$(PolyGlueBundle)/support/csharp/runtime/*.cs" />
+    <None Include="$(PolyGlueNative)/**/*polyglue-ledger.*" Exclude="$(PolyGlueNative)/**/*.lib;$(PolyGlueNative)/**/*.exp;$(PolyGlueNative)/**/*.pdb" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
+
+</Project>

@@ -1077,6 +1077,27 @@ polyglue_owned_polyglue_names_value_account_clear(&account);
 
 The constant becomes `POLYGLUE_NAMES_LIMIT`. Every PolyGlue target uses the C header, so `@c.name` changes the C symbol for all of them. The C target ignores `@cpp.name` and other language annotations.
 
+## Error details
+
+Every generated operation takes a last `polyglue_error_details **details` output. Pass `NULL` when you only need the status. When the call fails, it fills the output with the failing operation, the phase and a safe UTF-8 message of at most 4096 bytes, and you release it with `polyglue_error_details_destroy`. A successful call leaves it empty.
+
+```c
+polyglue_error_details *details = NULL;
+
+if (polyglue_calculator_call_calculator_sum(owner, invalid, &answer, &details) != POLYGLUE_OK) {
+    const polyglue_bytes_view message = polyglue_error_details_message(details);
+    fprintf(stderr, "%.*s\n", (int)message.size, (const char *)message.data);
+    polyglue_error_details_destroy(details);
+}
+```
+
+A C provider receives the same output as its last argument and explains its failure with `polyglue_error_details_publish`. Publishing never changes the status: it keeps details that a nested call already published, and an allocation failure leaves the output empty.
+
+```c
+polyglue_error_details_publish(details, POLYGLUE_PROVIDER_FAILED, polyglue_error_text("calculator.Calculator.sum"), polyglue_error_text("provider"), polyglue_error_text("Negative operands are rejected"));
+return POLYGLUE_PROVIDER_FAILED;
+```
+
 ## Weak references
 
 A `WeakRef<T>` parameter, result or record field is a `polyglue_token` weak ticket. It never keeps the implementation alive.

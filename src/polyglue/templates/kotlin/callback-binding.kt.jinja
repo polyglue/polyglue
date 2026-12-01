@@ -9,7 +9,7 @@
 // A Kotlin closure becomes a provider that native code calls, and a native callback becomes a closure that calls it.
 internal object {{ profile.binding(interface) }} {
     private fun bind(provider: {{ interface.cpp_name }}, context: polyglue.support.PolyGlueContext): polyglue.support.PolyGlueProvider {
-        val callback = polyglue.support.PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes else "_" }}, {{ "output" if returns else "_" }}, {{ "outputBytes" if result_bytes else "_" }}, _, _ ->
+        val callback = polyglue.support.PolyGlueCallback { operation, input, {{ "inputBytes" if input_bytes else "_" }}, {{ "output" if returns else "_" }}, {{ "outputBytes" if result_bytes else "_" }}, _, _, failure ->
             if (operation != 0) {
                 return@PolyGlueCallback 1
             }
@@ -26,7 +26,11 @@ internal object {{ profile.binding(interface) }} {
 {% endif %}
                 0
             } catch (error: polyglue.support.PolyGlueRuntimeError) {
+                error.record(failure)
                 error.status.code
+            } catch (error: java.lang.Exception) {
+                polyglue.support.PolyGlueRuntimeError.record(failure, error)
+                polyglue.support.PolyGlueStatus.ProviderFailed.code
             }
         }
         return polyglue.support.PolyGlueProvider.acquire { owner -> nativeBind(context.token, callback, owner) }

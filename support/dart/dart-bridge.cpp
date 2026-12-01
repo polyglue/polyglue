@@ -235,3 +235,23 @@ extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_job_finish(dart
         dart::Jobs::finish(job, status);
     }
 }
+
+// Reads the operation (0), phase (1) or message (2) of the details a failed call published.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_error_details_read(const polyglue_error_details* details, std::uint32_t part, polyglue_bytes_view* view) {
+    if (details == nullptr || view == nullptr || part > 2) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    *view = part == 0 ? polyglue_error_details_operation(details) : part == 1 ? polyglue_error_details_phase(details)
+                                                                              : polyglue_error_details_message(details);
+    return POLYGLUE_OK;
+}
+
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_error_details_destroy(polyglue_error_details* details) {
+    polyglue_error_details_destroy(details);
+}
+
+// Publishes what a Dart implementation reported for its failure into the native caller's details.
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_error_details_report(polyglue_error_details** details, polyglue_status status, const std::uint8_t* operation, std::uint64_t operationSize, const std::uint8_t* phase, std::uint64_t phaseSize, const std::uint8_t* message, std::uint64_t messageSize) {
+    polyglue_error_details_publish(details, status, polyglue_bytes_view{operation, operationSize}, polyglue_bytes_view{phase, phaseSize}, polyglue_bytes_view{message, messageSize});
+}

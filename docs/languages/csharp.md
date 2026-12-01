@@ -1,0 +1,181 @@
+# C#
+
+PolyGlue generates C# for .NET 11. Your C# code calls C++ objects directly, passes C# objects to C++, and shares services with every other language. The code below comes from [examples/csharp](../../examples/csharp), which CI builds and runs on Linux and Windows.
+
+## What you get
+
+`polyglue generate --target csharp` writes:
+
+- `csharp/`: one `.cs` file per record, enum, flags and interface, plus a few internal helper files.
+- `support/csharp/runtime/`: the C# runtime, such as `ServiceRegistry` and `PolyGlueException`.
+- `polyglue-csharp.cpp`: the native glue that C# calls with P/Invoke.
+- `support/`: the native runtime sources.
+
+C# does not load C++ code by itself. You build one native library that contains your C++ code, the C++ static operations file from the `cpp` target and `polyglue-csharp.cpp`. The generated C# loads that library by name.
+
+## Configure
+
+```yaml
+module:
+  name: ledger
+sources: [ledger.idl]
+targets:
+  cpp:
+    namespace: app::ledger
+  csharp:
+    namespace: Books
+```
+
+- `targets.csharp.namespace` sets the C# namespace. The default is the module name in PascalCase.
+- `targets.csharp.library` sets the native library name. The default is `polyglue-` plus the module name in kebab-case, here `polyglue-ledger`.
+
+A type cannot have the same name as a part of its namespace, because C# code that imports the namespace could not reach it. The generator reports `CSHARP_NAME_COLLISION` and you set another namespace.
+
+## Build
+
+Generate both targets, then build the native library with CMake:
+
+```bash
+polyglue generate --target cpp --config examples/csharp/module.yaml --output build/csharp-ledger/cpp
+polyglue generate --target csharp --config examples/csharp/module.yaml --output build/csharp-ledger/csharp
+cmake -S examples/csharp/cpp -B build/csharp-ledger/native -DPOLYGLUE_CPP_BUNDLE=build/csharp-ledger/cpp -DPOLYGLUE_CSHARP_BUNDLE=build/csharp-ledger/csharp -DCMAKE_BUILD_TYPE=Release
+cmake --build build/csharp-ledger/native --config Release
+```
+
+The [example CMake file](../../examples/csharp/cpp/CMakeLists.txt) shows the library: your C++ sources, `polyglue-native.cpp` from the `cpp` bundle and `polyglue-csharp.cpp` from the `csharp` bundle, linked with `PolyGlue::csharp`. Its output name is the library name above.
+
+Add the generated sources to your project and copy the native library next to the program. The project needs unsafe code, because the generated code passes pointers to native code:
+
+```xml
+<PropertyGroup>
+  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  <Nullable>enable</Nullable>
+</PropertyGroup>
+<ItemGroup>
+  <Compile Include="build/csharp-ledger/csharp/csharp/**/*.cs" />
+  <Compile Include="build/csharp-ledger/csharp/support/csharp/runtime/*.cs" />
+</ItemGroup>
+```
+
+The [example project](../../examples/csharp/app/LedgerChecks.csproj) does both.
+
+## Types
+
+| IDL | C# |
+| --- | --- |
+| `bool` | `bool` |
+| `int8`, `int16`, `int32`, `int64` | `sbyte`, `short`, `int`, `long` |
+| `uint8`, `uint16`, `uint32`, `uint64` | `byte`, `ushort`, `uint`, `ulong` |
+| `float32`, `float64` | `float`, `double` |
+| `string` | `string`, always valid UTF-8 |
+| `bytes` | `byte[]`, copied in and out |
+| `optional<T>` | `T?` |
+| `record` | a `sealed record` with read-only properties |
+| `enum` | an `enum` of `int` |
+| `flags` | a `[Flags]` `enum` of `uint` |
+
+Every value is checked when it crosses. An enum value the IDL does not declare, a flags bit it does not declare and text with an unpaired surrogate fail with `PolyGlueStatus.InvalidArgument` before they reach native code.
+
+## Call C++
+
+An interface implemented only in C++ (`+cpp`) is a sealed class. You get one from a static factory or from another call, and you dispose it when you are done:
+
+```idl
+interface Ledger +cpp {
+    static create(owner: string): Ledger;
+    add(entry: Entry): int32;
+    find(title: string): optional<Entry>;
+}
+```
+
+```csharp
+using var ledger = Ledger.Create("Ana");
+ledger.Add(new Entry("rent", new Amount(150_000, "BRL"), Kind.Expense, Marks.Starred, null, null, 0, 0));
+var rent = ledger.Find("rent");
+```
+
+The C++ side defines the static operation:
+
+```cpp
+std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string holder) {
+    return std::make_shared<CppLedger>(std::move(holder));
+}
+```
+
+Disposing releases the native reference. If you forget, the finalizer releases it later.
+
+## Implement in C#
+
+An interface that names C# (`+csharp`), or names no language, is a C# interface you implement:
+
+```idl
+interface Listener +cpp +csharp {
+    onEntry(entry: Entry): void;
+}
+```
+
+```csharp
+public sealed class RecordingListener : Listener
+{
+    public List<string> Titles { get; } = new();
+
+    public void OnEntry(Entry entry)
+    {
+        Titles.Add(entry.Title);
+    }
+}
+```
+
+Pass it to C++ as an argument, and C++ calls it during the call:
+
+```csharp
+ledger.Watch(new RecordingListener(), "rent");
+```
+
+C++ may call it from any thread. An exception you throw reaches the caller as `PolyGlueStatus.ProviderFailed`, and a `PolyGlueException` keeps its status.
+
+## Services
+
+Every interface also has one process-wide service slot, shared with every language. Use it when you want one instance for the whole app:
+
+```csharp
+ServiceRegistry.Set<Clock>(new FixedClock(42));
+var clock = ServiceRegistry.Get<Clock>();
+ServiceRegistry.Clear<Clock>();
+```
+
+`Set` only accepts interfaces C# implements. The last set wins, and a call made while the slot is empty fails with `PolyGlueStatus.MissingService`.
+
+## Async operations
+
+An async operation of an interface implemented in another language returns a `Task`, and its name ends with `Async`. Only genuinely async operations get the suffix:
+
+```idl
+interface Bank +cpp {
+    async settle(delay: int32): Amount;
+}
+```
+
+```csharp
+using var bank = ServiceRegistry.Get<Bank>();
+var amount = await bank.SettleAsync(3);
+```
+
+Each async method takes an optional `CancellationToken`. Cancelling asks native code to cancel the operation, and the task ends as cancelled when it settles that way. The task always completes on the thread pool.
+
+## Errors
+
+A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, such as `PolyGlueStatus.InvalidArgument`, and its message includes the details native code reported.
+
+## Constants
+
+Constants are members of the generated `PolyGlueConstants` class with their exact values, including the `long.MinValue` extreme and the bits of every float.
+
+## Not available yet
+
+These fail with `NATIVE_UNSUPPORTED` when you generate C#:
+
+- Lists, arrays, sets, maps, variants, `Result`, dates, timestamps, durations and uuids.
+- Callbacks, streams, buffers, interface inheritance and imports from other modules.
+- C# implementations of async operations, and interface references inside records or optionals.
+- `@csharp.name` and observing service slots.

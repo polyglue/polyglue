@@ -1,2 +1,3 @@
 examples/android/gradlew.bat text eol=crlf
 examples/jvm/gradlew.bat text eol=crlf
+examples/java/gradlew.bat text eol=crlf

@@ -78,7 +78,7 @@ KEYWORDS = frozenset(
 )
 
 # Only the public support API and the modules the generated code names collide with a user type. The helpers only generated code uses live in the PolyGlueSupport namespace, and standard library types are written as Swift.X.
-SUPPORT_TYPES = {"PolyGlueCancellationSource", "PolyGlueCancellationToken", "PolyGlueDate", "PolyGlueDuration", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueStatus", "PolyGlueStream", "PolyGlueSupport", "PolyGlueTextKey", "PolyGlueTimestamp", "PolyGlueVoidResult", "ServiceRegistry"}
+SUPPORT_TYPES = {"PolyGlueCancellationSource", "PolyGlueCancellationToken", "PolyGlueDate", "PolyGlueDuration", "PolyGlueErrorDetails", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueStatus", "PolyGlueStream", "PolyGlueSupport", "PolyGlueTextKey", "PolyGlueTimestamp", "PolyGlueVoidResult", "ServiceRegistry"}
 RESERVED_TYPES = SUPPORT_TYPES | {"Any", "Foundation", "PolyGlue", "Self", "Swift"}
 TEMPORAL_NAMES = {"date": "PolyGlueDate", "timestamp": "PolyGlueTimestamp", "duration": "PolyGlueDuration"}
 SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)} | {"float": "Float", "double": "Double"}

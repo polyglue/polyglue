@@ -1,0 +1,62 @@
+#ifndef POLYGLUE_EXAMPLE_JAVA_CPP_LEDGER_HPP
+#define POLYGLUE_EXAMPLE_JAVA_CPP_LEDGER_HPP
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <polyglue-native.hpp>
+#include <string>
+#include <utility>
+
+namespace app::ledger {
+
+// Keeps members by name and answers the Java checks.
+class CppLedger final : public Ledger {
+   public:
+    explicit CppLedger(std::string owner) : storedOwner(std::move(owner)) {}
+
+    Receipt save(Member member) override {
+        const auto total = member.balance + static_cast<std::int64_t>(member.points);
+        storedMembers.insert_or_assign(member.name, member);
+        return Receipt{std::move(member), storedOwner, total};
+    }
+
+    // An empty name fails with a safe message, which the Java caller reads from the error details.
+    std::optional<Member> find(std::string name) override {
+        if (name.empty()) {
+            throw std::invalid_argument("A member name is required");
+        }
+
+        const auto found = storedMembers.find(name);
+
+        if (found == storedMembers.end()) {
+            return std::nullopt;
+        }
+
+        return found->second;
+    }
+
+    std::uint32_t count() override { return static_cast<std::uint32_t>(storedMembers.size()); }
+
+    std::int32_t announce(std::shared_ptr<Notifier> notifier, std::string message) override { return notifier->deliver(storedOwner + ": " + message); }
+
+    std::shared_ptr<Notifier> relay(std::shared_ptr<Notifier> notifier) override { return notifier; }
+
+   private:
+    std::string storedOwner;
+    std::map<std::string, Member> storedMembers;
+};
+
+// Completes its async operations inline, so Java receives one result and one failure.
+class CppBank final : public Bank::Provider {
+   public:
+    void total(std::int64_t first, std::int64_t second, polyglue::Completion<std::int64_t> completion) override { (void)completion.complete(first + second); }
+
+    void fail(polyglue::Completion<std::int32_t> completion) override { (void)completion.fail(polyglue::Status::ProviderFailed); }
+};
+
+}  // namespace app::ledger
+
+#endif

@@ -53,7 +53,7 @@ class WordBridge {
 {% if operation.async_contract %}
 {{ provide_async(operation, loop.index0, profile, packed_lists=profile.packed_lists(profile.glue)) -}}
 {% else %}
-{{ provide(operation, loop.index0, profile, "polyglue_dart", packed_lists=profile.packed_lists(profile.glue)) -}}
+{{ provide(operation, loop.index0, profile, "polyglue_dart", interface.identity ~ "." ~ operation.logical_name, packed_lists=profile.packed_lists(profile.glue)) -}}
 {% endif %}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
@@ -121,7 +121,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
 {% if operation.async_contract %}
 {% include "dart/async.cpp.jinja" %}
 {% else %}
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue_dart::Attachment* attachment, {% if receiver %}const polyglue_token* owner, {% endif %}const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, std::uint64_t* result, polyglue::detail::ByteValues* outputValues) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue_dart::Attachment* attachment, {% if receiver %}const polyglue_token* owner, {% endif %}const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, std::uint64_t* result, polyglue::detail::ByteValues* outputValues, polyglue_error_details** details) {
     if ({% if receiver %}owner == nullptr || {% endif %}{% if input_width %}arguments == nullptr || {% endif %}{% if output_width %}result == nullptr || {% endif %}!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
@@ -133,7 +133,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
     (void)result;
 {% endif %}
     const polyglue_dart::Entry entry(attachment);
-    const auto status = {{ operation.function }}({% if receiver %}*owner{% if operation.arguments or output_width %}, {% endif %}{% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}{% if not loop.last or output_width %}, {% endif %}{% endfor %}{% if output_width %}&value{% endif %});
+    const auto status = {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
 {% if output_width %}
 
     if (status != POLYGLUE_OK) {

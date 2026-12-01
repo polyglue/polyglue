@@ -5,9 +5,11 @@
 #include <bit>
 #include <new>
 #include <polyglue/jni-byte-arrays.hpp>
+#include <polyglue/jni-errors.hpp>
 #include <polyglue/jni-global-references.hpp>
 #include <polyglue/jni-thread.hpp>
 #include <polyglue/jni-values.hpp>
+#include <string_view>
 
 namespace polyglue::jni {
 
@@ -26,7 +28,7 @@ class Provider {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
-        const auto invoke = env->GetMethodID(type, "invoke", "(I[J[[B[J[[B[J[J)I");
+        const auto invoke = env->GetMethodID(type, "invoke", "(I[J[[B[J[[B[J[J[[B)I");
         env->DeleteLocalRef(type);
 
         if (invoke == nullptr) {
@@ -86,7 +88,7 @@ class Provider {
     }
 
     template <std::size_t Input, std::size_t Output, typename SendBytes, typename ReceiveBytes>
-    polyglue_status call(jint operation, std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize inputWidth, jsize outputWidth, SendBytes send, ReceiveBytes receive, const polyglue_token* completion = nullptr, const polyglue_token* execution = nullptr) const noexcept {
+    polyglue_status call(jint operation, std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize inputWidth, jsize outputWidth, SendBytes send, ReceiveBytes receive, const polyglue_token* completion = nullptr, const polyglue_token* execution = nullptr, polyglue_error_details** details = nullptr, std::string_view operationName = {}) const noexcept {
         const Thread thread(storedVm);
         auto* env = thread.environment();
 
@@ -99,7 +101,7 @@ class Provider {
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
-        const auto status = invoke(env, operation, input, output, inputWidth, outputWidth, send, receive, completion, execution);
+        const auto status = invoke(env, operation, input, output, inputWidth, outputWidth, send, receive, completion, execution, details, operationName);
         env->PopLocalFrame(nullptr);
         return status;
     }
@@ -121,7 +123,7 @@ class Provider {
     }
 
     template <std::size_t Input, std::size_t Output, typename SendBytes, typename ReceiveBytes>
-    polyglue_status invoke(JNIEnv* env, jint operation, std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize inputWidth, jsize outputWidth, SendBytes send, ReceiveBytes receive, const polyglue_token* completion, const polyglue_token* execution) const noexcept {
+    polyglue_status invoke(JNIEnv* env, jint operation, std::array<jlong, Input>& input, std::array<jlong, Output>& output, jsize inputWidth, jsize outputWidth, SendBytes send, ReceiveBytes receive, const polyglue_token* completion, const polyglue_token* execution, polyglue_error_details** details, std::string_view operationName) const noexcept {
         const auto arguments = env->NewLongArray(static_cast<jsize>(Input));
 
         if (arguments == nullptr) {
@@ -178,14 +180,26 @@ class Provider {
             }
         }
 
-        const auto status = std::bit_cast<polyglue_status>(env->CallIntMethod(storedCallback, storedInvoke, operation, arguments, inputBytes, result, outputBytes, completionWords, executionWords));
+        const auto failure = ByteArrays::create(env, Errors::slots);
+
+        if (failure == nullptr) {
+            env->ExceptionClear();
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+        const auto status = std::bit_cast<polyglue_status>(env->CallIntMethod(storedCallback, storedInvoke, operation, arguments, inputBytes, result, outputBytes, completionWords, executionWords, failure));
 
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
             return POLYGLUE_PROVIDER_FAILED;
         }
 
-        if (status != POLYGLUE_OK || completionWords != nullptr) {
+        if (status != POLYGLUE_OK) {
+            Errors::publish(env, failure, status, details, operationName);
+            return status;
+        }
+
+        if (completionWords != nullptr) {
             return status;
         }
 

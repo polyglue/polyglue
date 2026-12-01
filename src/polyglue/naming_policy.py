@@ -12,6 +12,11 @@ PARENTS = {"records": "types", "interfaces": "types", "enums": "types", "flags":
 CPP_DEFAULTS = {"types": NamingRule("PascalCase", "", ""), "methods": NamingRule("camelCase", "", ""), "fields": NamingRule("camelCase", "", ""), "parameters": NamingRule("camelCase", "", ""), "enum_values": NamingRule("PascalCase", "", ""), "constants": NamingRule("SCREAMING_SNAKE_CASE", "", "")}
 # Swift spells enum cases and constants in camelCase (section 7.2).
 SWIFT_DEFAULTS = CPP_DEFAULTS | {"enum_values": NamingRule("camelCase", "", ""), "constants": NamingRule("camelCase", "", "")}
+# Python follows PEP 8: snake_case methods, fields and parameters, and SCREAMING_SNAKE_CASE enum members and constants (section 7.2).
+PYTHON_DEFAULTS = CPP_DEFAULTS | {"methods": NamingRule("snake_case", "", ""), "fields": NamingRule("snake_case", "", ""), "parameters": NamingRule("snake_case", "", ""), "enum_values": NamingRule("SCREAMING_SNAKE_CASE", "", "")}
+
+# C# uses PascalCase methods, properties and constants, and only a genuinely async operation gets the Async suffix (section 7.2).
+CSHARP_DEFAULTS = CPP_DEFAULTS | {"methods": NamingRule("PascalCase", "", ""), "async_methods": NamingRule(None, None, "Async"), "fields": NamingRule("PascalCase", "", ""), "constants": NamingRule("PascalCase", "", "")}
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,9 +29,12 @@ class NamingPolicy:
     def rule(self, category: str) -> NamingRule:
         configured = self.rules.get(category, NamingRule())
         parent = self.rule(PARENTS[category]) if category in PARENTS else self.defaults[category]
-        case = configured.case if configured.case is not None else parent.case
-        prefix = configured.prefix if configured.prefix is not None else parent.prefix
-        suffix = configured.suffix if configured.suffix is not None else parent.suffix
+
+        # A target default for a child category, such as the C# Async suffix, sits between the configuration and the parent category.
+        default = self.defaults.get(category, NamingRule()) if category in PARENTS else NamingRule()
+        case = next(value for value in (configured.case, default.case, parent.case) if value is not None)
+        prefix = next(value for value in (configured.prefix, default.prefix, parent.prefix) if value is not None)
+        suffix = next(value for value in (configured.suffix, default.suffix, parent.suffix) if value is not None)
         return NamingRule(case, prefix, suffix)
 
     def apply(self, category: str, name: str) -> str:

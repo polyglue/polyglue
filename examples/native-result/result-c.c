@@ -55,7 +55,9 @@ static polyglue_status POLYGLUE_CALL logout(void* cookie, polyglue_token complet
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL validate(void* cookie, polyglue_bytes_view email, polyglue_submit_polyglue_auth_call_login_service_validate submit, void* resultCookie) {
+static polyglue_status POLYGLUE_CALL validate(void* cookie, polyglue_bytes_view email, polyglue_submit_polyglue_auth_call_login_service_validate submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     polyglue_auth_result_5_int32_int32 result = polyglue_auth_result_5_int32_int32_success(42);
 
@@ -132,10 +134,10 @@ int main(void) {
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     polyglue_owned_polyglue_auth_result_5_int32_int32 validation = {0};
-    CHECK(polyglue_auth_call_login_service_validate(provider, email, &validation) == POLYGLUE_OK);
+    CHECK(polyglue_auth_call_login_service_validate(provider, email, &validation, NULL) == POLYGLUE_OK);
     CHECK(validation.initialized == 1 && validation.tag == 0 && validation.payload.success == 42);
     polyglue_owned_polyglue_auth_result_5_int32_int32_clear(&validation);
-    CHECK(polyglue_auth_call_login_service_validate(provider, empty, &validation) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(polyglue_auth_call_login_service_validate(provider, empty, &validation, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(validation.initialized == 0);
 
     CHECK(polyglue_provider_release(provider) == POLYGLUE_OK);

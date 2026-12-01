@@ -38,6 +38,7 @@ RESERVED_TYPES = {
     "PolyGlueDate",
     "PolyGlueDuration",
     "PolyGlueError",
+    "PolyGlueErrorDetails",
     "PolyGlueStatus",
     "PolyGlueTimestamp",
     "PolyGlueUuid",

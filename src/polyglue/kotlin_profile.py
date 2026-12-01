@@ -26,6 +26,9 @@ TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.t
 
 
 class KotlinProfile:
+    # The JVM language whose implementations the shared JNI glue binds.
+    language = "kotlin"
+
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: Mapping[tuple[str, ...], KotlinProfile] | None = None, header: str = "polyglue-native") -> None:
         plan = InstanceNaming.plan(plan)
         self.package = package if package is not None else f"polyglue.generated.{plan.namespace.replace('::', '.')}"

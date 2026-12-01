@@ -1,5 +1,5 @@
 {% set invoke = callback.operations[0] %}
-extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.function }}(void* cookie{% for arg in invoke.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if invoke.result.owned_name %}, polyglue_submit_{{ invoke.function }} submit, void* resultCookie{% elif invoke.result.c_name != "void" %}, {{ invoke.result.c_name }}* result{% endif %}) noexcept {
+extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.function }}(void* cookie{% for arg in invoke.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if invoke.result.owned_name %}, polyglue_submit_{{ invoke.function }} submit, void* resultCookie{% elif invoke.result.c_name != "void" %}, {{ invoke.result.c_name }}* result{% endif %}, polyglue_error_details** details) noexcept {
     const auto& function = static_cast<{{ callback.c_name }}_holder*>(cookie)->function;
 
     try {
@@ -18,12 +18,8 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.functi
         function({% for arg in invoke.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
         return POLYGLUE_OK;
 {% endif %}
-    } catch (const ::polyglue::RuntimeError& error) {
-        return ::polyglue::StatusCode::code(error.status());
-    } catch (const ::std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
     } catch (...) {
-        return POLYGLUE_PROVIDER_FAILED;
+        return ::polyglue::detail::ErrorDetailsAbi::fail(details, "{{ callback.identity }}", ::std::current_exception());
     }
 }
 
@@ -46,10 +42,11 @@ inline {{ qualified(invoke.result) }} Bridge<{{ callback.c_name }}_table>::call(
 {% if invoke.arguments | selectattr("type.captures_list") | list %}
     ::polyglue::detail::ListValue listValues;
 {% endif %}
-    const auto polyglueStatus = {{ invoke.function }}(owner{% for arg in invoke.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if invoke.result.c_name != "void" %}, &polyglueResult{% endif %});
+    polyglue_error_details* polyglueDetails = nullptr;
+    const auto polyglueStatus = {{ invoke.function }}(owner{% for arg in invoke.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if invoke.result.c_name != "void" %}, &polyglueResult{% endif %}, &polyglueDetails);
 
     if (polyglueStatus != POLYGLUE_OK) {
-        throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(polyglueStatus));
+        throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(polyglueStatus), ::polyglue::detail::ErrorDetailsAbi::adopt(polyglueDetails));
     }
 {% if invoke.result.c_name != "void" %}
 

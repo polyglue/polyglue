@@ -61,7 +61,7 @@ polyglue_status ArithmeticProviders::verifyService() {
 polyglue_status ArithmeticProviders::verify(polyglue_token owner) {
     const polyglue_arithmetic_value_sample sample{{INT64_MIN, UINT64_MAX}, -17, 1, -0.0f, std::numeric_limits<double>::infinity()};
     polyglue_arithmetic_value_sample result{};
-    const auto echoed = polyglue_arithmetic_call_probe_echo(owner, sample, &result);
+    const auto echoed = polyglue_arithmetic_call_probe_echo(owner, sample, &result, nullptr);
 
     if (echoed != POLYGLUE_OK) {
         return echoed;
@@ -72,13 +72,13 @@ polyglue_status ArithmeticProviders::verify(polyglue_token owner) {
     }
 
     uint64_t exact = 0;
-    const auto selected = polyglue_arithmetic_call_probe_select(owner, UINT64_C(1) << 63, &exact);
+    const auto selected = polyglue_arithmetic_call_probe_select(owner, UINT64_C(1) << 63, &exact, nullptr);
 
     if (selected != POLYGLUE_OK || exact != UINT64_MAX) {
         return POLYGLUE_INTERNAL_ERROR;
     }
 
-    return polyglue_arithmetic_call_probe_reset(owner);
+    return polyglue_arithmetic_call_probe_reset(owner, nullptr);
 }
 
 }  // namespace arithmetic

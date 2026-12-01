@@ -1,7 +1,6 @@
 #include "value-buffer.hpp"
 
 #include <cstddef>
-#include <new>
 #include <utility>
 
 namespace polyglue {
@@ -23,18 +22,14 @@ std::span<std::uint8_t> ValueBuffer::allocate(std::uint64_t size) {
         return {};
     }
 
-    storedStorage.reset(std::malloc(static_cast<std::size_t>(size)));
-
-    if (!storedStorage) {
-        throw std::bad_alloc{};
-    }
-
+    // The bytes come from operator new, which aligns them for every scalar array, so one allocation path reports exhaustion.
+    storedStorage.reset(new std::uint8_t[static_cast<std::size_t>(size)]);
     storedSize = size;
-    return {static_cast<std::uint8_t*>(storedStorage.get()), static_cast<std::size_t>(size)};
+    return {storedStorage.get(), static_cast<std::size_t>(size)};
 }
 
 polyglue_bytes_view ValueBuffer::view() const noexcept {
-    return {static_cast<const std::uint8_t*>(storedStorage.get()), storedSize};
+    return {storedStorage.get(), storedSize};
 }
 
 }  // namespace polyglue

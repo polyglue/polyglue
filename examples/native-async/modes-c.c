@@ -10,7 +10,9 @@
         }                                                                           \
     } while (0)
 
-static polyglue_status POLYGLUE_CALL choose(void* cookie, int16_t count, polyglue_async_example_value_selection input, polyglue_async_example_value_selection* result) {
+static polyglue_status POLYGLUE_CALL choose(void* cookie, int16_t count, polyglue_async_example_value_selection input, polyglue_async_example_value_selection* result, polyglue_error_details** details) {
+    (void)details;
+
     unsigned* calls = cookie;
     ++*calls;
     *result = input;
@@ -51,13 +53,13 @@ int main(void) {
     CHECK(polyglue_async_example_interface_mode_selector_bind(context, &table, &calls, destroy, &owner) == POLYGLUE_OK);
     const polyglue_async_example_value_selection input = {{POLYGLUE_ASYNC_EXAMPLE_ENUM_MODE_DEFAULT, POLYGLUE_ASYNC_EXAMPLE_FLAGS_ACCESS_COMBINED}};
     polyglue_async_example_value_selection result = {0};
-    CHECK(polyglue_async_example_call_mode_selector_choose(owner, 1, input, &result) == POLYGLUE_OK);
+    CHECK(polyglue_async_example_call_mode_selector_choose(owner, 1, input, &result, NULL) == POLYGLUE_OK);
     CHECK(result.choice.mode == INT32_MIN && result.choice.access == UINT32_C(2147483649));
 
     polyglue_async_example_value_selection invalid = input;
     invalid.choice.access |= 2;
-    CHECK(polyglue_async_example_call_mode_selector_choose(owner, 2, invalid, &result) == POLYGLUE_INVALID_ARGUMENT && calls == 1);
-    CHECK(polyglue_async_example_call_mode_selector_choose(owner, -1, input, &result) == POLYGLUE_INVALID_DESCRIPTOR && calls == 2);
+    CHECK(polyglue_async_example_call_mode_selector_choose(owner, 2, invalid, &result, NULL) == POLYGLUE_INVALID_ARGUMENT && calls == 1);
+    CHECK(polyglue_async_example_call_mode_selector_choose(owner, -1, input, &result, NULL) == POLYGLUE_INVALID_DESCRIPTOR && calls == 2);
 
     polyglue_token operation = {0};
     CHECK(polyglue_async_example_call_mode_selector_update(context, owner, 99, 0, &operation) == POLYGLUE_INVALID_ARGUMENT && !operation.ticket && calls == 2);

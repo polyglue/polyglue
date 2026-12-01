@@ -63,7 +63,7 @@ System.loadLibrary("app-native")
 
 The complete working project is [examples/android](../../examples/android). It runs on the Android emulator in CI with CheckJNI turned on.
 
-The same sources run on a desktop JVM. Outside Android, `jni-target.cmake` finds the JDK's JNI headers with CMake's `FindJNI`, and you load the library by its path with `System.load`. [examples/jvm](../../examples/jvm) builds the JNI library with CMake and runs the Kotlin checks with Gradle on Linux, macOS and Windows, with `-Xcheck:jni`.
+The same sources run on a desktop JVM. Outside Android, `jni-target.cmake` finds the JDK's JNI headers with CMake's `FindJNI`, and you load the library by its path with `System.load`. [examples/jvm](../../examples/jvm) builds the JNI library with CMake and runs the Kotlin checks with Gradle on Linux and Windows in CI, with `-Xcheck:jni`.
 
 ## Create and call C++ objects
 
@@ -156,7 +156,7 @@ scope.launch {
 
 ## Errors
 
-A failure in the other language arrives as `PolyGlueRuntimeError`. Its `status` is a `PolyGlueStatus`, such as `PolyGlueStatus.MissingService`, and tells you what happened.
+A failure in the other language arrives as `PolyGlueRuntimeError`. Its `status` is a `PolyGlueStatus`, such as `PolyGlueStatus.MissingService`, and tells you what happened. Its `details` hold the failing operation, the phase and the safe message the other side published, and the exception message is that safe message. When a Kotlin implementation throws, the caller receives the operation it implements and the exception's message. Any exception other than `PolyGlueRuntimeError` becomes `PolyGlueStatus.ProviderFailed`.
 
 ```kotlin
 try {

@@ -1,0 +1,37 @@
+#nullable enable
+
+using PolyGlue;
+
+namespace {{ profile.namespace }};
+
+// Runs the operations of a C# {{ interface.cpp_name }} when native code calls it.
+internal sealed unsafe class {{ interface.cpp_name }}Dispatcher : PolyGlueDispatcher
+{
+    internal static readonly {{ interface.cpp_name }}Dispatcher Instance = new();
+
+    internal override PolyGlueStatus Dispatch(object implementation, uint operation, ulong* input, nint inputValues, ulong* output, nint outputValues)
+    {
+        var target = ({{ interface.cpp_name }})implementation;
+
+        switch (operation)
+        {
+{% for operation in interface.operations %}
+            case {{ loop.index0 }}:
+            {
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+                var argument{{ loop.index }} = {{ profile.decode(arg.type, "input", offset | string, "inputValues", retain=true) }};
+{% endfor %}
+{% if operation.result.c_name == "void" %}
+                target.{{ operation.cpp_name }}({% for arg in operation.arguments %}argument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% else %}
+                var value = target.{{ operation.cpp_name }}({% for arg in operation.arguments %}argument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %});
+                {{ profile.encode(operation.result, "value", "output", "0", "outputValues", transfer=true) }}
+{% endif %}
+                return PolyGlueStatus.Ok;
+            }
+{% endfor %}
+            default:
+                return PolyGlueStatus.InvalidArgument;
+        }
+    }
+}

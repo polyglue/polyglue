@@ -1,6 +1,6 @@
 # IDL feature guide
 
-This page lists everything you can write in a PolyGlue IDL file. Each section shows the IDL, the languages that generate it today, and how the generated code looks in C++, Swift and Kotlin. The other languages have their own pages: [C](languages/c.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md) and [JavaScript](languages/javascript.md).
+This page lists everything you can write in a PolyGlue IDL file. Each section shows the IDL, the languages that generate it today, and how the generated code looks in C++, Swift and Kotlin. The other languages have their own pages: [C](languages/c.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md), [JavaScript](languages/javascript.md), [Python](languages/python.md) and [C#](languages/csharp.md).
 
 ## How to read the examples
 

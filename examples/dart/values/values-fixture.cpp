@@ -6,7 +6,7 @@
 
 namespace dart = polyglue::dart;
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_polyglue_messages_call_store_text(dart::Attachment*, const polyglue_token*, const std::uint64_t*, const polyglue::detail::ByteValues*, std::uint64_t*, polyglue::detail::ByteValues*);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_polyglue_messages_call_store_text(dart::Attachment*, const polyglue_token*, const std::uint64_t*, const polyglue::detail::ByteValues*, std::uint64_t*, polyglue::detail::ByteValues*, nullptr);
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_native() {
     return set_cpp_value_store_service();
@@ -36,9 +36,9 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_r
 
     const std::uint64_t arguments = 0;
     std::uint64_t result = 0;
-    const auto missing = polyglue_dart_invoke_polyglue_messages_call_store_text(attachment, &owner, &arguments, input.get(), &result, output.get());
+    const auto missing = polyglue_dart_invoke_polyglue_messages_call_store_text(attachment, &owner, &arguments, input.get(), &result, output.get(), nullptr);
     const auto borrowed = input->borrow(0, {invalidUtf8.data(), invalidUtf8.size()});
-    const auto invalid = polyglue_dart_invoke_polyglue_messages_call_store_text(attachment, &owner, &arguments, input.get(), &result, output.get());
+    const auto invalid = polyglue_dart_invoke_polyglue_messages_call_store_text(attachment, &owner, &arguments, input.get(), &result, output.get(), nullptr);
     const auto released = polyglue_provider_release(owner);
 
     if (borrowed != POLYGLUE_OK || missing != POLYGLUE_INVALID_ARGUMENT || invalid != POLYGLUE_INVALID_ARGUMENT || output->has(0)) {

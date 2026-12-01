@@ -20,7 +20,7 @@ target_compile_options(greetings-objc PRIVATE -fobjc-arc -Wall -Wextra -Werror)
 target_link_libraries(greetings-objc PUBLIC PolyGlue::objc)
 set_target_properties(greetings-objc PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
 
-add_executable(greetings-objc-check greetings-check.m objc-greeter-relay.m objc-greeting-listener.m)
+add_executable(greetings-objc-check greetings-check.m objc-greeter-relay.m objc-greeting-listener.m objc-refusing-listener.m)
 target_compile_options(greetings-objc-check PRIVATE -fobjc-arc -Wall -Wextra -Werror)
 target_link_libraries(greetings-objc-check PRIVATE greetings-objc greetings-core)
 add_test(NAME greetings-objc-check COMMAND greetings-objc-check)

@@ -16,7 +16,9 @@
 static polyglue_token agent = {{0, 0}, 0, 0};
 static int agentsDestroyed = 0;
 
-static polyglue_status POLYGLUE_CALL name(void* cookie, polyglue_submit_polyglue_agents_call_agent_name submit, void* resultCookie) {
+static polyglue_status POLYGLUE_CALL name(void* cookie, polyglue_submit_polyglue_agents_call_agent_name submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
     const polyglue_bytes_view text = {(const uint8_t*)"Ada", 3};
     (void)cookie;
     return submit(resultCookie, text);
@@ -40,7 +42,7 @@ static polyglue_status POLYGLUE_CALL introduce(void* cookie, polyglue_token comp
     polyglue_token text = {{0, 0}, 0, 0};
     (void)cookie;
     (void)greeting;
-    CHECK(polyglue_agents_call_agent_name(introduced, &text) == POLYGLUE_OK);
+    CHECK(polyglue_agents_call_agent_name(introduced, &text, NULL) == POLYGLUE_OK);
     CHECK(polyglue_agents_async_broker_introduce_complete(completion, greeting) == POLYGLUE_OK);
     polyglue_value_clear(&text);
     finish(completion, execution);

@@ -1,13 +1,12 @@
-#include "polyglue-native.hpp"
-
-#include <polyglue/service-registry.hpp>
-
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <variant>
+
+#include "polyglue-native.hpp"
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -86,7 +85,7 @@ int main() {
     polyglue_replies_variant_flag invalid{};
     invalid.tag = 9;
     polyglue_replies_variant_flag result{};
-    CHECK(polyglue_replies_call_service_toggle(owner, invalid, &result) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_replies_call_service_toggle(owner, invalid, &result, nullptr) == POLYGLUE_INVALID_ARGUMENT);
 
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     polyglue::ServiceRegistry::clear<replies::Service>();

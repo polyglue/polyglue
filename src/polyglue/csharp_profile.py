@@ -1,0 +1,400 @@
+import json
+from itertools import count
+
+from jinja2 import Environment
+
+from polyglue.name_words import NAME_WORDS
+from polyglue.native_contract import contract_words
+from polyglue.native_enum import NativeEnum
+from polyglue.native_field import NativeField
+from polyglue.native_interface import NativeInterface
+from polyglue.native_names import camel_from_snake
+from polyglue.native_operation import NativeOperation
+from polyglue.native_plan import NativePlan
+from polyglue.native_type import NativeType
+from polyglue.semantic_error import SemanticError
+from polyglue.source_span import SourceSpan
+from polyglue.word_layout import WordLayout
+
+INTEGER_BITS = {"sbyte": 8, "short": 16, "int": 32, "long": 64}
+INTEGERS = {"int8_t": ("sbyte", True), "uint8_t": ("byte", False), "int16_t": ("short", True), "uint16_t": ("ushort", False), "int32_t": ("int", True), "uint32_t": ("uint", False), "int64_t": ("long", True), "uint64_t": ("ulong", False)}
+SUPPORT_TYPES = {
+    "PolyGlueBridge",
+    "PolyGlueBytesView",
+    "PolyGlueCall",
+    "PolyGlueCodecs",
+    "PolyGlueConstants",
+    "PolyGlueDecoder",
+    "PolyGlueDispatcher",
+    "PolyGlueException",
+    "PolyGlueHost",
+    "PolyGlueImplementable",
+    "PolyGlueLibrary",
+    "PolyGlueNative",
+    "PolyGlueOperation",
+    "PolyGlueOwner",
+    "PolyGlueProvider",
+    "PolyGlueService",
+    "PolyGlueServices",
+    "PolyGlueSettlement",
+    "PolyGlueStatus",
+    "PolyGlueTake",
+    "PolyGlueToken",
+    "PolyGlueValues",
+    "PolyGlueWords",
+    "ServiceRegistry",
+    "System",
+}
+# The object members every generated class already has, and the names the generated proxies use themselves.
+CLASS_MEMBERS = {"Dispose", "Equals", "Finalize", "GetHashCode", "GetType", "MemberwiseClone", "Owner", "ToString"}
+KEYWORDS = {
+    "abstract",
+    "as",
+    "base",
+    "bool",
+    "break",
+    "byte",
+    "case",
+    "catch",
+    "char",
+    "checked",
+    "class",
+    "const",
+    "continue",
+    "decimal",
+    "default",
+    "delegate",
+    "do",
+    "double",
+    "else",
+    "enum",
+    "event",
+    "explicit",
+    "extern",
+    "false",
+    "finally",
+    "fixed",
+    "float",
+    "for",
+    "foreach",
+    "goto",
+    "if",
+    "implicit",
+    "in",
+    "int",
+    "interface",
+    "internal",
+    "is",
+    "lock",
+    "long",
+    "namespace",
+    "new",
+    "null",
+    "object",
+    "operator",
+    "out",
+    "override",
+    "params",
+    "private",
+    "protected",
+    "public",
+    "readonly",
+    "ref",
+    "return",
+    "sbyte",
+    "sealed",
+    "short",
+    "sizeof",
+    "stackalloc",
+    "static",
+    "string",
+    "struct",
+    "switch",
+    "this",
+    "throw",
+    "true",
+    "try",
+    "typeof",
+    "uint",
+    "ulong",
+    "unchecked",
+    "unsafe",
+    "ushort",
+    "using",
+    "virtual",
+    "void",
+    "volatile",
+    "while",
+}
+
+
+# C# reaches the C ABI through P/Invoke and one generated native glue library. Values cross as 64-bit words with byte slots for text and bytes, the protocol the Dart and WASM glue share.
+class CsharpProfile:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, namespace: str | None = None, library: str | None = None, header: str = '"polyglue-native.h"') -> None:
+        self.span = span
+        self.header = header
+        self.namespace = namespace or ".".join(CsharpProfile.pascal(part) for part in plan.module)
+        self.library = library or "polyglue-" + "-".join(plan.module).replace("_", "-")
+        self.contract = contract_words(plan)
+        self.contract_entry = f"polyglue_csharp_check_contract_{'_'.join(plan.module)}"
+        self.glue = plan
+        self.validate(plan)
+        self.layout = WordLayout(plan, span, "CSHARP")
+        self.names = count()
+
+    @staticmethod
+    def pascal(text: str) -> str:
+        camel = camel_from_snake(text)
+        return camel[:1].upper() + camel[1:]
+
+    @staticmethod
+    def escape(name: str) -> str:
+        return f"@{name}" if name in KEYWORDS else name
+
+    @staticmethod
+    def parameter(field: NativeField) -> str:
+        return CsharpProfile.escape(NAME_WORDS.resolve(field.logical_name, "camelCase"))
+
+    def unsupported(self, message: str) -> SemanticError:
+        return SemanticError("NATIVE_UNSUPPORTED", f"{message} is not available in C# yet", self.span)
+
+    def validate(self, plan: NativePlan) -> None:
+        for record in plan.records:
+            if record.type.variant:
+                raise self.unsupported("A variant")
+
+            for field in record.fields:
+                self.check_value(field.type, f"Field {record.type.cpp_name}.{field.cpp_name}")
+
+        for constant in plan.constants:
+            if not CsharpProfile.literal(constant.type):
+                raise self.unsupported(f"Constant {constant.cpp_name} of a type other than bool, integer, float or string")
+
+        for interface in plan.interfaces:
+            if interface.callback:
+                raise self.unsupported(f"Callback {interface.cpp_name}")
+
+            for operation in (*interface.operations, *interface.statics):
+                self.check_operation(interface, operation)
+
+        self.check_names(plan)
+
+    def check_operation(self, interface: NativeInterface, operation: NativeOperation) -> None:
+        label = f"Operation {interface.cpp_name}.{operation.cpp_name}"
+
+        if operation.async_contract is not None and interface.implementable_in("csharp"):
+            raise self.unsupported(f"{label}: a C# implementation of an async operation")
+
+        for argument in operation.arguments:
+            self.check_value(argument.type, label, direct=True)
+
+        if operation.result.c_name != "void":
+            self.check_value(operation.result, label, direct=True)
+
+    # Records, optionals and scalars cross anywhere. An interface reference crosses only as a direct argument or result.
+    def check_value(self, native_type: NativeType, label: str, *, direct: bool = False) -> None:
+        if native_type.optional_payload is not None:
+            if native_type.optional_payload.interface:
+                raise self.unsupported(f"{label}: an optional interface reference")
+
+            self.check_value(native_type.optional_payload, label)
+            return
+
+        if native_type.interface:
+            if not direct:
+                raise self.unsupported(f"{label}: an interface reference inside a value")
+
+            return
+
+        if native_type.record and not native_type.variant and not native_type.captures_providers and not native_type.captures_buffers:
+            return
+
+        if native_type.nominal or CsharpProfile.literal(native_type) or native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+            return
+
+        raise self.unsupported(f"{label}: type {native_type.cpp_name}")
+
+    @staticmethod
+    def literal(native_type: NativeType) -> bool:
+        return native_type.boolean or bool(native_type.float_width) or native_type.c_name in INTEGERS or native_type.value_kind == "POLYGLUE_VALUE_UTF8"
+
+    def check_names(self, plan: NativePlan) -> None:
+        types = [record.type.cpp_name for record in plan.records] + [definition.type.cpp_name for definition in plan.enums] + [interface.cpp_name for interface in plan.interfaces]
+        helpers = [f"{interface.cpp_name}{suffix}" for interface in plan.interfaces for suffix in ("Binding", "Dispatcher", "Proxy", "Service")]
+
+        segments = set(self.namespace.split("."))
+
+        for name in types:
+            # A type named like its namespace hides one of them from code that imports the namespace.
+            if name in segments:
+                raise SemanticError("CSHARP_NAME_COLLISION", f"C# type name {name} matches a segment of the namespace {self.namespace}. Set targets.csharp.namespace to another namespace", self.span)
+
+            if name in SUPPORT_TYPES or types.count(name) > 1 or name in helpers:
+                raise SemanticError("CSHARP_NAME_COLLISION", f"C# type name {name} collides with another generated or support type", self.span)
+
+        for record in plan.records:
+            for field in record.fields:
+                if field.cpp_name in {record.type.cpp_name, *CLASS_MEMBERS}:
+                    raise SemanticError("CSHARP_NAME_COLLISION", f"C# property {record.type.cpp_name}.{field.cpp_name} collides with its record or an object member", self.span)
+
+        for interface in plan.interfaces:
+            for operation in (*interface.operations, *interface.statics):
+                if operation.cpp_name in {interface.cpp_name, *CLASS_MEMBERS}:
+                    raise SemanticError("CSHARP_NAME_COLLISION", f"C# method {interface.cpp_name}.{operation.cpp_name} collides with its type or an object member", self.span)
+
+    def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        def render(template: str, **context: object) -> bytes:
+            return environment.get_template(f"csharp/{template}").render(profile=self, plan=plan, **context).encode("utf-8")
+
+        files = {"polyglue-csharp.cpp": render("bindings.cpp.jinja")}
+
+        for record in plan.records:
+            files[f"csharp/{record.type.cpp_name}.cs"] = render("record.cs.jinja", record=record)
+
+        for definition in plan.enums:
+            files[f"csharp/{definition.type.cpp_name}.cs"] = render("enum.cs.jinja", definition=definition)
+
+        for interface in plan.interfaces:
+            files[f"csharp/{interface.cpp_name}.cs"] = render("interface.cs.jinja", interface=interface)
+            files[f"csharp/{interface.cpp_name}Binding.cs"] = render("binding.cs.jinja", interface=interface)
+
+            if interface.implementable_in("csharp"):
+                files[f"csharp/{interface.cpp_name}Proxy.cs"] = render("proxy.cs.jinja", interface=interface)
+                files[f"csharp/{interface.cpp_name}Dispatcher.cs"] = render("dispatcher.cs.jinja", interface=interface)
+
+            if not interface.pure_static:
+                files[f"csharp/{interface.cpp_name}Service.cs"] = render("service.cs.jinja", interface=interface)
+
+        if plan.constants:
+            files["csharp/PolyGlueConstants.cs"] = render("constants.cs.jinja")
+
+        files["csharp/PolyGlueCodecs.cs"] = render("codecs.cs.jinja")
+        files["csharp/PolyGlueNative.cs"] = render("native.cs.jinja")
+        files["csharp/PolyGlueLibrary.cs"] = render("library.cs.jinja")
+        files["csharp/PolyGlueServices.cs"] = render("services.cs.jinja")
+        return files
+
+    def type(self, native_type: NativeType) -> str:
+        if native_type.optional_payload is not None:
+            return f"{self.type(native_type.optional_payload)}?"
+
+        if native_type.boolean:
+            return "bool"
+
+        if native_type.float_width:
+            return "float" if native_type.float_width == 32 else "double"
+
+        if native_type.value_kind:
+            return "string" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "byte[]"
+
+        if native_type.c_name in INTEGERS:
+            return INTEGERS[native_type.c_name][0]
+
+        if native_type.c_name == "void":
+            return "void"
+
+        return native_type.cpp_name
+
+    def result_type(self, operation: NativeOperation) -> str:
+        if operation.async_contract is not None:
+            return "global::System.Threading.Tasks.Task" if operation.result.c_name == "void" else f"global::System.Threading.Tasks.Task<{self.type(operation.result)}>"
+
+        return self.type(operation.result)
+
+    def native_name(self, operation: NativeOperation, kind: str = "Invoke") -> str:
+        return kind + CsharpProfile.pascal(operation.function)
+
+    # A local name for a present optional, unique within one generated file.
+    def local(self) -> str:
+        return f"present{next(self.names)}"
+
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str, values: str, call: str = "call", transfer: bool = False) -> str:
+        if native_type.optional_payload is not None:
+            present = self.local()
+            payload = self.encode(native_type.optional_payload, present, words, f"{offset} + 1", values, call, transfer)
+            return f"if ({value} is {{ }} {present}) {{ {words}[{offset}] = 1UL; {payload} }} else {{ {words}[{offset}] = 0UL; }}"
+
+        if native_type.boolean:
+            return f"{words}[{offset}] = PolyGlueWords.EncodeBool({value});"
+
+        if native_type.float_width:
+            return f"{words}[{offset}] = PolyGlueWords.EncodeFloat{native_type.float_width}({value});"
+
+        if native_type.value_kind:
+            writer = "WriteText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "WriteBytes"
+            return f"PolyGlueValues.{writer}({values}, {offset}, {value});"
+
+        # A caller lends a reference for the call, and a C# implementation hands native code an owner for its result.
+        if native_type.interface:
+            if transfer:
+                return f"{native_type.cpp_name}Binding.Transfer({value}, {words}, {offset});"
+
+            return f"{native_type.cpp_name}Binding.Lend({value}, {call}, {words}, {offset});"
+
+        if native_type.record or native_type.nominal:
+            return f"PolyGlueCodecs.Write{native_type.cpp_name}({value}, {words}, {offset}, {values});"
+
+        signed = INTEGERS[native_type.c_name][1]
+        return f"{words}[{offset}] = PolyGlueWords.EncodeSigned({value});" if signed else f"{words}[{offset}] = (ulong){value};"
+
+    def decode(self, native_type: NativeType, words: str, offset: str, values: str, retain: bool = False) -> str:
+        if native_type.optional_payload is not None:
+            optional = self.type(native_type)
+            payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", values, retain)
+            return f"({words}[{offset}] switch {{ 0UL => ({optional})null, 1UL => ({optional}){payload}, _ => throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor) }})"
+
+        if native_type.boolean:
+            return f"PolyGlueWords.DecodeBool({words}[{offset}])"
+
+        if native_type.float_width:
+            return f"PolyGlueWords.DecodeFloat{native_type.float_width}({words}[{offset}])"
+
+        if native_type.value_kind:
+            reader = "ReadText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "ReadBytes"
+            return f"PolyGlueValues.{reader}({values}, {offset})"
+
+        # A caller takes over a reference a native call returned, and a C# implementation retains one lent for its call.
+        if native_type.interface:
+            return f"{native_type.cpp_name}Binding.{'Retain' if retain else 'Adopt'}({words}, {offset})"
+
+        if native_type.record:
+            return f"PolyGlueCodecs.Read{native_type.cpp_name}({words}, {offset}, {values})"
+
+        if native_type.nominal:
+            return f"PolyGlueCodecs.Read{native_type.cpp_name}({words}[{offset}])"
+
+        return f"unchecked(({INTEGERS[native_type.c_name][0]}){words}[{offset}])"
+
+    # Constants keep their exact value: text through JSON escapes C# also reads, floats through their bits and integer extremes through the type's limits.
+    def constant(self, constant: NativeField) -> tuple[str, str]:
+        assert constant.default is not None
+        payload = constant.default.payload
+        native_type = constant.type
+
+        if native_type.boolean:
+            return "const", "true" if payload else "false"
+
+        if isinstance(payload, bytes):
+            return "const", json.dumps(payload.decode("utf-8"))
+
+        if native_type.float_width:
+            bits = f"0x{int(payload):X}U" if native_type.float_width == 32 else f"0x{int(payload):X}UL"
+            converter = "UInt32BitsToSingle" if native_type.float_width == 32 else "UInt64BitsToDouble"
+            return "static readonly", f"global::System.BitConverter.{converter}({bits})"
+
+        name, signed = INTEGERS[native_type.c_name]
+        number = int(payload)
+
+        if signed and number == -(1 << (INTEGER_BITS[name] - 1)):
+            return "const", f"{name}.MinValue"
+
+        suffix = {"uint": "U", "long": "L", "ulong": "UL"}.get(name, "")
+        return "const", f"({name})({number}{suffix})" if suffix == "" else f"{number}{suffix}"
+
+    # The pattern that matches every declared member of a closed enum.
+    @staticmethod
+    def declared(definition: NativeEnum) -> str:
+        return " or ".join(f"{definition.type.cpp_name}.{member.cpp_name}" for member in definition.members)
+
+    def provided(self, interface: NativeInterface) -> bool:
+        return interface.implementable_in("csharp")

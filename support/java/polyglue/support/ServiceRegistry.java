@@ -1,0 +1,90 @@
+package polyglue.support;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.ToIntFunction;
+
+/**
+ * Every interface has one service slot in the process runtime. Any layer can set it, the last implementation set wins and every caller reaches it.
+ *
+ * <p>The slot of an interface is reached through its class, as in {@code ServiceRegistry.get(Store.class)}.
+ */
+public final class ServiceRegistry {
+    private static final ConcurrentHashMap<Class<?>, ServiceBinding<?>> BINDINGS = new ConcurrentHashMap<>();
+
+    private ServiceRegistry() {}
+
+    /** Sets the implementation every layer reaches through the interface, replacing the previous one. */
+    public static <T> void set(Class<T> type, T implementation) {
+        binding(type).set(type.cast(implementation));
+    }
+
+    /** Gets the interface. The service reaches the current implementation at every call, so it can be obtained before any layer sets it. Close it when it is no longer needed. */
+    public static <T> T get(Class<T> type) {
+        return binding(type).get();
+    }
+
+    public static void clear(Class<?> type) {
+        binding(type).clear();
+    }
+
+    public static boolean contains(Class<?> type) {
+        return binding(type).contains();
+    }
+
+    /** Releases the Java implementations whose last native reference was dropped on a thread without a JVM. Call it from a JVM thread. */
+    public static void drainDeferredReleases() {
+        PolyGlueRuntimeError.check(nativeDrain());
+    }
+
+    /** The process runtime is created by the first call that needs it and is never closed. */
+    public static PolyGlueContext context() {
+        long[] token = new long[4];
+        PolyGlueRuntimeError.check(nativeContext(token));
+        return new PolyGlueContext(token);
+    }
+
+    public static void setProvider(Function<PolyGlueContext, PolyGlueProvider> bind, ToIntFunction<long[]> publish) {
+        try (PolyGlueProvider owner = bind.apply(context())) {
+            PolyGlueRuntimeError.check(publish.applyAsInt(owner.borrow()));
+        }
+    }
+
+    public static PolyGlueProvider lookUp(ToIntFunction<long[]> publish) {
+        return PolyGlueProvider.acquire(publish);
+    }
+
+    public static boolean query(ToIntFunction<int[]> read) {
+        int[] present = new int[1];
+        PolyGlueRuntimeError.check(read.applyAsInt(present));
+        return present[0] != 0;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> ServiceBinding<T> binding(Class<T> type) {
+        return (ServiceBinding<T>) BINDINGS.computeIfAbsent(type, ServiceRegistry::create);
+    }
+
+    // A generated interface names its binding, which lives in the interface's own package and has a private constructor.
+    private static ServiceBinding<?> create(Class<?> type) {
+        PolyGlueService service = type.getAnnotation(PolyGlueService.class);
+
+        if (service == null) {
+            throw new PolyGlueRuntimeError(PolyGlueStatus.InvalidArgument);
+        }
+
+        try {
+            Constructor<? extends ServiceBinding<?>> constructor = service.value().getDeclaredConstructor();
+            constructor.setAccessible(true);
+            return constructor.newInstance();
+        } catch (NoSuchMethodException | InstantiationException | IllegalAccessException | InvocationTargetException error) {
+            throw new PolyGlueRuntimeError(PolyGlueStatus.IncompatibleContract);
+        }
+    }
+
+    private static native int nativeContext(long[] output);
+
+    private static native int nativeDrain();
+}

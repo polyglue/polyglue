@@ -86,13 +86,15 @@ Status Runtime::create(detail::Token scope, const polyglue_provider_descriptor& 
         return Status::ResourceExhausted;
     }
 
+    // The ticket is stored before the provider accepts its cookie, so a failed insertion leaves the cookie with the caller.
     auto provider = std::make_shared<Provider>(context, attachment, descriptor);
+    const auto entry = storedTickets.emplace(token.ticket, Ticket{token.context, provider}).first;
 
     if (!provider->accept()) {
+        storedTickets.erase(entry);
         return Status::ResourceExhausted;
     }
 
-    storedTickets.emplace(token.ticket, Ticket{token.context, provider});
     owner = token;
     return Status::Ok;
 }

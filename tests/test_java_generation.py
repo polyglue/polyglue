@@ -1,0 +1,210 @@
+import pytest
+
+from polyglue.compiler import Compiler
+from polyglue.semantic_error import SemanticError
+
+VALUES = """
+/// A shade.
+enum Shade { Light = 0, Dark = -1, }
+flags Access { Read = 1, Audit = 2147483648, }
+record Inner { label: string; }
+/// A member.
+@deprecated("Use Person")
+record Member {
+    id: uuid;
+    name: string;
+    avatar: bytes;
+    tiny: uint8;
+    small: uint16;
+    medium: uint32;
+    large: uint64;
+    level: int8;
+    rank: int16;
+    count: int32;
+    total: int64;
+    rating: float32;
+    score: float64;
+    shade: Shade;
+    access: Access;
+    joined: date;
+    seen: timestamp;
+    session: duration;
+    nickname: optional<string>;
+    picture: optional<bytes>;
+    cap: optional<uint64>;
+    weight: optional<float32>;
+    inner: Inner;
+    active: bool;
+}
+interface Notifier +cpp +java { deliver(message: string): int32; }
+interface Ledger +cpp {
+    static create(owner: string): Ledger;
+    save(member: Member): Member;
+    find(name: string): optional<Member>;
+    announce(notifier: Notifier, message: string): int32;
+    relay(notifier: Notifier): Notifier;
+    nothing(): void;
+}
+interface Bank +cpp { async total(first: int64): int64; async rest(): void; }
+interface Clock +java { now(): timestamp; async later(by: duration): timestamp; async pause(): void; tick(): void; }
+interface Setup +cpp { static install(): void; }
+"""
+
+
+def generate(tmp_path, source: str, targets: str = "java: {package: app.ledger}", target: str = "java"):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    config = tmp_path / "module.yaml"
+    config.write_text(f"module: {{name: ledger}}\nsources: [ledger.idl]\ntargets:\n  cpp: {{}}\n  {targets}\n", encoding="utf-8")
+    (tmp_path / "ledger.idl").write_text(source, encoding="utf-8")
+    output = tmp_path / target
+    paths = Compiler.from_file(config).generate(target, output)
+    return output, paths
+
+
+def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_path):
+    output, paths = generate(tmp_path, VALUES)
+    package = output / "java/app/ledger"
+
+    names = ("Shade", "Access", "Inner", "Member", "PolyGlueCodecs", "Notifier", "NotifierBinding", "Ledger", "LedgerBinding", "Bank", "BankBinding", "Clock", "ClockBinding", "Setup", "SetupBinding")
+    assert {f"java/app/ledger/{name}.java" for name in names} <= set(paths)
+    assert "polyglue-java.cpp" in paths
+    assert (output / "support/java/polyglue/support/ServiceRegistry.java").is_file()
+    assert (output / "support/jni/owner.cpp").is_file()
+    assert not (output / "support/kotlin").exists()
+
+    member = (package / "Member.java").read_text(encoding="utf-8")
+    assert "@java.lang.Deprecated\npublic final class Member {" in member
+    assert " * @deprecated Use Person" in member
+    assert "private final short storedTiny;" in member and "private final java.math.BigInteger storedLarge;" in member
+    assert 'storedAvatar = java.util.Objects.requireNonNull(avatar, "avatar").clone();' in member
+    assert "storedPicture = picture == null ? null : picture.clone();" in member
+    assert 'storedName = java.util.Objects.requireNonNull(name, "name");' in member
+    assert "storedCount = count;" in member
+    assert "Float.floatToIntBits(storedRating) == Float.floatToIntBits(that.storedRating)" in member
+    assert "Double.doubleToLongBits(storedScore) == Double.doubleToLongBits(that.storedScore)" in member
+    assert "java.util.Arrays.equals(storedAvatar, that.storedAvatar)" in member
+    assert "storedActive == that.storedActive" in member
+
+    codecs = (package / "PolyGlueCodecs.java").read_text(encoding="utf-8")
+    assert "(short) (words[offset + 4] & 0xFFL)" in codecs
+    assert "(int) (words[offset + 5] & 0xFFFFL)" in codecs
+    assert ", words[offset + 6] & 0xFFFFFFFFL," in codecs
+    assert "polyglue.support.Values.decodeUnsigned64(words[offset + 7])" in codecs
+    assert "(byte) words[offset + 8]" in codecs and "(int) words[offset + 10], words[offset + 11]," in codecs
+    assert "Shade.fromRawValue((int) words[offset + 14])" in codecs and "Access.fromBits((int) words[offset + 15])" in codecs
+    assert "words[offset + 4] = polyglue.support.Values.encodeUnsigned(value.tiny(), 0xFFL);" in codecs
+    assert "words[offset + 7] = polyglue.support.Values.encodeUnsigned64(value.large());" in codecs
+    assert "words[offset + 12] = java.lang.Float.floatToRawIntBits(value.rating()) & 0xFFFFFFFFL;" in codecs
+    assert "words[offset + 14] = polyglue.support.Values.require(value.shade()).rawValue() & 0xFFFFFFFFL;" in codecs
+    assert "polyglue.support.Values.writeUuid(value.id(), words, offset + 0);" in codecs
+    assert "references[offset + 3] = polyglue.support.Values.encodeBytes(value.avatar());" in codecs
+    assert "static java.lang.Float readPolyglueLedgerOptionalFloat32(long[] words, int offset)" in codecs
+
+    flags = (package / "Access.java").read_text(encoding="utf-8")
+    assert "public static final Access Audit = new Access((int) 2147483648L);" in flags
+    assert "            case -1:\n                return Dark;" in (package / "Shade.java").read_text(encoding="utf-8")
+
+    ledger = (package / "Ledger.java").read_text(encoding="utf-8")
+    assert "@polyglue.support.PolyGlueService(LedgerBinding.class)\npublic abstract class Ledger implements java.lang.AutoCloseable {" in ledger
+    assert "    public static Ledger create(java.lang.String owner) {\n        return LedgerBinding.create(owner);" in ledger
+    assert "public abstract void nothing();" in ledger
+    assert "public interface Notifier extends java.lang.AutoCloseable {" in (package / "Notifier.java").read_text(encoding="utf-8")
+    assert "java.util.concurrent.CompletableFuture<java.lang.Void> rest();" in (package / "Bank.java").read_text(encoding="utf-8")
+    assert "public final class Setup {\n    private Setup() {}" in (package / "Setup.java").read_text(encoding="utf-8")
+
+    binding = (package / "LedgerBinding.java").read_text(encoding="utf-8")
+    assert "static final class Proxy extends Ledger implements polyglue.support.PolyGlueReference {" in binding
+    assert "throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.UnsupportedCapability);" in binding
+    assert "try (polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller()) {" in binding
+    assert "private static native int nativeStatic(int operation" in binding
+    assert "private static native int nativeBind" not in binding
+
+    clock = (package / "ClockBinding.java").read_text(encoding="utf-8")
+    assert "return polyglue.support.AsyncProvider.dispatch(execution, () -> provider.later(by), value -> {" in clock
+    assert "polyglue.support.ServiceRegistry.setProvider(context -> bind(implementation, context), owner -> nativeSet(owner));" in clock
+    assert "private static native void nativeFinish(" in clock
+
+    bank = (package / "BankBinding.java").read_text(encoding="utf-8")
+    assert "return polyglue.support.AsyncConsumer.start(storedContext, (polyglueResult, polyglueResultBytes) -> null," in bank
+
+    glue = (output / "polyglue-java.cpp").read_text(encoding="utf-8")
+    assert "Java_app_ledger_ClockBinding_nativeBind" in glue
+    assert "Java_app_ledger_LedgerBinding_nativeBind" not in glue
+
+
+def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(tmp_path):
+    output, _ = generate(tmp_path, "record Point { x: int32; }", "java: {package: app.ledger}\n  kotlin: {}", "kotlin")
+    assert (output / "kotlin/app/ledger/kotlin/Point.kt").is_file()
+
+    default, _ = generate(tmp_path / "derived", "record Point { x: int32; }", "java: {}\n  kotlin: {}", "kotlin")
+    assert (default / "kotlin/polyglue/generated/ledger/kotlin/Point.kt").is_file()
+
+    chosen, _ = generate(tmp_path / "chosen", "record Point { x: int32; }", "java: {}\n  kotlin: {package: app.kotlin.points}", "kotlin")
+    assert (chosen / "kotlin/app/kotlin/points/Point.kt").is_file()
+
+    alone, _ = generate(tmp_path / "alone", "record Point { x: int32; }", "kotlin: {}", "kotlin")
+    assert (alone / "kotlin/polyglue/generated/ledger/Point.kt").is_file()
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ("const Limit: int32 = 1;", "Java constants"),
+        ("record Box<T> { value: T; } specialize Box<int32> as IntBox;", "Java specialization aliases"),
+        ("variant Shape { Dot; }", "Java variants"),
+        ("record Point { x: int32 = 1; }", "field defaults"),
+        ("record Point { xs: list<int32>; }", "Java arrays, lists"),
+        ("record Point { xs: list<string>; }", "Java arrays, lists"),
+        ("record Point { xs: optional<array<int32>>; }", "Java arrays, lists"),
+        ("interface Store +cpp { load(): Result<int32, int32>; }", "Java arrays, lists"),
+        ("callback Done(value: int32): void;", "Java callbacks such as Done"),
+        ("callback Done(value: int32): void; interface Store +cpp { run(done: Done): void; }", "Java callbacks such as Done"),
+        ("interface Store +cpp { send(name: string, values: set<int32>): void; }", "Java arrays, lists"),
+    ],
+)
+def test_java_rejects_declarations_it_does_not_generate_yet(tmp_path, source, message):
+    with pytest.raises(SemanticError, match=message) as error:
+        generate(tmp_path, source)
+
+    assert error.value.code == "NATIVE_UNSUPPORTED"
+
+
+def test_java_rejects_imports(tmp_path):
+    (tmp_path / "domain").mkdir()
+    (tmp_path / "domain/module.yaml").write_text("module: {name: domain}\nsources: [domain.idl]\n", encoding="utf-8")
+    (tmp_path / "domain/domain.idl").write_text("record Point { x: int32; }", encoding="utf-8")
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: app}\nsources: [app.idl]\ndependencies:\n  domain: {path: domain/module.yaml}\ntargets:\n  java: {}\n", encoding="utf-8")
+    (tmp_path / "app.idl").write_text("import domain.Point; record Line { start: Point; }", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="imports another module") as error:
+        Compiler.from_file(config).generate("java", tmp_path / "java")
+
+    assert error.value.code == "NATIVE_UNSUPPORTED"
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ("enum Mode { Ready = 0, } record Mode2 { x: int32; } interface Store +cpp { equals(other: int32): bool; }", "java.lang.Object member: equals"),
+        ('record Point { x: int32; } interface Store +cpp { move(@java.name("default") to: int32): void; }', "Java identifier is a keyword: default"),
+        ('enum Mode { @java.name("new") Ready = 0, }', "Java identifier is a keyword: new"),
+        ('@java.name("PolyGlueCodecs") record Point { x: int32; }', "Java type name is already used: PolyGlueCodecs"),
+        ('@java.name("class") record Point { x: int32; }', "Java type name is already used: class"),
+    ],
+)
+def test_java_rejects_names_it_cannot_emit(tmp_path, source, message):
+    with pytest.raises(SemanticError, match=message) as error:
+        generate(tmp_path, source)
+
+    assert error.value.code == "JAVA_NAME_COLLISION"
+
+
+def test_java_generates_a_module_without_records(tmp_path):
+    _, paths = generate(tmp_path, "interface Store +cpp { static open(): Store; size(): int32; }")
+    assert "java/app/ledger/PolyGlueCodecs.java" not in paths and "java/app/ledger/StoreBinding.java" in paths
+
+
+def test_java_type_names_may_reuse_kotlin_support_and_registry_names(tmp_path):
+    _, paths = generate(tmp_path, "record PolyGlueRuntimeError { x: int32; } record StoreRegistry { y: int32; } interface Store +cpp { run(): void; }")
+    assert "java/app/ledger/PolyGlueRuntimeError.java" in paths and "java/app/ledger/StoreRegistry.java" in paths

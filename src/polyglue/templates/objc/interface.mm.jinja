@@ -73,7 +73,7 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 {% if operation.async_prefix %}
 {{ async_entry(operation, profile, "id<" ~ name ~ ">") }}
 {% else %}
-{{ sync_entry(operation, profile, "id<" ~ name ~ ">", send(operation, profile)) }}
+{{ sync_entry(operation, profile, "id<" ~ name ~ ">", send(operation, profile), interface.identity ~ "." ~ operation.logical_name) }}
 {% endif %}
 
 {% endfor %}

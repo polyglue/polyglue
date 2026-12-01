@@ -34,6 +34,32 @@ class ErrorText {
     static std::string textOf(polyglue_bytes_view view) {
         return std::string(reinterpret_cast<const char*>(view.data), static_cast<std::size_t>(view.size));
     }
+
+    // A published text keeps at most the detail limit and never splits a UTF-8 sequence, so a long provider message still crosses.
+    static polyglue_bytes_view bounded(polyglue_bytes_view view) noexcept {
+        if (view.size != 0 && view.data == nullptr) {
+            return polyglue_bytes_view{nullptr, 0};
+        }
+
+        auto size = view.size > POLYGLUE_MAX_ERROR_DETAIL_BYTES ? POLYGLUE_MAX_ERROR_DETAIL_BYTES : view.size;
+
+        while (size > 0 && size < view.size && (view.data[size] & 0xC0U) == 0x80U) {
+            --size;
+        }
+
+        return polyglue_bytes_view{view.data, size};
+    }
+
+    static polyglue_bytes_view safe(polyglue_bytes_view view, polyglue_status code) noexcept {
+        const auto cut = bounded(view);
+
+        if (validText(cut)) {
+            return cut;
+        }
+
+        const char* name = polyglue_status_name(code);
+        return polyglue_error_text(name != nullptr ? name : "UNKNOWN_STATUS");
+    }
 };
 
 }  // namespace polyglue
@@ -76,4 +102,16 @@ extern "C" polyglue_bytes_view POLYGLUE_CALL polyglue_error_details_message(cons
 
 extern "C" void POLYGLUE_CALL polyglue_error_details_destroy(polyglue_error_details* details) {
     delete details;
+}
+
+extern "C" void POLYGLUE_CALL polyglue_error_details_publish(polyglue_error_details** details, polyglue_status code, polyglue_bytes_view operation, polyglue_bytes_view phase, polyglue_bytes_view message) {
+    if (details == nullptr || *details != nullptr || code == POLYGLUE_OK || code > POLYGLUE_STATUS_LAST) {
+        return;
+    }
+
+    const auto created = polyglue_error_details_create(code, ErrorText::safe(operation, code), ErrorText::safe(phase, code), ErrorText::safe(message, code), details);
+
+    if (created != POLYGLUE_OK) {
+        *details = nullptr;
+    }
 }

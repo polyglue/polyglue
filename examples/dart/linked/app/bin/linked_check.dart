@@ -17,7 +17,7 @@ final class DartReader implements shelf.Reader {
 }
 
 // The library module passes the records, enums, flags and interfaces of the shelf module, and one native library holds the glue of both.
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
   final bindings = NativeBindings.attach(library);
 
@@ -41,6 +41,7 @@ void main(List<String> args) {
       desk.close();
     }
   } finally {
+    await bindings.drainCallbacks();
     bindings.close();
   }
 

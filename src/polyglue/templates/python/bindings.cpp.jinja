@@ -1,0 +1,221 @@
+{% from "tagged-word-codecs.cpp.jinja" import codec, write_value %}
+{% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
+#define PY_SSIZE_T_CLEAN
+#include <Python.h>
+
+#include {{ profile.header }}
+
+#include <polyglue/float-word.hpp>
+#include <polyglue/error-details.h>
+#include <polyglue/uuid-abi.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <polyglue/byte-values.hpp>
+#include <polyglue/python-call.hpp>
+#include <polyglue/python-provider.hpp>
+#include <polyglue/python-ref.hpp>
+#include <polyglue/python-words.hpp>
+#include <polyglue/word-references.hpp>
+#include <utility>
+
+namespace polyglue_python = polyglue::python;
+
+namespace {{ plan.namespace }}::detail {
+
+// The Python glue of this module: the codecs between C values and Python words and the provider entry of every operation Python implements.
+class WordBridge {
+   public:
+{% filter indent(4, first=true) %}
+{% for layout in profile.glue.value_layouts + profile.glue.results if not (layout.record_element is defined and layout.record_element) and not (layout.set_key is defined and layout.set_key) %}
+{{ codec(layout, profile, jni=false, packed_lists=false) | trim }}
+
+{% endfor %}
+{% for interface in plan.interfaces if interface.implementable_in("python") %}
+{% for operation in interface.operations %}
+{{ provide(operation, loop.index0, profile, "polyglue_python", interface.identity ~ "." ~ operation.logical_name) -}}
+{% endfor %}
+static inline const {{ interface.c_name }}_table {{ interface.c_name }}_python_table = {
+    {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+{% for operation in interface.operations %}
+    {{ ("provide_" ~ operation.function) | camel }},
+{% endfor %}
+};
+
+{% endfor %}
+{% endfilter %}
+};
+
+// The functions the generated Python package calls. Each one decodes its words with the interpreter lock held and releases the lock while native code runs.
+class Module {
+   public:
+    static PyObject* contract(PyObject*, PyObject*) noexcept {
+        return Py_BuildValue("(KKKK)"{% for word in profile.contract %}, {{ word }}ull{% endfor %});
+    }
+
+    static PyObject* release(PyObject*, PyObject* argument) noexcept {
+        polyglue_token token{};
+
+        if (!polyglue_python::Words::readToken(argument, token)) {
+            return nullptr;
+        }
+
+        auto* saved = PyEval_SaveThread();
+        const auto status = polyglue_provider_release(token);
+        PyEval_RestoreThread(saved);
+        return PyLong_FromUnsignedLong(status);
+    }
+
+    static PyObject* retain(PyObject*, PyObject* argument) noexcept {
+        polyglue_token token{};
+        polyglue_token retained{};
+
+        if (!polyglue_python::Words::readToken(argument, token)) {
+            return nullptr;
+        }
+
+        const auto status = polyglue_provider_retain(token, &retained);
+        return Module::tokenResult(status, retained);
+    }
+
+    static PyObject* tokenResult(polyglue_status status, const polyglue_token& token) noexcept {
+        auto words = polyglue_python::Words::token(token);
+
+        if (!words) {
+            return nullptr;
+        }
+
+        return Py_BuildValue("(IN)", static_cast<unsigned int>(status), words.release());
+    }
+{% for interface in plan.interfaces %}
+{% if interface.implementable_in("python") %}
+
+    static PyObject* {{ ("bind_" ~ interface.c_name) | camel }}(PyObject*, PyObject* dispatcher) noexcept {
+        polyglue_token owner{};
+        const auto status = polyglue_python::Provider::bind(dispatcher, WordBridge::{{ interface.c_name }}_python_table, {{ interface.c_name }}_bind, &owner);
+        return Module::tokenResult(status, owner);
+    }
+
+    static PyObject* {{ ("service_set_" ~ interface.c_name) | camel }}(PyObject*, PyObject* dispatcher) noexcept {
+        polyglue_token owner{};
+        const auto bound = polyglue_python::Provider::bind(dispatcher, WordBridge::{{ interface.c_name }}_python_table, {{ interface.c_name }}_bind, &owner);
+
+        if (bound != POLYGLUE_OK) {
+            return PyLong_FromUnsignedLong(bound);
+        }
+
+        const auto status = polyglue_service_set({{ interface.c_name }}_service_key(), owner);
+        const auto released = polyglue_provider_release(owner);
+        return PyLong_FromUnsignedLong(status != POLYGLUE_OK ? status : released);
+    }
+
+    static PyObject* {{ ("service_put_" ~ interface.c_name) | camel }}(PyObject*, PyObject* argument) noexcept {
+        polyglue_token owner{};
+
+        if (!polyglue_python::Words::readToken(argument, owner)) {
+            return nullptr;
+        }
+
+        return PyLong_FromUnsignedLong(polyglue_service_set({{ interface.c_name }}_service_key(), owner));
+    }
+{% endif %}
+{% if not interface.pure_static %}
+
+    static PyObject* {{ ("service_get_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
+        polyglue_token owner{};
+        const auto status = polyglue_service_get({{ interface.c_name }}_service_key(), &owner);
+        return Module::tokenResult(status, owner);
+    }
+
+    static PyObject* {{ ("service_clear_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
+        return PyLong_FromUnsignedLong(polyglue_service_clear({{ interface.c_name }}_service_key()));
+    }
+
+    static PyObject* {{ ("service_contains_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
+        std::uint8_t present = 0;
+        const auto status = polyglue_service_contains({{ interface.c_name }}_service_key(), &present);
+        return Py_BuildValue("(IO)", static_cast<unsigned int>(status), present != 0 ? Py_True : Py_False);
+    }
+{% endif %}
+{% for operation in (interface.operations | list) + (interface.statics | list) %}
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+{% set receiver = operation in interface.operations %}
+
+    static polyglue_status {{ ("run_" ~ operation.function) | camel }}({% if receiver %}const polyglue_token* owner, {% endif %}[[maybe_unused]] const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, [[maybe_unused]] std::uint64_t* result, polyglue::detail::ByteValues* outputValues, polyglue_error_details** details) noexcept {
+        if (!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
+            return POLYGLUE_INVALID_ARGUMENT;
+        }
+
+{{ decode_arguments(operation, profile) | indent(4, first=true) }}
+{% if output_width %}
+        {{ operation.result.owned_name or operation.result.c_name }} value{};
+{% endif %}
+        const auto status = {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
+{% if output_width %}
+
+        if (status != POLYGLUE_OK) {
+            return status;
+        }
+
+{% if operation.result.owned_name and not operation.result.interface %}
+{% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+        const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
+{% endif %}
+{% if operation.result.interface %}
+        // Python adopts the returned reference and releases it when its proxy closes.
+{% endif %}
+{{ write_value(operation.result, "value", "result", 0, "outputValues", owned=true, jni=false) | trim | indent(8, first=true) }}
+{% endif %}
+        return status;
+    }
+
+    static PyObject* {{ ("invoke_" ~ operation.function) | camel }}(PyObject*, PyObject* arguments) noexcept {
+        polyglue_python::Call call;
+
+        if (!call.parse(arguments, {{ "true" if receiver else "false" }}, {{ input_width }}, {{ input_width if input_slots else 0 }}, {{ output_width }}, {{ output_width if output_slots else 0 }})) {
+            return nullptr;
+        }
+
+        auto* saved = PyEval_SaveThread();
+        const auto status = Module::{{ ("run_" ~ operation.function) | camel }}({% if receiver %}call.owner(), {% endif %}call.arguments(), call.inputValues(), call.result(), call.outputValues(), call.details());
+        PyEval_RestoreThread(saved);
+        return call.finish(status);
+    }
+{% endfor %}
+{% endfor %}
+
+    static inline PyMethodDef methods[] = {
+        {"contract", Module::contract, METH_NOARGS, nullptr},
+        {"release", Module::release, METH_O, nullptr},
+        {"retain", Module::retain, METH_O, nullptr},
+{% for interface in plan.interfaces %}
+{% if interface.implementable_in("python") %}
+        {"{{ "bind_" ~ interface.c_name }}", Module::{{ ("bind_" ~ interface.c_name) | camel }}, METH_O, nullptr},
+        {"{{ "service_set_" ~ interface.c_name }}", Module::{{ ("service_set_" ~ interface.c_name) | camel }}, METH_O, nullptr},
+        {"{{ "service_put_" ~ interface.c_name }}", Module::{{ ("service_put_" ~ interface.c_name) | camel }}, METH_O, nullptr},
+{% endif %}
+{% if not interface.pure_static %}
+        {"{{ "service_get_" ~ interface.c_name }}", Module::{{ ("service_get_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
+        {"{{ "service_clear_" ~ interface.c_name }}", Module::{{ ("service_clear_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
+        {"{{ "service_contains_" ~ interface.c_name }}", Module::{{ ("service_contains_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
+{% endif %}
+{% for operation in (interface.operations | list) + (interface.statics | list) %}
+        {"{{ "invoke_" ~ operation.function }}", Module::{{ ("invoke_" ~ operation.function) | camel }}, METH_VARARGS, nullptr},
+{% endfor %}
+{% endfor %}
+        {nullptr, nullptr, 0, nullptr},
+    };
+
+    static inline PyModuleDef definition = {PyModuleDef_HEAD_INIT, "{{ profile.extension }}", nullptr, 0, methods, nullptr, nullptr, nullptr, nullptr};
+};
+
+}  // namespace {{ plan.namespace }}::detail
+
+PyMODINIT_FUNC PyInit_{{ profile.extension }}() {
+    return PyModule_Create(&::{{ plan.namespace }}::detail::Module::definition);
+}

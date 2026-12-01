@@ -17,12 +17,12 @@ class ErrorDetailsTest {
     static inline thread_local int allocationsBeforeFailure = -1;
 
 #define CHECK(condition)                                                                 \
-        do {                                                                                 \
-            if (!(condition)) {                                                              \
-                std::fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); \
-                std::abort();                                                                \
-            }                                                                                \
-        } while (0)
+    do {                                                                                 \
+        if (!(condition)) {                                                              \
+            std::fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); \
+            std::abort();                                                                \
+        }                                                                                \
+    } while (0)
 
     static polyglue_bytes_view view(std::string_view text) {
         return polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
@@ -92,6 +92,55 @@ class ErrorDetailsTest {
             polyglue_error_details_destroy(details);
         }
     }
+
+    // Publishing fills only an empty output, so the innermost failure of nested calls keeps its details.
+    static void testPublishFillsOnlyAnEmptyOutput() {
+        polyglue_error_details_publish(nullptr, POLYGLUE_PROVIDER_FAILED, view("op"), view("phase"), view("message"));
+
+        polyglue_error_details* details = nullptr;
+        polyglue_error_details_publish(&details, POLYGLUE_OK, view("op"), view("phase"), view("message"));
+        CHECK(details == nullptr);
+
+        polyglue_error_details_publish(&details, POLYGLUE_PROVIDER_FAILED, view("demo.Store.load"), view("provider"), view("The disk is gone"));
+        polyglue_error_details* first = details;
+        polyglue_error_details_publish(&details, POLYGLUE_INTERNAL_ERROR, view("demo.Store.save"), view("call"), view("INTERNAL_ERROR"));
+
+        CHECK(details == first && polyglue_error_details_code(details) == POLYGLUE_PROVIDER_FAILED);
+        CHECK(equal(polyglue_error_details_operation(details), "demo.Store.load") && equal(polyglue_error_details_phase(details), "provider") && equal(polyglue_error_details_message(details), "The disk is gone"));
+        polyglue_error_details_destroy(details);
+    }
+
+    // A long message is cut at a UTF-8 boundary and invalid text becomes the status name, so a provider's own text always crosses safely.
+    static void testPublishBoundsAndRepairsText() {
+        const std::string longMessage = std::string(POLYGLUE_MAX_ERROR_DETAIL_BYTES - 1, 'a') + "\xC3\xA9";
+        const std::uint8_t invalidUtf8[] = {0xC0, 0x80};
+        polyglue_error_details* details = nullptr;
+
+        polyglue_error_details_publish(&details, POLYGLUE_PROVIDER_FAILED, view("op"), view("phase"), view(longMessage));
+        CHECK(details != nullptr && polyglue_error_details_message(details).size == POLYGLUE_MAX_ERROR_DETAIL_BYTES - 1);
+        polyglue_error_details_destroy(details);
+
+        details = nullptr;
+        polyglue_error_details_publish(&details, POLYGLUE_PROVIDER_FAILED, view("op"), view("phase"), polyglue_bytes_view{invalidUtf8, sizeof(invalidUtf8)});
+        CHECK(details != nullptr && equal(polyglue_error_details_message(details), "PROVIDER_FAILED"));
+        polyglue_error_details_destroy(details);
+    }
+
+    // Failing to allocate the details leaves the output empty, and the caller keeps its own status.
+    static void testPublishUnderAllocationFailureLeavesNoDetails() {
+        bool published = false;
+
+        for (int failure = 0; !published; ++failure) {
+            polyglue_error_details* details = nullptr;
+            allocationsBeforeFailure = failure;
+            polyglue_error_details_publish(&details, POLYGLUE_PROVIDER_FAILED, view("demo.Store.load"), view("provider"), view("The disk is gone"));
+            allocationsBeforeFailure = -1;
+
+            published = details != nullptr;
+            CHECK(!published || equal(polyglue_error_details_message(details), "The disk is gone"));
+            polyglue_error_details_destroy(details);
+        }
+    }
 };
 
 }  // namespace polyglue::test
@@ -129,4 +178,7 @@ int main() {
     ErrorDetailsTest::testDetailsCopyCodeOperationPhaseAndMessage();
     ErrorDetailsTest::testDetailsRejectInvalidInputWithoutOutput();
     ErrorDetailsTest::testAllocationFailureKeepsTheStatusAndAllocatesNoDetails();
+    ErrorDetailsTest::testPublishFillsOnlyAnEmptyOutput();
+    ErrorDetailsTest::testPublishBoundsAndRepairsText();
+    ErrorDetailsTest::testPublishUnderAllocationFailureLeavesNoDetails();
 }

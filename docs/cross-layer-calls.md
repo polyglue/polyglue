@@ -735,4 +735,4 @@ C++ throws `polyglue::RuntimeError`, Swift and Kotlin throw `PolyGlueRuntimeErro
 - [Getting started](getting-started.md) builds a first module from scratch.
 - [IDL feature guide](idl-feature-guide.md) lists everything you can write in an IDL file.
 - [Configuration](configuration.md) explains `module.yaml`.
-- Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Kotlin](languages/kotlin.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md) and [JavaScript](languages/javascript.md).
+- Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Kotlin](languages/kotlin.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md), [JavaScript](languages/javascript.md), [Python](languages/python.md) and [C#](languages/csharp.md).

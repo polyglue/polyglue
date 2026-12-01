@@ -1,0 +1,24 @@
+#nullable enable
+
+namespace {{ profile.namespace }};
+
+{{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}public sealed record {{ record.type.cpp_name }}
+{
+    public {{ record.type.cpp_name }}({% for field in record.fields %}{{ profile.type(field.type) }} {{ profile.parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %})
+    {
+{% for field in record.fields if field.type.value_kind and not field.type.optional_payload %}
+        global::System.ArgumentNullException.ThrowIfNull({{ profile.parameter(field) }});
+{% endfor %}
+{% for field in record.fields %}
+{% if (field.type.optional_payload or field.type).value_kind == "POLYGLUE_VALUE_BYTES" %}
+        {{ field.cpp_name }} = {% if field.type.optional_payload %}{{ profile.parameter(field) }} is null ? null : {% endif %}(byte[]){{ profile.parameter(field) }}.Clone();
+{% else %}
+        {{ field.cpp_name }} = {{ profile.parameter(field) }};
+{% endif %}
+{% endfor %}
+    }
+{% for field in record.fields %}
+
+{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}{{ notes.deprecated(record.type.c_name ~ "." ~ field.c_name, "    ") }}    public {{ profile.type(field.type) }} {{ field.cpp_name }} { get; }
+{% endfor %}
+}

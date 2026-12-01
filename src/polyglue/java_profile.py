@@ -1,0 +1,286 @@
+from jinja2 import Environment
+
+from polyglue.instance_naming import InstanceNaming
+from polyglue.kotlin_profile import JAVA_TIME_SDK, KotlinProfile
+from polyglue.native_interface import NativeInterface
+from polyglue.native_names import camel_from_snake
+from polyglue.native_plan import NativePlan
+from polyglue.native_type import NativeType
+from polyglue.semantic_error import SemanticError
+from polyglue.source_span import SourceSpan
+
+SCALAR_TYPES = {"int8_t": "byte", "int16_t": "short", "int32_t": "int", "int64_t": "long", "uint8_t": "short", "uint16_t": "int", "uint32_t": "long", "uint64_t": "java.math.BigInteger", "float": "float", "double": "double"}
+BOXED_TYPES = {"boolean": "java.lang.Boolean", "byte": "java.lang.Byte", "short": "java.lang.Short", "int": "java.lang.Integer", "long": "java.lang.Long", "float": "java.lang.Float", "double": "java.lang.Double"}
+# An unsigned value widens to the next signed Java type, so it is checked against its own range when it crosses.
+UNSIGNED_MAXIMUMS = {"uint8_t": "0xFFL", "uint16_t": "0xFFFFL", "uint32_t": "0xFFFFFFFFL"}
+UNSIGNED_MASKS = {"uint8_t": ("short", "0xFFL"), "uint16_t": ("int", "0xFFFFL"), "uint32_t": ("long", "0xFFFFFFFFL")}
+TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.time.Instant", "Timestamp"), "duration": ("java.time.Duration", "Duration")}
+# The generated codecs of a package live in one helper class, so its name is reserved.
+RESERVED_TYPES = {"PolyGlueCodecs"}
+# Java has no keyword escape, so these names cannot be emitted as identifiers.
+DECLARATION_KEYWORDS = "abstract assert boolean break byte case catch char class const continue default do double else enum extends false final finally float for goto if implements import instanceof int interface long"
+STATEMENT_KEYWORDS = "native new null package private protected public return short static strictfp super switch synchronized this throw throws transient true try void volatile while var yield record sealed permits _"
+JAVA_KEYWORDS = frozenset(DECLARATION_KEYWORDS.split()) | frozenset(STATEMENT_KEYWORDS.split())
+OBJECT_MEMBERS = {"clone", "close", "equals", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
+
+
+# Java shares the JNI glue, the word layout and the binding names of the Kotlin backend, so both reach the same C ABI the same way. Java renders its own public types, codecs and bindings.
+class JavaProfile(KotlinProfile):
+    language = "java"
+
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, header: str = "polyglue-native") -> None:
+        plan = InstanceNaming.plan(plan)
+        self.check_plan(plan, span)
+        self.check_names(plan, span)
+        super().__init__(plan, span, package=package, min_sdk=JAVA_TIME_SDK, header=header)
+        self.package_declaration = self.package
+
+    # The first Java backend covers values, interfaces and service slots. The other declarations fail before any output instead of producing code that cannot compile.
+    @staticmethod
+    def check_plan(plan: NativePlan, span: SourceSpan) -> None:
+        if plan.constants:
+            raise SemanticError("NATIVE_UNSUPPORTED", "Java constants are not implemented yet", span)
+
+        if plan.aliases:
+            raise SemanticError("NATIVE_UNSUPPORTED", "Java specialization aliases are not implemented yet", span)
+
+        for record in plan.records:
+            if record.type.variant:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Java variants such as {record.type.cpp_name} are not implemented yet", span)
+
+            for field in record.fields:
+                if field.default is not None:
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"Java has no default arguments, and field defaults such as {record.type.cpp_name}.{field.cpp_name} are not implemented yet", span)
+
+                JavaProfile.check_type(field.type, f"{record.type.cpp_name}.{field.cpp_name}", span)
+
+        for interface in plan.interfaces:
+            if interface.callback:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Java callbacks such as {interface.cpp_name} are not implemented yet", span)
+
+            for operation in interface.operations + interface.statics:
+                place = f"{interface.cpp_name}.{operation.cpp_name}"
+                JavaProfile.check_type(operation.result, place, span)
+
+                for argument in operation.arguments:
+                    JavaProfile.check_type(argument.type, place, span)
+
+    @staticmethod
+    def check_type(native_type: NativeType, place: str, span: SourceSpan) -> None:
+        payload = native_type.optional_payload or native_type
+        containers = (payload.array_element, payload.list_element, payload.record_element, payload.set_key, payload.stream_element, payload.weak_target)
+
+        if any(item is not None for item in containers) or payload.result_arguments or payload.value_kind.startswith("POLYGLUE_LIST_"):
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Java arrays, lists, sets, maps, results, streams and weak references, as {place} uses, are not implemented yet", span)
+
+    # Java has no keyword escape, so a declaration named like a keyword cannot be emitted, and an operation named like a member of java.lang.Object would override it.
+    @staticmethod
+    def check_names(plan: NativePlan, span: SourceSpan) -> None:
+        names = set(RESERVED_TYPES)
+        identifiers = []
+
+        for definition in plan.enums:
+            JavaProfile.reserve_type(definition.type.cpp_name, names, span)
+            identifiers.extend(member.cpp_name for member in definition.members)
+
+        for record in plan.records:
+            JavaProfile.reserve_type(record.type.cpp_name, names, span)
+            identifiers.extend(field.cpp_name for field in record.fields)
+
+        for interface in plan.interfaces:
+            if interface.statics_of:
+                continue
+
+            JavaProfile.reserve_type(interface.cpp_name, names, span)
+
+            for operation in interface.operations + interface.statics:
+                if operation.cpp_name in OBJECT_MEMBERS:
+                    raise SemanticError("JAVA_NAME_COLLISION", f"Java operation conflicts with a java.lang.Object member: {operation.cpp_name}", span)
+
+                identifiers.append(operation.cpp_name)
+                identifiers.extend(argument.cpp_name for argument in operation.arguments)
+
+        for name in identifiers:
+            if name in JAVA_KEYWORDS:
+                raise SemanticError("JAVA_NAME_COLLISION", f"Java identifier is a keyword: {name}. Rename it with @java.name", span)
+
+    # The Kotlin backend reserves its own support and facade names. Java declares neither, so it only reports names its own types already use.
+    @staticmethod
+    def reserve(name: str, names: set[str], span: SourceSpan) -> None:
+        names.add(name)
+
+    @staticmethod
+    def reserve_facade(name: str, names: set[str], span: SourceSpan) -> None:
+        names.add(name)
+
+    @staticmethod
+    def reserve_type(name: str, names: set[str], span: SourceSpan) -> None:
+        if name in names or name in JAVA_KEYWORDS:
+            raise SemanticError("JAVA_NAME_COLLISION", f"Java type name is already used: {name}", span)
+
+        names.add(name)
+
+    def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        plan = InstanceNaming.plan(plan)
+        directory = "java/" + self.package.replace(".", "/")
+        files = {"polyglue-java.cpp": environment.get_template("kotlin/bindings.cpp.jinja").render(plan=plan, profile=self).encode("utf-8")}
+
+        for definition in plan.enums:
+            template = environment.get_template("java/flags.java.jinja" if definition.flags else "java/enum.java.jinja")
+            files[f"{directory}/{definition.type.cpp_name}.java"] = template.render(definition=definition, profile=self).encode("utf-8")
+
+        for record in plan.records:
+            files[f"{directory}/{record.type.cpp_name}.java"] = environment.get_template("java/record.java.jinja").render(record=record, profile=self).encode("utf-8")
+
+        if plan.records or plan.optionals:
+            files[f"{directory}/PolyGlueCodecs.java"] = environment.get_template("java/codecs.java.jinja").render(plan=plan, profile=self).encode("utf-8")
+
+        for interface in plan.interfaces:
+            files[f"{directory}/{interface.cpp_name}.java"] = environment.get_template("java/interface.java.jinja").render(interface=interface, profile=self).encode("utf-8")
+            files[f"{directory}/{self.binding(interface)}.java"] = environment.get_template("java/binding.java.jinja").render(interface=interface, profile=self).encode("utf-8")
+
+        return files
+
+    def type(self, native_type: NativeType) -> str:
+        if native_type.optional_payload is not None:
+            return self.boxed(native_type.optional_payload)
+
+        if native_type.c_name == "void":
+            return "void"
+
+        if native_type.boolean:
+            return "boolean"
+
+        if native_type.value_kind:
+            return "java.lang.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "byte[]"
+
+        if native_type.record or native_type.nominal or native_type.interface:
+            return native_type.cpp_name
+
+        if native_type.temporal:
+            return TEMPORAL_TYPES[native_type.temporal][0]
+
+        if native_type.uuid:
+            return "java.util.UUID"
+
+        return SCALAR_TYPES[native_type.c_name]
+
+    # The reference type of a value, as optionals and futures need.
+    def boxed(self, native_type: NativeType) -> str:
+        if native_type.c_name == "void":
+            return "java.lang.Void"
+
+        java_type = self.type(native_type)
+        return BOXED_TYPES.get(java_type, java_type)
+
+    def result_type(self, native_type: NativeType, asynchronous: bool) -> str:
+        return f"java.util.concurrent.CompletableFuture<{self.boxed(native_type)}>" if asynchronous else self.type(native_type)
+
+    @staticmethod
+    def codec(prefix: str, native_type: NativeType) -> str:
+        return camel_from_snake(f"{prefix}_{native_type.c_name}") if native_type.optional_payload is not None else f"{prefix}{native_type.cpp_name}"
+
+    # A field holds bytes or a value that is never null, so a record checks it once and keeps its own copy of bytes.
+    @staticmethod
+    def stored(name: str) -> str:
+        return "stored" + name[:1].upper() + name[1:]
+
+    @staticmethod
+    def requires_value(native_type: NativeType) -> bool:
+        return native_type.optional_payload is None and native_type.c_name not in SCALAR_TYPES.keys() - {"uint64_t"} and not native_type.boolean
+
+    def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
+        handles = f", {exchange}" if native_type.captures_providers else ""
+        word = f"{words}[{offset}]"
+
+        if native_type.optional_payload is not None or native_type.record:
+            payload = f", {references}" if self.layout.byte_slots(native_type) else ""
+            return f"PolyGlueCodecs.{self.codec('read', native_type)}({words}, {offset}{payload}{handles})"
+
+        if native_type.boolean:
+            return f"polyglue.support.Values.decodeBoolean({word})"
+
+        if native_type.float_width:
+            return f"java.lang.Float.intBitsToFloat((int) {word})" if native_type.float_width == 32 else f"java.lang.Double.longBitsToDouble({word})"
+
+        if native_type.value_kind:
+            decoder = "decodeText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "decodeBytes"
+            return f"polyglue.support.Values.{decoder}(polyglue.support.Values.slot({references}, {offset}))"
+
+        # The exchange decides the ownership: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
+        if native_type.interface:
+            return f"{self.binding(native_type)}.read({words}, {offset}, {exchange})"
+
+        if native_type.temporal:
+            return f"polyglue.support.Values.decode{TEMPORAL_TYPES[native_type.temporal][1]}({word})"
+
+        if native_type.uuid:
+            return f"new java.util.UUID({word}, {words}[{offset} + 1])"
+
+        if native_type.nominal:
+            conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
+            return f"{native_type.cpp_name}.{conversion}((int) {word})"
+
+        if native_type.c_name == "uint64_t":
+            return f"polyglue.support.Values.decodeUnsigned64({word})"
+
+        if native_type.c_name in UNSIGNED_MASKS:
+            java_type, mask = UNSIGNED_MASKS[native_type.c_name]
+            return f"{word} & {mask}" if java_type == "long" else f"({java_type}) ({word} & {mask})"
+
+        java_type = SCALAR_TYPES[native_type.c_name]
+        return word if java_type == "long" else f"({java_type}) {word}"
+
+    # Every encoding is one statement, so templates place it as written.
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
+        handles = f", {exchange}" if native_type.captures_providers else ""
+        word = f"{words}[{offset}]"
+
+        if native_type.optional_payload is not None or native_type.record:
+            payload = f", {references}" if self.layout.byte_slots(native_type) else ""
+
+            if self.needs_failure_status(native_type):
+                payload += f", {failure}"
+
+            return f"PolyGlueCodecs.{self.codec('write', native_type)}({value}, {words}, {offset}{payload}{handles});"
+
+        if native_type.boolean:
+            return f"{word} = {value} ? 1L : 0L;"
+
+        if native_type.float_width:
+            return f"{word} = java.lang.Float.floatToRawIntBits({value}) & 0xFFFFFFFFL;" if native_type.float_width == 32 else f"{word} = java.lang.Double.doubleToRawLongBits({value});"
+
+        if native_type.value_kind:
+            encoded = f"polyglue.support.Values.encodeText({value}, {failure})" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else f"polyglue.support.Values.encodeBytes({value})"
+            return f"{references}[{offset}] = {encoded};"
+
+        # The exchange decides the ownership: a caller lends a reference until the call returns, and an implementation transfers an owner token for its result.
+        if native_type.interface:
+            return f"polyglue.support.Values.writeReference({self.binding(native_type)}.write({value}, {exchange}), {words}, {offset});"
+
+        if native_type.temporal:
+            return f"{word} = polyglue.support.Values.encode{TEMPORAL_TYPES[native_type.temporal][1]}({value});"
+
+        if native_type.uuid:
+            return f"polyglue.support.Values.writeUuid({value}, {words}, {offset});"
+
+        if native_type.nominal:
+            return f"{word} = polyglue.support.Values.require({value}).rawValue() & 0xFFFFFFFFL;"
+
+        if native_type.c_name == "uint64_t":
+            return f"{word} = polyglue.support.Values.encodeUnsigned64({value});"
+
+        if native_type.c_name in UNSIGNED_MAXIMUMS:
+            return f"{word} = polyglue.support.Values.encodeUnsigned({value}, {UNSIGNED_MAXIMUMS[native_type.c_name]});"
+
+        return f"{word} = {value};"
+
+    def parameters(self, operation_arguments: tuple) -> str:
+        return ", ".join(f"{self.type(argument.type)} {argument.cpp_name}" for argument in operation_arguments)
+
+    def arguments(self, operation_arguments: tuple) -> str:
+        return ", ".join(argument.cpp_name for argument in operation_arguments)
+
+    @staticmethod
+    def implementable(interface: NativeInterface) -> bool:
+        return interface.implementable_in("java")

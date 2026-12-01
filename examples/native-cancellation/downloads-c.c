@@ -1,7 +1,7 @@
-#include "polyglue-native.h"
-
 #include <stdio.h>
 #include <stdlib.h>
+
+#include "polyglue-native.h"
 
 #define CHECK(condition)                                                            \
     do {                                                                            \
@@ -13,7 +13,9 @@
 
 static int entries = 0;
 
-static polyglue_status POLYGLUE_CALL probe(void *cookie, int32_t size, polyglue_token cancellation, int32_t *result) {
+static polyglue_status POLYGLUE_CALL probe(void* cookie, int32_t size, polyglue_token cancellation, int32_t* result, polyglue_error_details** details) {
+    (void)details;
+
     uint8_t requested = 1;
     (void)cookie;
     ++entries;
@@ -22,7 +24,7 @@ static polyglue_status POLYGLUE_CALL probe(void *cookie, int32_t size, polyglue_
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL download(void *cookie, polyglue_token completion, polyglue_token execution, int32_t size, polyglue_token cancellation) {
+static polyglue_status POLYGLUE_CALL download(void* cookie, polyglue_token completion, polyglue_token execution, int32_t size, polyglue_token cancellation) {
     uint8_t requested = 1;
     (void)cookie;
     ++entries;
@@ -33,7 +35,7 @@ static polyglue_status POLYGLUE_CALL download(void *cookie, polyglue_token compl
     return POLYGLUE_OK;
 }
 
-static void POLYGLUE_CALL destroy(void *cookie) {
+static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
@@ -51,14 +53,14 @@ int main(void) {
     CHECK(polyglue_downloads_interface_downloader_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
     CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK && polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
 
-    CHECK(polyglue_downloads_call_downloader_probe(owner, 4, token, &result) == POLYGLUE_OK && result == 4);
+    CHECK(polyglue_downloads_call_downloader_probe(owner, 4, token, &result, NULL) == POLYGLUE_OK && result == 4);
     CHECK(polyglue_downloads_call_downloader_download(context, owner, 6, token, &operation) == POLYGLUE_OK);
     CHECK(polyglue_downloads_async_downloader_download_take(operation, &result) == POLYGLUE_OK && result == 6);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
-    CHECK(polyglue_downloads_call_downloader_probe(owner, 4, invalid, &result) != POLYGLUE_OK && entries == 2);
+    CHECK(polyglue_downloads_call_downloader_probe(owner, 4, invalid, &result, NULL) != POLYGLUE_OK && entries == 2);
 
     CHECK(polyglue_cancel_source_request(source) == POLYGLUE_OK);
-    CHECK(polyglue_downloads_call_downloader_probe(owner, 4, token, &result) == POLYGLUE_CANCELLED);
+    CHECK(polyglue_downloads_call_downloader_probe(owner, 4, token, &result, NULL) == POLYGLUE_CANCELLED);
     polyglue_token rejected = {{0, 0}, 0, 0};
     CHECK(polyglue_downloads_call_downloader_download(context, owner, 6, token, &rejected) == POLYGLUE_CANCELLED && entries == 2);
 

@@ -5,6 +5,7 @@
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 #include "calculator-fixture.h"
@@ -73,7 +74,8 @@ int main() {
         (void)proxy->sum({-1, 0});
         return EXIT_FAILURE;
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != polyglue::Status::ProviderFailed) {
+        // The C calculator published why it rejected the operands, and C++ reads it from the error.
+        if (error.status() != polyglue::Status::ProviderFailed || error.details().operation() != "calculator.Calculator.sum" || std::string_view(error.what()) != "Negative operands are rejected") {
             return EXIT_FAILURE;
         }
     }

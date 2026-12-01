@@ -35,7 +35,7 @@ def test_a_scoped_swift_closure_is_lent_without_escaping_and_cleared_after_the_c
 
     assert "return try withoutActuallyEscaping(polyglueArg2) { (polyglueArg2) throws -> Swift.Int64 in" in scoped
     assert "defer { polyglueClosure2.function = nil }" in scoped
-    assert "polyglue_demo_call_downloader_run(owner, polyglueArg1, polyglueLent2.borrow(), &result)" in scoped
+    assert "polyglue_demo_call_downloader_run(owner, polyglueArg1, polyglueLent2.borrow(), &result, &polyglueDetails)" in scoped
     assert "withoutActuallyEscaping" not in retained and ".function = nil" not in retained
     assert "let polyglueLent1 = try polyglue_swift_polyglue_demo_callback_progress_lend(polyglueClosure1)" in retained
 
@@ -45,7 +45,7 @@ def test_two_scoped_swift_closures_nest_their_lending(tmp_path):
     method = source[source.index("public func both(") :]
 
     assert method.index("try withoutActuallyEscaping(polyglueArg1)") < method.index("try withoutActuallyEscaping(polyglueArg2)")
-    assert "polyglue_demo_call_pair_both(owner, polyglueLent1.borrow(), polyglueLent2.borrow())" in method
+    assert "polyglue_demo_call_pair_both(owner, polyglueLent1.borrow(), polyglueLent2.borrow(), &polyglueDetails)" in method
 
 
 def test_native_callbacks_reach_a_swift_implementation_as_closures_over_their_reference(tmp_path):

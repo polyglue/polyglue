@@ -19,17 +19,23 @@ static polyglue_token pendingExecution;
 static polyglue_bytes_view pendingLabel;
 static polyglue_lists_list_string pendingValues;
 
-static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_lists_value_envelope input, polyglue_submit_polyglue_lists_call_store_echo submit, void* output) {
+static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_lists_value_envelope input, polyglue_submit_polyglue_lists_call_store_echo submit, void* output, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     return submit(output, input);
 }
 
-static polyglue_status POLYGLUE_CALL names(void* cookie, polyglue_lists_list_string input, polyglue_submit_polyglue_lists_call_store_names submit, void* output) {
+static polyglue_status POLYGLUE_CALL names(void* cookie, polyglue_lists_list_string input, polyglue_submit_polyglue_lists_call_store_names submit, void* output, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     return submit(output, input);
 }
 
-static polyglue_status POLYGLUE_CALL check(void* cookie, polyglue_lists_list_bytes input, polyglue_submit_polyglue_lists_call_store_check submit, void* output) {
+static polyglue_status POLYGLUE_CALL check(void* cookie, polyglue_lists_list_bytes input, polyglue_submit_polyglue_lists_call_store_check submit, void* output, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
 
     if (input.count != 0) {
@@ -54,7 +60,9 @@ static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
-static polyglue_status POLYGLUE_CALL scalars(void* cookie, polyglue_lists_value_scalars input, polyglue_submit_polyglue_lists_call_store_scalars submit, void* output) {
+static polyglue_status POLYGLUE_CALL scalars(void* cookie, polyglue_lists_value_scalars input, polyglue_submit_polyglue_lists_call_store_scalars submit, void* output, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     return submit(output, input);
 }
@@ -99,11 +107,11 @@ void check_c_list_consumer(polyglue_token owner) {
     uint8_t data[] = {'a', 0, 'b'};
     polyglue_bytes_view items[] = {{data, 3}, {NULL, 0}};
     polyglue_token result = {0};
-    CHECK(polyglue_lists_call_store_names(owner, (polyglue_lists_list_string){items, 2}, &result) == POLYGLUE_OK);
+    CHECK(polyglue_lists_call_store_names(owner, (polyglue_lists_list_string){items, 2}, &result, NULL) == POLYGLUE_OK);
     data[0] = 0xff;
     CHECK(polyglue_list_read(result, POLYGLUE_LIST_UTF8, check_items, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&result);
-    CHECK(polyglue_lists_call_store_names(owner, (polyglue_lists_list_string){items, 2}, &result) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_lists_call_store_names(owner, (polyglue_lists_list_string){items, 2}, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_value_is_empty(result));
 }
 

@@ -1,5 +1,5 @@
-import { Badge, Greeting, GreetingListener, Note, loadBindings } from "./bundle/polyglue-wasm.mjs";
-import type { Bindings, Greeter, GreeterRelay } from "./bundle/polyglue-wasm.mjs";
+import { Badge, Greeting, GreetingListener, Note, PolyGlueError, loadBindings } from "./bundle/polyglue-wasm.mjs";
+import type { Bindings, Greeter, GreeterRelay, PolyGlueErrorDetails } from "./bundle/polyglue-wasm.mjs";
 
 export async function greet(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<number> {
     const bindings: Bindings = await loadBindings(createModule);
@@ -30,4 +30,10 @@ export async function greet(createModule: (options: Record<string, unknown>) => 
     bindings.Greeter.create();
     greeter.close();
     return count;
+}
+
+// A failed call carries the operation, phase and safe message the failing side published, or null.
+export function detailsOf(error: PolyGlueError): string {
+    const details: PolyGlueErrorDetails | null = error.details;
+    return details === null ? error.message : `${details.operation} ${details.phase}: ${details.message}`;
 }

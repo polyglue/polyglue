@@ -2,7 +2,9 @@
 
 #include <string.h>
 
-static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_messages_value_packet input, polyglue_submit_polyglue_messages_call_store_echo submit, void* resultCookie) {
+static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_messages_value_packet input, polyglue_submit_polyglue_messages_call_store_echo submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
     value_fixture* fixture = cookie;
     ++fixture->calls;
 
@@ -36,17 +38,23 @@ static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_messages_value_
     return submit(resultCookie, input);
 }
 
-static polyglue_status POLYGLUE_CALL text(void* cookie, polyglue_bytes_view input, polyglue_submit_polyglue_messages_call_store_text submit, void* resultCookie) {
+static polyglue_status POLYGLUE_CALL text(void* cookie, polyglue_bytes_view input, polyglue_submit_polyglue_messages_call_store_text submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     return submit(resultCookie, input);
 }
 
-static polyglue_status POLYGLUE_CALL binary(void* cookie, polyglue_bytes_view input, polyglue_submit_polyglue_messages_call_store_binary submit, void* resultCookie) {
+static polyglue_status POLYGLUE_CALL binary(void* cookie, polyglue_bytes_view input, polyglue_submit_polyglue_messages_call_store_binary submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     return submit(resultCookie, input);
 }
 
-static polyglue_status POLYGLUE_CALL length(void* cookie, polyglue_bytes_view input, uint64_t* result) {
+static polyglue_status POLYGLUE_CALL length(void* cookie, polyglue_bytes_view input, uint64_t* result, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     *result = input.size;
     return POLYGLUE_OK;
@@ -91,28 +99,28 @@ void check_c_values(polyglue_token owner) {
     polyglue_token bytes = {0};
     uint64_t length = 0;
 
-    REQUIRE(polyglue_messages_call_store_echo(owner, packet, &result) == POLYGLUE_OK);
+    REQUIRE(polyglue_messages_call_store_echo(owner, packet, &result, NULL) == POLYGLUE_OK);
     REQUIRE(result.header.active == 1);
     check_bytes(result.payload, POLYGLUE_VALUE_BYTES, binaryView);
     check_bytes(result.header.text, POLYGLUE_VALUE_UTF8, textView);
-    REQUIRE(polyglue_messages_call_store_echo(owner, packet, &result) == POLYGLUE_INVALID_ARGUMENT);
+    REQUIRE(polyglue_messages_call_store_echo(owner, packet, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
     polyglue_owned_polyglue_messages_value_packet_clear(&result);
     polyglue_owned_polyglue_messages_value_packet_clear(&result);
 
-    REQUIRE(polyglue_messages_call_store_text(owner, textView, &text) == POLYGLUE_OK);
+    REQUIRE(polyglue_messages_call_store_text(owner, textView, &text, NULL) == POLYGLUE_OK);
     check_bytes(text, POLYGLUE_VALUE_UTF8, textView);
     polyglue_value_clear(&text);
-    REQUIRE(polyglue_messages_call_store_text(owner, empty, &text) == POLYGLUE_OK);
+    REQUIRE(polyglue_messages_call_store_text(owner, empty, &text, NULL) == POLYGLUE_OK);
     check_bytes(text, POLYGLUE_VALUE_UTF8, empty);
     polyglue_value_clear(&text);
 
-    REQUIRE(polyglue_messages_call_store_binary(owner, binaryView, &bytes) == POLYGLUE_OK);
+    REQUIRE(polyglue_messages_call_store_binary(owner, binaryView, &bytes, NULL) == POLYGLUE_OK);
     check_bytes(bytes, POLYGLUE_VALUE_BYTES, binaryView);
     polyglue_value_clear(&bytes);
-    REQUIRE(polyglue_messages_call_store_binary(owner, empty, &bytes) == POLYGLUE_OK);
+    REQUIRE(polyglue_messages_call_store_binary(owner, empty, &bytes, NULL) == POLYGLUE_OK);
     check_bytes(bytes, POLYGLUE_VALUE_BYTES, empty);
     polyglue_value_clear(&bytes);
 
-    REQUIRE(polyglue_messages_call_store_length(owner, textView, &length) == POLYGLUE_OK);
+    REQUIRE(polyglue_messages_call_store_length(owner, textView, &length, NULL) == POLYGLUE_OK);
     REQUIRE(length == sizeof(utf8));
 }

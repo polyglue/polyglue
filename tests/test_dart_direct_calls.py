@@ -64,7 +64,7 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
     assert "if (T == Listener) {" in bindings and "if (T == Greeter) {\n            _bridge.setService" not in bindings
     assert "import 'polyglue_greetings_interface_greeter.dart';" not in bindings
     assert "polyglue_dart_invoke_polyglue_greetings_static_greeter_create(polyglue_dart::Attachment* attachment, const std::uint64_t* arguments" in glue
-    assert "polyglue_greetings_static_greeter_version(&value);" in glue
+    assert "polyglue_greetings_static_greeter_version(&value, details);" in glue
     assert "polyglue_dart_bind_polyglue_greetings_interface_listener(" in glue
     assert "polyglue_dart_service_set_polyglue_greetings_interface_greeter(" not in glue
     assert "polyglue_dart_service_set_polyglue_greetings_interface_store(" in glue

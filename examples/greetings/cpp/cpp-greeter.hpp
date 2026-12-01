@@ -1,10 +1,10 @@
 #ifndef GREETINGS_CPP_GREETER_HPP
 #define GREETINGS_CPP_GREETER_HPP
 
-#include <polyglue-native.hpp>
-
 #include <memory>
 #include <optional>
+#include <polyglue-native.hpp>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -14,7 +14,12 @@ class CppGreeter final : public Greeter {
    public:
     explicit CppGreeter(std::string prefix) : storedPrefix(std::move(prefix)) {}
 
+    // An empty name fails with a safe message, which the caller in every language reads from the error details.
     Greeting greet(std::string name) override {
+        if (name.empty()) {
+            throw std::invalid_argument("A greeting needs a name");
+        }
+
         ++storedCount;
         return {storedPrefix + ", " + name, storedCount};
     }

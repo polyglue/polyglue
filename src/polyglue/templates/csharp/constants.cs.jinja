@@ -1,0 +1,15 @@
+#nullable enable
+
+namespace {{ profile.namespace }};
+
+// The public constants of this module, with exact values.
+public static class PolyGlueConstants
+{
+{% for constant in plan.constants %}
+{% set kind, value = profile.constant(constant) %}
+{% if not loop.first %}
+
+{% endif %}
+{{ notes.doc(constant.c_name, "    ") }}{{ notes.deprecated(constant.c_name, "    ") }}    public {{ kind }} {{ profile.type(constant.type) }} {{ constant.cpp_name }} = {{ value }};
+{% endfor %}
+}

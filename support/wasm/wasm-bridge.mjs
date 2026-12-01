@@ -13,6 +13,8 @@ const cancelled = codeOf(PolyGlueStatus.Cancelled);
 const streamItem = 1;
 const streamWindow = 16;
 const attachments = new WeakSet();
+const detailsEncoder = new TextEncoder();
+const detailsDecoder = new TextDecoder("utf-8");
 const attachmentsByToken = new WeakMap();
 
 // The status a failed JavaScript implementation reports: its own PolyGlue status when that is a terminal failure, cancelled for an abort, and provider failed otherwise.
@@ -46,7 +48,7 @@ export class WasmBridge {
         const bridge = new WasmBridge();
         const module = await factory({
             ...options,
-            polyglueDispatch: (key, operation, input, width, inputHandle, output, resultWidth, outputHandle) => bridge.#dispatch(key, operation, input, width, inputHandle, output, resultWidth, outputHandle),
+            polyglueDispatch: (key, operation, input, width, inputHandle, output, resultWidth, outputHandle, details) => bridge.#dispatch(key, operation, input, width, inputHandle, output, resultWidth, outputHandle, details),
             polyglueDrop: (key) => bridge.#providers.delete(key),
             polyglueSignal: (key) => bridge.#signal(key),
             polyglueSettle: (key) => bridge.#settle(key),
@@ -661,21 +663,26 @@ export class WasmBridge {
     #call(owner, entryPoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode) {
         const usesValues = inputValues || outputValues;
         const ownerWidth = owner === null ? 0 : tokenWidth;
-        const width = Math.max(ownerWidth + inputWidth + outputWidth + (usesValues ? 1 : 0), 1);
+        const width = ownerWidth + inputWidth + outputWidth + (usesValues ? 1 : 0) + 1;
 
         return this.#withWords(width, (address) => this.#withValues(inputValues ? inputWidth : 0, (inputHandle) => this.#withValues(outputValues ? outputWidth : 0, (outputHandle) => {
             const argumentsAt = address + ownerWidth * wordBytes;
             const resultAt = argumentsAt + inputWidth * wordBytes;
             const descriptor = usesValues ? resultAt + outputWidth * wordBytes : 0;
+            const detailsAt = address + (width - 1) * wordBytes;
             const words = new BigUint64Array(inputWidth);
             encode(words, ByteValues.native(this.#module, inputHandle, descriptor));
             this.#write(argumentsAt, words);
+            this.#write(detailsAt, new BigUint64Array(1));
 
-            if (owner === null) {
-                check(this.#module[entryPoint](argumentsAt, resultAt, inputHandle, outputHandle));
-            } else {
+            if (owner !== null) {
                 this.#write(address, owner);
-                check(this.#module[entryPoint](address, argumentsAt, resultAt, inputHandle, outputHandle));
+            }
+
+            const status = owner === null ? this.#module[entryPoint](argumentsAt, resultAt, inputHandle, outputHandle, detailsAt) : this.#module[entryPoint](address, argumentsAt, resultAt, inputHandle, outputHandle, detailsAt);
+
+            if (status !== 0) {
+                throw new PolyGlueError(statusOf(status), this.#adoptDetails(new Uint32Array(this.#module.HEAPU8.buffer, detailsAt, 1)[0]));
             }
 
             return decode(this.#read(resultAt, outputWidth), ByteValues.native(this.#module, outputHandle, descriptor));
@@ -780,7 +787,51 @@ export class WasmBridge {
         }
     }
 
-    #dispatch(key, operation, input, width, inputHandle, output, resultWidth, outputHandle) {
+    // Reads and releases the details a failed call published, so the JavaScript error carries the operation, phase and safe message.
+    #adoptDetails(details) {
+        if (details === 0) {
+            return null;
+        }
+
+        try {
+            const text = (part) => {
+                const size = this.#module._polyglue_wasm_error_details_size(details, part) >>> 0;
+                const data = this.#module._polyglue_wasm_error_details_data(details, part) >>> 0;
+                return size === 0 ? "" : detailsDecoder.decode(this.#module.HEAPU8.slice(data, data + size));
+            };
+
+            return Object.freeze({ operation: text(0), phase: text(1), message: text(2) });
+        } finally {
+            this.#module._polyglue_wasm_error_details_destroy(details);
+        }
+    }
+
+    // Publishes what a JavaScript implementation reported for its failure. Native code names the operation, and a nested failure keeps its own phase.
+    #reportFailure(details, status, error) {
+        if (details === 0) {
+            return;
+        }
+
+        const known = error instanceof PolyGlueError ? error.details : null;
+        const phase = detailsEncoder.encode(known?.phase || "provider");
+        const message = detailsEncoder.encode(known?.message || String(error?.message ?? error));
+        const size = phase.length + message.length;
+        const buffer = this.#module._malloc(Math.max(size, 1)) >>> 0;
+
+        if (buffer === 0) {
+            return;
+        }
+
+        try {
+            this.#module.HEAPU8.set(phase, buffer);
+            this.#module.HEAPU8.set(message, buffer + phase.length);
+            this.#module._polyglue_wasm_error_details_report(details, status, buffer, phase.length, buffer + phase.length, message.length);
+        } finally {
+            this.#module._free(buffer);
+        }
+    }
+
+    #dispatch(key, operation, input, width, inputHandle, output, resultWidth, outputHandle, details) {
         const dispatch = this.#providers.get(key);
 
         if (dispatch === undefined) {
@@ -804,8 +855,10 @@ export class WasmBridge {
         try {
             return inputHandle !== 0 || outputHandle !== 0 ? this.#withWords(1, call) : call(0);
         } catch (error) {
-            const status = error instanceof PolyGlueError ? codeOf(error.status) : providerFailed;
-            return Number.isInteger(status) && status > 0 && status <= providerFailed ? status : providerFailed;
+            const reported = error instanceof PolyGlueError ? codeOf(error.status) : providerFailed;
+            const status = Number.isInteger(reported) && reported > 0 && reported <= providerFailed ? reported : providerFailed;
+            this.#reportFailure(details, status, error);
+            return status;
         } finally {
             this.#scopes.pop();
 

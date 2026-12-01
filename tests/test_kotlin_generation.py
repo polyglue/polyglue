@@ -29,7 +29,7 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
     assert "kotlin.LongArray(3)" in (kotlin / "StoreBinding.kt").read_text(encoding="utf-8")
     shim = (result / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
     assert "Java_polyglue_generated_demo_1tools_StoreBinding_nativeBind" in shim
-    assert "provider->call(1, input, output, 0, 0, send, receive)" in shim
+    assert 'provider->call(1, input, output, 0, 0, send, receive, nullptr, nullptr, details, "demo_tools.Store.reset")' in shim
 
     manifest = json.loads((result / "polyglue-manifest.json").read_text(encoding="utf-8"))
     assert "support/jni/owner.cpp" in manifest["files"]

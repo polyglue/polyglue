@@ -21,7 +21,6 @@ class NativeConfiguration final : public Configuration {
     Mode select(Mode mode, Access access) override { return access == Access::None ? Mode::Current : mode; }
 };
 
-
 // Checks the current configuration service through the C++ API and through the C ABI.
 class ConfigurationChecks {
    public:
@@ -46,7 +45,7 @@ class ConfigurationChecks {
 
         polyglue_modes_value_envelope output{};
         polyglue_modes_value_envelope input{{42, POLYGLUE_MODES_FLAGS_ACCESS_NONE}};
-        const auto rejected = polyglue_modes_call_configuration_configure(owner, input, &output);
+        const auto rejected = polyglue_modes_call_configuration_configure(owner, input, &output, nullptr);
         const auto released = polyglue_provider_release(owner);
 
         if (rejected != POLYGLUE_INVALID_ARGUMENT) {

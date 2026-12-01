@@ -1,0 +1,49 @@
+{% set name = profile.pascal(interface.c_name) %}
+{% set proxy = interface.cpp_name ~ "Proxy" if profile.provided(interface) else interface.cpp_name %}
+#nullable enable
+
+using PolyGlue;
+
+namespace {{ profile.namespace }};
+
+// The process-wide service slot of {{ interface.cpp_name }}, shared with every other language.
+internal sealed unsafe class {{ interface.cpp_name }}Service : PolyGlueService<{{ interface.cpp_name }}>
+{
+    internal static readonly {{ interface.cpp_name }}Service Instance = new();
+{% if profile.provided(interface) %}
+
+    internal override void Set({{ interface.cpp_name }} implementation)
+    {
+        PolyGlueException.Check(PolyGlueNative.ServiceSet{{ name }}(PolyGlueProvider.Allocate(implementation, {{ interface.cpp_name }}Dispatcher.Instance)));
+    }
+{% endif %}
+
+    internal override {{ interface.cpp_name }} Get()
+    {
+        PolyGlueHost.EnsureReady();
+        var token = PolyGlueOwner.Allocate();
+        var status = PolyGlueNative.ServiceGet{{ name }}(token);
+
+        if (status != (uint)PolyGlueStatus.Ok)
+        {
+            global::System.Runtime.InteropServices.NativeMemory.Free(token);
+            throw PolyGlueException.From(status);
+        }
+
+        return new {{ proxy }}(PolyGlueOwner.Take(token));
+    }
+
+    internal override void Clear()
+    {
+        PolyGlueHost.EnsureReady();
+        PolyGlueException.Check(PolyGlueNative.ServiceClear{{ name }}());
+    }
+
+    internal override bool Contains()
+    {
+        PolyGlueHost.EnsureReady();
+        byte present = 0;
+        PolyGlueException.Check(PolyGlueNative.ServiceContains{{ name }}(&present));
+        return present != 0;
+    }
+}

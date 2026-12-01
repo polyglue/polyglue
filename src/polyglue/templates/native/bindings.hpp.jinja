@@ -10,7 +10,7 @@
 {% from "native/owned-values.h.jinja" import release %}
 {% macro view_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ view_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}polyglue_bridge_{{ owner.c_name }}_{{ operation.function }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% macro bridge(interface, operation, name, owner=none) %}
-extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ name }}(void*{% if not owner %} cookie{% endif %}{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ name }}(void*{% if not owner %} cookie{% endif %}{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}, polyglue_error_details** details) noexcept {
 {% if not owner %}
     auto& holder = *static_cast<{{ interface.c_name }}_holder*>(cookie);
     auto& provider = *holder.provider;
@@ -35,12 +35,8 @@ extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ 
         {% if owner %}::{{ plan.namespace }}::{{ owner }}::{% else %}provider.{% endif %}{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
         return POLYGLUE_OK;
 {% endif %}
-    } catch (const ::polyglue::RuntimeError& error) {
-        return ::polyglue::StatusCode::code(error.status());
-    } catch (const ::std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
     } catch (...) {
-        return POLYGLUE_PROVIDER_FAILED;
+        return ::polyglue::detail::ErrorDetailsAbi::fail(details, "{{ interface.identity }}.{{ operation.logical_name }}", ::std::current_exception());
     }
 }
 {% endmacro %}
@@ -55,10 +51,11 @@ extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ 
 {% if operation.arguments | selectattr("type.captures_providers") | list %}
         ::polyglue::detail::ProviderScope providers(storedContext.token());
 {% endif %}
-        const auto polyglueStatus = {{ operation.function }}(storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if operation.result.c_name != "void" %}, &polyglueResult{% endif %});
+        polyglue_error_details* polyglueDetails = nullptr;
+        const auto polyglueStatus = {{ operation.function }}(storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if operation.result.c_name != "void" %}, &polyglueResult{% endif %}, &polyglueDetails);
 
         if (polyglueStatus != POLYGLUE_OK) {
-            throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(polyglueStatus));
+            throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(polyglueStatus), ::polyglue::detail::ErrorDetailsAbi::adopt(polyglueDetails));
         }
 {% if operation.result.c_name != "void" %}
 
@@ -114,6 +111,7 @@ extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ 
 #include <polyglue/provider-reference.hpp>
 #include <polyglue/provider-scope.hpp>
 #include <polyglue/runtime.hpp>
+#include <polyglue/error-details-abi.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/time.hpp>
 #include <polyglue/uuid-abi.hpp>

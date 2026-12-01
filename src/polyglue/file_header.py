@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 # Comment syntax by generated file extension. JSON has no comments, so a JSON file never gets a header.
-LINE_COMMENTS = {".h": "//", ".hpp": "//", ".c": "//", ".cpp": "//", ".m": "//", ".mm": "//", ".swift": "//", ".kt": "//", ".dart": "//", ".mjs": "//", ".js": "//", ".mts": "//", ".ts": "//", ".modulemap": "//", ".yaml": "#", ".yml": "#", ".cmake": "#"}
+LINE_COMMENTS = {".h": "//", ".hpp": "//", ".c": "//", ".cpp": "//", ".m": "//", ".mm": "//", ".swift": "//", ".java": "//", ".kt": "//", ".dart": "//", ".mjs": "//", ".js": "//", ".mts": "//", ".ts": "//", ".modulemap": "//", ".yaml": "#", ".yml": "#", ".cmake": "#", ".py": "#", ".pyi": "#", ".cs": "//"}
 KEYS = ("generated_warning", "copyright", "license", "include_generator_version", "include_source_path")
 
 
@@ -38,7 +38,8 @@ class FileHeader:
     def apply(self, name: str, contents: bytes, lines: tuple[str, ...]) -> bytes:
         marker = LINE_COMMENTS.get(PurePosixPath(name).suffix)
 
-        if marker is None or not lines:
+        # A package marker stays completely empty (section 15.8).
+        if marker is None or not lines or PurePosixPath(name).name == "__init__.py":
             return contents
 
         header = "".join(f"{marker} {line}\n" for line in lines) + "\n"

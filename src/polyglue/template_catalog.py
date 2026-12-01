@@ -5,7 +5,7 @@ from importlib.resources.abc import Traversable
 BUILTIN_NAMESPACE = "builtin/"
 
 # Each template family renders one versioned render model. A family's version changes when a variable, filter or macro its templates rely on changes, so an override written for an older model fails instead of rendering wrong code.
-RENDER_MODEL_VERSIONS = {"native": 1, "swift": 1, "objc": 1, "kotlin": 1, "dart": 1, "wasm": 1}
+RENDER_MODEL_VERSIONS = {"native": 1, "swift": 1, "objc": 1, "java": 1, "kotlin": 1, "dart": 1, "wasm": 1, "python": 1, "csharp": 1}
 
 
 def template_family(template: str) -> str:

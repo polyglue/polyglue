@@ -84,7 +84,7 @@ See the [target matrix](PROJECT.md#2-supported-languages-and-platforms) for cove
 - [Configuration and command line](docs/configuration.md)
 - [Diagnostics](docs/diagnostics.md)
 - [Security review of untrusted inputs](docs/security-review.md)
-- Language guides: [C](docs/languages/c.md), [C++](docs/languages/cpp.md), [Swift](docs/languages/swift.md), [Kotlin](docs/languages/kotlin.md), [Objective-C](docs/languages/objective-c.md), [Dart](docs/languages/dart.md) and [JavaScript](docs/languages/javascript.md)
+- Language guides: [C](docs/languages/c.md), [C++](docs/languages/cpp.md), [Swift](docs/languages/swift.md), [Kotlin](docs/languages/kotlin.md), [Java](docs/languages/java.md), [Objective-C](docs/languages/objective-c.md), [Dart](docs/languages/dart.md), [JavaScript](docs/languages/javascript.md), [Python](docs/languages/python.md) and [C#](docs/languages/csharp.md)
 - [Project specification](PROJECT.md)
 
 ## 🤝 Contributing

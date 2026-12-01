@@ -19,9 +19,11 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
 {{ decode_arguments(fields, input_slots, input_width) }}{% if output_width %}
     {{ operation.result.owned_name or operation.result.c_name }} nativeResult{};
 {% endif %}
-    const auto status = {{ operation.function }}({% if receiver %}owner{% if operation.arguments or output_width %}, {% endif %}{% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}{% if not loop.last or output_width %}, {% endif %}{% endfor %}{% if output_width %}&nativeResult{% endif %});
+    polyglue_error_details* details = nullptr;
+    const auto status = {{ operation.function }}({% if receiver %}owner, {% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}{% if output_width %}&nativeResult, {% endif %}&details);
 
     if (status != POLYGLUE_OK) {
+        polyglue_jni::Errors::raise(env, status, details);
         return status;
     }
 
@@ -82,7 +84,7 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
 {% endif %}
 }
 {% endmacro %}
-{% macro provide(operation, name, operation_index) %}
+{% macro provide(operation, name, operation_index, label) %}
 {% set fields = profile.layout.fields(operation.arguments) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
 {% set output_width = profile.layout.width(operation.result) %}
@@ -90,7 +92,7 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set input_refs = input_width if input_slots else 0 %}
 {% set output_refs = output_width if output_slots else 0 %}
-static polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* resultCookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+static polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* resultCookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}, polyglue_error_details** details) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, {{ output_width }}> output{};
     const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] polyglue_jni::ByteArrays& references) noexcept -> polyglue_status {
@@ -136,7 +138,7 @@ static polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in operat
 {% endif %}
     };
     const auto* provider = static_cast<const polyglue_jni::Provider*>(cookie);
-    return provider->call({{ operation_index }}, input, output, {{ input_refs }}, {{ output_refs }}, send, receive);
+    return provider->call({{ operation_index }}, input, output, {{ input_refs }}, {{ output_refs }}, send, receive, nullptr, nullptr, details, "{{ label }}");
 }
 {% endmacro %}
 {% macro base_table(interface, level) %}
@@ -197,7 +199,7 @@ class JniBridge {
 {% set slots = profile.layout.entry_slots(keyed) %}
 {% set key_width = profile.layout.width(key) %}
 // A set crosses the JVM as the packed list of its keys and a map as the packed list of its entries. The C boundary rejects duplicate keys.
-static polyglue_status {{ ("read_" ~ keyed.c_name) | camel }}(polyglue_jni::ByteArrays& references, jsize index, polyglue_jni::ByteArrays::Snapshot& snapshot, polyglue_status invalid, {{ keyed.c_name }}& value) noexcept {
+static polyglue_status {{ ("read_" ~ keyed.c_name) | camel }}(polyglue_jni::ByteArrays& references, std::size_t index, polyglue_jni::ByteArrays::Snapshot& snapshot, polyglue_status invalid, {{ keyed.c_name }}& value) noexcept {
     static constexpr std::array<std::uint32_t, {{ slots | length }}> slots{ {{ slots | join(", ") }} };
     const auto read = []([[maybe_unused]] const std::uint64_t* words, [[maybe_unused]] const polyglue::detail::ByteValues* values, [[maybe_unused]] polyglue::detail::ListViews& lists, [[maybe_unused]] polyglue_status invalid, {{ item }}& item) noexcept -> polyglue_status {
 {{ read_value(key, "item.key" if value else "item", "words", 0, "values", "", "invalid", jni=false, packed_lists=true) | trim | indent(8, first=true) }}
@@ -210,7 +212,7 @@ static polyglue_status {{ ("read_" ~ keyed.c_name) | camel }}(polyglue_jni::Byte
 }
 
 {% for owned in (false, true) %}
-static polyglue_status {{ ("write_" ~ keyed.c_name) | camel }}(const {{ keyed.owned_name if owned else keyed.c_name }}& value, polyglue_jni::ByteArrays& references, jsize index) noexcept {
+static polyglue_status {{ ("write_" ~ keyed.c_name) | camel }}(const {{ keyed.owned_name if owned else keyed.c_name }}& value, polyglue_jni::ByteArrays& references, std::size_t index) noexcept {
     static constexpr std::array<std::uint32_t, {{ slots | length }}> slots{ {{ slots | join(", ") }} };
     const auto write = [&value](std::uint64_t at, [[maybe_unused]] std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> polyglue_status {
 {{ write_value(key, "value.items[at].key" if value else "value.items[at]", "words", 0, "values", owned, jni=false) | trim | indent(8, first=true) }}
@@ -227,7 +229,7 @@ static polyglue_status {{ ("write_" ~ keyed.c_name) | camel }}(const {{ keyed.ow
 {% for list in record_lists %}
 {% set element = list.record_element %}
 {% set slots = profile.layout.byte_slots(element) | map(attribute=0) | list %}
-static polyglue_status {{ ("read_" ~ list.c_name) | camel }}(polyglue_jni::ByteArrays& references, jsize index, polyglue_jni::ByteArrays::Snapshot& snapshot, polyglue_status invalid, {{ list.c_name }}& value) noexcept {
+static polyglue_status {{ ("read_" ~ list.c_name) | camel }}(polyglue_jni::ByteArrays& references, std::size_t index, polyglue_jni::ByteArrays::Snapshot& snapshot, polyglue_status invalid, {{ list.c_name }}& value) noexcept {
     static constexpr std::array<std::uint32_t, {{ slots | length }}> slots{ {{ slots | join(", ") }} };
     const auto read = []([[maybe_unused]] const std::uint64_t* words, [[maybe_unused]] const polyglue::detail::ByteValues* values, [[maybe_unused]] polyglue::detail::ListViews& lists, [[maybe_unused]] polyglue_status invalid, {{ element.c_name }}& item) noexcept -> polyglue_status {
 {{ read_value(element, "item", "words", 0, "values", "", "invalid", jni=false, packed_lists=true) | trim | indent(8, first=true) }}
@@ -237,7 +239,7 @@ static polyglue_status {{ ("read_" ~ list.c_name) | camel }}(polyglue_jni::ByteA
 }
 
 {% for owned in (false, true) %}
-static polyglue_status {{ ("write_" ~ list.c_name) | camel }}(const {{ list.owned_name if owned else list.c_name }}& value, polyglue_jni::ByteArrays& references, jsize index) noexcept {
+static polyglue_status {{ ("write_" ~ list.c_name) | camel }}(const {{ list.owned_name if owned else list.c_name }}& value, polyglue_jni::ByteArrays& references, std::size_t index) noexcept {
     static constexpr std::array<std::uint32_t, {{ slots | length }}> slots{ {{ slots | join(", ") }} };
 {% if owned and element.interface %}
     std::vector<polyglue_token> retained;
@@ -290,7 +292,7 @@ static polyglue_status {{ ("write_" ~ list.c_name) | camel }}(const {{ list.owne
 
 {% endfor %}
 {% for interface in plan.interfaces %}
-{% set implementable = interface.implementable_in("kotlin") %}
+{% set implementable = interface.implementable_in(profile.language) %}
 {% for operation in interface.operations %}
 {% set fields = profile.layout.fields(operation.arguments) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
@@ -308,7 +310,7 @@ static polyglue_status {{ ("write_" ~ list.c_name) | camel }}(const {{ list.owne
 
 {% else %}
 {% if implementable %}
-{{ provide(operation, ("provide_" ~ operation.function) | camel, operation_index) }}
+{{ provide(operation, ("provide_" ~ operation.function) | camel, operation_index, interface.identity ~ "." ~ operation.logical_name) }}
 
 {% endif %}
 {{ consume(operation, true) }}
@@ -322,7 +324,7 @@ static polyglue_status {{ ("write_" ~ list.c_name) | camel }}(const {{ list.owne
 {% set offset = (interface.operations | length) + (interface.ancestors[:loop.index0] | map(attribute="operations") | map("length") | sum) %}
 {% for operation in ancestor.operations %}
 // An inherited operation reaches the Kotlin implementation of {{ interface.cpp_name }} through its own index after the operations the interface declares.
-{{ provide(operation, ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel, offset + loop.index0) }}
+{{ provide(operation, ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel, offset + loop.index0, ancestor.identity ~ "." ~ operation.logical_name) }}
 
 {% endfor %}
 {% endfor %}
@@ -346,7 +348,7 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_jvm_tabl
 using ::{{ plan.namespace }}::detail::JniBridge;
 
 {% for interface in plan.interfaces %}
-{% if interface.implementable_in("kotlin") %}
+{% if interface.implementable_in(profile.language) %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeBind(JNIEnv* env, jobject, jlongArray context, jobject callback, jlongArray output) {
     polyglue_token control{};
 
@@ -373,7 +375,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
 }
 
 {% endif %}
-{% if interface.has_async and interface.implementable_in("kotlin") %}
+{% if interface.has_async and interface.implementable_in(profile.language) %}
 extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeFinish(JNIEnv* env, jobject, jint operation, jlongArray completionWords, jlongArray executionWords, jint status, jlongArray result, jobjectArray resultBytes) {
     polyglue_token completion{};
     polyglue_token execution{};
@@ -423,7 +425,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
 }
 
 {% endif %}
-{% if interface.implementable_in("kotlin") and not interface.callback %}
+{% if interface.implementable_in(profile.language) and not interface.callback %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeSet(JNIEnv* env, jobject, jlongArray owner) {
     return polyglue_jni::Values::statusWord(polyglue_jni::Services::set(env, {{ interface.c_name }}_service_key(), owner));
 }

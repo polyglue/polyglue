@@ -1,4 +1,5 @@
 #include <emscripten.h>
+#include <polyglue/error-details.h>
 #include <polyglue/service.h>
 
 #include <polyglue/wasm-values.hpp>
@@ -25,4 +26,26 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_provider_retain(st
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_observation_close(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
     return polyglue_service_observation_close({{originLow, originHigh}, context, ticket});
+}
+
+// The address of the operation (0), phase (1) or message (2) text of the details a failed call published.
+extern "C" EMSCRIPTEN_KEEPALIVE std::uint32_t polyglue_wasm_error_details_data(const polyglue_error_details* details, std::uint32_t part) {
+    const auto view = part == 0 ? polyglue_error_details_operation(details) : part == 1 ? polyglue_error_details_phase(details)
+                                                                                        : polyglue_error_details_message(details);
+    return static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(view.data));
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE std::uint32_t polyglue_wasm_error_details_size(const polyglue_error_details* details, std::uint32_t part) {
+    const auto view = part == 0 ? polyglue_error_details_operation(details) : part == 1 ? polyglue_error_details_phase(details)
+                                                                                        : polyglue_error_details_message(details);
+    return static_cast<std::uint32_t>(view.size);
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_error_details_destroy(polyglue_error_details* details) {
+    polyglue_error_details_destroy(details);
+}
+
+// Publishes what a JavaScript implementation reported for its failure into the native caller's details.
+extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_error_details_report(polyglue_error_details** details, polyglue_status status, const std::uint8_t* phase, std::uint32_t phaseSize, const std::uint8_t* message, std::uint32_t messageSize) {
+    polyglue_error_details_publish(details, status, polyglue_bytes_view{nullptr, 0}, polyglue_bytes_view{phase, phaseSize}, polyglue_bytes_view{message, messageSize});
 }

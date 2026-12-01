@@ -4,7 +4,6 @@
 #include <polyglue/value.h>
 
 #include <cstdint>
-#include <cstdlib>
 #include <memory>
 #include <span>
 
@@ -28,7 +27,7 @@ class ValueBuffer {
    private:
     const std::shared_ptr<Context> storedContext;
     const polyglue_value_kind storedKind;
-    std::unique_ptr<void, decltype(&std::free)> storedStorage{nullptr, std::free};
+    std::unique_ptr<std::uint8_t[]> storedStorage;
     std::uint64_t storedSize{};
     bool storedCounted = false;
 };

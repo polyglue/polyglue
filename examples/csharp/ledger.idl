@@ -1,0 +1,63 @@
+/// Whether an entry adds money or takes it away.
+enum Kind {
+    Income = 0,
+    Expense = 1,
+}
+
+flags Marks {
+    Starred = 1,
+    Locked = 2,
+}
+
+record Amount {
+    cents: int64;
+    currency: string;
+}
+
+record Entry {
+    title: string;
+    amount: Amount;
+    kind: Kind;
+    marks: Marks;
+    note: optional<string>;
+    receipt: optional<bytes>;
+    rate: float64;
+    small: int8;
+}
+
+/// A C# listener that C++ calls back for every matching entry.
+interface Listener +cpp +csharp {
+    onEntry(entry: Entry): void;
+}
+
+/// A clock that C# implements and sets in its service slot, so C++ reads the time through it.
+interface Clock +cpp +csharp {
+    now(): int64;
+}
+
+/// A ledger implemented in C++. C# creates it with its static factory and calls it directly.
+interface Ledger +cpp {
+    static create(owner: string): Ledger;
+    holder(): string;
+    add(entry: Entry): int32;
+    total(): Amount;
+    find(title: string): optional<Entry>;
+    watch(listener: Listener, title: string): int32;
+    checkClock(): int64;
+}
+
+/// A bank implemented in C++ that answers asynchronously, reached through its service slot.
+interface Bank +cpp {
+    async settle(delay: int32): Amount;
+    async close(): void;
+}
+
+/// Sets the C++ services this example uses.
+interface Setup +cpp {
+    static install(): void;
+}
+
+const MaxEntries: int32 = 100;
+const Greeting: string = "Olá";
+const Lowest: int64 = -9223372036854775808;
+const Half: float32 = 0.5;

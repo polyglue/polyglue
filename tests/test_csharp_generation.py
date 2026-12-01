@@ -1,0 +1,191 @@
+from pathlib import Path
+
+import pytest
+
+from polyglue.compiler import Compiler
+from polyglue.csharp_profile import CsharpProfile
+from polyglue.semantic_error import SemanticError
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+
+
+def project(path: Path, source: str, settings: str = "{}") -> Path:
+    path.mkdir()
+    (path / "demo.idl").write_text(source, encoding="utf-8")
+    config = path / "module.yaml"
+    config.write_text(f"module: {{name: demo}}\nsources: [demo.idl]\ntargets:\n  csharp: {settings}\n", encoding="utf-8")
+    return config
+
+
+def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_path):
+    files = Compiler.from_file(EXAMPLES / "csharp/module.yaml").generate("csharp", tmp_path / "out")
+    tmp_path = tmp_path / "out"
+    ledger = (tmp_path / "csharp/Ledger.cs").read_text(encoding="utf-8")
+    listener = (tmp_path / "csharp/Listener.cs").read_text(encoding="utf-8")
+    binding = (tmp_path / "csharp/LedgerBinding.cs").read_text(encoding="utf-8")
+    bank = (tmp_path / "csharp/Bank.cs").read_text(encoding="utf-8")
+    glue = (tmp_path / "polyglue-csharp.cpp").read_text(encoding="utf-8")
+    constants = (tmp_path / "csharp/PolyGlueConstants.cs").read_text(encoding="utf-8")
+
+    assert {"polyglue-csharp.cpp", "csharp/Entry.cs", "csharp/Kind.cs", "csharp/ListenerProxy.cs", "csharp/ListenerDispatcher.cs", "csharp/ClockService.cs", "csharp/PolyGlueServices.cs"} <= set(files)
+    assert "csharp/SetupService.cs" not in files and "csharp/LedgerProxy.cs" not in files
+    assert (tmp_path / "support/csharp/runtime/ServiceRegistry.cs").is_file() and (tmp_path / "support/csharp/csharp-bridge.cpp").is_file()
+    assert not (tmp_path / "support/dart").exists()
+    assert "namespace Books;" in ledger and "public sealed class Ledger : global::System.IDisposable" in ledger
+    assert "public static Ledger Create(string owner) => LedgerBinding.Create(owner);" in ledger
+    assert "public interface Listener : global::PolyGlue.PolyGlueImplementable" in listener and "void OnEntry(Entry entry);" in listener
+    assert "ListenerBinding.Lend(listener, call, call.Input, 0);" in binding and "PolyGlueException.Check(status, details);" in binding
+    assert "Task<Amount> SettleAsync(int delay, global::System.Threading.CancellationToken cancellationToken = default)" in bank
+    assert "public global::System.Threading.Tasks.Task CloseAsync(" in bank
+    assert 'extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_take_polyglue_ledger_call_bank_settle(' in glue
+    assert "polyglue_csharp_service_set_polyglue_ledger_interface_clock(std::intptr_t key)" in glue
+    assert "public const long Lowest = long.MinValue;" in constants and 'public const string Greeting = "Ol\\u00e1";' in constants
+    assert "public static readonly float Half = global::System.BitConverter.UInt32BitsToSingle(0x3F000000U);" in constants
+    assert "/// <summary>\n/// A ledger implemented in C++. C# creates it with its static factory and calls it directly.\n/// </summary>" in ledger
+
+
+def test_csharp_values_cover_every_scalar_optional_and_reference_direction(tmp_path):
+    source = """
+@deprecated("Use Measure")
+record Sample {
+    flag: bool;
+    tiny: uint8;
+    wide: uint64;
+    single: float32;
+    measure: float64;
+    data: bytes;
+    maybe: optional<int16>;
+    event: uint32;
+}
+
+interface Echo +csharp {
+    reflect(sample: Sample): Sample;
+    give(): Echo;
+}
+"""
+    Compiler.from_file(project(tmp_path / "values", source, "{namespace: App.Values, library: values-native}")).generate("csharp", tmp_path / "out")
+    record = (tmp_path / "out/csharp/Sample.cs").read_text(encoding="utf-8")
+    codecs = (tmp_path / "out/csharp/PolyGlueCodecs.cs").read_text(encoding="utf-8")
+    dispatcher = (tmp_path / "out/csharp/EchoDispatcher.cs").read_text(encoding="utf-8")
+    library = (tmp_path / "out/csharp/PolyGlueLibrary.cs").read_text(encoding="utf-8")
+
+    assert "public Sample(bool flag, byte tiny, ulong wide, float single, double measure, byte[] data, short? maybe, uint @event)" in record
+    assert "global::System.ArgumentNullException.ThrowIfNull(data);" in record and "Data = (byte[])data.Clone();" in record
+    assert '[global::System.Obsolete("Use Measure")]' in record
+    assert "words[offset + 2] = (ulong)value.Wide;" in codecs and "PolyGlueWords.EncodeFloat32(value.Single)" in codecs
+    assert "unchecked((short)words[offset + 6 + 1])" in codecs and "PolyGlueWords.DecodeBool(words[offset + 0])" in codecs
+    assert "var argument1 = PolyGlueCodecs.ReadSample(input, 0, inputValues);" in dispatcher
+    assert "EchoBinding.Transfer(value, output, 0);" in dispatcher
+    assert 'internal const string Name = "values-native";' in library and "global::App.Values.PolyGlueNative.CheckContract(" in library
+
+
+def test_csharp_enums_and_flags_check_every_value(tmp_path):
+    source = """
+enum Mode {
+    Ready = 0,
+    Busy = -2,
+}
+
+flags Access {
+    Read = 1,
+    Write = 4,
+}
+
+record Request {
+    mode: Mode;
+    access: Access;
+}
+
+interface Gate +cpp {
+    pass(request: Request): Mode;
+}
+"""
+    Compiler.from_file(project(tmp_path / "enums", source)).generate("csharp", tmp_path / "out")
+    codecs = (tmp_path / "out/csharp/PolyGlueCodecs.cs").read_text(encoding="utf-8")
+    access = (tmp_path / "out/csharp/Access.cs").read_text(encoding="utf-8")
+
+    assert "Mode.Ready or Mode.Busy => unchecked((uint)(int)value)," in codecs
+    assert "-2 => Mode.Busy," in codecs and "(word & ~5UL) != 0" in codecs
+    assert "[global::System.Flags]\npublic enum Access : uint" in access
+
+
+def test_csharp_constants_keep_exact_values(tmp_path):
+    source = """
+const Enabled: bool = true;
+const Disabled: bool = false;
+const Smallest: int8 = -128;
+const Few: int16 = -5;
+const Mask: uint32 = 4294967295;
+const Large: uint64 = 18446744073709551615;
+const Offset: int64 = -7;
+const Ratio: float64 = -0.0;
+"""
+    Compiler.from_file(project(tmp_path / "constants", source)).generate("csharp", tmp_path / "out")
+    constants = (tmp_path / "out/csharp/PolyGlueConstants.cs").read_text(encoding="utf-8")
+
+    assert "public const bool Enabled = true;" in constants and "public const bool Disabled = false;" in constants
+    assert "public const sbyte Smallest = sbyte.MinValue;" in constants and "public const short Few = (short)(-5);" in constants
+    assert "public const uint Mask = 4294967295U;" in constants and "public const ulong Large = 18446744073709551615UL;" in constants
+    assert "public const long Offset = -7L;" in constants
+    assert "public static readonly double Ratio = global::System.BitConverter.UInt64BitsToDouble(0x8000000000000000UL);" in constants
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ("variant Shape { Circle: float64; Empty; }", "A variant is not available in C# yet"),
+        ("record Box { items: list<int32>; }", "Field Box.Items: type"),
+        ("const Items: list<int32> = [1];", "Constant Items of a type other than bool"),
+        ("callback Done(): void; interface Job +cpp { run(done: Done): void; }", "Callback Done"),
+        ("interface Job +csharp { async run(): int32; }", "a C# implementation of an async operation"),
+        ("interface Job +cpp { other(): optional<Job>; }", "an optional interface reference"),
+        ("interface Job +cpp { name(): string; } record Holder { job: Job; }", "an interface reference inside a value"),
+    ],
+)
+def test_csharp_rejects_what_it_cannot_generate_yet(tmp_path, source, message):
+    with pytest.raises(SemanticError) as error:
+        Compiler.from_file(project(tmp_path / "demo", source)).generate("csharp", tmp_path / "out")
+
+    assert error.value.code == "NATIVE_UNSUPPORTED" and message in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("source", "settings", "message"),
+    [
+        ("record Demo { name: string; }", "{}", "matches a segment of the namespace Demo"),
+        ("record ServiceRegistry { name: string; }", "{}", "C# type name ServiceRegistry collides"),
+        ("record JobProxy { name: string; } interface Job +csharp { run(): void; }", "{}", "C# type name JobProxy collides"),
+        ("record Item { item: string; }", "{}", "C# property Item.Item collides"),
+        ("interface Job +cpp { dispose(): void; }", "{}", "C# method Job.Dispose collides"),
+    ],
+)
+def test_csharp_rejects_colliding_names(tmp_path, source, settings, message):
+    with pytest.raises(SemanticError) as error:
+        Compiler.from_file(project(tmp_path / "demo", source, settings)).generate("csharp", tmp_path / "out")
+
+    assert error.value.code == "CSHARP_NAME_COLLISION" and message in str(error.value)
+
+
+def test_csharp_rejects_imports_and_invalid_settings(tmp_path):
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (shared / "shared.idl").write_text("record Point { x: int32; }\n", encoding="utf-8")
+    (shared / "module.yaml").write_text("module: {name: shared}\nsources: [shared.idl]\ntargets:\n  csharp: {}\n", encoding="utf-8")
+    user = tmp_path / "user"
+    user.mkdir()
+    (user / "user.idl").write_text("import shared.Point;\nrecord Line { start: Point; }\n", encoding="utf-8")
+    (user / "module.yaml").write_text("module: {name: user}\nsources: [user.idl]\ndependencies:\n  shared: {path: ../shared/module.yaml}\ntargets:\n  csharp: {}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError) as imported:
+        Compiler.from_file(user / "module.yaml").generate("csharp", tmp_path / "out")
+
+    with pytest.raises(SemanticError) as namespace:
+        Compiler.from_file(project(tmp_path / "bad", "record Point { x: int32; }", "{namespace: app.lower}")).generate("csharp", tmp_path / "bad-out")
+
+    assert "Importing another module is not available in C# yet" in str(imported.value)
+    assert namespace.value.code == "CONFIG_VALUE"
+
+
+def test_csharp_names_follow_its_conventions():
+    assert CsharpProfile.pascal("polyglue_demo_call_job_run") == "PolyglueDemoCallJobRun"
+    assert CsharpProfile.escape("event") == "@event" and CsharpProfile.escape("name") == "name"

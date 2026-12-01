@@ -1,0 +1,19 @@
+#nullable enable
+
+namespace PolyGlue;
+
+// Maps each generated interface of this assembly to its service slot.
+internal static class PolyGlueServices
+{
+    internal static PolyGlueService<T>? Find<T>() where T : class
+    {
+{% for interface in plan.interfaces if not interface.pure_static %}
+        if (typeof(T) == typeof(global::{{ profile.namespace }}.{{ interface.cpp_name }}))
+        {
+            return (PolyGlueService<T>)(object)global::{{ profile.namespace }}.{{ interface.cpp_name }}Service.Instance;
+        }
+
+{% endfor %}
+        return null;
+    }
+}

@@ -70,13 +70,15 @@ polyglue::ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
 {% elif operation.result.c_name != "void" %}
 {% set parts.items = parts.items + ["result"] %}
 {% endif %}
+{% set parts.items = parts.items + ["&details"] %}
+polyglue_error_details *details = nullptr;
 const auto invoked = {{ operation.function }}({{ parts.items | join(", ") }});
 {% if operation.result.interface %}
-return polyglue::ObjcBridge::check(invoked, error) ? polyglue::ObjcInterface<{{ operation.result.interface }}_table>::adopt(result) : nil;
+return polyglue::ObjcBridge::check(invoked, details, error) ? polyglue::ObjcInterface<{{ operation.result.interface }}_table>::adopt(result) : nil;
 {% elif operation.result.owned_name %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
 
-if (!polyglue::ObjcBridge::check(invoked, error)) {
+if (!polyglue::ObjcBridge::check(invoked, details, error)) {
     return {{ failure }};
 }
 
@@ -89,17 +91,17 @@ return YES;
 return {{ to_objc(operation.result, native, profile) }};
 {% endif %}
 {% elif object_result %}
-return polyglue::ObjcBridge::check(invoked, error) ? {{ to_objc(operation.result, "result", profile) }} : nil;
+return polyglue::ObjcBridge::check(invoked, details, error) ? {{ to_objc(operation.result, "result", profile) }} : nil;
 {% elif operation.result.boolean or operation.result.nominal %}
 
-if (!polyglue::ObjcBridge::check(invoked, error)) {
+if (!polyglue::ObjcBridge::check(invoked, details, error)) {
     return NO;
 }
 
 *result = {% if operation.result.boolean %}nativeResult != 0{% else %}{{ nominal_cast(operation.result, "nativeResult", profile.type(operation.result)) }}{% endif %};
 return YES;
 {% else %}
-return polyglue::ObjcBridge::check(invoked, error);
+return polyglue::ObjcBridge::check(invoked, details, error);
 {% endif %}
 {% endmacro %}
 {% macro call_body(operation, profile, receiver) %}

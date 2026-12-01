@@ -25,6 +25,8 @@ __pycache__/
 /examples/jvm/.gradle/
 /examples/jvm/.kotlin/
 /examples/jvm/build/
+/examples/java/.gradle/
+/examples/java/build/
 /examples/wasm/node_modules/
 /examples/dart/.dart_tool/
 /dist/
@@ -43,3 +45,7 @@ __pycache__/
 *.log
 /examples/dart/linked/*/generated/
 /examples/dart/linked/app/.dart_tool/
+
+# .NET build output of the C# example.
+/examples/csharp/app/bin/
+/examples/csharp/app/obj/

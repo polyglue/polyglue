@@ -1,0 +1,73 @@
+#ifndef ATELIER_CPP_STUDIO_HPP
+#define ATELIER_CPP_STUDIO_HPP
+
+#include <cstdint>
+#include <memory>
+#include <polyglue-native.hpp>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/status-code.hpp>
+#include <string>
+#include <utility>
+#include <variant>
+
+namespace atelier {
+
+// The C++ studio that Python creates through the static factory. It calls Python listeners back and keeps one alive.
+class CppStudio final : public Studio {
+   public:
+    explicit CppStudio(std::string prefix) : storedPrefix(std::move(prefix)) {}
+
+    std::string greet(std::string name) override {
+        return storedPrefix + ", " + name;
+    }
+
+    Profile echo(Profile profile) override {
+        return profile;
+    }
+
+    std::string describe(Shape shape) override {
+        if (const auto* circle = std::get_if<Shape::Circle>(&shape.value)) {
+            return "circle " + std::to_string(circle->value);
+        }
+
+        if (const auto* label = std::get_if<Shape::Label>(&shape.value)) {
+            return "label " + label->value;
+        }
+
+        return "empty";
+    }
+
+    Shape mirror(Shape shape) override {
+        if (const auto* circle = std::get_if<Shape::Circle>(&shape.value)) {
+            return Shape{Shape::Circle{circle->value * 2}};
+        }
+
+        if (const auto* label = std::get_if<Shape::Label>(&shape.value)) {
+            return Shape{Shape::Label{label->value + label->value}};
+        }
+
+        return Shape{Shape::Empty{}};
+    }
+
+    int32_t announce(std::shared_ptr<Listener> listener, Profile profile) override {
+        return listener->heard(std::move(profile)) + 1;
+    }
+
+    // The studio keeps the listener after the call, so its Python implementation stays alive while C++ holds it.
+    std::shared_ptr<Listener> remember(std::shared_ptr<Listener> listener) override {
+        storedListener = std::move(listener);
+        return storedListener;
+    }
+
+    int32_t fail(int32_t code) override {
+        throw polyglue::RuntimeError(polyglue::StatusCode::from(static_cast<std::uint32_t>(code)));
+    }
+
+   private:
+    std::string storedPrefix;
+    std::shared_ptr<Listener> storedListener;
+};
+
+}  // namespace atelier
+
+#endif

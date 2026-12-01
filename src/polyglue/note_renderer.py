@@ -5,7 +5,8 @@ from polyglue.native_note import NativeNote
 
 # Each target's documentation comment: `///` lines where the toolchain reads them, and a block comment for KDoc and JSDoc.
 LINE_STYLES = frozenset({"c", "cpp", "swift", "objc", "dart"})
-BLOCK_STYLES = frozenset({"kotlin", "typescript"})
+HASH_STYLES = frozenset({"python"})
+BLOCK_STYLES = frozenset({"java", "kotlin", "typescript"})
 
 
 # Renders the documentation and deprecation of a declaration in one target's syntax. A note is keyed by the C names of its declaration and member.
@@ -27,14 +28,22 @@ class NoteRenderer:
         lines = [documentation_text(line) for line in note.documentation]
 
         # C and Objective-C share the C header with every target's glue, which would report its own uses, so their documentation records the deprecation instead of an attribute. JSDoc marks it with a tag.
-        if note.deprecated is not None and self.style in {"c", "objc", "typescript"}:
+        if note.deprecated is not None and self.style in {"c", "java", "objc", "typescript"}:
             lines.append(f"@deprecated {note.deprecated}")
 
         if not lines:
             return ""
 
+        # C# reads XML documentation comments, so the text is escaped and wrapped in a summary element.
+        if self.style == "csharp":
+            body = "".join(f"{indent}/// {xml_text(line)}".rstrip() + "\n" for line in lines)
+            return f"{indent}/// <summary>\n{body}{indent}/// </summary>\n"
+
         if self.style in LINE_STYLES:
             return "".join(f"{indent}/// {line}".rstrip() + "\n" for line in lines)
+
+        if self.style in HASH_STYLES:
+            return "".join(f"{indent}# {line}".rstrip() + "\n" for line in lines)
 
         # A block comment ends at the first `*/`, so a documentation line that contains one is split before it can close the comment.
         body = "".join(f"{indent} * {line.replace('*/', '*\\/')}".rstrip() + "\n" for line in lines)
@@ -54,14 +63,28 @@ class NoteRenderer:
         if self.style == "swift":
             return f'{indent}@available(*, deprecated, message: "{escape(message)}")\n'
 
+        if self.style == "csharp":
+            return f'{indent}[global::System.Obsolete("{escape(message)}")]\n'
+
         if self.style == "kotlin":
             return f'{indent}@Deprecated("{escape(message).replace("$", "\\$")}")\n'
+
+        # Java's annotation takes no message, so the documentation tag carries it.
+        if self.style == "java":
+            return f"{indent}@java.lang.Deprecated\n"
 
         if self.style == "dart":
             text = message.replace("\\", "\\\\").replace("'", "\\'").replace("$", "\\$")
             return f"{indent}@Deprecated('{text}')\n"
 
+        if self.style == "python":
+            return f'{indent}@warnings.deprecated("{escape(message)}")\n'
+
         return ""
+
+
+def xml_text(line: str) -> str:
+    return line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def escape(message: str) -> str:

@@ -23,6 +23,8 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `CONFIG_UNKNOWN_KEY` | error | A configuration key is unknown or not supported here. | Remove the key or check its spelling against the configuration reference. |
 | `CONFIG_VALUE` | error | A setting has a value that is not allowed. | Use one of the values the configuration reference lists for the key. |
 | `CONSTANT_CYCLE` | error | Constants refer to each other in a cycle. | Break the cycle by giving one constant a literal value. |
+| `CSHARP_BRIDGE_LIMIT` | error | A value crossing the C# bridge has too many scalar fields. | Split the record or pass part of it separately. |
+| `CSHARP_NAME_COLLISION` | error | A generated C# name collides with another type, member or namespace. | Rename the declaration, give it an explicit target name or set targets.csharp.namespace. |
 | `DART_BRIDGE_LIMIT` | error | A value crossing the Dart bridge has too many scalar fields. | Split the record or pass part of it separately. |
 | `DART_NAME_COLLISION` | error | Two generated Dart names collide. | Rename one declaration or give it an explicit target name. |
 | `DART_SUPPORT` | error | The Dart dependencies of a module use different support packages. | Generate the dependencies so they share one module that owns the Dart support package. |
@@ -54,6 +56,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `INVALID_VALUE_POSITION` | error | A type is used where values of it cannot appear. | Move the type to a supported position. |
 | `INVALID_VALUE_REFERENCE` | error | A value reference names something that is not a value. | Reference a constant or an enum member. |
 | `INVALID_WEAK_TARGET` | error | A weak reference points at a type that cannot be weak. | Use WeakRef only with interfaces. |
+| `JAVA_NAME_COLLISION` | error | A generated Java name collides or is a Java keyword. | Rename the declaration or give it a name with @java.name. |
 | `KOTLIN_BRIDGE_LIMIT` | error | A value crossing the Kotlin bridge has too many scalar fields. | Split the record or pass part of it separately. |
 | `KOTLIN_NAME_COLLISION` | error | Two generated Kotlin names collide. | Rename one declaration or give it an explicit target name. |
 | `KOTLIN_PARAMETER_LIMIT` | error | An operation has more parameters than the Kotlin bridge allows. | Group parameters into a record. |
@@ -76,6 +79,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `OUTPUT_WRITE` | error | Writing the generated output failed. | Check permissions and free space, then generate again. |
 | `PRIVATE_SIGNATURE_TYPE` | error | A public declaration exposes a private type. | Make the type public or keep the declaration private. |
 | `PRIVATE_SYMBOL` | error | An import names a private declaration of another module. | Make the declaration public or stop importing it. |
+| `PYTHON_NAME_COLLISION` | error | A generated Python name is a keyword or collides with another name. | Rename the declaration or give it an explicit @python.name. |
 | `RECURSIVE_VALUE_LAYOUT` | error | Records contain each other by value in a cycle. | Break the cycle with an optional, list or interface reference. |
 | `REFERENCE_TYPE_MISMATCH` | error | A reference type does not match its declared position. | Use the reference type the position requires. |
 | `SOURCE_ENCODING` | error | An IDL file is not valid UTF-8. | Save the IDL file as UTF-8. |

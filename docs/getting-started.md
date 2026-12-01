@@ -177,4 +177,4 @@ How to add the generated Swift and Kotlin sources to an Xcode or Gradle project 
 - PolyGlue has two ways to reach an implementation. `static` factories, as in this guide, create objects implemented in C++. [Service slots](cross-layer-calls.md) hold one shared instance that every platform reaches, whichever language implements it. Use a service slot when several layers must share the same object.
 - [IDL feature guide](idl-feature-guide.md) shows every IDL feature with C++, Swift and Kotlin examples.
 - [Configuration](configuration.md) lists every `module.yaml` setting.
-- Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Kotlin](languages/kotlin.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md) and [JavaScript](languages/javascript.md).
+- Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Kotlin](languages/kotlin.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md), [JavaScript](languages/javascript.md) and [Python](languages/python.md).

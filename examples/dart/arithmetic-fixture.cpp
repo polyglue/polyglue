@@ -26,7 +26,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_s
             status = polyglue_service_get(polyglue_arithmetic_interface_probe_service_key(), &service);
 
             if (status == POLYGLUE_OK) {
-                status = polyglue_arithmetic_call_probe_reset(service);
+                status = polyglue_arithmetic_call_probe_reset(service, nullptr);
                 (void)polyglue_provider_release(service);
             }
         });

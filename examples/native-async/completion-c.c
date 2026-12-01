@@ -42,7 +42,9 @@ static polyglue_status POLYGLUE_CALL reset(void* cookie, polyglue_token completi
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL count(void* cookie, uint32_t* result) {
+static polyglue_status POLYGLUE_CALL count(void* cookie, uint32_t* result, polyglue_error_details** details) {
+    (void)details;
+
     (void)cookie;
     *result = 0;
     return POLYGLUE_OK;

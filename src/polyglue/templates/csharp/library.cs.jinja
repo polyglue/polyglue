@@ -1,0 +1,14 @@
+#nullable enable
+
+namespace PolyGlue;
+
+// The native library this assembly loads with P/Invoke, and the contract its glue must have been generated with.
+internal static class PolyGlueLibrary
+{
+    internal const string Name = "{{ profile.library }}";
+
+    internal static uint CheckContract()
+    {
+        return global::{{ profile.namespace }}.PolyGlueNative.CheckContract({% for word in profile.contract %}{{ word }}UL{% if not loop.last %}, {% endif %}{% endfor %});
+    }
+}

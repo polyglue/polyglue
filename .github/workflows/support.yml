@@ -26,6 +26,12 @@ jobs:
       - run: cmake -S tests/native -B build/native -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build/native --parallel
       - run: ctest --test-dir build/native --output-on-failure --output-junit junit.xml
+      - name: Record the bridge baseline
+        run: |
+          cmake -S tests/bench -B build/bench -DCMAKE_BUILD_TYPE=Release -DPOLYGLUE_BENCH_BUILD=release
+          cmake --build build/bench --parallel
+          mkdir -p build/evidence
+          build/bench/bridge-bench build/evidence/bench-release.json
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: python3 tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "c++=c++ --version"
@@ -66,6 +72,30 @@ jobs:
           cmake -S tests/native -B build/native -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/native --parallel
           ctest --test-dir build/native --output-on-failure --output-junit junit.xml
+      # Apple Clang ships no libFuzzer runtime, so the fuzz targets run their saved corpus and a seeded random sweep through the replay driver.
+      - name: Replay the fuzz targets
+        env:
+          SANITIZERS: ${{ matrix.sanitizers }}
+          ASAN_OPTIONS: abort_on_error=1:detect_leaks=0
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+          TSAN_OPTIONS: halt_on_error=1
+        run: |
+          flags="-fsanitize=$SANITIZERS -fno-sanitize-recover=all -fno-omit-frame-pointer"
+          cmake -S tests/fuzz -B build/fuzz -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/fuzz --parallel
+          for target in utf8-values byte-values scalar-arrays value-lists packed-lists record-list-words uuid-text status-codes async-bindings; do
+            "build/fuzz/fuzz-$target" tests/fuzz/corpus/$target/* -runs=20000
+          done
+      - name: Record the sanitizer bridge baseline
+        if: matrix.sanitizers == 'address,undefined'
+        env:
+          ASAN_OPTIONS: abort_on_error=1:detect_leaks=0
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake -S tests/bench -B build/bench -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPOLYGLUE_BENCH_BUILD=asan-ubsan -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/bench --parallel
+          mkdir -p build/evidence
+          build/bench/bridge-bench build/evidence/bench-asan-ubsan.json 501
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: python3 tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "clang=clang --version"
@@ -147,4 +177,40 @@ jobs:
             build/evidence
             build/**/junit.xml
             build/**/polyglue-manifest.json
+          if-no-files-found: error
+
+  fuzz:
+    name: Fuzz (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A bounded libFuzzer run per target keeps every pull request on the same inputs and finds regressions in the converters early. The deliberate stress run is the Fuzz workflow.
+      - name: Fuzz the ABI converters
+        env:
+          CC: clang
+          CXX: clang++
+          ASAN_OPTIONS: abort_on_error=1:detect_leaks=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          flags="-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+          cmake -S tests/fuzz -B build/fuzz -DCMAKE_BUILD_TYPE=Debug -DPOLYGLUE_LIBFUZZER=ON -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/fuzz --parallel
+          for target in utf8-values byte-values scalar-arrays value-lists packed-lists record-list-words uuid-text status-codes async-bindings; do
+            mkdir -p "build/fuzz-corpus/$target" "build/fuzz-artifacts/$target"
+            cp tests/fuzz/corpus/$target/* "build/fuzz-corpus/$target/"
+            "build/fuzz/fuzz-$target" -max_total_time=30 -seed=1 -artifact_prefix="build/fuzz-artifacts/$target/" "build/fuzz-corpus/$target"
+          done
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "clang=clang --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/fuzz-artifacts
           if-no-files-found: error

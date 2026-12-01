@@ -9,7 +9,7 @@ from polyglue.source_span import SourceSpan
 from polyglue.syntax_metadata import SyntaxMetadata
 
 # The annotation namespaces that name a target's declarations. JavaScript and TypeScript share the WebAssembly bindings, so both namespaces name them.
-NAME_NAMESPACES = {"cpp": ("cpp",), "swift": ("swift",), "objc": ("objc",), "kotlin": ("kotlin",), "dart": ("dart",), "wasm": ("javascript", "typescript")}
+NAME_NAMESPACES = {"cpp": ("cpp",), "swift": ("swift",), "objc": ("objc",), "java": ("java",), "kotlin": ("kotlin",), "dart": ("dart",), "wasm": ("javascript", "typescript"), "python": ("python",)}
 
 # The annotations each target renders beyond its names. Every target generates the C header, so @c.name always applies.
 TARGET_ANNOTATIONS = {"swift": frozenset({("swift", "label")}), "objc": frozenset({("objc", "selector")})}

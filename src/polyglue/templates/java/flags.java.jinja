@@ -1,0 +1,63 @@
+{% include "java/package.java.jinja" %}
+
+{{ notes.doc(definition.type.c_name) }}{{ notes.deprecated(definition.type.c_name) }}public final class {{ definition.type.cpp_name }} {
+{% for member in definition.members %}
+{{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    public static final {{ definition.type.cpp_name }} {{ member.cpp_name }} = new {{ definition.type.cpp_name }}((int) {{ member.value }}L);
+{% endfor %}
+
+    private static final int KNOWN_BITS = (int) {{ definition.known_mask }}L;
+
+    private final int storedRawValue;
+
+    private {{ definition.type.cpp_name }}(int rawValue) {
+        storedRawValue = rawValue;
+    }
+
+    /** The bits of these flags, where bit 31 is the sign bit of the int. */
+    public int rawValue() {
+        return storedRawValue;
+    }
+
+    public {{ definition.type.cpp_name }} or({{ definition.type.cpp_name }} other) {
+        return new {{ definition.type.cpp_name }}(storedRawValue | other.storedRawValue);
+    }
+
+    public {{ definition.type.cpp_name }} and({{ definition.type.cpp_name }} other) {
+        return new {{ definition.type.cpp_name }}(storedRawValue & other.storedRawValue);
+    }
+
+    public {{ definition.type.cpp_name }} xor({{ definition.type.cpp_name }} other) {
+        return new {{ definition.type.cpp_name }}(storedRawValue ^ other.storedRawValue);
+    }
+
+    public {{ definition.type.cpp_name }} inverted() {
+        return new {{ definition.type.cpp_name }}(storedRawValue ^ KNOWN_BITS);
+    }
+
+    public boolean contains({{ definition.type.cpp_name }} other) {
+        return (storedRawValue & other.storedRawValue) == other.storedRawValue;
+    }
+
+    public static {{ definition.type.cpp_name }} fromBits(int value) {
+        if ((value & ~KNOWN_BITS) != 0) {
+            throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument);
+        }
+
+        return new {{ definition.type.cpp_name }}(value);
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof {{ definition.type.cpp_name }} && (({{ definition.type.cpp_name }}) other).storedRawValue == storedRawValue;
+    }
+
+    @Override
+    public int hashCode() {
+        return storedRawValue;
+    }
+
+    @Override
+    public String toString() {
+        return "{{ definition.type.cpp_name }}(" + Integer.toUnsignedString(storedRawValue) + ")";
+    }
+}

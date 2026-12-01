@@ -61,7 +61,9 @@ static polyglue_status POLYGLUE_CALL reset(void* cookie, polyglue_token completi
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL count(void* cookie, uint32_t* result) {
+static polyglue_status POLYGLUE_CALL count(void* cookie, uint32_t* result, polyglue_error_details** details) {
+    (void)details;
+
     Sensor* sensor = cookie;
     *result = sensor->starts;
     return POLYGLUE_OK;
@@ -150,7 +152,7 @@ int main(void) {
     polyglue_token rejected = {0};
     CHECK(polyglue_async_example_async_sensor_reset_observing(context, owner, token, &rejected) == POLYGLUE_CANCELLED && rejected.ticket == 0);
     uint32_t started = 0;
-    CHECK(polyglue_async_example_call_sensor_count(owner, &started) == POLYGLUE_OK && started == 5);
+    CHECK(polyglue_async_example_call_sensor_count(owner, &started, NULL) == POLYGLUE_OK && started == 5);
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING && sensor.destroys == 0);
     finish_calibration(&sensor, POLYGLUE_CANCELLED);

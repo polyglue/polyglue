@@ -1,0 +1,187 @@
+{% from "tagged-word-codecs.cpp.jinja" import codec, write_value, release_value %}
+{% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
+#include {{ profile.header }}
+
+#include <polyglue/float-word.hpp>
+#include <polyglue/uuid-abi.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <polyglue/byte-values.hpp>
+#include <polyglue/csharp-provider.hpp>
+#include <polyglue/word-references.hpp>
+#include <utility>
+
+namespace polyglue_csharp = polyglue::csharp;
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL {{ profile.contract_entry }}(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
+    const auto supplied = std::array{first, second, third, fourth};
+    const std::array<std::uint64_t, 4> expected = { {% for word in profile.contract %}{{ word }}ull{% if not loop.last %}, {% endif %}{% endfor %} };
+    return supplied == expected ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_CONTRACT;
+}
+
+namespace {{ plan.namespace }}::detail {
+
+// The C# glue of this module: the codecs between C values and .NET words and the provider entry of every operation C# implements.
+class WordBridge {
+   public:
+{% filter indent(4, first=true) %}
+{% for layout in plan.value_layouts + plan.results %}
+{{ codec(layout, profile, jni=false) | trim }}
+
+{% endfor %}
+{% for interface in plan.interfaces if profile.provided(interface) %}
+{% for operation in interface.operations %}
+{{ provide(operation, loop.index0, profile, "polyglue_csharp", interface.identity ~ "." ~ operation.logical_name) -}}
+{% endfor %}
+static inline const {{ interface.c_name }}_table {{ interface.c_name }}_csharp_table = {
+    {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+{% for operation in interface.operations %}
+    {{ ("provide_" ~ operation.function) | camel }},
+{% endfor %}
+};
+
+{% endfor %}
+{% endfilter %}
+};
+
+}  // namespace {{ plan.namespace }}::detail
+
+using ::{{ plan.namespace }}::detail::WordBridge;
+
+{% for interface in plan.interfaces %}
+{% if profile.provided(interface) %}
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_set_{{ interface.c_name }}(std::intptr_t key) {
+    return polyglue_csharp::Provider::set(key, WordBridge::{{ interface.c_name }}_csharp_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
+}
+
+// Binds a C# implementation that C# lends or hands to native code. The caller owns the returned reference.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_bind_{{ interface.c_name }}(std::intptr_t key, polyglue_token* owner) {
+    return polyglue_csharp::Provider::bind(key, owner, WordBridge::{{ interface.c_name }}_csharp_table, {{ interface.c_name }}_bind);
+}
+
+{% endif %}
+{% if not interface.pure_static %}
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_get_{{ interface.c_name }}(polyglue_token* owner) {
+    if (owner == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    *owner = {};
+    return polyglue_service_get({{ interface.c_name }}_service_key(), owner);
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_clear_{{ interface.c_name }}() {
+    return polyglue_service_clear({{ interface.c_name }}_service_key());
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_contains_{{ interface.c_name }}(std::uint8_t* present) {
+    return present == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_contains({{ interface.c_name }}_service_key(), present);
+}
+
+{% endif %}
+{% for operation in (interface.operations | list) + (interface.statics | list) %}
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+{% set receiver = operation in interface.operations %}
+{% if operation.async_contract %}
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_start_{{ operation.function }}(const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, polyglue_token* pending) {
+    if (owner == nullptr || pending == nullptr{% if input_width %} || arguments == nullptr{% endif %} || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+{{ decode_arguments(operation, profile) }}
+    polyglue_token context{};
+    const auto runtime = polyglue_runtime_context(&context);
+
+    if (runtime != POLYGLUE_OK) {
+        return runtime;
+    }
+
+    return {{ operation.function }}(context, *owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, pending);
+}
+
+// Hands the settled result to C#, which decodes it while the words and byte values live.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_take_{{ operation.function }}(const polyglue_token* pending, polyglue_csharp::Deliver deliver, std::intptr_t state) {
+    if (pending == nullptr || deliver == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    struct Receiver {
+        polyglue_csharp::Deliver deliver;
+        std::intptr_t state;
+    };
+
+    Receiver receiver{deliver, state};
+
+    const auto materialize = [](void* cookie, polyglue_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> polyglue_status {
+        const auto* target = static_cast<const Receiver*>(cookie);
+{% if output_width %}
+        std::array<std::uint64_t, {{ output_width }}> words{};
+{% endif %}
+{% if output_slots %}
+        const auto values = polyglue::detail::ByteValues::create({{ output_width }});
+
+        if (!values) {
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+{% endif %}
+{% if output_width %}
+{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false, retain=operation.result.interface) | trim | indent(8, first=true) }}
+{% endif %}
+{% if operation.result.interface %}
+        const auto delivered = target->deliver(target->state, words.data(), nullptr);
+
+        // The operation keeps its own result, so C# adopts a retained reference, which is released here when it never reaches C#.
+        if (delivered != POLYGLUE_OK) {
+{{ release_value(operation.result, "words", 0, jni=false) | trim | indent(12, first=true) }}
+        }
+
+        return delivered;
+{% else %}
+        return target->deliver(target->state, {{ "words.data()" if output_width else "nullptr" }}, {{ "values.get()" if output_slots else "nullptr" }});
+{% endif %}
+    };
+
+    return polyglue_private_{{ operation.async_prefix }}_deliver(*pending, materialize, &receiver);
+}
+
+{% else %}
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_invoke_{{ operation.function }}({% if receiver %}const polyglue_token* owner, {% endif %}const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, std::uint64_t* result, polyglue::detail::ByteValues* outputValues, polyglue_error_details** details) {
+    if ({% if receiver %}owner == nullptr || {% endif %}{% if input_width %}arguments == nullptr || {% endif %}{% if output_width %}result == nullptr || {% endif %}!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+{{ decode_arguments(operation, profile) }}
+{% if output_width %}
+    {{ operation.result.owned_name or operation.result.c_name }} value{};
+{% else %}
+    (void)result;
+{% endif %}
+    const auto status = {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
+{% if output_width %}
+
+    if (status != POLYGLUE_OK) {
+        return status;
+    }
+
+{% if operation.result.owned_name and not operation.result.interface %}
+{% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
+    const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
+{% endif %}
+{% if operation.result.interface %}
+    // C# adopts the returned reference and releases it when its proxy is disposed or finalized.
+{% endif %}
+{{ write_value(operation.result, "value", "result", 0, "outputValues", owned=true, jni=false) | trim | indent(4, first=true) }}
+{% endif %}
+    return status;
+}
+
+{% endif %}
+{% endfor %}
+{% endfor %}

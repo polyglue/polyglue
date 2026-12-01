@@ -74,7 +74,7 @@ class MemoryStore final : public app::demo::Store {
 };
 ```
 
-Throw `polyglue::RuntimeError` with a status to report a failure. The caller in any language receives that status.
+Throw `polyglue::RuntimeError` with a status to report a failure. The caller in any language receives that status. Any other exception becomes `polyglue::Status::ProviderFailed`, and its `what()` becomes the safe message the caller receives with the name of the failing operation. A failed call on a proxy throws `polyglue::RuntimeError` whose `details()` hold the operation, phase and message the other side published, and whose `what()` returns that message.
 
 ## Static factories
 

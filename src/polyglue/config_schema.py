@@ -6,8 +6,8 @@ from polyglue.config_setting import ConfigSetting
 from polyglue.naming_policy import CASES, CATEGORIES, LABEL_POLICIES
 
 SCHEMA_FORMAT = 1
-TARGETS = ("c", "cpp", "swift", "objc", "kotlin", "dart", "wasm")
-NAMED_TARGETS = ("cpp", "swift", "objc", "kotlin", "dart", "wasm")
+TARGETS = ("c", "cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
+NAMED_TARGETS = ("cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
 PLACEHOLDERS = {"<target>": "|".join(TARGETS), "<named>": "|".join(NAMED_TARGETS), "<alias>": "[^.]+", "<category>": "|".join(CATEGORIES), "<template>": ".+", "<header>": "generated_warning|copyright|license|include_generator_version|include_source_path"}
 
 # The schema is the single list of accepted keys. Validation, the documentation check and the effective settings report all read it.
@@ -46,9 +46,13 @@ SETTINGS = (
     ConfigSetting("targets.objc.module", "target", "string", "Clang module name", None, "The module name in PascalCase", False, "replace"),
     ConfigSetting("targets.swift.module", "target", "string", "Swift module name", None, "The module name in PascalCase", False, "replace"),
     ConfigSetting("targets.objc.prefix", "target", "string", "Objective-C identifier prefix or empty", None, "`PolyGlue` plus the module name in PascalCase", False, "replace"),
-    ConfigSetting("targets.kotlin.package", "target", "string", "dotted Java identifiers, not starting with java or kotlin", None, "`polyglue.generated.<module>`", False, "replace"),
+    ConfigSetting("targets.java.package", "target", "string", "dotted Java identifiers, not starting with java or kotlin", None, "`polyglue.generated.<module>`", False, "replace"),
+    ConfigSetting("targets.kotlin.package", "target", "string", "dotted Java identifiers, not starting with java or kotlin", None, "`polyglue.generated.<module>`, or the Java package plus `.kotlin` when the module also declares Java", False, "replace"),
     ConfigSetting("targets.kotlin.min_sdk", "target", "integer", "Android API level of at least 21", 26, "`26`", False, "replace"),
     ConfigSetting("targets.dart.package", "target", "string", "lowercase Dart package name", None, "`polyglue_generated_<module>`", False, "replace"),
+    ConfigSetting("targets.csharp.namespace", "target", "string", "dotted PascalCase C# namespace", None, "The module name in PascalCase", False, "replace"),
+    ConfigSetting("targets.csharp.library", "target", "string", "native library name for P/Invoke", None, "`polyglue-` plus the module name in kebab-case", False, "replace"),
+    ConfigSetting("targets.python.package", "target", "string", "snake_case Python package name that is not a keyword", None, "The module name in snake_case", False, "replace"),
     ConfigSetting("targets.<target>.templates.directory", "target", "string", "folder inside the module directory", None, "None", True, "replace"),
     ConfigSetting("targets.<target>.templates.overrides.<template>", "target", "string", "file inside the module directory, keyed by a built-in template ID", None, "None", True, "replace"),
     ConfigSetting("targets.<target>.templates.inherit_builtin", "target", "boolean", "true or false", True, "`true`", False, "replace"),

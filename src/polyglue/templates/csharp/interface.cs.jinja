@@ -1,0 +1,56 @@
+{% from "csharp/signature.jinja" import parameters, arguments %}
+#nullable enable
+
+namespace {{ profile.namespace }};
+
+{% if interface.pure_static %}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public static class {{ interface.cpp_name }}
+{
+{% for operation in interface.statics %}
+{% if not loop.first %}
+
+{% endif %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    public static {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ interface.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation) }});
+{% endfor %}
+}
+{% elif profile.provided(interface) %}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public interface {{ interface.cpp_name }} : global::PolyGlue.PolyGlueImplementable
+{
+{% for operation in interface.statics %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    public static {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ interface.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation) }});
+
+{% endfor %}
+{% for operation in interface.operations %}
+{% if not loop.first %}
+
+{% endif %}
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }});
+{% endfor %}
+}
+{% else %}
+// Implemented only in other languages, so C# calls it through this class and never implements it. Disposing it releases the native reference.
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public sealed class {{ interface.cpp_name }} : global::System.IDisposable
+{
+    private readonly global::PolyGlue.PolyGlueOwner storedOwner;
+
+    internal {{ interface.cpp_name }}(global::PolyGlue.PolyGlueOwner owner)
+    {
+        storedOwner = owner;
+    }
+
+    internal global::PolyGlue.PolyGlueOwner Owner => storedOwner;
+{% for operation in interface.statics %}
+
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    public static {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ interface.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation) }});
+{% endfor %}
+{% for operation in interface.operations %}
+
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    public {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ interface.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "storedOwner") }});
+{% endfor %}
+
+    public void Dispose()
+    {
+        storedOwner.Dispose();
+    }
+}
+{% endif %}

@@ -1,6 +1,8 @@
 #import <polyglue/objc-bridge-private.h>
 #import <polyglue/objc-status.h>
 
+#include <memory>
+
 // The Objective-C status names the same codes as the C ABI.
 static_assert(PolyGlueStatusOk == POLYGLUE_OK);
 static_assert(PolyGlueStatusInvalidArgument == POLYGLUE_INVALID_ARGUMENT);
@@ -34,6 +36,8 @@ static_assert(PolyGlueStatusPrecisionLoss == POLYGLUE_PRECISION_LOSS);
 static_assert(PolyGlueStatusDeadlineExceeded == POLYGLUE_DEADLINE_EXCEEDED);
 
 NSErrorDomain const PolyGlueObjcErrorDomain = @"PolyGlue";
+NSErrorUserInfoKey const PolyGlueObjcErrorOperationKey = @"PolyGlueOperation";
+NSErrorUserInfoKey const PolyGlueObjcErrorPhaseKey = @"PolyGluePhase";
 
 namespace polyglue {
 
@@ -45,6 +49,47 @@ BOOL ObjcBridge::check(polyglue_status status, NSError **error) {
     }
 
     return status == POLYGLUE_OK ? YES : NO;
+}
+
+// A failed call reaches Objective-C with the details the other side published, and they are released here either way.
+BOOL ObjcBridge::check(polyglue_status status, polyglue_error_details *details, NSError **error) {
+    const std::unique_ptr<polyglue_error_details, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
+
+    if (!check(status, error) && error != nullptr && owned) {
+        NSString *operation = ObjcBridge::text(polyglue_error_details_operation(owned.get()));
+        NSString *phase = ObjcBridge::text(polyglue_error_details_phase(owned.get()));
+        NSString *message = ObjcBridge::text(polyglue_error_details_message(owned.get()));
+        NSString *description = message.length > 0 ? message : (*error).localizedDescription;
+        *error = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:status userInfo:@{NSLocalizedDescriptionKey : description, PolyGlueObjcErrorOperationKey : operation, PolyGlueObjcErrorPhaseKey : phase}];
+    }
+
+    return status == POLYGLUE_OK ? YES : NO;
+}
+
+// An implementation's NSError keeps the operation and phase it carried from a nested call, and otherwise names this operation and the provider phase.
+polyglue_status ObjcBridge::providerFailure(NSError *error, polyglue_error_details **details, const char *operation) {
+    const auto status = providerFailure(error);
+    NSString *reported = error.userInfo[PolyGlueObjcErrorOperationKey];
+    NSString *phase = error.userInfo[PolyGlueObjcErrorPhaseKey];
+    NSString *message = error.localizedDescription ?: @"";
+    const char *name = reported.length > 0 ? reported.UTF8String : operation;
+    const char *stage = phase.length > 0 ? phase.UTF8String : "provider";
+    polyglue_error_details_publish(details, status, polyglue_error_text(name), polyglue_error_text(stage), polyglue_error_text(message.UTF8String));
+    return status;
+}
+
+polyglue_status ObjcBridge::exceptionFailure(NSException *exception, polyglue_error_details **details, const char *operation) {
+    NSString *message = exception.reason ?: exception.name;
+    polyglue_error_details_publish(details, POLYGLUE_PROVIDER_FAILED, polyglue_error_text(operation), polyglue_error_text("provider"), polyglue_error_text(message.UTF8String));
+    return POLYGLUE_PROVIDER_FAILED;
+}
+
+NSString *ObjcBridge::text(polyglue_bytes_view view) {
+    if (view.size == 0) {
+        return @"";
+    }
+
+    return [[NSString alloc] initWithBytes:view.data length:static_cast<NSUInteger>(view.size) encoding:NSUTF8StringEncoding] ?: @"";
 }
 
 polyglue_status ObjcBridge::providerFailure(NSError *error) {

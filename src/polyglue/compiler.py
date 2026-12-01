@@ -7,10 +7,12 @@ from pathlib import Path, PurePosixPath
 from jinja2 import Environment, StrictUndefined, TemplateError, TemplateNotFound, TemplateSyntaxError
 
 from polyglue.abi_inventory import AbiInventory
+from polyglue.csharp_profile import CsharpProfile
 from polyglue.dart_profile import DartProfile
 from polyglue.file_header import FileHeader
 from polyglue.generated_output import publish_native, reusable_manifest
 from polyglue.generation_inputs import GenerationInputs
+from polyglue.java_profile import JavaProfile
 from polyglue.kotlin_profile import KotlinProfile
 from polyglue.native_constants import c_scalar, c_string, cpp_scalar
 from polyglue.native_defaults import cpp_default, swift_default
@@ -23,6 +25,7 @@ from polyglue.objc_profile import ObjcProfile
 from polyglue.output_inventory import OutputInventory
 from polyglue.planning_environment import PlanningEnvironment
 from polyglue.public_api import PublicApi
+from polyglue.python_profile import PythonProfile
 from polyglue.semantic_error import SemanticError
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_config import load_source_config
@@ -34,7 +37,7 @@ from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
 
 # The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
-INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",)}
+INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
 
 
 class Compiler:
@@ -98,7 +101,7 @@ class Compiler:
 
     # A Dart module that imports another uses the support package of its dependencies, so its bundle carries no copy of its own.
     @staticmethod
-    def support(target: str, span: SourceSpan, profile: DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None) -> dict[str, bytes]:
+    def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None) -> dict[str, bytes]:
         files = load_native_support(span, target=target)
 
         if isinstance(profile, DartProfile) and not profile.owns_support:
@@ -106,10 +109,10 @@ class Compiler:
 
         return files
 
-    def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
+    def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         span = self.config_span()
 
-        if target not in {"c", "cpp", "dart", "swift", "kotlin", "objc", "wasm"}:
+        if target not in {"c", "cpp", "dart", "swift", "java", "kotlin", "objc", "wasm", "python", "csharp"}:
             raise SemanticError("TARGET_UNSUPPORTED", f"Generation is not implemented for target: {target}", span)
 
         analysis, manifests, selected = load_source_config(self.config)
@@ -117,6 +120,12 @@ class Compiler:
         c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
         naming = {name: dependency.naming[target] for name, dependency in manifests.items()} if target != "c" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming)
+
+        if target == "csharp" and plan.imports:
+            raise SemanticError("NATIVE_UNSUPPORTED", "Importing another module is not available in C# yet", span)
+
+        if target == "python":
+            PythonProfile.check_imports(plan, span)
 
         cache: dict[tuple[str, ...], NativeDependency] = {}
 
@@ -146,6 +155,9 @@ class Compiler:
             checked = dependency_plan.checked_types(frozenset().union(*(item.checked_types for item in nested)))
             cache[name] = NativeDependency(dependency_plan, f"{prefix}/{name[-1].replace('_', '-')}", manifests[name].cpp_namespace or dependency_plan.namespace, inventory, checked)
             return cache[name]
+
+        if target == "java" and plan.imports:
+            raise SemanticError("NATIVE_UNSUPPORTED", "Java bindings of a module that imports another module are not implemented yet", span)
 
         dependencies = tuple(dependency(item.module) for item in plan.imports)
 
@@ -184,9 +196,12 @@ class Compiler:
 
             # Every dependency is generated on its own, so its profile allocates the same Kotlin names its bundle declares. The cache holds a dependency before the modules that import it.
             for name, item in cache.items():
-                imports[name] = KotlinProfile(item.plan, span, package=manifests[name].kotlin_package, min_sdk=manifests[name].kotlin_min_sdk, imports=dict(imports))
+                imports[name] = KotlinProfile(item.plan, span, package=kotlin_package(manifests[name], item.plan), min_sdk=manifests[name].kotlin_min_sdk, imports=dict(imports))
 
-            profile = KotlinProfile(plan, span, package=manifest.kotlin_package, min_sdk=manifest.kotlin_min_sdk, imports=imports, header=self.native_header(manifest, target))
+            profile = KotlinProfile(plan, span, package=kotlin_package(manifest, plan), min_sdk=manifest.kotlin_min_sdk, imports=imports, header=self.native_header(manifest, target))
+
+        if target == "java":
+            profile = JavaProfile(plan, span, package=manifest.java_package, header=self.native_header(manifest, target))
 
         if target == "objc":
             objc_imports: dict[tuple[str, ...], ObjcProfile] = {}
@@ -197,6 +212,9 @@ class Compiler:
 
             profile = ObjcProfile(plan, span, module=manifest.objc_module, prefix=manifest.objc_prefix, imports=objc_imports, header=self.native_header(manifest, target))
 
+        if target == "csharp":
+            profile = CsharpProfile(plan, span, namespace=manifest.csharp_namespace, library=manifest.csharp_library, header=self.c_include(manifest, target))
+
         if target == "wasm":
             modules: dict[tuple[str, ...], WasmProfile] = {}
 
@@ -205,6 +223,9 @@ class Compiler:
                 modules[name] = WasmProfile(item.plan, span, imports=dict(modules), header=self.c_include(manifests[name], target), specifier=manifests[name].wasm_module)
 
             profile = WasmProfile(plan, span, imports=modules, header=self.c_include(manifest, target), specifier=manifest.wasm_module)
+
+        if target == "python":
+            profile = PythonProfile(plan, span, package=manifest.python_package, header=self.c_include(manifest, target))
 
         return plan, span, profile, manifest, dependencies, analysis
 
@@ -305,7 +326,7 @@ class Compiler:
 
         return "" if header.parent == PurePosixPath(".") else f"/{header.parent}"
 
-    def render(self, target: str, plan: NativePlan, profile: DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
+    def render(self, target: str, plan: NativePlan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
         checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))
         external = {native_type.identity: dependency.namespace for dependency in dependencies for item in plan.imports if item.module == dependency.plan.module for native_type in item.types}
@@ -373,3 +394,12 @@ class Compiler:
             files["polyglue-integration.cmake"] = environment.get_template("native/integration.cmake.jinja").render(module=module, components=components, sources=sources, include_dirs=folders, arc=target == "objc").encode("utf-8")
 
         return files
+
+
+# When a module also declares Java, the Java bindings own the JVM package, so the Kotlin bindings default to its `kotlin` subpackage and both can live in one app.
+def kotlin_package(manifest: SourceManifest, plan: NativePlan) -> str | None:
+    if manifest.kotlin_package is not None or "java" not in manifest.targets:
+        return manifest.kotlin_package
+
+    java_package = manifest.java_package or f"polyglue.generated.{plan.namespace.replace('::', '.')}"
+    return f"{java_package}.kotlin"

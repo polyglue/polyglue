@@ -244,6 +244,8 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/templates/swift/StampsCheck.swift "$work/modules/libStampsBindings.a" "$work/modules/libPolyGlue.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/templates"
           "$work/templates"
 
+      - name: Strict concurrency rejects a seeded race
+        run: sh examples/apple/misuse/check.sh build/swift-misuse
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --kind simulator --tool "cmake=cmake --version" --tool "swift=swift --version" --tool "xcode=xcodebuild -version"

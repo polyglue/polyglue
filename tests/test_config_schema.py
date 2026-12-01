@@ -54,7 +54,7 @@ def test_schema_covers_every_key_the_validation_accepts():
 
     assert setting_for("targets.cpp.naming.methods").type == "string or mapping"
     assert setting_for("targets.swift.templates.overrides.swift/bindings.swift.jinja").path == "targets.<target>.templates.overrides.<template>"
-    assert setting_for("targets.java.output") is None
+    assert setting_for("targets.rust.output") is None
 
 
 def test_schema_command_prints_every_setting_as_json(capsys):

@@ -1,0 +1,54 @@
+name: Fuzz
+
+# Long fuzzing runs deliberately, never on a schedule, so a contributor starts it with the duration they need.
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds of fuzzing per target
+        required: true
+        default: "600"
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    name: Stress (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [utf8-values, byte-values, scalar-arrays, value-lists, packed-lists, record-list-words, uuid-text, status-codes, async-bindings]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fuzz the target
+        env:
+          CC: clang
+          CXX: clang++
+          TARGET: ${{ matrix.target }}
+          SECONDS_PER_TARGET: ${{ inputs.seconds }}
+          ASAN_OPTIONS: abort_on_error=1:detect_leaks=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          flags="-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+          cmake -S tests/fuzz -B build/fuzz -DCMAKE_BUILD_TYPE=Debug -DPOLYGLUE_LIBFUZZER=ON -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/fuzz --parallel --target "fuzz-$TARGET"
+          mkdir -p "build/fuzz-corpus" "build/fuzz-artifacts"
+          cp tests/fuzz/corpus/$TARGET/* build/fuzz-corpus/
+          "build/fuzz/fuzz-$TARGET" -max_total_time="$SECONDS_PER_TARGET" -artifact_prefix=build/fuzz-artifacts/ build/fuzz-corpus
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "clang=clang --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ matrix.target }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/fuzz-artifacts
+            build/fuzz-corpus
+          if-no-files-found: error

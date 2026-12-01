@@ -15,7 +15,7 @@ namespace polyglue {
 
 template <>
 struct ObjcTable<{{ interface.c_name }}_table> {
-{{ sync_entry(invoke, profile, block, block_call(invoke, profile)) }}
+{{ sync_entry(invoke, profile, block, block_call(invoke, profile), interface.identity) }}
 
     static inline const {{ interface.c_name }}_table table = {
         {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},

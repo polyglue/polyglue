@@ -59,11 +59,14 @@
 {% if op.result.c_name != "void" %}
 {% set parts.items = parts.items + ["&result"] %}
 {% endif %}
+{% set parts.items = parts.items + ["&polyglueDetails"] %}
+        var polyglueDetails: Swift.OpaquePointer? = nil
 {% if op.arguments | selectattr("type.owned_name") | rejectattr("type.interface") | list %}
         let status = {% call with_views(op.arguments, "polyglueArg", 8) %}{{ op.function }}({{ parts.items | join(", ") }}){% endcall +%}
-        try PolyGlueSupport.Provider.check(status)
+        try PolyGlueSupport.Provider.check(status, details: polyglueDetails)
 {% else %}
-        try PolyGlueSupport.Provider.check({{ op.function }}({{ parts.items | join(", ") }}))
+        let status = {{ op.function }}({{ parts.items | join(", ") }})
+        try PolyGlueSupport.Provider.check(status, details: polyglueDetails)
 {% endif %}
 {% if op.result.c_name != "void" %}
 
@@ -109,7 +112,7 @@ package func polyglueAdopt_{{ interface.c_name }}(_ provider: PolyGlueSupport.Pr
 }
 {% endmacro %}
 {% macro sync_thunk(interface, op, name) %}
-package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if op.result.owned_name %}, _ submit: polyglue_submit_{{ op.function }}?, _ resultCookie: Swift.UnsafeMutableRawPointer?{% elif op.result.c_name != "void" %}, _ result: Swift.UnsafeMutablePointer<{{ c_type(op.result) }}>?{% endif %}) -> polyglue_status {
+package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if op.result.owned_name %}, _ submit: polyglue_submit_{{ op.function }}?, _ resultCookie: Swift.UnsafeMutableRawPointer?{% elif op.result.c_name != "void" %}, _ result: Swift.UnsafeMutablePointer<{{ c_type(op.result) }}>?{% endif %}, _ details: Swift.UnsafeMutablePointer<Swift.OpaquePointer?>?) -> polyglue_status {
     guard let cookie{% if op.result.owned_name %}, let submit, let resultCookie{% elif op.result.c_name != "void" %}, let result{% endif %} else {
         return POLYGLUE_INVALID_ARGUMENT
     }
@@ -145,10 +148,8 @@ package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op
         try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_argument }}{{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
         return POLYGLUE_OK
 {% endif %}
-    } catch let error as PolyGlueRuntimeError {
-        return error.status == .ok ? POLYGLUE_PROVIDER_FAILED : error.code
     } catch {
-        return POLYGLUE_PROVIDER_FAILED
+        return PolyGlueSupport.ErrorDetails.fail(details, operation: "{{ interface.identity }}.{{ op.logical_name }}", error: error)
     }
 }
 {% endmacro %}
@@ -165,6 +166,7 @@ import {{ name }}
 // The PolyGlue support module is an implementation detail, so every generated module names its public API.
 public typealias ServiceRegistry = PolyGlue.ServiceRegistry
 public typealias PolyGlueRuntimeError = PolyGlue.PolyGlueRuntimeError
+public typealias PolyGlueErrorDetails = PolyGlue.PolyGlueErrorDetails
 public typealias PolyGlueStatus = PolyGlue.PolyGlueStatus
 public typealias PolyGlueTextKey = PolyGlue.PolyGlueTextKey
 public typealias PolyGlueCancellationToken = PolyGlue.PolyGlueCancellationToken

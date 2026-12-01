@@ -17,6 +17,18 @@ final class SwiftGreeterRelay: GreeterRelay, Sendable {
     }
 }
 
+// A failure whose description is the safe message the C++ caller receives.
+struct SwiftRefusal: Error, CustomStringConvertible {
+    var description: String { "The listener refused" }
+}
+
+// The listener refuses every greeting, so its failure crosses into C++ and back to the Swift caller.
+final class SwiftRefusingListener: GreetingListener, Sendable {
+    func onGreeting(greeting: Greeting) throws {
+        throw SwiftRefusal()
+    }
+}
+
 @main
 struct GreetingsCheck {
     // Swift calls the C++ factory on the type itself and passes its own listener as an ordinary argument.
@@ -43,6 +55,23 @@ struct GreetingsCheck {
         let posted = try greeter.post(note: Note(name: "Fia", listener: noted), copy: copy)
         precondition(posted == 3)
         precondition(noted.text.withLock { $0 } == "Hello, Fia" && copy.text.withLock { $0 } == "Hello, Fia")
+
+        // A C++ failure reaches Swift with the operation and safe message it published.
+        do {
+            _ = try greeter.greet(name: "")
+            preconditionFailure("An empty name must fail")
+        } catch let error as PolyGlueRuntimeError {
+            precondition(error.status == .providerFailed && error.details?.operation == "greetings.Greeter.greet" && error.details?.message == "A greeting needs a name")
+        }
+
+        // A Swift listener's failure crosses into C++ and comes back with the listener's operation and message.
+        do {
+            _ = try greeter.announce(listener: SwiftRefusingListener(), name: "Gil")
+            preconditionFailure("A refusing listener must fail the call")
+        } catch let error as PolyGlueRuntimeError {
+            precondition(error.status == .providerFailed && error.details?.operation == "greetings.GreetingListener.onGreeting" && error.details?.message == "The listener refused")
+        }
+
         print("Swift direct calls passed")
     }
 }
