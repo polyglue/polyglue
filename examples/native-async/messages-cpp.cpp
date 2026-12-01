@@ -5,6 +5,8 @@
 
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 using app::async_example::Message;
 using app::async_example::Messages;
 
@@ -40,15 +42,8 @@ class Repository final : public Messages::Provider {
 using app::async_example::check::Repository;
 
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    std::unique_ptr<Messages::Provider> provider = std::make_unique<Repository>();
-
-    if (polyglue_context_open(&context) != POLYGLUE_OK || Messages::bind(context, provider, &owner) != POLYGLUE_OK) {
-        return EXIT_FAILURE;
-    }
-
-    auto client = Messages::connect(owner);
+    polyglue::ServiceRegistry::set<Messages>(std::make_shared<Repository>());
+    auto client = polyglue::ServiceRegistry::get<Messages>();
     const std::string unicode("\xc3\xa9\0\xf0\x9f\x92\xa1", 7);
     const Message input{{unicode}, {0xff, 0, 0x80}};
     const auto result = client->echo(input).get();
@@ -69,5 +64,6 @@ int main() {
     }
 
     client.reset();
-    return polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
+    polyglue::ServiceRegistry::clear<Messages>();
+    return EXIT_SUCCESS;
 }

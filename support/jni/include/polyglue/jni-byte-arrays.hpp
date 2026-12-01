@@ -92,7 +92,7 @@ class ByteArrays {
             return status;
         }
 
-        const auto unpacked = ListViews::unpack(snapshot.view(), kind, transferred, snapshot.elements);
+        const auto unpacked = detail::ListViews::unpack(snapshot.view(), kind, transferred, snapshot.elements);
 
         if (unpacked != POLYGLUE_OK) {
             return unpacked == POLYGLUE_INVALID_ARGUMENT ? invalid : unpacked;

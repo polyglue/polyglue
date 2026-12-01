@@ -619,7 +619,7 @@ while (auto reading = subscription.next()) {
 }
 ```
 
-An implementation creates the stream with `polyglue::make_stream` and sends values from any thread. See [examples/native-streams](../examples/native-streams).
+An implementation creates the stream with `create` and sends values from any thread. See [examples/native-streams](../examples/native-streams).
 
 ## Buffers
 
@@ -656,7 +656,7 @@ interface Downloads {
 ```
 
 ```cpp
-polyglue::CancellationSource source(context);
+polyglue::CancellationSource source;
 auto download = downloads->fetch("file.bin", source.token());
 source.cancel();
 ```

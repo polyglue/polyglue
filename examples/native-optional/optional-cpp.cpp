@@ -1,18 +1,12 @@
 #include <cstdlib>
 
 #include "managed-fixture.h"
+#include "polyglue-native.h"
 
+// The C++ preferences service is set in its slot and called back through the C ABI.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-
-    if (polyglue_context_open(&context) != POLYGLUE_OK || polyglue_optional_fixture_bind(context, &owner) != POLYGLUE_OK) {
-        return EXIT_FAILURE;
-    }
-
-    const auto verified = polyglue_optional_fixture_verify(owner);
-    const auto released = polyglue_provider_release(owner);
-    const auto closed = polyglue_context_close(context);
-    const auto disposed = polyglue_context_release(context);
-    return verified == POLYGLUE_OK && released == POLYGLUE_OK && closed == POLYGLUE_OK && disposed == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
+    const auto set = polyglue_optional_fixture_set_service();
+    const auto verified = polyglue_optional_fixture_verify_service();
+    const auto cleared = polyglue_service_clear(polyglue_preferences_interface_preferences_service_key());
+    return set == POLYGLUE_OK && verified == POLYGLUE_OK && cleared == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
 }

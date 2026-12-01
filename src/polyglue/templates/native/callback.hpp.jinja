@@ -4,7 +4,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.functi
 
     try {
 {% if invoke.result.captures_list %}
-        ::polyglue::ListValue listValues;
+        ::polyglue::detail::ListValue listValues;
 {% endif %}
 {% if invoke.result.c_name != "void" %}
         const auto value = function({% for arg in invoke.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
@@ -44,7 +44,7 @@ inline {{ qualified(invoke.result) }} Bridge<{{ callback.c_name }}_table>::call(
     {{ invoke.result.owned_name or invoke.result.c_name }} polyglueResult{};
 {% endif %}
 {% if invoke.arguments | selectattr("type.captures_list") | list %}
-    ::polyglue::ListValue listValues;
+    ::polyglue::detail::ListValue listValues;
 {% endif %}
     const auto polyglueStatus = {{ invoke.function }}(owner{% for arg in invoke.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if invoke.result.c_name != "void" %}, &polyglueResult{% endif %});
 
@@ -68,13 +68,13 @@ inline ::{{ plan.namespace }}::{{ callback.cpp_name }} Bridge<{{ callback.c_name
         // clang-format on
     }
 
-    auto reference = ::std::make_shared<::polyglue::ProviderReference>(owner);
+    auto reference = ::std::make_shared<::polyglue::detail::ProviderReference>(owner);
     // clang-format off
     return [reference]({% for arg in invoke.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) { return call(reference->token(){% for arg in invoke.arguments %}, ::std::move(polyglueArg{{ loop.index }}){% endfor %}); };
     // clang-format on
 }
 
-inline polyglue_token Bridge<{{ callback.c_name }}_table>::toOwner(::polyglue::ProviderScope& providers, const ::{{ plan.namespace }}::{{ callback.cpp_name }}& value) {
+inline polyglue_token Bridge<{{ callback.c_name }}_table>::toOwner(::polyglue::detail::ProviderScope& providers, const ::{{ plan.namespace }}::{{ callback.cpp_name }}& value) {
     if (!value) {
         throw ::polyglue::RuntimeError(::polyglue::Status::InvalidArgument);
     }

@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -45,56 +47,42 @@ class Keeper final : public zoo::Keeper {
     std::shared_ptr<zoo::Animal> adopted;
 };
 
-class Providers {
-   public:
-    template <typename Interface, typename Implementation>
-    static polyglue_token bind(polyglue_token context, std::unique_ptr<Implementation> implementation) {
-        polyglue_token owner{};
-        auto provider = std::unique_ptr<Interface>(std::move(implementation));
-        CHECK(Interface::bind(context, provider, &owner) == POLYGLUE_OK);
-        return owner;
-    }
-};
-
 }  // namespace zoo::check
 
 using zoo::check::Dog;
 using zoo::check::Cat;
 using zoo::check::Keeper;
-using zoo::check::Providers;
 
 // A derived provider is reached through every inherited interface without a second registration, and a downcast succeeds only for an advertised view.
 int main() {
-    polyglue_token context{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto dogImplementation = std::make_unique<Dog>();
-    const auto* original = dogImplementation.get();
-    auto keeperImplementation = std::make_unique<Keeper>();
-    const auto* keeperState = keeperImplementation.get();
-    const auto dog = Providers::bind<zoo::Dog>(context, std::move(dogImplementation));
-    const auto cat = Providers::bind<zoo::Animal>(context, std::make_unique<Cat>());
-    const auto keeperOwner = Providers::bind<zoo::Keeper>(context, std::move(keeperImplementation));
+    const auto dogImplementation = std::make_shared<Dog>();
+    const auto keeperImplementation = std::make_shared<Keeper>();
+    polyglue::ServiceRegistry::set<zoo::Dog>(dogImplementation);
+    polyglue::ServiceRegistry::set<zoo::Animal>(std::make_shared<Cat>());
+    polyglue::ServiceRegistry::set<zoo::Keeper>(keeperImplementation);
 
     {
-        const std::shared_ptr<zoo::Dog> rex = zoo::Dog::connect(dog);
-        const std::shared_ptr<zoo::Animal> tom = zoo::Animal::connect(cat);
-        const auto keeper = zoo::Keeper::connect(keeperOwner);
+        const std::shared_ptr<zoo::Dog> rex = polyglue::ServiceRegistry::get<zoo::Dog>();
+        const std::shared_ptr<zoo::Animal> tom = polyglue::ServiceRegistry::get<zoo::Animal>();
+        const auto keeper = polyglue::ServiceRegistry::get<zoo::Keeper>();
         CHECK(rex->name() == "Rex" && rex->legs() == 4 && rex->bark(2) == "woof woof");
 
         CHECK(keeper->describe(rex) == "Rex:4:woof");
         CHECK(keeper->describe(tom) == "Tom:4");
 
         const auto adopted = keeper->adopt(rex);
-        CHECK(keeperState->adopted.get() == original && adopted.get() == original);
+        CHECK(keeperImplementation->adopted == dogImplementation && adopted == dogImplementation);
 
-        const std::shared_ptr<zoo::Named> named = zoo::Animal::connect(dog);
+        // A Named reference to the Dog service still casts down to Dog, and a Cat behind the Animal service does not.
+        const std::shared_ptr<zoo::Named> named = rex;
         const auto downcast = zoo::Dog::cast(named);
         CHECK(downcast && downcast->bark(1) == "woof");
         CHECK(zoo::Animal::cast(named) && !zoo::Dog::cast(tom) && !zoo::Dog::cast(nullptr));
         CHECK(zoo::Dog::cast(std::make_shared<Cat>()) == nullptr);
     }
 
-    CHECK(polyglue_provider_release(keeperOwner) == POLYGLUE_OK && polyglue_provider_release(cat) == POLYGLUE_OK && polyglue_provider_release(dog) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<zoo::Keeper>();
+    polyglue::ServiceRegistry::clear<zoo::Animal>();
+    polyglue::ServiceRegistry::clear<zoo::Dog>();
     std::puts("C++ inheritance passed");
 }

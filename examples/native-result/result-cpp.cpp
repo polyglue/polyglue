@@ -6,6 +6,8 @@
 #include "login-provider.hpp"
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 using auth::LoginError;
 using auth::LoginService;
 
@@ -20,14 +22,8 @@ static_assert(!std::is_default_constructible_v<LogoutResult>);
 }  // namespace auth::check
 
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-
-    if (polyglue_context_open(&context) != POLYGLUE_OK || auth::sample::LoginProviders::bind(context, &owner) != POLYGLUE_OK) {
-        return EXIT_FAILURE;
-    }
-
-    auto client = LoginService::connect(owner);
+    auth::sample::LoginProviders::setService();
+    auto client = polyglue::ServiceRegistry::get<LoginService>();
     const auto accepted = client->login("user@example.org", "test").get();
     const auto rejected = client->login("user@example.org", "").get();
     const auto loggedOut = client->logout().get();
@@ -52,5 +48,6 @@ int main() {
     }
 
     client.reset();
-    return polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
+    polyglue::ServiceRegistry::clear<LoginService>();
+    return EXIT_SUCCESS;
 }

@@ -29,7 +29,7 @@ void POLYGLUE_CALL Provider::destroy(void* cookie) noexcept {
     delete provider;
 }
 
-polyglue_status Provider::call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const ByteValues* inputValues, ByteValues* outputValues) const noexcept {
+polyglue_status Provider::call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues) const noexcept {
     const ByteValueScope values(inputValues, outputValues);
 
     if (!values.ready()) {

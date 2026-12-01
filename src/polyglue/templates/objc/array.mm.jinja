@@ -7,7 +7,7 @@
 
 {% set name = profile.prefix ~ profile.array_name(array) %}
 {% set element = array.array_element %}
-using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
+using Storage = polyglue::detail::ScalarArray::Value<{{ element.cpp_name }}>;
 
 @interface {{ name }} ()
 - (instancetype)initWithNativeView:(polyglue_array_view)view;
@@ -37,12 +37,12 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
         throw polyglue::RuntimeError(polyglue::Status::ResourceExhausted);
     }
 
-    storedValues = polyglue::ScalarArray::copy<{{ element.cpp_name }}>(view);
+    storedValues = polyglue::detail::ScalarArray::copy<{{ element.cpp_name }}>(view);
     return self;
 }
 
 - (polyglue_array_view)nativeView {
-    return polyglue::ScalarArray::view(storedValues);
+    return polyglue::detail::ScalarArray::view(storedValues);
 }
 
 - (NSUInteger)count {

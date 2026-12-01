@@ -84,17 +84,6 @@ extern "C" polyglue_status verify_value_store_service(void) {
     }
 }
 
-extern "C" polyglue_status bind_cpp_value_store(polyglue_token context, polyglue_token* owner) {
-    try {
-        std::unique_ptr<messages::Store> provider = std::make_unique<StoreProvider>();
-        return messages::Store::bind(context, provider, owner);
-    } catch (const std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
-    } catch (...) {
-        return POLYGLUE_PROVIDER_FAILED;
-    }
-}
-
 extern "C" polyglue_status get_value_store_service(polyglue_token* owner) {
     return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_get(polyglue_messages_interface_store_service_key(), owner);
 }

@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -33,14 +35,10 @@ using overloads::check::Directory;
 
 // C++ keeps real overloads, and each call reaches the provider overload with the same signature.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::unique_ptr<overloads::Directory>(std::make_unique<Directory>());
-    CHECK(overloads::Directory::bind(context, implementation, &owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<overloads::Directory>(std::make_shared<Directory>());
 
     {
-        const auto directory = overloads::Directory::connect(owner);
+        const auto directory = polyglue::ServiceRegistry::get<overloads::Directory>();
         CHECK(directory->find(uint64_t{7}).name == "by id" && directory->find(uint64_t{7}).id == 7);
         CHECK(directory->find(std::string("Bob")).name == "by name" && directory->find(std::string("Bob")).id == 3);
         CHECK(directory->find().name == "first");
@@ -48,7 +46,6 @@ int main() {
         CHECK(directory->tag(int32_t{5}) == "int32:5" && directory->tag(int64_t{5}) == "int64:5");
     }
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<overloads::Directory>();
     std::puts("C++ overloads passed");
 }

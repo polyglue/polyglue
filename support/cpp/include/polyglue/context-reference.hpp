@@ -6,7 +6,7 @@
 #include <exception>
 #include <polyglue/runtime-error.hpp>
 
-namespace polyglue {
+namespace polyglue::detail {
 
 class ContextReference {
    public:
@@ -33,6 +33,6 @@ class ContextReference {
     polyglue_token storedOwned{};
 };
 
-}  // namespace polyglue
+}  // namespace polyglue::detail
 
 #endif

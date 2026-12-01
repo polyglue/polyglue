@@ -15,41 +15,18 @@
 
 namespace polyglue {
 
+namespace detail {
+
+class AsyncAbi;
+
+}  // namespace detail
+
 // A future is both blocking and awaitable. The completion notification wakes a blocked getter or resumes
 // the awaiting coroutine inline on the completing thread, so awaiting creates no thread.
 template <typename T>
 class Future {
    public:
     using Output = std::conditional_t<std::is_void_v<T>, void, std::optional<T>>;
-    using Take = polyglue_status (*)(polyglue_token, Output*) noexcept;
-
-    template <typename Start>
-    static Future start(Start&& start, Take take) {
-        auto signal = std::make_shared<Signal>();
-        auto watched = std::make_unique<std::shared_ptr<Signal>>(signal);
-        Future future(signal, take);
-        const auto started = start(&future.operation);
-
-        if (started != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(started));
-        }
-
-        future.storedOwned = true;
-        polyglue_notification watch{watched.release(), wake, destroy};
-        const auto registered = polyglue_async_watch(future.operation, &watch);
-
-        if (registered != POLYGLUE_OK) {
-            watched.reset(static_cast<std::shared_ptr<Signal>*>(watch.data));
-
-            if (registered != POLYGLUE_CLOSED_CONTEXT) {
-                throw RuntimeError(StatusCode::from(registered));
-            }
-
-            signal->notify();
-        }
-
-        return future;
-    }
 
     Future(Future&& other) noexcept : operation(other.operation), storedSignal(std::move(other.storedSignal)), storedReady(std::move(other.storedReady)), storedTake(other.storedTake), storedOwned(other.storedOwned.exchange(false)) {}
 
@@ -117,6 +94,38 @@ class Future {
     }
 
    private:
+    friend class detail::AsyncAbi;
+
+    using Take = polyglue_status (*)(polyglue_token, Output*) noexcept;
+
+    template <typename Start>
+    static Future start(Start&& start, Take take) {
+        auto signal = std::make_shared<Signal>();
+        auto watched = std::make_unique<std::shared_ptr<Signal>>(signal);
+        Future future(signal, take);
+        const auto started = start(&future.operation);
+
+        if (started != POLYGLUE_OK) {
+            throw RuntimeError(StatusCode::from(started));
+        }
+
+        future.storedOwned = true;
+        polyglue_notification watch{watched.release(), wake, destroy};
+        const auto registered = polyglue_async_watch(future.operation, &watch);
+
+        if (registered != POLYGLUE_OK) {
+            watched.reset(static_cast<std::shared_ptr<Signal>*>(watch.data));
+
+            if (registered != POLYGLUE_CLOSED_CONTEXT) {
+                throw RuntimeError(StatusCode::from(registered));
+            }
+
+            signal->notify();
+        }
+
+        return future;
+    }
+
     class Signal {
        public:
         std::future<void> future() { return storedPromise.get_future(); }

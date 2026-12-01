@@ -3,7 +3,7 @@
 
 #include <polyglue/abi.h>
 
-namespace polyglue {
+namespace polyglue::detail {
 
 // Every generated synchronous proxy exposes the provider it forwards to, so an upcast proxy is exported and downcast through the same provider.
 class ProviderProxy {
@@ -13,6 +13,6 @@ class ProviderProxy {
     virtual polyglue_token token() const noexcept = 0;
 };
 
-}  // namespace polyglue
+}  // namespace polyglue::detail
 
 #endif

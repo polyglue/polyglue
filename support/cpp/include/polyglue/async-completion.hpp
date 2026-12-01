@@ -12,15 +12,15 @@
 
 namespace polyglue {
 
+namespace detail {
+
+class AsyncAbi;
+
+}  // namespace detail
+
 template <typename T>
 class Completion {
    public:
-    // A submit function reads a copyable value and moves a move-only value, such as a stream source, out of it.
-    using Submit = polyglue_status (*)(polyglue_token, T*) noexcept;
-    using Fail = polyglue_status (*)(polyglue_token, polyglue_status);
-
-    Completion(polyglue_token completion, polyglue_token execution, Submit submit, Fail fail) noexcept : storedCompletion(completion), storedExecution(execution), storedSubmit(submit), storedFail(fail) {}
-
     Completion(Completion&& other) noexcept : storedCompletion(std::exchange(other.storedCompletion, {})), storedExecution(std::exchange(other.storedExecution, {})), storedSubmit(other.storedSubmit), storedFail(other.storedFail) {}
 
     ~Completion() { finish(); }
@@ -55,6 +55,14 @@ class Completion {
     }
 
    private:
+    friend class detail::AsyncAbi;
+
+    // A submit function reads a copyable value and moves a move-only value, such as a stream source, out of it.
+    using Submit = polyglue_status (*)(polyglue_token, T*) noexcept;
+    using Fail = polyglue_status (*)(polyglue_token, polyglue_status);
+
+    Completion(polyglue_token completion, polyglue_token execution, Submit submit, Fail fail) noexcept : storedCompletion(completion), storedExecution(execution), storedSubmit(submit), storedFail(fail) {}
+
     void finish() noexcept {
         if (valid()) {
             polyglue_async_execution_end(storedExecution);

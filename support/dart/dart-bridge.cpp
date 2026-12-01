@@ -93,19 +93,19 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_prov
     return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_release(*owner);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue::ByteValues* POLYGLUE_CALL polyglue_dart_values_create(std::uint32_t count) {
-    return polyglue::ByteValues::create(count).release();
+extern "C" POLYGLUE_DART_EXPORT polyglue::detail::ByteValues* POLYGLUE_CALL polyglue_dart_values_create(std::uint32_t count) {
+    return polyglue::detail::ByteValues::create(count).release();
 }
 
-extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_values_release(polyglue::ByteValues* values) {
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_values_release(polyglue::detail::ByteValues* values) {
     delete values;
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_values_allocate(polyglue::ByteValues* values, std::uint32_t index, std::uint64_t size, polyglue_bytes_view* output) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_values_allocate(polyglue::detail::ByteValues* values, std::uint32_t index, std::uint64_t size, polyglue_bytes_view* output) {
     return values == nullptr || output == nullptr ? POLYGLUE_INVALID_ARGUMENT : values->allocate(index, size, *output);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_values_read(const polyglue::ByteValues* values, std::uint32_t index, polyglue_bytes_view* output) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_values_read(const polyglue::detail::ByteValues* values, std::uint32_t index, polyglue_bytes_view* output) {
     if (values == nullptr || output == nullptr || !values->has(index)) {
         return POLYGLUE_INVALID_DESCRIPTOR;
     }

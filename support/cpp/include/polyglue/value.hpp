@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace polyglue {
+namespace polyglue::detail {
 
 class Value {
    public:
@@ -62,6 +62,6 @@ class Value {
     }
 };
 
-}  // namespace polyglue
+}  // namespace polyglue::detail
 
 #endif

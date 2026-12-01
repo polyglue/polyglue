@@ -10,6 +10,8 @@
 
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
         if (!(condition)) {                                                              \
@@ -86,13 +88,9 @@ using app::async_example::check::Echo;
 using app::async_example::check::Relay;
 
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    auto implementation = std::make_unique<Echo>();
-    auto* echo = implementation.get();
-    std::unique_ptr<Messages::Provider> provider = std::move(implementation);
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK && Messages::bind(context, provider, &owner) == POLYGLUE_OK);
-    auto client = Messages::connect(owner);
+    const auto echo = std::make_shared<Echo>();
+    polyglue::ServiceRegistry::set<Messages>(echo);
+    auto client = polyglue::ServiceRegistry::get<Messages>();
 
     auto ready = Relay::run(*client, "inline");
     CHECK(ready.handle.done() && ready.handle.promise().value == "inline!" && ready.handle.promise().finished == std::this_thread::get_id());
@@ -107,6 +105,6 @@ int main() {
 
     echo->pending.reset();
     client.reset();
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<Messages>();
     std::puts("Coroutines passed");
 }

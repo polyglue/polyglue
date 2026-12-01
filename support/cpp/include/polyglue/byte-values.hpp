@@ -13,7 +13,7 @@
 #include <new>
 #include <vector>
 
-namespace polyglue {
+namespace polyglue::detail {
 
 class ByteValues {
    public:
@@ -204,6 +204,6 @@ class ByteValues {
     std::uint64_t storedSize = 0;
 };
 
-}  // namespace polyglue
+}  // namespace polyglue::detail
 
 #endif

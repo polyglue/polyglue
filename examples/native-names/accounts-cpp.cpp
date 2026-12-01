@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -29,19 +31,14 @@ static_assert(names::kLimit == 4);
 
 // An explicit C++ name replaces the policy name, while the IDL and the C ABI keep their own names.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::unique_ptr<names::AccountStore>(std::make_unique<Store>());
-    CHECK(names::AccountStore::bind(context, implementation, &owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<names::AccountStore>(std::make_shared<Store>());
 
     {
-        const auto store = names::AccountStore::connect(owner);
+        const auto store = polyglue::ServiceRegistry::get<names::AccountStore>();
         const auto account = store->fetchAccount(5);
         CHECK(account.userId == 5 && account.name == "Ana" && store->mode() == names::Mode::Enabled);
     }
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<names::AccountStore>();
     std::puts("C++ names passed");
 }

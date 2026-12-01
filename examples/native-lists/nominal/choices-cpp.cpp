@@ -5,6 +5,8 @@
 #include "choices-fixture.h"
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 using nominal_lists::Access;
 using nominal_lists::Choices;
 using nominal_lists::Mode;
@@ -34,8 +36,8 @@ class CppChoices final : public Choices::Provider {
 // The C++ client reads the C provider's nominal lists.
 class ChoicesClient {
    public:
-    static void verify(polyglue_token context, polyglue_token owner) {
-        const auto client = Choices::connect(owner);
+    static void verify() {
+        const auto client = polyglue::ServiceRegistry::get<Choices>();
         const std::vector<Access> bits{Access::Remote | Access::Write, Access{}};
         const auto defaults = client->echo(Selection{});
         const auto echo = client->echo(Selection{expected, bits});
@@ -65,17 +67,25 @@ class ChoicesClient {
 using nominal_lists::check::CppChoices;
 using nominal_lists::check::ChoicesClient;
 
+// The C fixture takes C tickets, so the check passes it the runtime context and the service ticket of each implementation.
 int main() {
+    const auto key = polyglue_nominal_lists_interface_choices_service_key();
     polyglue_token context{};
     polyglue_token cOwner{};
     polyglue_token cppOwner{};
-    std::unique_ptr<Choices::Provider> provider = std::make_unique<CppChoices>();
 
-    if (polyglue_context_open(&context) != POLYGLUE_OK || bind_c_choices(context, &cOwner) != POLYGLUE_OK || Choices::bind(context, provider, &cppOwner) != POLYGLUE_OK) {
+    if (polyglue_runtime_context(&context) != POLYGLUE_OK || bind_c_choices(context, &cOwner) != POLYGLUE_OK || polyglue_service_set(key, cOwner) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
-    ChoicesClient::verify(context, cOwner);
+    ChoicesClient::verify();
+    polyglue::ServiceRegistry::set<Choices>(std::make_shared<CppChoices>());
+
+    if (polyglue_service_get(key, &cppOwner) != POLYGLUE_OK) {
+        return EXIT_FAILURE;
+    }
+
     check_c_choices(context, cppOwner, nullptr);
-    return polyglue_provider_release(cOwner) == POLYGLUE_OK && polyglue_provider_release(cppOwner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
+    polyglue::ServiceRegistry::clear<Choices>();
+    return polyglue_provider_release(cOwner) == POLYGLUE_OK && polyglue_provider_release(cppOwner) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
 }

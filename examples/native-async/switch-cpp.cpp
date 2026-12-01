@@ -5,6 +5,8 @@
 
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 namespace app::async_example::check {
 
 class ToggleProvider final : public app::async_example::Toggle::Provider {
@@ -31,15 +33,8 @@ class ToggleProvider final : public app::async_example::Toggle::Provider {
 using app::async_example::check::ToggleProvider;
 
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    std::unique_ptr<app::async_example::Toggle::Provider> provider = std::make_unique<ToggleProvider>();
-
-    if (polyglue_context_open(&context) != POLYGLUE_OK || app::async_example::Toggle::bind(context, provider, &owner) != POLYGLUE_OK) {
-        return 1;
-    }
-
-    auto client = app::async_example::Toggle::connect(owner);
+    polyglue::ServiceRegistry::set<app::async_example::Toggle>(std::make_shared<ToggleProvider>());
+    auto client = polyglue::ServiceRegistry::get<app::async_example::Toggle>();
 
     const auto reading = client->inspect({{true, 255}});
 
@@ -55,10 +50,6 @@ int main() {
     }
 
     client.reset();
-
-    if (polyglue_provider_release(owner) != POLYGLUE_OK || polyglue_context_close(context) != POLYGLUE_OK || polyglue_context_release(context) != POLYGLUE_OK) {
-        return 1;
-    }
-
+    polyglue::ServiceRegistry::clear<app::async_example::Toggle>();
     return 0;
 }

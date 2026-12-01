@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -56,14 +58,10 @@ using replies::check::Service;
 
 // Variant cases cross by tag, so repeated payload types and several payload-free cases stay distinct.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::unique_ptr<replies::Service>(std::make_unique<Service>());
-    CHECK(replies::Service::bind(context, implementation, &owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<replies::Service>(std::make_shared<Service>());
 
     {
-        const auto service = replies::Service::connect(owner);
+        const auto service = polyglue::ServiceRegistry::get<replies::Service>();
         const auto success = service->find(1);
         CHECK(std::holds_alternative<Response::Success>(success.value) && std::get<Response::Success>(success.value).value.name == "Ana");
         CHECK(std::get<Response::Failure>(service->find(2).value).value == "denied");
@@ -82,12 +80,15 @@ int main() {
         CHECK(copy.history.size() == 2 && std::get<Flag::Level>(copy.history[1].flag.value).value == 9);
     }
 
+    // The C ABI checks each value that reaches it, so C callers get the same validation as the generated proxy.
+    polyglue_token owner{};
+    CHECK(polyglue_service_get(polyglue_replies_interface_service_service_key(), &owner) == POLYGLUE_OK);
     polyglue_replies_variant_flag invalid{};
     invalid.tag = 9;
     polyglue_replies_variant_flag result{};
     CHECK(polyglue_replies_call_service_toggle(owner, invalid, &result) == POLYGLUE_INVALID_ARGUMENT);
 
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<replies::Service>();
     std::puts("Variants passed");
 }

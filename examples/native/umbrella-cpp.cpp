@@ -1,4 +1,5 @@
 #include <app/calculator/calculator.hpp>
+#include <polyglue/service-registry.hpp>
 
 #include <cstdio>
 #include <cstdlib>
@@ -18,17 +19,10 @@ class Adder final : public calculator::Calculator {
 using calculator::check::Adder;
 
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    std::unique_ptr<calculator::Calculator> provider = std::make_unique<Adder>();
-
-    if (polyglue_context_open(&context) != POLYGLUE_OK || calculator::Calculator::bind(context, provider, &owner) != POLYGLUE_OK) {
-        return EXIT_FAILURE;
-    }
-
-    const auto answer = calculator::Calculator::connect(owner)->sum({20, 22});
+    polyglue::ServiceRegistry::set<calculator::Calculator>(std::make_shared<Adder>());
+    const auto answer = polyglue::ServiceRegistry::get<calculator::Calculator>()->sum({20, 22});
     const auto passed = answer.value == 42 && answer.nonnegativeRight;
-    const auto closed = polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK;
-    std::puts(passed && closed ? "Umbrella header passed" : "Umbrella header failed");
-    return passed && closed ? EXIT_SUCCESS : EXIT_FAILURE;
+    polyglue::ServiceRegistry::clear<calculator::Calculator>();
+    std::puts(passed ? "Umbrella header passed" : "Umbrella header failed");
+    return passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }

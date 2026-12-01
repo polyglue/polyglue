@@ -48,11 +48,6 @@ class Login final : public LoginService::Provider {
     }
 };
 
-polyglue_status LoginProviders::bind(polyglue_token context, polyglue_token* owner) {
-    std::unique_ptr<LoginService::Provider> provider = std::make_unique<Login>();
-    return LoginService::bind(context, provider, owner);
-}
-
 void LoginProviders::setService() {
     polyglue::ServiceRegistry::set<LoginService>(std::make_shared<Login>());
 }

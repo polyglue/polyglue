@@ -40,3 +40,21 @@ polyglue_status bind_inline_sensor(polyglue_token context, polyglue_token* owner
     static const polyglue_async_example_interface_sensor_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, calibrate, reset, count};
     return polyglue_async_example_interface_sensor_bind(context, &table, NULL, destroy, owner);
 }
+
+/* Puts the C sensor in its service slot, where any language reaches it. */
+polyglue_status set_inline_sensor(void) {
+    polyglue_token context = {0};
+    polyglue_token owner = {0};
+    polyglue_status status = polyglue_runtime_context(&context);
+
+    if (status == POLYGLUE_OK) {
+        status = bind_inline_sensor(context, &owner);
+    }
+
+    if (status == POLYGLUE_OK) {
+        status = polyglue_service_set(polyglue_async_example_interface_sensor_service_key(), owner);
+        polyglue_provider_clear(&owner);
+    }
+
+    return status;
+}

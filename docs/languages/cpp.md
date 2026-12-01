@@ -39,15 +39,9 @@ Each app links the runtime once, even when it uses several modules.
 
 ## The runtime
 
-PolyGlue starts its runtime by itself the first time you use it, and it lives until the app ends. You never open or close it to use services.
+PolyGlue starts its runtime by itself the first time you use it, and it lives until the app ends. You never open or close it. Services, cancellation sources, streams and `DataRef` storage all belong to it.
 
-A few features take the runtime context as an argument, such as cancellation sources, streams and `DataRef`. Get it from `ServiceRegistry`.
-
-```cpp
-#include <polyglue/service-registry.hpp>
-
-const polyglue_token context = polyglue::ServiceRegistry::context();
-```
+The C++ API uses C++ types only, such as `polyglue::Status`, `std::span` and `std::string`. The C names stay in the C ABI.
 
 ## Implement an interface
 
@@ -255,7 +249,7 @@ interface Downloads {
 ```
 
 ```cpp
-polyglue::CancellationSource source(context);
+polyglue::CancellationSource source;
 auto download = downloads->fetch("file.bin", source.token());
 source.cancel();
 ```
@@ -364,13 +358,13 @@ while (auto value = subscription.next()) {
 }
 ```
 
-An implementation creates the stream with `polyglue::make_stream`, which gives a producer and the source to return. It sends values with `producer.send(value)`, usually from a worker thread, and finishes with `producer.end()`.
+An implementation creates the stream with `create`, which gives a producer and the source to return. `create` takes an optional capacity. It sends values with `producer.send(value)`, usually from a worker thread, and finishes with `producer.end()`.
 
 ```cpp
 using Readings = decltype(std::declval<Sensor&>().readings(0));
 
 Readings readings(int32_t count) override {
-    auto [producer, source] = Readings::create(context, 2);
+    auto [producer, source] = Readings::create(2);
     workers.emplace_back([count, producer = std::move(producer)]() mutable {
         for (int32_t index = 0; index < count; ++index) {
             producer.send(index * 0.5);
@@ -396,7 +390,7 @@ interface Image {
 std::vector<std::uint8_t> pixels(4096);
 auto sum = image->checksum(pixels);
 image->invert(pixels);
-image->keep(polyglue::DataRef::copy(context, pixels));
+image->keep(polyglue::DataRef::copy(pixels));
 ```
 
 A view is valid only during the call. A `DataRef` is shared and can be kept.

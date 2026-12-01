@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -64,17 +66,12 @@ using downloads::check::Failures;
 
 // A declared token reaches the provider without cancel authority, a cancelled token prevents entry, and the async start observes it.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::make_unique<Provider>();
-    auto* provider = implementation.get();
-    std::unique_ptr<Downloader::Provider> bound = std::move(implementation);
-    CHECK(Downloader::bind(context, bound, &owner) == POLYGLUE_OK);
+    const auto provider = std::make_shared<Provider>();
+    polyglue::ServiceRegistry::set<Downloader>(provider);
 
     {
-        const auto client = Downloader::connect(owner);
-        polyglue::CancellationSource source(context);
+        const auto client = polyglue::ServiceRegistry::get<Downloader>();
+        polyglue::CancellationSource source;
         const auto token = source.token();
         CHECK(client->probe(5, token) == 5 && client->download(7, token).get() == 7 && provider->entries == 2);
 
@@ -92,7 +89,7 @@ int main() {
         CHECK(Failures::of([&] { (void)client->download(5, token).get(); }).status() == polyglue::Status::Cancelled);
         CHECK(provider->entries == entries);
 
-        polyglue::CancellationSource released(context);
+        polyglue::CancellationSource released;
         const auto survivor = released.token();
         {
             const auto copy = survivor;
@@ -101,7 +98,6 @@ int main() {
         CHECK(client->probe(3, survivor) == 3 && !survivor.requested());
     }
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<Downloader>();
     std::puts("C++ cancellation passed");
 }

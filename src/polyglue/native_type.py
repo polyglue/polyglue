@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 
 
@@ -32,6 +33,12 @@ class NativeType:
     set_key: NativeType | None = None
     map_value: NativeType | None = None
     instance: str = ""
+
+    # A stream codec is a private C++ type, named from the stream identity so that public stream types never show C names.
+    @property
+    def stream_codec(self) -> str:
+        words = re.findall(r"[A-Za-z0-9]+", " ".join(self.identity))
+        return "".join(word[:1].upper() + word[1:] for word in words) + "Codec"
 
     @property
     def record(self) -> bool:

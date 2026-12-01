@@ -6,7 +6,7 @@
 #include <exception>
 #include <polyglue/runtime-error.hpp>
 
-namespace polyglue {
+namespace polyglue::detail {
 
 class ProviderReference {
    public:
@@ -33,6 +33,6 @@ class ProviderReference {
     polyglue_token storedOwned{};
 };
 
-}  // namespace polyglue
+}  // namespace polyglue::detail
 
 #endif

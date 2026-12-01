@@ -3,6 +3,7 @@
 #include <limits>
 #include <memory>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
 #include <stdexcept>
 #include <utility>
 
@@ -34,36 +35,40 @@ class CalculatorImplementation final : public Calculator {
 
 }  // namespace calculator
 
+// The C++ calculator and then the C calculator take the service slot, and the other language calls each one there.
 int main() {
-    polyglue_token context{};
-    polyglue_token cppTicket{};
-    polyglue_token cTicket{};
+    const auto key = polyglue_calculator_interface_calculator_service_key();
     unsigned destructions = 0;
-    auto implementation = std::make_unique<calculator::CalculatorImplementation>(destructions);
-    const auto* observedImplementation = implementation.get();
-    std::unique_ptr<calculator::Calculator> cppProvider = std::move(implementation);
+    const auto implementation = std::make_shared<calculator::CalculatorImplementation>(destructions);
+    polyglue::ServiceRegistry::set<calculator::Calculator>(implementation);
 
-    if (polyglue_context_open(&context) != POLYGLUE_OK || calculator::Calculator::bind(context, cppProvider, &cppTicket) != POLYGLUE_OK || cppProvider) {
+    polyglue_token cppTicket{};
+
+    if (polyglue_service_get(key, &cppTicket) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
     check_c_consumer(cppTicket);
 
-    if (observedImplementation->resets != 1 || polyglue_provider_release(cppTicket) != POLYGLUE_OK || destructions != 1) {
+    if (implementation->resets != 1 || polyglue_provider_release(cppTicket) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
-    if (bind_c_fixture(context, &destructions, &cTicket) != POLYGLUE_OK) {
+    polyglue_token context{};
+    polyglue_token cTicket{};
+
+    if (polyglue_runtime_context(&context) != POLYGLUE_OK || bind_c_fixture(context, &destructions, &cTicket) != POLYGLUE_OK || polyglue_service_set(key, cTicket) != POLYGLUE_OK || polyglue_provider_release(cTicket) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 
-    auto proxy = calculator::Calculator::connect(cTicket);
+    auto proxy = polyglue::ServiceRegistry::get<calculator::Calculator>();
 
-    if (polyglue_provider_release(cTicket) != POLYGLUE_OK || proxy->sum({35, 7}).value != 42) {
+    if (proxy->sum({35, 7}).value != 42) {
         return EXIT_FAILURE;
     }
 
     proxy->reset();
+
     try {
         (void)proxy->sum({-1, 0});
         return EXIT_FAILURE;
@@ -73,10 +78,12 @@ int main() {
         }
     }
 
-    if (polyglue_context_close(context) != POLYGLUE_DRAIN_PENDING || destructions != 1) {
+    // The slot released the C++ calculator when the C calculator replaced it, and clearing the slot releases the C calculator.
+    if (implementation.use_count() != 1 || destructions != 0) {
         return EXIT_FAILURE;
     }
 
     proxy.reset();
-    return destructions == 2 && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
+    polyglue::ServiceRegistry::clear<calculator::Calculator>();
+    return destructions == 1 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

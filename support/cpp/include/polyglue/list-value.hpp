@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace polyglue {
+namespace polyglue::detail {
 
 class ListValue {
    public:
@@ -214,6 +214,6 @@ class ListValue {
     std::uint64_t storedBytes{};
 };
 
-}  // namespace polyglue
+}  // namespace polyglue::detail
 
 #endif

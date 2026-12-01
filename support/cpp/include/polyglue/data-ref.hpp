@@ -7,11 +7,18 @@
 #include <cstdint>
 #include <exception>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/runtime.hpp>
 #include <span>
 #include <utility>
 #include <vector>
 
 namespace polyglue {
+
+namespace detail {
+
+class DataRefAbi;
+
+}  // namespace detail
 
 // A DataRef owns one reference to shared bytes. Copying the handle retains the same storage and never copies bytes.
 class DataRef {
@@ -25,23 +32,20 @@ class DataRef {
     }
     ~DataRef() { polyglue_data_clear(&storedToken); }
 
-    static DataRef retain(polyglue_token owner) { return create(polyglue_data_retain, owner); }
-
-    static DataRef allocate(polyglue_token scope, std::uint64_t size) {
+    // New storage belongs to the process runtime, like every service.
+    static DataRef allocate(std::uint64_t size) {
         polyglue_token owner{};
-        check(polyglue_data_allocate(scope, size, &owner));
+        check(polyglue_data_allocate(detail::Runtime::context(), size, &owner));
         return DataRef(owner);
     }
 
-    static DataRef copy(polyglue_token scope, std::span<const std::uint8_t> bytes) {
+    static DataRef copy(std::span<const std::uint8_t> bytes) {
         polyglue_token owner{};
-        check(polyglue_data_copy(scope, polyglue_bytes_view{bytes.data(), bytes.size()}, &owner));
+        check(polyglue_data_copy(detail::Runtime::context(), polyglue_bytes_view{bytes.data(), bytes.size()}, &owner));
         return DataRef(owner);
     }
 
     explicit operator bool() const noexcept { return !polyglue_provider_is_empty(storedToken); }
-
-    polyglue_token token() const noexcept { return storedToken; }
 
     std::uint64_t size() const {
         std::uint64_t size = 0;
@@ -75,7 +79,11 @@ class DataRef {
     }
 
    private:
+    friend class detail::DataRefAbi;
+
     explicit DataRef(polyglue_token owner) noexcept : storedToken(owner) {}
+
+    static DataRef retain(polyglue_token owner) { return create(polyglue_data_retain, owner); }
 
     template <typename Function, typename View>
     struct Call {

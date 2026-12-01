@@ -10,6 +10,8 @@
 
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
         if (!(condition)) {                                                              \
@@ -25,8 +27,6 @@ using Quotes = decltype(std::declval<ticker::Ticker&>().quotes(0).get());
 // The provider moves the stream source into its completion and keeps producing from a worker.
 class Ticker final : public ticker::Ticker::Provider {
    public:
-    explicit Ticker(polyglue_token context) : storedContext(context) {}
-
     ~Ticker() override {
         for (auto& worker : storedWorkers) {
             worker.join();
@@ -34,7 +34,7 @@ class Ticker final : public ticker::Ticker::Provider {
     }
 
     void quotes(int32_t count, polyglue::Completion<Quotes> completion) override {
-        auto [producer, source] = Quotes::create(storedContext, 2);
+        auto [producer, source] = Quotes::create(2);
 
         storedWorkers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
@@ -53,7 +53,6 @@ class Ticker final : public ticker::Ticker::Provider {
     }
 
    private:
-    polyglue_token storedContext;
     std::vector<std::thread> storedWorkers;
 };
 
@@ -68,12 +67,10 @@ class Broker final : public ticker::Broker {
 // Each item retains its own owner, so the provider drops its references right after sending.
 class Exchange final : public ticker::Exchange {
    public:
-    explicit Exchange(polyglue_token context) : storedContext(context) {}
-
     Snapshots snapshots() override {
-        auto [producer, source] = Snapshots::create(storedContext, 2);
+        auto [producer, source] = Snapshots::create(2);
         const std::vector<std::uint8_t> bytes{1, 2, 3};
-        auto data = polyglue::DataRef::copy(storedContext, bytes);
+        auto data = polyglue::DataRef::copy(bytes);
         data.read([this](std::span<const std::uint8_t> view) { storage = view.data(); });
         sent = std::thread([producer = std::move(producer), data = std::move(data)]() mutable {
             CHECK(producer.send(data) == polyglue::Status::Ok);
@@ -84,7 +81,7 @@ class Exchange final : public ticker::Exchange {
     }
 
     Brokers brokers() override {
-        auto [producer, source] = Brokers::create(storedContext, 2);
+        auto [producer, source] = Brokers::create(2);
         broker = std::make_shared<Broker>();
         sentBrokers = std::thread([producer = std::move(producer), item = broker]() mutable {
             CHECK(producer.send(item) == polyglue::Status::Ok);
@@ -103,7 +100,6 @@ class Exchange final : public ticker::Exchange {
     std::shared_ptr<ticker::Broker> broker;
 
    private:
-    polyglue_token storedContext;
     std::thread sent;
     std::thread sentBrokers;
 };
@@ -115,14 +111,10 @@ using ticker::check::Exchange;
 
 // An async operation returns a stream source that moves to the caller once, and an unclaimed source is released.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    std::unique_ptr<ticker::Ticker::Provider> bound = std::make_unique<Ticker>(context);
-    CHECK(ticker::Ticker::bind(context, bound, &owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<ticker::Ticker>(std::make_shared<Ticker>());
 
     {
-        const auto client = ticker::Ticker::connect(owner);
+        const auto client = polyglue::ServiceRegistry::get<ticker::Ticker>();
         auto quotes = client->quotes(3).get().subscribe();
         quotes.request(3);
 
@@ -139,17 +131,14 @@ int main() {
         }
     }
 
-    // Releasing the provider joins its workers, which ends only because the unclaimed source was released.
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    // Clearing the slot releases the provider and joins its workers, which ends only because the unclaimed source was released.
+    polyglue::ServiceRegistry::clear<ticker::Ticker>();
 
-    polyglue_token exchangeOwner{};
-    auto exchangeImplementation = std::make_unique<Exchange>(context);
-    auto* exchange = exchangeImplementation.get();
-    auto boundExchange = std::unique_ptr<ticker::Exchange>(std::move(exchangeImplementation));
-    CHECK(ticker::Exchange::bind(context, boundExchange, &exchangeOwner) == POLYGLUE_OK);
+    const auto exchange = std::make_shared<Exchange>();
+    polyglue::ServiceRegistry::set<ticker::Exchange>(exchange);
 
     {
-        const auto client = ticker::Exchange::connect(exchangeOwner);
+        const auto client = polyglue::ServiceRegistry::get<ticker::Exchange>();
         auto snapshots = client->snapshots().subscribe();
         snapshots.request(1);
         const auto snapshot = snapshots.next();
@@ -165,7 +154,6 @@ int main() {
         exchange->broker.reset();
     }
 
-    CHECK(polyglue_provider_release(exchangeOwner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<ticker::Exchange>();
     std::puts("C++ async streams passed");
 }

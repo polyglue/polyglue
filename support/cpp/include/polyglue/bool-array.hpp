@@ -8,6 +8,12 @@
 
 namespace polyglue {
 
+namespace detail {
+
+class ScalarArray;
+
+}  // namespace detail
+
 class BoolArray {
    public:
     BoolArray() = default;
@@ -27,7 +33,7 @@ class BoolArray {
     friend bool operator==(const BoolArray&, const BoolArray&) = default;
 
    private:
-    friend class ScalarArray;
+    friend class detail::ScalarArray;
     std::vector<std::uint8_t> storedBytes;
 };
 

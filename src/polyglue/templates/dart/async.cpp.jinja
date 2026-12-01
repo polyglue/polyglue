@@ -1,5 +1,5 @@
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_start_{{ operation.function }}(polyglue_dart::Attachment* attachment, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::ByteValues* inputValues, polyglue_token* pending) {
-    if (attachment == nullptr || owner == nullptr{% if input_width %} || arguments == nullptr{% endif %} || !polyglue::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_start_{{ operation.function }}(polyglue_dart::Attachment* attachment, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, polyglue_token* pending) {
+    if (attachment == nullptr || owner == nullptr{% if input_width %} || arguments == nullptr{% endif %} || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -29,7 +29,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
         std::array<std::uint64_t, {{ output_width }}> words{};
 {% endif %}
 {% if output_slots %}
-        const auto values = polyglue::ByteValues::create({{ output_width }});
+        const auto values = polyglue::detail::ByteValues::create({{ output_width }});
 
         if (!values) {
             return POLYGLUE_RESOURCE_EXHAUSTED;

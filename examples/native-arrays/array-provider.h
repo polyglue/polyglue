@@ -7,9 +7,6 @@
 extern "C" {
 #endif
 
-polyglue_status polyglue_fixture_array_bind_cpp(polyglue_token context, polyglue_token* owner);
-int polyglue_fixture_array_check_cpp(polyglue_token owner);
-
 /* Sets a C++ store as the store service. */
 polyglue_status polyglue_fixture_array_set_service(void);
 

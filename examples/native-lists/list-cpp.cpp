@@ -5,6 +5,8 @@
 #include "list-fixture.h"
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #define CHECK(condition)                                                                            \
     do {                                                                                            \
         if (!(condition)) {                                                                         \
@@ -46,13 +48,16 @@ class ListStore final : public lists::Store::Provider {
 using lists::check::ListStore;
 
 int main() {
+    // The C fixture takes C tickets, so the check passes it the runtime context and the service ticket of each implementation.
+    const auto key = polyglue_lists_interface_store_service_key();
+    const auto cppStore = std::make_shared<ListStore>();
     polyglue_token context{};
     polyglue_token cOwner{};
     polyglue_token cppOwner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
+    CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
     CHECK(bind_c_list_store(context, &cOwner) == POLYGLUE_OK);
-    std::unique_ptr<lists::Store::Provider> provider = std::make_unique<ListStore>();
-    CHECK(lists::Store::bind(context, provider, &cppOwner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<lists::Store>(cppStore);
+    CHECK(polyglue_service_get(key, &cppOwner) == POLYGLUE_OK);
 
     check_c_list_consumer(cOwner);
     check_c_list_consumer(cppOwner);
@@ -62,8 +67,14 @@ int main() {
 
     const ListStore::Names names{std::string("a\0b", 3), ""};
     const ListStore::Bytes blobs{{0xff, 0}, {}, {0xff, 0}};
-    for (const auto owner : {cOwner, cppOwner}) {
-        const auto store = lists::Store::connect(owner);
+    for (const auto cProvider : {true, false}) {
+        if (cProvider) {
+            CHECK(polyglue_service_set(key, cOwner) == POLYGLUE_OK);
+        } else {
+            polyglue::ServiceRegistry::set<lists::Store>(cppStore);
+        }
+
+        const auto store = polyglue::ServiceRegistry::get<lists::Store>();
         CHECK(!store->echo(lists::Envelope{}).payload);
         const auto defaults = store->echo(lists::Envelope{lists::Batch{"x"}});
         const ListStore::Names expectedDefaults{"first", "", "first"};
@@ -78,7 +89,7 @@ int main() {
         CHECK(accepted.isSuccess() && accepted.value() == ListStore::Names{"ok"});
         CHECK(!failed.isSuccess() && failed.error() == blobs);
         auto pending = store->later("x", names);
-        if (owner.ticket == cOwner.ticket) {
+        if (cProvider) {
             complete_c_list_call();
         }
         CHECK(pending.get() == names);
@@ -95,7 +106,7 @@ int main() {
     }
 
     {
-        const auto store = lists::Store::connect(cppOwner);
+        const auto store = polyglue::ServiceRegistry::get<lists::Store>();
         bool failed = false;
         try {
             (void)store->later("invalid", names).get();
@@ -105,8 +116,7 @@ int main() {
         CHECK(failed);
     }
 
+    polyglue::ServiceRegistry::clear<lists::Store>();
     CHECK(polyglue_provider_release(cOwner) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(cppOwner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
 }

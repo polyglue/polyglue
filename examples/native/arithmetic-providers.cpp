@@ -27,8 +27,35 @@ polyglue_status POLYGLUE_CALL ArithmeticProviders::reset(void*) {
 
 void POLYGLUE_CALL ArithmeticProviders::destroy(void*) {}
 
-polyglue_status ArithmeticProviders::bind(polyglue_token context, polyglue_token* owner) {
-    return polyglue_arithmetic_interface_probe_bind(context, &nativeTable, nullptr, destroy, owner);
+polyglue_status ArithmeticProviders::setService() {
+    polyglue_token context{};
+    polyglue_token owner{};
+    auto status = polyglue_runtime_context(&context);
+
+    if (status == POLYGLUE_OK) {
+        status = polyglue_arithmetic_interface_probe_bind(context, &nativeTable, nullptr, destroy, &owner);
+    }
+
+    if (status != POLYGLUE_OK) {
+        return status;
+    }
+
+    status = polyglue_service_set(polyglue_arithmetic_interface_probe_service_key(), owner);
+    const auto released = polyglue_provider_release(owner);
+    return status != POLYGLUE_OK ? status : released;
+}
+
+polyglue_status ArithmeticProviders::verifyService() {
+    polyglue_token service{};
+    const auto found = polyglue_service_get(polyglue_arithmetic_interface_probe_service_key(), &service);
+
+    if (found != POLYGLUE_OK) {
+        return found;
+    }
+
+    const auto status = verify(service);
+    const auto released = polyglue_provider_release(service);
+    return status != POLYGLUE_OK ? status : released;
 }
 
 polyglue_status ArithmeticProviders::verify(polyglue_token owner) {

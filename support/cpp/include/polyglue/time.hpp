@@ -11,6 +11,8 @@ namespace polyglue {
 
 using Timestamp = std::chrono::sys_time<std::chrono::microseconds>;
 
+namespace detail {
+
 class Time {
    public:
     // A date converts through epoch days, so a calendar date never moves with the host time zone.
@@ -31,6 +33,8 @@ class Time {
         return std::chrono::sys_days{date}.time_since_epoch().count();
     }
 };
+
+}  // namespace detail
 
 }  // namespace polyglue
 

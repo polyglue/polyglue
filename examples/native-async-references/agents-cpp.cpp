@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -53,16 +55,11 @@ using agents::check::Broker;
 
 // References cross async calls in both directions, are retained until execution ends and keep their identity.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::make_unique<Broker>();
-    auto* broker = implementation.get();
-    std::unique_ptr<agents::Broker::Provider> bound = std::move(implementation);
-    CHECK(agents::Broker::bind(context, bound, &owner) == POLYGLUE_OK);
+    const auto broker = std::make_shared<Broker>();
+    polyglue::ServiceRegistry::set<agents::Broker>(broker);
 
     {
-        const auto client = agents::Broker::connect(owner);
+        const auto client = polyglue::ServiceRegistry::get<agents::Broker>();
         const auto hired = client->hire("Ada").get();
         CHECK(hired.get() == broker->hired.get() && hired->name() == "Ada");
 
@@ -81,7 +78,6 @@ int main() {
     }
 
     broker->hired.reset();
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<agents::Broker>();
     std::puts("C++ async references passed");
 }

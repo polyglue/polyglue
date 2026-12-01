@@ -4,16 +4,9 @@
 #include <polyglue/abi.h>
 
 #include <exception>
-#include <memory>
 #include <vector>
 
-namespace polyglue {
-
-// A provider box keeps a bound provider returnable to its caller until binding succeeds.
-template <typename T>
-struct ProviderBox {
-    std::unique_ptr<T> value;
-};
+namespace polyglue::detail {
 
 // A provider scope owns the provider tickets exported for one call and releases them when the call ends.
 class ProviderScope {
@@ -49,6 +42,6 @@ class ProviderScope {
     std::vector<polyglue_token> owners;
 };
 
-}  // namespace polyglue
+}  // namespace polyglue::detail
 
 #endif

@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -73,16 +75,11 @@ using registry::check::Registry;
 
 // Optional, Result and record-field references keep the provider, so a local object comes back as itself.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::make_unique<Registry>();
-    auto* state = implementation.get();
-    auto bound = std::unique_ptr<registry::Registry>(std::move(implementation));
-    CHECK(registry::Registry::bind(context, bound, &owner) == POLYGLUE_OK);
+    const auto state = std::make_shared<Registry>();
+    polyglue::ServiceRegistry::set<registry::Registry>(state);
 
     {
-        const auto client = registry::Registry::connect(owner);
+        const auto client = polyglue::ServiceRegistry::get<registry::Registry>();
         const auto found = client->find("hello");
         CHECK(found && found->get() == state->hello.get() && (*found)->greet("Ana") == "Hello Ana");
         CHECK(!client->find("other"));
@@ -111,7 +108,6 @@ int main() {
     }
 
     state->hello.reset();
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<registry::Registry>();
     std::puts("C++ reference values passed");
 }

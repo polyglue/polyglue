@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -55,14 +57,10 @@ using league::check::League;
 
 // Absent elements, inner lists and lists of record lists keep their shape in both directions.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::unique_ptr<league::League>(std::make_unique<League>());
-    CHECK(league::League::bind(context, implementation, &owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<league::League>(std::make_shared<League>());
 
     {
-        const auto client = league::League::connect(owner);
+        const auto client = polyglue::ServiceRegistry::get<league::League>();
         const std::vector<std::optional<int32_t>> scores{7, std::nullopt, 9, std::nullopt};
         const league::Board board{scores, {{1, 2}, {}, {3}}, {std::string("Ana"), std::nullopt, std::string("")}, {{league::Player{"Bo"}}, {}, {league::Player{"Cy"}, league::Player{"Di"}}}, {{true, false}, {}}};
         const auto copy = client->echo(board);
@@ -76,7 +74,7 @@ int main() {
         CHECK(client->best(scores) == 9 && !client->best({std::nullopt}) && !client->best({}));
         CHECK(client->labels(true).size() == 3 && client->labels(true)[2] == "fine");
 
-        // A failed element after a converted one releases the converted owners, so the context still drains.
+        // A failed element after a converted one releases the converted owners.
         try {
             (void)client->labels(false);
             CHECK(false);
@@ -94,7 +92,6 @@ int main() {
         }
     }
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<league::League>();
     std::puts("C++ nested collections passed");
 }

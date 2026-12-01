@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -57,14 +59,10 @@ using drawing::check::Canvas;
 
 // Lists of records cross the C ABI in both directions, and a failed element copy releases what was copied.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::unique_ptr<drawing::Canvas>(std::make_unique<Canvas>());
-    CHECK(drawing::Canvas::bind(context, implementation, &owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<drawing::Canvas>(std::make_shared<Canvas>());
 
     {
-        const auto canvas = drawing::Canvas::connect(owner);
+        const auto canvas = polyglue::ServiceRegistry::get<drawing::Canvas>();
         CHECK(canvas->total({{1, 2}, {3, 4}, {-10, 0}}) == 0);
         CHECK(canvas->total({}) == 0);
 
@@ -87,12 +85,15 @@ int main() {
         CHECK(copy.name == "star" && copy.points.size() == 2 && copy.points[1].y == 3 && copy.tags[1].label == "big");
     }
 
+    // The C ABI checks each value that reaches it, so C callers get the same validation as the generated proxy.
+    polyglue_token owner{};
+    CHECK(polyglue_service_get(polyglue_drawing_interface_canvas_service_key(), &owner) == POLYGLUE_OK);
     polyglue_drawing_value_point points[2] = {{1, 1}, {2, 2}};
     int64_t total = 0;
     CHECK(polyglue_drawing_call_canvas_total(owner, polyglue_drawing_list_value_point{points, 2}, &total) == POLYGLUE_OK && total == 6);
     CHECK(polyglue_drawing_call_canvas_total(owner, polyglue_drawing_list_value_point{nullptr, 1}, &total) == POLYGLUE_INVALID_ARGUMENT);
 
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<drawing::Canvas>();
     std::puts("Record lists passed");
 }

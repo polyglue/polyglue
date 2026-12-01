@@ -6,12 +6,12 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.fun
 
         try {
 {% if operation.result.captures_list %}
-            ::polyglue::ListValue listValues;
+            ::polyglue::detail::ListValue listValues;
 {% endif %}
 {% if operation.result.captures_providers %}
             // A returned C++ provider is exported in the operation's context, and the completion retains it before the scope ends.
-            const ::polyglue::ContextReference scope(ticket);
-            ::polyglue::ProviderScope providers(scope.token());
+            const ::polyglue::detail::ContextReference scope(ticket);
+            ::polyglue::detail::ProviderScope providers(scope.token());
 {% endif %}
             return {{ operation.async_prefix }}_complete(ticket, {{ to_c(operation.result, "*value") }});
         } catch (const ::polyglue::RuntimeError& error) {
@@ -28,7 +28,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.fun
         return {{ operation.async_prefix }}_complete(ticket{% if operation.result.c_name != "void" %}, {{ to_c(operation.result, "*value") }}{% endif %});
 {% endif %}
     };
-    ::polyglue::Completion<{{ qualified(operation.result) }}> completionOwner(completion, execution, submit, {{ operation.async_prefix }}_fail);
+    auto completionOwner = ::polyglue::detail::AsyncAbi::completion<{{ qualified(operation.result) }}>(completion, execution, submit, {{ operation.async_prefix }}_fail);
 
     try {
 {% for arg in operation.arguments %}

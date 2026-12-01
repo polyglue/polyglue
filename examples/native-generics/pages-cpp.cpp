@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -40,14 +42,10 @@ using directory::check::Directory;
 
 // Concrete instances use C++ template specializations, so Page<User> and Page<Page<int32_t>> are native types.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::unique_ptr<directory::Directory>(std::make_unique<Directory>());
-    CHECK(directory::Directory::bind(context, implementation, &owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<directory::Directory>(std::make_shared<Directory>());
 
     {
-        const auto service = directory::Directory::connect(owner);
+        const auto service = polyglue::ServiceRegistry::get<directory::Directory>();
         const directory::UserPage page = service->users(4);
         CHECK(page.page == 4 && page.total == 2 && page.items.size() == 2 && page.items[1].name == "Bob");
 
@@ -64,7 +62,6 @@ int main() {
         CHECK(copy.nested.items.size() == 2 && copy.nested.items[0].items == (std::vector<int32_t>{1, 2}) && copy.nested.items[1].page == 9);
     }
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<directory::Directory>();
     std::puts("C++ generics passed");
 }

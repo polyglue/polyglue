@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace polyglue {
+namespace polyglue::detail {
 
 class ListViews {
    public:
@@ -79,6 +79,6 @@ class ListViews {
     std::vector<std::vector<polyglue_bytes_view>> snapshots;
 };
 
-}  // namespace polyglue
+}  // namespace polyglue::detail
 
 #endif

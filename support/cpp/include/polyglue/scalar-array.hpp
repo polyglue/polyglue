@@ -10,7 +10,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace polyglue {
+namespace polyglue::detail {
 
 class ScalarArray {
    public:
@@ -113,6 +113,6 @@ class ScalarArray {
     }
 };
 
-}  // namespace polyglue
+}  // namespace polyglue::detail
 
 #endif

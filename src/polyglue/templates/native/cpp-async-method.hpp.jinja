@@ -3,10 +3,10 @@
 {% set captures_providers = operation.arguments | selectattr("type.captures_providers") | list %}
         const auto start = [&](polyglue_token* operation){% if not captures_lists and not captures_providers %} noexcept{% endif %} {
 {% if captures_lists %}
-            ::polyglue::ListValue listValues;
+            ::polyglue::detail::ListValue listValues;
 {% endif %}
 {% if captures_providers %}
-            ::polyglue::ProviderScope providers(storedContext.token());
+            ::polyglue::detail::ProviderScope providers(storedContext.token());
 {% endif %}
             return {{ operation.function }}(storedContext.token(), storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}, operation);
         };
@@ -29,5 +29,5 @@
             return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, output);
 {% endif %}
         };
-        return {{ result_type(operation) }}::start(start, take);
+        return ::polyglue::detail::AsyncAbi::start<{{ qualified(operation.result) }}>(start, take);
     }

@@ -10,7 +10,7 @@ namespace polyglue::wasm {
 
 class ByteValueScope {
    public:
-    ByteValueScope(const ByteValues* input, ByteValues* output) noexcept;
+    ByteValueScope(const detail::ByteValues* input, detail::ByteValues* output) noexcept;
     ~ByteValueScope();
 
     ByteValueScope(const ByteValueScope&) = delete;
@@ -22,22 +22,22 @@ class ByteValueScope {
 
     static std::uint32_t create(std::uint32_t count) noexcept;
     static polyglue_status release(std::uint32_t handle) noexcept;
-    static std::shared_ptr<ByteValues> owning(std::uint32_t handle) noexcept;
-    static const ByteValues* readable(std::uint32_t handle) noexcept;
-    static ByteValues* writable(std::uint32_t handle) noexcept;
+    static std::shared_ptr<detail::ByteValues> owning(std::uint32_t handle) noexcept;
+    static const detail::ByteValues* readable(std::uint32_t handle) noexcept;
+    static detail::ByteValues* writable(std::uint32_t handle) noexcept;
 
    private:
     struct Entry {
-        const ByteValues* readable;
-        ByteValues* writable;
-        std::shared_ptr<ByteValues> owned;
+        const detail::ByteValues* readable;
+        detail::ByteValues* writable;
+        std::shared_ptr<detail::ByteValues> owned;
     };
 
     static std::unordered_map<std::uint32_t, Entry> slots;
     static std::uint64_t nextHandle;
 
     static std::uint32_t publish(Entry entry) noexcept;
-    static std::uint32_t lend(const ByteValues* data, ByteValues* writable) noexcept;
+    static std::uint32_t lend(const detail::ByteValues* data, detail::ByteValues* writable) noexcept;
 
     std::uint32_t storedInput;
     std::uint32_t storedOutput;

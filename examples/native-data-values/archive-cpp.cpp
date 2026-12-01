@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -80,10 +82,8 @@ class Archive final : public archive::Archive {
 
 class Loader final : public archive::Loader::Provider {
    public:
-    explicit Loader(polyglue_token context) : storedContext(context) {}
-
     void fetch(int32_t size, polyglue::Completion<polyglue::DataRef> completion) override {
-        auto data = polyglue::DataRef::allocate(storedContext, static_cast<std::uint64_t>(size));
+        auto data = polyglue::DataRef::allocate(static_cast<std::uint64_t>(size));
         CHECK(completion.complete(data) == polyglue::Status::Ok);
     }
 
@@ -96,9 +96,6 @@ class Loader final : public archive::Loader::Provider {
 
     std::vector<polyglue::DataRef> held;
     std::optional<polyglue::Completion<uint64_t>> pending;
-
-   private:
-    polyglue_token storedContext;
 };
 
 }  // namespace archive::check
@@ -109,16 +106,12 @@ using archive::check::Loader;
 
 // Optional, Result and list owners share the stored bytes, so no position copies a buffer.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
     const std::vector<std::uint8_t> bytes{1, 2, 3, 4};
-    auto stored = polyglue::DataRef::copy(context, bytes);
-    auto implementation = std::unique_ptr<archive::Archive>(std::make_unique<Archive>(stored));
-    CHECK(archive::Archive::bind(context, implementation, &owner) == POLYGLUE_OK);
+    auto stored = polyglue::DataRef::copy(bytes);
+    polyglue::ServiceRegistry::set<archive::Archive>(std::make_shared<Archive>(stored));
 
     {
-        const auto client = archive::Archive::connect(owner);
+        const auto client = polyglue::ServiceRegistry::get<archive::Archive>();
         const auto before = DataInspection::copies();
         const auto found = client->find("cover");
         const auto shared = DataInspection::storage(stored);
@@ -138,19 +131,16 @@ int main() {
         CHECK(DataInspection::copies() == before);
     }
 
-    polyglue_token loaderOwner{};
-    auto loaderImplementation = std::make_unique<Loader>(context);
-    auto* loader = loaderImplementation.get();
-    std::unique_ptr<archive::Loader::Provider> boundLoader = std::move(loaderImplementation);
-    CHECK(archive::Loader::bind(context, boundLoader, &loaderOwner) == POLYGLUE_OK);
+    const auto loader = std::make_shared<Loader>();
+    polyglue::ServiceRegistry::set<archive::Loader>(loader);
 
     {
-        const auto client = archive::Loader::connect(loaderOwner);
+        const auto client = polyglue::ServiceRegistry::get<archive::Loader>();
         const auto fetched = client->fetch(6).get();
         CHECK(fetched && fetched.size() == 6);
 
         auto measured = [&] {
-            auto first = polyglue::DataRef::copy(context, bytes);
+            auto first = polyglue::DataRef::copy(bytes);
             auto second = first.slice(1, 2);
             return client->measure(first, second);
         }();
@@ -168,8 +158,7 @@ int main() {
     }
 
     stored = polyglue::DataRef();
-    CHECK(polyglue_provider_release(loaderOwner) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<archive::Loader>();
+    polyglue::ServiceRegistry::clear<archive::Archive>();
     std::puts("C++ data values passed");
 }

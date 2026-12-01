@@ -14,14 +14,14 @@
 #define POLYGLUE_DART_EXPORT __attribute__((visibility("default")))
 #endif
 
-namespace polyglue {
+namespace polyglue::detail {
 class ByteValues;
 }
 
 namespace polyglue::dart {
 
-using Invoke = polyglue_status(POLYGLUE_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const ByteValues*, std::uint64_t*, ByteValues*);
-using Materialize = polyglue_status(POLYGLUE_CALL*)(const std::uint64_t*, const ByteValues*);
+using Invoke = polyglue_status(POLYGLUE_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, std::uint64_t*, detail::ByteValues*);
+using Materialize = polyglue_status(POLYGLUE_CALL*)(const std::uint64_t*, const detail::ByteValues*);
 using Notify = void(POLYGLUE_CALL*)(std::uint32_t);
 
 class Attachment {
@@ -74,7 +74,7 @@ class Attachment {
 
     static void POLYGLUE_CALL release(void*) noexcept {}
 
-    polyglue_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const ByteValues* inputValues, std::uint64_t* output, ByteValues* outputValues) const noexcept {
+    polyglue_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, std::uint64_t* output, detail::ByteValues* outputValues) const noexcept {
         return storedInvoke(key, operation, input, inputValues, output, outputValues);
     }
 

@@ -106,7 +106,7 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     cpp_header = (cpp_output / "polyglue-native.hpp").read_text(encoding="utf-8")
     assert "::polyglue::Future<::demo::Value> load(::demo::Value input)" in cpp_header
     assert "virtual void load(::demo::Value input, ::polyglue::Completion<::demo::Value>)" in cpp_header
-    assert "connect(polyglue_token owner)" in cpp_header
+    assert "::polyglue::detail::AsyncAbi::start<::demo::Value>(start, take)" in cpp_header and "connect(" not in cpp_header
 
     for target in ("objc", "wasm"):
         with pytest.raises(SemanticError, match="Async operations"):
@@ -391,7 +391,7 @@ interface Store {
     assert "::polyglue::BoolArray{true, false}" in cpp
     assert "::std::vector<int32_t>{}" in cpp
     assert "initialExact = ::std::nullopt" in cpp
-    assert "::polyglue::ScalarArray::copy<double>" in cpp
+    assert "::polyglue::detail::ScalarArray::copy<double>" in cpp
     assert "Swift.ContiguousArray<Swift.Float>([Swift.Float(bitPattern: 2147483648), Swift.Float(bitPattern: 1069547520)])" in swift
     assert "Swift.ContiguousArray<Swift.Bool>([true, false])" in swift
     assert "Swift.ContiguousArray<Swift.Int32>([])" in swift
@@ -447,8 +447,8 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     assert "typedef struct polyglue_lists_array_float32" in c
     assert "virtual ::std::vector<::std::string> names(::std::vector<::std::string> input)" in cpp
     assert "::std::vector<::std::string>{::std::string" in cpp
-    assert "::polyglue::ListValue::copy<::std::vector<::std::uint8_t>>" in cpp
-    assert "::polyglue::ScalarArray::copy<bool, true>" in cpp
+    assert "::polyglue::detail::ListValue::copy<::std::vector<::std::uint8_t>>" in cpp
+    assert "::polyglue::detail::ScalarArray::copy<bool, true>" in cpp
     assert "::std::vector<bool> choices;" in cpp
     assert "Conversion<polyglue_lists_optional_array_float32>::toNative" in cpp
     assert "Conversion<polyglue_lists_optional_list_float32>::toNative" in cpp
@@ -619,7 +619,7 @@ def test_dart_lists_use_native_types_in_records_calls_and_results(tmp_path):
     assert "List<int> numbers(List<int> input);" in api
     assert "Future<Result<ListPacket, List<Uint8List>>> transfer(String label, ListPacket? input);" in api
     source = (output / "polyglue-dart.cpp").read_text(encoding="utf-8")
-    assert "polyglue::ListViews lists(inputValues);" in source
+    assert "polyglue::detail::ListViews lists(inputValues);" in source
     assert "references->packList(offset + 1, POLYGLUE_LIST_BYTES, " in source
     assert "outputValues->copyArray<uint8_t>(0, POLYGLUE_LIST_U8, value)" in source
 
@@ -1489,7 +1489,7 @@ def test_cancellation_tokens_are_checked_retained_and_observed(tmp_path):
     assert "#include <polyglue/cancellation.h>" in header and "    if (requested1) {\n        return POLYGLUE_CANCELLED;" in header
     assert "polyglue_cancel_token_retain(arg2, &retained2)" in header and "polyglue_demo_async_downloader_download_arguments_destroy(arguments);" in header
     assert "polyglue_async_start_observing(prepared, cancellation ? *cancellation : arg2, operation)" in header
-    assert "#include <polyglue/cancellation.hpp>" in cpp and "::polyglue::CancellationToken::retain(arg1)" in cpp
+    assert "#include <polyglue/cancellation.hpp>" in cpp and "::polyglue::detail::CancellationAbi::retain(arg1)" in cpp
 
 
 @pytest.mark.parametrize(
@@ -1598,7 +1598,7 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
 
     assert "polyglue_provider_retain(arg1, &retained1)" in header and "polyglue_provider_clear(&arguments->arg1);" in header
     assert "polyglue_demo_async_broker_hire_result_destroy" in header and "status = polyglue_provider_retain(result, &retained);" in header
-    assert "const ::polyglue::ContextReference scope(ticket);" in cpp and "::polyglue::ProviderScope providers(storedContext.token());" in cpp
+    assert "const ::polyglue::detail::ContextReference scope(ticket);" in cpp and "::polyglue::detail::ProviderScope providers(storedContext.token());" in cpp
 
     for source in ("interface Agent { name(): int32; } interface Broker { async hire(): optional<Agent>; }", "callback Done(): void; interface Broker { async run(done: Done): void; }"):
         with pytest.raises(SemanticError, match="Async operations pass interface references only as a direct parameter or result, without callbacks"):
@@ -1616,7 +1616,7 @@ def test_async_streams_move_sources_and_retain_reference_items(tmp_path):
 
     assert plan.uses_buffers and "polyglue_demo_async_ticker_quotes_result_destroy" in header and "*(polyglue_token *)(uintptr_t)delivery.data = moved;" in header
     assert "polyglue_data_retain(value, &*data)" in header and "polyglue_provider_retain(value, &*data)" in header
-    assert "const ::polyglue::ContextReference scope(producer);" in cpp
+    assert "const ::polyglue::detail::ContextReference scope(producer);" in cpp
 
 
 def test_service_keys_use_the_logical_interface_identity(tmp_path):

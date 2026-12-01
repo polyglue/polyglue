@@ -6,7 +6,10 @@
 
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 extern "C" polyglue_status bind_inline_sensor(polyglue_token context, polyglue_token* owner);
+extern "C" polyglue_status set_inline_sensor(void);
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -74,11 +77,9 @@ class SensorChecks {
         return producer;
     }
 
-    static void verifyCProvider(polyglue_token context) {
-        polyglue_token owner{};
-        CHECK(bind_inline_sensor(context, &owner) == POLYGLUE_OK);
-        const auto consumer = Sensor::connect(owner);
-        CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    static void verifyCProvider() {
+        CHECK(set_inline_sensor() == POLYGLUE_OK);
+        const auto consumer = polyglue::ServiceRegistry::get<Sensor>();
         auto future = consumer->calibrate(Reading{UINT64_MAX - 1, 800}, 47);
         auto moved = std::move(future);
         CHECK(!future.valid() && moved.valid());
@@ -87,8 +88,10 @@ class SensorChecks {
         CHECK(!moved.valid());
         consumer->reset().get();
         CHECK(consumer->count() == 42);
+        polyglue::ServiceRegistry::clear<Sensor>();
     }
 
+    // Only a C caller owns an explicit context, so this check drives the C++ future from a C ticket the way generated glue does.
     static void verifyCloseBeforeWatch() {
         polyglue_token context{};
         polyglue_token owner{};
@@ -104,7 +107,7 @@ class SensorChecks {
             return polyglue_async_example_async_sensor_reset_take(operation);
         };
         // clang-format on
-        auto future = polyglue::Future<void>::start(start, take);
+        auto future = polyglue::detail::AsyncAbi::start<void>(start, take);
 
         try {
             future.get();
@@ -117,15 +120,13 @@ class SensorChecks {
         CHECK(polyglue_context_release(context) == POLYGLUE_OK);
     }
 
-    static void verifyCppProvider(polyglue_token context) {
+    static void verifyCppProvider() {
         std::optional<Completion<Reading>> pending;
         Reading output{};
         std::atomic<bool> destroyed{false};
-        std::unique_ptr<Sensor::Provider> provider = std::make_unique<SensorProvider>(pending, output, destroyed);
-        polyglue_token owner{};
-        CHECK(Sensor::bind(context, provider, &owner) == POLYGLUE_OK && !provider);
+        polyglue::ServiceRegistry::set<Sensor>(std::make_shared<SensorProvider>(pending, output, destroyed));
 
-        auto consumer = Sensor::connect(owner);
+        auto consumer = polyglue::ServiceRegistry::get<Sensor>();
         consumer->reset().get();
         auto failed = consumer->calibrate({1024, 800}, -1);
 
@@ -145,7 +146,12 @@ class SensorChecks {
             CHECK(error.status() == polyglue::Status::InvalidArgument);
         }
 
+        // A C caller starts the same operation through the slot with its own tickets.
+        polyglue_token context{};
+        polyglue_token owner{};
         polyglue_token operation{};
+        CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
+        CHECK(polyglue_service_get(polyglue_async_example_interface_sensor_service_key(), &owner) == POLYGLUE_OK);
         CHECK(polyglue_async_example_call_sensor_calibrate(context, owner, {1024, 800}, 10, &operation) == POLYGLUE_OK);
         auto worker = completeOnWorker(pending, output);
         worker.join();
@@ -179,7 +185,9 @@ class SensorChecks {
 
         canceller.join();
         CHECK(pending->cancelled());
-        CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING && !destroyed);
+        // Clearing the slot keeps the provider alive while its pending completion remains.
+        polyglue::ServiceRegistry::clear<Sensor>();
+        CHECK(!destroyed);
         CHECK(pending->complete(output) == polyglue::Status::Cancelled);
         pending.reset();
         CHECK(destroyed);
@@ -192,10 +200,6 @@ using app::async_example::check::SensorChecks;
 
 int main() {
     SensorChecks::verifyCloseBeforeWatch();
-    polyglue_token context{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    SensorChecks::verifyCProvider(context);
-    SensorChecks::verifyCppProvider(context);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-    CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    SensorChecks::verifyCProvider();
+    SensorChecks::verifyCppProvider();
 }

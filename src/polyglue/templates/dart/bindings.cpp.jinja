@@ -87,8 +87,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
 {% if operation.async_contract %}
 {% include "dart/async.cpp.jinja" %}
 {% else %}
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue_dart::Attachment* attachment, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::ByteValues* inputValues, std::uint64_t* result, polyglue::ByteValues* outputValues) {
-    if (owner == nullptr{% if input_width %} || arguments == nullptr{% endif %}{% if output_width %} || result == nullptr{% endif %} || !polyglue::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue_dart::Attachment* attachment, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, std::uint64_t* result, polyglue::detail::ByteValues* outputValues) {
+    if (owner == nullptr{% if input_width %} || arguments == nullptr{% endif %}{% if output_width %} || result == nullptr{% endif %} || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 

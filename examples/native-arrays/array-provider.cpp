@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
-#include <new>
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
@@ -36,15 +35,6 @@ class ArrayProvider final : public arrays::Store::Provider {
 
 using arrays::fixture::ArrayProvider;
 
-extern "C" polyglue_status polyglue_fixture_array_bind_cpp(polyglue_token context, polyglue_token* owner) {
-    try {
-        std::unique_ptr<arrays::Store::Provider> provider = std::make_unique<ArrayProvider>();
-        return arrays::Store::bind(context, provider, owner);
-    } catch (const std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
-    }
-}
-
 namespace arrays::fixture {
 
 class StoreChecks {
@@ -63,14 +53,6 @@ class StoreChecks {
 };
 
 }  // namespace arrays::fixture
-
-extern "C" int polyglue_fixture_array_check_cpp(polyglue_token owner) {
-    try {
-        return arrays::fixture::StoreChecks::verify(*arrays::Store::connect(owner));
-    } catch (...) {
-        return 0;
-    }
-}
 
 extern "C" polyglue_status polyglue_fixture_array_set_service(void) {
     try {

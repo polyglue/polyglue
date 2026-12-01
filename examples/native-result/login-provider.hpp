@@ -5,11 +5,9 @@
 
 namespace auth::sample {
 
-// Binds the C++ login service that the C++, Swift, Kotlin and Dart result checks call.
+// Sets the C++ login service that the C++, Swift, Kotlin and Dart result checks call.
 class LoginProviders {
    public:
-    static polyglue_status bind(polyglue_token context, polyglue_token* owner);
-
     static void setService();
 };
 

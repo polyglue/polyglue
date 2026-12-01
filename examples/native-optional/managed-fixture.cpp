@@ -46,54 +46,41 @@ class PreferencesProvider final : public Preferences::Provider {
 
 using preferences::fixture::PreferencesProvider;
 
-extern "C" polyglue_status polyglue_optional_fixture_bind(polyglue_token context, polyglue_token* owner) {
-    std::unique_ptr<Preferences::Provider> provider = std::make_unique<PreferencesProvider>();
-    return Preferences::bind(context, provider, owner);
-}
-
 namespace preferences::fixture {
 
 class PreferencesChecks {
    public:
-    static polyglue_status verify(const std::shared_ptr<Preferences>& service) {
+    static polyglue::Status verify(const std::shared_ptr<Preferences>& service) {
         const auto absent = service->select(Search{});
         const std::vector<std::uint8_t> bytes{0, 255};
         const auto present = service->select(Search{Selection{std::string{}, false, 0, bytes}});
 
         if (absent || !present || present->label != "" || present->enabled != false || present->limit != 0 || present->attachment != bytes) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         const auto missing = service->probe(std::nullopt);
         const auto rejected = service->probe(-1);
 
         if (!missing.isSuccess() || missing.value() || rejected.isSuccess() || rejected.error()) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         if (service->lookup(std::nullopt).get() || service->lookup("").get() != "") {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         try {
             (void)service->lookup("fail").get();
         } catch (const polyglue::RuntimeError& error) {
-            return error.status() == polyglue::Status::ProviderFailed ? POLYGLUE_OK : polyglue::StatusCode::code(error.status());
+            return error.status() == polyglue::Status::ProviderFailed ? polyglue::Status::Ok : error.status();
         }
 
-        return POLYGLUE_INVALID_DESCRIPTOR;
+        return polyglue::Status::InvalidDescriptor;
     }
 };
 
 }  // namespace preferences::fixture
-
-extern "C" polyglue_status polyglue_optional_fixture_verify(polyglue_token owner) {
-    try {
-        return preferences::fixture::PreferencesChecks::verify(Preferences::connect(owner));
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    }
-}
 
 extern "C" polyglue_status polyglue_optional_fixture_set_service(void) {
     try {
@@ -106,7 +93,7 @@ extern "C" polyglue_status polyglue_optional_fixture_set_service(void) {
 
 extern "C" polyglue_status polyglue_optional_fixture_verify_service(void) {
     try {
-        return preferences::fixture::PreferencesChecks::verify(polyglue::ServiceRegistry::get<Preferences>());
+        return polyglue::StatusCode::code(preferences::fixture::PreferencesChecks::verify(polyglue::ServiceRegistry::get<Preferences>()));
     } catch (const polyglue::RuntimeError& error) {
         return polyglue::StatusCode::code(error.status());
     }

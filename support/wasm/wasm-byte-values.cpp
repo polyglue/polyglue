@@ -27,11 +27,11 @@ std::uint32_t ByteValueScope::publish(Entry entry) noexcept {
     }
 }
 
-std::uint32_t ByteValueScope::lend(const ByteValues* data, ByteValues* writable) noexcept {
+std::uint32_t ByteValueScope::lend(const detail::ByteValues* data, detail::ByteValues* writable) noexcept {
     return data == nullptr ? 0 : publish({data, writable, nullptr});
 }
 
-ByteValueScope::ByteValueScope(const ByteValues* input, ByteValues* output) noexcept
+ByteValueScope::ByteValueScope(const detail::ByteValues* input, detail::ByteValues* output) noexcept
     : storedInput(lend(input, nullptr)), storedOutput(lend(output, output)), storedReady((input == nullptr || storedInput != 0) && (output == nullptr || storedOutput != 0)) {}
 
 ByteValueScope::~ByteValueScope() {
@@ -41,7 +41,7 @@ ByteValueScope::~ByteValueScope() {
 
 std::uint32_t ByteValueScope::create(std::uint32_t count) noexcept {
     try {
-        std::shared_ptr<ByteValues> owned = ByteValues::create(count);
+        std::shared_ptr<detail::ByteValues> owned = detail::ByteValues::create(count);
         auto* data = owned.get();
         return owned ? publish({data, data, std::move(owned)}) : 0;
     } catch (const std::bad_alloc&) {
@@ -60,17 +60,17 @@ polyglue_status ByteValueScope::release(std::uint32_t handle) noexcept {
     return POLYGLUE_OK;
 }
 
-std::shared_ptr<ByteValues> ByteValueScope::owning(std::uint32_t handle) noexcept {
+std::shared_ptr<detail::ByteValues> ByteValueScope::owning(std::uint32_t handle) noexcept {
     const auto found = slots.find(handle);
     return found == slots.end() ? nullptr : found->second.owned;
 }
 
-const ByteValues* ByteValueScope::readable(std::uint32_t handle) noexcept {
+const detail::ByteValues* ByteValueScope::readable(std::uint32_t handle) noexcept {
     const auto found = slots.find(handle);
     return found == slots.end() ? nullptr : found->second.readable;
 }
 
-ByteValues* ByteValueScope::writable(std::uint32_t handle) noexcept {
+detail::ByteValues* ByteValueScope::writable(std::uint32_t handle) noexcept {
     const auto found = slots.find(handle);
     return found == slots.end() ? nullptr : found->second.writable;
 }

@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -61,21 +63,17 @@ using imaging::check::Processor;
 
 // Buffers cross the C ABI as borrowed views or shared references, and only the explicit copy copies bytes.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::unique_ptr<imaging::Processor>(std::make_unique<Processor>());
-    CHECK(imaging::Processor::bind(context, implementation, &owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<imaging::Processor>(std::make_shared<Processor>());
 
     {
-        const auto processor = imaging::Processor::connect(owner);
+        const auto processor = polyglue::ServiceRegistry::get<imaging::Processor>();
         std::vector<std::uint8_t> pixels{1, 2, 3, 4, 5, 6};
         CHECK(processor->checksum(pixels) == 21);
         processor->invert(pixels);
         CHECK(pixels[0] == 254 && pixels[5] == 249);
 
         const auto before = DataCopies::count();
-        auto data = polyglue::DataRef::copy(context, pixels);
+        auto data = polyglue::DataRef::copy(pixels);
         CHECK(DataCopies::count() == before + 1);
         processor->keep(data.slice(0, 4));
         const auto kept = processor->kept();
@@ -86,7 +84,7 @@ int main() {
         CHECK(processor->area(frame) == 3);
         CHECK(DataCopies::count() == before + 1);
 
-        auto writable = polyglue::DataRef::allocate(context, 3);
+        auto writable = polyglue::DataRef::allocate(3);
         writable.write([](std::span<std::uint8_t> bytes) { bytes[1] = 9; });
         auto shared = writable;
 
@@ -107,7 +105,6 @@ int main() {
         }
     }
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<imaging::Processor>();
     std::puts("Buffers passed");
 }

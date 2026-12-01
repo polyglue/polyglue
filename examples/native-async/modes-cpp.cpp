@@ -3,6 +3,8 @@
 
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 namespace app::async_example::check {
 
 class Selector final : public app::async_example::ModeSelector::Provider {
@@ -45,15 +47,8 @@ int main() {
         }
     }
 
-    polyglue_token context{};
-    polyglue_token owner{};
-    std::unique_ptr<ModeSelector::Provider> provider = std::make_unique<Selector>();
-
-    if (polyglue_context_open(&context) != POLYGLUE_OK || ModeSelector::bind(context, provider, &owner) != POLYGLUE_OK) {
-        return 1;
-    }
-
-    auto client = ModeSelector::connect(owner);
+    polyglue::ServiceRegistry::set<ModeSelector>(std::make_shared<Selector>());
+    auto client = polyglue::ServiceRegistry::get<ModeSelector>();
     const auto returned = client->choose(1, {{Mode::Default, combined}});
 
     if (returned.choice.mode != Mode::Default || returned.choice.access != combined || client->update(Mode::Current, Access::Remote).get() != Access::Remote) {
@@ -70,5 +65,6 @@ int main() {
     }
 
     client.reset();
-    return polyglue_provider_release(owner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? 0 : 1;
+    polyglue::ServiceRegistry::clear<ModeSelector>();
+    return 0;
 }

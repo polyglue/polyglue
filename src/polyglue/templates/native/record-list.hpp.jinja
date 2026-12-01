@@ -1,7 +1,7 @@
 {% set element = list.record_element %}
 template <>
 struct Conversion<{{ list.c_name }}> {
-    static {{ list.c_name }} toNative(const {{ qualified(list) }}& value, ::polyglue::ListValue& listValues{% if list.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
+    static {{ list.c_name }} toNative(const {{ qualified(list) }}& value, ::polyglue::detail::ListValue& listValues{% if list.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
         // clang-format off
         const auto view = listValues.viewNominal<{{ element.c_name }}>(value, [&](const {{ qualified(element) }}& item) { return {{ to_c(element, "item") }}; });
         // clang-format on

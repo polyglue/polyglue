@@ -95,7 +95,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_invoke_{{ operatio
     const auto* inputValues = inputLease.get();
     auto* outputValues = outputLease.get();
 
-    if ((inputHandle != 0 && (inputValues == nullptr || inputHandle == outputHandle)) || (outputHandle != 0 && outputValues == nullptr) || !polyglue::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
+    if ((inputHandle != 0 && (inputValues == nullptr || inputHandle == outputHandle)) || (outputHandle != 0 && outputValues == nullptr) || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 

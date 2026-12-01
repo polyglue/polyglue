@@ -119,7 +119,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {% elif optional %}
 {% set branches = (("", none), ("value", optional)) %}
 {% endif %}
-static polyglue_status {{ ("read_" ~ type.c_name) | camel }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}polyglue_jni::ByteArrays& references, [[maybe_unused]] polyglue_jni::ByteArrays::Snapshot* buffers,{% else %}const polyglue::ByteValues* references,{% if packed_lists %} [[maybe_unused]] polyglue::ListViews& lists,{% endif %}{% endif %} [[maybe_unused]] polyglue_status invalid, {{ type.c_name }}& value) noexcept {
+static polyglue_status {{ ("read_" ~ type.c_name) | camel }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}polyglue_jni::ByteArrays& references, [[maybe_unused]] polyglue_jni::ByteArrays::Snapshot* buffers,{% else %}const polyglue::detail::ByteValues* references,{% if packed_lists %} [[maybe_unused]] polyglue::detail::ListViews& lists,{% endif %}{% endif %} [[maybe_unused]] polyglue_status invalid, {{ type.c_name }}& value) noexcept {
 {% if optional or result %}
     switch (words[offset]) {
 {% for field, payload in branches %}
@@ -148,7 +148,7 @@ static polyglue_status {{ ("read_" ~ type.c_name) | camel }}([[maybe_unused]] co
 }
 
 {% for owned in (false, true) if not owned or type.owned_name %}
-static polyglue_status {{ ("write_" ~ type.c_name) | camel }}(const {{ type.owned_name if owned else type.c_name }}& value, [[maybe_unused]] {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {{ "polyglue_jni::ByteArrays&" if jni else "polyglue::ByteValues*" }} references) noexcept {
+static polyglue_status {{ ("write_" ~ type.c_name) | camel }}(const {{ type.owned_name if owned else type.c_name }}& value, [[maybe_unused]] {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {{ "polyglue_jni::ByteArrays&" if jni else "polyglue::detail::ByteValues*" }} references) noexcept {
 {% if optional or result %}
 {% if optional and owned or result %}
     if (value.initialized != 1) {

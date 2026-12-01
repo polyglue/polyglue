@@ -3,7 +3,7 @@
 {% set has_success = success.c_name != "void" %}
 template <>
 struct Conversion<{{ result.c_name }}> {
-    static {{ result.c_name }} toNative(const {{ type }}& value{% if result.captures_list %}, ::polyglue::ListValue& listValues{% endif %}{% if result.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
+    static {{ result.c_name }} toNative(const {{ type }}& value{% if result.captures_list %}, ::polyglue::detail::ListValue& listValues{% endif %}{% if result.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
         if (value.isSuccess()) {
             return {{ result.c_name }}_success({% if has_success %}{{ to_c(success, "value.value()") }}{% endif %});
         }

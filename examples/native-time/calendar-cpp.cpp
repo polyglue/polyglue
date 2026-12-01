@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -32,14 +34,10 @@ using agenda::check::Calendar;
 
 // Dates cross as epoch days, timestamps as UTC microseconds and durations as nanoseconds, with checked ranges.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::unique_ptr<agenda::Calendar>(std::make_unique<Calendar>());
-    CHECK(agenda::Calendar::bind(context, implementation, &owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<agenda::Calendar>(std::make_shared<Calendar>());
 
     {
-        const auto calendar = agenda::Calendar::connect(owner);
+        const auto calendar = polyglue::ServiceRegistry::get<agenda::Calendar>();
         CHECK(calendar->next(2000y / February / 28) == 2000y / February / 29);
         CHECK(calendar->next(1900y / February / 28) == 1900y / March / 1);
         CHECK(calendar->next(1969y / December / 31) == 1970y / January / 1);
@@ -74,11 +72,14 @@ int main() {
         }
     }
 
+    // The C ABI checks each value that reaches it, so C callers get the same validation as the generated proxy.
+    polyglue_token owner{};
+    CHECK(polyglue_service_get(polyglue_agenda_interface_calendar_service_key(), &owner) == POLYGLUE_OK);
     polyglue_date result = 0;
     CHECK(polyglue_agenda_call_calendar_next(owner, POLYGLUE_DATE_MAX + 1, &result) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_agenda_call_calendar_next(owner, POLYGLUE_DATE_MIN, &result) == POLYGLUE_OK && result == POLYGLUE_DATE_MIN + 1);
 
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<agenda::Calendar>();
     std::puts("Time passed");
 }

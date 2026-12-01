@@ -8,6 +8,8 @@
 
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
         if (!(condition)) {                                                              \
@@ -26,8 +28,6 @@ using Units = decltype(std::declval<telemetry::Sensor&>().broken());
 
 class Sensor final : public telemetry::Sensor {
    public:
-    explicit Sensor(polyglue_token context) : storedContext(context) {}
-
     ~Sensor() override {
         for (auto& worker : workers) {
             worker.join();
@@ -35,7 +35,7 @@ class Sensor final : public telemetry::Sensor {
     }
 
     Readings readings(int32_t count) override {
-        auto [producer, source] = Readings::create(storedContext, 2);
+        auto [producer, source] = Readings::create(2);
 
         workers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
@@ -54,19 +54,18 @@ class Sensor final : public telemetry::Sensor {
     }
 
     Ticks ticks() override {
-        auto [producer, source] = Ticks::create(storedContext);
+        auto [producer, source] = Ticks::create();
         CHECK(producer.end() == polyglue::Status::Ok);
         return std::move(source);
     }
 
     Units broken() override {
-        auto [producer, source] = Units::create(storedContext);
+        auto [producer, source] = Units::create();
         CHECK(producer.end(polyglue::Status::ProviderFailed) == polyglue::Status::Ok);
         return std::move(source);
     }
 
    private:
-    polyglue_token storedContext;
     std::vector<std::thread> workers;
 };
 
@@ -76,15 +75,10 @@ using telemetry::check::Sensor;
 using telemetry::check::producerCancelled;
 
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::make_unique<Sensor>(context);
-    std::unique_ptr<telemetry::Sensor> provider = std::move(implementation);
-    CHECK(telemetry::Sensor::bind(context, provider, &owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<telemetry::Sensor>(std::make_shared<Sensor>());
 
     {
-        const auto client = telemetry::Sensor::connect(owner);
+        const auto client = polyglue::ServiceRegistry::get<telemetry::Sensor>();
         auto subscription = client->readings(50).subscribe();
         subscription.request(3);
         int received = 0;
@@ -131,14 +125,16 @@ int main() {
         CHECK(unused.next().has_value() && !unused.next().has_value());
     }
 
+    // A C producer offers through the C ABI, which rejects an undeclared enum value.
+    polyglue_token context{};
     polyglue_token producer{};
     polyglue_token source{};
+    CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
     CHECK(polyglue_stream_create(context, 1, &producer, &source) == POLYGLUE_OK);
     CHECK(polyglue_telemetry_stream_enum_unit_offer(producer, 9) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_stream_release(producer) == POLYGLUE_OK && polyglue_stream_release(source) == POLYGLUE_OK);
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<telemetry::Sensor>();
     CHECK(producerCancelled);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     std::puts("Streams passed");
 }

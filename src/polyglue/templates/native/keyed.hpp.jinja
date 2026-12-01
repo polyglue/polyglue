@@ -3,7 +3,7 @@
 {% set item = keyed.c_name ~ "_entry" if value else key.c_name %}
 template <>
 struct Conversion<{{ keyed.c_name }}> {
-    static {{ keyed.c_name }} toNative(const {{ qualified(keyed) }}& value, ::polyglue::ListValue& listValues{% if keyed.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
+    static {{ keyed.c_name }} toNative(const {{ qualified(keyed) }}& value, ::polyglue::detail::ListValue& listValues{% if keyed.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
         // clang-format off
     {% if value %}
         const auto view = listValues.viewNominal<{{ item }}>(value, [&](const auto& entry) { return {{ item }}{ {{ to_c(key, "entry.first") }}, {{ to_c(value, "entry.second") }} }; });

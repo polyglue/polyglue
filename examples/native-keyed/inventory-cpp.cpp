@@ -1,5 +1,7 @@
 #include "polyglue-native.hpp"
 
+#include <polyglue/service-registry.hpp>
+
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -54,14 +56,10 @@ using inventory::check::Inventory;
 
 // Sets and maps cross as distinct keys, and text keys compare by exact bytes without normalization.
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-    auto implementation = std::unique_ptr<inventory::Inventory>(std::make_unique<Inventory>());
-    CHECK(inventory::Inventory::bind(context, implementation, &owner) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::set<inventory::Inventory>(std::make_shared<Inventory>());
 
     {
-        const auto client = inventory::Inventory::connect(owner);
+        const auto client = polyglue::ServiceRegistry::get<inventory::Inventory>();
         const std::set<std::string> accents{"\xc3\xa9", "e\xcc\x81"};
         const inventory::Stock stock{{{"apples", 3}, {"", 0}}, {{7, inventory::Item{"saw", accents}}, {1, inventory::Item{"nail", {}}}}, {Category::Tool, Category::Food}, {true, false}};
         const auto copy = client->echo(stock);
@@ -78,7 +76,6 @@ int main() {
         CHECK(found.size() == 2 && found.at("hammer") == 3 && !found.at("glue"));
     }
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
-    CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
+    polyglue::ServiceRegistry::clear<inventory::Inventory>();
     std::puts("C++ sets and maps passed");
 }
