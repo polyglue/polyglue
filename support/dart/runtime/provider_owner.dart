@@ -1,9 +1,10 @@
 part of 'dart_bridge.dart';
 
 final class ProviderOwner {
-  ProviderOwner._(this._bridge, this._token);
+  ProviderOwner._(this._bridge, this._token, this._borrowed);
 
   final DartBridge _bridge;
+  final bool _borrowed;
   Pointer<PolyGlueToken> _token;
   int _borrows = 0;
   bool _closing = false;
@@ -49,7 +50,11 @@ final class ProviderOwner {
 
     _closing = true;
     try {
-      PolyGlueError.check(_bridge._release(token));
+      // A borrowed lease belongs to the native caller, which revokes it, so only the copy of its token is freed.
+      if (!_borrowed) {
+        PolyGlueError.check(_bridge._release(token));
+      }
+
       _bridge._free(token.cast());
       _bridge._owners--;
       _token = nullptr;

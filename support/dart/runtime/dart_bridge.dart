@@ -211,7 +211,17 @@ final class DartBridge {
   /// Takes over the owner token that a native call wrote into its result words.
   ProviderOwner adoptOwner(Pointer<Uint64> words) {
     _ensureOpen();
-    final token = _newToken((output) {
+    return _own(_copyToken(words));
+  }
+
+  /// Borrows the scoped callback lease that native code lends to a Dart implementation for one call. Native code revokes the lease when the call returns, so closing the owner only forgets it.
+  ProviderOwner borrowOwner(Pointer<Uint64> words) {
+    _ensureOpen();
+    return _own(_copyToken(words), borrowed: true);
+  }
+
+  Pointer<PolyGlueToken> _copyToken(Pointer<Uint64> words) {
+    return _newToken((output) {
       final target = output.cast<Uint64>();
 
       for (var index = 0; index < _tokenWords; ++index) {
@@ -220,8 +230,6 @@ final class DartBridge {
 
       return 0;
     });
-
-    return _own(token);
   }
 
   R _exchange<R>(int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode, _Exchange call) {
@@ -438,9 +446,9 @@ final class DartBridge {
     _notify.close();
   }
 
-  ProviderOwner _own(Pointer<PolyGlueToken> token) {
+  ProviderOwner _own(Pointer<PolyGlueToken> token, {bool borrowed = false}) {
     _owners++;
-    return ProviderOwner._(this, token);
+    return ProviderOwner._(this, token, borrowed);
   }
 
   void _ensureOpen() {

@@ -9,8 +9,10 @@ export 'package:polyglue_support/dart_attachment.dart';
 export 'package:polyglue_support/field_value.dart' show FieldValue;
 {% endif %}
 export 'package:polyglue_support/polyglue_error.dart';
+{% if not profile.web %}
 export 'package:polyglue_support/result.dart';
 export 'package:polyglue_support/void_result.dart';
+{% endif %}
 {% for name in profile.exported_types(plan) %}
 export 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}

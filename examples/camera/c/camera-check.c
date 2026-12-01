@@ -129,7 +129,7 @@ static void check_fixture(polyglue_token processor, polyglue_token context, cons
     polyglue_token source = {0};
     CHECK(polyglue_data_copy(context, input, &source) == POLYGLUE_OK);
     const polyglue_camera_value_camera_frame captured = {fixture->layout, 1764547200123456, source};
-    polyglue_owned_polyglue_camera_value_camera_frame gray = {{0, 0, 0, 0}, 0, {0}};
+    polyglue_owned_polyglue_camera_value_camera_frame gray = {0};
     before = copies_now();
     CHECK(polyglue_camera_call_image_processor_grayscale(processor, captured, &gray, NULL) == POLYGLUE_OK);
     after = copies_now();

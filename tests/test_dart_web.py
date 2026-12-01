@@ -30,6 +30,7 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     assert "export 'package:polyglue_support/dart_attachment.dart' if (dart.library.js_interop) 'package:polyglue_support/web_platform.dart';" in barrel
     assert "export 'src/polyglue_journal_value_entry.dart' if (dart.library.js_interop) 'src/web/polyglue_journal_value_entry.dart' show Entry;" in barrel
     assert "export 'src/polyglue_journal_enum_tone.dart';" in barrel
+    assert "result.dart" not in barrel
     assert "dart:ffi" not in record + journal + listener + setup + bindings
     assert "import '../polyglue_journal_enum_tone.dart';" in record
     assert "bridge.construct('Entry', [value.title.toJS, bridge.bigint(value.count), bridge.bigint(value.total), value.ratio.toJS, value.data.toJS, value.tone.rawValue.toJS, value.marks.bits.toJS, bridge.options({ 'note': switch (value.note) { final present? => present.toJS, null => null } })]);" in record

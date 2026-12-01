@@ -5035,7 +5035,7 @@ The Dart bridge rejects a native library with another ABI version or token size,
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 3
-- **Progress:** Hosted CI on `49036c1` shows the courier failure only at `packer.check(DartSorter())`, where C++ passes scoped lambdas to a Dart `Sorter`. Every earlier Dart callback check passes. The Dart SDK is not installed locally, so `PolyGlueError.toString()` now names the operation and phase of the published details, so the next hosted run shows where the wrong handle kind starts.
+- **Progress:** Hosted CI on `bd9c317` named the failure `courier.Sorter.sort (provider)`. The cause: the C call wrapper lends a scoped or one-shot callback to the provider as a lease ticket, and `polyglueRead<Callback>` in Dart retained it through `polyglue_provider_retain`, which accepts only provider and service tickets. Dart now borrows the lease through `DartBridge.borrowOwner`, as Swift and C++ do, and closing the borrowed owner frees only its token copy because the native caller revokes the lease. The generation test pins `borrowOwner`. The Dart SDK is not installed locally, so the hosted Dart run is the proof.
 
 #### Description
 
@@ -5044,7 +5044,7 @@ Hosted CI on `9d6ee32` failed the Dart step "Async providers and callbacks" on L
 #### Acceptance criteria
 
 - [ ] The courier check passes in the hosted Dart workflow on Linux, macOS and Windows.
-- [ ] A Python generation test or a native check would have caught the wrong handle kind.
+- [x] A Python generation test or a native check would have caught the wrong handle kind.
 
 #### Attachments
 
@@ -5057,7 +5057,7 @@ Hosted CI on `9d6ee32` failed the Dart step "Async providers and callbacks" on L
 - **Type:** chore
 - **Priority:** critical
 - **Complexity:** 2
-- **Progress:** Resumed on 2026-12-01 after a restart. Hosted CI on `49036c1` passed C, C#, Java, Kotlin, Objective-C, Python, Python bindings, Compilers and Docs. The jobs cancelled for macOS capacity (Swift, Support TSan, Apple) were rerun. Fixed: the empty-view `memcpy` in `examples/http/c/http-check.c` (CXX), the duplicate `polyglue` module map in the Flutter audio native build (Flutter macOS and iOS), and Dart Web analysis through `NativeBindings.open(name)` on native and Web (WASM). CMake alias targets are now lowercase `polyglue::` at the owner's request. Dart [KB-531](#kb-531) remains.
+- **Progress:** Resumed on 2026-12-01 after a restart. Hosted CI on `49036c1` passed C, C#, Java, Kotlin, Objective-C, Python, Python bindings, Compilers and Docs. The jobs cancelled for macOS capacity (Swift, Support TSan, Apple) were rerun. Fixed: the empty-view `memcpy` in `examples/http/c/http-check.c` (CXX), the duplicate `polyglue` module map in the Flutter audio native build (Flutter macOS and iOS), and Dart Web analysis through `NativeBindings.open(name)` on native and Web (WASM). CMake alias targets are now lowercase `polyglue::` at the owner's request. Hosted CI on `bd9c317` passed C, C#, Java, Kotlin, Objective-C, Apple, Support, Python, Python bindings, Compilers and Docs, and the Swift and Flutter macOS and iOS jobs were cancelled for macOS capacity again. Fixed after it: the missing braces in `examples/camera/c/camera-check.c` (CXX), the `dart:ffi` imports that the always-exported `Result` and `VoidResult` pulled into the Dart Web compile (WASM), and the Dart callback lease in [KB-531](#kb-531).
 
 #### Description
 
