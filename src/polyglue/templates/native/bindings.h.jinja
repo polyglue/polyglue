@@ -160,6 +160,7 @@ typedef {{ alias.type.c_name }} {{ alias.c_name }};
 
 {% endfor %}
 {% for interface in plan.interfaces %}
+{% if not interface.pure_static %}
 {% for operation in interface.operations if operation.result.owned_name %}
 typedef polyglue_status (POLYGLUE_CALL *polyglue_submit_{{ operation.function }})(void *cookie, {{ operation.result.c_name }} value);
 {% endfor %}
@@ -210,6 +211,7 @@ static inline polyglue_status {{ interface.c_name }}_bind(polyglue_token context
     };
     return polyglue_provider_create(context, &descriptor, owner);
 }
+{% endif %}
 {% for operation in interface.operations %}
 
 {% if operation.async_contract %}

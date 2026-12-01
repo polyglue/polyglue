@@ -260,6 +260,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
 }
 {% endif %}
 
+{% if not interface.pure_static %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeGet(JNIEnv* env, jobject, jlongArray owner) {
     return polyglue_jni::Values::statusWord(polyglue_jni::Services::get(env, {{ interface.c_name }}_service_key(), owner));
 }
@@ -279,6 +280,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeObserve(JNIEnv* env, jobject, jobject observer, jlongArray observation) {
     return polyglue_jni::Values::statusWord(polyglue_jni::Services::observe(env, {{ interface.c_name }}_service_key(), observer, observation));
 }
+{% endif %}
 
 {% if interface.operations | rejectattr("async_contract") | list %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ interface.cpp_name }}Binding_nativeInvoke(JNIEnv* env, jobject, jlongArray owner, jint operation, jlongArray arguments, jobjectArray argumentBytes, jlongArray result, jobjectArray resultBytes) {

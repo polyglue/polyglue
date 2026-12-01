@@ -601,7 +601,7 @@ val count = greeter.announce(KotlinListener(), "Ana")
 const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.text) }, "Ana");
 ```
 
-An implementation in any language can take and return interfaces, such as a listener that receives a C++ object. In Kotlin, Swift and Objective-C an interface can also sit inside a record or an optional, and Kotlin passes interfaces to and from async operations. This comes from [subscriptions.idl](../examples/subscriptions/subscriptions.idl).
+An implementation in any language can take and return interfaces, such as a listener that receives a C++ object. An interface can also sit inside a record or an optional in every language, and Kotlin, Swift and Dart pass interfaces directly to and from async operations. This comes from [subscriptions.idl](../examples/subscriptions/subscriptions.idl).
 
 ```idl
 record Subscription {
@@ -623,7 +623,9 @@ Hub.create().use { hub ->
 }
 ```
 
-Lists of interfaces, interfaces inside records and optionals in Dart and JS/TS, and async operations with interfaces in Swift and Dart still need C or C++.
+Lists of interfaces and interfaces inside the values of async operations still need C or C++. Dart reads a record only when the interfaces inside it are ones Dart calls, because each reference it receives needs `close()`.
+
+An interface with only static operations has no instances. Every language calls its operations on the type, such as `Setup.install()`, and it has no service slot. When Swift can also implement an interface, Swift calls its static operations through an enum named after it, such as `ClockStatics.system()`, because a Swift protocol cannot hold them. This comes from [mailbox.idl](../examples/mailbox/mailbox.idl).
 
 ## Inheritance
 

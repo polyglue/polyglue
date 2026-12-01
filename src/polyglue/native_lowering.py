@@ -44,11 +44,6 @@ from polyglue.variant_body import VariantBody
 ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 REFERENCE_TARGETS = {"c", "cpp"}
-DIRECT_REFERENCE_TARGETS = frozenset({"dart", "kotlin", "objc", "swift", "wasm"})
-# These managed targets also pass interface references inside records, optionals and results. Lists of references still need C or C++.
-NESTED_REFERENCE_TARGETS = frozenset({"kotlin", "objc", "swift"})
-# These managed targets also pass direct interface references to and from async operations.
-ASYNC_REFERENCE_TARGETS = frozenset({"kotlin"})
 NAMES = frozenset({("c", "name"), ("cpp", "name")})
 VOID = NativeType(("void",), "void", "void")
 CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
@@ -152,9 +147,9 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
                 entries[(*module, declaration.name)] = (declaration, scope)
 
     enums = []
-    constants: set[str] = set()
-    c_names: set[str] = set()
-    cpp_names: set[str] = set()
+    constants: dict[str, SourceSpan | None] = {}
+    c_names: dict[str, SourceSpan | None] = {}
+    cpp_names: dict[str, SourceSpan | None] = {}
     public_constants = []
     specializations = []
 
@@ -288,9 +283,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             if field.type.captures_buffers and target not in REFERENCE_TARGETS:
                 raise unsupported("Buffers currently cross synchronous C and C++ operations", entries[identity][0].span)
 
-            if field.type.captures_providers and target not in REFERENCE_TARGETS and (target not in NESTED_REFERENCE_TARGETS or lists_references(field.type)):
-                raise unsupported(f"Interface references in record fields currently require the C or C++ target, or one of these targets without lists: {', '.join(sorted(NESTED_REFERENCE_TARGETS))}", entries[identity][0].span)
-
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)
             captures_providers = any(field.type.captures_providers for field in fields)
@@ -304,7 +296,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     lowered_interfaces = []
     streams: dict[str, NativeType] = {}
     results: dict[str, NativeType] = {}
-    symbols = set()
+    symbols: dict[str, SourceSpan | None] = {}
 
     for identity, (declaration, scope) in sorted(entries.items()):
         if isinstance(declaration.body, InterfaceBody):
@@ -434,7 +426,7 @@ def with_defaults(analysis: SourceAnalysis, fields: tuple[NativeField, ...], bod
 
 
 # Each concrete instance owned by the module becomes a record named after its definition and arguments. Inner instances have shorter names, so they are named first.
-def instance_types(analysis: SourceAnalysis, module: tuple[str, ...], entries: Mapping[tuple[str, ...], tuple[Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, c_names: set[str]) -> tuple[GenericInstance, ...]:
+def instance_types(analysis: SourceAnalysis, module: tuple[str, ...], entries: Mapping[tuple[str, ...], tuple[Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, c_names: dict[str, SourceSpan | None]) -> tuple[GenericInstance, ...]:
     instances = sorted((instance for instance in analysis.instances.values() if instance.owner == module), key=lambda instance: (len(instance.name), instance.name))
 
     for instance in instances:
@@ -462,7 +454,7 @@ def instance_types(analysis: SourceAnalysis, module: tuple[str, ...], entries: M
     return tuple(instances)
 
 
-def lower_aliases(specializations: Iterable[tuple[tuple[str, ...], Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, c_names: set[str], cpp_names: set[str]) -> tuple[NativeAlias, ...]:
+def lower_aliases(specializations: Iterable[tuple[tuple[str, ...], Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, c_names: dict[str, SourceSpan | None], cpp_names: dict[str, SourceSpan | None]) -> tuple[NativeAlias, ...]:
     aliases = []
 
     for identity, declaration, scope in specializations:
@@ -546,9 +538,9 @@ def collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[
             layouts.setdefault(payload.c_name, payload)
 
 
-def lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: set[str], naming: NativeNaming) -> NativeEnum:
+def lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: dict[str, SourceSpan | None], naming: NativeNaming) -> NativeEnum:
     minimum, maximum = (0, (1 << 32) - 1) if flags else (-(1 << 31), (1 << 31) - 1)
-    cpp_names = {native_type.cpp_name, "storedBits"}
+    cpp_names: dict[str, SourceSpan | None] = dict.fromkeys((native_type.cpp_name, "storedBits"))
     members = []
     known_mask = 0
 
@@ -582,10 +574,10 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
     c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, "callbacks" if callback else "interfaces", type_name=True)
     c_interface = f"{prefix}_{'callback' if callback else 'interface'}_{c_name}"
-    c_members = {"header", "base"}
+    c_members: dict[str, SourceSpan | None] = dict.fromkeys(("header", "base"))
     # Generated proxies keep their provider and context in these members, so an operation cannot take their names.
     cpp_members = {"bind", "connect", "cast", "storedReference", "storedContext", cpp_name}
-    cpp_signatures: dict[str, set[tuple[object, ...]]] = {}
+    cpp_signatures: dict[str, dict[tuple[object, ...], SourceSpan]] = {}
     operations = []
     statics: list[NativeOperation] = []
     overloaded = {name for name, count in Counter(method.name for method in body.methods).items() if count > 1}
@@ -612,22 +604,24 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         signature = tuple(cpp_key(argument.type) for argument in arguments)
         reserve(c_method, c_members, method.metadata.span)
 
-        if cpp_method in cpp_members or signature in cpp_signatures.setdefault(cpp_method, set()):
-            raise SemanticError("NATIVE_NAME_COLLISION", f"Native identifier collision: {cpp_method}", method.metadata.span)
+        earlier = cpp_signatures.setdefault(cpp_method, {}).get(signature)
 
-        cpp_signatures[cpp_method].add(signature)
+        if cpp_method in cpp_members or earlier is not None:
+            raise SemanticError("NATIVE_NAME_COLLISION", f"Native identifier collision: {cpp_method}", method.metadata.span, () if earlier is None else (earlier,))
+
+        cpp_signatures[cpp_method][signature] = method.metadata.span
         result = lower_return_type(method.return_type, scope, types, prefix, results, allow_result=target in RESULT_TARGETS)
         function = f"{prefix}_{'static' if method.static else 'call'}_{c_name}_{c_method}"
         async_prefix = f"{prefix}_async_{c_name}_{c_method}" if method.asynchronous else ""
 
-        # A managed target passes interface references directly as arguments and results. Nested references still need C or C++.
+        # A managed target passes interface references directly and inside records, optionals and results, and async operations only directly. Callback references and lists of references still need C or C++.
         references = [item for item in (result, *(argument.type for argument in arguments)) if item.captures_providers]
 
-        if target not in REFERENCE_TARGETS and any(target not in DIRECT_REFERENCE_TARGETS or item.callback or (not item.interface and (target not in NESTED_REFERENCE_TARGETS or lists_references(item))) for item in references):
-            raise unsupported(f"Interface references currently require the C or C++ target, a direct argument or result in one of these targets: {', '.join(sorted(DIRECT_REFERENCE_TARGETS))}, or a record, optional or result in one of these targets: {', '.join(sorted(NESTED_REFERENCE_TARGETS))}", method.metadata.span)
+        if target not in REFERENCE_TARGETS and any(item.callback for item in references):
+            raise unsupported("Callback references currently require the C or C++ target", method.metadata.span)
 
-        if references and method.asynchronous and target not in REFERENCE_TARGETS | ASYNC_REFERENCE_TARGETS:
-            raise unsupported(f"Async operations with interface references currently require the C or C++ target or one of these targets: {', '.join(sorted(ASYNC_REFERENCE_TARGETS))}", method.metadata.span)
+        if method.asynchronous and target not in REFERENCE_TARGETS and any(not item.interface for item in references):
+            raise unsupported("Async operations on the managed targets pass interface references only as direct arguments and results. A reference inside a record, optional or result needs the C or C++ target", method.metadata.span)
 
         if result.stream and target not in REFERENCE_TARGETS:
             raise unsupported("Streams currently require the C or C++ target", method.metadata.span)
@@ -691,7 +685,7 @@ def statics_interface(interface: NativeInterface, identity: tuple[str, ...], pre
     return NativeInterface(c_interface, cpp_name, operations, b"", False, implementations=interface.implementations, statics_of=interface.cpp_name)
 
 
-def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph, sealed: Mapping[tuple[str, ...], NativeInterface], span: SourceSpan, symbols: set[str]) -> NativeInterface:
+def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph, sealed: Mapping[tuple[str, ...], NativeInterface], span: SourceSpan, symbols: dict[str, SourceSpan | None]) -> NativeInterface:
     contract = graph.fingerprint(identity).abi
     operations = tuple(replace(operation, async_contract=async_contract(contract, ordinal)) if operation.async_prefix else operation for ordinal, operation in enumerate(interface.operations))
     ancestors: tuple[NativeInterface, ...] = ()
@@ -750,8 +744,8 @@ def cpp_key(native_type: NativeType) -> tuple[object, ...]:
 
 def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, *, parameters: bool = False) -> tuple[NativeField, ...]:
     lowered = []
-    c_names: set[str] = set()
-    cpp_names: set[str] = set()
+    c_names: dict[str, SourceSpan | None] = {}
+    cpp_names: dict[str, SourceSpan | None] = {}
 
     for name, node, metadata in fields:
         c_name, cpp_name = naming.names(metadata, name, node.span, "parameters" if parameters else "fields")
@@ -779,8 +773,8 @@ def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], s
 
 def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming) -> tuple[NativeField, ...]:
     cases = []
-    c_names: set[str] = set()
-    cpp_names: set[str] = set()
+    c_names: dict[str, SourceSpan | None] = {}
+    cpp_names: dict[str, SourceSpan | None] = {}
 
     for case in body.cases:
         check_metadata(case.metadata, naming.target)
@@ -1023,21 +1017,18 @@ def declaration_category(declaration: Declaration) -> str:
     return "callbacks" if isinstance(declaration.body, CallableSignature) else "interfaces"
 
 
-# A list of interface references needs a managed list of owners, which only C and C++ have so far.
-def lists_references(native_type: NativeType) -> bool:
-    return any(candidate.list_element is not None and candidate.captures_providers for candidate in (native_type.optional_payload or native_type, *native_type.result_arguments))
-
-
 def reaches(native_type: NativeType, attribute: str) -> bool:
     candidates = [native_type.optional_payload or native_type, *native_type.result_arguments]
     return any(getattr(candidate, attribute) for candidate in candidates)
 
 
-def reserve(name: str, used: set[str], span: SourceSpan) -> None:
+# A collision between two declarations reports both. A name the generator keeps for itself has no declaration, so it reports only the new one.
+def reserve(name: str, used: dict[str, SourceSpan | None], span: SourceSpan) -> None:
     if name in used:
-        raise SemanticError("NATIVE_NAME_COLLISION", f"Native identifier collision: {name}", span)
+        earlier = used[name]
+        raise SemanticError("NATIVE_NAME_COLLISION", f"Native identifier collision: {name}", span, () if earlier is None else (earlier,))
 
-    used.add(name)
+    used[name] = span
 
 
 # An annotation for another target was validated against the catalog and is ignored here. Any other annotation must be one this position renders.

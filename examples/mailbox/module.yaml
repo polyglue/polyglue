@@ -1,0 +1,9 @@
+module:
+  name: mailbox
+sources: [mailbox.idl]
+targets:
+  cpp:
+    namespace: app::mailbox
+  swift: {}
+  dart:
+    package: polyglue_generated_mailbox

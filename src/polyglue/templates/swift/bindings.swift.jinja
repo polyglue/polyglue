@@ -16,7 +16,8 @@
 {% for field in fields %}
 {% if field.type.owned_name and (members or not field.type.interface) %}
 {% set value = prefix ~ (field.cpp_name | swift_id if members else loop.index) %}
-{% if scope.depth %}{{ " " * (indentation + scope.depth * 4) }}{% endif %}{% if throwing_body or fields[loop.index0:] | selectattr("type.captures_list") | list or fields[loop.index0:] | selectattr("type.captures_providers") | list %}try {% endif %}{{ with_view(field.type, value) }} { polyglueView{{ loop.index }} in
+{% set rest = fields[loop.index0:] if members else fields[loop.index0:] | rejectattr("type.interface") | list %}
+{% if scope.depth %}{{ " " * (indentation + scope.depth * 4) }}{% endif %}{% if throwing_body or rest | selectattr("type.captures_list") | list or rest | selectattr("type.captures_providers") | list %}try {% endif %}{{ with_view(field.type, value) }} { polyglueView{{ loop.index }} in
 {% set scope.depth = scope.depth + 1 %}
 {% endif %}
 {% endfor %}
@@ -30,8 +31,11 @@
 {% if receiver == "borrow" %}
         let owner = provider.borrow()
 {% endif %}
-{% for arg in op.arguments if arg.type.interface %}
+{% for arg in op.arguments %}
+{% if arg.type.interface %}
         let polyglueLent{{ loop.index }} = try polyglueLend(polyglueArg{{ loop.index }})
+        defer { withExtendedLifetime(polyglueLent{{ loop.index }}) {} }
+{% endif %}
 {% endfor %}
 {% if op.result.interface %}
         var result = polyglue_token()
@@ -105,7 +109,17 @@ private func polyglueFromNative(_ value: {{ record.type.c_name }}){% if record.t
 {% endfor %}
 {% include "swift/results.swift.jinja" %}
 {% for interface in plan.interfaces %}
-{% if not interface.implementable_in("swift") %}
+{% if interface.pure_static %}
+/// Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances.
+public enum {{ interface.cpp_name }} {
+{% for op in interface.statics %}
+{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
+{% if not loop.last %}
+
+{% endif %}
+{% endfor %}
+}
+{% elif not interface.implementable_in("swift") %}
 /// Implemented in {{ interface.implementations | join(", ") }}. Swift calls it and cannot implement it.
 public final class {{ interface.cpp_name }}: Swift.Sendable {
     fileprivate let provider: PolyGlueProvider
@@ -119,7 +133,12 @@ public final class {{ interface.cpp_name }}: Swift.Sendable {
 {% endfor %}
 {% for op in interface.operations %}
 
+{% if op.async_contract %}
+{% set receiver = "provider" %}
+{% include "swift/async-consumer.swift.jinja" %}
+{% else %}
 {{ call_method(op, "borrow", "public func " ~ (op.cpp_name | swift_id)) }}
+{% endif %}
 {% endfor %}
 }
 
@@ -165,6 +184,18 @@ public protocol {{ interface.cpp_name }}: AnyObject{% if interface.has_async %},
 {% endfor %}
 }
 
+{% if interface.statics %}
+/// The static operations of {{ interface.cpp_name }}, implemented in {{ interface.implementations | reject("eq", "swift") | join(", ") }}. A Swift protocol cannot host type-level calls, so they live here.
+public enum {{ interface.cpp_name }}Statics {
+{% for op in interface.statics %}
+{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
+{% if not loop.last %}
+
+{% endif %}
+{% endfor %}
+}
+
+{% endif %}
 private typealias polyglue_swift_{{ interface.c_name }}_Storage = PolyGlueProviderStorage<any {{ interface.cpp_name }} & Swift.Sendable, {{ interface.c_name }}_table>
 
 {% for op in interface.operations %}
@@ -230,6 +261,7 @@ private final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cp
 
 {% for op in interface.operations %}
 {% if op.async_contract %}
+{% set receiver = "owner" %}
 {% include "swift/async-consumer.swift.jinja" %}
 {% else %}
 {{ call_method(op, "owner" if interface.has_async else "borrow", "func " ~ (op.cpp_name | swift_id)) }}

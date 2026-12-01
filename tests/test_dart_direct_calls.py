@@ -48,9 +48,9 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
     assert "abstract final class Greeter {" in greeter_adapter
     assert "static Greeter create(String prefix) => polyglueStaticGreeterCreate(prefix);" in greeter_adapter
     assert "bridge.invokeStatic('polyglue_dart_invoke_polyglue_greetings_static_greeter_create', 1, true, 4, false" in greeter_adapter
-    assert "polyglueAdoptGreeter(polyglueBridge, output, 0)" in greeter_adapter
-    assert "polyglueLendListener(polyglueBridge, _arg1, polyglueLent, input, 0);" in greeter_adapter
-    assert "polyglueLendGreeter(polyglueBridge, _arg1, polyglueLent, input, 0);" in greeter_adapter
+    assert "polyglueReadGreeter(polyglueExchange, output, 0)" in greeter_adapter
+    assert "polyglueWriteListener(polyglueExchange, _arg1, input, 0);" in greeter_adapter
+    assert "polyglueWriteGreeter(polyglueExchange, _arg1, input, 0);" in greeter_adapter
     assert "final class _Proxy extends Greeter {" in greeter_adapter
     assert "void close() => _owner.close();" in greeter_adapter
     assert "DartDispatch dispatchGreeter" not in greeter_adapter
@@ -58,8 +58,8 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
     assert "abstract interface class Listener {" in listener
     assert "static int shared() => polyglueStaticListenerShared();" in listener
     assert "import 'polyglue_greetings_interface_listener_adapter.dart';" in listener
-    assert "final owner = bridge.bindProvider('polyglue_dart_bind_polyglue_greetings_interface_listener', dispatchListener(value));" in listener_adapter
-    assert "polyglueAdoptListener" not in listener_adapter
+    assert "owner = exchange.bridge.bindProvider('polyglue_dart_bind_polyglue_greetings_interface_listener', dispatchListener(value));" in listener_adapter
+    assert "polyglueReadListener" not in listener_adapter
     assert "if (T == Listener) {" in bindings and "if (T == Greeter) {\n            _bridge.setService" not in bindings
     assert "import 'polyglue_greetings_interface_greeter.dart';" not in bindings
     assert "polyglue_dart_invoke_polyglue_greetings_static_greeter_create(polyglue_dart::Attachment* attachment, const std::uint64_t* arguments" in glue

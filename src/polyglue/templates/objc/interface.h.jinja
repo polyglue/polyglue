@@ -39,6 +39,7 @@ NS_SWIFT_NAME({{ interface.cpp_name }})
 {% endfor %}
 @end
 {% endif %}
+{% if not interface.pure_static %}
 
 {% if call_only %}
 /// The service slot of {{ interface.cpp_name }}. A layer that implements it sets it, and every caller reaches the implementation set last.
@@ -63,5 +64,6 @@ __attribute__((objc_subclassing_restricted))
 /// The handler runs on the queue after every set, clear and notify until the observation is closed or released.
 + (nullable PolyGlueObjcServiceObservation *)observeOnQueue:(dispatch_queue_t)queue handler:(NS_SWIFT_SENDABLE void (^)(void))handler error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(observe(on:handler:));
 @end
+{% endif %}
 
 NS_ASSUME_NONNULL_END

@@ -5,7 +5,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-{% for interface in plan.interfaces if interface.cpp_name in profile.call_only %}
+{% for interface in plan.interfaces if interface.cpp_name in profile.call_only and not interface.pure_static %}
 @interface {{ profile.prefix }}{{ interface.cpp_name }} ()
 - (instancetype)initWithPolyglueOwner:(PolyGlueObjcProvider *)owner;
 @property(nonatomic, readonly) PolyGlueObjcProvider *polyglueOwner;

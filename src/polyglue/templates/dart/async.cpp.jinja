@@ -37,9 +37,20 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
 
 {% endif %}
 {% if output_width %}
-{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false) | trim | indent(8, first=true) }}
+{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false, retain=operation.result.interface) | trim | indent(8, first=true) }}
 {% endif %}
+{% if operation.result.interface %}
+        const auto delivered = deliver(words.data(), {{ "values.get()" if output_slots else "nullptr" }});
+
+        // The operation keeps its own result, so Dart adopts a retained reference, which is released here when it never reaches Dart.
+        if (delivered != POLYGLUE_OK) {
+{{ release_value(operation.result, "words", 0, jni=false) | trim | indent(12, first=true) }}
+        }
+
+        return delivered;
+{% else %}
         return deliver({{ "words.data()" if output_width else "nullptr" }}, {{ "values.get()" if output_slots else "nullptr" }});
+{% endif %}
     };
 
     return polyglue_private_{{ operation.async_prefix }}_deliver(*pending, materialize, &decode);

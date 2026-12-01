@@ -18,6 +18,11 @@ class NativeInterface:
     implementations: tuple[str, ...] = ()
     statics_of: str = ""
 
+    # A pure static interface only hosts static operations, so it has no instances, provider, proxy or service slot.
+    @property
+    def pure_static(self) -> bool:
+        return bool(self.statics) and not self.operations and not self.ancestors
+
     # Djinni splits the roles: a language that a marker names can implement the interface, and every other language only calls it.
     def implementable_in(self, language: str) -> bool:
-        return not self.implementations or language in self.implementations
+        return not self.pure_static and (not self.implementations or language in self.implementations)

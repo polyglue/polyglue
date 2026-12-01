@@ -8,6 +8,7 @@ from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
+from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
@@ -64,6 +65,7 @@ class DartProfile:
             raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the member name: {min(members & RESERVED_MEMBERS)}", span)
 
         self.interfaces = {interface.c_name: interface for interface in plan.interfaces if not interface.statics_of}
+        self.records = {record.type.c_name: record for record in plan.records}
 
         for interface in self.interfaces.values():
             self.validate_references(interface, span)
@@ -73,13 +75,25 @@ class DartProfile:
         provided = interface.operations if interface.implementable_in("dart") and not interface.has_async else ()
 
         for operation in (*interface.operations, *interface.statics):
-            received = ([operation.result] if operation.result.interface else []) + ([argument.type for argument in operation.arguments if argument.type.interface] if operation in provided else [])
+            received = [operation.result, *([argument.type for argument in operation.arguments] if operation in provided else [])]
 
-            for item in received:
-                referenced = self.interfaces[item.interface]
+            for name in sorted({name for item in received for name in self.referenced_names(item)}):
+                referenced = self.interfaces[name]
 
                 if referenced.implementable_in("dart"):
                     raise SemanticError("NATIVE_UNSUPPORTED", f"Dart receives references only to interfaces it calls, and Dart can implement {referenced.cpp_name}. Leave +dart out of its markers", span)
+
+    # The interfaces a value references, directly or through optionals, results and record fields.
+    def referenced_names(self, native_type: NativeType) -> set[str]:
+        if native_type.interface:
+            return {native_type.interface}
+
+        nested = [item for item in (native_type.optional_payload, *native_type.result_arguments) if item is not None]
+
+        if native_type.record and native_type.captures_providers:
+            nested += [field.type for field in self.records[native_type.c_name].fields]
+
+        return {name for item in nested for name in self.referenced_names(item)}
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["dart_default"] = dart_default
@@ -111,7 +125,8 @@ class DartProfile:
 
     # The interfaces whose references an interface's operations pass, each with whether Dart can implement it.
     def referenced_interfaces(self, interface: NativeInterface) -> list[NativeInterface]:
-        names = {native_type.interface for native_type in DartProfile.operation_types(interface) if native_type.interface and native_type.interface != interface.c_name}
+        payloads = (native_type.optional_payload or native_type for native_type in DartProfile.operation_types(interface))
+        names = {payload.interface for payload in payloads if payload.interface and payload.interface != interface.c_name}
         return [self.interfaces[name] for name in sorted(names)]
 
     # A call-only interface has no Dart implementation, and its adapter declares the type so only the generated proxy can extend it.
@@ -130,20 +145,34 @@ class DartProfile:
     def static_function(interface: NativeInterface, operation: NativeOperation) -> str:
         return f"polyglueStatic{interface.cpp_name}{operation.cpp_name[:1].upper()}{operation.cpp_name[1:]}"
 
-    # A proxy call keeps the bridge in a local when it lends or adopts an interface reference.
+    # A call that passes interface references, directly or inside a value, keeps an exchange that decides their ownership.
     @staticmethod
-    def needs_bridge(operation: NativeOperation) -> bool:
-        return bool(operation.result.interface) or any(argument.type.interface for argument in operation.arguments)
+    def exchanges(operation: NativeOperation) -> bool:
+        return operation.result.captures_providers or any(argument.type.captures_providers for argument in operation.arguments)
 
     # A proxy call collects the Dart implementations it lends, so it can close them after the call.
     @staticmethod
     def lends(operation: NativeOperation) -> bool:
-        return any(argument.type.interface for argument in operation.arguments)
+        return any(argument.type.captures_providers for argument in operation.arguments)
+
+    # The adapter declares the reference helpers of a synchronous interface and passes references through an exchange.
+    @staticmethod
+    def uses_exchange(interface: NativeInterface) -> bool:
+        return (not interface.has_async and not interface.pure_static) or any(DartProfile.exchanges(operation) for operation in (*interface.operations, *interface.statics))
 
     @staticmethod
     def result_imports(interface: NativeInterface) -> list[str]:
         successes = [operation.result.result_arguments[0] for operation in interface.operations if operation.result.result_arguments]
         return sorted({"void_result" if branch.c_name == "void" else "result" for branch in successes})
+
+    # Dart reads a value only when every reference in it is to an interface Dart calls, so it never reads a reference it cannot close.
+    def readable(self, native_type: NativeType) -> bool:
+        return all(self.call_only(self.interfaces[name]) for name in self.referenced_names(native_type))
+
+    # The interfaces a record's fields reference directly or through an optional, whose adapters read and write those references.
+    def record_references(self, record: NativeRecord) -> list[NativeInterface]:
+        names = {(field.type.optional_payload or field.type).interface for field in record.fields if (field.type.optional_payload or field.type).interface}
+        return [self.interfaces[name] for name in sorted(names)]
 
     @staticmethod
     def model_imports(types: Iterable[NativeType]) -> list[str]:
@@ -234,7 +263,7 @@ class DartProfile:
             present = DartProfile.validate(native_type.optional_payload, value)
             return value if present == value else f"{value} == null ? null : {present}"
 
-        if native_type.record or native_type.nominal:
+        if native_type.record or native_type.nominal or native_type.interface:
             return value
 
         if native_type.array_element is not None:
@@ -252,14 +281,14 @@ class DartProfile:
         width, signed = TYPES[native_type.c_name]
         return f"checkedBigInt({value}, {signed})" if width == 64 else f"checkedInt({value}, {width}, {signed})"
 
-    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, *, provider: bool = False) -> str:
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
         if native_type.optional_payload is not None:
-            payload = self.encode_value(native_type.optional_payload, "_polygluePayload", words, f"{offset} + 1", references, invalid)
+            payload = self.encode_value(native_type.optional_payload, "_polygluePayload", words, f"{offset} + 1", references, invalid, exchange)
             return f"if ({value} case final _polygluePayload?) {{ {words}[{offset}] = 1; {payload}; }} else {{ {words}[{offset}] = 0; }}"
 
-        return self.encode_value(native_type, value, words, offset, references, invalid, provider=provider) + ";"
+        return self.encode_value(native_type, value, words, offset, references, invalid, exchange) + ";"
 
-    def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, *, provider: bool = False) -> str:
+    def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
         if native_type.boolean:
             return f"{words}[{offset}] = {value} ? 1 : 0"
 
@@ -278,17 +307,14 @@ class DartProfile:
 
             return f"{references}.writeBytes({offset}, {value})"
 
-        # A lent reference stays valid until the call returns, and the caller then closes the Dart implementations it bound.
-        # A Dart implementation hands native code an owner for its result, and a caller lends its argument for the call.
+        # The exchange decides the ownership: a caller lends a reference until the call returns, and a Dart implementation hands native code an owner for its result.
         if native_type.interface:
-            if provider:
-                return f"polyglueTransfer{native_type.cpp_name}({value}, {words}, {offset})"
-
-            return f"polyglueLend{native_type.cpp_name}(polyglueBridge, {value}, polyglueLent, {words}, {offset})"
+            return f"polyglueWrite{native_type.cpp_name}({exchange}, {value}, {words}, {offset})"
 
         if native_type.record:
             payload = f", {references}, {invalid}" if native_type.owned_name else ""
-            return f"write{native_type.cpp_name}({value}, {words}, {offset}{payload})"
+            handles = f", {exchange}" if native_type.captures_providers else ""
+            return f"write{native_type.cpp_name}({value}, {words}, {offset}{payload}{handles})"
 
         if native_type.nominal:
             raw = f"{value}.bits" if native_type.nominal == "flags" else f"{value}.rawValue.toUnsigned(32)"
@@ -299,9 +325,9 @@ class DartProfile:
         return f"{words}[{offset}] = {carrier}"
 
     @staticmethod
-    def decode(native_type: NativeType, words: str, offset: str | int, references: str, *, provider: bool = False) -> str:
+    def decode(native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         if native_type.optional_payload is not None:
-            payload = DartProfile.decode(native_type.optional_payload, words, f"{offset} + 1", references)
+            payload = DartProfile.decode(native_type.optional_payload, words, f"{offset} + 1", references, exchange)
             return f"switch ({words}[{offset}]) {{ 0 => null, 1 => {payload}, _ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor) }}"
 
         if native_type.boolean:
@@ -320,16 +346,14 @@ class DartProfile:
             reader = "readText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "readBytes"
             return f"{references}.{reader}({offset})"
 
-        # Dart takes over a reference that a native call returned, and retains one that native code lends to a Dart implementation for its call. The proxy releases it on close.
+        # The exchange decides the ownership: a caller takes over a reference a native call returned, and a Dart implementation retains one lent for its call. The proxy releases it on close.
         if native_type.interface:
-            if provider:
-                return f"polyglueRetain{native_type.cpp_name}({words}, {offset})"
-
-            return f"polyglueAdopt{native_type.cpp_name}(polyglueBridge, {words}, {offset})"
+            return f"polyglueRead{native_type.cpp_name}({exchange}, {words}, {offset})"
 
         if native_type.record:
             payload = f", {references}" if native_type.owned_name else ""
-            return f"read{native_type.cpp_name}({words}, {offset}{payload})"
+            handles = f", {exchange}" if native_type.captures_providers else ""
+            return f"read{native_type.cpp_name}({words}, {offset}{payload}{handles})"
 
         if native_type.nominal:
             word = f"{words}[{offset}]"

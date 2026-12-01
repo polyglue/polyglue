@@ -4,7 +4,9 @@
 #include <polyglue-native.hpp>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace app::greetings {
 
@@ -26,6 +28,23 @@ class CppGreeter final : public Greeter {
     Greeting relay(std::shared_ptr<GreeterRelay> relay, std::string name) override {
         const auto next = relay->forward(Greeter::create("Relayed"), name);
         return next->greet(std::move(name));
+    }
+
+    // The badge carries a new C++ greeter that greets with the badge title.
+    Badge badge(std::string title) override {
+        return Badge{title, Greeter::create(title)};
+    }
+
+    // C++ calls the listener inside the note and the optional copy with the same greeting.
+    int32_t post(Note note, std::optional<std::shared_ptr<GreetingListener>> copy) override {
+        const auto greeting = greet(std::move(note.name));
+        note.listener->onGreeting(greeting);
+
+        if (copy) {
+            (*copy)->onGreeting(greeting);
+        }
+
+        return storedCount;
     }
 
    private:

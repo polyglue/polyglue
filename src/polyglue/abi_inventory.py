@@ -71,7 +71,7 @@ class AbiInventory:
 
             types.append(self.record_type(f"{stream.stream}_event", "stream-event", "owned" if element.owned_name else "value", (), tuple(members)))
 
-        for interface in plan.interfaces:
+        for interface in (item for item in plan.interfaces if not item.pure_static):
             members = [("header", "polyglue_abi_header", "polyglue_abi_header")]
 
             if interface.ancestors:

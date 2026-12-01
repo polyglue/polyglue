@@ -44,6 +44,20 @@ Future<void> main(List<String> args) async {
 
       final relayed = greeter.relay(DartGreeterRelay(), 'Caio');
       check(relayed.text == 'Relayed, Caio' && relayed.count == 2, 'C++ keeps calling the greeter the Dart relay returned');
+
+      // A record carries a C++ greeter to Dart, and another carries a Dart listener to C++.
+      final badge = greeter.badge('Hey');
+
+      try {
+        check(badge.title == 'Hey' && badge.greeter.greet('Eva').text == 'Hey, Eva', 'The greeter inside the record reaches C++');
+      } finally {
+        badge.greeter.close();
+      }
+
+      final noted = DartGreetingListener();
+      final copy = DartGreetingListener();
+      check(greeter.post(Note('Fia', noted), copy) == 3, 'C++ greets through the note');
+      check(noted.text == 'Hello, Fia' && copy.text == 'Hello, Fia', 'C++ calls the listener inside the record and the optional copy');
     } finally {
       greeter.close();
     }

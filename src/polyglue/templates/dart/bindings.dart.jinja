@@ -1,6 +1,6 @@
 import 'dart:ffi';
 
-{% for interface in plan.interfaces %}
+{% for interface in plan.interfaces if not interface.pure_static %}
 {% if not profile.call_only(interface) %}
 import '{{ interface.c_name }}.dart';
 {% endif %}
@@ -82,7 +82,7 @@ final class ServiceRegistry {
     }
 
     Object _proxy<T>(ProviderOwner owner) {
-{% for interface in plan.interfaces %}
+{% for interface in plan.interfaces if not interface.pure_static %}
         if (T == {{ interface.cpp_name }}) {
             return make{{ interface.cpp_name }}Proxy(_bridge, owner);
         }
@@ -92,7 +92,7 @@ final class ServiceRegistry {
     }
 
     String _symbol<T>(String action) {
-{% for interface in plan.interfaces %}
+{% for interface in plan.interfaces if not interface.pure_static %}
         if (T == {{ interface.cpp_name }}) {
             return 'polyglue_dart_service_${action}_{{ interface.c_name }}';
         }

@@ -26,7 +26,7 @@ from polyglue.source_config import load_source_config
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
-from polyglue.swift_profile import swift_identifier, swift_throwing_types, swift_type, validate_swift, validate_swift_interfaces
+from polyglue.swift_profile import swift_identifier, swift_throwing_types, swift_type, validate_swift
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
 
@@ -137,7 +137,6 @@ class Compiler:
 
         if target == "swift":
             validate_swift(plan, span)
-            validate_swift_interfaces(plan, span)
 
         profile = None
 

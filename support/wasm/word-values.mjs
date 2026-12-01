@@ -39,6 +39,15 @@ export function requireRecord(value, instances, name) {
     return value;
 }
 
+// An interface value is an object: a JavaScript implementation or a proxy a PolyGlue call returned.
+export function requireObject(value, name) {
+    if (value === null || typeof value !== "object") {
+        throw new TypeError(`Expected a ${name}`);
+    }
+
+    return value;
+}
+
 export function requireInteger(value, width, signed) {
     if (width === 64 ? typeof value !== "bigint" : !Number.isInteger(value)) {
         throw new TypeError(`Expected a ${width}-bit ${width === 64 ? "bigint" : "integer"}`);

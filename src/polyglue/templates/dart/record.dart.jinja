@@ -13,7 +13,7 @@
 {% macro default_name(field) -%}_polyglueDefault{{ field.cpp_name[0] | upper }}{{ field.cpp_name[1:] }}{%- endmacro %}
 {% macro parameter(field) -%}
 {% if profile.wraps_default(field) %}_polyglueFields.FieldValue<{{ profile.type(field.type) }}> {{ field.cpp_name }} = _polyglueFields.omittedFieldValue
-{%- else %}{{ "this." if field.type.record or field.type.nominal else profile.type(field.type) ~ " " }}{{ field.cpp_name }}{% if field.default is not none %} = {{ field | dart_default(members) }}{% endif %}
+{%- else %}{{ "this." if field.type.record or field.type.nominal or field.type.interface else profile.type(field.type) ~ " " }}{{ field.cpp_name }}{% if field.default is not none %} = {{ field | dart_default(members) }}{% endif %}
 {%- endif %}
 {%- endmacro %}
 {% macro initialize(field) -%}
@@ -31,6 +31,12 @@ import 'dart:typed_data';
 
 {% for name in profile.model_imports(record.fields | map(attribute="type")) %}
 import '{{ name }}.dart';
+{% endfor %}
+{% for referenced in profile.record_references(record) %}
+{% if not profile.call_only(referenced) %}
+import '{{ referenced.c_name }}.dart';
+{% endif %}
+import '{{ referenced.c_name }}_adapter.dart';
 {% endfor %}
 {% if required_fields | selectattr('type.value_kind', 'equalto', 'POLYGLUE_VALUE_BYTES') | list %}
 import 'support/byte_equality.dart';
@@ -57,9 +63,12 @@ import 'support/result_value.dart';
 {% if optional_fields or record.type.owned_name %}
 import 'support/polyglue_error.dart';
 {% endif %}
+{% if record.type.captures_providers %}
+import 'support/polyglue_exchange.dart';
+{% endif %}
 
 final class {{ record.type.cpp_name }} {
-    {{ record.type.cpp_name }}({% for field in required_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if named_fields %}{{ ", " if required_fields }}{{ "{" }}{% for field in named_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }}{% endif %}){% for field in record.fields if not (field.type.record or field.type.nominal) %}{{ " : " if loop.first else ", " }}{{ initialize(field) }}{% endfor %};
+    {{ record.type.cpp_name }}({% for field in required_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if named_fields %}{{ ", " if required_fields }}{{ "{" }}{% for field in named_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }}{% endif %}){% for field in record.fields if not (field.type.record or field.type.nominal or field.type.interface) %}{{ " : " if loop.first else ", " }}{{ initialize(field) }}{% endfor %};
 
 {% for field in wrapped_fields %}
     static final {{ profile.type(field.type.optional_payload or field.type) }} {{ default_name(field) }} = {{ field | dart_default(members) }};
@@ -86,12 +95,14 @@ final class {{ record.type.cpp_name }} {
     int get hashCode => Object.hashAll([{% for field in record.fields %}{% if field in sequence_fields %}resultValueHash({{ field.cpp_name }}){% elif field.type.value_kind == "POLYGLUE_VALUE_BYTES" %}Object.hashAll(_{{ field.cpp_name }}){% elif field in optional_comparison %}resultValueHash({{ "_" if field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES" }}{{ field.cpp_name }}){% elif field.type.float_width %}floatHash({{ field.cpp_name }}){% else %}{{ field.cpp_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}]);
 }
 
-{{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values{% endif %}) {
-    return {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) if not field.omittable %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last or named_fields %}, {% endif %}{% endfor %}{% for field, offset in profile.layout.fields(record.fields) if field.omittable %}{{ field.cpp_name }}: {% if profile.wraps_default(field) %}_polyglueFields.FieldValue({% endif %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if profile.wraps_default(field) %}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
+{% if profile.readable(record.type) %}
+{{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values{% endif %}{% if record.type.captures_providers %}, PolyGlueExchange exchange{% endif %}) {
+    return {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) if not field.omittable %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values", "exchange") }}{% if not loop.last or named_fields %}, {% endif %}{% endfor %}{% for field, offset in profile.layout.fields(record.fields) if field.omittable %}{{ field.cpp_name }}: {% if profile.wraps_default(field) %}_polyglueFields.FieldValue({% endif %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values", "exchange") }}{% if profile.wraps_default(field) %}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
 }
 
-void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values, PolyGlueStatus invalid{% endif %}) {
+{% endif %}
+void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values, PolyGlueStatus invalid{% endif %}{% if record.type.captures_providers %}, PolyGlueExchange exchange{% endif %}) {
 {% for field, offset in profile.layout.fields(record.fields) %}
-    {{ profile.encode(field.type, "value." ~ (("_" ~ field.cpp_name) if (field.type.optional_payload or field.type).value_kind == "POLYGLUE_VALUE_BYTES" else field.cpp_name), "words", "offset + " ~ offset, "values", "invalid") }}
+    {{ profile.encode(field.type, "value." ~ (("_" ~ field.cpp_name) if (field.type.optional_payload or field.type).value_kind == "POLYGLUE_VALUE_BYTES" else field.cpp_name), "words", "offset + " ~ offset, "values", "invalid", "exchange") }}
 {% endfor %}
 }

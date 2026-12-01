@@ -151,6 +151,14 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$subscriptions/native-abi" -Xcc "-I$subscriptions/support/c/include" -parse-as-library -module-name SubscriptionsBindings -emit-module -emit-module-path "$work/modules/SubscriptionsBindings.swiftmodule" -emit-library -static "$subscriptions/polyglue-native.swift" "$subscriptions/support/swift/"*.swift -o "$work/modules/libSubscriptionsBindings.a"
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$subscriptions/native-abi" -I "$work/modules" -Xcc "-I$subscriptions/support/c/include" examples/subscriptions/swift/SubscriptionsCheck.swift "$work/modules/libSubscriptionsBindings.a" "$work/subscriptions-native/libsubscriptions-core.a" "$work/subscriptions-native/support/libpolyglue-runtime.a" -lc++ -o "$work/subscriptions"
           "$work/subscriptions" | grep -Fq "Swift nested references passed"
+          mailbox="$work/mailbox-swift"
+          uv run --locked polyglue generate --target swift --config examples/mailbox/module.yaml --output "$mailbox"
+          uv run --locked polyglue generate --target cpp --config examples/mailbox/module.yaml --output "$work/mailbox-cpp"
+          cmake -S examples/mailbox/cpp -B "$work/mailbox-native" -DPOLYGLUE_GENERATED_DIR="$work/mailbox-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/mailbox-native" --parallel --target mailbox-core
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$mailbox/native-abi" -Xcc "-I$mailbox/support/c/include" -parse-as-library -module-name MailboxBindings -emit-module -emit-module-path "$work/modules/MailboxBindings.swiftmodule" -emit-library -static "$mailbox/polyglue-native.swift" "$mailbox/support/swift/"*.swift -o "$work/modules/libMailboxBindings.a"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$mailbox/native-abi" -I "$work/modules" -Xcc "-I$mailbox/support/c/include" examples/mailbox/swift/MailboxCheck.swift "$work/modules/libMailboxBindings.a" "$work/mailbox-native/libmailbox-core.a" "$work/mailbox-native/support/libpolyglue-runtime.a" -lc++ -o "$work/mailbox"
+          "$work/mailbox" | grep -Fq "Swift mailbox passed"
 
       - name: Custom templates
         run: |

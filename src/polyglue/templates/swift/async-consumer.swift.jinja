@@ -1,4 +1,15 @@
-    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+    {{ "public " if receiver == "provider" }}func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+{% if receiver == "provider" %}
+        let owner = provider.borrow()
+        let context = try ServiceRegistry.context()
+{% endif %}
+{% for arg in op.arguments %}
+{% if arg.type.interface %}
+        let polyglueLent{{ loop.index }} = try polyglueLend(polyglueArg{{ loop.index }})
+        // A reference lent to the operation stays alive until the operation completes.
+        defer { withExtendedLifetime(polyglueLent{{ loop.index }}) {} }
+{% endif %}
+{% endfor %}
         let cancellation = try PolyGlueAsyncCancellation(in: context)
 
         return try await Swift.withTaskCancellationHandler {
@@ -17,7 +28,7 @@
                 var output: {{ op.result | swift_type }}?
                 let status = Swift.withUnsafeMutablePointer(to: &output) { output in
                     polyglue_private_{{ op.async_prefix }}_deliver(operation, { cookie, _, value in
-                        PolyGlueAsyncNotification.materialize(cookie) { {{ from_c(op.result, "value") }} }
+                        PolyGlueAsyncNotification.materialize(cookie) { {{ from_c(op.result, "value", retained=op.result.interface) }} }
                     }, output)
                 }
                 try PolyGlueAsyncNotification.check(status)

@@ -3,12 +3,26 @@ record Greeting {
     count: int32;
 }
 
+/// A badge carries a C++ greeter inside a record.
+record Badge {
+    title: string;
+    greeter: Greeter;
+}
+
+/// A note carries a listener from the calling language to C++ inside a record.
+record Note {
+    name: string;
+    listener: GreetingListener;
+}
+
 /// The greeter is implemented in C++ and called from every language.
 interface Greeter +cpp {
     static create(prefix: string): Greeter;
     greet(name: string): Greeting;
     announce(listener: GreetingListener, name: string): int32;
     relay(relay: GreeterRelay, name: string): Greeting;
+    badge(title: string): Badge;
+    post(note: Note, copy: optional<GreetingListener>): int32;
 }
 
 /// A listener is implemented in each calling language and called back from C++.

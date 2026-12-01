@@ -150,7 +150,7 @@ class {{ interface.cpp_name }};
 
 namespace detail {
 
-{% for interface in plan.interfaces if not interface.callback and not interface.implementable_in("cpp") %}
+{% for interface in plan.interfaces if not interface.callback and not interface.implementable_in("cpp") and not interface.pure_static %}
 class {{ interface.cpp_name }}Proxy;
 {% endfor %}
 
@@ -249,7 +249,12 @@ using {{ callback.cpp_name }} = ::std::function<{{ qualified(invoke.result, loca
 {% for interface in plan.interfaces if not interface.callback %}
 class {{ interface.cpp_name }}{% if interface.ancestors %} : public {{ interface.ancestors[0].cpp_name }}{% endif %} {
    public:
+{% if interface.pure_static %}
+    // Only static operations live here, so there are no instances.
+    {{ interface.cpp_name }}() = delete;
+{% else %}
     virtual ~{{ interface.cpp_name }}() = default;
+{% endif %}
 {% for operation in interface.statics %}
 
     // The application defines this static operation, and every language calls it.
@@ -285,7 +290,7 @@ class {{ interface.cpp_name }}{% if interface.ancestors %} : public {{ interface
     static ::std::shared_ptr<{{ interface.cpp_name }}> cast(const ::std::shared_ptr<{{ interface.ancestors[-1].cpp_name }}>& value);
 {% endif %}
 {% endif %}
-{% if not interface.implementable_in("cpp") %}
+{% if not interface.implementable_in("cpp") and not interface.pure_static %}
 
    private:
     // Implemented in {{ interface.implementations | join(", ") }}, so C++ only calls it through the generated proxy.
@@ -300,7 +305,7 @@ class {{ interface.cpp_name }}{% if interface.ancestors %} : public {{ interface
 {% endfor %}
 namespace detail {
 
-{% for interface in plan.interfaces if not interface.callback %}
+{% for interface in plan.interfaces if not interface.callback and not interface.pure_static %}
 struct {{ interface.c_name }}_holder {
     {{ interface.c_name }}_holder(polyglue_token scope, ::std::shared_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}> value) : context(scope), provider(::std::move(value)) {}
 
@@ -397,7 +402,7 @@ struct {{ stream.stream_codec }} {
 };
 
 {% endfor %}
-{% for interface in plan.interfaces if not interface.callback %}
+{% for interface in plan.interfaces if not interface.callback and not interface.pure_static %}
 {% for operation in interface.operations %}
 {% if operation.async_contract %}
 {% include "native/cpp-async-bridge.hpp.jinja" %}
@@ -529,7 +534,7 @@ inline polyglue_token Bridge<{{ interface.c_name }}_table>::toOwner(::polyglue::
 {% endfor %}
 }  // namespace detail
 
-{% for interface in plan.interfaces if not interface.callback %}
+{% for interface in plan.interfaces if not interface.callback and not interface.pure_static %}
 {% if interface.ancestors %}
 inline ::std::shared_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::cast(const ::std::shared_ptr<{{ interface.ancestors[-1].cpp_name }}>& value) {
     if (!value) {
@@ -566,7 +571,7 @@ inline ::std::shared_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::cas
 
 namespace polyglue::detail {
 
-{% for interface in plan.interfaces if not interface.callback %}
+{% for interface in plan.interfaces if not interface.callback and not interface.pure_static %}
 template <>
 struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
     using Implementation = ::{{ plan.namespace }}::{{ implementation(interface) }};

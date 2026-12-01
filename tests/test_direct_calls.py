@@ -141,14 +141,13 @@ def test_swift_types_wrap_optional_implementable_interfaces():
 @pytest.mark.parametrize(
     ("target", "source", "message"),
     [
-        ("swift", "interface Greeter +cpp +swift { static create(): Greeter; greet(): string; }", "Swift calls static operations only"),
-        ("swift", "interface Greeter +cpp { async greet(): string; }", "Swift cannot call async operations"),
         ("objc", "interface Greeter +cpp +objc { static create(): Greeter; greet(): string; }", "Objective-C calls static operations only"),
-        ("dart", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { badge(): Badge; }", "Interface references in record fields currently require"),
-        ("wasm", "interface Greeter +cpp { greet(): string; } interface Desk +cpp { find(): optional<Greeter>; }", "Interface references currently require"),
+        ("dart", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { async badge(): Badge; }", "Async operations on the managed targets pass interface references only"),
+        ("dart", "interface Listener +cpp +dart { heard(): void; } record Badge { owner: Listener; } interface Desk +cpp { badge(): Badge; }", "Dart receives references only to interfaces it calls"),
+        ("wasm", "interface Greeter +cpp { greet(): string; } record Crew { members: list<Greeter>; } interface Desk +cpp { crew(): Crew; }", "Lists of records currently require"),
         ("kotlin", "interface Greeter +cpp { greet(): string; } interface Desk +cpp { all(): list<Greeter>; }", "Lists of records currently require"),
         ("swift", "interface Greeter +cpp { greet(): string; } record Crew { members: list<Greeter>; } interface Desk +cpp { crew(): Crew; }", "Lists of records currently require"),
-        ("swift", "interface Listener +swift { heard(): void; } interface Desk +swift { async open(listener: Listener): void; }", "Async operations with interface references"),
+        ("swift", "interface Listener +swift { heard(): void; } record Tag { listener: Listener; } interface Desk +swift { async open(tag: Tag): void; }", "Async operations on the managed targets pass interface references only"),
     ],
 )
 def test_unsupported_direct_calls_fail_before_writing(tmp_path, target, source, message):
@@ -181,8 +180,8 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     glue = (tmp_path / "wasm/polyglue-wasm.cpp").read_text(encoding="utf-8")
 
     assert 'return bridge.callStatic("_polyglue_wasm_static_polyglue_greetings_static_greeter_create", 1, 4, true, false, (input, inputValues) => {' in script
-    assert "}, (output, outputValues) => polyglueAdoptGreeter(bridge, output, 0));" in script
-    assert "input.set(polyglueLendListener(bridge, polyglueArg1, polyglueLent), 0);" in script
+    assert "}, (output, outputValues) => polyglueReadGreeter(polyglueExchange, output, 0));" in script
+    assert "input.set(polyglueWriteListener(polyglueExchange, polyglueArg1), 0);" in script
     assert 'const provider = bridge.lend("_polyglue_wasm_lend_polyglue_greetings_interface_listener", polyglueDispatchListener(bridge, value));' in script
     assert 'throw new TypeError("Expected a Greeter returned by a PolyGlue call, because it is implemented in another language");' in script
     assert "function polyglueDispatchGreeter" not in script
@@ -221,9 +220,9 @@ interface Relay +cpp +kotlin +objc +swift +dart +js { forward(greeter: Greeter):
         ("kotlin", "polyglue-kotlin.cpp", ("const auto released = polyglue_provider_release(value);",)),
         ("swift", "polyglue-native.swift", ("greeter: try Greeter(provider: PolyGlueProvider(retaining: arg1))", "let lent = try polyglueLend(value)", "return submit(resultCookie, lent.borrow())")),
         ("objc", "objc/polyglue-greetings-interface-relay.mm", ("polyglue::ObjcInterface<polyglue_greetings_interface_greeter_table>::retain(arg1)", "return submit(resultCookie, owner);")),
-        ("dart", "dart/lib/src/polyglue_greetings_interface_relay_adapter.dart", ("provider.forward(polyglueRetainGreeter(input, 0))", "polyglueTransferGreeter(value, output, 0);")),
+        ("dart", "dart/lib/src/polyglue_greetings_interface_relay_adapter.dart", ("provider.forward(polyglueReadGreeter(polyglueExchange, input, 0))", "polyglueWriteGreeter(polyglueExchange, value, output, 0);")),
         ("dart", "polyglue-dart.cpp", ("const auto released = polyglue_provider_release(value);",)),
-        ("wasm", "polyglue-wasm.mjs", ("provider.forward(polyglueRetainGreeter(bridge, input, 0))", "output.set(polyglueTransferGreeter(bridge, value), 0);")),
+        ("wasm", "polyglue-wasm.mjs", ("provider.forward(polyglueReadGreeter(polyglueExchange, input, 0))", "output.set(polyglueWriteGreeter(polyglueExchange, value), 0);")),
     ],
 )
 def test_managed_implementations_receive_and_return_interface_references(tmp_path, target, path, expected):
@@ -286,3 +285,158 @@ def test_kotlin_async_operations_pass_interface_references(tmp_path):
     assert "Binding_nativeFinish" not in glue.split("DeskBinding_nativeStart")[0].split("RelayBinding")[0]
     assert "const auto kept = polyglue_provider_retain(value, &retained);" in glue
     assert "Completing retains the result for the caller" in glue
+
+
+SHARED_NESTED = """
+interface Listener +cpp +dart +js { heard(topic: string): void; }
+
+interface Watch +cpp { note(): int32; }
+
+record Subscription { topic: string; watch: Watch; }
+
+record Delivery { topic: string; listener: Listener; }
+
+interface Echo +cpp +dart +js { bounce(subscription: Subscription): Subscription; }
+
+interface Hub +cpp {
+    subscribe(delivery: Delivery, fallback: optional<Listener>): int32;
+    latest(): optional<Watch>;
+    echo(echo: Echo, topic: string): Subscription;
+}
+"""
+
+
+@pytest.mark.parametrize(
+    ("target", "path", "expected", "absent"),
+    [
+        (
+            "dart",
+            "dart/lib/src/polyglue_greetings_value_subscription.dart",
+            ("Subscription readSubscription(Pointer<Uint64> words, int offset, DartByteValues values, PolyGlueExchange exchange) {", "polyglueReadWatch(exchange, words, offset + 1)", "polyglueWriteWatch(exchange, value.watch, words, offset + 1);", "import 'support/polyglue_exchange.dart';"),
+            (),
+        ),
+        ("dart", "dart/lib/src/polyglue_greetings_value_delivery.dart", ("void writeDelivery(Delivery value, Pointer<Uint64> words, int offset, DartByteValues values, PolyGlueStatus invalid, PolyGlueExchange exchange) {", "import 'polyglue_greetings_interface_listener.dart';"), ("readDelivery",)),
+        (
+            "dart",
+            "dart/lib/src/polyglue_greetings_interface_hub_adapter.dart",
+            ("writeDelivery(_arg1, input, 0, inputValues, PolyGlueStatus.invalidArgument, polyglueExchange);", "polyglueWriteListener(polyglueExchange, _polygluePayload, input, 5 + 1);", "1 => polyglueReadWatch(polyglueExchange, output, 0 + 1)", "import 'polyglue_greetings_interface_watch_adapter.dart';"),
+            (),
+        ),
+        ("dart", "dart/lib/src/polyglue_greetings_interface_echo_adapter.dart", ("final polyglueExchange = PolyGlueExchange.implementation(DartBridge.current);", "writeSubscription(value, output, 0, outputValues, PolyGlueStatus.invalidDescriptor, polyglueExchange);"), ()),
+        ("dart", "polyglue-dart.cpp", ("WordBridge::releasePolyglueGreetingsValueSubscription(output.data(), 0);",), ()),
+        (
+            "wasm",
+            "polyglue-wasm.mjs",
+            (
+                "function polyglueReadSubscription(words, offset, values, exchange) {",
+                'requireObject(polyglueField2, "Listener")',
+                "const polyglueExchange = { bridge, implementation: true, lent: [] };",
+                "polyglueWriteDelivery(polyglueArg1, input, 0, inputValues, PolyGlueStatus.InvalidArgument, polyglueExchange);",
+                "decodeOptional(output[0], () => polyglueReadWatch(polyglueExchange, output, 0 + 1))",
+            ),
+            (),
+        ),
+    ],
+)
+def test_dart_and_javascript_pass_interface_references_inside_records_and_optionals(tmp_path, target, path, expected, absent):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: greetings}\nsources: [greetings.idl]\ntargets:\n  cpp: {namespace: app}\n  dart: {package: app_greetings}\n  wasm: {}\n", encoding="utf-8")
+    (tmp_path / "greetings.idl").write_text(SHARED_NESTED, encoding="utf-8")
+    Compiler.from_file(config).generate(target, tmp_path / "out")
+    source = (tmp_path / "out" / path).read_text(encoding="utf-8")
+
+    for line in expected:
+        assert line in source
+
+    for line in absent:
+        assert line not in source
+
+
+ASYNC_REFERENCES = """
+interface Listener +cpp +dart +swift { heard(topic: string): void; }
+
+interface Watch +cpp { note(): int32; }
+
+interface Station +cpp { async tune(listener: Listener): Watch; }
+
+interface Tuner +cpp +swift { async tune(listener: Listener): Watch; }
+
+interface Factory +cpp +swift { static make(name: string, listener: Listener): Factory; ping(): int32; }
+"""
+
+
+def test_dart_async_calls_keep_lent_references_until_the_operation_completes(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: greetings}\nsources: [greetings.idl]\ntargets:\n  cpp: {namespace: app}\n  dart: {package: app_greetings}\n", encoding="utf-8")
+    (tmp_path / "greetings.idl").write_text(ASYNC_REFERENCES.replace(" static make(name: string, listener: Listener): Factory;", ""), encoding="utf-8")
+    Compiler.from_file(config).generate("dart", tmp_path / "out")
+    station = (tmp_path / "out/dart/lib/src/polyglue_greetings_interface_station_adapter.dart").read_text(encoding="utf-8")
+    glue = (tmp_path / "out/polyglue-dart.cpp").read_text(encoding="utf-8")
+
+    assert "Future<Watch> tune(Listener _arg1) async {" in station
+    assert "return await _bridge.invokeAsync(" in station
+    assert "polyglueExchange.close();" in station
+    assert "const auto kept = polyglue_provider_retain(value, &retained);" in glue
+    assert "const auto delivered = deliver(words.data(), nullptr);" in glue
+
+
+def test_swift_calls_async_operations_and_statics_of_interfaces_it_implements(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: greetings}\nsources: [greetings.idl]\ntargets:\n  cpp: {namespace: app}\n  swift: {}\n", encoding="utf-8")
+    (tmp_path / "greetings.idl").write_text(ASYNC_REFERENCES, encoding="utf-8")
+    Compiler.from_file(config).generate("swift", tmp_path / "out")
+    source = (tmp_path / "out/polyglue-native.swift").read_text(encoding="utf-8")
+
+    assert "public enum FactoryStatics {" in source
+    assert "public static func make(name polyglueArg1: Swift.String, listener polyglueArg2: any Listener & Swift.Sendable) throws -> any Factory & Swift.Sendable {" in source
+    assert "    public func tune(listener polyglueArg1: any Listener & Swift.Sendable) async throws -> Watch {" in source
+    assert "        let owner = provider.borrow()\n        let context = try ServiceRegistry.context()" in source
+    assert "defer { withExtendedLifetime(polyglueLent1) {} }" in source
+    assert "PolyGlueAsyncNotification.materialize(cookie) { try Watch(provider: PolyGlueProvider(retaining: value)) }" in source
+    assert "let input1 = try polyglue_swift_polyglue_greetings_interface_listener_Proxy(provider: PolyGlueProvider(retaining: arg1))" in source
+    assert "try polyglueWithLent(value) { native in" in source
+
+
+def test_swift_statics_use_the_name_the_analysis_reserves(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: greetings}\nsources: [greetings.idl]\ntargets:\n  cpp: {namespace: app}\n  swift: {}\n", encoding="utf-8")
+    (tmp_path / "greetings.idl").write_text("interface Factory +cpp +swift { static make(): Factory; ping(): int32; } record FactoryStatics { count: int32; }", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="greetings.FactoryStatics is reserved for the static operations of Factory"):
+        Compiler.from_file(config).generate("swift", tmp_path / "out")
+
+
+PURE_STATIC = "interface CalculatorFixture +cpp { static install(): void; static verify(): int32; }"
+
+
+@pytest.mark.parametrize(
+    ("target", "path", "expected", "absent"),
+    [
+        ("c", "polyglue-native.h", ("polyglue_fix_static_calculator_fixture_install(void)",), ("polyglue_fix_interface_calculator_fixture_service_key", "polyglue_fix_interface_calculator_fixture_bind", "polyglue_fix_interface_calculator_fixture_table")),
+        ("cpp", "polyglue-native.hpp", ("CalculatorFixture() = delete;", "static int32_t verify();"), ("CalculatorFixtureProxy", "ServiceTraits<::app::CalculatorFixture>", "polyglue_fix_interface_calculator_fixture_holder")),
+        ("swift", "polyglue-native.swift", ("public enum CalculatorFixture {", "public static func verify() throws -> Swift.Int32 {"), ("ServiceRegistry", "polyglueLend")),
+        ("objc", "objc/polyglue-fix-interface-calculator-fixture.h", ("+ (BOOL)installWithError:",), ("CalculatorFixtureService", "initWithPolyglueOwner")),
+        ("objc", "objc/polyglue-fix-interface-calculator-fixture.mm", ("@implementation PolyGlueFixCalculatorFixture\n",), ("ObjcInterface<", "service_key")),
+        ("kotlin", "kotlin/app/fix/CalculatorFixture.kt", ("public object CalculatorFixture {",), ("companion", "AutoCloseable")),
+        ("kotlin", "kotlin/app/fix/CalculatorFixtureBinding.kt", ("private external fun nativeStatic(",), ("nativeGet", "Proxy", "ServiceRegistry")),
+        ("kotlin", "polyglue-kotlin.cpp", ("CalculatorFixtureBinding_nativeStatic",), ("CalculatorFixtureBinding_nativeGet", "service_key")),
+        ("dart", "dart/lib/src/polyglue_fix_interface_calculator_fixture_adapter.dart", ("static int verify() => polyglueStaticCalculatorFixtureVerify();",), ("_Proxy", "void close();", "import 'dart:ffi';", "polyglue_exchange.dart")),
+        ("dart", "dart/lib/src/native_bindings.dart", (), ("CalculatorFixture",)),
+        ("dart", "polyglue-dart.cpp", ("polyglue_dart_invoke_polyglue_fix_static_calculator_fixture_verify",), ("polyglue_dart_service_get_polyglue_fix_interface_calculator_fixture",)),
+        ("wasm", "polyglue-wasm.mjs", ("const polyglueCalculatorFixtureStatics = polyglueStaticsCalculatorFixture(bridge);",), ("export const CalculatorFixture", "polyglueProxyCalculatorFixture", "serviceEntries.set(polyglueCalculatorFixtureStatics")),
+        ("wasm", "polyglue-wasm.d.mts", ("export interface CalculatorFixtureStatics {",), ("export declare const CalculatorFixture", "ServiceType<CalculatorFixture>")),
+        ("wasm", "polyglue-wasm.cpp", ("polyglue_wasm_static_polyglue_fix_static_calculator_fixture_verify",), ("polyglue_wasm_service_get_polyglue_fix_interface_calculator_fixture",)),
+    ],
+)
+def test_pure_static_interfaces_have_no_service_slot_proxy_or_provider(tmp_path, target, path, expected, absent):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: fix}\nsources: [fix.idl]\ntargets:\n  c: {}\n  cpp: {namespace: app}\n  swift: {}\n  objc: {}\n  kotlin: {package: app.fix}\n  dart: {package: app_fix}\n  wasm: {}\n", encoding="utf-8")
+    (tmp_path / "fix.idl").write_text(PURE_STATIC, encoding="utf-8")
+    Compiler.from_file(config).generate(target, tmp_path / "out")
+    source = (tmp_path / "out" / path).read_text(encoding="utf-8")
+
+    for line in expected:
+        assert line in source
+
+    for line in absent:
+        assert line not in source

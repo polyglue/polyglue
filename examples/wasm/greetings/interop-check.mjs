@@ -40,6 +40,15 @@ export async function verifyInterop(createModule, api) {
         };
         const relayed = greeter.relay(relay, "Duda");
         check(relayed.text === "Relayed, Duda" && relayed.count === 2, "C++ keeps calling the greeter the JavaScript relay returned");
+        const badge = greeter.badge("Hey");
+        check(badge instanceof api.Badge && badge.title === "Hey" && badge.greeter.greet("Eva").text === "Hey, Eva", "A record carries a C++ greeter to JavaScript");
+        badge.greeter.close();
+        const notes = [];
+        const noted = { onGreeting: (greeting) => notes.push(greeting.text) };
+        const copy = { onGreeting: (greeting) => notes.push(`copy ${greeting.text}`) };
+        check(greeter.post(new api.Note("Fia", noted), copy) === 3, "C++ greets through the note");
+        check(notes.join("|") === "Hello, Fia|copy Hello, Fia", "C++ calls the listener inside the record and the optional copy");
+        throws((error) => error instanceof TypeError, () => new api.Note("Gil", null), "A record rejects a missing listener");
         throws((error) => error instanceof TypeError, () => greeter.announce({}, "Davi"), "A listener without onGreeting is rejected before C++ runs");
         throws((error) => error instanceof TypeError, () => services.set(Greeter, greeter), "JavaScript cannot set a service that only C++ implements");
         throws((error) => error instanceof TypeError, () => services.set(api.Greeter, greeter), "The exported token names the same C++ service");

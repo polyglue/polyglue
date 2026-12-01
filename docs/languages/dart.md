@@ -453,6 +453,9 @@ try {
 - Pass a Dart implementation of a `+dart` interface as an ordinary argument. It stays bound for that call, and C++ can call it back during the call.
 - A Dart implementation can take and return interfaces. It receives a C++ object as its own reference, so close it when it is done with it. Returning an object hands that reference to the caller, so do not use or close it afterwards. Dart receives only interfaces it calls, never one it may implement.
 - `services.set` exists only for an interface that Dart may implement: one that names `+dart` or has no markers.
+- An interface can also sit inside a record or an optional. Dart keeps the implementations in a record it passes bound until the call returns, and a record a call returns holds references that Dart closes. Dart reads only records whose interfaces are ones it calls.
+- An async operation takes and returns interfaces directly. The implementations Dart passes stay bound until the `Future` completes. This comes from [mailbox_check.dart](../../examples/mailbox/dart/mailbox_check.dart).
+- An interface with only static operations, such as `interface Setup +cpp { static install(): void; }`, is a class with static methods and no instances or service slot: `Setup.install()`.
 
 ### Async operations
 
@@ -518,7 +521,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Variants.
 - `date`, `timestamp` and `duration`.
 - Public constants.
-- Interface references inside records, optionals or lists, interface references in a Dart implementation and references to interfaces with async operations.
+- Interface references in lists, inside the values of async operations and to interfaces with async operations.
 - Interface inheritance.
 - Overloads.
 - Generic records and specializations.

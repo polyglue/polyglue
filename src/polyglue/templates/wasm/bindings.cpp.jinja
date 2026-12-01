@@ -113,6 +113,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_lend_{{ interface.
 }
 {% endif %}
 
+{% if not interface.pure_static %}
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_get_{{ interface.c_name }}(std::uint32_t owner) {
     return polyglue_wasm::Services::get({{ interface.c_name }}_service_key(), owner);
 }
@@ -132,6 +133,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_notify_{{ 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_observe_{{ interface.c_name }}(std::uint32_t key, std::uint32_t observation) {
     return polyglue_wasm::Services::observe(key, {{ interface.c_name }}_service_key(), observation);
 }
+{% endif %}
 
 {% for operation in interface.operations %}
 {{ consume(operation, true) }}

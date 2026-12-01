@@ -82,6 +82,14 @@ export class {{ record.type.cpp_name }} {
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% set service_type = "ImplementableServiceType" if interface.implementable_in("js") else "ServiceType" %}
+{% if interface.pure_static %}
+/** The static operations of {{ interface.cpp_name }}, which call its C++ implementation directly. It has no instances and no service slot. */
+export interface {{ interface.cpp_name }}Statics {
+{% for operation in interface.statics %}
+    {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_result_type(operation.result) }};
+{% endfor %}
+}
+{% else %}
 export interface {{ interface.cpp_name }} {
 {% for operation in interface.operations %}
     {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_result_type(operation.result) }};
@@ -101,6 +109,7 @@ export interface {{ interface.cpp_name }}Statics extends {{ service_type }}<{{ i
     {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_result_type(operation.result) }};
 {% endfor %}
 }
+{% endif %}
 {% endif %}
 
 {% endfor %}

@@ -1,5 +1,13 @@
 {% include "kotlin/package.kt.jinja" %}
 
+{% if interface.pure_static %}
+/** Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances. */
+public object {{ interface.cpp_name }} {
+{% for operation in interface.statics %}
+    public fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} = {{ interface.cpp_name }}Binding.`{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`{% if not loop.last %}, {% endif %}{% endfor %})
+{% endfor %}
+}
+{% else %}
 {% if interface.implementable_in("kotlin") %}
 public interface {{ interface.cpp_name }} : AutoCloseable {
 {% else %}
@@ -21,3 +29,4 @@ public sealed interface {{ interface.cpp_name }} : AutoCloseable {
     }
 {% endif %}
 }
+{% endif %}

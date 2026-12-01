@@ -157,13 +157,3 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset())
         return native_type.cpp_name
 
     return f"Swift.{SCALAR_NAMES[native_type.c_name]}"
-
-
-# Swift calls a call-only interface through a final class, so only that class can own static operations.
-def validate_swift_interfaces(plan: NativePlan, span: SourceSpan) -> None:
-    for interface in plan.interfaces:
-        if interface.implementable_in("swift") and interface.statics:
-            raise SemanticError("NATIVE_UNSUPPORTED", f"Swift calls static operations only on an interface it cannot implement. Remove +swift from {interface.cpp_name} or move the static operations", span)
-
-        if not interface.implementable_in("swift") and interface.has_async:
-            raise SemanticError("NATIVE_UNSUPPORTED", f"Swift cannot call async operations of the call-only interface {interface.cpp_name} yet", span)

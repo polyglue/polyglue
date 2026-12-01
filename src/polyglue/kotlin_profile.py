@@ -78,7 +78,10 @@ class KotlinProfile:
         for interface in plan.interfaces:
             files[f"{directory}/{interface.cpp_name}.kt"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
             files[f"{directory}/{interface.cpp_name}Binding.kt"] = binding_template.render(interface=interface, profile=self).encode("utf-8")
-            files[f"{directory}/{interface.cpp_name}Registry.kt"] = registry_template.render(interface=interface, profile=self).encode("utf-8")
+
+            # A pure static interface has no service slot, so it gets no registry functions.
+            if not interface.pure_static:
+                files[f"{directory}/{interface.cpp_name}Registry.kt"] = registry_template.render(interface=interface, profile=self).encode("utf-8")
 
         return files
 

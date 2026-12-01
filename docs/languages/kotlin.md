@@ -76,7 +76,7 @@ Greeter.create("Hello").use { greeter ->
 
 An interface marked `+kotlin` is one that Kotlin implements. Pass your implementation as an ordinary argument, and C++ calls it back during the call. A Kotlin implementation can take and return interfaces. An object it receives is its own reference, so close it when it is done with it. Returning an object hands that reference to the caller, so do not use or close it afterwards. This code comes from [examples/greetings](../../examples/greetings).
 
-An interface can also sit inside a record or an optional, in arguments and results. A record you pass keeps your object alive until the call returns. Objects inside a record or optional that C++ returns are your own references, so close them when you are done. Async operations take and return interfaces the same way. This code comes from [examples/subscriptions](../../examples/subscriptions).
+An interface can also sit inside a record or an optional, in arguments and results. A record you pass keeps your object alive until the call returns. Objects inside a record or optional that C++ returns are your own references, so close them when you are done. Async operations take and return interfaces directly, but not inside a record or optional. This code comes from [examples/subscriptions](../../examples/subscriptions).
 
 ```kotlin
 Hub.create().use { hub ->
@@ -318,7 +318,7 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Lists of records and enums, sets and maps
 - Variants, `date`, `timestamp` and `duration`
 - Constants
-- Lists of interfaces, inheritance and overloads
+- Lists of interfaces, interfaces inside the values of async operations, inheritance and overloads
 - Generic records
 - Callbacks and streams
 - `DataView`, `MutableDataView` and `DataRef`

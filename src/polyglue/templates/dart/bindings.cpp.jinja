@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, write_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 #include "polyglue-native.h"
 
@@ -70,6 +70,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind
 }
 
 {% endif %}
+{% if not interface.pure_static %}
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_get_{{ interface.c_name }}(polyglue_token* owner) {
     return polyglue_dart::Services::get({{ interface.c_name }}_service_key(), owner);
 }
@@ -89,6 +90,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_observe_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key, polyglue_token* observation) {
     return polyglue_dart::Services::observe(attachment, key, {{ interface.c_name }}_service_key(), observation);
 }
+{% endif %}
 
 {% for operation in (interface.operations | list) + (interface.statics | list) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}

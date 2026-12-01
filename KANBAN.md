@@ -2,11 +2,11 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (101 tasks) | DOING (3 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (2 tasks) | DONE (95 tasks, 30 days) |
+| TODO (101 tasks) | DOING (2 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (3 tasks) | DONE (95 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-529 · Call interfaces directly in the Djinni style, with service slots as an optional feature](#kb-529)**<br>🔴 critical · `feature` · 9/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-527 · Prove JNI global references return to baseline after service clear and observation close](#kb-527)**<br>🟡 medium · `test` · 4/10 | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-422 · Remove raw ABI handles from the Swift and JS/TS public APIs](#kb-422)**<br>🟠 high · `feature` · 5/10 | — | — | **[KB-530 · Reject a Dart native library built for another ABI in a negative test](#kb-530)**<br>🟡 medium · `test` · 2/10 | **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | — | — | — | **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-422 · Remove raw ABI handles from the Swift and JS/TS public APIs](#kb-422)**<br>🟠 high · `feature` · 5/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-529 · Call interfaces directly in the Djinni style, with service slots as an optional feature](#kb-529)**<br>🔴 critical · `feature` · 9/10 | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | — | — | **[KB-527 · Prove JNI global references return to baseline after service clear and observation close](#kb-527)**<br>🟡 medium · `test` · 4/10 | **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 |
+| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | **[KB-530 · Reject a Dart native library built for another ABI in a negative test](#kb-530)**<br>🟡 medium · `test` · 2/10 | **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 |
 | **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-487 · Add the documentation workflow with link, anchor and snippet checks](#kb-487)**<br>🟡 medium · `ci` · 3/10 |
 | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 |
 | **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-479 · Complete the untrusted-input security review with negative tests](#kb-479)**<br>🟠 high · `test` · 4/10 |
@@ -4921,11 +4921,11 @@ The owner wants each support library to follow its own language's naming. The C 
 ### KB-529
 
 - **Title:** Call interfaces directly in the Djinni style, with service slots as an optional feature
-- **Status:** doing
+- **Status:** testing
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** Every target has the markers, call-only interfaces, static factories on `+c` or `+cpp` interfaces, interface values in both directions, `set` only in implementing languages and managed implementations that take and return references. Kotlin, Swift and Objective-C also carry references inside records, optionals and results, and Kotlin carries them through async operations, checked by `examples/subscriptions`. Locally 754 tests at 100% coverage, the CXX, C, Objective-C, Swift and Support workflows and the Android assemble pass. Dart and JS/TS references inside records and async operations, Swift async with references and statics on a Swift-implemented interface, and lists of references on every managed target still fail with `NATIVE_UNSUPPORTED`.
+- **Progress:** Every target has the markers, call-only interfaces, static factories on `+c` or `+cpp` interfaces, interface values in both directions and inside records, optionals and results, async operations that pass references directly in Kotlin, Swift and Dart, `set` only in implementing languages, and pure-static interfaces with no service slot, proxy or provider. When Swift also implements an interface, its statics live in `<Name>Statics`. `examples/greetings`, `examples/subscriptions` and `examples/mailbox` check them from each language. Locally 796 tests at 100% coverage and every native workflow, the Android assemble and the strict `tsc` checks pass, and hosted CI is next. Lists of interface references stay with [KB-500](#kb-500), and a reference nested inside an async value is rejected on the managed targets.
 
 #### Description
 

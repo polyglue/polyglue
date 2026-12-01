@@ -471,6 +471,8 @@ greeter.close();
 - JavaScript can only pass an object that implements an interface marked `+js`, or a proxy that a PolyGlue call returned. Anything else throws `TypeError`.
 - A JavaScript implementation can take and return interfaces. It receives a C++ object as a proxy that it closes when it is done. Returning a proxy hands its reference to the caller, so do not use or close it afterwards.
 - A call-only interface such as `Greeter` declares `close()` in TypeScript, because every value of it comes from a PolyGlue call.
+- An interface can also sit inside a record or an optional. The implementations in a record you pass stay bound until the call returns, and a record a call returns holds proxies that you close.
+- An interface with only static operations is an object of functions on the bindings, with no instances and no service slot.
 - The object that `loadBindings` returns, such as `Greeter`, also names the service slot. `services.set` accepts only an interface JavaScript may implement, so TypeScript rejects `services.set(Greeter, ...)` for a `+cpp` interface.
 
 The full example is [greetings/interop-check.mjs](../../examples/wasm/greetings/interop-check.mjs).
@@ -504,7 +506,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Variants.
 - `date`, `timestamp` and `duration`.
 - Public constants.
-- Interface references inside records, optionals or lists.
+- Interface references inside lists.
 - Interface inheritance.
 - Overloads.
 - Generic records and specialization aliases.

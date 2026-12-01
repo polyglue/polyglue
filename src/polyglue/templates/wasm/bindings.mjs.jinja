@@ -4,7 +4,7 @@ import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% 
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
 import { WasmBridge } from "./support/wasm/wasm-bridge.mjs";
-import { decodeBoolean, decodeFloat, decodeInteger, {% if plan.optionals %}decodeOptional, {% endif %}encodeFloat, requireBoolean, requireFloat, requireInteger, requireRecord } from "./support/wasm/word-values.mjs";
+import { decodeBoolean, decodeFloat, decodeInteger, {% if plan.optionals %}decodeOptional, {% endif %}encodeFloat, requireBoolean, requireFloat, requireInteger, requireObject, requireRecord } from "./support/wasm/word-values.mjs";
 
 export { PolyGlueError, PolyGlueStatus };
 
@@ -45,14 +45,14 @@ export class {{ record.type.cpp_name }} {
     }
 }
 
-function polyglueRead{{ record.type.cpp_name }}(words, offset{% if record.type.owned_name %}, values{% endif %}) {
-    return new {{ record.type.cpp_name }}({% for field, offset in required_fields %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %}{% if option_fields %}{{ ", " if required_fields }}{ {% for field, offset in option_fields %}{{ field.cpp_name }}: {{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endif %});
+function polyglueRead{{ record.type.cpp_name }}(words, offset{% if record.type.owned_name %}, values{% endif %}{% if record.type.captures_providers %}, exchange{% endif %}) {
+    return new {{ record.type.cpp_name }}({% for field, offset in required_fields %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values", "exchange") }}{% if not loop.last %}, {% endif %}{% endfor %}{% if option_fields %}{{ ", " if required_fields }}{ {% for field, offset in option_fields %}{{ field.cpp_name }}: {{ profile.decode(field.type, "words", "offset + " ~ offset, "values", "exchange") }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endif %});
 }
 
-function polyglueWrite{{ record.type.cpp_name }}(input, words, offset{% if record.type.owned_name %}, values, invalid{% endif %}) {
+function polyglueWrite{{ record.type.cpp_name }}(input, words, offset{% if record.type.owned_name %}, values, invalid{% endif %}{% if record.type.captures_providers %}, exchange{% endif %}) {
     const value = {{ profile.validate(record.type, "input") }};
 {% for field, offset in profile.layout.fields(record.fields) %}
-    {{ profile.encode(field.type, "value." ~ field.cpp_name, "words", "offset + " ~ offset, "values", "invalid") }}
+    {{ profile.encode(field.type, "value." ~ field.cpp_name, "words", "offset + " ~ offset, "values", "invalid", "exchange") }}
 {% endfor %}
 }
 
@@ -66,13 +66,15 @@ bridge.{{ invoke }}({{ owner }}"_polyglue_wasm_{{ "invoke" if owner else "static
 {% endfor %}
 }, (output, outputValues) => {% if operation.result.c_name == "void" %}undefined{% else %}{{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %})
 {%- endset %}
+{% if profile.exchanges(operation) %}
+const polyglueExchange = { bridge, implementation: false, lent: [] };
+{% endif %}
 {% if profile.lends(operation) %}
-const polyglueLent = [];
 
 try {
     return {{ body | indent(4) }};
 } finally {
-    for (const lent of polyglueLent) {
+    for (const lent of polyglueExchange.lent) {
         lent.close();
     }
 }
@@ -96,10 +98,13 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
         switch (operation) {
 {% for operation in interface.operations %}
         case {{ loop.index0 }}: {
-            const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues", provider=true) }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% if profile.exchanges(operation) %}
+            const polyglueExchange = { bridge, implementation: true, lent: [] };
+{% endif %}
+            const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.c_name != "void" %}
             const output = new BigUint64Array({{ profile.layout.width(operation.result) }});
-            {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor", provider=true) }}
+            {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
             return output;
 {% else %}
             if (value !== undefined) {
@@ -117,6 +122,7 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 }
 
 {% endif %}
+{% if not interface.pure_static %}
 {% if implementable %}
 /** The service token of {{ interface.cpp_name }}. Pass it to `services.set`, `get` and `observe`. */
 {% else %}
@@ -185,8 +191,21 @@ function polyglueLend{{ interface.cpp_name }}(bridge, value, lent) {
     throw new TypeError("Expected a {{ interface.cpp_name }} returned by a PolyGlue call, because it is implemented in another language");
 {% endif %}
 }
-{% if interface.statics %}
 
+// Writes a reference of {{ interface.cpp_name }} into call words: a caller lends it for the call, and a JavaScript implementation hands it over for its result.
+function polyglueWrite{{ interface.cpp_name }}(exchange, value) {
+    return exchange.implementation ? polyglueTransfer{{ interface.cpp_name }}(exchange.bridge, value) : polyglueLend{{ interface.cpp_name }}(exchange.bridge, value, exchange.lent);
+}
+
+// Reads a reference of {{ interface.cpp_name }} from call words: a caller adopts the owner a call returns, and a JavaScript implementation retains an argument lent for its call.
+function polyglueRead{{ interface.cpp_name }}(exchange, words, offset) {
+    return exchange.implementation ? polyglueRetain{{ interface.cpp_name }}(exchange.bridge, words, offset) : polyglueAdopt{{ interface.cpp_name }}(exchange.bridge, words, offset);
+}
+{% endif %}
+{% if interface.statics %}
+{% if not interface.pure_static %}
+
+{% endif %}
 function polyglueStatics{{ interface.cpp_name }}(bridge) {
     return Object.freeze({
         name: "{{ interface.cpp_name }}",
@@ -204,14 +223,16 @@ export async function loadBindings(createModule, options) {
     const contract = [{% for word in profile.contract %}{{ word }}n{% if not loop.last %}, {% endif %}{% endfor %}];
     const bridge = await WasmBridge.load(createModule, options, contract);
     const serviceEntries = new Map([
-{% for interface in plan.interfaces %}
+{% for interface in plan.interfaces if not interface.pure_static %}
         [{{ interface.cpp_name }}, { name: "{{ interface.cpp_name }}", suffix: "{{ interface.c_name }}", dispatch: {{ "polyglueDispatch" ~ interface.cpp_name if interface.implementable_in("js") else "null" }}, proxy: polyglueProxy{{ interface.cpp_name }} }],
 {% endfor %}
     ]);
 {% set with_statics = plan.interfaces | selectattr("statics") | list %}
 {% for interface in with_statics %}
     const polyglue{{ interface.cpp_name }}Statics = polyglueStatics{{ interface.cpp_name }}(bridge);
+{% if not interface.pure_static %}
     serviceEntries.set(polyglue{{ interface.cpp_name }}Statics, serviceEntries.get({{ interface.cpp_name }}));
+{% endif %}
 {% endfor %}
     const service = (type) => {
         const entry = serviceEntries.get(type);

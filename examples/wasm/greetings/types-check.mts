@@ -1,4 +1,4 @@
-import { Greeting, GreetingListener, loadBindings } from "./bundle/polyglue-wasm.mjs";
+import { Badge, Greeting, GreetingListener, Note, loadBindings } from "./bundle/polyglue-wasm.mjs";
 import type { Bindings, Greeter, GreeterRelay } from "./bundle/polyglue-wasm.mjs";
 
 export async function greet(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<number> {
@@ -19,6 +19,10 @@ export async function greet(createModule: (options: Record<string, unknown>) => 
     };
     const relayed: Greeting = greeter.relay(relay, "Caio");
     console.log(relayed.count);
+    const badge: Badge = greeter.badge("Hey");
+    const fromBadge: Greeting = badge.greeter.greet("Eva");
+    const posted: number = greeter.post(new Note(fromBadge.text, listener), null);
+    console.log(posted);
     bindings.services.set(GreetingListener, listener);
     // @ts-expect-error Greeter is implemented in C++, so JavaScript cannot set its service.
     bindings.services.set(bindings.Greeter, greeter);

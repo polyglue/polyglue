@@ -32,6 +32,17 @@ struct GreetingsCheck {
 
         let relayed = try greeter.relay(relay: SwiftGreeterRelay(), name: "Caio")
         precondition(relayed.text == "Relayed, Caio" && relayed.count == 2)
+
+        // A record carries a C++ greeter to Swift, and another carries a Swift listener to C++.
+        let badge = try greeter.badge(title: "Hey")
+        let badgeGreeting = try badge.greeter.greet(name: "Eva")
+        precondition(badge.title == "Hey" && badgeGreeting.text == "Hey, Eva")
+
+        let noted = SwiftGreetingListener()
+        let copy = SwiftGreetingListener()
+        let posted = try greeter.post(note: Note(name: "Fia", listener: noted), copy: copy)
+        precondition(posted == 3)
+        precondition(noted.text.withLock { $0 } == "Hello, Fia" && copy.text.withLock { $0 } == "Hello, Fia")
         print("Swift direct calls passed")
     }
 }

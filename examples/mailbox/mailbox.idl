@@ -1,0 +1,25 @@
+/// A listener is implemented in Swift and Dart and called back from C++.
+interface Listener +cpp +swift +dart {
+    heard(text: string): void;
+}
+
+/// A ticket is a C++ object that an async operation returns.
+interface Ticket +cpp {
+    number(): int32;
+}
+
+/// The post office is implemented in C++. Swift and Dart reach it through its service slot and call it asynchronously.
+interface PostOffice +cpp {
+    async send(listener: Listener, text: string): Ticket;
+}
+
+/// The setup only has static operations. It sets the C++ post office in its service slot.
+interface Setup +cpp {
+    static install(): void;
+}
+
+/// A clock is implemented in C++ and in Swift, so Swift reaches its static operations through ClockStatics.
+interface Clock +cpp +swift {
+    static system(): Clock;
+    ticks(): int32;
+}

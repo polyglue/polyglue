@@ -112,6 +112,9 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 @end
 
 {% endif %}
+{% if interface.pure_static %}
+@implementation {{ proxy }}
+{% else %}
 @implementation {{ proxy }} {
     PolyGlueObjcProvider *storedOwner;
 }
@@ -128,6 +131,7 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 - (PolyGlueObjcProvider *)polyglueOwner {
     return storedOwner;
 }
+{% endif %}
 
 {% macro invoke(operation, profile, captured_args, receiver=true) %}
 {% set object_result = profile.returns_object(operation.result) %}
@@ -252,6 +256,7 @@ return polyglue::ObjcBridge::check(invoked, error);
 {{ emit(operation, true) }}
 {% endfor %}
 @end
+{% if not interface.pure_static %}
 
 namespace polyglue {
 
@@ -369,3 +374,4 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 }
 
 @end
+{% endif %}

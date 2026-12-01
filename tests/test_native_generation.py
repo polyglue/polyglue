@@ -1002,7 +1002,7 @@ def test_optional_record_operation_fingerprint_tracks_payload_layout(tmp_path):
     assert original.interfaces[0].operations[0].async_contract != changed.interfaces[0].operations[0].async_contract
 
 
-@pytest.mark.parametrize(("declarations", "message"), [("record Badge { owner: Service; } interface Service { id(): int32; }", "Interface references in record fields currently require the C or C\\+\\+ target")])
+@pytest.mark.parametrize(("declarations", "message"), [("record Badge { owners: list<Service>; } interface Service { id(): int32; }", "Lists of records currently require the C or C\\+\\+ target")])
 def test_interface_references_require_a_native_target(tmp_path, declarations, message):
     compiler = Compiler.from_file(project(tmp_path, declarations))
 
@@ -1010,7 +1010,7 @@ def test_interface_references_require_a_native_target(tmp_path, declarations, me
         compiler.validate("dart")
 
     plan = compiler.validate("cpp")
-    assert any(field.type.interface for record in plan.records for field in record.fields) or any(argument.type.interface for argument in plan.interfaces[0].operations[0].arguments)
+    assert plan.records[0].fields[0].type.captures_providers
 
 
 def test_interface_references_lower_to_owned_provider_tickets_with_mutual_contracts(tmp_path):
@@ -1035,7 +1035,7 @@ def test_callbacks_lower_to_invoke_tables_with_parameter_lifetimes(tmp_path):
     assert [operation.arguments[0].type.lifetime for operation in downloader.operations] == ["scoped", "retained", "one-shot"]
     assert len({item.semantic for item in plan.fingerprints}) == 2
 
-    with pytest.raises(SemanticError, match="Interface references currently require the C or C\\+\\+ target"):
+    with pytest.raises(SemanticError, match="Callback references currently require the C or C\\+\\+ target"):
         compiler.validate("kotlin")
 
     with pytest.raises(SemanticError, match="Callbacks currently require the C or C\\+\\+ target"):
@@ -1472,7 +1472,7 @@ def test_overloads_get_signature_c_names_and_real_cpp_overloads(tmp_path):
         ("interface Service { find(id: int32): int32; find(name: string): int32; }", "kotlin", "Overloaded operations currently require the C or C\\+\\+ target"),
         ("interface Service { find(data: bytes): int32; find(data: list<uint8>): int32; }", "cpp", "Native identifier collision: find"),
         ("callback First(): void; callback Second(): void; interface Service { run(done: First): void; run(done: Second): void; }", "cpp", "Native identifier collision: run"),
-        ("interface Service { find(id: int32): int32; find_int32(): int32; find(name: string): int32; }", "c", "Native identifier collision: find_int32"),
+        ("interface Service { find(id: int32): int32; @c.name(\"find_int32\") lookup(): int32; find(name: string): int32; }", "c", "Native identifier collision: find_int32"),
         ("interface Parent { find(id: int32): int32; } interface Child : Parent { find(name: string): int32; }", "cpp", "An operation that overloads an inherited operation is not implemented"),
     ],
 )

@@ -274,6 +274,26 @@ jobs:
           library="../native/${NATIVE_LIBRARY/arithmetic/greetings}"
           dart run bin/greetings_check.dart "$library" | tee greetings.log
           grep -q "Dart direct calls passed" greetings.log
+      - name: Async references and static setup
+        shell: bash
+        env:
+          NATIVE_LIBRARY: ${{ matrix.library }}
+        run: |
+          work="$PWD/build/dart-mailbox"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/mailbox/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/mailbox/module.yaml --output "$work/cpp"
+          cmake -S examples/mailbox/cpp -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel --target mailbox-dart
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/mailbox/dart/pubspec.yaml examples/mailbox/dart/pubspec.lock "$work/app/"
+          cp examples/mailbox/dart/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          library="../native/${NATIVE_LIBRARY/arithmetic/mailbox}"
+          dart run bin/mailbox_check.dart "$library" | tee mailbox.log
+          grep -q "Dart mailbox passed" mailbox.log
 
       - name: Record evidence
         if: ${{ !cancelled() }}

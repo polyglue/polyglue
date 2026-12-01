@@ -46,7 +46,9 @@ let greeting = try greeter.greet(name: "Ana")
 _ = try greeter.announce(listener: SwiftGreetingListener(), name: "Bia")
 ```
 
-An interface marked `+swift` is a protocol that Swift implements. Pass a `Sendable` implementation as an ordinary argument, and C++ calls it back. A Swift implementation can take and return interfaces: it receives a C++ object as an ordinary value, and a value it returns stays alive until C++ has taken it. Swift calls async operations only through protocols. This code comes from [examples/greetings](../../examples/greetings).
+An interface marked `+swift` is a protocol that Swift implements. Pass a `Sendable` implementation as an ordinary argument, and C++ calls it back. A Swift implementation can take and return interfaces: it receives a C++ object as an ordinary value, and a value it returns stays alive until C++ has taken it. Async operations take and return interfaces directly, on protocols and on call-only classes, and an interface Swift passes stays alive until the operation completes. This code comes from [examples/greetings](../../examples/greetings).
+
+When Swift can also implement an interface, such as `interface Clock +cpp +swift`, it is a protocol, and a Swift protocol cannot hold static methods. Its static operations are in an enum named after it: `try ClockStatics.system()`. An interface with only static operations is a caseless enum, such as `try Setup.install()`, with no instances or service slot. This comes from [examples/mailbox](../../examples/mailbox).
 
 An interface can also sit inside a record or an optional, in arguments and results. Swift keeps the objects in a record you pass alive until the call returns, and releases the objects in a returned record when the last reference goes away. This code comes from [examples/subscriptions](../../examples/subscriptions).
 
@@ -285,7 +287,7 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 - Lists of records and enums, sets and maps
 - Variants, `date`, `timestamp` and `duration`
 - Constants
-- Lists of interfaces, async operations that take or return interfaces, inheritance and overloads
+- Lists of interfaces, interfaces inside the values of async operations, inheritance and overloads
 - Generic records
 - Callbacks and streams
 - `DataView`, `MutableDataView` and `DataRef`
