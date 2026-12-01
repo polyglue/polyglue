@@ -1,0 +1,8 @@
+module:
+  name: studio
+sources: [studio.idl]
+targets:
+  cpp:
+    namespace: app::studio
+  dart:
+    package: polyglue_generated_studio

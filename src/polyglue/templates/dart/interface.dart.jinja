@@ -5,7 +5,7 @@ export '{{ interface.c_name }}_adapter.dart' show {{ interface.cpp_name }};
 import 'dart:typed_data';
 
 {% endif %}
-{% for name in profile.result_imports(interface) %}
+{% for name in profile.result_imports(interface) + profile.type_imports(profile.operation_types(interface)) %}
 import 'support/{{ name }}.dart';
 {% endfor %}
 {% for name in profile.model_imports(profile.operation_types(interface)) %}

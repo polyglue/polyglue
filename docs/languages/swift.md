@@ -139,8 +139,12 @@ Its `status` is a `PolyGlueStatus`, such as `.missingService` or `.invalidArgume
 | `array<T>` | `ContiguousArray<T>` |
 | `list<T>` | `[T]` |
 | record | `struct` |
-| enum | `enum` with `Int32` raw values |
-| flags | `OptionSet` with a `UInt32` raw value |
+| enum | `enum` with `Int32` raw values and camelCase cases |
+| flags | `OptionSet` with a `UInt32` raw value and camelCase members |
+| variant | `enum` with associated values |
+| `date` | `PolyGlueDate` |
+| `timestamp` | `PolyGlueTimestamp` |
+| `duration` | `PolyGlueDuration` |
 | interface | `protocol` |
 | `Result<T, E>` | `Swift.Result<T, E>` when `E` is an enum, otherwise `PolyGlueResult<T, E>` |
 
@@ -185,11 +189,11 @@ enum Mode { Idle = 0, Busy = 1 }
 ```
 
 ```swift
-let mode = Mode.Busy
+let mode = Mode.busy
 let raw = mode.rawValue
 ```
 
-An unknown value from the other side fails the call instead of creating an invalid enum.
+Cases are camelCase, so `Busy` becomes `.busy`. An unknown value from the other side fails the call instead of creating an invalid enum.
 
 ### Flags
 
@@ -198,9 +202,52 @@ flags Access { Read = 1, Write = 2 }
 ```
 
 ```swift
-let access: Access = [.Read, .Write]
-let canWrite = access.contains(.Write)
+let access: Access = [.read, .write]
+let canWrite = access.contains(.write)
 ```
+
+Members are camelCase, like enum cases.
+
+### Variants
+
+```idl
+variant Reply {
+    Found: Person;
+    Missing: string;
+    Nothing;
+}
+```
+
+```swift
+switch try timeline.lookup(id: 1) {
+case .found(let person):
+    print(person.name)
+case .missing(let reason):
+    print(reason)
+case .nothing:
+    break
+}
+```
+
+A variant is an `enum` whose cases carry their payload. A tag the other side does not know fails the call with `.invalidDescriptor`.
+
+### Dates, timestamps and durations
+
+```idl
+record Event {
+    day: date;
+    at: timestamp;
+    length: duration;
+}
+```
+
+```swift
+let event = Event(day: try PolyGlueDate(year: 2024, month: 2, day: 29), at: try PolyGlueTimestamp(Date()), length: try PolyGlueDuration(.seconds(90)))
+let when: Date = event.at.date
+let length: Duration = event.length.duration
+```
+
+Each type is a small exact wrapper. `PolyGlueDate` is a calendar day from year 1 to 9999 without time zone, so a date never moves to another day. `PolyGlueTimestamp` keeps UTC microseconds and `PolyGlueDuration` keeps nanoseconds. A conversion that would lose precision fails with `.precisionLoss`, and an invalid or out-of-range value fails with `.conversionFailed`.
 
 ### Optional values
 
@@ -255,7 +302,7 @@ interface Canvas +cpp {
 ```swift
 let canvas = try Canvas.create()
 let sum = try canvas.total(points: [Point(x: 1, y: 2), Point(x: 3, y: 4)])
-let reversed = try canvas.modes(input: [.Pending, .Active])
+let reversed = try canvas.modes(input: [.pending, .active])
 let grid = try canvas.grid(rounds: [[1, 2], [3]], names: ["a", nil])
 let heard = try canvas.notify(listeners: [SwiftListener(), SwiftListener()], shape: shape)
 ```
@@ -275,7 +322,7 @@ const DefaultMode: Mode = Mode.Active;
 
 ```swift
 precondition(maxItems == 128 && smallest == Int64.min)
-precondition(primes == [2, 3, 5, 7] && defaultMode == .Active)
+precondition(primes == [2, 3, 5, 7] && defaultMode == .active)
 ```
 
 A list constant is a Swift value, so changing a copy never changes the constant.
@@ -318,7 +365,7 @@ interface Auth {
 switch try auth.login(user: "ana", password: "secret") {
 case .success(let token):
     print(token)
-case .failure(.InvalidCredentials):
+case .failure(.invalidCredentials):
     print("wrong password")
 }
 ```
@@ -334,7 +381,6 @@ case .failure(.InvalidCredentials):
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - Sets and maps
-- Variants, `date`, `timestamp` and `duration`
 - Interfaces inside the values of async operations, inheritance and overloads
 - Generic records
 - Callbacks and streams

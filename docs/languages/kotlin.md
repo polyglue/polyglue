@@ -184,6 +184,10 @@ Throw `PolyGlueRuntimeError(PolyGlueStatus.InvalidState)` from your implementati
 | flags | a value class with `or`, `and`, `xor`, `inv()` and `fromBits` |
 | interface | `interface` |
 | `Result<T, E>` | `PolyGlueResult<T, E>` |
+| variant | `sealed class` with one subclass per case |
+| `date` | `java.time.LocalDate` |
+| `timestamp` | `java.time.Instant` |
+| `duration` | `java.time.Duration` |
 
 ## Features
 
@@ -342,6 +346,46 @@ when (val outcome = auth.login("ana", "secret")) {
 
 An implementation returns `PolyGlueResult.Success(token)` or `PolyGlueResult.Failure(LoginError.InvalidCredentials)`.
 
+### Variants
+
+```idl
+variant Slot {
+    Free;
+    Busy: string;
+    Booked: Meeting;
+    Bell: Reminder;
+}
+```
+
+```kotlin
+when (val slot = planner.echo(Slot.Busy("lunch"))) {
+    Slot.Free -> println("free")
+    is Slot.Busy -> println(slot.value)
+    is Slot.Booked -> println(slot.value.title)
+    is Slot.Bell -> slot.value.remind(Instant.now())
+}
+```
+
+A variant is a `sealed class`. A case without a payload is a `data object`, and a case with a payload holds it in `value`. A case can hold an interface, such as a Kotlin implementation that C++ calls back. A tag that the IDL does not declare fails with `PolyGlueStatus.InvalidDescriptor`.
+
+### Dates, instants and durations
+
+```idl
+interface Calendar {
+    nextDay(day: date): date;
+    later(at: timestamp, by: duration): timestamp;
+}
+```
+
+```kotlin
+val tomorrow = calendar.nextDay(LocalDate.of(2024, 2, 29))
+val later = calendar.later(Instant.now().truncatedTo(ChronoUnit.MICROS), Duration.ofMinutes(5))
+```
+
+A `date` is a `LocalDate` from year 1 to 9999, a `timestamp` is an `Instant` in microseconds and a `duration` is a `Duration` in nanoseconds. PolyGlue never reads the device time zone. An `Instant` with nanoseconds that are not whole microseconds fails with `PolyGlueStatus.PrecisionLoss`, and a value outside the range fails with `PolyGlueStatus.InvalidArgument`.
+
+These types use `java.time`, which Android has from API 26. `targets.kotlin.min_sdk` says the lowest API level your app runs on, and generation fails with `KOTLIN_SDK_FLOOR` when it is lower than 26 and the module uses these types.
+
 ### Custom names
 
 `@c.name` changes the shared C symbol and has no visible effect in Kotlin. `targets.kotlin.package` chooses the package.
@@ -351,7 +395,7 @@ An implementation returns `PolyGlueResult.Success(token)` or `PolyGlueResult.Fai
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - Sets and maps, and list elements that hold lists of records or interfaces
-- Variants, `date`, `timestamp` and `duration`
+- Variant cases that hold callbacks, buffers or records with interfaces
 - Optional and `bytes` constants
 - Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance and overloads
 - Generic records

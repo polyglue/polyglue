@@ -1,0 +1,67 @@
+{% set name = record.type.cpp_name %}
+{% set native = record.type.c_name %}
+public enum {{ name }}: Swift.Sendable {
+{% for case in record.fields %}
+    case {{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}({{ case.type | swift_type }}){% endif +%}
+{% endfor %}
+}
+
+{% if record.type.owned_name %}
+private func polyglueWithNative<Result>(_ value: {{ name }}, _ body: ({{ native }}) throws -> Result) {{ "throws" if record.type.captures_list or record.type.captures_providers else "rethrows" }} -> Result {
+    var native = {{ native }}()
+
+    switch value {
+{% for case in record.fields %}
+    case .{{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}(let payload){% endif %}:
+        native.tag = {{ loop.index0 }}
+{% if case.type.owned_name %}
+
+        return try {{ with_view(case.type, "payload") }} { polyglueView1 in
+            native.payload.{{ case.c_member }} = {{ to_c(case.type, "payload", 1, nested=true) }}
+            return try body(native)
+        }
+{% elif case.type.c_name != "void" %}
+        native.payload.{{ case.c_member }} = {{ to_c(case.type, "payload") }}
+{% endif %}
+{% endfor %}
+    }
+
+    return try body(native)
+}
+{% else %}
+private func polyglueToNative(_ value: {{ name }}) -> {{ native }} {
+    var native = {{ native }}()
+
+    switch value {
+{% for case in record.fields %}
+    case .{{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}(let payload){% endif %}:
+        native.tag = {{ loop.index0 }}
+{% if case.type.c_name != "void" %}
+        native.payload.{{ case.c_member }} = {{ to_c(case.type, "payload") }}
+{% endif %}
+{% endfor %}
+    }
+
+    return native
+}
+{% endif %}
+
+{% for source in ([native, record.type.owned_name] if record.type.owned_name else [native]) %}
+private func polyglueFromNative(_ value: {{ source }}) throws -> {{ name }} {
+{% if source == record.type.owned_name %}
+    guard value.initialized == 1 else {
+        throw PolyGlueRuntimeError(.invalidDescriptor)
+    }
+
+{% endif %}
+    switch value.tag {
+{% for case in record.fields %}
+    case {{ loop.index0 }}:
+        return .{{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}({{ from_c(case.type, "value.payload." ~ case.c_member, retained=true) }}){% endif +%}
+{% endfor %}
+    default:
+        throw PolyGlueRuntimeError(.invalidDescriptor)
+    }
+}
+
+{% endfor %}

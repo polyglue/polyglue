@@ -23,7 +23,7 @@ struct CollectionsCheck {
 
         try Canvas.installArchive()
         let later = try await ServiceRegistry.get(Archive.self).later(count: 2)
-        precondition(later.map(\.name) == ["shape0", "shape1"] && later[1].grants == [[.Read, .Remote], .Write])
+        precondition(later.map(\.name) == ["shape0", "shape1"] && later[1].grants == [[.read, .remote], .write])
         print("Swift collections passed")
     }
 
@@ -33,8 +33,8 @@ struct CollectionsCheck {
         precondition(ratio.bitPattern == (0.1 as Double).bitPattern)
         precondition(negativeZero.bitPattern == Float(bitPattern: 0x8000_0000).bitPattern)
         precondition(greeting == "Olá \"PolyGlue\" ??=" && empty.isEmpty)
-        precondition(defaultMode == .Active && writeAccess == .Write)
-        precondition(primes == [2, 3, 5, 7] && nothing.isEmpty && labels == ["a", "", "ç"] && modes == [.Pending, .Active])
+        precondition(defaultMode == .active && writeAccess == .write)
+        precondition(primes == [2, 3, 5, 7] && nothing.isEmpty && labels == ["a", "", "ç"] && modes == [.pending, .active])
         precondition(weights.map(\.bitPattern) == [0.5, -0.0, 1e308].map { (value: Double) in value.bitPattern })
 
         // A constant is a value, so changing a copy leaves the shared constant intact.
@@ -44,11 +44,11 @@ struct CollectionsCheck {
     }
 
     static func checkNominalLists(_ canvas: Canvas) throws {
-        let reversed = try canvas.modes(input: [.Pending, .Active, .Active])
+        let reversed = try canvas.modes(input: [.pending, .active, .active])
         let none = try canvas.modes(input: [])
-        let granted = try canvas.grants(input: [.Write, [.Remote]])
-        precondition(reversed == [.Active, .Active, .Pending] && none.isEmpty)
-        precondition(granted == [[.Read, .Write], [.Read, .Remote]])
+        let granted = try canvas.grants(input: [.write, [.remote]])
+        precondition(reversed == [.active, .active, .pending] && none.isEmpty)
+        precondition(granted == [[.read, .write], [.read, .remote]])
         try expect(.invalidArgument) { _ = try canvas.grants(input: [Access(rawValue: 4)]) }
 
         // An undeclared element is rejected on the way in as an invalid argument and on the way back as an invalid descriptor.
@@ -66,12 +66,12 @@ struct CollectionsCheck {
 
         let shapes = try canvas.shapes(count: 3)
         precondition(shapes.map(\.name) == ["shape0", "shape1", "shape2"])
-        precondition(shapes[2].points.map(\.y) == [2, 4] && shapes[2].tags[0].weight == 2 && shapes[2].modes == [.Pending, .Active])
-        precondition(shapes[0].grants == nil && shapes[1].grants == [[.Read, .Remote], .Write])
+        precondition(shapes[2].points.map(\.y) == [2, 4] && shapes[2].tags[0].weight == 2 && shapes[2].modes == [.pending, .active])
+        precondition(shapes[0].grants == nil && shapes[1].grants == [[.read, .remote], .write])
 
-        let shape = Shape(name: "ç", points: [Point(x: 7, y: 8)], tags: [Tag(label: "x", weight: 9), Tag(label: "", weight: 0)], modes: [.Active], grants: [])
+        let shape = Shape(name: "ç", points: [Point(x: 7, y: 8)], tags: [Tag(label: "x", weight: 9), Tag(label: "", weight: 0)], modes: [.active], grants: [])
         let echoed = try canvas.echo(shape: shape)
-        precondition(echoed.name == "ç" && echoed.points.map(\.x) == [7] && echoed.tags.map(\.label) == ["x", ""] && echoed.modes == [.Active] && echoed.grants == [])
+        precondition(echoed.name == "ç" && echoed.points.map(\.x) == [7] && echoed.tags.map(\.label) == ["x", ""] && echoed.modes == [.active] && echoed.grants == [])
 
         let grid = try canvas.grid(rounds: [[1, 2], [], [3]], names: ["a", nil, "", nil])
         precondition(grid.map { $0.map(\.x) } == [[1, 2], [], [3], [4]] && grid[3][0].y == 2)

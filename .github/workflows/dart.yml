@@ -274,6 +274,26 @@ jobs:
           library="../native/${NATIVE_LIBRARY/arithmetic/catalog}"
           dart run bin/lists_check.dart "$library" | tee lists.log
           grep -q "Dart enum and flags lists passed" lists.log
+      - name: Variants, dates and lists of records
+        shell: bash
+        env:
+          NATIVE_LIBRARY: ${{ matrix.library }}
+        run: |
+          work="$PWD/build/dart-studio"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/dart/studio/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/dart/studio/module.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_STUDIO_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/dart/studio/pubspec.yaml examples/dart/studio/pubspec.lock "$work/app/"
+          cp examples/dart/studio/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          library="../native/${NATIVE_LIBRARY/arithmetic/studio}"
+          dart run bin/studio_check.dart "$library" | tee studio.log
+          grep -q "Dart variants, dates and lists of records passed" studio.log
       - name: Constants
         shell: bash
         run: |

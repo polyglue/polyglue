@@ -15,6 +15,14 @@
         return decoded;
     }
 }
+{% elif type.record_element %}
+{
+    const auto decoded = WordBridge::{{ ("read_" ~ type.c_name) | camel }}({{ references }}, {{ offset }}, lists, {{ invalid }}, {{ value }});
+
+    if (decoded != POLYGLUE_OK) {
+        return decoded;
+    }
+}
 {% elif type.list_element %}
 {
     polyglue_list_view view{};
@@ -89,9 +97,9 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
         return encoded;
     }
 }
-{% elif type.record_element and jni %}
+{% elif type.record_element %}
 {
-    const auto encoded = JniBridge::{{ ("write_" ~ type.c_name) | camel }}({{ value }}, {{ references }}, {{ offset }});
+    const auto encoded = {{ "JniBridge" if jni else "WordBridge" }}::{{ ("write_" ~ type.c_name) | camel }}({{ value }}, {{ references }}, {{ offset }});
 
     if (encoded != POLYGLUE_OK) {
         return encoded;
@@ -164,13 +172,28 @@ polyglue::detail::WordReferences::release({{ word }}({{ words }}[{{ offset }}]),
 {% set type = layout.type if layout.type is defined else layout %}
 {% set optional = type.optional_payload %}
 {% set result = type.result_arguments %}
+{% set variant = type.variant %}
 {% if result %}
 {% set branches = (("success", result[0]), ("failure", result[1])) %}
 {% elif optional %}
 {% set branches = (("", none), ("value", optional)) %}
 {% endif %}
 static polyglue_status {{ ("read_" ~ type.c_name) | camel }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}polyglue_jni::ByteArrays& references, [[maybe_unused]] polyglue_jni::ByteArrays::Snapshot* buffers,{% else %}const polyglue::detail::ByteValues* references,{% if packed_lists %} [[maybe_unused]] polyglue::detail::ListViews& lists,{% endif %}{% endif %} [[maybe_unused]] polyglue_status invalid, {{ type.c_name }}& value) noexcept {
-{% if optional or result %}
+{% if variant %}
+    // A variant crosses as its tag word followed by the active case.
+    switch (words[offset]) {
+{% for case in layout.fields %}
+        case {{ loop.index0 }}:
+{% if case.type.c_name != "void" %}
+{{ read_value(case.type, "value.payload." ~ case.c_member, "words", "offset + 1", "references", "buffers", "invalid", jni=jni, packed_lists=packed_lists) | trim | indent(12, first=true) }}
+{% endif %}
+            value.tag = {{ loop.index0 }};
+            return POLYGLUE_OK;
+{% endfor %}
+        default:
+            return invalid;
+    }
+{% elif optional or result %}
     switch (words[offset]) {
 {% for field, payload in branches %}
         case {{ loop.index0 }}: {
@@ -200,7 +223,17 @@ static polyglue_status {{ ("read_" ~ type.c_name) | camel }}([[maybe_unused]] co
 {% if type.captures_providers %}
 // Releases the references a value holds in words, such as the owner tokens a managed implementation transferred for its result.
 static void {{ ("release_" ~ type.c_name) | camel }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset) noexcept {
-{% if optional or result %}
+{% if variant %}
+    switch (words[offset]) {
+{% for case in layout.fields if case.type.captures_providers %}
+        case {{ layout.fields.index(case) }}:
+{{ release_value(case.type, "words", "offset + 1", jni=jni) | trim | indent(12, first=true) }}
+            return;
+{% endfor %}
+        default:
+            return;
+    }
+{% elif optional or result %}
     switch (words[offset]) {
 {% for field, payload in branches %}
 {% if payload and payload.captures_providers %}
@@ -222,7 +255,26 @@ static void {{ ("release_" ~ type.c_name) | camel }}([[maybe_unused]] const {{ "
 {% endif %}
 {% for owned in (false, true) if not owned or type.owned_name %}
 static polyglue_status {{ ("write_" ~ type.c_name) | camel }}(const {{ type.owned_name if owned else type.c_name }}& value, [[maybe_unused]] {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {{ "polyglue_jni::ByteArrays&" if jni else "polyglue::detail::ByteValues*" }} references) noexcept {
-{% if optional or result %}
+{% if variant %}
+{% if owned %}
+    if (value.initialized != 1) {
+        return POLYGLUE_INVALID_DESCRIPTOR;
+    }
+
+{% endif %}
+    switch (value.tag) {
+{% for case in layout.fields %}
+        case {{ loop.index0 }}:
+{% if case.type.c_name != "void" %}
+{{ write_value(case.type, "value.payload." ~ case.c_member, "words", "offset + 1", "references", owned, jni=jni, retain=owned) | trim | indent(12, first=true) }}
+{% endif %}
+            words[offset] = {{ loop.index0 }};
+            return POLYGLUE_OK;
+{% endfor %}
+        default:
+            return POLYGLUE_INVALID_DESCRIPTOR;
+    }
+{% elif optional or result %}
 {% if optional and owned or result %}
     if (value.initialized != 1) {
         return POLYGLUE_INVALID_DESCRIPTOR;
@@ -248,6 +300,32 @@ static polyglue_status {{ ("write_" ~ type.c_name) | camel }}(const {{ type.owne
 {% endfor %}
     return POLYGLUE_OK;
 {% endif %}
+}
+
+{% endfor %}
+{% endmacro %}
+{% macro record_list_codec(list, profile) %}
+{% set element = list.record_element %}
+{% set slots = profile.layout.element_slots(element) %}
+{% set width = profile.layout.width(element) %}
+// A list crosses as one packed byte value in the layout of polyglue::detail::RecordListWords, and each element through the codecs above.
+static polyglue_status {{ ("read_" ~ list.c_name) | camel }}(const polyglue::detail::ByteValues* references, std::uint32_t index, polyglue::detail::ListViews& lists, polyglue_status invalid, {{ list.c_name }}& value) noexcept {
+    static constexpr std::array<std::uint32_t, {{ slots | length }}> slots{ {{ slots | join(", ") }} };
+    const auto read = []([[maybe_unused]] const std::uint64_t* words, [[maybe_unused]] const polyglue::detail::ByteValues* values, [[maybe_unused]] polyglue::detail::ListViews& lists, [[maybe_unused]] polyglue_status invalid, {{ element.c_name }}& item) noexcept -> polyglue_status {
+{{ read_value(element, "item", "words", 0, "values", "", "invalid", jni=false, packed_lists=true) | trim | indent(8, first=true) }}
+        return POLYGLUE_OK;
+    };
+    return polyglue::detail::RecordListWords::read<{{ element.c_name }}>(references, index, lists, invalid, {{ width }}, slots.data(), slots.size(), read, value.items, value.count);
+}
+
+{% for owned in (false, true) %}
+static polyglue_status {{ ("write_" ~ list.c_name) | camel }}(const {{ list.owned_name if owned else list.c_name }}& value, polyglue::detail::ByteValues* references, std::uint32_t index) noexcept {
+    static constexpr std::array<std::uint32_t, {{ slots | length }}> slots{ {{ slots | join(", ") }} };
+    const auto write = [&value](std::uint64_t at, [[maybe_unused]] std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> polyglue_status {
+{{ write_value(element, "value.items[at]", "words", 0, "values", owned, jni=false, retain=owned) | trim | indent(8, first=true) }}
+        return POLYGLUE_OK;
+    };
+    return polyglue::detail::RecordListWords::write(references, index, value.count, {{ width }}, slots.data(), slots.size(), write);
 }
 
 {% endfor %}

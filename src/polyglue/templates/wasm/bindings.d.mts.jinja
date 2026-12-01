@@ -40,6 +40,25 @@ export class PolyGlueError extends Error {
     readonly status: Exclude<PolyGlueStatus, "ok">;
 }
 
+/** A calendar date between 0001-01-01 and 9999-12-31 without a time or time zone. */
+export class PolyGlueDate {
+    constructor(year: number, month: number, day: number);
+    static fromEpochDays(days: number): PolyGlueDate;
+    readonly epochDays: number;
+    readonly year: number;
+    readonly month: number;
+    readonly day: number;
+    equals(other: PolyGlueDate): boolean;
+    toString(): string;
+}
+
+/** A timestamp is a bigint of UTC microseconds. These conversions never round, so a value finer than a millisecond does not convert to a Date. */
+export class PolyGlueTimestamp {
+    private constructor();
+    static fromDate(date: Date): bigint;
+    static toDate(microseconds: bigint): Date;
+}
+
 /** A runtime token that names an interface's service slot. */
 export interface ServiceType<Service> {
     readonly [serviceBrand]?: Service;
@@ -73,6 +92,15 @@ export declare const {{ constant.cpp_name }}: {{ profile.constant_type(constant.
 {% endif %}
 {% endfor %}
 {% for record in plan.records %}
+{% if record.type.variant %}
+export type {{ record.type.cpp_name }} = {% for case in record.fields %}{ readonly tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}; readonly value: {{ profile.js_type(case.type) }}{% endif %} }{% if not loop.last %} | {% endif %}{% endfor %};
+export declare const {{ record.type.cpp_name }}: {
+{% for case in record.fields %}
+    {{ case.cpp_name }}({% if case.type.c_name != "void" %}value: {{ profile.js_type(case.type) }}{% endif %}): Extract<{{ record.type.cpp_name }}, { readonly tag: "{{ case.cpp_name }}" }>;
+{% endfor %}
+};
+
+{% else %}
 {% set required_fields = record.fields | rejectattr("omittable") | list %}
 {% set option_fields = record.fields | selectattr("omittable") | list %}
 export class {{ record.type.cpp_name }} {
@@ -85,6 +113,7 @@ export class {{ record.type.cpp_name }} {
 {% endfor %}
 }
 
+{% endif %}
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% set service_type = "ImplementableServiceType" if interface.implementable_in("js") else "ServiceType" %}

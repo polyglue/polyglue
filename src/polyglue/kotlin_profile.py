@@ -12,10 +12,12 @@ SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, 
 RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueConstants", "PolyGlueContext", "PolyGlueProvider", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueServiceObserver", "ServiceChanges", "ServiceRegistry"}
 OBJECT_MEMBERS = {"clone", "close", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
 MAX_JVM_PARAMETER_SLOTS = 240
+JAVA_TIME_SDK = 26
+TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.time.Instant", "Timestamp"), "duration": ("java.time.Duration", "Duration")}
 
 
 class KotlinProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int) -> None:
         self.package = package if package is not None else f"polyglue.generated.{plan.namespace.replace('::', '.')}"
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
@@ -43,6 +45,9 @@ class KotlinProfile:
 
                 self.validate_parameters(operation.arguments, span)
 
+        if min_sdk < JAVA_TIME_SDK and self.uses_time(plan):
+            raise SemanticError("KOTLIN_SDK_FLOOR", f"Dates, timestamps and durations map to java.time, which needs Android API {JAVA_TIME_SDK}, but targets.kotlin.min_sdk is {min_sdk}", span)
+
         self.layout = KotlinWordLayout(plan, span, "KOTLIN")
         self.element_layouts = self.list_element_layouts(plan, span)
         self.check_reference_lists(plan, span)
@@ -63,7 +68,8 @@ class KotlinProfile:
             files[f"{directory}/{definition.type.cpp_name}.kt"] = template.render(definition=definition, profile=self).encode("utf-8")
 
         for record in plan.records:
-            files[f"{directory}/{record.type.cpp_name}.kt"] = record_template.render(record=record, profile=self, members=members).encode("utf-8")
+            template = environment.get_template("kotlin/variant.kt.jinja") if record.type.variant else record_template
+            files[f"{directory}/{record.type.cpp_name}.kt"] = template.render(record=record, profile=self, members=members).encode("utf-8")
 
         if plan.optionals:
             template = environment.get_template("kotlin/optionals.kt.jinja")
@@ -94,6 +100,16 @@ class KotlinProfile:
                 files[f"{directory}/{interface.cpp_name}Registry.kt"] = registry_template.render(interface=interface, profile=self).encode("utf-8")
 
         return files
+
+    @staticmethod
+    def uses_time(plan: NativePlan) -> bool:
+        def temporal(native_type: NativeType) -> bool:
+            inner = [native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, *native_type.result_arguments]
+            return bool(native_type.temporal) or any(item is not None and temporal(item) for item in inner)
+
+        fields = [field.type for record in plan.records for field in record.fields]
+        operations = [item for interface in plan.interfaces for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments))]
+        return any(temporal(item) for item in fields + operations)
 
     @staticmethod
     def record_lists(plan: NativePlan) -> list[NativeType]:
@@ -206,6 +222,9 @@ class KotlinProfile:
         if native_type.record or native_type.nominal or native_type.interface:
             return native_type.cpp_name
 
+        if native_type.temporal:
+            return TEMPORAL_TYPES[native_type.temporal][0]
+
         return SCALAR_TYPES[native_type.c_name]
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
@@ -246,6 +265,9 @@ class KotlinProfile:
         # The exchange decides the ownership: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
         if native_type.interface:
             return f"{native_type.cpp_name}Binding.read({words}, {offset}, {exchange})"
+
+        if native_type.temporal:
+            return f"polyglue.support.decode{TEMPORAL_TYPES[native_type.temporal][1]}({words}[{offset}])"
 
         if native_type.nominal:
             conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
@@ -306,6 +328,9 @@ class KotlinProfile:
         # The exchange decides the ownership: a caller lends a reference until the call returns, and an implementation transfers an owner token for its result.
         if native_type.interface:
             return f"{native_type.cpp_name}Binding.write({value}, {exchange}).copyInto({words}, {offset})"
+
+        if native_type.temporal:
+            return f"{words}[{offset}] = polyglue.support.encode{TEMPORAL_TYPES[native_type.temporal][1]}({value})"
 
         if native_type.nominal:
             return f"{words}[{offset}] = {value}.rawValue.toUInt().toLong()"

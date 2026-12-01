@@ -89,6 +89,7 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.objc.module` | The module name in PascalCase | Clang module name for Objective-C and Swift imports. |
 | `targets.objc.prefix` | `PolyGlue` plus the module name in PascalCase | Objective-C class prefix. An empty string means no prefix. |
 | `targets.kotlin.package` | `polyglue.generated.<module>` | Kotlin package. It cannot start with `java` or `kotlin`. |
+| `targets.kotlin.min_sdk` | `26` | The lowest Android API level the generated Kotlin runs on, at least 21. Dates, timestamps and durations use `java.time`, which needs 26. |
 | `targets.dart.package` | `polyglue_generated_<module>` | Dart package name in the generated `pubspec.yaml`. |
 | `targets.<target>.templates.directory` | None | Folder searched for custom templates. See [Custom templates](templates.md). |
 | `targets.<target>.templates.overrides.<template>` | None | File that replaces one built-in template, keyed by its template ID. |

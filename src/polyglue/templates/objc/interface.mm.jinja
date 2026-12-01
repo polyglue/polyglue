@@ -136,7 +136,7 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 {% macro invoke(operation, profile, captured_args, receiver=true) %}
 {% set object_result = profile.returns_object(operation.result) %}
 {% set failure = "nil" if object_result else "NO" %}
-{% set object_arguments = (operation.arguments | map(attribute="type") | selectattr("record") | list) + (operation.arguments | map(attribute="type") | selectattr("interface") | list) %}
+{% set object_arguments = (operation.arguments | map(attribute="type") | selectattr("record") | list) + (operation.arguments | map(attribute="type") | selectattr("interface") | list) + (operation.arguments | map(attribute="type") | selectattr("temporal") | list) %}
 {% if object_arguments or captured_args or (not object_result and operation.result.c_name != "void") %}
 if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) and not arg.type.optional_payload %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}{{ "result == nullptr" if not object_result and operation.result.c_name != "void" else "false" }}) {
     polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
@@ -230,7 +230,7 @@ return polyglue::ObjcBridge::check(invoked, error);
 {% macro emit(operation, receiver) %}
 {% set captured_args = operation.arguments | rejectattr("type.interface") | selectattr("type.owned_name") | list %}
 {{ method(operation, profile, "-" if receiver else "+") }} {
-{% if captured_args or (operation.result.owned_name and not operation.result.interface) %}
+{% if captured_args or (operation.result.owned_name and not operation.result.interface) or operation.result.variant %}
     try {
         @try {
 {{ invoke(operation, profile, captured_args, receiver) | trim | indent(12, first=true) }}

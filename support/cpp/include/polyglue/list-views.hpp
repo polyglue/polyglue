@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <new>
 #include <polyglue/byte-values.hpp>
 #include <utility>
@@ -31,6 +32,16 @@ class ListViews {
             snapshots.push_back(std::move(elements));
             const auto& snapshot = snapshots.back();
             output = {snapshot.data(), snapshot.size()};
+            return POLYGLUE_OK;
+        } catch (const std::bad_alloc&) {
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+    }
+
+    // Keeps a decoded value, such as the elements of a packed record list, alive as long as these views.
+    polyglue_status keep(std::shared_ptr<void> value) noexcept {
+        try {
+            retained.push_back(std::move(value));
             return POLYGLUE_OK;
         } catch (const std::bad_alloc&) {
             return POLYGLUE_RESOURCE_EXHAUSTED;
@@ -77,6 +88,7 @@ class ListViews {
     const ByteValues* storedValues;
     std::uint64_t storedSize;
     std::vector<std::vector<polyglue_bytes_view>> snapshots;
+    std::vector<std::shared_ptr<void>> retained;
 };
 
 }  // namespace polyglue::detail

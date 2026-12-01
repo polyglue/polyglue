@@ -6,7 +6,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_star
     if (!attachment->onOwnerThread()) {
         return POLYGLUE_INVALID_STATE;
     }
-{{ decode_arguments(operation, profile, packed_lists=plan.lists) }}
+{{ decode_arguments(operation, profile, packed_lists=profile.packed_lists(plan)) }}
     polyglue_token context{};
     const auto runtime = polyglue_runtime_context(&context);
 

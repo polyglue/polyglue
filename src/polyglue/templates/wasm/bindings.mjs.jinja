@@ -1,12 +1,14 @@
 {% if plan.has_owned_values %}
 import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% endif %}snapshotBytes{% if plan.lists %}, snapshotValueList{% endif %} } from "./support/wasm/byte-values.mjs";
 {% endif %}
+import { PolyGlueDate } from "./support/wasm/polyglue-date.mjs";
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
+import { PolyGlueTimestamp } from "./support/wasm/polyglue-timestamp.mjs";
 import { WasmBridge } from "./support/wasm/wasm-bridge.mjs";
 import { decodeBoolean, decodeFloat, decodeInteger, {% if plan.optionals %}decodeOptional, {% endif %}{% if plan.results %}decodeResult, {% endif %}encodeFloat, requireBoolean, requireFloat, requireInteger, requireObject, requireRecord{% if plan.results %}, requireResult{% endif %} } from "./support/wasm/word-values.mjs";
 
-export { PolyGlueError, PolyGlueStatus };
+export { PolyGlueDate, PolyGlueError, PolyGlueStatus, PolyGlueTimestamp };
 
 {% include "wasm/enums.mjs.jinja" %}
 {% for constant in plan.constants %}
@@ -16,6 +18,59 @@ export const {{ constant.cpp_name }} = {{ profile.constant_value(constant.type, 
 {% endif %}
 {% endfor %}
 {% for record in plan.records %}
+{% if record.type.variant %}
+{% set name = record.type.cpp_name %}
+{% set values = ", values" if record.type.owned_name else "" %}
+{% set exchange = ", exchange" if record.type.captures_providers else "" %}
+// A {{ name }} is a frozen object tagged by its case, and its constructors check the payload.
+export const {{ name }} = Object.freeze({
+{% for case in record.fields %}
+    {{ case.cpp_name }}: ({% if case.type.c_name != "void" %}value{% endif %}) => polyglueRequire{{ name }}({ tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}, value{% endif %} }),
+{% endfor %}
+});
+
+function polyglueRequire{{ name }}(input) {
+    if (input === null || typeof input !== "object") {
+        throw new TypeError("Expected a {{ name }} variant");
+    }
+
+    switch (input.tag) {
+{% for case in record.fields %}
+        case "{{ case.cpp_name }}":
+            return Object.freeze({ tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}, value: {{ profile.validate(case.type, "input.value") }}{% endif %} });
+{% endfor %}
+        default:
+            throw new TypeError("Unknown {{ name }} case");
+    }
+}
+
+function polyglueRead{{ name }}(words, offset{{ values }}{{ exchange }}) {
+    switch (words[offset]) {
+{% for case in record.fields %}
+        case {{ loop.index0 }}n:
+            return Object.freeze({ tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}, value: {{ profile.decode(case.type, "words", "offset + 1", "values", "exchange") }}{% endif %} });
+{% endfor %}
+        default:
+            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
+    }
+}
+
+function polyglueWrite{{ name }}(input, words, offset{% if record.type.owned_name %}, values, invalid{% endif %}{{ exchange }}) {
+    const value = polyglueRequire{{ name }}(input);
+
+    switch (value.tag) {
+{% for case in record.fields %}
+        case "{{ case.cpp_name }}":
+            words[offset] = {{ loop.index0 }}n;
+{% if case.type.c_name != "void" %}
+            {{ profile.encode(case.type, "value.value", "words", "offset + 1", "values", "invalid", "exchange") }}
+{% endif %}
+            return;
+{% endfor %}
+    }
+}
+
+{% else %}
 {% set all_fields = profile.layout.fields(record.fields) %}
 {% set required_fields = all_fields | rejectattr("0.omittable") | list %}
 {% set option_fields = all_fields | selectattr("0.omittable") | list %}
@@ -62,6 +117,7 @@ function polyglueWrite{{ record.type.cpp_name }}(input, words, offset{% if recor
 {% endfor %}
 }
 
+{% endif %}
 {% endfor %}
 {% macro call(operation, invoke, owner) %}
 {% set width = profile.layout.field_width(operation.arguments) %}

@@ -3,6 +3,9 @@
 
 #import <polyglue/objc-status.h>
 #import <polyglue/objc-service-observation.h>
+{% if profile.uses_time(profile.interface_types(interface)) %}
+#import <polyglue/objc-time.h>
+{% endif %}
 
 {% for header in profile.interface_imports(interface) %}
 #import "{{ header }}.h"

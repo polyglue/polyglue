@@ -11,10 +11,11 @@ from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
+from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
-from polyglue.word_layout import WordLayout
 
+TEMPORAL_TYPES = {"date": ("PolyGlueDate", "polyglue_date"), "timestamp": ("PolyGlueTimestamp", "polyglue_timestamp"), "duration": ("PolyGlueDuration", "polyglue_duration")}
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
 RESERVED_TYPES = {
     "BigInt",
@@ -32,10 +33,14 @@ RESERVED_TYPES = {
     "Null",
     "Object",
     "Pointer",
+    "RecordListCodec",
     "PolyGlueByteValues",
     "PolyGlueBytesView",
+    "PolyGlueDate",
+    "PolyGlueDuration",
     "PolyGlueError",
     "PolyGlueStatus",
+    "PolyGlueTimestamp",
     "PolyGlueToken",
     "ProviderOwner",
     "Result",
@@ -116,9 +121,16 @@ RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "externa
 class DartProfile:
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None) -> None:
         self.package = package or "polyglue_generated_" + plan.namespace.replace("::", "_")
-        self.layout = WordLayout(plan, span, "DART")
+        self.layout = PackedListLayout(plan, span, "DART")
         self.contract = contract_words(plan)
+        cases = [DartProfile.case_name(record, case) for record in plan.records if record.type.variant for case in record.fields]
         names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
+        clashing = sorted({case for case in cases if cases.count(case) > 1 or case in names})
+
+        if clashing:
+            raise SemanticError("DART_NAME_COLLISION", f"The Dart variant case class collides with another name: {clashing[0]}", span)
+
+        names |= set(cases)
         members = {field.cpp_name for record in plan.records for field in record.fields} | {operation.cpp_name for interface in plan.interfaces for operation in interface.operations}
         self.uses_field_value = any(self.wraps_default(field) for record in plan.records for field in record.fields)
         reserved = RESERVED_TYPES | {"FieldValue"} if self.uses_field_value else RESERVED_TYPES
@@ -134,6 +146,10 @@ class DartProfile:
 
         for interface in self.interfaces.values():
             self.validate_references(interface, span)
+
+        # A packed list element that holds interface references would need the exchange of its call, so Dart rejects it.
+        if any(native_type.record_element.captures_providers for native_type in DartProfile.record_lists(plan) if native_type.record_element is not None):
+            raise SemanticError("NATIVE_UNSUPPORTED", "Dart lists of interface references, or of values that hold them, are not implemented", span)
 
         constants = [DartProfile.constant_name(constant) for constant in plan.constants]
         reserved_constants = sorted(set(constants) & DART_KEYWORDS)
@@ -172,6 +188,7 @@ class DartProfile:
         paths = {"bindings.cpp": "polyglue-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": "dart/lib/polyglue.dart", "bindings.dart": "dart/lib/src/native_bindings.dart"}
         files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan).encode("utf-8") for template, path in paths.items()}
         record_template = environment.get_template("dart/record.dart.jinja")
+        variant_template = environment.get_template("dart/variant.dart.jinja")
         interface_template = environment.get_template("dart/interface.dart.jinja")
         adapter_template = environment.get_template("dart/adapter.dart.jinja")
 
@@ -183,13 +200,63 @@ class DartProfile:
             files[f"dart/lib/src/{definition.type.c_name}.dart"] = template.render(definition=definition).encode("utf-8")
 
         for record in plan.records:
-            files[f"dart/lib/src/{record.type.c_name}.dart"] = record_template.render(record=record, profile=self, members=members).encode("utf-8")
+            template = variant_template if record.type.variant else record_template
+            files[f"dart/lib/src/{record.type.c_name}.dart"] = template.render(record=record, profile=self, members=members).encode("utf-8")
 
         for interface in plan.interfaces:
             files[f"dart/lib/src/{interface.c_name}.dart"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
             files[f"dart/lib/src/{interface.c_name}_adapter.dart"] = adapter_template.render(interface=interface, profile=self).encode("utf-8")
 
         return files
+
+    # A variant case is a final class named after its variant and case, because Dart has no nested classes.
+    @staticmethod
+    def case_name(variant: NativeRecord, case: NativeField) -> str:
+        return f"{variant.type.cpp_name}{case.cpp_name}"
+
+    # The lists that cross as one packed byte value, with each element through its word codec.
+    @staticmethod
+    def record_lists(plan: NativePlan) -> list[NativeType]:
+        return [layout for layout in plan.value_layouts if isinstance(layout, NativeType) and layout.record_element is not None]
+
+    # The native glue reads packed lists of text, bytes or records through list views that keep them alive for the call.
+    @staticmethod
+    def packed_lists(plan: NativePlan) -> bool:
+        return bool(plan.lists) or bool(DartProfile.record_lists(plan))
+
+    # A type and the types it holds as an optional payload or list element, but not the fields of its records.
+    @staticmethod
+    def nested_types(native_type: NativeType) -> list[NativeType]:
+        inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element) if item is not None]
+        return [native_type, *(nested for item in inner for nested in DartProfile.nested_types(item))]
+
+    # The support files of the date and time wrappers a declaration names.
+    @staticmethod
+    def type_imports(types: Iterable[NativeType]) -> list[str]:
+        nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
+        return sorted({TEMPORAL_TYPES[item.temporal][1] for item in nested if item.temporal})
+
+    # The date and time wrappers the package exports, because a declaration of the module names them.
+    def exported_types(self, plan: NativePlan) -> list[str]:
+        fields = [field.type for record in plan.records for field in record.fields]
+        operations = [native_type for interface in plan.interfaces for native_type in DartProfile.operation_types(interface)]
+        return DartProfile.type_imports([*fields, *operations, *(constant.type for constant in plan.constants)])
+
+    # The support files a file that converts values needs: the date and time wrappers and the packed list codec.
+    @staticmethod
+    def support_imports(types: Iterable[NativeType]) -> list[str]:
+        nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
+        lists = ["record_list_codec"] if any(item.record_element is not None for item in nested) else []
+        return sorted(DartProfile.type_imports(nested) + lists)
+
+    # The packed list codec of a list, which encodes and decodes each element through the element's own word codec.
+    def record_list_codec(self, native_type: NativeType, invalid: str, exchange: str) -> str:
+        element = native_type.record_element
+        assert element is not None
+        slots = ", ".join(str(slot) for slot in self.layout.element_slots(element))
+        write = self.encode(element, "polyglueItem", "polyglueWords", 0, "polyglueValues", invalid, exchange)
+        read = self.decode(element, "polyglueWords", 0, "polyglueValues", exchange)
+        return f"RecordListCodec<{DartProfile.type(element)}>({self.layout.width(element)}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read})"
 
     # Dart names constants in camelCase (section 7.2).
     @staticmethod
@@ -289,32 +356,43 @@ class DartProfile:
 
     @staticmethod
     def model_imports(types: Iterable[NativeType]) -> list[str]:
-        payloads = [native_type.optional_payload or native_type for native_type in types]
-        elements = [element for payload in payloads for element in (payload.array_element, payload.list_element) if element is not None]
-        return sorted({item.c_name for item in (*payloads, *elements) if item.record or item.nominal})
+        nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
+        return sorted({item.c_name for item in nested if item.record or item.nominal})
 
+    # A scalar needs the scalar codec directly or inside an optional or a packed list element, while arrays and lists of scalars convert through their own codecs.
     @staticmethod
     def needs_scalar_codec(types: Iterable[NativeType]) -> bool:
-        payloads = (native_type.optional_payload or native_type for native_type in types)
-        return any(not (payload.record or payload.nominal or payload.value_kind or payload.interface) and payload.c_name != "void" for payload in payloads)
+        pending = list(types)
+
+        while pending:
+            item = pending.pop()
+
+            if item.optional_payload is not None or item.record_element is not None:
+                pending.append(item.optional_payload or item.record_element)
+                continue
+
+            if not (item.record or item.nominal or item.value_kind or item.interface or item.temporal) and item.c_name != "void":
+                return True
+
+        return False
 
     @staticmethod
     def uses_binary(types: Iterable[NativeType]) -> bool:
-        payloads = (native_type.optional_payload or native_type for native_type in types)
+        payloads = (item for native_type in types for item in DartProfile.nested_types(native_type))
         return any(payload.value_kind in {"POLYGLUE_VALUE_BYTES", "POLYGLUE_LIST_BYTES"} or (payload.array_element is not None and DartProfile.type(payload).endswith("List")) for payload in payloads)
 
     @staticmethod
     def uses_value_lists(types: Iterable[NativeType]) -> bool:
-        return any((native_type.optional_payload or native_type).list_element is not None for native_type in types)
+        return any(item.list_element is not None for native_type in types for item in DartProfile.nested_types(native_type))
 
     @staticmethod
     def uses_arrays(types: Iterable[NativeType]) -> bool:
-        return any((native_type.optional_payload or native_type).array_element is not None for native_type in types)
+        return any(item.array_element is not None for native_type in types for item in DartProfile.nested_types(native_type))
 
     @staticmethod
     def checks_values(types: Iterable[NativeType]) -> bool:
         payloads = (native_type.optional_payload or native_type for native_type in types)
-        return any(payload.array_element is not None or payload.list_element is not None or payload.value_kind == "POLYGLUE_VALUE_UTF8" or (payload.record and payload.owned_name) for payload in payloads)
+        return any(payload.array_element is not None or payload.list_element is not None or payload.record_element is not None or payload.value_kind == "POLYGLUE_VALUE_UTF8" or (payload.record and payload.owned_name) for payload in payloads)
 
     @staticmethod
     def array_codec(native_type: NativeType) -> str:
@@ -360,6 +438,12 @@ class DartProfile:
         if native_type.float_width:
             return "double"
 
+        if native_type.record_element is not None:
+            return f"List<{DartProfile.type(native_type.record_element)}>"
+
+        if native_type.temporal:
+            return TEMPORAL_TYPES[native_type.temporal][0]
+
         if native_type.identity[0] == "list":
             element = native_type.array_element or native_type.list_element
             assert element is not None
@@ -385,8 +469,11 @@ class DartProfile:
             present = DartProfile.validate(native_type.optional_payload, value)
             return value if present == value else f"{value} == null ? null : {present}"
 
-        if native_type.record or native_type.nominal or native_type.interface:
+        if native_type.record or native_type.nominal or native_type.interface or native_type.temporal:
             return value
+
+        if native_type.record_element is not None:
+            return f"List<{DartProfile.type(native_type.record_element)}>.unmodifiable({value})"
 
         if native_type.array_element is not None:
             return f"{DartProfile.array_codec(native_type)}.snapshot({value})"
@@ -417,6 +504,13 @@ class DartProfile:
         if native_type.float_width:
             return f"{words}[{offset}] = encodeFloat({value}, {native_type.float_width})"
 
+        if native_type.record_element is not None:
+            return f"{references}.writeRecords({offset}, {self.record_list_codec(native_type, invalid, exchange)}, {value})"
+
+        if native_type.temporal:
+            word = f"{value}.daysSinceEpoch" if native_type.temporal == "date" else f"{value}.encode()"
+            return f"{words}[{offset}] = {word}"
+
         if native_type.array_element is not None:
             return f"{references}.writeArray({offset}, {DartProfile.array_codec(native_type)}, {value}, {invalid})"
 
@@ -446,10 +540,9 @@ class DartProfile:
         carrier = f"{checked}.toSigned(64).toInt()" if TYPES[native_type.c_name][0] == 64 else checked
         return f"{words}[{offset}] = {carrier}"
 
-    @staticmethod
-    def decode(native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
+    def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         if native_type.optional_payload is not None:
-            payload = DartProfile.decode(native_type.optional_payload, words, f"{offset} + 1", references, exchange)
+            payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", references, exchange)
             return f"switch ({words}[{offset}]) {{ 0 => null, 1 => {payload}, _ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor) }}"
 
         if native_type.boolean:
@@ -457,6 +550,12 @@ class DartProfile:
 
         if native_type.float_width:
             return f"decodeFloat({words}[{offset}], {native_type.float_width})"
+
+        if native_type.record_element is not None:
+            return f"{references}.readRecords({offset}, {self.record_list_codec(native_type, 'PolyGlueStatus.invalidDescriptor', exchange)})"
+
+        if native_type.temporal:
+            return f"{TEMPORAL_TYPES[native_type.temporal][0]}.decode({words}[{offset}])"
 
         if native_type.array_element is not None:
             return f"{references}.readArray({offset}, {DartProfile.array_codec(native_type)})"

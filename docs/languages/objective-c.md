@@ -312,6 +312,10 @@ Swift sees the class as `CalculatorService` with throwing methods, such as `try 
 | `list<T>` of records, interfaces or lists | `NSArray`, such as `NSArray<PolyGlueDemoBook *> *` |
 | `list<optional<T>>` | `NSArray<id> *`, with `NSNull` for an absent element |
 | `Result<T, E>` | Generated result class, such as `PolyGlueDemoBookFaultResult *` |
+| `variant` | Immutable tagged class, such as `PolyGlueDemoEntry *`, with a tag enum such as `PolyGlueDemoEntryTag` |
+| `date` | `PolyGlueDate *`, a calendar date from 0001-01-01 to 9999-12-31 |
+| `timestamp` | `PolyGlueTimestamp *`, exact UTC microseconds with an `NSDate` conversion |
+| `duration` | `PolyGlueDuration *`, exact nanoseconds with an `NSTimeInterval` conversion |
 | `interface` | Protocol, such as `id<PolyGlueDemoStore>` |
 
 ## Features
@@ -517,6 +521,51 @@ if (found == nil) {
 
 A business failure is a result object, and a runtime failure is a `nil` return with an `NSError`. An Objective-C implementation returns `[PolyGlueDemoBookFaultResult failureWithError:PolyGlueDemoFaultMissing]` for a business failure, and C++ receives a `polyglue::Result` failure. When it returns `nil` with an error instead, C++ receives a runtime error.
 
+### Variants
+
+A variant becomes an immutable class with one factory per case. `tag` tells you which case it holds, and each case with a payload has a property that is `nil` or zero when another case is held.
+
+```idl
+variant Entry {
+    Blank;
+    Count: int32;
+    Note: string;
+}
+```
+
+```objc
+PolyGlueDemoEntry *entry = [PolyGlueDemoEntry note:@"Olá"];
+
+switch (entry.tag) {
+case PolyGlueDemoEntryTagBlank:
+    break;
+case PolyGlueDemoEntryTagCount:
+    NSLog(@"%d", entry.count);
+    break;
+case PolyGlueDemoEntryTagNote:
+    NSLog(@"%@", entry.note);
+    break;
+}
+```
+
+Swift sees `Entry.note("Olá")` and `entry.tag == .note`. Two variants are equal when they hold the same case with an equal payload. A tag that the native side never declared fails the call with `PolyGlueStatusInvalidDescriptor`.
+
+### Dates, timestamps and durations
+
+`date`, `timestamp` and `duration` become the support classes `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration`. They hold exact values and never depend on the device time zone.
+
+```objc
+PolyGlueDate *day = [PolyGlueDate dateWithYear:2024 month:2 day:29];
+PolyGlueTimestamp *now = [PolyGlueTimestamp timestampWithDate:[NSDate date]];
+PolyGlueDuration *wait = [PolyGlueDuration durationWithTimeInterval:1.5];
+```
+
+- `PolyGlueDate` has `year`, `month`, `day` and `daysSinceEpoch`, and converts to and from `NSDateComponents`. A day that does not exist, such as 2023-02-29, gives `nil`.
+- `PolyGlueTimestamp` counts microseconds since 1970-01-01T00:00:00Z. Converting an `NSDate` rounds down, so an instant before 1970 stays exact.
+- `PolyGlueDuration` counts signed nanoseconds. `timeInterval` gives seconds as a `double`.
+
+A date outside 0001-01-01 to 9999-12-31 that comes from another language fails the call with `PolyGlueStatusInvalidDescriptor`.
+
 ### Constants
 
 Public constants use the prefix and PascalCase, such as `PolyGlueDemoLowest` for `LOWEST`, and Swift sees them in camelCase, such as `lowest`. Scalars, enums and flags are `static const` values in `constants.h`, with exact integer limits and float bits, including `-0`. Strings, lists and arrays are immutable objects created once when the library loads.
@@ -582,8 +631,8 @@ The `objc` target rejects these IDL features today.
 - Async operations.
 - `Result` outside a direct return.
 - Sets and maps.
-- Variants.
-- `date`, `timestamp` and `duration`.
+- Variant payloads with interfaces, callbacks or buffers.
+- Lists, sets and map keys of dates, timestamps and durations.
 - Interface inheritance.
 - Overloads.
 - Generic records.

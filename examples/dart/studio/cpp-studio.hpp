@@ -1,0 +1,79 @@
+#ifndef POLYGLUE_EXAMPLE_CPP_STUDIO_HPP
+#define POLYGLUE_EXAMPLE_CPP_STUDIO_HPP
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "polyglue-native.hpp"
+
+namespace app::studio {
+
+// Answers the Dart studio check: it echoes and builds variants, dates, timestamps, durations and lists of records, and calls a Dart sorter with them.
+class CppStudio final : public Studio {
+   public:
+    std::vector<Tag> reverse(std::vector<Tag> tags) override {
+        std::reverse(tags.begin(), tags.end());
+        return tags;
+    }
+
+    Event echo(Event event) override {
+        return event;
+    }
+
+    std::string describe(Shape shape) override {
+        if (const auto* circle = std::get_if<Shape::Circle>(&shape.value)) {
+            return "circle " + circle->value.label;
+        }
+
+        if (const auto* label = std::get_if<Shape::Label>(&shape.value)) {
+            return "label " + label->value;
+        }
+
+        if (const auto* ratio = std::get_if<Shape::Ratio>(&shape.value)) {
+            return "ratio " + std::to_string(static_cast<int64_t>(ratio->value * 1000));
+        }
+
+        return "empty";
+    }
+
+    std::chrono::year_month_day nextDay(std::chrono::year_month_day day) override {
+        return std::chrono::year_month_day{std::chrono::sys_days{day} + std::chrono::days{1}};
+    }
+
+    polyglue::Timestamp later(polyglue::Timestamp at, std::chrono::nanoseconds by) override {
+        return at + std::chrono::duration_cast<std::chrono::microseconds>(by);
+    }
+
+    // Event number index falls on day index, at microsecond index, lasts minus index nanoseconds and holds its tag in every list.
+    std::vector<Event> events(int32_t count) override {
+        std::vector<Event> result;
+
+        for (int32_t index = 0; index < count; ++index) {
+            const Tag tag{"tag" + std::to_string(index), index};
+            const auto day = std::chrono::year_month_day{std::chrono::sys_days{std::chrono::days{index}}};
+            result.push_back(Event{day, polyglue::Timestamp{std::chrono::microseconds{index}}, std::chrono::nanoseconds{-index}, Shape{Shape::Circle{tag}}, {tag, tag}, {{tag}, {}}, {tag, std::nullopt}});
+        }
+
+        return result;
+    }
+
+    std::vector<Tag> sortWith(std::shared_ptr<Sorter> sorter, std::vector<Tag> tags) override {
+        return sorter->sort(std::move(tags));
+    }
+
+    Shape flipWith(std::shared_ptr<Sorter> sorter, Shape shape) override {
+        const std::chrono::year_month_day leapDay{std::chrono::year{2024}, std::chrono::February, std::chrono::day{29}};
+        return sorter->flip(std::move(shape), leapDay);
+    }
+};
+
+}  // namespace app::studio
+
+#endif

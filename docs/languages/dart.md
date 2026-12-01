@@ -265,6 +265,11 @@ Run an example from the repository root with `sh examples/flutter/login/check.sh
 | `list<T>` of scalars | `List<bool>`, `List<int>`, `List<BigInt>` or `List<double>` |
 | `list<string>`, `list<bytes>` | `List<String>`, `List<Uint8List>` |
 | `list<E>` of an enum or flags | `List<E>` |
+| `list<T>` of records, variants, optionals or lists | `List<T>`, read-only |
+| `variant` | `sealed class` with one `final class` per case |
+| `date` | `PolyGlueDate` |
+| `timestamp` | `PolyGlueTimestamp` |
+| `duration` | `PolyGlueDuration` |
 | `Result<T, E>` | `Result<T, E>` |
 | `Result<void, E>` | `VoidResult<E>` |
 | `async` operation returning `T` | `Future<T>` |
@@ -416,6 +421,63 @@ final grants = catalog.grants([Access.Read, Access.Write | Access.Remote]);
 catalog.close();
 ```
 
+Lists of records, variants, optionals and other lists work too. Each list crosses as one packed value, and every element goes through its own record or variant conversion. This comes from [studio_check.dart](../../examples/dart/studio/studio_check.dart).
+
+```idl
+record Tag {
+    label: string;
+    weight: int32;
+}
+
+interface Studio +cpp {
+    static create(): Studio;
+    reverse(tags: list<Tag>): list<Tag>;
+}
+```
+
+```dart
+final studio = Studio.create();
+final tags = studio.reverse([Tag('one', 1), Tag('two', 2)]);
+studio.close();
+```
+
+A `list<optional<Tag>>` keeps its absent elements as `null`. Lists of interface references, and lists of records that hold them, are not available yet.
+
+### Variants
+
+A variant becomes a `sealed class`. Each case is a `final class` named after the variant and the case, with its payload in `value`, so a `switch` over the cases is exhaustive.
+
+```idl
+variant Shape {
+    Circle: Tag;
+    Label: string;
+    Ratio: float64;
+    Empty;
+}
+```
+
+```dart
+final text = switch (shape) {
+  ShapeCircle(value: final tag) => 'circle ${tag.label}',
+  ShapeLabel(value: final label) => 'label $label',
+  ShapeRatio(value: final ratio) => 'ratio $ratio',
+  ShapeEmpty() => 'empty',
+};
+```
+
+### Dates and times
+
+`date`, `timestamp` and `duration` become small exact classes, because Dart's `DateTime` and `Duration` cannot hold every value.
+
+- `PolyGlueDate` is a calendar date from year 1 to 9999. Build it with `PolyGlueDate(2026, 12, 1)` or `PolyGlueDate.fromDaysSinceEpoch(days)`. A date that is not in the calendar throws an `ArgumentError`.
+- `PolyGlueTimestamp` counts UTC microseconds since 1970 as a `BigInt`. `fromDateTime` and `toDateTime` convert to and from `DateTime`, and `toDateTime` throws a `RangeError` when `DateTime` cannot hold the instant.
+- `PolyGlueDuration` counts nanoseconds as a `BigInt`. `fromDuration` converts a Dart `Duration`, and `toDuration` throws an `ArgumentError` for a duration finer than a microsecond instead of rounding it.
+
+```dart
+final next = studio.nextDay(PolyGlueDate(1999, 12, 31));
+final later = studio.later(PolyGlueTimestamp.fromDateTime(DateTime.utc(2026, 12, 1)), PolyGlueDuration.fromDuration(const Duration(days: 1)));
+```
+
 ### Constants
 
 A public constant becomes a top-level declaration in camelCase, exported from the package. A value Dart can evaluate at compile time is `const`. A `BigInt`, an array or a list of `BigInt` is `final` over an unmodifiable value, so nobody can change it. This comes from [constants_check.dart](../../examples/dart/constants/constants_check.dart).
@@ -554,10 +616,9 @@ In a module named `shop`, the C bind function becomes `polyglue_shop_interface_k
 
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
-- Lists of records and lists of interface references.
+- Lists of interface references, and lists of records that hold them.
+- Variant cases with interface references.
 - Sets and maps.
-- Variants.
-- `date`, `timestamp` and `duration`.
 - Optional and `bytes` constants.
 - Interface references in lists, inside the values of async operations and to interfaces with async operations.
 - Interface inheritance.

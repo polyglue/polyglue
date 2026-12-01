@@ -1,0 +1,38 @@
+record Tag {
+    label: string;
+    weight: int32;
+}
+
+variant Shape {
+    Circle: Tag;
+    Label: string;
+    Ratio: float64;
+    Empty;
+}
+
+record Event {
+    day: date;
+    at: timestamp;
+    took: duration;
+    shape: Shape;
+    tags: list<Tag>;
+    groups: list<list<Tag>>;
+    maybe: list<optional<Tag>>;
+}
+
+interface Sorter +dart {
+    sort(tags: list<Tag>): list<Tag>;
+    flip(shape: Shape, day: date): Shape;
+}
+
+interface Studio +cpp {
+    static create(): Studio;
+    reverse(tags: list<Tag>): list<Tag>;
+    echo(event: Event): Event;
+    describe(shape: Shape): string;
+    nextDay(day: date): date;
+    later(at: timestamp, by: duration): timestamp;
+    events(count: int32): list<Event>;
+    sortWith(sorter: Sorter, tags: list<Tag>): list<Tag>;
+    flipWith(sorter: Sorter, shape: Shape): Shape;
+}

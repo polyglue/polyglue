@@ -1,0 +1,20 @@
+#pragma once
+
+#include "polyglue-native.hpp"
+
+namespace objc_timeline::fixture {
+
+// The C++ timeline that Objective-C creates through Timeline.create().
+class CppTimeline final : public Timeline {
+   public:
+    Entry echo(Entry entry) override;
+    Flag flip(Flag flag) override;
+    std::optional<Entry> maybe(std::optional<Entry> entry) override;
+    std::chrono::year_month_day nextDay(std::chrono::year_month_day day) override;
+    ::polyglue::Timestamp shift(::polyglue::Timestamp at, std::chrono::nanoseconds by) override;
+    std::chrono::nanoseconds span(::polyglue::Timestamp from, ::polyglue::Timestamp to) override;
+    Event describe(Event event) override;
+    Entry visit(std::shared_ptr<Visitor> visitor, Event event) override;
+};
+
+}  // namespace objc_timeline::fixture

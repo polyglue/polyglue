@@ -1,0 +1,59 @@
+record Person {
+    name: string;
+    age: uint8;
+}
+
+variant Reply {
+    Found: Person;
+    Missing: string;
+    Count: int32;
+    Nothing;
+}
+
+variant Signal {
+    On;
+    Off;
+    Level: uint8;
+}
+
+enum Mood {
+    Calm = 1,
+    Busy = 2,
+}
+
+flags Access {
+    Read = 1,
+    Write = 2,
+}
+
+record Event {
+    day: date;
+    at: timestamp;
+    length: duration;
+    reminder: optional<timestamp>;
+    reply: Reply;
+    signal: Signal;
+    mood: Mood = Mood.Busy;
+    access: Access = Access.Write;
+}
+
+interface Listener +cpp +swift {
+    heard(reply: Reply, day: date): int32;
+}
+
+interface Timeline +cpp {
+    static create(): Timeline;
+    lookup(id: int32): Reply;
+    toggle(signal: Signal): Signal;
+    echo(event: Event): Event;
+    next(day: date): date;
+    shift(at: timestamp, by: duration): timestamp;
+    history(): list<Reply>;
+    first(replies: list<Reply>): optional<Reply>;
+    notify(listener: Listener, reply: Reply): int32;
+    static installScheduler(): void;
+}
+
+interface Scheduler +cpp {
+    async later(day: date, by: duration): Reply;
+}

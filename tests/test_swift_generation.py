@@ -60,10 +60,10 @@ def test_swift_lowers_nominal_values_in_nested_records(tmp_path):
     assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "cpp" / "polyglue-native.h").read_bytes()
     source = (output / "polyglue-native.swift").read_text(encoding="utf-8")
     assert "public enum Mode: Swift.Int32, Swift.Sendable" in source
-    assert "case Default = -2147483648" in source
+    assert "case `default` = -2147483648" in source and "case current = 7" in source
     assert "public struct Access: Swift.OptionSet, Swift.Sendable" in source
-    assert "public static let None: Self = []" in source
-    assert "public static let Remote: Self = Self(rawValue: 2147483648)" in source
+    assert "public static let none: Self = []" in source
+    assert "public static let remote: Self = Self(rawValue: 2147483648)" in source
     assert "private func polyglueFromNative(_ value: polyglue_modes_value_envelope) throws -> Envelope" in source
     assert "func configure(input: Envelope) throws -> Envelope" in source
 

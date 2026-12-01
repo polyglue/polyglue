@@ -6,6 +6,9 @@ export 'src/support/field_value.dart' show FieldValue;
 export 'src/support/polyglue_error.dart';
 export 'src/support/result.dart';
 export 'src/support/void_result.dart';
+{% for name in profile.exported_types(plan) %}
+export 'src/support/{{ name }}.dart';
+{% endfor %}
 {% if plan.constants %}
 export 'src/constants.dart';
 {% endif %}
@@ -13,7 +16,7 @@ export 'src/constants.dart';
 export 'src/{{ definition.type.c_name }}.dart';
 {% endfor %}
 {% for record in plan.records %}
-export 'src/{{ record.type.c_name }}.dart' show {{ record.type.cpp_name }};
+export 'src/{{ record.type.c_name }}.dart' show {{ record.type.cpp_name }}{% if record.type.variant %}{% for case in record.fields %}, {{ profile.case_name(record, case) }}{% endfor %}{% endif %};
 {% endfor %}
 {% for interface in plan.interfaces %}
 export 'src/{{ interface.c_name }}.dart';

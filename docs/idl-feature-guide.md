@@ -54,10 +54,10 @@ The examples leave out the factory and show only the operations that each sectio
 | [Service slots](#service-slots) | yes | yes | yes | yes | yes | yes | yes |
 | [Async operations](#async-operations) | yes | yes | yes | yes | no | yes | no |
 | [Results](#results) | yes | yes | yes | yes | yes | yes | yes |
-| [Lists of records and enums](#lists-of-records-and-enums) | yes | yes | yes | yes | yes | enums only | enums only |
+| [Lists of records and enums](#lists-of-records-and-enums) | yes | yes | yes | yes | yes | yes | enums only |
 | [Sets and maps](#sets-and-maps) | yes | yes | no | no | no | no | no |
-| [Variants](#variants) | yes | yes | no | no | no | no | no |
-| [Date and time](#date-and-time) | yes | yes | no | no | no | no | no |
+| [Variants](#variants) | yes | yes | yes | yes | yes | yes | yes |
+| [Date and time](#date-and-time) | yes | yes | yes | yes | yes | yes | yes |
 | [Constants](#constants) | yes | yes | yes | yes | yes | yes | yes |
 | [Interfaces as values](#interfaces-as-values) | yes | yes | arguments and results | arguments and results | no | no | arguments and results |
 | [Inheritance](#inheritance) | yes | yes | no | no | no | no | no |
@@ -203,7 +203,7 @@ demo::Mode mode = demo::Mode::Busy;
 ```
 
 ```swift
-let mode = Mode.Busy
+let mode = Mode.busy
 ```
 
 ```kotlin
@@ -229,7 +229,7 @@ auto access = demo::Access::Read | demo::Access::Write;
 ```
 
 ```swift
-let access: Access = [.Read, .Write]
+let access: Access = [.read, .write]
 ```
 
 ```kotlin
@@ -486,7 +486,7 @@ An implementation returns `polyglue::Result<std::string, demo::LoadError>::failu
 
 ## Lists of records and enums
 
-C, C++, Swift and Objective-C also accept lists of records, interface references, enums, flags, optional values and nested lists. Objective-C uses `NSArray`, with `NSNull` for an absent element.
+C, C++, Swift and Objective-C also accept lists of records, interface references, enums, flags, optional values and nested lists. Objective-C uses `NSArray`, with `NSNull` for an absent element. Dart accepts the same lists except lists of interface references and of records that hold them, as read-only `List` values with `null` for an absent element.
 
 ```idl
 record Item {
@@ -555,6 +555,8 @@ interface Store {
 | `date` | `std::chrono::year_month_day` |
 | `timestamp` | `polyglue::Timestamp`, a `std::chrono::sys_time` in microseconds |
 | `duration` | `std::chrono::nanoseconds` |
+
+In Swift a variant is an `enum` with associated values, such as `.circle(2.0)` and `.empty`, and a `date`, `timestamp` and `duration` are the exact wrappers `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration`, which convert to and from `Date` and `Duration` without rounding. In Kotlin a variant is a `sealed class` with one subclass per case, such as `Shape.Circle(2.0)` and `Shape.Empty`, and a `date`, `timestamp` and `duration` are `java.time.LocalDate`, `Instant` and `Duration`. In Objective-C a variant is an immutable class with one factory per case and a `tag`, such as `[PolyGlueDemoShape circle:2.0]`, and a `date`, `timestamp` and `duration` are the support classes `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration`, which Swift imports as `ObjcDate`, `ObjcTimestamp` and `ObjcDuration`. In Dart a variant is a `sealed class` with one `final class` per case, such as `ShapeCircle(2.0)` and `const ShapeEmpty()`, and a `date`, `timestamp` and `duration` are the exact wrappers `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration`, which convert to and from `DateTime` and `Duration` without rounding. In JavaScript a `date` is a `PolyGlueDate`, and a `timestamp` and a `duration` are exact `bigint` values. A variant is a frozen object tagged by its case, such as `{ tag: "Circle", value: 2 }`, built with `Shape.Circle(2)`.
 
 ## Constants
 

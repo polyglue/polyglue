@@ -27,3 +27,33 @@ interface Checker +cpp +js {
     login(user: string): Result<int32, Denial>;
     reset(user: string): Result<void, Failure>;
 }
+
+variant Shape {
+    Circle: float64;
+    Label: string;
+    Badge: Failure;
+    Point;
+}
+
+record Event {
+    title: string;
+    day: date;
+    at: timestamp;
+    length: duration;
+    shape: Shape;
+    previous: optional<Shape>;
+}
+
+variant Holder {
+    Owner: Planner;
+    Empty;
+}
+
+interface Planner +cpp +js {
+    static create(): Planner;
+    static verify(other: Planner): int32;
+    next(event: Event): Event;
+    shift(day: date, at: timestamp, length: duration): timestamp;
+    grow(shape: Shape): Shape;
+    keep(holder: Holder): Holder;
+}

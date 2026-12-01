@@ -14,6 +14,10 @@ class WordLayout:
         self.record_byte_slots: dict[str, tuple[tuple[int, str, str], ...]] = {}
 
         for record in plan.records:
+            if record.type.variant:
+                self.add_variant(record.type, record.fields, span, target)
+                continue
+
             self.records[record.type.c_name] = self.checked_width(record.fields, span, target)
             self.record_checks[record.type.c_name] = self.field_checks(record.fields)
             self.record_byte_slots[record.type.c_name] = self.field_byte_slots(record.fields)
@@ -22,6 +26,15 @@ class WordLayout:
             for operation in interface.operations:
                 self.checked_width(operation.arguments, span, target)
                 self.check_width(self.width(operation.result), span, target)
+
+    # A variant crosses as its tag word followed by the active case, so its width is the widest case and its byte slots are those of every case after the tag.
+    def add_variant(self, variant: NativeType, cases: tuple[NativeField, ...], span: SourceSpan, target: str) -> None:
+        payloads = [case.type for case in cases if case.type.c_name != "void"]
+        width = 1 + max((self.width(payload) for payload in payloads), default=0)
+        self.check_width(width, span, target)
+        self.records[variant.c_name] = width
+        self.record_checks[variant.c_name] = ((0, len(cases) - 1),)
+        self.record_byte_slots[variant.c_name] = tuple((index + 1, f".payload.{case.c_member}{path}", kind) for case in cases if case.type.c_name != "void" for index, path, kind in self.byte_slots(case.type))
 
     def width(self, native_type: NativeType) -> int:
         if native_type.optional_payload is not None:

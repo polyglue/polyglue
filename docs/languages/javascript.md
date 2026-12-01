@@ -284,6 +284,10 @@ In TypeScript, `set`, `get` and `observe` are typed by the token. The full examp
 | `array<float32>`, `array<float64>` | `Float32Array`, `Float64Array` |
 | `list<T>` of scalars, `string`, `bytes`, enums or flags | `ReadonlyArray<T>` |
 | `Result<T, E>` | `{ ok: true; value: T } \| { ok: false; error: E }` |
+| `variant Shape` | `{ tag: "Circle"; value: number } \| ...` |
+| `date` | `PolyGlueDate` |
+| `timestamp` | `bigint` of UTC microseconds |
+| `duration` | `bigint` of nanoseconds |
 | `interface Store` | `Store` |
 | `void` | `void` |
 
@@ -451,6 +455,38 @@ if (login.ok) {
 
 A business error is an ordinary failure result, never an exception. A JavaScript implementation returns `{ ok: true, value }` or `{ ok: false, error }`. Returning anything without a boolean `ok` is a runtime failure, so the caller gets `PolyGlueError`, not a business error.
 
+### Variants
+
+A variant value is a frozen object tagged by its case name, with the payload in `value`. A case without a payload has no `value`. TypeScript sees a discriminated union, so you reach the payload after checking `tag`. Build a value with the generated constructors, which check the payload, or pass any object with a known `tag` and a valid `value`.
+
+```idl
+variant Shape { Circle: float64; Label: string; Badge: Failure; Point; }
+```
+
+```ts
+const grown = planner.grow(Shape.Circle(1.5));
+
+if (grown.tag === "Circle") {
+    console.log(grown.value);
+}
+```
+
+An unknown tag or a wrong payload throws a `TypeError`. A tag from C++ that the IDL does not declare fails with `PolyGlueStatus.InvalidDescriptor`.
+
+### Dates, timestamps and durations
+
+A `date` is a `PolyGlueDate`: a calendar date between 0001-01-01 and 9999-12-31 with no time and no time zone, so it never moves to another day. Create one with `new PolyGlueDate(year, month, day)` or `PolyGlueDate.fromEpochDays(days)`. An invalid day, such as February 29 in 1900, throws a `RangeError`.
+
+A `timestamp` is a `bigint` of UTC microseconds since 1970, and a `duration` is a `bigint` of nanoseconds. Both are exact over the whole 64-bit range, including negative instants. `PolyGlueTimestamp.fromDate(date)` and `PolyGlueTimestamp.toDate(microseconds)` convert to and from a JavaScript `Date`. A `Date` holds whole milliseconds, so `toDate` throws a `RangeError` instead of rounding a finer value.
+
+```ts
+import { Event, PolyGlueDate, PolyGlueTimestamp, Shape } from "./generated/polyglue-wasm.mjs";
+
+const event = new Event("launch", new PolyGlueDate(2000, 2, 29), PolyGlueTimestamp.fromDate(new Date(0)), 5n, Shape.Point());
+const next = planner.next(event);
+console.log(next.day.toString(), PolyGlueTimestamp.toDate(next.at));
+```
+
 ### Constants
 
 A public constant becomes a frozen export named in SCREAMING_SNAKE_CASE. A 64-bit constant is a `bigint` with its exact value, a float keeps its exact value and sign, including `-0`, and a list or array constant is a frozen array.
@@ -548,8 +584,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Async operations and `Promise` results.
 - Lists of records.
 - Sets and maps.
-- Variants.
-- `date`, `timestamp` and `duration`.
+- Variants whose payload is an interface reference, a callback or a buffer. No target generates them yet.
 - Interface references inside lists.
 - Interface inheritance.
 - Overloads.

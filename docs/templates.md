@@ -117,6 +117,7 @@ Every template can also use these helpers:
 | `dart/pubspec.yaml.jinja` | `dart` | One file per module | `plan`, `profile` |
 | `dart/record.dart.jinja` | `dart` | One file per record | `members`, `profile`, `record` |
 | `dart/result.dart.jinja` | `dart` | Partial | The including template's variables |
+| `dart/variant.dart.jinja` | `dart` | One file per variant | `members`, `profile`, `record` |
 | `kotlin/arrays.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/async-consumer.cpp.jinja` | `kotlin` | Partial | The including template's variables |
 | `kotlin/async-provider.cpp.jinja` | `kotlin` | Partial | The including template's variables |
@@ -133,6 +134,7 @@ Every template can also use these helpers:
 | `kotlin/record.kt.jinja` | `kotlin` | One file per record | `members`, `profile`, `record` |
 | `kotlin/registry.kt.jinja` | `kotlin` | One file per interface | `interface`, `profile` |
 | `kotlin/results.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
+| `kotlin/variant.kt.jinja` | `kotlin` | One file per variant | `members`, `profile`, `record` |
 | `native-word-operations.cpp.jinja` | `dart`, `wasm` | Partial | The including template's variables |
 | `native/async-completion.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
 | `native/async-delivery.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
@@ -191,10 +193,13 @@ Every template can also use these helpers:
 | `objc/result.mm.jinja` | `objc` | One file per `Result` type | `profile`, `result` |
 | `objc/umbrella.h.jinja` | `objc` | One file per module | `plan`, `profile` |
 | `objc/value-conversions.jinja` | `objc` | Partial | The including template's variables |
+| `objc/variant-tag.h.jinja` | `objc` | One file per variant | `profile`, `variant` |
+| `objc/variant.h.jinja` | `objc` | One file per variant | `profile`, `variant` |
+| `objc/variant.mm.jinja` | `objc` | One file per variant | `profile`, `variant` |
 | `swift/arrays.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/async-consumer.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/async-provider.swift.jinja` | `swift` | Partial | The including template's variables |
-| `swift/bindings.swift.jinja` | `swift` | One file per module | `arena_values`, `constant_names`, `error_enums`, `members`, `plan`, `throwing_types` |
+| `swift/bindings.swift.jinja` | `swift` | One file per module | `arena_values`, `constant_names`, `error_enums`, `members`, `plan`, `throwing_types`, `variant_cases` |
 | `swift/constants.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/enums.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/lists.swift.jinja` | `swift` | Partial | The including template's variables |
@@ -202,6 +207,7 @@ Every template can also use these helpers:
 | `swift/optional.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/record-lists.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/results.swift.jinja` | `swift` | Partial | The including template's variables |
+| `swift/variant.swift.jinja` | `swift` | Partial | The including template's variables |
 | `tagged-word-codecs.cpp.jinja` | `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `wasm/bindings.cpp.jinja` | `wasm` | One file per module | `plan`, `profile` |
 | `wasm/bindings.d.mts.jinja` | `wasm` | One file per module | `plan`, `profile` |

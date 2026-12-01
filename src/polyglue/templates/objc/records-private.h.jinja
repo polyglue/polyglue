@@ -172,6 +172,8 @@ struct ObjcConversion<{{ optional.c_name }}> {
 
 {% if payload.record %}
         capture.requireObject(value, [{{ profile.prefix }}{{ payload.cpp_name }} class]);
+{% elif payload.temporal %}
+        capture.requireObject(value, [{{ profile.type(payload) | replace(" *", "") }} class]);
 {% endif %}
         return {{ optional.c_name }}_some({% if profile.is_object(payload) %}{{ from_objc(payload, "value") }}{% elif payload.boolean %}capture.captureBoolean(value){% else %}capture.captureNumber<{{ payload.c_name }}>(value){% endif %});
     }

@@ -22,8 +22,8 @@ def test_swift_constants_are_exact_camel_case_values(tmp_path):
     assert "public let largest: Swift.UInt64 = 18446744073709551615" in source
     assert "public let negativeZero: Swift.Float = Swift.Float(bitPattern: 2147483648)" in source
     assert "public let weights: Swift.ContiguousArray<Swift.Double> = Swift.ContiguousArray<Swift.Double>([Swift.Double(bitPattern: 4602678819172646912), Swift.Double(bitPattern: 9223372036854775808)" in source
-    assert "public let modes: Swift.Array<Mode> = Swift.Array<Mode>([Mode.Pending, Mode.Active])" in source
-    assert "public let defaultMode: Mode = Mode.Active" in source
+    assert "public let modes: Swift.Array<Mode> = Swift.Array<Mode>([Mode.pending, Mode.active])" in source
+    assert "public let defaultMode: Mode = Mode.active" in source
 
 
 def test_swift_enum_and_flags_lists_cross_as_validated_raw_values(tmp_path):

@@ -57,6 +57,7 @@ DIAGNOSTICS = (
     Diagnostic("KOTLIN_BRIDGE_LIMIT", ERROR, "A value crossing the Kotlin bridge has too many scalar fields", "Split the record or pass part of it separately."),
     Diagnostic("KOTLIN_NAME_COLLISION", ERROR, "Two generated Kotlin names collide", "Rename one declaration or give it an explicit target name."),
     Diagnostic("KOTLIN_PARAMETER_LIMIT", ERROR, "An operation has more parameters than the Kotlin bridge allows", "Group parameters into a record."),
+    Diagnostic("KOTLIN_SDK_FLOOR", ERROR, "Dates, timestamps or durations need a higher Android API level", "Set targets.kotlin.min_sdk to 26 or higher, where java.time is available."),
     Diagnostic("MODULE_ALIAS_REQUIRED", ERROR, "A module import needs an alias", "Add `as Alias` to the import."),
     Diagnostic("MODULE_NOT_SYMBOL", ERROR, "A module name is used where a declaration is expected", "Import or reference a declaration inside the module."),
     Diagnostic("MODULE_REQUIRED", ERROR, "The command needs a single module", "Use a module YAML or choose one module."),

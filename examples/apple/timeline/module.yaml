@@ -1,0 +1,7 @@
+module:
+  name: timeline
+sources: [timeline.idl]
+targets:
+  cpp:
+    namespace: app::timeline
+  swift: {}

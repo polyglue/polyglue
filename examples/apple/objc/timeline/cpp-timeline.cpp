@@ -1,0 +1,91 @@
+#include "cpp-timeline.hpp"
+
+#include <chrono>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+
+namespace objc_timeline::fixture {
+
+// Each case changes in a way a test can recognize, so a case or payload that crossed wrongly cannot look like a pass.
+Entry CppTimeline::echo(Entry entry) {
+    if (std::holds_alternative<Entry::Count>(entry.value)) {
+        return Entry{Entry::Count{std::get<Entry::Count>(entry.value).value + 1}};
+    }
+
+    if (std::holds_alternative<Entry::Ratio>(entry.value)) {
+        return Entry{Entry::Ratio{std::get<Entry::Ratio>(entry.value).value * 2}};
+    }
+
+    if (std::holds_alternative<Entry::Note>(entry.value)) {
+        return Entry{Entry::Note{std::get<Entry::Note>(entry.value).value + "!"}};
+    }
+
+    if (std::holds_alternative<Entry::Spot>(entry.value)) {
+        const auto point = std::get<Entry::Spot>(entry.value).value;
+        return Entry{Entry::Spot{Point{point.y, point.x}}};
+    }
+
+    if (std::holds_alternative<Entry::Feeling>(entry.value)) {
+        const auto mood = std::get<Entry::Feeling>(entry.value).value;
+        return Entry{Entry::Feeling{mood == Mood::Calm ? Mood::Busy : Mood::Calm}};
+    }
+
+    if (std::holds_alternative<Entry::Maybe>(entry.value)) {
+        const auto value = std::get<Entry::Maybe>(entry.value).value;
+        return Entry{Entry::Maybe{value.has_value() ? std::optional<int32_t>(*value + 1) : std::nullopt}};
+    }
+
+    return Entry{Entry::Count{0}};
+}
+
+Flag CppTimeline::flip(Flag flag) {
+    if (std::holds_alternative<Flag::Off>(flag.value)) {
+        return Flag{Flag::Level{1}};
+    }
+
+    if (std::holds_alternative<Flag::Level>(flag.value)) {
+        return Flag{Flag::Weight{static_cast<float>(std::get<Flag::Level>(flag.value).value) / 2.0f}};
+    }
+
+    return Flag{Flag::Off{}};
+}
+
+std::optional<Entry> CppTimeline::maybe(std::optional<Entry> entry) {
+    if (!entry.has_value()) {
+        return Entry{Entry::Note{"none"}};
+    }
+
+    if (std::holds_alternative<Entry::Blank>(entry->value)) {
+        return std::nullopt;
+    }
+
+    return echo(*entry);
+}
+
+std::chrono::year_month_day CppTimeline::nextDay(std::chrono::year_month_day day) {
+    return std::chrono::year_month_day{std::chrono::sys_days{day} + std::chrono::days{1}};
+}
+
+::polyglue::Timestamp CppTimeline::shift(::polyglue::Timestamp at, std::chrono::nanoseconds by) {
+    return at + std::chrono::floor<std::chrono::microseconds>(by);
+}
+
+std::chrono::nanoseconds CppTimeline::span(::polyglue::Timestamp from, ::polyglue::Timestamp to) {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(to - from);
+}
+
+Event CppTimeline::describe(Event event) {
+    const auto later = event.later.has_value() ? std::nullopt : std::optional<std::chrono::year_month_day>(event.day);
+    return Event{nextDay(event.day), event.at + std::chrono::microseconds{1}, event.took * 2, echo(std::move(event.entry)), later};
+}
+
+Entry CppTimeline::visit(std::shared_ptr<Visitor> visitor, Event event) {
+    auto entry = event.entry;
+    const auto day = event.day;
+    return visitor->visit(std::move(event), std::move(entry), day);
+}
+
+}  // namespace objc_timeline::fixture

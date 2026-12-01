@@ -1,0 +1,86 @@
+{% set types = record.fields | map(attribute="type") | rejectattr("c_name", "eq", "void") | list %}
+import 'dart:ffi';
+{% if profile.uses_binary(types) %}
+import 'dart:typed_data';
+{% endif %}
+
+{% for name in profile.model_imports(types) %}
+import '{{ name }}.dart';
+{% endfor %}
+{% if record.type.owned_name %}
+import 'support/dart_bridge.dart';
+{% endif %}
+{% for name in profile.support_imports(types) %}
+import 'support/{{ name }}.dart';
+{% endfor %}
+{% if profile.needs_scalar_codec(types) %}
+import 'support/scalar_values.dart';
+{% endif %}
+{% if profile.uses_arrays(types) %}
+import 'support/scalar_arrays.dart' as _polyglueArray;
+{% endif %}
+{% if profile.uses_value_lists(types) %}
+import 'support/value_lists.dart' as _polyglueList;
+{% endif %}
+{% if types %}
+import 'support/result_value.dart';
+{% endif %}
+import 'support/polyglue_error.dart';
+
+/// One of the cases of the {{ record.type.cpp_name }} variant.
+sealed class {{ record.type.cpp_name }} {
+    const {{ record.type.cpp_name }}();
+}
+{% for case in record.fields %}
+{% set name = profile.case_name(record, case) %}
+
+final class {{ name }} extends {{ record.type.cpp_name }} {
+{% if case.type.c_name == "void" %}
+    const {{ name }}();
+
+    @override
+    bool operator ==(Object other) => other is {{ name }};
+
+    @override
+    int get hashCode => {{ loop.index0 }};
+{% else %}
+{% set payload = case.type.optional_payload or case.type %}
+{% if payload.array_element or payload.list_element or payload.record_element or payload.value_kind == "POLYGLUE_VALUE_BYTES" %}
+    {{ name }}({{ profile.type(case.type) }} value) : value = {{ profile.validate(case.type, "snapshotResultValue(value)") }};
+{% elif profile.validate(case.type, "value") == "value" %}
+    const {{ name }}(this.value);
+{% else %}
+    {{ name }}({{ profile.type(case.type) }} value) : value = {{ profile.validate(case.type, "value") }};
+{% endif %}
+
+    final {{ profile.type(case.type) }} value;
+
+    @override
+    bool operator ==(Object other) => other is {{ name }} && sameResultValue(value, other.value);
+
+    @override
+    int get hashCode => Object.hash({{ loop.index0 }}, resultValueHash(value));
+{% endif %}
+}
+{% endfor %}
+
+{% if profile.readable(record.type) %}
+{{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values{% endif %}) => switch (words[offset]) {
+{% for case in record.fields %}
+    {{ loop.index0 }} => {% if case.type.c_name == "void" %}const {{ profile.case_name(record, case) }}(){% else %}{{ profile.case_name(record, case) }}({{ profile.decode(case.type, "words", "offset + 1", "values") }}){% endif %},
+{% endfor %}
+    _ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor),
+};
+
+{% endif %}
+void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values, PolyGlueStatus invalid{% endif %}) {
+    switch (value) {
+{% for case in record.fields %}
+        case {{ profile.case_name(record, case) }}({% if case.type.c_name != "void" %}value: final payload{% endif %}):
+            words[offset] = {{ loop.index0 }};
+{% if case.type.c_name != "void" %}
+            {{ profile.encode(case.type, "payload", "words", "offset + 1", "values", "invalid") }}
+{% endif %}
+{% endfor %}
+    }
+}

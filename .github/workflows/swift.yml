@@ -172,6 +172,19 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/collections/swift/CollectionsCheck.swift "$work/modules/libCollectionsBindings.a" "$work/collections-native/libcollections-core.a" "$work/collections-native/support/libpolyglue-runtime.a" -lc++ -o "$work/collections"
           "$work/collections" | grep -Fq "Swift collections passed"
 
+      - name: Variants and time
+        run: |
+          work="$PWD/build/apple"
+          bundle="$work/timeline-swift"
+          uv run --locked polyglue generate --target swift --config examples/apple/timeline/module.yaml --output "$bundle"
+          uv run --locked polyglue generate --target cpp --config examples/apple/timeline/module.yaml --output "$work/timeline-cpp"
+          cmake -S examples/apple/timeline/cpp -B "$work/timeline-native" -DPOLYGLUE_GENERATED_DIR="$work/timeline-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/timeline-native" --parallel --target timeline-core
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name TimelineBindings -emit-module -emit-module-path "$work/modules/TimelineBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libTimelineBindings.a"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/timeline/swift/TimelineCheck.swift "$work/modules/libTimelineBindings.a" "$work/timeline-native/libtimeline-core.a" "$work/timeline-native/support/libpolyglue-runtime.a" -lc++ -o "$work/timeline"
+          "$work/timeline" | grep -Fq "Swift timeline passed"
+          TZ=America/Sao_Paulo "$work/timeline" | grep -Fq "Swift timeline passed"
+
       - name: Custom templates
         run: |
           work="$PWD/build/apple"

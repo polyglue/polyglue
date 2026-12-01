@@ -12,8 +12,10 @@ const compiledRoute = `/compiled/${compiledFile}`;
 const routes = new Map([
     ["/generated/polyglue-wasm.mjs", generatedPath],
     ["/generated/support/wasm/byte-values.mjs", resolve(support, "byte-values.mjs")],
+    ["/generated/support/wasm/polyglue-date.mjs", resolve(support, "polyglue-date.mjs")],
     ["/generated/support/wasm/polyglue-error.mjs", resolve(support, "polyglue-error.mjs")],
     ["/generated/support/wasm/polyglue-status.mjs", resolve(support, "polyglue-status.mjs")],
+    ["/generated/support/wasm/polyglue-timestamp.mjs", resolve(support, "polyglue-timestamp.mjs")],
     ["/generated/support/wasm/wasm-bridge.mjs", resolve(support, "wasm-bridge.mjs")],
     ["/generated/support/wasm/word-values.mjs", resolve(support, "word-values.mjs")],
     [compiledRoute, compiledPath],

@@ -7,6 +7,7 @@ import 'polyglue_byte_values.dart';
 import 'polyglue_bytes_view.dart';
 import 'polyglue_token.dart';
 import 'polyglue_error.dart';
+import 'record_list_codec.dart';
 import 'scalar_arrays.dart';
 import 'text_values.dart';
 import 'value_lists.dart';

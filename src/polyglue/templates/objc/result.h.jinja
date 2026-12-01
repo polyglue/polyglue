@@ -4,6 +4,9 @@
 #pragma once
 
 #import <Foundation/Foundation.h>
+{% if profile.uses_time([success, failure]) %}
+#import <polyglue/objc-time.h>
+{% endif %}
 {% for header in imports %}
 #import "{{ header }}.h"
 {% endfor %}

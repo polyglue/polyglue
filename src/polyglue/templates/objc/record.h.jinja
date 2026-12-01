@@ -3,6 +3,9 @@
 
 #import <Foundation/Foundation.h>
 {% set imports, classes, protocols = profile.forward_declarations(record.fields | map(attribute="type") | list) %}
+{% if profile.uses_time(record.fields | map(attribute="type") | list) %}
+#import <polyglue/objc-time.h>
+{% endif %}
 {% for header in imports %}
 #import "{{ header }}.h"
 {% endfor %}

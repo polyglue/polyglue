@@ -56,6 +56,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `KOTLIN_BRIDGE_LIMIT` | error | A value crossing the Kotlin bridge has too many scalar fields. | Split the record or pass part of it separately. |
 | `KOTLIN_NAME_COLLISION` | error | Two generated Kotlin names collide. | Rename one declaration or give it an explicit target name. |
 | `KOTLIN_PARAMETER_LIMIT` | error | An operation has more parameters than the Kotlin bridge allows. | Group parameters into a record. |
+| `KOTLIN_SDK_FLOOR` | error | Dates, timestamps or durations need a higher Android API level. | Set targets.kotlin.min_sdk to 26 or higher, where java.time is available. |
 | `MODULE_ALIAS_REQUIRED` | error | A module import needs an alias. | Add `as Alias` to the import. |
 | `MODULE_NOT_SYMBOL` | error | A module name is used where a declaration is expected. | Import or reference a declaration inside the module. |
 | `MODULE_REQUIRED` | error | The command needs a single module. | Use a module YAML or choose one module. |

@@ -30,6 +30,7 @@ SETTINGS = (
     ConfigSetting("targets.objc.module", "target", "string", "Clang module name", None, "The module name in PascalCase", False, "replace"),
     ConfigSetting("targets.objc.prefix", "target", "string", "Objective-C identifier prefix or empty", None, "`PolyGlue` plus the module name in PascalCase", False, "replace"),
     ConfigSetting("targets.kotlin.package", "target", "string", "dotted Java identifiers, not starting with java or kotlin", None, "`polyglue.generated.<module>`", False, "replace"),
+    ConfigSetting("targets.kotlin.min_sdk", "target", "integer", "Android API level of at least 21", 26, "`26`", False, "replace"),
     ConfigSetting("targets.dart.package", "target", "string", "lowercase Dart package name", None, "`polyglue_generated_<module>`", False, "replace"),
     ConfigSetting("targets.<target>.templates.directory", "target", "string", "folder inside the module directory", None, "None", True, "replace"),
     ConfigSetting("targets.<target>.templates.overrides.<template>", "target", "string", "file inside the module directory, keyed by a built-in template ID", None, "None", True, "replace"),

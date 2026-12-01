@@ -43,7 +43,7 @@ from polyglue.variant_body import VariantBody
 
 ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 REFERENCE_TARGETS = {"c", "cpp"}
-RECORD_LIST_TARGETS = {"c", "cpp", "swift", "objc", "kotlin"}
+RECORD_LIST_TARGETS = {"c", "cpp", "swift", "objc", "kotlin", "dart"}
 NAMES = frozenset({("c", "name"), ("cpp", "name")})
 VOID = NativeType(("void",), "void", "void")
 CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
@@ -192,9 +192,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             types[identity] = NativeType(identity, f"{prefix}_value_{c_name}", cpp_name)
 
         if isinstance(declaration.body, VariantBody):
-            if target not in REFERENCE_TARGETS:
-                raise unsupported("Variants currently require the C or C++ target", declaration.span)
-
             types[identity] = NativeType(identity, f"{prefix}_variant_{c_name}", cpp_name, variant=True)
 
         if isinstance(declaration.body, CallableSignature):
@@ -296,9 +293,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         collect_layouts(layouts, arrays, lists, (field.type for field in fields))
 
         for field in fields:
-            if reaches(field.type, "temporal") and target not in REFERENCE_TARGETS:
-                raise unsupported("Dates, timestamps and durations currently require the C or C++ target", entries[identity][0].span)
-
             if reaches(field.type, "set_key") and target not in REFERENCE_TARGETS:
                 raise unsupported("Sets and maps currently require the C or C++ target", entries[identity][0].span)
 
@@ -705,9 +699,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if result.stream and target not in REFERENCE_TARGETS:
             raise unsupported("Streams currently require the C or C++ target", method.metadata.span)
 
-        if target not in REFERENCE_TARGETS and any(reaches(item, "temporal") for item in (result, *(argument.type for argument in arguments))):
-            raise unsupported("Dates, timestamps and durations currently require the C or C++ target", method.metadata.span)
-
         if target not in REFERENCE_TARGETS and any(reaches(item, "set_key") for item in (result, *(argument.type for argument in arguments))):
             raise unsupported("Sets and maps currently require the C or C++ target", method.metadata.span)
 
@@ -862,8 +853,11 @@ def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, 
         reserve(cpp_name, cpp_names, case.metadata.span)
         payload = VOID if case.payload is None else lower_type(case.payload, scope, types, prefix)
 
-        if payload.captures_providers or payload.captures_buffers or payload.stream or payload.cancellation:
-            raise unsupported("Variant payloads with interface references, callbacks or buffers are not implemented", case.metadata.span)
+        # A direct interface reference is an owned token that the variant copies, retains and releases like a record field.
+        direct_reference = payload.interface and not payload.callback
+
+        if (payload.captures_providers and not direct_reference) or payload.captures_buffers or payload.stream or payload.cancellation:
+            raise unsupported("Variant payloads with callbacks, buffers or nested interface references are not implemented", case.metadata.span)
 
         cases.append(NativeField(case.name, c_name, cpp_name, payload))
 

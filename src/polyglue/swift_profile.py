@@ -1,3 +1,4 @@
+from polyglue.name_words import NAME_WORDS
 from polyglue.native_names import lower_names
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -83,6 +84,8 @@ RESERVED_TYPES = {
     "PolyGlueAsyncCancellation",
     "PolyGlueAsyncNotification",
     "PolyGlueArray",
+    "PolyGlueDate",
+    "PolyGlueDuration",
     "PolyGlueList",
     "PolyGlueNativeABI",
     "PolyGlueProvider",
@@ -90,6 +93,7 @@ RESERVED_TYPES = {
     "PolyGlueResult",
     "PolyGlueRuntimeError",
     "PolyGlueServiceObserver",
+    "PolyGlueTimestamp",
     "PolyGlueValue",
     "PolyGlueVoidResult",
     "Self",
@@ -99,6 +103,7 @@ RESERVED_TYPES = {
     "UnsafeMutablePointer",
     "UnsafeMutableRawPointer",
 }
+TEMPORAL_NAMES = {"date": "PolyGlueDate", "timestamp": "PolyGlueTimestamp", "duration": "PolyGlueDuration"}
 SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)} | {"float": "Float", "double": "Double"}
 
 
@@ -114,8 +119,10 @@ def swift_identifier(name: str) -> str:
     return f"`{name}`" if name in KEYWORDS else name
 
 
+# A date and a variant validate what they read, so every value that holds one can fail to convert.
 def swift_throwing_types(plan: NativePlan) -> set[str]:
-    throwing = {definition.type.c_name for definition in plan.enums} | {result.c_name for result in plan.results}
+    throwing = {definition.type.c_name for definition in plan.enums} | {result.c_name for result in plan.results} | {"polyglue_date"}
+    throwing.update(record.type.c_name for record in plan.records if record.type.variant)
     throwing.update(value.c_name for value in plan.optionals)
     throwing.update(value.c_name for value in plan.record_lists)
 
@@ -150,6 +157,9 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset())
 
     if native_type.boolean:
         return "Swift.Bool"
+
+    if native_type.temporal:
+        return TEMPORAL_NAMES[native_type.temporal]
 
     if native_type.array_element is not None:
         collection = "Array" if native_type.identity[0] == "list" else "ContiguousArray"
@@ -199,3 +209,12 @@ def swift_arena_values(plan: NativePlan) -> list[NativeRecord | NativeType]:
 # Swift names constants in camelCase (section 7.2), while the shared plan carries the C++ names.
 def swift_constant_names(plan: NativePlan, span: SourceSpan) -> dict[str, str]:
     return {constant.c_name: lower_names(constant.logical_name, span)[1] for constant in plan.constants}
+
+
+# Swift names enum cases, flags members and variant cases in camelCase (section 7.2).
+def swift_member_names(plan: NativePlan) -> dict[tuple[str, int], str]:
+    return {(definition.type.c_name, member.value): NAME_WORDS.resolve(member.logical_name, "camelCase") for definition in plan.enums for member in definition.members}
+
+
+def swift_variant_cases(plan: NativePlan) -> dict[tuple[str, str], str]:
+    return {(record.type.c_name, case.c_name): NAME_WORDS.resolve(case.logical_name, "camelCase") for record in plan.records if record.type.variant for case in record.fields}

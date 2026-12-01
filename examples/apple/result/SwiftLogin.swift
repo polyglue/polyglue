@@ -2,7 +2,7 @@ import ResultBindings
 
 final class SwiftLogin: LoginService {
     func login(email: String, password: String) async throws -> Result<Session, LoginError> {
-        password.isEmpty ? .failure(.InvalidCredentials) : .success(Session(userId: email))
+        password.isEmpty ? .failure(.invalidCredentials) : .success(Session(userId: email))
     }
 
     func logout() async throws -> PolyGlueVoidResult<String> {

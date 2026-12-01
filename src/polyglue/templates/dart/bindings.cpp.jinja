@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, write_value, release_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 #include "polyglue-native.h"
 
@@ -12,8 +12,11 @@
 #include <polyglue/dart-provider.hpp>
 #include <polyglue/dart-services.hpp>
 #include <polyglue/word-references.hpp>
-{% if plan.lists %}
+{% if profile.packed_lists(plan) %}
 #include <polyglue/list-views.hpp>
+{% endif %}
+{% if profile.record_lists(plan) %}
+#include <polyglue/record-list-words.hpp>
 {% endif %}
 
 namespace polyglue_dart = polyglue::dart;
@@ -30,13 +33,17 @@ namespace {{ plan.namespace }}::detail {
 class WordBridge {
    public:
 {% filter indent(4, first=true) %}
-{% for layout in plan.value_layouts + plan.results %}
-{{ codec(layout, profile, jni=false, packed_lists=plan.lists) | trim }}
+{% for layout in plan.value_layouts + plan.results if not (layout.record_element is defined and layout.record_element) %}
+{{ codec(layout, profile, jni=false, packed_lists=profile.packed_lists(plan)) | trim }}
+
+{% endfor %}
+{% for list in profile.record_lists(plan) %}
+{{ record_list_codec(list, profile) | trim }}
 
 {% endfor %}
 {% for interface in plan.interfaces if not interface.has_async and interface.implementable_in("dart") %}
 {% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile, "polyglue_dart", packed_lists=plan.lists) -}}
+{{ provide(operation, loop.index0, profile, "polyglue_dart", packed_lists=profile.packed_lists(plan)) -}}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
@@ -106,7 +113,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-{{ decode_arguments(operation, profile, packed_lists=plan.lists) }}
+{{ decode_arguments(operation, profile, packed_lists=profile.packed_lists(plan)) }}
 {% if output_width %}
     {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% else %}

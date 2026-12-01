@@ -21,7 +21,9 @@ OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
 C_PREFIX = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 DART_PACKAGE = re.compile(r"[a-z][a-z0-9_]*")
 OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
-TARGET_KEYS = {"c": {"prefix", "include_prefix"}, "cpp": {"namespace", "naming", "include_prefix"}, "swift": set(), "objc": {"module", "prefix"}, "kotlin": {"package"}, "dart": {"package"}, "wasm": set()}
+DEFAULT_MIN_SDK = 26
+MIN_SDK_FLOOR = 21
+TARGET_KEYS = {"c": {"prefix", "include_prefix"}, "cpp": {"namespace", "naming", "include_prefix"}, "swift": set(), "objc": {"module", "prefix"}, "kotlin": {"package", "min_sdk"}, "dart": {"package"}, "wasm": set()}
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 MAX_MANIFESTS = 256
 AFFIX = re.compile(r"[A-Za-z0-9_]*")
@@ -136,13 +138,14 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     objc_module = setting(document, blocks, "objc", "module", valid_clang_module)
     objc_prefix = parse_objc_prefix(document, blocks.get("objc", {}))
     kotlin_package = setting(document, blocks, "kotlin", "package", valid_kotlin_package)
+    kotlin_min_sdk = parse_min_sdk(document, blocks.get("kotlin", {}))
     dart_package = setting(document, blocks, "dart", "package", valid_dart_package)
     include_prefixes = {target: prefix for target in ("c", "cpp") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
     templates = {target: parse_templates(document, block["templates"], target) for target, block in blocks.items() if "templates" in block}
     limits = parse_limits(document, config)
     cpp_naming = naming(document, blocks.get("cpp", {}), "targets.cpp.naming")
 
-    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, limits, cpp_naming, include_prefixes, templates, tuple(dependencies), document)
+    return SourceManifest(path, tuple(name.split(".")), version, sources, excludes, tuple(edges), tuple(blocks), outputs, c_prefix, cpp_namespace, objc_module, objc_prefix, kotlin_package, dart_package, limits, cpp_naming, include_prefixes, templates, tuple(dependencies), document, kotlin_min_sdk)
 
 
 def naming(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> NamingPolicy:
@@ -163,6 +166,20 @@ def naming(document: ConfigDocument, block: dict[str, ConfigValue], label: str) 
         rules[category] = NamingRule(settings.get("case"), settings.get("prefix"), settings.get("suffix"))
 
     return NamingPolicy(rules)
+
+
+# The Android API level the generated Kotlin must run on, which decides whether java.time is available.
+def parse_min_sdk(document: ConfigDocument, block: dict[str, ConfigValue]) -> int:
+    if "min_sdk" not in block:
+        return DEFAULT_MIN_SDK
+
+    value = block["min_sdk"]
+
+    # Booleans are integers in Python, so they are excluded explicitly.
+    if type(value) is not int or value < MIN_SDK_FLOOR:
+        raise document.error("CONFIG_VALUE", f"targets.kotlin.min_sdk must be an integer of at least {MIN_SDK_FLOOR}", "targets.kotlin.min_sdk")
+
+    return value
 
 
 def parse_limits(document: ConfigDocument, config: dict[str, ConfigValue]) -> dict[str, int]:

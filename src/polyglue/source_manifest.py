@@ -28,6 +28,7 @@ class SourceManifest:
     templates: dict[str, TemplateSettings]
     aliases: tuple[str, ...]
     document: ConfigDocument
+    kotlin_min_sdk: int
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

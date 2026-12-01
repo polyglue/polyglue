@@ -1,5 +1,5 @@
-import { Access, Denial, Failure, MODES, Mode, NAMES, SMALLEST, loadBindings } from "./bundle/polyglue-wasm.mjs";
-import type { Bindings, Checker } from "./bundle/polyglue-wasm.mjs";
+import { Access, Denial, Event, Failure, Holder, MODES, Mode, NAMES, PolyGlueDate, PolyGlueTimestamp, SMALLEST, Shape, loadBindings } from "./bundle/polyglue-wasm.mjs";
+import type { Bindings, Checker, Planner } from "./bundle/polyglue-wasm.mjs";
 
 // A result is a discriminated union, so TypeScript reaches the value or the error only after checking ok.
 export async function check(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<number> {
@@ -43,5 +43,43 @@ export async function check(createModule: (options: Record<string, unknown>) => 
     const smallest: bigint = SMALLEST;
     const first: Mode | undefined = MODES[0];
     checker.close();
-    return total + Number(smallest > 0n) + (first ?? 0) + missing + Number(untagged.ok);
+    return total + Number(smallest > 0n) + (first ?? 0) + missing + Number(untagged.ok) + (await planShapes(bindings));
+}
+
+// A variant is a discriminated union on its tag, a date is a calendar wrapper and a timestamp and a duration are bigint.
+async function planShapes(bindings: Bindings): Promise<number> {
+    const planner: Planner & { close(): void } = bindings.Planner.create();
+    const event = new Event("launch", new PolyGlueDate(2000, 2, 29), PolyGlueTimestamp.fromDate(new Date(0)), 5n, Shape.Circle(1.5), { previous: Shape.Point() });
+    const next: Event = planner.next(event);
+    const shape: Shape = planner.grow(Shape.Badge(new Failure(1, "x")));
+    let total = next.day.year + Number(planner.shift(next.day, next.at, next.length) > 0n);
+
+    switch (shape.tag) {
+        case "Circle":
+            total += shape.value;
+            break;
+        case "Label":
+            total += shape.value.length;
+            break;
+        case "Badge":
+            total += shape.value.code;
+            break;
+        case "Point":
+            break;
+    }
+
+    const circle: Extract<Shape, { readonly tag: "Circle" }> = Shape.Circle(2);
+    // @ts-expect-error An empty case has no value.
+    const empty: number = Shape.Point().value;
+    // @ts-expect-error A case payload keeps its type.
+    Shape.Label(3);
+    // @ts-expect-error A JavaScript Date is not a calendar date.
+    planner.shift(new Date(0), 0n, 0n);
+    // @ts-expect-error A timestamp is a bigint, not a number.
+    planner.shift(next.day, 0, 0n);
+    const holder: Holder = planner.keep(Holder.Empty());
+    total += holder.tag === "Empty" ? 1 : 0;
+    const moment: Date = PolyGlueTimestamp.toDate(next.at);
+    planner.close();
+    return total + circle.value + empty + moment.getTime();
 }

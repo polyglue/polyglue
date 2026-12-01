@@ -49,6 +49,9 @@ import 'support/dart_bridge.dart';
 {% if profile.uses_exchange(interface) %}
 import 'support/polyglue_exchange.dart';
 {% endif %}
+{% for name in profile.support_imports(types) %}
+import 'support/{{ name }}.dart';
+{% endfor %}
 {% if profile.uses_arrays(types) %}
 import 'support/scalar_arrays.dart' as _polyglueArray;
 {% endif %}

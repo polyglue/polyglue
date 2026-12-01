@@ -11,13 +11,13 @@ struct NominalCheck {
     static func verifyCppProvider() throws {
         try ConfigurationFixture.install()
         let api = try ServiceRegistry.get(Configuration.self)
-        let response = try api.configure(input: Envelope(settings: Settings(mode: .Default, access: [.Read, .Remote])))
-        precondition(response.settings.mode.rawValue == Int32.min && response.settings.access == .All)
-        let empty = try api.configure(input: Envelope(settings: Settings(mode: .Current, access: .None)))
+        let response = try api.configure(input: Envelope(settings: Settings(mode: .default, access: [.read, .remote])))
+        precondition(response.settings.mode.rawValue == Int32.min && response.settings.access == .all)
+        let empty = try api.configure(input: Envelope(settings: Settings(mode: .current, access: .none)))
         precondition(empty.settings.access.isEmpty && Mode(rawValue: 42) == nil)
 
         do {
-            _ = try api.configure(input: Envelope(settings: Settings(mode: .Current, access: Access(rawValue: 2))))
+            _ = try api.configure(input: Envelope(settings: Settings(mode: .current, access: Access(rawValue: 2))))
             preconditionFailure("Native call accepted an unknown flag bit")
         } catch let error as PolyGlueRuntimeError {
             precondition(error.status == .invalidArgument)

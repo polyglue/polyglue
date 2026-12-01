@@ -68,6 +68,79 @@ function verifyJavaScriptChecker(api, bindings) {
     throws((error) => error instanceof PolyGlueError, () => Checker.verify(unknown), "an undeclared enum element from JavaScript must fail");
 }
 
+function floorDivide(dividend, divisor) {
+    const quotient = dividend / divisor;
+    return dividend % divisor !== 0n && dividend < 0n !== divisor < 0n ? quotient - 1n : quotient;
+}
+
+function grow(api, shape) {
+    const { Failure, Shape } = api;
+
+    switch (shape.tag) {
+        case "Circle":
+            return Shape.Circle(shape.value * 2);
+        case "Label":
+            return Shape.Label(`${shape.value}!`);
+        case "Badge":
+            return Shape.Badge(new Failure(shape.value.code + 1, shape.value.detail));
+        default:
+            return Shape.Circle(1);
+    }
+}
+
+// JavaScript calls the C++ planner, so dates, timestamps, durations and variants cross from C++, and malformed values fail at the boundary.
+function verifyNativePlanner(api, planner) {
+    const { Event, Failure, Holder, PolyGlueDate, PolyGlueError, PolyGlueTimestamp, Shape } = api;
+    const leap = new PolyGlueDate(2000, 2, 29);
+    const next = planner.next(new Event("launch", leap, -1n, -3n, Shape.Label("go")));
+    check(next.day.toString() === "2000-03-01" && next.day instanceof PolyGlueDate, "a date differs");
+    check(next.at === 0n && next.length === -6n, "a timestamp or duration differs");
+    check(next.shape.tag === "Label" && next.shape.value === "go!" && Object.isFrozen(next.shape), "a variant differs");
+    check(next.previous !== null && next.previous.tag === "Label" && next.previous.value === "go", "an optional variant differs");
+    check(planner.shift(leap, -1n, 1500n) === 951782400000000n, "a negative instant must stay exact");
+    check(planner.shift(PolyGlueDate.fromEpochDays(0), 2n ** 60n, -1n) === 2n ** 60n - 1n, "a timestamp beyond the safe integer range must stay exact");
+
+    const badge = planner.grow(Shape.Badge(new Failure(1, "x")));
+    check(badge.tag === "Badge" && badge.value instanceof Failure && badge.value.code === 2, "a record payload differs");
+    check(planner.grow(Shape.Point()).tag === "Circle" && planner.grow(Shape.Point()).value === 1, "an empty case differs");
+    check(planner.grow({ tag: "Circle", value: 2 }).value === 4, "a plain tagged object is a variant");
+
+    throws((error) => error instanceof TypeError, () => planner.grow({ tag: "Square", value: 1 }), "an unknown case must be rejected");
+    throws((error) => error instanceof TypeError, () => Shape.Circle("wide"), "a wrong payload must be rejected");
+    throws((error) => error instanceof TypeError, () => planner.shift(new Date(0), 0n, 0n), "a JavaScript Date is not a calendar date");
+    throws((error) => error instanceof RangeError, () => new PolyGlueDate(1900, 2, 29), "1900 is not a leap year");
+    throws((error) => error instanceof PolyGlueError, () => planner.next(new Event("end", new PolyGlueDate(9999, 12, 31), 0n, 0n, Shape.Point())), "a date after 9999-12-31 from C++ must fail");
+
+    const kept = planner.keep(Holder.Owner(javaScriptPlanner(api)));
+
+    try {
+        check(kept.tag === "Owner" && kept.value.grow(Shape.Point()).tag === "Circle", "a JavaScript planner must come back inside a variant");
+    } finally {
+        kept.value.close();
+    }
+
+    check(planner.keep(Holder.Empty()).tag === "Empty", "an empty holder differs");
+
+    check(PolyGlueTimestamp.toDate(-1000n).toISOString() === "1969-12-31T23:59:59.999Z" && PolyGlueTimestamp.fromDate(new Date(-1)) === -1000n, "a Date conversion differs");
+    throws((error) => error instanceof RangeError, () => PolyGlueTimestamp.toDate(-1n), "a Date conversion must not round");
+}
+
+// A JavaScript planner uses floor division for negative durations and hands a planner inside a variant back to its caller.
+function javaScriptPlanner(api) {
+    const { Event, PolyGlueDate } = api;
+    return {
+        next: (event) => new Event(event.title, PolyGlueDate.fromEpochDays(event.day.epochDays + 1), event.at + 1n, event.length * 2n, grow(api, event.shape), { previous: event.shape }),
+        shift: (day, at, length) => at + BigInt(day.epochDays) * 86400000000n + floorDivide(length, 1000n),
+        grow: (shape) => grow(api, shape),
+        keep: (holder) => holder,
+    };
+}
+
+// C++ calls a JavaScript planner, so the same values cross from JavaScript.
+function verifyJavaScriptPlanner(api, bindings) {
+    check(bindings.Planner.verify(javaScriptPlanner(api)) === 5, "C++ must accept the JavaScript planner");
+}
+
 export async function verifyInterop(createModule, api) {
     verifyConstants(api);
 
@@ -81,4 +154,14 @@ export async function verifyInterop(createModule, api) {
     }
 
     verifyJavaScriptChecker(api, bindings);
+
+    const planner = bindings.Planner.create();
+
+    try {
+        verifyNativePlanner(api, planner);
+    } finally {
+        planner.close();
+    }
+
+    verifyJavaScriptPlanner(api, bindings);
 }

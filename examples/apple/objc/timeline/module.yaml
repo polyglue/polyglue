@@ -1,0 +1,7 @@
+module:
+  name: objc_timeline
+sources: [timeline.idl]
+targets:
+  objc:
+    module: TimelineBindings
+    prefix: PolyGlueTimeline

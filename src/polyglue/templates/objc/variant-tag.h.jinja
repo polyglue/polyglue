@@ -1,0 +1,10 @@
+#pragma once
+
+#import <Foundation/Foundation.h>
+
+/// The case a {{ variant.type.cpp_name }} holds.
+typedef NS_ENUM(uint32_t, {{ profile.variant_tag(variant.type) }}) {
+{% for case in variant.fields %}
+    {{ profile.variant_tag(variant.type) }}{{ case.cpp_name }} = {{ loop.index0 }},
+{% endfor %}
+} NS_SWIFT_NAME({{ variant.type.cpp_name }}Tag);

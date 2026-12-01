@@ -13,7 +13,9 @@ from polyglue.source_span import SourceSpan
 from polyglue.word_layout import WordLayout
 
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
-RESERVED_TYPES = {"Array", "BigInt", "Bindings", "Context", "Error", "ImplementableServiceType", "Map", "Object", "PolyGlueError", "ProviderOwner", "ReadonlyArray", "ServiceObservation", "ServiceType", "Services", "TypeError", "WasmBridge", "WeakMap", "WeakSet", "services"} | set(WASM_ARRAY_TYPES.values())
+TIME_HELPERS = {"PolyGlueDate", "PolyGlueTimestamp"}
+BRIDGE_NAMES = {"Array", "BigInt", "Bindings", "Context", "Error", "ImplementableServiceType", "Map", "Object", "PolyGlueError", "ProviderOwner", "ReadonlyArray", "ServiceObservation", "ServiceType", "Services", "TypeError", "WasmBridge", "WeakMap", "WeakSet", "services"}
+RESERVED_TYPES = BRIDGE_NAMES | TIME_HELPERS | set(WASM_ARRAY_TYPES.values())
 
 
 class WasmProfile:
@@ -78,6 +80,10 @@ class WasmProfile:
         if native_type.c_name == "void":
             return "void"
 
+        # A date is a calendar wrapper, and a timestamp and a duration are exact bigint microseconds and nanoseconds.
+        if native_type.temporal:
+            return "PolyGlueDate" if native_type.temporal == "date" else "bigint"
+
         return "bigint" if TYPES[native_type.c_name][0] == 64 else "number"
 
     # A returned interface reference is a proxy that the caller closes.
@@ -133,6 +139,10 @@ class WasmProfile:
             helper = "requireText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "snapshotBytes"
             return f"{helper}({value})"
 
+        # A variant is any object with a known tag and a valid payload, normalized into a frozen value.
+        if native_type.variant:
+            return f"polyglueRequire{native_type.cpp_name}({value})"
+
         if native_type.record:
             return f'requireRecord({value}, polyglue{native_type.cpp_name}Instances, "{native_type.cpp_name}")'
 
@@ -142,6 +152,12 @@ class WasmProfile:
 
         if native_type.nominal:
             return f"polyglueRequire{native_type.cpp_name}({value})"
+
+        if native_type.temporal == "date":
+            return f"PolyGlueDate.require({value})"
+
+        if native_type.temporal:
+            return f"requireInteger({value}, 64, true)"
 
         width, signed = TYPES[native_type.c_name]
         return f"requireInteger({value}, {width}, {signed})"
@@ -187,6 +203,9 @@ class WasmProfile:
         if native_type.nominal:
             return f"{words}[{offset}] = BigInt.asUintN(32, BigInt({self.validate(native_type, value)}))"
 
+        if native_type.temporal == "date":
+            return f"{words}[{offset}] = BigInt.asUintN(64, BigInt({self.validate(native_type, value)}.epochDays))"
+
         return f"{words}[{offset}] = BigInt.asUintN(64, BigInt({self.validate(native_type, value)}))"
 
     @staticmethod
@@ -231,6 +250,12 @@ class WasmProfile:
         if native_type.nominal:
             signed = "true" if native_type.nominal == "enum" else "false"
             return f"polyglueRequire{native_type.cpp_name}(decodeInteger({words}[{offset}], 32, {signed}))"
+
+        if native_type.temporal == "date":
+            return f"PolyGlueDate.decode({words}[{offset}])"
+
+        if native_type.temporal:
+            return f"decodeInteger({words}[{offset}], 64, true)"
 
         width, signed = TYPES[native_type.c_name]
         return f"decodeInteger({words}[{offset}], {width}, {signed})"

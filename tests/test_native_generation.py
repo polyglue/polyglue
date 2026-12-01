@@ -317,7 +317,7 @@ interface Store { load(input: Settings): Settings; }
     assert r'Swift.String? = "\u{0}\u{1f4a1}\u{22}\u{24}"' in swift
     assert "Swift.Float(bitPattern: 2147483648)" in swift
     assert "Swift.Double(bitPattern: 1)" in swift
-    assert "Mode = Mode.Ready" in swift
+    assert "Mode = Mode.ready" in swift
     assert "Swift.Int32)" in swift
 
     kotlin = (tmp_path / "kotlin/kotlin/polyglue/generated/demo/Settings.kt").read_text(encoding="utf-8")
@@ -994,7 +994,7 @@ def test_optional_record_operation_fingerprint_tracks_payload_layout(tmp_path):
     assert original.interfaces[0].operations[0].async_contract != changed.interfaces[0].operations[0].async_contract
 
 
-@pytest.mark.parametrize(("declarations", "message"), [("record Badge { owners: list<Service>; } interface Service { id(): int32; }", "Lists of records currently require the C or C\\+\\+ target")])
+@pytest.mark.parametrize(("declarations", "message"), [("record Badge { owners: list<Service>; } interface Service { id(): int32; }", "Dart lists of interface references, or of values that hold them, are not implemented")])
 def test_interface_references_require_a_native_target(tmp_path, declarations, message):
     compiler = Compiler.from_file(project(tmp_path, declarations))
 
@@ -1230,9 +1230,8 @@ def test_variants_lower_tagged_cases_with_owned_and_plain_layouts(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("variant Reply { Text: string; }", "swift", "Variants currently require the C or C\\+\\+ target"),
-        ("interface Service { id(): int32; } variant Reply { Service: Service; }", "cpp", "Variant payloads with interface references, callbacks or buffers are not implemented"),
-        ("variant Reply { Data: DataRef; }", "cpp", "Variant payloads with interface references, callbacks or buffers are not implemented"),
+        ("callback Done(): void; variant Reply { Done: Done; }", "cpp", "Variant payloads with callbacks, buffers or nested interface references are not implemented"),
+        ("variant Reply { Data: DataRef; }", "cpp", "Variant payloads with callbacks, buffers or nested interface references are not implemented"),
         ("variant Reply { One; One; }", "cpp", "NATIVE_NAME_COLLISION|Duplicate"),
     ],
 )
@@ -1247,10 +1246,6 @@ def test_temporal_types_lower_to_checked_epoch_values(tmp_path):
 
     assert [(field.type.c_name, field.type.temporal) for field in plan.records[0].fields] == [("polyglue_date", "date"), ("polyglue_timestamp", "timestamp"), ("polyglue_duration", "duration")]
     assert "polyglue_demo_value_event" in plan.checked_types()
-
-    for name, declarations in (("field", "record Event { day: date; }"), ("operation", "interface Calendar { shift(by: duration): optional<timestamp>; }")):
-        with pytest.raises(SemanticError, match="Dates, timestamps and durations currently require the C or C\\+\\+ target"):
-            Compiler.from_file(project(tmp_path / name, declarations)).validate("dart")
 
 
 def test_public_constants_render_exact_c_and_cpp_values(tmp_path):

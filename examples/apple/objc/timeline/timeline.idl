@@ -1,0 +1,49 @@
+record Point {
+    x: float64;
+    y: float64;
+}
+
+enum Mood {
+    Calm = 0,
+    Busy = 1,
+}
+
+variant Entry {
+    Blank;
+    Count: int32;
+    Ratio: float64;
+    Note: string;
+    Spot: Point;
+    Feeling: Mood;
+    Maybe: optional<int32>;
+}
+
+variant Flag {
+    Off;
+    Level: int32;
+    Weight: float32;
+}
+
+record Event {
+    day: date;
+    at: timestamp;
+    took: duration;
+    entry: Entry;
+    later: optional<date>;
+}
+
+interface Timeline +cpp {
+    static create(): Timeline;
+    echo(entry: Entry): Entry;
+    flip(flag: Flag): Flag;
+    maybe(entry: optional<Entry>): optional<Entry>;
+    nextDay(day: date): date;
+    shift(at: timestamp, by: duration): timestamp;
+    span(from: timestamp, to: timestamp): duration;
+    describe(event: Event): Event;
+    visit(visitor: Visitor, event: Event): Entry;
+}
+
+interface Visitor +cpp +objc {
+    visit(event: Event, entry: Entry, day: date): Entry;
+}

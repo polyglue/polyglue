@@ -1,0 +1,153 @@
+{% from "objc/value-conversions.jinja" import from_objc, to_objc %}
+{% set name = profile.prefix ~ variant.type.cpp_name %}
+{% set tag = profile.variant_tag(variant.type) %}
+{% set payloads = variant.fields | rejectattr("type.c_name", "eq", "void") | list %}
+#import "records-private.h"
+{% if payloads | selectattr("type.float_width") | list %}
+#include <polyglue/float-word.hpp>
+{% endif %}
+
+{% macro stored(case) -%}
+stored{{ case.cpp_name }}
+{%- endmacro %}
+{% macro equal(case) -%}
+{% if profile.is_object(case.type) %}({{ stored(case) }} == other->{{ stored(case) }} || [{{ stored(case) }} isEqual:other->{{ stored(case) }}]){% elif case.type.float_width %}polyglue::FloatWord::comparable({{ stored(case) }}) == polyglue::FloatWord::comparable(other->{{ stored(case) }}){% else %}{{ stored(case) }} == other->{{ stored(case) }}{% endif %}
+{%- endmacro %}
+{% macro hash(case) -%}
+{% if profile.is_object(case.type) %}{{ stored(case) }}.hash{% elif case.type.float_width %}static_cast<NSUInteger>(polyglue::FloatWord::comparable({{ stored(case) }})){% else %}static_cast<NSUInteger>({{ stored(case) }}){% endif %}
+{%- endmacro %}
+@implementation {{ name }} {
+    {{ tag }} storedTag;
+{% for case in payloads %}
+    {{ profile.type(case.type) }}{% if not profile.is_object(case.type) %} {% endif %}{{ stored(case) }};
+{% endfor %}
+}
+
+{% for case in variant.fields %}
+{% if case.type.c_name == "void" %}
++ (instancetype){{ profile.case_name(case) }} {
+    {{ name }} *variant = [super new];
+    variant->storedTag = {{ tag }}{{ case.cpp_name }};
+    return variant;
+}
+{% else %}
++ (instancetype){{ profile.case_name(case) }}:({{ profile.parameter_type(case.type) }})value {
+{% if profile.is_object(case.type) and not case.type.optional_payload %}
+    if (value == nil) {
+        [NSException raise:NSInvalidArgumentException format:@"The {{ profile.case_name(case) }} case of {{ variant.type.cpp_name }} requires a value"];
+    }
+
+{% endif %}
+    {{ name }} *variant = [super new];
+    variant->storedTag = {{ tag }}{{ case.cpp_name }};
+    variant->{{ stored(case) }} = {% if profile.copies_field(case.type) %}[value copy]{% elif case.type.boolean %}value != 0{% else %}value{% endif %};
+    return variant;
+}
+{% endif %}
+
+{% endfor %}
+- ({{ tag }})tag {
+    return storedTag;
+}
+{% for case in payloads %}
+
+- ({{ profile.type(case.type) | trim }}){{ profile.case_name(case) }} {
+    return {{ stored(case) }};
+}
+{% endfor %}
+
++ (BOOL)accessInstanceVariablesDirectly {
+    return NO;
+}
+
+- (BOOL)isEqual:(id)object {
+    if (self == object) {
+        return YES;
+    }
+
+    if (![object isKindOfClass:[{{ name }} class]]) {
+        return NO;
+    }
+
+    {{ name }} *other = object;
+
+    if (storedTag != other->storedTag) {
+        return NO;
+    }
+
+{% if payloads %}
+    switch (storedTag) {
+{% for case in payloads %}
+    case {{ tag }}{{ case.cpp_name }}:
+        return {{ equal(case) }};
+{% endfor %}
+    default:
+        return YES;
+    }
+{% else %}
+    return YES;
+{% endif %}
+}
+
+- (NSUInteger)hash {
+{% if payloads %}
+    switch (storedTag) {
+{% for case in payloads %}
+    case {{ tag }}{{ case.cpp_name }}:
+        return {{ hash(case) }} * 31 + storedTag;
+{% endfor %}
+    default:
+        return storedTag;
+    }
+{% else %}
+    return storedTag;
+{% endif %}
+}
+
+@end
+
+{% for native in (variant.type.c_name, variant.type.owned_name) if native %}
+// A tag native code does not declare is rejected, so a newer case never turns into a wrong one.
+{{ profile.type(variant.type) }}polyglue::ObjcConversion<{{ variant.type.c_name }}>::toObjc({{ native }} value) {
+{% if native == variant.type.owned_name %}
+    if (value.initialized != 1) {
+        throw RuntimeError(Status::InvalidDescriptor);
+    }
+
+{% endif %}
+    switch (value.tag) {
+{% for case in variant.fields %}
+    case {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}:
+{% if case.type.c_name == "void" %}
+        return [{{ name }} {{ profile.case_name(case) }}];
+{% else %}
+        return [{{ name }} {{ profile.case_name(case) }}:{{ to_objc(case.type, "value.payload." ~ case.c_member, profile) }}];
+{% endif %}
+{% endfor %}
+    default:
+        throw RuntimeError(Status::InvalidDescriptor);
+    }
+}
+
+{% endfor %}
+{{ variant.type.c_name }} polyglue::ObjcConversion<{{ variant.type.c_name }}>::fromObjc({{ profile.type(variant.type) }}value{% if variant.type.owned_name %}, polyglue::ObjcValues& capture{% endif %}) {
+{% if variant.type.owned_name %}
+    capture.requireExactObject(value, [{{ name }} class]);
+{% endif %}
+    {{ variant.type.c_name }} result{};
+    result.tag = static_cast<uint32_t>(value.tag);
+{% if payloads %}
+
+    switch (value.tag) {
+{% for case in payloads %}
+    case {{ tag }}{{ case.cpp_name }}:
+        result.payload.{{ case.c_member }} = {{ from_objc(case.type, "value." ~ profile.case_name(case)) }};
+        break;
+{% endfor %}
+    default:
+        break;
+    }
+{% endif %}
+
+    return result;
+}

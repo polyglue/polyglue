@@ -3,7 +3,7 @@
 {% set optional_fields = record.fields | selectattr("type.optional_payload") | list %}
 {% set optional_comparison = optional_fields | selectattr("type.optional_payload.value_kind", "equalto", "POLYGLUE_VALUE_BYTES") | list + optional_fields | selectattr("type.optional_payload.float_width") | list %}
 {% set sequence_fields = [] %}
-{% for field in record.fields if (field.type.optional_payload or field.type).array_element or (field.type.optional_payload or field.type).list_element %}
+{% for field in record.fields if (field.type.optional_payload or field.type).array_element or (field.type.optional_payload or field.type).list_element or (field.type.optional_payload or field.type).record_element %}
 {% set _ = sequence_fields.append(field) %}
 {% endfor %}
 {% set wrapped_fields = [] %}
@@ -13,7 +13,7 @@
 {% macro default_name(field) -%}_polyglueDefault{{ field.cpp_name[0] | upper }}{{ field.cpp_name[1:] }}{%- endmacro %}
 {% macro parameter(field) -%}
 {% if profile.wraps_default(field) %}_polyglueFields.FieldValue<{{ profile.type(field.type) }}> {{ field.cpp_name }} = _polyglueFields.omittedFieldValue
-{%- else %}{{ "this." if field.type.record or field.type.nominal or field.type.interface else profile.type(field.type) ~ " " }}{{ field.cpp_name }}{% if field.default is not none %} = {{ field | dart_default(members) }}{% endif %}
+{%- else %}{{ "this." if field.type.record or field.type.nominal or field.type.interface or field.type.temporal else profile.type(field.type) ~ " " }}{{ field.cpp_name }}{% if field.default is not none %} = {{ field | dart_default(members) }}{% endif %}
 {%- endif %}
 {%- endmacro %}
 {% macro initialize(field) -%}
@@ -47,6 +47,9 @@ import 'support/dart_bridge.dart';
 {% if wrapped_fields %}
 import 'support/field_value.dart' as _polyglueFields;
 {% endif %}
+{% for name in profile.support_imports(record.fields | map(attribute="type")) %}
+import 'support/{{ name }}.dart';
+{% endfor %}
 {% if profile.needs_scalar_codec(record.fields | map(attribute="type")) %}
 import 'support/scalar_values.dart';
 {% endif %}
@@ -68,7 +71,7 @@ import 'support/polyglue_exchange.dart';
 {% endif %}
 
 final class {{ record.type.cpp_name }} {
-    {{ record.type.cpp_name }}({% for field in required_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if named_fields %}{{ ", " if required_fields }}{{ "{" }}{% for field in named_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }}{% endif %}){% for field in record.fields if not (field.type.record or field.type.nominal or field.type.interface) %}{{ " : " if loop.first else ", " }}{{ initialize(field) }}{% endfor %};
+    {{ record.type.cpp_name }}({% for field in required_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if named_fields %}{{ ", " if required_fields }}{{ "{" }}{% for field in named_fields %}{{ parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }}{% endif %}){% for field in record.fields if not (field.type.record or field.type.nominal or field.type.interface or field.type.temporal) %}{{ " : " if loop.first else ", " }}{{ initialize(field) }}{% endfor %};
 
 {% for field in wrapped_fields %}
     static final {{ profile.type(field.type.optional_payload or field.type) }} {{ default_name(field) }} = {{ field | dart_default(members) }};

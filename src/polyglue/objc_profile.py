@@ -16,6 +16,8 @@ METHOD_FAMILY = re.compile(r"(?:alloc|copy|init|mutableCopy|new)(?:[A-Z]|$)")
 OBJECT_PROPERTIES = {"class", "debugDescription", "description", "hash", "isProxy", "superclass"}
 IMPORT_TYPES = {"Any", "AnyObject", "Error", "Foundation", "NSObject", "ObjcProvider", "Self", "Swift"}
 SYSTEM_MODULES = {"Combine", "Darwin", "Dispatch", "Foundation", "ObjectiveC", "Swift"}
+TIME_CLASSES = {"date": "PolyGlueDate", "timestamp": "PolyGlueTimestamp", "duration": "PolyGlueDuration"}
+VARIANT_MEMBERS = {"tag"}
 
 
 class ObjcProfile:
@@ -85,6 +87,22 @@ class ObjcProfile:
 
                 symbols.add(options_symbol)
 
+            if record.type.variant:
+                tag_symbol = self.variant_tag(record.type)
+
+                if tag_symbol in symbols:
+                    raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C variant tag symbol is already used: {tag_symbol}", span)
+
+                symbols.add(tag_symbol)
+
+                for case in record.fields:
+                    name = self.case_name(case)
+
+                    if name in OBJECT_PROPERTIES or name in VARIANT_MEMBERS or METHOD_FAMILY.match(name):
+                        raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C variant case conflicts with an NSObject member, the tag property or an ARC convention: {case.cpp_name}", span)
+
+                continue
+
             for field in record.fields:
                 if field.cpp_name in OBJECT_PROPERTIES or METHOD_FAMILY.match(field.cpp_name):
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C property conflicts with an NSObject member or ARC convention: {field.cpp_name}", span)
@@ -128,6 +146,9 @@ class ObjcProfile:
         if native_type.value_kind:
             return "NSString *" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "NSData *"
 
+        if native_type.temporal:
+            return TIME_CLASSES[native_type.temporal] + " *"
+
         if native_type.record:
             return f"{self.prefix}{native_type.cpp_name} *"
 
@@ -146,7 +167,7 @@ class ObjcProfile:
 
     @staticmethod
     def is_object(native_type: NativeType) -> bool:
-        return native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or native_type.optional_payload is not None or native_type.record_element is not None or bool(native_type.result_arguments)
+        return native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.optional_payload is not None or native_type.record_element is not None or bool(native_type.result_arguments)
 
     # A result class is named after its success and failure types, such as ItemLoadErrorResult.
     @classmethod
@@ -209,6 +230,18 @@ class ObjcProfile:
         classes = {f"{self.prefix}{inner.cpp_name}" for inner in nested if inner.record or (inner.interface and inner.cpp_name in self.call_only)}
         protocols = {f"{self.prefix}{inner.cpp_name}" for inner in nested if inner.interface and inner.cpp_name not in self.call_only}
         return sorted(imports), sorted(classes), sorted(protocols)
+
+    # Dates, timestamps and durations are support classes, so a header that reaches one imports them.
+    def uses_time(self, types: list[NativeType]) -> bool:
+        return any(inner.temporal for native_type in types for inner in self.nested_types(native_type))
+
+    # A variant case is a class factory and an accessor, both named after the case in lower camel case.
+    @staticmethod
+    def case_name(case: NativeField) -> str:
+        return case.cpp_name[:1].lower() + case.cpp_name[1:]
+
+    def variant_tag(self, variant: NativeType) -> str:
+        return f"{self.prefix}{variant.cpp_name}Tag"
 
     # A string constant is built from its exact UTF-8 bytes, so embedded NUL and every scalar value survive.
     def constant_object(self, native_type: NativeType, value: ScalarValue, members: dict[tuple[str, int], str]) -> str:
@@ -300,6 +333,13 @@ class ObjcProfile:
                 files[f"objc/{self.stem(array.c_name)}.{extension}"] = contents.encode("utf-8")
 
         for record in plan.records:
+            if record.type.variant:
+                for template, name in (("variant-tag.h", f"{self.stem(record.type.c_name)}-tag.h"), ("variant.h", f"{self.stem(record.type.c_name)}.h"), ("variant.mm", f"{self.stem(record.type.c_name)}.mm")):
+                    contents = environment.get_template(f"objc/{template}.jinja").render(variant=record, profile=self)
+                    files[f"objc/{name}"] = contents.encode("utf-8")
+
+                continue
+
             groups = ("", "-options") if record.omittable_fields else ("",)
 
             for suffix in groups:

@@ -9,7 +9,7 @@ enum RecordDefaultsCheck {
 
         precondition(defaults.biography == "New user\0💡" && defaults.accountId == 7)
         precondition(defaults.retryCount == Int64.min && !defaults.disabled)
-        precondition(defaults.scale.bitPattern == 0x80000000 && defaults.mode == .Ready)
+        precondition(defaults.scale.bitPattern == 0x80000000 && defaults.mode == .ready)
         precondition(defaults.attachment == nil && absent.biography == nil && empty.biography == "")
     }
 }

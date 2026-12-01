@@ -19,7 +19,7 @@ enum ResultCheck {
         let valid = try client.validate(email: email)
         let invalid = try client.validate(email: "")
 
-        guard case .success(let session) = accepted, session.userId.utf8.elementsEqual(email.utf8), case .failure(.InvalidCredentials) = rejected, case .success = loggedOut, case .success(42) = valid, case .failure(42) = invalid else {
+        guard case .success(let session) = accepted, session.userId.utf8.elementsEqual(email.utf8), case .failure(.invalidCredentials) = rejected, case .success = loggedOut, case .success(42) = valid, case .failure(42) = invalid else {
             throw PolyGlueRuntimeError(.invalidDescriptor)
         }
 

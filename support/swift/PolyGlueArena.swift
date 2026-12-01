@@ -4,9 +4,14 @@ import PolyGlueNativeABI
 // A list with structured elements copies the bytes behind every element view here, and keeps every lent provider alive, until the native call that reads the list returns. Releasing the arena frees them even when converting a later element fails.
 final class PolyGlueArena {
     private var allocations: [Swift.UnsafeMutableRawPointer] = []
+    private var releases: [() -> Swift.Void] = []
     private var providers: [PolyGlueProvider] = []
 
     deinit {
+        for release in releases {
+            release()
+        }
+
         for allocation in allocations {
             allocation.deallocate()
         }
@@ -33,8 +38,22 @@ final class PolyGlueArena {
         list(values.map(bytes))
     }
 
-    func buffer<Element: Swift.BitwiseCopyable>(_ values: [Element]) -> Swift.UnsafePointer<Element>? {
-        copy(values)
+    // Swift does not treat an imported C struct with a union, such as a variant, as BitwiseCopyable, so element buffers are initialized and deinitialized as typed memory.
+    func buffer<Element>(_ values: [Element]) -> Swift.UnsafePointer<Element>? {
+        guard !values.isEmpty else {
+            return nil
+        }
+
+        let count = values.count
+        let pointer = Swift.UnsafeMutablePointer<Element>.allocate(capacity: count)
+        pointer.initialize(from: values, count: count)
+
+        releases.append {
+            pointer.deinitialize(count: count)
+            pointer.deallocate()
+        }
+
+        return Swift.UnsafePointer(pointer)
     }
 
     func lend(_ provider: PolyGlueProvider) -> polyglue_token {
