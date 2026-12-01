@@ -57,7 +57,7 @@ jobs:
           uv run --locked polyglue generate --target dart --config examples/wasm/module.yaml --output "$work/bundle"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          dart format --page-width=320 --output=none --set-exit-if-changed examples/dart support/dart/runtime
+          dart format --page-width=320 examples/dart support/dart/runtime && git diff --exit-code -- examples/dart support/dart/runtime
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/pubspec.yaml examples/dart/pubspec.lock "$work/app/"
           cp examples/dart/*.dart "$work/app/bin/"
