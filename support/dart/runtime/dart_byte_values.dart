@@ -11,7 +11,7 @@ final class DartByteValues {
     _allocate(index, value.length).setAll(0, value);
   }
 
-  void writeArray<T>(int index, ScalarArray<T> codec, T value, int invalid) {
+  void writeArray<T>(int index, ScalarArray<T> codec, T value, PolyGlueStatus invalid) {
     codec.write(value, _allocate(index, codec.byteLength(value)), invalid);
   }
 
@@ -23,7 +23,7 @@ final class DartByteValues {
     return codec.read(bytes);
   }
 
-  void writeText(int index, String value, int invalid) {
+  void writeText(int index, String value, PolyGlueStatus invalid) {
     final size = textByteLength(value, invalid, maxValueBytes);
     writeUtf8(value, _allocate(index, size), invalid);
   }
@@ -32,7 +32,7 @@ final class DartByteValues {
 
   String readText(int index) => readUtf8(_read(index));
 
-  void writeList<T>(int index, ValueList<T> codec, List<T> value, int invalid) {
+  void writeList<T>(int index, ValueList<T> codec, List<T> value, PolyGlueStatus invalid) {
     codec.encode(value, invalid, (size) => _allocate(index, size));
   }
 

@@ -11,11 +11,11 @@ switch (output[0]) {
 {% set success, failure = result.result_arguments %}
                 if (value.isSuccess) {
 {% if success.c_name != "void" %}
-                    {{ profile.encode(success, "value.value", "output", 1, "outputValues", "2") }}
+                    {{ profile.encode(success, "value.value", "output", 1, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
 {% endif %}
                     output[0] = 0;
                 } else {
-                    {{ profile.encode(failure, "value.error", "output", 1, "outputValues", "2") }}
+                    {{ profile.encode(failure, "value.error", "output", 1, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
                     output[0] = 1;
                 }
 {% endmacro %}

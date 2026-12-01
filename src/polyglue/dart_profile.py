@@ -117,6 +117,11 @@ class DartProfile:
         return any((native_type.optional_payload or native_type).array_element is not None for native_type in types)
 
     @staticmethod
+    def checks_values(types: Iterable[NativeType]) -> bool:
+        payloads = (native_type.optional_payload or native_type for native_type in types)
+        return any(payload.array_element is not None or payload.list_element is not None or payload.value_kind == "POLYGLUE_VALUE_UTF8" or (payload.record and payload.owned_name) for payload in payloads)
+
+    @staticmethod
     def array_codec(native_type: NativeType) -> str:
         payload = native_type.optional_payload or native_type
         suffix = "List" if payload.identity[0] == "list" else "Array"

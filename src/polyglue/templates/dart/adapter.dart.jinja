@@ -23,7 +23,7 @@ import 'support/value_lists.dart' as _polyglueList;
 {% if profile.needs_scalar_codec(profile.operation_types(interface)) %}
 import 'support/scalar_values.dart';
 {% endif %}
-{% if not interface.has_async or profile.result_imports(interface) or profile.operation_types(interface) | selectattr("optional_payload") | list %}
+{% if not interface.has_async or profile.result_imports(interface) or profile.operation_types(interface) | selectattr("optional_payload") | list or profile.checks_values(profile.operation_types(interface)) %}
 import 'support/polyglue_error.dart';
 {% endif %}
 {% if not interface.has_async %}
@@ -38,7 +38,7 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
 {% if operation.result.result_arguments %}
 {{ encode_result(operation.result, profile) }}
 {% else %}
-                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "2") }}
+                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
 {% endif %}
 {% else %}
                 provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
@@ -69,7 +69,7 @@ final class _Proxy implements {{ interface.cpp_name }} {
         return _bridge.invoke(_owner, 'polyglue_dart_invoke_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, (input, inputValues) {
 {% endif %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-            {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "1") }}
+            {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "PolyGlueStatus.invalidArgument") }}
 {% endfor %}
         }, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% elif operation.result.result_arguments %}=> {{ decode_result(operation.result, profile) }}{% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %});
     }

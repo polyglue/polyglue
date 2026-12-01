@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'polyglue_error.dart';
 
-int textByteLength(String value, int invalid, int limit) {
+int textByteLength(String value, PolyGlueStatus invalid, int limit) {
   var size = 0;
   for (final scalar in _textScalars(value, invalid)) {
     size += scalar < 0x80
@@ -20,7 +20,7 @@ int textByteLength(String value, int invalid, int limit) {
   return size;
 }
 
-void writeUtf8(String value, Uint8List data, int invalid) {
+void writeUtf8(String value, Uint8List data, PolyGlueStatus invalid) {
   var offset = 0;
 
   for (final scalar in _textScalars(value, invalid)) {
@@ -58,7 +58,7 @@ String readUtf8(Uint8List data) {
   }
 }
 
-Iterable<int> _textScalars(String text, int invalid) sync* {
+Iterable<int> _textScalars(String text, PolyGlueStatus invalid) sync* {
   for (var i = 0; i < text.length; ++i) {
     final first = text.codeUnitAt(i);
 

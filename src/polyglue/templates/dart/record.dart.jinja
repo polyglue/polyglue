@@ -54,7 +54,7 @@ import 'support/value_lists.dart' as _polyglueList;
 {% if optional_comparison or sequence_fields %}
 import 'support/result_value.dart';
 {% endif %}
-{% if optional_fields %}
+{% if optional_fields or record.type.owned_name %}
 import 'support/polyglue_error.dart';
 {% endif %}
 
@@ -90,7 +90,7 @@ final class {{ record.type.cpp_name }} {
     return {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) if not field.omittable %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if not loop.last or named_fields %}, {% endif %}{% endfor %}{% for field, offset in profile.layout.fields(record.fields) if field.omittable %}{{ field.cpp_name }}: {% if profile.wraps_default(field) %}_polyglueFields.FieldValue({% endif %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values") }}{% if profile.wraps_default(field) %}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
 }
 
-void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values, int invalid{% endif %}) {
+void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values, PolyGlueStatus invalid{% endif %}) {
 {% for field, offset in profile.layout.fields(record.fields) %}
     {{ profile.encode(field.type, "value." ~ (("_" ~ field.cpp_name) if (field.type.optional_payload or field.type).value_kind == "POLYGLUE_VALUE_BYTES" else field.cpp_name), "words", "offset + " ~ offset, "values", "invalid") }}
 {% endfor %}

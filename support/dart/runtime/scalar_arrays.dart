@@ -11,7 +11,7 @@ final class ScalarArray<T> {
   final int Function(T) _count;
   final T Function(T) _snapshot;
   final T Function(Uint8List) read;
-  final void Function(T, Uint8List, int) write;
+  final void Function(T, Uint8List, PolyGlueStatus) write;
 
   int byteLength(T value) {
     final count = _count(value);

@@ -4838,7 +4838,7 @@ The Kotlin service slots hold JNI global references for each Kotlin implementati
 - **Type:** refactor
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** Step one is done locally: C++ has `polyglue::Status`, Swift `PolyGlueStatus` with camelCase cases, Objective-C a `PolyGlueStatus` error enum, Kotlin and Dart a `PolyGlueStatus` enum and JS/TS a camelCase status name, and the docs and examples use them. `polyglue::StatusCode` in C++ and `PolyGlueRuntimeError(code:)` in Swift are the explicit converters for code that talks to C. The hosted CI run is next, then the tokens in the public C++ and Swift APIs.
+- **Progress:** Step one is done locally: C++ has `polyglue::Status`, Swift `PolyGlueStatus` with camelCase cases, Objective-C a `PolyGlueStatus` error enum, Kotlin and Dart a `PolyGlueStatus` enum and JS/TS a camelCase status name, and the docs and examples use them. `polyglue::StatusCode` in C++ and `PolyGlueRuntimeError(code:)` in Swift are the explicit converters for code that talks to C. Hosted CI on `7efa415` passed seven workflows and failed Dart, because the Dart runtime still passed the rejection status as an `int`, and Support, because a native test compared the internal C ABI pin status with the C++ enum. Both are fixed and the run is repeated. Next come the JS/TS status constants, so code can write `PolyGlueStatus.MissingService`, then the tokens in the public C++ and Swift APIs.
 
 #### Description
 

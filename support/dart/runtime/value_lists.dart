@@ -10,9 +10,9 @@ typedef _PreparedList<T> = ({List<T> items, Uint32List lengths, int size});
 final class ValueList<T> {
   const ValueList(this._measure, this._copy, this._write, this._read);
 
-  final int Function(T value, int invalid, int limit) _measure;
+  final int Function(T value, PolyGlueStatus invalid, int limit) _measure;
   final T Function(T value) _copy;
-  final void Function(T value, Uint8List bytes, int invalid) _write;
+  final void Function(T value, Uint8List bytes, PolyGlueStatus invalid) _write;
   final T Function(Uint8List bytes) _read;
 
   static const _wordBytes = 8;
@@ -20,7 +20,7 @@ final class ValueList<T> {
 
   List<T> snapshot(List<T> values) => List<T>.unmodifiable(_prepare(values, 1).items);
 
-  _PreparedList<T> _prepare(List<T> values, int invalid) {
+  _PreparedList<T> _prepare(List<T> values, PolyGlueStatus invalid) {
     final count = values.length;
     if (count > _maxCount) {
       throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
@@ -39,7 +39,7 @@ final class ValueList<T> {
     return (items: items, lengths: lengths, size: size);
   }
 
-  void encode(List<T> values, int invalid, Uint8List Function(int size) allocate) {
+  void encode(List<T> values, PolyGlueStatus invalid, Uint8List Function(int size) allocate) {
     final value = _prepare(values, invalid);
     final bytes = allocate(value.size);
     final table = ByteData.sublistView(bytes);
@@ -99,7 +99,7 @@ const byteList = ValueList<Uint8List>(_byteLength, _copyBytes, _writeBytes, _cop
 
 String _identityText(String value) => value;
 
-int _byteLength(Uint8List value, int invalid, int limit) {
+int _byteLength(Uint8List value, PolyGlueStatus invalid, int limit) {
   if (value.length > limit) {
     throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
   }
@@ -109,4 +109,4 @@ int _byteLength(Uint8List value, int invalid, int limit) {
 
 Uint8List _copyBytes(Uint8List value) => Uint8List.fromList(value).asUnmodifiableView();
 
-void _writeBytes(Uint8List value, Uint8List output, int invalid) => output.setAll(0, value);
+void _writeBytes(Uint8List value, Uint8List output, PolyGlueStatus invalid) => output.setAll(0, value);
