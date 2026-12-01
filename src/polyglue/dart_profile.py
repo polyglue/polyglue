@@ -25,26 +25,23 @@ RESERVED_TYPES = {
     "DynamicLibrary",
     "Function",
     "Future",
-    "FutureOr",
     "List",
+    "Map",
+    "MapEntry",
     "Native",
     "NativeBindings",
-    "Never",
-    "Null",
     "Object",
     "Pointer",
     "RecordListCodec",
-    "PolyGlueByteValues",
-    "PolyGlueBytesView",
     "PolyGlueDate",
     "PolyGlueDuration",
     "PolyGlueError",
     "PolyGlueStatus",
     "PolyGlueTimestamp",
-    "PolyGlueToken",
     "ProviderOwner",
     "Result",
     "ServiceRegistry",
+    "Set",
     "Stream",
     "String",
     "Type",
@@ -151,6 +148,9 @@ class DartProfile:
         if any(native_type.record_element.captures_providers for native_type in DartProfile.record_lists(plan) if native_type.record_element is not None):
             raise SemanticError("NATIVE_UNSUPPORTED", "Dart lists of interface references, or of values that hold them, are not implemented", span)
 
+        if any(keyed.captures_providers for keyed in DartProfile.keyed(plan)):
+            raise SemanticError("NATIVE_UNSUPPORTED", "Dart map values with interface references are not implemented", span)
+
         constants = [DartProfile.constant_name(constant) for constant in plan.constants]
         reserved_constants = sorted(set(constants) & DART_KEYWORDS)
 
@@ -219,15 +219,20 @@ class DartProfile:
     def record_lists(plan: NativePlan) -> list[NativeType]:
         return [layout for layout in plan.value_layouts if isinstance(layout, NativeType) and layout.record_element is not None]
 
-    # The native glue reads packed lists of text, bytes or records through list views that keep them alive for the call.
+    # The sets and maps, which cross as the packed list of their keys or entries.
+    @staticmethod
+    def keyed(plan: NativePlan) -> list[NativeType]:
+        return [layout for layout in plan.value_layouts if isinstance(layout, NativeType) and layout.set_key is not None]
+
+    # The native glue reads packed lists of text, bytes, records, keys or entries through list views that keep them alive for the call.
     @staticmethod
     def packed_lists(plan: NativePlan) -> bool:
-        return bool(plan.lists) or bool(DartProfile.record_lists(plan))
+        return bool(plan.lists) or bool(DartProfile.record_lists(plan)) or bool(DartProfile.keyed(plan))
 
     # A type and the types it holds as an optional payload or list element, but not the fields of its records.
     @staticmethod
     def nested_types(native_type: NativeType) -> list[NativeType]:
-        inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element) if item is not None]
+        inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value) if item is not None]
         return [native_type, *(nested for item in inner for nested in DartProfile.nested_types(item))]
 
     # The support files of the date and time wrappers a declaration names.
@@ -246,7 +251,7 @@ class DartProfile:
     @staticmethod
     def support_imports(types: Iterable[NativeType]) -> list[str]:
         nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
-        lists = ["record_list_codec"] if any(item.record_element is not None for item in nested) else []
+        lists = ["record_list_codec"] if any(item.record_element is not None or item.set_key is not None for item in nested) else []
         return sorted(DartProfile.type_imports(nested) + lists)
 
     # The packed list codec of a list, which encodes and decodes each element through the element's own word codec.
@@ -257,6 +262,26 @@ class DartProfile:
         write = self.encode(element, "polyglueItem", "polyglueWords", 0, "polyglueValues", invalid, exchange)
         read = self.decode(element, "polyglueWords", 0, "polyglueValues", exchange)
         return f"RecordListCodec<{DartProfile.type(element)}>({self.layout.width(element)}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read})"
+
+    # The packed codec of a set or a map: a set element is its key, and a map entry is its key followed by its value.
+    def keyed_codec(self, native_type: NativeType, invalid: str, exchange: str) -> str:
+        key = native_type.set_key
+        value = native_type.map_value
+        assert key is not None
+        slots = ", ".join(str(slot) for slot in self.layout.entry_slots(native_type))
+        width = self.layout.entry_width(native_type)
+
+        if value is None:
+            write = self.encode(key, "polyglueItem", "polyglueWords", 0, "polyglueValues", invalid, exchange)
+            read = self.decode(key, "polyglueWords", 0, "polyglueValues", exchange)
+            return f"RecordListCodec<{DartProfile.type(key)}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read})"
+
+        offset = self.layout.width(key)
+        write = " ".join((self.encode(key, "polyglueItem.key", "polyglueWords", 0, "polyglueValues", invalid, exchange), self.encode(value, "polyglueItem.value", "polyglueWords", offset, "polyglueValues", invalid, exchange)))
+        read_key = self.decode(key, "polyglueWords", 0, "polyglueValues", exchange)
+        read_value = self.decode(value, "polyglueWords", offset, "polyglueValues", exchange)
+        entry = f"MapEntry<{DartProfile.type(key)}, {DartProfile.type(value)}>"
+        return f"RecordListCodec<{entry}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {entry}({read_key}, {read_value}))"
 
     # Dart names constants in camelCase (section 7.2).
     @staticmethod
@@ -371,6 +396,10 @@ class DartProfile:
                 pending.append(item.optional_payload or item.record_element)
                 continue
 
+            if item.set_key is not None:
+                pending.extend(nested for nested in (item.set_key, item.map_value) if nested is not None)
+                continue
+
             if not (item.record or item.nominal or item.value_kind or item.interface or item.temporal) and item.c_name != "void":
                 return True
 
@@ -392,7 +421,7 @@ class DartProfile:
     @staticmethod
     def checks_values(types: Iterable[NativeType]) -> bool:
         payloads = (native_type.optional_payload or native_type for native_type in types)
-        return any(payload.array_element is not None or payload.list_element is not None or payload.record_element is not None or payload.value_kind == "POLYGLUE_VALUE_UTF8" or (payload.record and payload.owned_name) for payload in payloads)
+        return any(payload.array_element is not None or payload.list_element is not None or payload.record_element is not None or payload.set_key is not None or payload.value_kind == "POLYGLUE_VALUE_UTF8" or (payload.record and payload.owned_name) for payload in payloads)
 
     @staticmethod
     def array_codec(native_type: NativeType) -> str:
@@ -441,6 +470,12 @@ class DartProfile:
         if native_type.record_element is not None:
             return f"List<{DartProfile.type(native_type.record_element)}>"
 
+        if native_type.map_value is not None and native_type.set_key is not None:
+            return f"Map<{DartProfile.type(native_type.set_key)}, {DartProfile.type(native_type.map_value)}>"
+
+        if native_type.set_key is not None:
+            return f"Set<{DartProfile.type(native_type.set_key)}>"
+
         if native_type.temporal:
             return TEMPORAL_TYPES[native_type.temporal][0]
 
@@ -475,6 +510,9 @@ class DartProfile:
         if native_type.record_element is not None:
             return f"List<{DartProfile.type(native_type.record_element)}>.unmodifiable({value})"
 
+        if native_type.set_key is not None:
+            return f"{DartProfile.type(native_type)}.unmodifiable({value})"
+
         if native_type.array_element is not None:
             return f"{DartProfile.array_codec(native_type)}.snapshot({value})"
 
@@ -506,6 +544,10 @@ class DartProfile:
 
         if native_type.record_element is not None:
             return f"{references}.writeRecords({offset}, {self.record_list_codec(native_type, invalid, exchange)}, {value})"
+
+        if native_type.set_key is not None:
+            items = f"{value}.entries.toList()" if native_type.map_value is not None else f"{value}.toList()"
+            return f"{references}.writeRecords({offset}, {self.keyed_codec(native_type, invalid, exchange)}, {items})"
 
         if native_type.temporal:
             word = f"{value}.daysSinceEpoch" if native_type.temporal == "date" else f"{value}.encode()"
@@ -553,6 +595,11 @@ class DartProfile:
 
         if native_type.record_element is not None:
             return f"{references}.readRecords({offset}, {self.record_list_codec(native_type, 'PolyGlueStatus.invalidDescriptor', exchange)})"
+
+        # Native code rejects duplicate keys at its boundary, and Dart rejects them again when it builds the set or map.
+        if native_type.set_key is not None:
+            build = "distinctMap" if native_type.map_value is not None else "distinctSet"
+            return f"{build}({references}.readRecords({offset}, {self.keyed_codec(native_type, 'PolyGlueStatus.invalidDescriptor', exchange)}))"
 
         if native_type.temporal:
             return f"{TEMPORAL_TYPES[native_type.temporal][0]}.decode({words}[{offset}])"

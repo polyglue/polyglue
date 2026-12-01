@@ -1,69 +1,71 @@
 import PolyGlueNativeABI
 
-final class PolyGlueAsyncNotification: Swift.Sendable {
-    private let ready: @Sendable () -> Void
+extension PolyGlueSupport {
+    final class AsyncNotification: Swift.Sendable {
+        private let ready: @Sendable () -> Swift.Void
 
-    private init(ready: @escaping @Sendable () -> Void) {
-        self.ready = ready
-    }
+        private init(ready: @escaping @Sendable () -> Swift.Void) {
+            self.ready = ready
+        }
 
-    static func wait<Output: Swift.Sendable>(for operation: polyglue_token, read: @escaping @Sendable (polyglue_token) throws -> Output) async throws -> Output {
-        try await Swift.withCheckedThrowingContinuation { continuation in
-            let root = Unmanaged.passRetained(PolyGlueAsyncNotification {
-                let result = Swift.Result { try read(operation) }
-                let released = polyglue_async_operation_release(operation)
+        static func wait<Output: Swift.Sendable>(for operation: polyglue_token, read: @escaping @Sendable (polyglue_token) throws -> Output) async throws -> Output {
+            try await Swift.withCheckedThrowingContinuation { continuation in
+                let root = Swift.Unmanaged.passRetained(PolyGlueSupport.AsyncNotification {
+                    let result = Swift.Result { try read(operation) }
+                    let released = polyglue_async_operation_release(operation)
 
-                // A cancellation handler can notify inline while holding Swift task locks.
-                Swift.Task {
-                    if released == POLYGLUE_OK {
-                        continuation.resume(with: result)
-                    } else {
-                        continuation.resume(throwing: PolyGlueRuntimeError(code: released))
+                    // A cancellation handler can notify inline while holding Swift task locks.
+                    Swift.Task {
+                        if released == POLYGLUE_OK {
+                            continuation.resume(with: result)
+                        } else {
+                            continuation.resume(throwing: PolyGlueRuntimeError(code: released))
+                        }
+                    }
+                })
+                let notify: polyglue_notify = { cookie in
+                    if let cookie {
+                        Swift.Unmanaged<PolyGlueSupport.AsyncNotification>.fromOpaque(cookie).takeUnretainedValue().ready()
                     }
                 }
-            })
-            let notify: polyglue_notify = { cookie in
-                if let cookie {
-                    Unmanaged<PolyGlueAsyncNotification>.fromOpaque(cookie).takeUnretainedValue().ready()
+                let destroy: polyglue_notify = { cookie in
+                    if let cookie {
+                        Swift.Unmanaged<PolyGlueSupport.AsyncNotification>.fromOpaque(cookie).release()
+                    }
+                }
+                var notification = polyglue_notification(data: root.toOpaque(), notify: notify, destroy: destroy)
+                let status = polyglue_async_watch(operation, &notification)
+
+                if status != POLYGLUE_OK {
+                    root.release()
+                    _ = polyglue_async_operation_release(operation)
+                    continuation.resume(throwing: PolyGlueRuntimeError(code: status))
                 }
             }
-            let destroy: polyglue_notify = { cookie in
-                if let cookie {
-                    Unmanaged<PolyGlueAsyncNotification>.fromOpaque(cookie).release()
-                }
+        }
+
+        static func materialize<Output>(_ cookie: Swift.UnsafeMutableRawPointer?, read: () throws -> Output) -> polyglue_status {
+            guard let cookie else {
+                return POLYGLUE_INVALID_ARGUMENT
             }
-            var notification = polyglue_notification(data: root.toOpaque(), notify: notify, destroy: destroy)
-            let status = polyglue_async_watch(operation, &notification)
 
-            if status != POLYGLUE_OK {
-                root.release()
-                _ = polyglue_async_operation_release(operation)
-                continuation.resume(throwing: PolyGlueRuntimeError(code: status))
+            do {
+                let value = try read()
+                cookie.assumingMemoryBound(to: Swift.Optional<Output>.self).pointee = value
+                return POLYGLUE_OK
+            } catch let error as PolyGlueRuntimeError {
+                return error.code
+            } catch {
+                return POLYGLUE_INVALID_DESCRIPTOR
             }
         }
-    }
 
-    static func materialize<Output>(_ cookie: Swift.UnsafeMutableRawPointer?, read: () throws -> Output) -> polyglue_status {
-        guard let cookie else {
-            return POLYGLUE_INVALID_ARGUMENT
+        static func check(_ status: polyglue_status) throws {
+            if status == POLYGLUE_CANCELLED {
+                throw Swift.CancellationError()
+            }
+
+            try PolyGlueSupport.Provider.check(status)
         }
-
-        do {
-            let value = try read()
-            cookie.assumingMemoryBound(to: Swift.Optional<Output>.self).pointee = value
-            return POLYGLUE_OK
-        } catch let error as PolyGlueRuntimeError {
-            return error.code
-        } catch {
-            return POLYGLUE_INVALID_DESCRIPTOR
-        }
-    }
-
-    static func check(_ status: polyglue_status) throws {
-        if status == POLYGLUE_CANCELLED {
-            throw Swift.CancellationError()
-        }
-
-        try PolyGlueProvider.check(status)
     }
 }

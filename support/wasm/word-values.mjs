@@ -128,3 +128,63 @@ export function decodeFloat(word, width) {
     floatBits.setBigUint64(0, word);
     return floatBits.getFloat64(0);
 }
+
+// A list of records crosses from an array, and each element is checked when it is written.
+export function requireArray(value) {
+    if (!Array.isArray(value)) {
+        throw new TypeError("Expected an array");
+    }
+
+    return value;
+}
+
+// A set and a map cross from their own JavaScript types. Keys are primitives, so host equality already matches canonical key equality.
+export function requireSet(value) {
+    if (!(value instanceof globalThis.Set)) {
+        throw new TypeError("Expected a Set");
+    }
+
+    return Array.from(value);
+}
+
+export function requireMap(value) {
+    if (!(value instanceof globalThis.Map)) {
+        throw new TypeError("Expected a Map");
+    }
+
+    return Array.from(value);
+}
+
+// A list stored in a record is a frozen copy whose every element is checked.
+export function requireList(value, check) {
+    return Object.freeze(Array.from(requireArray(value), (item) => check(item)));
+}
+
+export function requireKeys(value, check) {
+    return new globalThis.Set(requireSet(value).map((item) => check(item)));
+}
+
+export function requireEntries(value, checkKey, checkValue) {
+    return new globalThis.Map(requireMap(value).map(([key, item]) => [checkKey(key), checkValue(item)]));
+}
+
+// Native code never repeats a key, so a repeated key from native code is an invalid descriptor, with no last-wins policy.
+export function decodeSet(items) {
+    const set = new globalThis.Set(items);
+
+    if (set.size !== items.length) {
+        throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
+    }
+
+    return set;
+}
+
+export function decodeMap(entries) {
+    const map = new globalThis.Map(entries);
+
+    if (map.size !== entries.length) {
+        throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
+    }
+
+    return map;
+}

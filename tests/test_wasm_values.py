@@ -25,13 +25,13 @@ def test_wasm_constants_are_exact_frozen_exports(tmp_path):
     assert "export const ENABLED = true;" in js
     assert "export const DEFAULT_MODE = -7;" in js
     assert "export const WRITE_ACCESS = 2;" in js
-    assert 'export const NAMES = Object.freeze(["a", "b"]);' in js
-    assert "export const SAMPLES = Object.freeze([1, -2, 3]);" in js
-    assert "export const MODES = Object.freeze([1, 0]);" in js
+    assert 'export const NAMES = globalThis.Object.freeze(["a", "b"]);' in js
+    assert "export const SAMPLES = globalThis.Object.freeze([1, -2, 3]);" in js
+    assert "export const MODES = globalThis.Object.freeze([1, 0]);" in js
     assert "export declare const SMALLEST: bigint;" in types
     assert "export declare const DEFAULT_MODE: Mode;" in types
-    assert "export declare const SAMPLES: ReadonlyArray<number>;" in types
-    assert "export declare const MODES: ReadonlyArray<Mode>;" in types
+    assert "export declare const SAMPLES: globalThis.ReadonlyArray<number>;" in types
+    assert "export declare const MODES: globalThis.ReadonlyArray<Mode>;" in types
 
 
 def test_wasm_enum_and_flags_lists_check_every_element_in_both_directions(tmp_path):
@@ -40,7 +40,7 @@ def test_wasm_enum_and_flags_lists_check_every_element_in_both_directions(tmp_pa
     assert 'inputValues.writeScalarList(0, polyglueArg1, "Int32Array", (item) => polyglueRequireMode(item), PolyGlueStatus.InvalidArgument);' in js
     assert 'outputValues.readCheckedList(0, "Uint32Array", polyglueRequireAccess)' in js
     assert 'outputValues.writeScalarList(0, value, "Int32Array", (item) => polyglueRequireMode(item), PolyGlueStatus.InvalidDescriptor);' in js
-    assert "modes(polyglueArg1: ReadonlyArray<Mode>): ReadonlyArray<Mode>;" in types
+    assert "modes(polyglueArg1: globalThis.ReadonlyArray<Mode>): globalThis.ReadonlyArray<Mode>;" in types
 
 
 def test_wasm_results_are_tagged_objects_and_discriminated_unions(tmp_path):
@@ -48,16 +48,39 @@ def test_wasm_results_are_tagged_objects_and_discriminated_unions(tmp_path):
 
     assert "login(polyglueArg1: string): { readonly ok: true; readonly value: number } | { readonly ok: false; readonly error: Denial };" in types
     assert "reset(polyglueArg1: string): { readonly ok: true } | { readonly ok: false; readonly error: Failure };" in types
-    assert "decodeResult(output[0], () => Object.freeze({ ok: true }), () => Object.freeze({ ok: false, error: polyglueReadFailure(output, 1, outputValues) }))" in js
-    assert "const polyglueResult = requireResult(value); if (polyglueResult.ok) { output[0] = 0n; output[1] = BigInt.asUintN(64, BigInt(requireInteger(polyglueResult.value, 32, true))); }" in js
-    assert "decodeResult, encodeFloat" in js and "requireRecord, requireResult }" in js
+    assert "decodeResult(output[0], () => globalThis.Object.freeze({ ok: true }), () => globalThis.Object.freeze({ ok: false, error: polyglueReadFailure(output, 1, outputValues) }))" in js
+    assert "const polyglueResult = requireResult(value); if (polyglueResult.ok) { output[0] = 0n; output[1] = globalThis.BigInt.asUintN(64, globalThis.BigInt(requireInteger(polyglueResult.value, 32, true))); }" in js
+    assert "decodeResult, decodeSet, encodeFloat" in js and "requireRecord, requireResult, requireSet }" in js
     assert "writePolyglueChecksResult4VoidValueFailure" in cpp
 
 
-def test_wasm_still_rejects_lists_of_records(tmp_path):
+def test_wasm_lists_of_records_sets_and_maps_cross_packed_and_overloads_keep_their_javascript_names(tmp_path):
+    js, types, cpp = generate(tmp_path)
+
+    assert "values.writePacked(offset + 1, requireArray(value.books), { width: 5, slots: [0, 1, 2, 4], write: (polyglueItem, polyglueWords, polyglueValues) => { polyglueWriteBook(polyglueItem, polyglueWords, 0, polyglueValues, invalid); }, read: null });" in js
+    assert "values.writePacked(offset + 1, requireSet(value.tags), { width: 1, slots: [0], write: (polyglueItem, polyglueWords, polyglueValues) => { polyglueValues.writeText(0, polyglueItem, invalid); }, read: null });" in js
+    assert "decodeMap(outputValues.readPacked(0, { width: 2, slots: [], write: null, read: (polyglueWords, polyglueValues) => [polyglueRequireMode(decodeInteger(polyglueWords[0], 32, true)), decodeInteger(polyglueWords[1], 32, true)] }))" in js
+    assert "this.#tags = requireKeys(polyglueField2, (key) => requireText(key));" in js
+    assert "return new globalThis.Set(this.#tags);" in js and "return this.#grid.map((item) => item.slice());" in js
+    assert "readonly books: globalThis.ReadonlyArray<Book>;" in types and "readonly ratings: globalThis.ReadonlyMap<string, number>;" in types
+    assert "merge(polyglueArg1: globalThis.ReadonlySet<bigint>, polyglueArg2: globalThis.ReadonlySet<bigint>): globalThis.ReadonlySet<bigint>;" in types
+    assert "findByCode(polyglueArg1: number): string;" in types and "findByTitle(polyglueArg1: string): number;" in types and "find(" not in types
+    assert "static polyglue_status readPolyglueChecksListValueBook(" in cpp and "static polyglue_status readPolyglueChecksSetString(" in cpp
+    assert "#include <polyglue/record-list-words.hpp>" in cpp
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ("interface Library { find(id: int32): int32; find(name: string): int32; }", "needs @javascript.name on every overload"),
+        ('interface Library { @javascript.name("lookup") find(id: int32): int32; @javascript.name("lookup") find(name: string): int32; }', "Native identifier collision: lookup"),
+        ("interface Greeter +cpp { greet(): string; } interface Desk +cpp { crew(): list<Greeter>; }", "whose elements hold interface references"),
+    ],
+)
+def test_wasm_rejects_unnamed_overloads_colliding_names_and_lists_of_references(tmp_path, source, message):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: shelf}\nsources: [shelf.idl]\n", encoding="utf-8")
-    (tmp_path / "shelf.idl").write_text("record Book { pages: int32; } interface Library { books(): list<Book>; }", encoding="utf-8")
+    (tmp_path / "shelf.idl").write_text(source, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="Lists of records"):
-        Compiler.from_file(config).validate("wasm")
+    with pytest.raises(SemanticError, match=message):
+        Compiler.from_file(config).generate("wasm", tmp_path / "output")

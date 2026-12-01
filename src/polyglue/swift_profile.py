@@ -74,35 +74,9 @@ KEYWORDS = frozenset(
         "while",
     ]
 )
-RESERVED_TYPES = {
-    "Any",
-    "AnyObject",
-    "Error",
-    "Foundation",
-    "MemoryLayout",
-    "PolyGlueArena",
-    "PolyGlueAsyncCancellation",
-    "PolyGlueAsyncNotification",
-    "PolyGlueArray",
-    "PolyGlueDate",
-    "PolyGlueDuration",
-    "PolyGlueList",
-    "PolyGlueNativeABI",
-    "PolyGlueProvider",
-    "PolyGlueProviderStorage",
-    "PolyGlueResult",
-    "PolyGlueRuntimeError",
-    "PolyGlueServiceObserver",
-    "PolyGlueTimestamp",
-    "PolyGlueValue",
-    "PolyGlueVoidResult",
-    "Self",
-    "ServiceRegistry",
-    "Swift",
-    "Unmanaged",
-    "UnsafeMutablePointer",
-    "UnsafeMutableRawPointer",
-}
+
+# Only the public support API and the modules the generated code names collide with a user type. The helpers only generated code uses live in the PolyGlueSupport namespace, and standard library types are written as Swift.X.
+RESERVED_TYPES = {"Any", "Foundation", "PolyGlueDate", "PolyGlueDuration", "PolyGlueNativeABI", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueStatus", "PolyGlueSupport", "PolyGlueTextKey", "PolyGlueTimestamp", "PolyGlueVoidResult", "Self", "ServiceRegistry", "Swift"}
 TEMPORAL_NAMES = {"date": "PolyGlueDate", "timestamp": "PolyGlueTimestamp", "duration": "PolyGlueDuration"}
 SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)} | {"float": "Float", "double": "Double"}
 
@@ -125,6 +99,7 @@ def swift_throwing_types(plan: NativePlan) -> set[str]:
     throwing.update(record.type.c_name for record in plan.records if record.type.variant)
     throwing.update(value.c_name for value in plan.optionals)
     throwing.update(value.c_name for value in plan.record_lists)
+    throwing.update(value.c_name for value in plan.keyed)
 
     for record in plan.records:
         if any(field.type.owned_name or field.type.c_name in throwing for field in record.fields):
@@ -161,6 +136,13 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset())
     if native_type.temporal:
         return TEMPORAL_NAMES[native_type.temporal]
 
+    # Text keys compare by their exact scalars, which a Swift String does not, so they cross as a canonical key (section 5.4).
+    if native_type.map_value is not None:
+        return f"Swift.Dictionary<{swift_key(native_type.set_key)}, {swift_type(native_type.map_value, call_only)}>"
+
+    if native_type.set_key is not None:
+        return f"Swift.Set<{swift_key(native_type.set_key)}>"
+
     if native_type.array_element is not None:
         collection = "Array" if native_type.identity[0] == "list" else "ContiguousArray"
         return f"Swift.{collection}<{swift_type(native_type.array_element)}>"
@@ -180,11 +162,15 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset())
     return f"Swift.{SCALAR_NAMES[native_type.c_name]}"
 
 
+def swift_key(native_type: NativeType) -> str:
+    return "PolyGlueTextKey" if native_type.value_kind else swift_type(native_type)
+
+
 # A list with structured elements builds its native elements in an arena, so the views of every element stay valid without one nested scope per element. Only the lists, owned records and optionals reachable from such an element need an arena conversion.
 def swift_arena_values(plan: NativePlan) -> list[NativeRecord | NativeType]:
     records = {record.type.c_name: record for record in plan.records}
     ordered: dict[str, NativeRecord | NativeType] = {}
-    pending = list(plan.record_lists)
+    pending = [*plan.record_lists, *plan.keyed]
 
     while pending:
         native_type = pending.pop()
@@ -192,7 +178,13 @@ def swift_arena_values(plan: NativePlan) -> list[NativeRecord | NativeType]:
         if native_type.c_name in ordered:
             continue
 
-        if native_type.record_element is not None:
+        # A set or map converts through the arena too, and a map value can need its own arena conversion.
+        if native_type.set_key is not None:
+            ordered[native_type.c_name] = native_type
+
+            if native_type.map_value is not None:
+                pending.append(native_type.map_value)
+        elif native_type.record_element is not None:
             ordered[native_type.c_name] = native_type
             pending.append(native_type.record_element)
         elif native_type.optional_payload is not None and native_type.owned_name:

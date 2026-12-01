@@ -175,7 +175,7 @@ export class WasmBridge {
             const resultAt = argumentsAt + inputWidth * wordBytes;
             const descriptor = usesValues ? resultAt + outputWidth * wordBytes : 0;
             const words = new BigUint64Array(inputWidth);
-            encode(words, new ByteValues(this.#module, inputHandle, descriptor));
+            encode(words, ByteValues.native(this.#module, inputHandle, descriptor));
             this.#write(argumentsAt, words);
 
             if (owner === null) {
@@ -185,7 +185,7 @@ export class WasmBridge {
                 check(this.#module[entryPoint](address, argumentsAt, resultAt, inputHandle, outputHandle));
             }
 
-            return decode(this.#read(resultAt, outputWidth), new ByteValues(this.#module, outputHandle, descriptor));
+            return decode(this.#read(resultAt, outputWidth), ByteValues.native(this.#module, outputHandle, descriptor));
         })));
     }
 
@@ -289,7 +289,7 @@ export class WasmBridge {
         }
 
         const call = (descriptor) => {
-            const result = dispatch(operation, this.#read(input, width), new ByteValues(this.#module, inputHandle, descriptor), new ByteValues(this.#module, outputHandle, descriptor));
+            const result = dispatch(operation, this.#read(input, width), ByteValues.native(this.#module, inputHandle, descriptor), ByteValues.native(this.#module, outputHandle, descriptor));
 
             if (result.length !== resultWidth) {
                 return codeOf(PolyGlueStatus.InvalidArgument);

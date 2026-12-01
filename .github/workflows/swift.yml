@@ -172,6 +172,18 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/collections/swift/CollectionsCheck.swift "$work/modules/libCollectionsBindings.a" "$work/collections-native/libcollections-core.a" "$work/collections-native/support/libpolyglue-runtime.a" -lc++ -o "$work/collections"
           "$work/collections" | grep -Fq "Swift collections passed"
 
+      - name: Sets, maps and overloads
+        run: |
+          work="$PWD/build/apple"
+          bundle="$work/keys-swift"
+          uv run --locked polyglue generate --target swift --config examples/apple/keys/module.yaml --output "$bundle"
+          uv run --locked polyglue generate --target cpp --config examples/apple/keys/module.yaml --output "$work/keys-cpp"
+          cmake -S examples/apple/keys/cpp -B "$work/keys-native" -DPOLYGLUE_GENERATED_DIR="$work/keys-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/keys-native" --parallel --target keys-core
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -Xcc "-I$bundle/support/c/include" -parse-as-library -module-name KeysBindings -emit-module -emit-module-path "$work/modules/KeysBindings.swiftmodule" -emit-library -static "$bundle/polyglue-native.swift" "$bundle/support/swift/"*.swift -o "$work/modules/libKeysBindings.a"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/keys/swift/KeysCheck.swift "$work/modules/libKeysBindings.a" "$work/keys-native/libkeys-core.a" "$work/keys-native/support/libpolyglue-runtime.a" -lc++ -o "$work/keys"
+          "$work/keys" | grep -Fq "Swift keys passed"
+
       - name: Variants and time
         run: |
           work="$PWD/build/apple"

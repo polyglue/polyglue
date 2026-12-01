@@ -95,6 +95,15 @@ jobs:
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
           swiftc -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/objc/objc" -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/catalog/ImportedCatalogCheck.swift "$work/native/libobjc-bindings.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
           "$work/imported"
+      - name: Sets, maps and overloads
+        run: |
+          work="$PWD/build/objc-ledger"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target objc --config examples/apple/objc/ledger/module.yaml --output "$work/objc"
+          uv run --locked polyglue generate --target cpp --config examples/apple/objc/ledger/module.yaml --output "$work/cpp"
+          cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_LEDGER_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
       - name: Variants and time
         run: |
           work="$PWD/build/objc-timeline"

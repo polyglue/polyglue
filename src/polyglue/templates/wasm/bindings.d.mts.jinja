@@ -35,9 +35,9 @@ export const PolyGlueStatus: {
 };
 export type PolyGlueStatus = (typeof PolyGlueStatus)[keyof typeof PolyGlueStatus];
 
-export class PolyGlueError extends Error {
-    constructor(status: Exclude<PolyGlueStatus, "ok">);
-    readonly status: Exclude<PolyGlueStatus, "ok">;
+export class PolyGlueError extends globalThis.Error {
+    constructor(status: globalThis.Exclude<PolyGlueStatus, "ok">);
+    readonly status: globalThis.Exclude<PolyGlueStatus, "ok">;
 }
 
 /** A calendar date between 0001-01-01 and 9999-12-31 without a time or time zone. */
@@ -55,8 +55,8 @@ export class PolyGlueDate {
 /** A timestamp is a bigint of UTC microseconds. These conversions never round, so a value finer than a millisecond does not convert to a Date. */
 export class PolyGlueTimestamp {
     private constructor();
-    static fromDate(date: Date): bigint;
-    static toDate(microseconds: bigint): Date;
+    static fromDate(date: globalThis.Date): bigint;
+    static toDate(microseconds: bigint): globalThis.Date;
 }
 
 /** A runtime token that names an interface's service slot. */
@@ -96,7 +96,7 @@ export declare const {{ constant.cpp_name }}: {{ profile.constant_type(constant.
 export type {{ record.type.cpp_name }} = {% for case in record.fields %}{ readonly tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}; readonly value: {{ profile.js_type(case.type) }}{% endif %} }{% if not loop.last %} | {% endif %}{% endfor %};
 export declare const {{ record.type.cpp_name }}: {
 {% for case in record.fields %}
-    {{ case.cpp_name }}({% if case.type.c_name != "void" %}value: {{ profile.js_type(case.type) }}{% endif %}): Extract<{{ record.type.cpp_name }}, { readonly tag: "{{ case.cpp_name }}" }>;
+    {{ case.cpp_name }}({% if case.type.c_name != "void" %}value: {{ profile.js_type(case.type) }}{% endif %}): globalThis.Extract<{{ record.type.cpp_name }}, { readonly tag: "{{ case.cpp_name }}" }>;
 {% endfor %}
 };
 
@@ -155,4 +155,4 @@ export interface Bindings {
 {% endfor %}
 }
 
-export function loadBindings(createModule: (options: Record<string, unknown>) => Promise<object>, options?: Record<string, unknown>): Promise<Bindings>;
+export function loadBindings(createModule: (options: globalThis.Record<string, unknown>) => globalThis.Promise<object>, options?: globalThis.Record<string, unknown>): globalThis.Promise<Bindings>;

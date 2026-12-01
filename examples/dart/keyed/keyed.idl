@@ -1,0 +1,39 @@
+enum Color {
+    Red = 0,
+    Green = 1,
+    Blue = 2,
+}
+
+record Sample {
+    label: string;
+    values: array<int32>;
+    weights: array<float64>;
+}
+
+record Shelf {
+    names: set<string>;
+    counts: map<string, int32>;
+    ids: set<uint64>;
+    colors: set<Color>;
+    samples: map<int32, Sample>;
+    groups: map<string, set<int64>>;
+    history: list<Sample>;
+}
+
+interface Counter +dart {
+    count(words: list<string>): map<string, int32>;
+    keep(colors: set<Color>): set<Color>;
+}
+
+interface Keeper +cpp {
+    static create(): Keeper;
+    echo(shelf: Shelf): Shelf;
+    merge(left: set<int32>, right: set<int32>): set<int32>;
+    invert(counts: map<string, int32>): map<int32, set<string>>;
+    countWith(counter: Counter, words: list<string>): map<string, int32>;
+    keepWith(counter: Counter, colors: set<Color>): set<Color>;
+    @dart.name("findById")
+    find(id: int32): string;
+    @dart.name("findByName")
+    find(name: string): int32;
+}

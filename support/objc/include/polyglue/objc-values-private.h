@@ -244,6 +244,18 @@ class ObjcValues {
         }
     }
 
+    // A boxed enum or flags value, such as a set element or a dictionary key, must be a declared value.
+    template <typename Element>
+    Element captureNominal(NSNumber *number, int (*valid)(Element)) const {
+        const auto value = captureNumber<Element>(number);
+
+        if (!valid(value)) {
+            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+        }
+
+        return value;
+    }
+
     // Reserves the element array of a list of records, optionals, lists or references for the duration of the call.
     template <typename Element>
     Element *allocateItems(uint64_t count) {

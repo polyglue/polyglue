@@ -1,0 +1,8 @@
+module:
+  name: keyed
+sources: [keyed.idl]
+targets:
+  cpp:
+    namespace: app::keyed
+  dart:
+    package: polyglue_generated_keyed

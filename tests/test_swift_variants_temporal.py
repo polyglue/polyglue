@@ -29,7 +29,7 @@ def test_swift_variants_are_enums_with_associated_values_that_reject_unknown_tag
 def test_swift_variants_inside_record_lists_convert_in_the_arena(tmp_path):
     source = generate(tmp_path, "variant Reply { Text: string; Empty; } record Page { replies: list<Reply>; } interface Service { echo(page: Page): Page; }")
 
-    assert "private func polyglueToNative(_ value: Reply, in arena: PolyGlueArena) throws -> polyglue_demo_variant_reply {" in source
+    assert "private func polyglueToNative(_ value: Reply, in arena: PolyGlueSupport.Arena) throws -> polyglue_demo_variant_reply {" in source
     assert "        native.tag = 0\n        native.payload.text = arena.text(payload)" in source
 
 

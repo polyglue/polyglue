@@ -4,6 +4,7 @@ import { PolyGlueStatus, statusOf } from "./polyglue-status.mjs";
 const maxValueBytes = 64 * 1024 * 1024;
 const wordBytes = 8;
 const maxListElements = maxValueBytes / 16;
+const absentSlot = 0xffffffffffffffffn;
 const typedArray = Object.getPrototypeOf(Uint8Array.prototype);
 const arrayTag = Object.getOwnPropertyDescriptor(typedArray, Symbol.toStringTag).get;
 const arrayLength = Object.getOwnPropertyDescriptor(typedArray, "byteLength").get;
@@ -192,15 +193,183 @@ function convertByteOrder(bytes, width) {
     }
 }
 
-export class ByteValues {
-    #module;
-    #handle;
-    #descriptor;
+// The byte values of a call live in linear memory, where native code allocates each slot and a descriptor publishes its address and size.
+function nativeStore(module, handle, descriptor) {
+    const view = () => {
+        const heap = module.HEAPU8;
+        const published = new DataView(heap.buffer, heap.byteOffset + descriptor, 8);
+        const address = published.getUint32(0, true);
+        const length = published.getUint32(4, true);
 
-    constructor(module, handle, descriptor) {
-        this.#module = module;
-        this.#handle = handle;
-        this.#descriptor = descriptor;
+        if (length === 0) {
+            return new Uint8Array();
+        }
+
+        if (address === 0 || length > maxValueBytes || length > heap.length - address) {
+            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
+        }
+
+        return heap.subarray(address, address + length);
+    };
+
+    return {
+        allocate(index, size) {
+            const status = module._polyglue_wasm_values_allocate(handle, index, size, descriptor);
+
+            if (status !== 0) {
+                throw new PolyGlueError(statusOf(status));
+            }
+
+            return view();
+        },
+        read(index) {
+            const status = module._polyglue_wasm_values_read(handle, index, descriptor);
+
+            if (status !== 0) {
+                throw new PolyGlueError(statusOf(status));
+            }
+
+            return view();
+        },
+    };
+}
+
+// The byte values of one packed list element live in JavaScript until the whole list is packed into a single slot.
+function packedStore(slots) {
+    return {
+        allocate(index, size) {
+            const bytes = new Uint8Array(size);
+            slots.set(index, bytes);
+            return bytes;
+        },
+        read(index) {
+            const bytes = slots.get(index);
+
+            if (bytes === undefined) {
+                throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
+            }
+
+            return bytes;
+        },
+    };
+}
+
+function packedWord(value) {
+    const bytes = new Uint8Array(wordBytes);
+    new DataView(bytes.buffer).setBigUint64(0, value, true);
+    return bytes;
+}
+
+export class ByteValues {
+    #store;
+
+    constructor(store) {
+        this.#store = store;
+    }
+
+    static native(module, handle, descriptor) {
+        return new ByteValues(nativeStore(module, handle, descriptor));
+    }
+
+    // A list of records, a set or a map crosses as one packed value in the layout of polyglue::detail::RecordListWords: the element count, then each element's words and the bytes of each of its byte slots, with the largest word for an absent slot.
+    writePacked(index, items, codec) {
+        if (items.length > maxListElements) {
+            throw new PolyGlueError(PolyGlueStatus.ResourceExhausted);
+        }
+
+        const chunks = [packedWord(BigInt(items.length))];
+        let size = wordBytes;
+
+        for (const item of items) {
+            const words = new BigUint64Array(codec.width);
+            const slots = new Map();
+            codec.write(item, words, new ByteValues(packedStore(slots)));
+
+            for (const word of words) {
+                chunks.push(packedWord(word));
+            }
+
+            size += codec.width * wordBytes;
+
+            for (const slot of codec.slots) {
+                const bytes = slots.get(slot);
+                chunks.push(packedWord(bytes === undefined ? absentSlot : BigInt(bytes.length)));
+                size += wordBytes;
+
+                if (bytes !== undefined) {
+                    chunks.push(bytes);
+                    size += bytes.length;
+                }
+            }
+
+            checkSize(size);
+        }
+
+        const view = this.#store.allocate(index, size);
+        let offset = 0;
+
+        for (const chunk of chunks) {
+            view.set(chunk, offset);
+            offset += chunk.length;
+        }
+    }
+
+    // Unpacks a value native code packed in the layout of writePacked, copying it out of linear memory before any element is decoded.
+    readPacked(index, codec) {
+        const packed = new Uint8Array(this.#store.read(index));
+        const data = new DataView(packed.buffer);
+        let position = 0;
+
+        const next = () => {
+            if (packed.length - position < wordBytes) {
+                throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
+            }
+
+            const word = data.getBigUint64(position, true);
+            position += wordBytes;
+            return word;
+        };
+
+        const count = next();
+
+        if (codec.width === 0 || count > BigInt(Math.floor((packed.length - position) / (codec.width * wordBytes)))) {
+            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
+        }
+
+        const items = new Array(Number(count));
+
+        for (let item = 0; item < items.length; item += 1) {
+            const words = new BigUint64Array(codec.width);
+
+            for (let at = 0; at < codec.width; at += 1) {
+                words[at] = next();
+            }
+
+            const slots = new Map();
+
+            for (const slot of codec.slots) {
+                const size = next();
+
+                if (size === absentSlot) {
+                    continue;
+                }
+
+                if (size > BigInt(packed.length - position)) {
+                    throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
+                }
+
+                slots.set(slot, packed.subarray(position, position + Number(size)));
+                position += Number(size);
+            }
+
+            items[item] = codec.read(words, new ByteValues(packedStore(slots)));
+        }
+
+        if (position !== packed.length) {
+            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
+        }
+
+        return items;
     }
 
     writeText(index, value, invalid) {
@@ -346,39 +515,10 @@ export class ByteValues {
     }
 
     #allocate(index, size) {
-        const status = this.#module._polyglue_wasm_values_allocate(this.#handle, index, size, this.#descriptor);
-
-        if (status !== 0) {
-            throw new PolyGlueError(statusOf(status));
-        }
-
-        return this.#view();
+        return this.#store.allocate(index, size);
     }
 
     #read(index) {
-        const status = this.#module._polyglue_wasm_values_read(this.#handle, index, this.#descriptor);
-
-        if (status !== 0) {
-            throw new PolyGlueError(statusOf(status));
-        }
-
-        return this.#view();
-    }
-
-    #view() {
-        const heap = this.#module.HEAPU8;
-        const descriptor = new DataView(heap.buffer, heap.byteOffset + this.#descriptor, 8);
-        const address = descriptor.getUint32(0, true);
-        const length = descriptor.getUint32(4, true);
-
-        if (length === 0) {
-            return new Uint8Array();
-        }
-
-        if (address === 0 || length > maxValueBytes || length > heap.length - address) {
-            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
-        }
-
-        return heap.subarray(address, address + length);
+        return this.#store.read(index);
     }
 }

@@ -18,7 +18,7 @@ function polyglueRequire{{ name }}(value) {
 {% endif %}
 }
 
-export const {{ name }} = Object.freeze({
+export const {{ name }} = globalThis.Object.freeze({
 {% for member in definition.members %}
     {{ member.cpp_name }}: {{ member.value }},
 {% endfor %}

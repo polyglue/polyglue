@@ -40,8 +40,7 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
 @pytest.mark.parametrize(
     ("body", "code"),
     [
-        ("record PolyGlueProvider { value: int64; }", "KOTLIN_NAME_COLLISION"),
-        ("record StoreBinding { value: int64; } interface Store { reset(): void; }", "KOTLIN_NAME_COLLISION"),
+        ("record PolyGlueConstants { value: int64; }", "KOTLIN_NAME_COLLISION"),
         ("interface Store { getClass(): int32; }", "KOTLIN_NAME_COLLISION"),
         ("interface Store { close(): void; }", "KOTLIN_NAME_COLLISION"),
         ("record StoreRegistry { value: int64; } interface Store { reset(): void; }", "KOTLIN_NAME_COLLISION"),
@@ -179,7 +178,7 @@ def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_p
     bridge = (kotlin / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
     assert "suspend fun `play`(`url`: kotlin.String): kotlin.Unit" in interface
     assert "fun `pause`(): kotlin.Unit" in interface
-    assert "scope: CoroutineScope" in binding
+    assert "scope: kotlinx.coroutines.CoroutineScope" in binding
     assert "AsyncProvider.dispatch" in binding
     assert "AsyncConsumer.await" in binding
     assert "internal object PlayerBinding" in binding
@@ -240,7 +239,7 @@ def test_kotlin_optionals_preserve_presence_in_records_calls_and_results(tmp_pat
     optional = (directory / "_polyglue-optionals.kt").read_text(encoding="utf-8")
     assert "0L -> null" in optional
     assert "1L -> polyglue.support.decodeBytes(bytes?.get(offset + 1))" in optional
-    assert "else -> throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)" in optional
+    assert "else -> throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)" in optional
     results = (directory / "_polyglue-results.kt").read_text(encoding="utf-8")
     assert "polyglueWrite_polyglue_demo_optional_int32(value.value, words, 1)" in results
     bridge = (kotlin / "polyglue-kotlin.cpp").read_text(encoding="utf-8")

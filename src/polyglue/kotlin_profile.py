@@ -3,13 +3,17 @@ from jinja2 import Environment
 from polyglue.kotlin_word_layout import KotlinWordLayout
 from polyglue.native_defaults import KOTLIN_ARRAY_ELEMENTS, kotlin_default
 from polyglue.native_field import NativeField
+from polyglue.native_interface import NativeInterface
+from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))} | {"float": "kotlin.Float", "double": "kotlin.Double"}
-RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueConstants", "PolyGlueContext", "PolyGlueProvider", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueServiceObserver", "ServiceChanges", "ServiceRegistry"}
+SIGNED_TYPES = {"int8_t", "int16_t", "int32_t", "int64_t"}
+# Generated files refer to support types by their qualified names, so a user type may reuse a support name. The constants facade is a JVM class of the generated package, and the list file still imports the error type.
+RESERVED_TYPES = {"PolyGlueConstants", "PolyGlueRuntimeError"}
 OBJECT_MEMBERS = {"clone", "close", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
 MAX_JVM_PARAMETER_SLOTS = 240
 JAVA_TIME_SDK = 26
@@ -36,7 +40,6 @@ class KotlinProfile:
                 continue
 
             self.reserve(interface.cpp_name, names, span)
-            self.reserve(f"{interface.cpp_name}Binding", names, span)
             self.reserve_facade(f"{interface.cpp_name}Registry", names, span)
 
             for operation in interface.operations:
@@ -45,12 +48,22 @@ class KotlinProfile:
 
                 self.validate_parameters(operation.arguments, span)
 
+        for interface in plan.interfaces:
+            self.check_erasure(interface.cpp_name, interface.operations, span)
+            self.check_erasure(interface.cpp_name, interface.statics, span)
+
+        self.bindings = self.allocate_bindings(plan, names)
+
         if min_sdk < JAVA_TIME_SDK and self.uses_time(plan):
             raise SemanticError("KOTLIN_SDK_FLOOR", f"Dates, timestamps and durations map to java.time, which needs Android API {JAVA_TIME_SDK}, but targets.kotlin.min_sdk is {min_sdk}", span)
 
         self.layout = KotlinWordLayout(plan, span, "KOTLIN")
         self.element_layouts = self.list_element_layouts(plan, span)
+        self.nested_keyed = self.element_keyed(plan)
         self.check_reference_lists(plan, span)
+
+        if any(keyed.captures_providers for keyed in plan.keyed):
+            raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin maps whose values hold interface references are not implemented", span)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["kotlin_default"] = kotlin_default
@@ -83,6 +96,10 @@ class KotlinProfile:
             template = environment.get_template("kotlin/record-lists.kt.jinja")
             files[f"{directory}/_polyglue-record-lists.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
 
+        if plan.keyed:
+            template = environment.get_template("kotlin/keyed.kt.jinja")
+            files[f"{directory}/_polyglue-keyed.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+
         if plan.constants:
             template = environment.get_template("kotlin/constants.kt.jinja")
             files[f"{directory}/polyglue-constants.kt"] = template.render(plan=plan, profile=self, members=members).encode("utf-8")
@@ -93,7 +110,7 @@ class KotlinProfile:
 
         for interface in plan.interfaces:
             files[f"{directory}/{interface.cpp_name}.kt"] = interface_template.render(interface=interface, profile=self).encode("utf-8")
-            files[f"{directory}/{interface.cpp_name}Binding.kt"] = binding_template.render(interface=interface, profile=self).encode("utf-8")
+            files[f"{directory}/{self.binding(interface)}.kt"] = binding_template.render(interface=interface, profile=self).encode("utf-8")
 
             # A pure static interface has no service slot, so it gets no registry functions.
             if not interface.pure_static:
@@ -119,7 +136,7 @@ class KotlinProfile:
     @staticmethod
     def list_element_layouts(plan: NativePlan, span: SourceSpan) -> frozenset[str]:
         records = {record.type.c_name: record for record in plan.records}
-        pending = [layout.record_element for layout in KotlinProfile.record_lists(plan)]
+        pending = [layout.record_element for layout in KotlinProfile.record_lists(plan)] + KotlinProfile.entry_parts(plan.keyed)
         names = set()
 
         while pending:
@@ -127,6 +144,9 @@ class KotlinProfile:
 
             if item.record_element is not None:
                 raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin lists whose elements contain lists of records or references are not implemented", span)
+
+            if item.set_key is not None:
+                pending.extend(KotlinProfile.entry_parts((item,)))
 
             if item.optional_payload is not None and item.c_name not in names:
                 names.add(item.c_name)
@@ -137,6 +157,34 @@ class KotlinProfile:
                 pending.extend(field.type for field in records[item.c_name].fields)
 
         return frozenset(names)
+
+    # The keys of a set, or the keys and values of a map, which cross as the elements of one packed list.
+    @staticmethod
+    def entry_parts(keyed: tuple[NativeType, ...]) -> list[NativeType]:
+        return [part for item in keyed for part in (item.set_key, item.map_value) if part is not None]
+
+    # A set or map inside a list element, a map value or a record those hold crosses inside the packed bytes of the outer value, so it needs an in-memory codec.
+    def element_keyed(self, plan: NativePlan) -> frozenset[str]:
+        records = {record.type.c_name: record for record in plan.records}
+        inner = [field.type for name in self.element_layouts if name in records for field in records[name].fields]
+        optionals = [layout.optional_payload for layout in plan.optionals if layout.c_name in self.element_layouts]
+        elements = [layout.record_element for layout in self.record_lists(plan)]
+        pending = [*self.entry_parts(plan.keyed), *elements, *inner, *optionals]
+        names = set()
+
+        while pending:
+            item = pending.pop()
+
+            if item.set_key is not None and item.c_name not in names:
+                names.add(item.c_name)
+                pending.extend(self.entry_parts((item,)))
+
+        return frozenset(names)
+
+    # Kotlin reads the words of an element only when its key or value has a scalar part.
+    @staticmethod
+    def uses_words(parts: tuple[NativeType, ...]) -> bool:
+        return any(not (part.value_kind or part.array_element is not None or part.list_element is not None or part.set_key is not None or part.record_element is not None) for part in parts)
 
     # A Kotlin implementation transfers the owner tokens of its result, and they are released after submit only for a list of references that is the whole result.
     @staticmethod
@@ -167,6 +215,57 @@ class KotlinProfile:
 
         if any(nested(item) for item in values) or any(direct(item) for item in positions):
             raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin passes a list of interface references only as a whole synchronous argument or result", span)
+
+    # The internal binding object of an interface is a private helper, so it takes the first free name instead of reserving one the module might use.
+    @staticmethod
+    def allocate_bindings(plan: NativePlan, names: set[str]) -> dict[str, str]:
+        bindings = {}
+
+        for interface in plan.interfaces:
+            if interface.statics_of:
+                continue
+
+            candidate = f"{interface.cpp_name}Binding"
+            suffix = 1
+
+            while candidate in names:
+                suffix += 1
+                candidate = f"{interface.cpp_name}PolyGlueBinding{suffix if suffix > 2 else ''}"
+
+            names.add(candidate)
+            bindings[interface.cpp_name] = candidate
+
+        return bindings
+
+    def binding(self, native_type: NativeType | NativeInterface) -> str:
+        return self.bindings[native_type.cpp_name]
+
+    # Kotlin overloads compile to JVM methods, so two overloads whose parameters erase to the same JVM types cannot both exist.
+    @staticmethod
+    def check_erasure(owner: str, operations: tuple[NativeOperation, ...], span: SourceSpan) -> None:
+        signatures: dict[tuple[str, tuple[str, ...]], NativeOperation] = {}
+
+        for operation in operations:
+            key = (operation.cpp_name, tuple(KotlinProfile.erasure(argument.type) for argument in operation.arguments))
+
+            if key in signatures:
+                raise SemanticError("KOTLIN_NAME_COLLISION", f"Kotlin overloads of {owner}.{operation.cpp_name} erase to the same JVM signature", span)
+
+            signatures[key] = operation
+
+    # The JVM type a Kotlin parameter erases to. An unsigned parameter makes Kotlin mangle the method name, so it keeps its Kotlin type.
+    @staticmethod
+    def erasure(native_type: NativeType) -> str:
+        payload = native_type.optional_payload
+
+        if payload is not None and (payload.boolean or payload.float_width or payload.c_name in SIGNED_TYPES):
+            return f"boxed {KotlinProfile.type(payload)}"
+
+        if payload is not None:
+            return KotlinProfile.erasure(payload)
+
+        kotlin_type = KotlinProfile.type(native_type)
+        return kotlin_type.split("<", 1)[0]
 
     @staticmethod
     def validate_parameters(fields: tuple[NativeField, ...], span: SourceSpan) -> None:
@@ -208,6 +307,12 @@ class KotlinProfile:
         if native_type.record_element is not None:
             return f"kotlin.collections.List<{KotlinProfile.type(native_type.record_element)}>"
 
+        if native_type.map_value is not None:
+            return f"kotlin.collections.Map<{KotlinProfile.type(native_type.set_key)}, {KotlinProfile.type(native_type.map_value)}>"
+
+        if native_type.set_key is not None:
+            return f"kotlin.collections.Set<{KotlinProfile.type(native_type.set_key)}>"
+
         if native_type.identity[0] == "list":
             element = native_type.array_element or native_type.list_element
             assert element is not None
@@ -247,6 +352,9 @@ class KotlinProfile:
         if native_type.record_element is not None:
             return f"polyglueRead_{native_type.c_name}({references}?.get({offset}){handles})"
 
+        if native_type.set_key is not None:
+            return f"polyglueRead_{native_type.c_name}({references}?.get({offset}))"
+
         if native_type.array_element is not None:
             return f"polyglueRead_{native_type.c_name}({references}?.get({offset}))"
 
@@ -264,7 +372,7 @@ class KotlinProfile:
 
         # The exchange decides the ownership: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
         if native_type.interface:
-            return f"{native_type.cpp_name}Binding.read({words}, {offset}, {exchange})"
+            return f"{self.binding(native_type)}.read({words}, {offset}, {exchange})"
 
         if native_type.temporal:
             return f"polyglue.support.decode{TEMPORAL_TYPES[native_type.temporal][1]}({words}[{offset}])"
@@ -303,6 +411,9 @@ class KotlinProfile:
         if native_type.record_element is not None:
             return f"{references}[{offset}] = polyglueWrite_{native_type.c_name}({value}, {failure}{handles})"
 
+        if native_type.set_key is not None:
+            return f"{references}[{offset}] = polyglueWrite_{native_type.c_name}({value}, {failure})"
+
         if native_type.array_element is not None:
             if native_type.identity[0] == "list":
                 return f"{references}[{offset}] = polyglueWrite_{native_type.c_name}({value}, {failure})"
@@ -327,7 +438,7 @@ class KotlinProfile:
 
         # The exchange decides the ownership: a caller lends a reference until the call returns, and an implementation transfers an owner token for its result.
         if native_type.interface:
-            return f"{native_type.cpp_name}Binding.write({value}, {exchange}).copyInto({words}, {offset})"
+            return f"{self.binding(native_type)}.write({value}, {exchange}).copyInto({words}, {offset})"
 
         if native_type.temporal:
             return f"{words}[{offset}] = polyglue.support.encode{TEMPORAL_TYPES[native_type.temporal][1]}({value})"

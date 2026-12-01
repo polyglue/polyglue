@@ -1,0 +1,41 @@
+enum Shade {
+    Light = 1,
+    Dark = 2,
+}
+
+record Tag {
+    name: string;
+    level: int32;
+}
+
+record Shelf {
+    labels: set<string>;
+    counts: map<string, int64>;
+    shades: set<Shade>;
+    tags: map<int32, Tag>;
+    nested: map<string, set<int32>>;
+}
+
+// Swift implements the echo, and C++ calls it with sets and maps it builds itself.
+interface Echo +cpp +swift {
+    shelf(input: Shelf): Shelf;
+    describe(value: int32): string;
+    describe(value: string): string;
+}
+
+interface Keys +cpp {
+    static create(): Keys;
+    words(input: set<string>): set<string>;
+    totals(input: map<string, int64>): map<string, int64>;
+    switches(input: set<bool>): set<bool>;
+    numbers(input: map<uint64, list<string>>): map<uint64, list<string>>;
+    shelf(input: Shelf): Shelf;
+    shelves(input: list<Shelf>): list<Shelf>;
+    maybe(input: optional<set<int16>>): optional<set<int16>>;
+    tagged(input: map<Shade, optional<Tag>>): map<Shade, optional<Tag>>;
+    accents(): map<string, int32>;
+    relay(echo: Echo, input: Shelf): Shelf;
+    rejectsDuplicates(): bool;
+    find(id: int32): string;
+    find(name: string): int32;
+}

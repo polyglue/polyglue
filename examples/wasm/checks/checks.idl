@@ -57,3 +57,28 @@ interface Planner +cpp +js {
     grow(shape: Shape): Shape;
     keep(holder: Holder): Holder;
 }
+
+record Book {
+    title: string;
+    tags: set<string>;
+    ratings: map<string, int32>;
+    note: optional<string>;
+}
+
+record Shelf {
+    label: string;
+    books: list<Book>;
+    slots: list<optional<int32>>;
+    grid: list<list<int32>>;
+}
+
+interface Library +cpp +js {
+    static create(): Library;
+    static verify(other: Library): int32;
+    arrange(shelf: Shelf): Shelf;
+    merge(left: set<int64>, right: set<int64>): set<int64>;
+    index(books: list<Book>): map<string, Book>;
+    count(modes: set<Mode>): map<Mode, int32>;
+    @javascript.name("findByCode") find(code: int32): string;
+    @javascript.name("findByTitle") find(title: string): int32;
+}

@@ -29,8 +29,8 @@ def test_swift_constants_are_exact_camel_case_values(tmp_path):
 def test_swift_enum_and_flags_lists_cross_as_validated_raw_values(tmp_path):
     source = generate(tmp_path, "enum Mode { Ready = 7 } flags Access { Read = 1 } interface Service { run(input: list<Mode>, grants: list<Access>): list<Mode>; }")
 
-    assert "try PolyGlueArray.withView(value.map { $0.rawValue })" in source
-    assert "let raw = try PolyGlueArray.copyList(view, kind: POLYGLUE_LIST_I32, as: Swift.Int32.self)" in source
+    assert "try PolyGlueSupport.Arrays.withView(value.map { $0.rawValue })" in source
+    assert "let raw = try PolyGlueSupport.Arrays.copyList(view, kind: POLYGLUE_LIST_I32, as: Swift.Int32.self)" in source
     assert "return Swift.Array<Mode>(try raw.map { (item: Swift.Int32) throws -> Mode in try polyglueFromNative(item) })" in source
     assert "as: Swift.UInt32.self" in source and "as: Mode.self" not in source
 
@@ -38,8 +38,8 @@ def test_swift_enum_and_flags_lists_cross_as_validated_raw_values(tmp_path):
 def test_swift_record_lists_convert_elements_in_an_arena(tmp_path):
     source = generate(tmp_path, "record Player { name: string; } record Board { scores: list<optional<int32>>; rounds: list<list<int32>>; teams: list<list<Player>>; } interface Listener { heard(board: Board): void; } interface League { echo(board: Board): Board; all(listeners: list<Listener>): list<Listener>; }")
 
-    assert "private func polyglueToNative(_ value: Swift.Array<Swift.Array<Player>>, in arena: PolyGlueArena) throws -> polyglue_demo_list_list_value_player {" in source
-    assert "private func polyglueToNative(_ value: Player, in arena: PolyGlueArena) throws -> polyglue_demo_value_player {" in source
+    assert "private func polyglueToNative(_ value: Swift.Array<Swift.Array<Player>>, in arena: PolyGlueSupport.Arena) throws -> polyglue_demo_list_list_value_player {" in source
+    assert "private func polyglueToNative(_ value: Player, in arena: PolyGlueSupport.Arena) throws -> polyglue_demo_value_player {" in source
     assert "polyglue_demo_value_player(name: arena.text(value.name))" in source
     assert "polyglue_demo_optional_int32_some(value)" in source
     assert "polyglue_private_array_polyglue_demo_list_int32(arena.array(item))" in source
@@ -47,4 +47,4 @@ def test_swift_record_lists_convert_elements_in_an_arena(tmp_path):
     assert "return polyglue_demo_list_value_player(items: arena.buffer(items), count: Swift.UInt64(items.count))" in source
     assert "private func polyglueFromNative_polyglue_demo_list_value_player(_ value: polyglue_owned_polyglue_demo_list_value_player) throws -> Swift.Array<Player> {" in source
     assert "guard value.count <= Swift.UInt64(Swift.Int.max), value.count == 0 || value.items != nil else {" in source
-    assert source.count("private func polyglueToNative(_ value: Swift.Array<Player>, in arena: PolyGlueArena)") == 1
+    assert source.count("private func polyglueToNative(_ value: Swift.Array<Player>, in arena: PolyGlueSupport.Arena)") == 1

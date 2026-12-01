@@ -68,6 +68,11 @@ target_include_directories(schedule-fixture PRIVATE "${POLYGLUE_SCHEDULE_CPP_BUN
 target_link_libraries(schedule-fixture PRIVATE PolyGlue::cpp)
 target_compile_options(schedule-fixture PRIVATE -Wall -Wextra -Werror)
 
+add_library(inventory-fixture OBJECT ../inventory/cpp/inventory.cpp "${POLYGLUE_INVENTORY_CPP_BUNDLE}/polyglue-native.cpp")
+target_include_directories(inventory-fixture PRIVATE "${POLYGLUE_INVENTORY_CPP_BUNDLE}")
+target_link_libraries(inventory-fixture PRIVATE PolyGlue::cpp)
+target_compile_options(inventory-fixture PRIVATE -Wall -Wextra -Werror)
+
 add_library(android-fixture SHARED
     "${POLYGLUE_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     "${POLYGLUE_NOMINAL_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
@@ -83,6 +88,7 @@ add_library(android-fixture SHARED
     "${POLYGLUE_SUBSCRIPTIONS_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     "${POLYGLUE_COLLECTIONS_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     "${POLYGLUE_SCHEDULE_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
+    "${POLYGLUE_INVENTORY_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     ../native/calculator-interop.cpp
     calculator-fixture.cpp
     nominal-fixture.cpp
@@ -92,5 +98,5 @@ target_include_directories(android-fixture PRIVATE
     "${POLYGLUE_CPP_BUNDLE}"
     ../native
 )
-target_link_libraries(android-fixture PRIVATE PolyGlue::cpp PolyGlue::jni nominal-fixture values-fixture audio-fixture async-fixture result-fixture optional-fixture array-fixture registry-fixture player-fixture greetings-fixture subscriptions-fixture collections-fixture schedule-fixture)
+target_link_libraries(android-fixture PRIVATE PolyGlue::cpp PolyGlue::jni nominal-fixture values-fixture audio-fixture async-fixture result-fixture optional-fixture array-fixture registry-fixture player-fixture greetings-fixture subscriptions-fixture collections-fixture schedule-fixture inventory-fixture)
 target_compile_options(android-fixture PRIVATE -Wall -Wextra -Werror)

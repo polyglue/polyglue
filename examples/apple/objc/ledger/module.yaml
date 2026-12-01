@@ -1,0 +1,7 @@
+module:
+  name: objc_ledger
+sources: [ledger.idl]
+targets:
+  objc:
+    module: LedgerBindings
+    prefix: PolyGlueLedger

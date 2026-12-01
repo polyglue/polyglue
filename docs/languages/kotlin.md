@@ -179,6 +179,8 @@ Throw `PolyGlueRuntimeError(PolyGlueStatus.InvalidState)` from your implementati
 | `optional<T>` | `T?` |
 | `array<int32>` | `IntArray`, and the matching primitive array for other types |
 | `list<T>` | `List<T>` |
+| `set<T>` | `Set<T>` |
+| `map<K, V>` | `Map<K, V>` |
 | record | `data class` |
 | enum | `enum class` with a `rawValue` |
 | flags | a value class with `or`, `and`, `xor`, `inv()` and `fromBits` |
@@ -292,6 +294,36 @@ val drawn = canvas.draw(listOf(Point(1, 2), Point(3, 4)))
 
 Every list you receive is read-only. An enum or flags element that the IDL does not declare fails with `PolyGlueStatus.InvalidArgument`. A list of interfaces works as a whole argument or result of a synchronous operation. A list element cannot hold another list of records or interfaces yet.
 
+### Sets and maps
+
+```idl
+interface Inventory +cpp {
+    static create(): Inventory;
+    tags(values: set<int32>): set<int32>;
+    groups(values: map<string, set<uint64>>): map<string, set<uint64>>;
+}
+```
+
+```kotlin
+Inventory.create().use { inventory ->
+    val tags = inventory.tags(setOf(1, 2))
+    val groups = inventory.groups(mapOf("north" to setOf(1uL, 2uL)))
+}
+```
+
+Keys can be `bool`, integers, `string` and enums. Strings compare by their exact Unicode characters, so `"\u00e9"` and `"e\u0301"` are two keys. Every set and map you receive is read-only. When native code sends the same key twice, the call fails with `PolyGlueStatus.InvalidDescriptor` instead of keeping one of them. Map values can be any type Kotlin passes, including other sets and maps, except interfaces.
+
+### Overloads
+
+```idl
+interface Inventory +cpp {
+    find(id: int32): string;
+    find(name: string): string;
+}
+```
+
+Overloads become Kotlin overloads with the same name. Two overloads whose parameters become the same JVM types fail generation with `KOTLIN_NAME_COLLISION`, for example `list<int32>` and `list<string>`, which both become `java.util.List`, or `string` and `optional<string>`.
+
 ### Constants
 
 ```idl
@@ -390,14 +422,16 @@ These types use `java.time`, which Android has from API 26. `targets.kotlin.min_
 
 `@c.name` changes the shared C symbol and has no visible effect in Kotlin. `targets.kotlin.package` chooses the package.
 
+Your types can reuse the names of PolyGlue support types, such as `ServiceRegistry` or `PolyGlueProvider`, because generated code names those by their full package. Only `PolyGlueConstants` and `PolyGlueRuntimeError` are taken in your package. When a type of yours already has the name of an internal helper, such as `StoreBinding`, the helper takes another name.
+
 ## Not available yet
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- Sets and maps, and list elements that hold lists of records or interfaces
+- List elements that hold lists of records or interfaces, and map values that hold interfaces
 - Variant cases that hold callbacks, buffers or records with interfaces
 - Optional and `bytes` constants
-- Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance and overloads
+- Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance, and overloads of an inherited operation
 - Generic records
 - Callbacks and streams
 - `DataView`, `MutableDataView` and `DataRef`

@@ -28,6 +28,18 @@ T snapshotResultValue<T>(T value) {
 }
 
 bool sameResultValue(Object? left, Object? right) {
+  if (left is Set && right is Set) {
+    return left.length == right.length && left.containsAll(right);
+  }
+
+  if (left is Map && right is Map) {
+    if (left.length != right.length) return false;
+    for (final entry in left.entries) {
+      if (!right.containsKey(entry.key) || !sameResultValue(entry.value, right[entry.key])) return false;
+    }
+    return true;
+  }
+
   if (left is List && right is List) {
     if (left.length != right.length) return false;
     for (var i = 0; i < left.length; ++i) {
@@ -35,7 +47,7 @@ bool sameResultValue(Object? left, Object? right) {
       final second = right[i];
       if (first is Uint8List && second is Uint8List) {
         if (!sameBytes(first, second)) return false;
-      } else if (first is List && second is List) {
+      } else if ((first is List && second is List) || (first is Set && second is Set) || (first is Map && second is Map)) {
         if (!sameResultValue(first, second)) return false;
       } else if (first is double && second is double ? !sameFloat(first, second) : first != second) {
         return false;
@@ -52,12 +64,22 @@ bool sameResultValue(Object? left, Object? right) {
 }
 
 int resultValueHash(Object? value) {
+  if (value is Set) {
+    return Object.hashAllUnordered(value);
+  }
+
+  if (value is Map) {
+    return Object.hashAllUnordered(value.entries.map((entry) => Object.hash(entry.key, resultValueHash(entry.value))));
+  }
+
   if (value is List) {
     return Object.hashAll(
       value.map(
         (item) => switch (item) {
           Uint8List bytes => Object.hashAll(bytes),
           List nested => resultValueHash(nested),
+          Set nested => resultValueHash(nested),
+          Map nested => resultValueHash(nested),
           double scalar => floatHash(scalar),
           _ => item.hashCode,
         },

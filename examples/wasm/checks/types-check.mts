@@ -1,5 +1,5 @@
-import { Access, Denial, Event, Failure, Holder, MODES, Mode, NAMES, PolyGlueDate, PolyGlueTimestamp, SMALLEST, Shape, loadBindings } from "./bundle/polyglue-wasm.mjs";
-import type { Bindings, Checker, Planner } from "./bundle/polyglue-wasm.mjs";
+import { Access, Book, Denial, Event, Failure, Holder, MODES, Mode, NAMES, PolyGlueDate, PolyGlueTimestamp, SMALLEST, Shape, Shelf, loadBindings } from "./bundle/polyglue-wasm.mjs";
+import type { Bindings, Checker, Library, Planner } from "./bundle/polyglue-wasm.mjs";
 
 // A result is a discriminated union, so TypeScript reaches the value or the error only after checking ok.
 export async function check(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<number> {
@@ -43,7 +43,7 @@ export async function check(createModule: (options: Record<string, unknown>) => 
     const smallest: bigint = SMALLEST;
     const first: Mode | undefined = MODES[0];
     checker.close();
-    return total + Number(smallest > 0n) + (first ?? 0) + missing + Number(untagged.ok) + (await planShapes(bindings));
+    return total + Number(smallest > 0n) + (first ?? 0) + missing + Number(untagged.ok) + (await planShapes(bindings)) + shelve(bindings);
 }
 
 // A variant is a discriminated union on its tag, a date is a calendar wrapper and a timestamp and a duration are bigint.
@@ -82,4 +82,28 @@ async function planShapes(bindings: Bindings): Promise<number> {
     const moment: Date = PolyGlueTimestamp.toDate(next.at);
     planner.close();
     return total + circle.value + empty + moment.getTime();
+}
+
+// A list of records is a read-only array, a set and a map are read-only collections, and overloads keep their JavaScript names.
+function shelve(bindings: Bindings): number {
+    const library: Library & { close(): void } = bindings.Library.create();
+    const book = new Book("Dune", new Set(["sf"]), new Map([["ana", 5]]), { note: null });
+    const shelf: Shelf = library.arrange(new Shelf("top", [book], [1, null], [[1]]));
+    const books: ReadonlyArray<Book> = shelf.books;
+    const tags: ReadonlySet<string> = books[0]?.tags ?? new Set();
+    const ratings: ReadonlyMap<string, number> = books[0]?.ratings ?? new Map();
+    const merged: ReadonlySet<bigint> = library.merge(new Set([1n]), new Set([2n]));
+    const counted: ReadonlyMap<Mode, number> = library.count(new Set([Mode.On]));
+    const indexed: ReadonlyMap<string, Book> = library.index(books);
+    // @ts-expect-error A set of int64 holds bigint keys.
+    library.merge(new Set([1]), new Set());
+    // @ts-expect-error A set is not an array.
+    library.merge([1n], new Set());
+    // @ts-expect-error A read-only list cannot grow.
+    shelf.books.push(book);
+    // @ts-expect-error Overloads keep their JavaScript names, not the IDL name.
+    library.find(1);
+    const total = tags.size + ratings.size + merged.size + counted.size + indexed.size + library.findByCode(1).length + library.findByTitle("x") + (shelf.slots[1] ?? 0) + (shelf.grid[0]?.[0] ?? 0);
+    library.close();
+    return total;
 }

@@ -1,86 +1,88 @@
 import Foundation
 import PolyGlueNativeABI
 
-enum PolyGlueValue {
-    static func withView<Result>(_ value: Swift.String, _ body: (polyglue_bytes_view) throws -> Result) rethrows -> Result {
-        var text = value
+extension PolyGlueSupport {
+    enum Values {
+        static func withView<Result>(_ value: Swift.String, _ body: (polyglue_bytes_view) throws -> Result) rethrows -> Result {
+            var text = value
 
-        return try text.withUTF8 { bytes in
-            try body(polyglue_bytes_view(data: bytes.baseAddress, size: Swift.UInt64(bytes.count)))
-        }
-    }
-
-    static func withView<Result>(_ value: Foundation.Data, _ body: (polyglue_bytes_view) throws -> Result) rethrows -> Result {
-        try value.withUnsafeBytes { (bytes: Swift.UnsafeRawBufferPointer) in
-            let data = bytes.bindMemory(to: Swift.UInt8.self)
-            return try body(polyglue_bytes_view(data: data.baseAddress, size: Swift.UInt64(data.count)))
-        }
-    }
-
-    static func text(_ view: polyglue_bytes_view) throws -> Swift.String {
-        let bytes = try checkedBuffer(view)
-
-        guard let value = Swift.String(validating: bytes, as: Swift.UTF8.self) else {
-            throw PolyGlueRuntimeError(.invalidDescriptor)
+            return try text.withUTF8 { bytes in
+                try body(polyglue_bytes_view(data: bytes.baseAddress, size: Swift.UInt64(bytes.count)))
+            }
         }
 
-        return value
-    }
-
-    static func bytes(_ view: polyglue_bytes_view) throws -> Foundation.Data {
-        let bytes = try checkedBuffer(view)
-
-        guard let address = bytes.baseAddress, !bytes.isEmpty else {
-            return Foundation.Data()
+        static func withView<Result>(_ value: Foundation.Data, _ body: (polyglue_bytes_view) throws -> Result) rethrows -> Result {
+            try value.withUnsafeBytes { (bytes: Swift.UnsafeRawBufferPointer) in
+                let data = bytes.bindMemory(to: Swift.UInt8.self)
+                return try body(polyglue_bytes_view(data: data.baseAddress, size: Swift.UInt64(data.count)))
+            }
         }
 
-        return Foundation.Data(bytes: address, count: bytes.count)
-    }
+        static func text(_ view: polyglue_bytes_view) throws -> Swift.String {
+            let bytes = try checkedBuffer(view)
 
-    static func text(_ owner: polyglue_token) throws -> Swift.String {
-        try read(owner, kind: POLYGLUE_VALUE_UTF8) { cookie, view in
-            PolyGlueValue.write(cookie, reading: view, decode: PolyGlueValue.text)
-        }
-    }
+            guard let value = Swift.String(validating: bytes, as: Swift.UTF8.self) else {
+                throw PolyGlueRuntimeError(.invalidDescriptor)
+            }
 
-    static func bytes(_ owner: polyglue_token) throws -> Foundation.Data {
-        try read(owner, kind: POLYGLUE_VALUE_BYTES) { cookie, view in
-            PolyGlueValue.write(cookie, reading: view, decode: PolyGlueValue.bytes)
-        }
-    }
-
-    private static func checkedBuffer(_ view: polyglue_bytes_view) throws -> Swift.UnsafeBufferPointer<Swift.UInt8> {
-        try PolyGlueProvider.check(polyglue_value_validate(POLYGLUE_VALUE_BYTES, view))
-        return Swift.UnsafeBufferPointer(start: view.data, count: Swift.Int(view.size))
-    }
-
-    private static func read<Result>(_ owner: polyglue_token, kind: polyglue_value_kind, reader: polyglue_value_reader) throws -> Result {
-        var result: Result?
-        let status = withUnsafeMutablePointer(to: &result) { pointer in
-            polyglue_value_read(owner, kind, reader, pointer)
-        }
-        try PolyGlueProvider.check(status)
-
-        guard let result else {
-            throw PolyGlueRuntimeError(.invalidDescriptor)
+            return value
         }
 
-        return result
-    }
+        static func bytes(_ view: polyglue_bytes_view) throws -> Foundation.Data {
+            let bytes = try checkedBuffer(view)
 
-    private static func write<Result>(_ cookie: Swift.UnsafeMutableRawPointer?, reading view: polyglue_bytes_view, decode: (polyglue_bytes_view) throws -> Result) -> polyglue_status {
-        guard let cookie else {
-            return POLYGLUE_INVALID_ARGUMENT
+            guard let address = bytes.baseAddress, !bytes.isEmpty else {
+                return Foundation.Data()
+            }
+
+            return Foundation.Data(bytes: address, count: bytes.count)
         }
 
-        do {
-            let value = try decode(view)
-            cookie.assumingMemoryBound(to: Swift.Optional<Result>.self).pointee = value
-            return POLYGLUE_OK
-        } catch let error as PolyGlueRuntimeError {
-            return error.code
-        } catch {
-            return POLYGLUE_INVALID_DESCRIPTOR
+        static func text(_ owner: polyglue_token) throws -> Swift.String {
+            try read(owner, kind: POLYGLUE_VALUE_UTF8) { cookie, view in
+                PolyGlueSupport.Values.write(cookie, reading: view, decode: PolyGlueSupport.Values.text)
+            }
+        }
+
+        static func bytes(_ owner: polyglue_token) throws -> Foundation.Data {
+            try read(owner, kind: POLYGLUE_VALUE_BYTES) { cookie, view in
+                PolyGlueSupport.Values.write(cookie, reading: view, decode: PolyGlueSupport.Values.bytes)
+            }
+        }
+
+        private static func checkedBuffer(_ view: polyglue_bytes_view) throws -> Swift.UnsafeBufferPointer<Swift.UInt8> {
+            try PolyGlueSupport.Provider.check(polyglue_value_validate(POLYGLUE_VALUE_BYTES, view))
+            return Swift.UnsafeBufferPointer(start: view.data, count: Swift.Int(view.size))
+        }
+
+        private static func read<Result>(_ owner: polyglue_token, kind: polyglue_value_kind, reader: polyglue_value_reader) throws -> Result {
+            var result: Result?
+            let status = withUnsafeMutablePointer(to: &result) { pointer in
+                polyglue_value_read(owner, kind, reader, pointer)
+            }
+            try PolyGlueSupport.Provider.check(status)
+
+            guard let result else {
+                throw PolyGlueRuntimeError(.invalidDescriptor)
+            }
+
+            return result
+        }
+
+        private static func write<Result>(_ cookie: Swift.UnsafeMutableRawPointer?, reading view: polyglue_bytes_view, decode: (polyglue_bytes_view) throws -> Result) -> polyglue_status {
+            guard let cookie else {
+                return POLYGLUE_INVALID_ARGUMENT
+            }
+
+            do {
+                let value = try decode(view)
+                cookie.assumingMemoryBound(to: Swift.Optional<Result>.self).pointee = value
+                return POLYGLUE_OK
+            } catch let error as PolyGlueRuntimeError {
+                return error.code
+            } catch {
+                return POLYGLUE_INVALID_DESCRIPTOR
+            }
         }
     }
 }

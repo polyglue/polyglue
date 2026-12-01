@@ -10,28 +10,28 @@
         defer { withExtendedLifetime(polyglueLent{{ loop.index }}) {} }
 {% endif %}
 {% endfor %}
-        let cancellation = try PolyGlueAsyncCancellation(in: context)
+        let cancellation = try PolyGlueSupport.AsyncCancellation(in: context)
 
         return try await Swift.withTaskCancellationHandler {
             var operation = polyglue_token()
 {% if op.arguments | selectattr("type.owned_name") | list %}
             let status = {% call with_views(op.arguments, "polyglueArg", 12) %}{{ op.async_prefix }}_observing(context, owner, cancellation.token{% for arg in op.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index, loop.index) }}{% endfor %}, &operation){% endcall +%}
-            try PolyGlueAsyncNotification.check(status)
+            try PolyGlueSupport.AsyncNotification.check(status)
 {% else %}
-            try PolyGlueAsyncNotification.check({{ op.async_prefix }}_observing(context, owner, cancellation.token{% for arg in op.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index, loop.index) }}{% endfor %}, &operation))
+            try PolyGlueSupport.AsyncNotification.check({{ op.async_prefix }}_observing(context, owner, cancellation.token{% for arg in op.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index, loop.index) }}{% endfor %}, &operation))
 {% endif %}
 
-            return try await PolyGlueAsyncNotification.wait(for: operation) { operation in
+            return try await PolyGlueSupport.AsyncNotification.wait(for: operation) { operation in
 {% if op.result.c_name == "void" %}
-                try PolyGlueAsyncNotification.check({{ op.async_prefix }}_take(operation))
+                try PolyGlueSupport.AsyncNotification.check({{ op.async_prefix }}_take(operation))
 {% else %}
                 var output: {{ op.result | swift_type }}?
                 let status = Swift.withUnsafeMutablePointer(to: &output) { output in
                     polyglue_private_{{ op.async_prefix }}_deliver(operation, { cookie, _, value in
-                        PolyGlueAsyncNotification.materialize(cookie) { {{ from_c(op.result, "value", retained=op.result.interface) }} }
+                        PolyGlueSupport.AsyncNotification.materialize(cookie) { {{ from_c(op.result, "value", retained=op.result.interface) }} }
                     }, output)
                 }
-                try PolyGlueAsyncNotification.check(status)
+                try PolyGlueSupport.AsyncNotification.check(status)
 
                 guard let output else {
                     throw PolyGlueRuntimeError(.invalidDescriptor)

@@ -5,8 +5,8 @@ import { PolyGlueDate } from "./support/wasm/polyglue-date.mjs";
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
 import { PolyGlueTimestamp } from "./support/wasm/polyglue-timestamp.mjs";
-import { WasmBridge } from "./support/wasm/wasm-bridge.mjs";
-import { decodeBoolean, decodeFloat, decodeInteger, {% if plan.optionals %}decodeOptional, {% endif %}{% if plan.results %}decodeResult, {% endif %}encodeFloat, requireBoolean, requireFloat, requireInteger, requireObject, requireRecord{% if plan.results %}, requireResult{% endif %} } from "./support/wasm/word-values.mjs";
+import { WasmBridge as polyglueWasmBridge } from "./support/wasm/wasm-bridge.mjs";
+import { decodeBoolean, decodeFloat, decodeInteger, {% if profile.keyed(plan) %}decodeMap, {% endif %}{% if plan.optionals %}decodeOptional, {% endif %}{% if plan.results %}decodeResult, {% endif %}{% if profile.keyed(plan) %}decodeSet, {% endif %}encodeFloat{% if profile.record_lists(plan) %}, requireArray{% endif %}, requireBoolean{% if profile.keyed(plan) %}, requireEntries{% endif %}, requireFloat, requireInteger{% if profile.keyed(plan) %}, requireKeys{% endif %}{% if profile.record_lists(plan) %}, requireList{% endif %}{% if profile.keyed(plan) %}, requireMap{% endif %}, requireObject, requireRecord{% if plan.results %}, requireResult{% endif %}{% if profile.keyed(plan) %}, requireSet{% endif %} } from "./support/wasm/word-values.mjs";
 
 export { PolyGlueDate, PolyGlueError, PolyGlueStatus, PolyGlueTimestamp };
 
@@ -23,7 +23,7 @@ export const {{ constant.cpp_name }} = {{ profile.constant_value(constant.type, 
 {% set values = ", values" if record.type.owned_name else "" %}
 {% set exchange = ", exchange" if record.type.captures_providers else "" %}
 // A {{ name }} is a frozen object tagged by its case, and its constructors check the payload.
-export const {{ name }} = Object.freeze({
+export const {{ name }} = globalThis.Object.freeze({
 {% for case in record.fields %}
     {{ case.cpp_name }}: ({% if case.type.c_name != "void" %}value{% endif %}) => polyglueRequire{{ name }}({ tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}, value{% endif %} }),
 {% endfor %}
@@ -31,16 +31,16 @@ export const {{ name }} = Object.freeze({
 
 function polyglueRequire{{ name }}(input) {
     if (input === null || typeof input !== "object") {
-        throw new TypeError("Expected a {{ name }} variant");
+        throw new globalThis.TypeError("Expected a {{ name }} variant");
     }
 
     switch (input.tag) {
 {% for case in record.fields %}
         case "{{ case.cpp_name }}":
-            return Object.freeze({ tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}, value: {{ profile.validate(case.type, "input.value") }}{% endif %} });
+            return globalThis.Object.freeze({ tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}, value: {{ profile.validate(case.type, "input.value") }}{% endif %} });
 {% endfor %}
         default:
-            throw new TypeError("Unknown {{ name }} case");
+            throw new globalThis.TypeError("Unknown {{ name }} case");
     }
 }
 
@@ -48,7 +48,7 @@ function polyglueRead{{ name }}(words, offset{{ values }}{{ exchange }}) {
     switch (words[offset]) {
 {% for case in record.fields %}
         case {{ loop.index0 }}n:
-            return Object.freeze({ tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}, value: {{ profile.decode(case.type, "words", "offset + 1", "values", "exchange") }}{% endif %} });
+            return globalThis.Object.freeze({ tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}, value: {{ profile.decode(case.type, "words", "offset + 1", "values", "exchange") }}{% endif %} });
 {% endfor %}
         default:
             throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
@@ -74,14 +74,14 @@ function polyglueWrite{{ name }}(input, words, offset{% if record.type.owned_nam
 {% set all_fields = profile.layout.fields(record.fields) %}
 {% set required_fields = all_fields | rejectattr("0.omittable") | list %}
 {% set option_fields = all_fields | selectattr("0.omittable") | list %}
-const polyglue{{ record.type.cpp_name }}Instances = new WeakSet();
+const polyglue{{ record.type.cpp_name }}Instances = new globalThis.WeakSet();
 
 export class {{ record.type.cpp_name }} {
 {% for field in record.fields if profile.copies_member(field.type) %}
     #{{ field.cpp_name }};
 
     get {{ field.cpp_name }}() {
-        return {% if field.type.optional_payload %}this.#{{ field.cpp_name }} === null ? null : {% endif %}{{ profile.copy_expression(field.type, "this.#" ~ field.cpp_name) }};
+        return {{ profile.copy_value(field.type, "this.#" ~ field.cpp_name) }};
     }
 
 {% endfor %}
@@ -89,8 +89,8 @@ export class {{ record.type.cpp_name }} {
 {% if option_fields %}
         const options = arguments.length > {{ required_fields | length }} ? polyglueOptions : {};
 
-        if (options === null || typeof options !== "object" || Array.isArray(options)) {
-            throw new TypeError("Expected an options object");
+        if (options === null || typeof options !== "object" || globalThis.Array.isArray(options)) {
+            throw new globalThis.TypeError("Expected an options object");
         }
 
 {% endif %}
@@ -98,11 +98,11 @@ export class {{ record.type.cpp_name }} {
         this.{% if profile.copies_member(field.type) %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "polyglueField" ~ loop.index) }};
 {% endfor %}
 {% for field, offset in option_fields %}
-        const polyglueOption{{ loop.index }} = Object.hasOwn(options, "{{ field.cpp_name }}") ? options.{{ field.cpp_name }} : {{ field | wasm_default }};
+        const polyglueOption{{ loop.index }} = globalThis.Object.hasOwn(options, "{{ field.cpp_name }}") ? options.{{ field.cpp_name }} : {{ field | wasm_default }};
         this.{% if profile.copies_member(field.type) %}#{% endif %}{{ field.cpp_name }} = {{ profile.validate(field.type, "polyglueOption" ~ loop.index) }};
 {% endfor %}
         polyglue{{ record.type.cpp_name }}Instances.add(this);
-        Object.freeze(this);
+        globalThis.Object.freeze(this);
     }
 }
 
@@ -144,7 +144,7 @@ try {
 return {{ body }};
 {% endif %}
 {%- endmacro %}
-const polyglueProxyOwners = new WeakMap();
+const polyglueProxyOwners = new globalThis.WeakMap();
 
 {% for interface in plan.interfaces %}
 {% set implementable = interface.implementable_in("js") %}
@@ -152,7 +152,7 @@ const polyglueProxyOwners = new WeakMap();
 function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 {% for operation in interface.operations %}
     if (typeof provider?.{{ operation.cpp_name }} !== "function") {
-        throw new TypeError("Provider must implement {{ operation.cpp_name }}");
+        throw new globalThis.TypeError("Provider must implement {{ operation.cpp_name }}");
     }
 
 {% endfor %}
@@ -165,16 +165,16 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 {% endif %}
             const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.c_name != "void" %}
-            const output = new BigUint64Array({{ profile.layout.width(operation.result) }});
+            const output = new globalThis.BigUint64Array({{ profile.layout.width(operation.result) }});
             {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
             return output;
 {% else %}
             // A void operation ignores the returned value, as TypeScript allows, but a provider must not answer asynchronously.
             if (typeof value?.then === "function") {
-                throw new TypeError("A synchronous operation must not return a Promise");
+                throw new globalThis.TypeError("A synchronous operation must not return a Promise");
             }
 
-            return new BigUint64Array();
+            return new globalThis.BigUint64Array();
 {% endif %}
         }
 {% endfor %}
@@ -191,10 +191,10 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 {% else %}
 /** The service token of {{ interface.cpp_name }}, which is implemented in another language. Pass it to `services.get` and `observe`. */
 {% endif %}
-export const {{ interface.cpp_name }} = Object.freeze({ name: "{{ interface.cpp_name }}" });
+export const {{ interface.cpp_name }} = globalThis.Object.freeze({ name: "{{ interface.cpp_name }}" });
 
 function polyglueProxy{{ interface.cpp_name }}(bridge, retained) {
-    const proxy = Object.freeze({
+    const proxy = globalThis.Object.freeze({
 {% for operation in interface.operations %}
         {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {{ call(operation, "invoke", "retained, ") | trim | indent(12, first=true) }}
@@ -230,7 +230,7 @@ function polyglueTransfer{{ interface.cpp_name }}(bridge, value) {
 {% if implementable %}
     return bridge.transfer(bridge.lend("_polyglue_wasm_lend_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(bridge, value)));
 {% else %}
-    throw new TypeError("Expected a {{ interface.cpp_name }} returned by a PolyGlue call, because it is implemented in another language");
+    throw new globalThis.TypeError("Expected a {{ interface.cpp_name }} returned by a PolyGlue call, because it is implemented in another language");
 {% endif %}
 }
 
@@ -251,7 +251,7 @@ function polyglueLend{{ interface.cpp_name }}(bridge, value, lent) {
     lent.push(provider);
     return bridge.words(provider);
 {% else %}
-    throw new TypeError("Expected a {{ interface.cpp_name }} returned by a PolyGlue call, because it is implemented in another language");
+    throw new globalThis.TypeError("Expected a {{ interface.cpp_name }} returned by a PolyGlue call, because it is implemented in another language");
 {% endif %}
 }
 
@@ -270,7 +270,7 @@ function polyglueRead{{ interface.cpp_name }}(exchange, words, offset) {
 
 {% endif %}
 function polyglueStatics{{ interface.cpp_name }}(bridge) {
-    return Object.freeze({
+    return globalThis.Object.freeze({
         name: "{{ interface.cpp_name }}",
 {% for operation in interface.statics %}
         {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
@@ -284,8 +284,8 @@ function polyglueStatics{{ interface.cpp_name }}(bridge) {
 {% endfor %}
 export async function loadBindings(createModule, options) {
     const contract = [{% for word in profile.contract %}{{ word }}n{% if not loop.last %}, {% endif %}{% endfor %}];
-    const bridge = await WasmBridge.load(createModule, options, contract);
-    const serviceEntries = new Map([
+    const bridge = await polyglueWasmBridge.load(createModule, options, contract);
+    const serviceEntries = new globalThis.Map([
 {% for interface in plan.interfaces if not interface.pure_static %}
         [{{ interface.cpp_name }}, { name: "{{ interface.cpp_name }}", suffix: "{{ interface.c_name }}", dispatch: {{ "polyglueDispatch" ~ interface.cpp_name if interface.implementable_in("js") else "null" }}, proxy: polyglueProxy{{ interface.cpp_name }} }],
 {% endfor %}
@@ -301,7 +301,7 @@ export async function loadBindings(createModule, options) {
         const entry = serviceEntries.get(type);
 
         if (entry === undefined) {
-            throw new TypeError("Not a service of this module");
+            throw new globalThis.TypeError("Not a service of this module");
         }
 
         return entry;
@@ -310,12 +310,12 @@ export async function loadBindings(createModule, options) {
         const entry = service(type);
 
         if (entry.dispatch === null) {
-            throw new TypeError(`${entry.name} is implemented in another language, so JavaScript cannot set it`);
+            throw new globalThis.TypeError(`${entry.name} is implemented in another language, so JavaScript cannot set it`);
         }
 
         return entry;
     };
-    const services = Object.freeze({
+    const services = globalThis.Object.freeze({
         set: (type, provider) => bridge.setService(`_polyglue_wasm_service_set_${implementation(type).suffix}`, implementation(type).dispatch(bridge, provider)),
         get: (type) => service(type).proxy(bridge, bridge.getService(`_polyglue_wasm_service_get_${service(type).suffix}`)),
         clear: (type) => bridge.changeService(`_polyglue_wasm_service_clear_${service(type).suffix}`),
@@ -324,5 +324,5 @@ export async function loadBindings(createModule, options) {
         observe: (type, listener) => bridge.observeService(`_polyglue_wasm_service_observe_${service(type).suffix}`, listener),
     });
 
-    return Object.freeze({ services{% for interface in with_statics %}, {{ interface.cpp_name }}: polyglue{{ interface.cpp_name }}Statics{% endfor %} });
+    return globalThis.Object.freeze({ services{% for interface in with_statics %}, {{ interface.cpp_name }}: polyglue{{ interface.cpp_name }}Statics{% endfor %} });
 }

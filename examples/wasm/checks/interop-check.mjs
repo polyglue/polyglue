@@ -141,6 +141,68 @@ function verifyJavaScriptPlanner(api, bindings) {
     check(bindings.Planner.verify(javaScriptPlanner(api)) === 5, "C++ must accept the JavaScript planner");
 }
 
+function sameSet(set, items) {
+    return set instanceof Set && set.size === items.length && items.every((item) => set.has(item));
+}
+
+function sampleShelf(api) {
+    const { Book, Shelf } = api;
+    const first = new Book("Dune", new Set(["classic", "sf"]), new Map([["ana", 5], ["bob", 3]]), { note: "worn" });
+    const second = new Book("Emma", new Set(), new Map());
+    return new Shelf("top", [first, second], [1, null, 3], [[1, 2], [3]]);
+}
+
+// JavaScript calls the C++ library, so lists of records with sets, maps and optional fields, optional and nested elements and renamed overloads cross from C++.
+function verifyNativeLibrary(api, library) {
+    const { Book, Mode, PolyGlueError, PolyGlueStatus } = api;
+    const arranged = library.arrange(sampleShelf(api));
+    const [emma, dune] = arranged.books;
+    check(arranged.label === "top!" && arranged.books.length === 2 && emma instanceof Book && emma.title === "Emma" && emma.note === null, "a list of records differs");
+    check(sameSet(dune.tags, ["classic", "sf"]) && dune.ratings.get("ana") === 5 && dune.ratings.size === 2 && dune.note === "worn", "a set, map or optional field inside a list differs");
+    check(sameItems(arranged.slots, [3, null, 1]) && arranged.grid.length === 2 && sameItems(arranged.grid[0], [3]) && sameItems(arranged.grid[1], [2, 1]), "optional or nested elements differ");
+
+    dune.tags.add("changed");
+    arranged.books.push(emma);
+    check(!dune.tags.has("changed") && arranged.books.length === 2, "a record must hand out copies of its collections");
+
+    const smallest = -(2n ** 63n);
+    check(sameSet(library.merge(new Set([smallest, 1n]), new Set([1n, 2n])), [smallest, 1n, 2n]), "a set of int64 differs");
+
+    const indexed = library.index([dune, emma]);
+    check(indexed instanceof Map && indexed.size === 2 && indexed.get("Dune").ratings.get("bob") === 3 && indexed.get("Emma").tags.size === 0, "a map of records differs");
+
+    const counted = library.count(new Set([Mode.On, Mode.Auto]));
+    check(counted.size === 2 && counted.get(Mode.On) === 1 && counted.get(Mode.Auto) === -7, "a map with enum keys differs");
+    check(library.findByCode(7) === "code-7" && library.findByTitle("Emma") === 4, "renamed overloads differ");
+
+    throws((error) => error instanceof TypeError, () => library.merge([1n], new Set()), "an array is not a set");
+    throws((error) => error instanceof TypeError, () => library.merge(new Set([1]), new Set()), "an int64 key must be a bigint");
+    throws((error) => error instanceof RangeError, () => library.count(new Set([5])), "an undeclared enum key must be rejected");
+    throws((error) => error instanceof TypeError, () => library.index([dune, "Emma"]), "every list element must be a record");
+    throws((error) => error instanceof PolyGlueError && error.status === PolyGlueStatus.InvalidArgument, () => library.findByTitle("\ud800"), "an unpaired surrogate must be rejected");
+}
+
+// A JavaScript library answers with the same collections, so C++ checks them crossing from JavaScript, and a JavaScript list with a wrong element fails the call.
+function javaScriptLibrary(api) {
+    const { Shelf } = api;
+    return {
+        arrange: (shelf) => new Shelf(`${shelf.label}!`, shelf.books.slice().reverse(), shelf.slots.slice().reverse(), shelf.grid.map((row) => row.slice().reverse()).reverse()),
+        merge: (left, right) => new Set([...left, ...right]),
+        index: (books) => new Map(books.map((book) => [book.title, book])),
+        count: (modes) => new Map(Array.from(modes, (mode) => [mode, mode])),
+        findByCode: (code) => `code-${code}`,
+        findByTitle: (title) => title.length,
+    };
+}
+
+function verifyJavaScriptLibrary(api, bindings) {
+    const { PolyGlueError } = api;
+    const library = javaScriptLibrary(api);
+    check(bindings.Library.verify(library) === 7, "C++ must accept the JavaScript library");
+    throws((error) => error instanceof PolyGlueError, () => bindings.Library.verify({ ...library, index: () => new Map([["Dune", "not a book"]]) }), "a wrong map value from JavaScript must fail");
+    throws((error) => error instanceof PolyGlueError, () => bindings.Library.verify({ ...library, merge: () => [1n] }), "a JavaScript array is not a set result");
+}
+
 export async function verifyInterop(createModule, api) {
     verifyConstants(api);
 
@@ -164,4 +226,14 @@ export async function verifyInterop(createModule, api) {
     }
 
     verifyJavaScriptPlanner(api, bindings);
+
+    const library = bindings.Library.create();
+
+    try {
+        verifyNativeLibrary(api, library);
+    } finally {
+        library.close();
+    }
+
+    verifyJavaScriptLibrary(api, bindings);
 }

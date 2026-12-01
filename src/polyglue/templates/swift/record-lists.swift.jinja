@@ -1,12 +1,12 @@
 {% macro element_c_type(type) -%}
-{% if type.interface %}polyglue_token{% elif type.boolean %}Swift.UInt8{% elif type.temporal %}Swift.Int64{% elif type.record or type.nominal or type.value_kind or type.optional_payload or type.record_element %}{{ type.c_name }}{% else %}{{ type | swift_type }}{% endif %}
+{% if type.interface %}polyglue_token{% elif type.boolean %}Swift.UInt8{% elif type.temporal %}Swift.Int64{% elif type.record or type.nominal or type.value_kind or type.optional_payload or type.record_element or type.set_key %}{{ type.c_name }}{% else %}{{ type | swift_type }}{% endif %}
 {%- endmacro %}
 {% macro to_arena(type, value) -%}
-{% if type.interface %}arena.lend(try polyglueLend({{ value }})){% elif type.array_element and type.array_element.nominal %}polyglue_private_array_{{ type.c_name }}(arena.array({{ value }}.map { $0.rawValue })){% elif type.array_element and type.array_element.boolean %}polyglue_private_array_{{ type.c_name }}(arena.array({{ value }}.map { $0 ? Swift.UInt8(1) : 0 })){% elif type.array_element %}polyglue_private_array_{{ type.c_name }}(arena.array({{ value }})){% elif type.list_element %}polyglue_private_list_{{ type.c_name }}(arena.list({{ value }})){% elif type.value_kind %}arena.{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record_element or type.optional_payload or (type.record and type.owned_name) %}try polyglueToNative({{ value }}, in: arena){% elif type.record %}polyglueToNative({{ value }}){% elif type.temporal %}{{ value }}.{{ temporal_fields[type.temporal] }}{% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
+{% if type.interface %}arena.lend(try polyglueLend({{ value }})){% elif type.array_element and type.array_element.nominal %}polyglue_private_array_{{ type.c_name }}(arena.array({{ value }}.map { $0.rawValue })){% elif type.array_element and type.array_element.boolean %}polyglue_private_array_{{ type.c_name }}(arena.array({{ value }}.map { $0 ? Swift.UInt8(1) : 0 })){% elif type.array_element %}polyglue_private_array_{{ type.c_name }}(arena.array({{ value }})){% elif type.list_element %}polyglue_private_list_{{ type.c_name }}(arena.list({{ value }})){% elif type.value_kind %}arena.{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record_element or type.set_key or type.optional_payload or (type.record and type.owned_name) %}try polyglueToNative({{ value }}, in: arena){% elif type.record %}polyglueToNative({{ value }}){% elif type.temporal %}{{ value }}.{{ temporal_fields[type.temporal] }}{% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% for value in arena_values %}
 {% if value.fields is defined and value.type.variant %}
-private func polyglueToNative(_ value: {{ value.type.cpp_name }}, in arena: PolyGlueArena) throws -> {{ value.type.c_name }} {
+private func polyglueToNative(_ value: {{ value.type.cpp_name }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.type.c_name }} {
     var native = {{ value.type.c_name }}()
 
     switch value {
@@ -23,12 +23,12 @@ private func polyglueToNative(_ value: {{ value.type.cpp_name }}, in arena: Poly
 }
 
 {% elif value.fields is defined %}
-private func polyglueToNative(_ value: {{ value.type.cpp_name }}, in arena: PolyGlueArena) throws -> {{ value.type.c_name }} {
+private func polyglueToNative(_ value: {{ value.type.cpp_name }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.type.c_name }} {
     {{ value.type.c_name }}({% for field in value.fields %}{{ field.c_name }}: {{ to_arena(field.type, "value." ~ (field.cpp_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 
 {% elif value.optional_payload %}
-private func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyGlueArena) throws -> {{ value.c_name }} {
+private func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.c_name }} {
     guard let value else {
         return {{ value.c_name }}_none()
     }
@@ -36,9 +36,21 @@ private func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyG
     return {{ value.c_name }}_some({{ to_arena(value.optional_payload, "value") }})
 }
 
+{% elif value.set_key %}
+{% set keyed = value %}
+{% set key = keyed.set_key %}
+private func polyglueToNative(_ value: {{ keyed | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ keyed.c_name }} {
+{% if keyed.map_value %}
+    let items = try value.map { (entry) throws -> {{ keyed.c_name }}_entry in {{ keyed.c_name }}_entry(key: {{ to_arena(key, "entry.key.text" if key.value_kind else "entry.key") }}, value: {{ to_arena(keyed.map_value, "entry.value") }}) }
+{% else %}
+    let items = try value.map { (item) throws -> {{ element_c_type(key) }} in {{ to_arena(key, "item.text" if key.value_kind else "item") }} }
+{% endif %}
+    return {{ keyed.c_name }}(items: arena.buffer(items), count: Swift.UInt64(items.count))
+}
+
 {% else %}
 {% set element = value.record_element %}
-private func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyGlueArena) throws -> {{ value.c_name }} {
+private func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.c_name }} {
     let items = try value.map { (item: {{ element | swift_type }}) throws -> {{ element_c_type(element) }} in {{ to_arena(element, "item") }} }
     return {{ value.c_name }}(items: arena.buffer(items), count: Swift.UInt64(items.count))
 }
@@ -49,7 +61,7 @@ private func polyglueToNative(_ value: {{ value | swift_type }}, in arena: PolyG
 {% set swift = list | swift_type %}
 {% set element = list.record_element %}
 private func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ list.c_name }}) throws -> Output) throws -> Output {
-    let arena = PolyGlueArena()
+    let arena = PolyGlueSupport.Arena()
 
     return try withExtendedLifetime(arena) {
         try body(try polyglueToNative(value, in: arena))
@@ -64,6 +76,48 @@ private func polyglueFromNative_{{ list.c_name }}(_ value: {{ native }}) throws 
 
     let items = Swift.UnsafeBufferPointer(start: value.items, count: Swift.Int(value.count))
     return try items.map { (item) throws -> {{ element | swift_type }} in {{ from_c(element, "item", retained=true) }} }
+}
+
+{% endfor %}
+{% endfor %}
+{% for keyed in plan.keyed %}
+{% set swift = keyed | swift_type %}
+{% set key = keyed.set_key %}
+private func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ keyed.c_name }}) throws -> Output) throws -> Output {
+    let arena = PolyGlueSupport.Arena()
+
+    return try withExtendedLifetime(arena) {
+        try body(try polyglueToNative(value, in: arena))
+    }
+}
+
+{% for native in (keyed.c_name, keyed.owned_name) %}
+{% set item_key = "item.key" if keyed.map_value else "item" %}
+// The native side rejects duplicate keys, so a duplicate here means the descriptor changed after that check.
+private func polyglueFromNative_{{ keyed.c_name }}(_ value: {{ native }}) throws -> {{ swift }} {
+    guard value.count <= Swift.UInt64(Swift.Int.max), value.count == 0 || value.items != nil else {
+        throw PolyGlueRuntimeError(.invalidDescriptor)
+    }
+
+    let items = Swift.UnsafeBufferPointer(start: value.items, count: Swift.Int(value.count))
+    var result = {{ swift }}(minimumCapacity: items.count)
+
+    for item in items {
+        let key = {% if key.value_kind %}PolyGlueTextKey({{ from_c(key, item_key, retained=true) }}){% else %}{{ from_c(key, item_key, retained=true) }}{% endif +%}
+{% if keyed.map_value %}
+
+        guard result.updateValue({{ from_c(keyed.map_value, "item.value", retained=true) }}, forKey: key) == nil else {
+            throw PolyGlueRuntimeError(.invalidDescriptor)
+        }
+{% else %}
+
+        guard result.insert(key).inserted else {
+            throw PolyGlueRuntimeError(.invalidDescriptor)
+        }
+{% endif %}
+    }
+
+    return result
 }
 
 {% endfor %}

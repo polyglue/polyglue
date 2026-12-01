@@ -267,6 +267,8 @@ Run an example from the repository root with `sh examples/flutter/login/check.sh
 | `list<E>` of an enum or flags | `List<E>` |
 | `list<T>` of records, variants, optionals or lists | `List<T>`, read-only |
 | `variant` | `sealed class` with one `final class` per case |
+| `set<K>` | `Set<K>`, read-only |
+| `map<K, V>` | `Map<K, V>`, read-only |
 | `date` | `PolyGlueDate` |
 | `timestamp` | `PolyGlueTimestamp` |
 | `duration` | `PolyGlueDuration` |
@@ -465,6 +467,24 @@ final text = switch (shape) {
 };
 ```
 
+### Sets and maps
+
+`set<K>` becomes a read-only `Set<K>` and `map<K, V>` a read-only `Map<K, V>`. Keys are booleans, integers, strings and enums, so Dart equality never merges or splits two keys. A set or map that native code sends with a repeated key fails with `PolyGlueStatus.invalidDescriptor`.
+
+```idl
+interface Keeper +cpp {
+    static create(): Keeper;
+    invert(counts: map<string, int32>): map<int32, set<string>>;
+}
+```
+
+```dart
+final keeper = Keeper.create();
+final words = keeper.invert({'a': 1, 'b': 2, 'c': 1});
+print(words[1]); // {a, c}
+keeper.close();
+```
+
 ### Dates and times
 
 `date`, `timestamp` and `duration` become small exact classes, because Dart's `DateTime` and `Duration` cannot hold every value.
@@ -594,6 +614,24 @@ if (outcome.isSuccess) {
 
 A Dart provider returns `Result.success(value)` or `Result.failure(error)`. A runtime failure, such as a stopped provider, throws `PolyGlueError` instead of returning a failure.
 
+### Overloads
+
+Dart has no overloads, so every overload of an operation needs its own `@dart.name`. Generation fails when one is missing or when two operations get the same Dart name.
+
+```idl
+interface Keeper +cpp {
+    @dart.name("findById")
+    find(id: int32): string;
+    @dart.name("findByName")
+    find(name: string): int32;
+}
+```
+
+```dart
+final label = keeper.findById(42);
+final length = keeper.findByName('four');
+```
+
 ### Names
 
 `@c.name` changes the name used in the shared C symbols of every target. The Dart names stay the IDL names.
@@ -618,11 +656,11 @@ These features are not generated for Dart yet. Using them with the `dart` target
 
 - Lists of interface references, and lists of records that hold them.
 - Variant cases with interface references.
-- Sets and maps.
+- Map values with interface references.
 - Optional and `bytes` constants.
 - Interface references in lists, inside the values of async operations and to interfaces with async operations.
 - Interface inheritance.
-- Overloads.
+- Overloads of an inherited operation.
 - Generic records and specializations.
 - Callbacks.
 - Streams.

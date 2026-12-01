@@ -122,6 +122,23 @@ struct ObjcConversion<{{ list.c_name }}> {
 };
 
 {% endfor %}
+{% for keyed in plan.keyed %}
+template <>
+struct ObjcConversion<{{ keyed.c_name }}> {
+    static {{ profile.type(keyed) }}toObjc({{ keyed.c_name }} value);
+    static {{ profile.type(keyed) }}toObjc({{ keyed.owned_name }} value);
+    static {{ keyed.c_name }} fromObjc({{ profile.type(keyed) }}value, ObjcValues& capture);
+
+   private:
+    template <typename Value>
+    static {{ profile.type(keyed) }}materialize(const Value& value);
+    static {{ keyed.set_key.c_name }} key(id value, ObjcValues& capture);
+{% if keyed.map_value %}
+    static {{ keyed.map_value.c_name }} entryValue(id value, ObjcValues& capture);
+{% endif %}
+};
+
+{% endfor %}
 {% for result in plan.results %}
 template <>
 struct ObjcConversion<{{ result.c_name }}> {
@@ -266,6 +283,145 @@ inline {{ list.c_name }} ObjcConversion<{{ list.c_name }}>::fromObjc({{ profile.
         }
 
         items[index++] = element(item, capture);
+    }
+
+    if (index != count) {
+        throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
+    }
+
+    return { items, count };
+}
+
+{% endfor %}
+{% macro boxed(type, value) -%}
+{% if profile.is_object(type) or type.list_element or type.array_element %}{{ to_objc(type, value, profile) }}{% elif type.boolean %}(({{ value }}) != 0 ? @YES : @NO){% elif type.nominal %}(polyglue_private_valid_{{ type.c_name }}({{ value }}) ? @({{ value }}) : throw RuntimeError(Status::InvalidDescriptor)){% else %}@({{ value }}){% endif %}
+{%- endmacro %}
+{% macro unboxed(type, value) -%}
+{% if type.boolean %}capture.captureBoolean({{ value }}){% elif type.nominal %}capture.captureNominal<{{ type.c_name }}>({{ value }}, polyglue_private_valid_{{ type.c_name }}){% elif type.float_width or type.c_name in ("int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t") %}capture.captureNumber<{{ type.c_name }}>({{ value }}){% else %}{{ from_objc(type, value) }}{% endif %}
+{%- endmacro %}
+{% macro require(type, value) -%}
+{% if type.record %}capture.requireObject({{ value }}, [{{ profile.prefix }}{{ type.cpp_name }} class]);{% elif type.temporal or profile.is_array(type) %}capture.requireObject({{ value }}, [{{ profile.type(type) | replace(" *", "") }} class]);{% elif type.interface and type.cpp_name in profile.call_only %}capture.requireObject({{ value }}, [{{ profile.prefix }}{{ type.cpp_name }} class]);{% elif type.interface %}capture.requireObject({{ value }}, [NSObject class]);
+
+    if (![{{ value }} conformsToProtocol:@protocol({{ profile.prefix }}{{ type.cpp_name }})]) {
+        throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
+    }{% endif %}
+{%- endmacro %}
+{% for keyed in plan.keyed %}
+{% set key = keyed.set_key %}
+{% set value = keyed.map_value %}
+// Keys arrive distinct after the C boundary check, so a key that lands twice means the descriptor changed after it.
+template <typename Value>
+inline {{ profile.type(keyed) }}ObjcConversion<{{ keyed.c_name }}>::materialize(const Value& value) {
+    if (value.count != 0 && value.items == nullptr) {
+        throw RuntimeError(Status::InvalidDescriptor);
+    }
+
+{% if value %}
+    NSMutableDictionary *items = [[NSMutableDictionary alloc] initWithCapacity:static_cast<NSUInteger>(value.count)];
+{% else %}
+    NSMutableSet *items = [[NSMutableSet alloc] initWithCapacity:static_cast<NSUInteger>(value.count)];
+{% endif %}
+
+    if (items == nil) {
+        throw RuntimeError(Status::ResourceExhausted);
+    }
+
+    for (uint64_t index = 0; index < value.count; ++index) {
+        id item = {{ boxed(key, "value.items[index]" ~ (".key" if value else "")) }};
+
+        if (item == nil) {
+            throw RuntimeError(Status::InvalidDescriptor);
+        }
+
+{% if value %}
+        id entry = {{ boxed(value, "value.items[index].value") }};
+{% if value.optional_payload %}
+
+        if (entry == nil) {
+            entry = [NSNull null];
+        }
+{% else %}
+
+        if (entry == nil) {
+            throw RuntimeError(Status::InvalidDescriptor);
+        }
+{% endif %}
+
+        if (items[item] != nil) {
+            throw RuntimeError(Status::InvalidDescriptor);
+        }
+
+        items[item] = entry;
+{% else %}
+        [items addObject:item];
+{% endif %}
+    }
+
+    if (static_cast<uint64_t>(items.count) != value.count) {
+        throw RuntimeError(Status::InvalidDescriptor);
+    }
+
+    {{ profile.type(keyed) }}result = [items copy];
+
+    if (result == nil) {
+        throw RuntimeError(Status::ResourceExhausted);
+    }
+
+    return result;
+}
+
+inline {{ profile.type(keyed) }}ObjcConversion<{{ keyed.c_name }}>::toObjc({{ keyed.c_name }} value) {
+    return materialize(value);
+}
+
+inline {{ profile.type(keyed) }}ObjcConversion<{{ keyed.c_name }}>::toObjc({{ keyed.owned_name }} value) {
+    return materialize(value);
+}
+
+inline {{ key.c_name }} ObjcConversion<{{ keyed.c_name }}>::key(id value, ObjcValues& capture) {
+{% if key.value_kind %}
+    capture.requireObject(value, [NSString class]);
+    NSString *text = value;
+    return {{ from_objc(key, "text") }};
+{% else %}
+    return {{ unboxed(key, "value") }};
+{% endif %}
+}
+
+{% if value %}
+inline {{ value.c_name }} ObjcConversion<{{ keyed.c_name }}>::entryValue(id value, ObjcValues& capture) {
+{% if value.optional_payload %}
+    {{ profile.parameter_type(value) }} payload = value == [NSNull null] ? nil : value;
+    return {{ from_objc(value, "payload") }};
+{% elif profile.is_object(value) or value.list_element or value.array_element %}
+    {{ require(value, "value") }}
+    {{ profile.type(value) }}{% if not profile.type(value).endswith("*") %} {% endif %}object = value;
+    return {{ from_objc(value, "object") }};
+{% else %}
+    return {{ unboxed(value, "value") }};
+{% endif %}
+}
+
+{% endif %}
+// Objective-C equality keeps exact string, number and enum keys apart, so the host collection already holds distinct canonical keys.
+inline {{ keyed.c_name }} ObjcConversion<{{ keyed.c_name }}>::fromObjc({{ profile.type(keyed) }}value, ObjcValues& capture) {
+    capture.requireObject(value, [{{ "NSDictionary" if value else "NSSet" }} class]);
+    const auto count = static_cast<uint64_t>(value.count);
+    auto *items = capture.allocateItems<{{ keyed.c_name ~ "_entry" if value else key.c_name }}>(count);
+    uint64_t index = 0;
+
+    for (id item in value) {
+        if (index == count) {
+            throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
+        }
+
+{% if value %}
+        items[index].key = key(item, capture);
+        items[index].value = entryValue(value[item], capture);
+{% else %}
+        items[index] = key(item, capture);
+{% endif %}
+        ++index;
     }
 
     if (index != count) {

@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, write_value, release_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 #include "polyglue-native.h"
 
@@ -15,7 +15,7 @@
 {% if profile.packed_lists(plan) %}
 #include <polyglue/list-views.hpp>
 {% endif %}
-{% if profile.record_lists(plan) %}
+{% if profile.record_lists(plan) or profile.keyed(plan) %}
 #include <polyglue/record-list-words.hpp>
 {% endif %}
 
@@ -33,12 +33,16 @@ namespace {{ plan.namespace }}::detail {
 class WordBridge {
    public:
 {% filter indent(4, first=true) %}
-{% for layout in plan.value_layouts + plan.results if not (layout.record_element is defined and layout.record_element) %}
+{% for layout in plan.value_layouts + plan.results if not (layout.record_element is defined and layout.record_element) and not (layout.set_key is defined and layout.set_key) %}
 {{ codec(layout, profile, jni=false, packed_lists=profile.packed_lists(plan)) | trim }}
 
 {% endfor %}
 {% for list in profile.record_lists(plan) %}
 {{ record_list_codec(list, profile) | trim }}
+
+{% endfor %}
+{% for keyed in profile.keyed(plan) %}
+{{ keyed_codec(keyed, profile) | trim }}
 
 {% endfor %}
 {% for interface in plan.interfaces if not interface.has_async and interface.implementable_in("dart") %}

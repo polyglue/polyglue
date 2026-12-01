@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, write_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, keyed_codec, record_list_codec, write_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 {% macro consume(operation, receiver) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
@@ -28,7 +28,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_{{ "invoke" if rec
     {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% endif %}
 
-{{ decode_arguments(operation, profile, "input.data()", packed_lists=plan.lists) }}
+{{ decode_arguments(operation, profile, "input.data()", packed_lists=profile.packed_lists(plan)) }}
     const auto status = {{ operation.function }}({{ profile.call_arguments(operation, receiver) }});
 
     if (status != POLYGLUE_OK) {
@@ -54,8 +54,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_{{ "invoke" if rec
 #include <cstdint>
 #include <emscripten.h>
 #include <memory>
-{% if plan.lists %}
+{% if profile.packed_lists(plan) %}
 #include <polyglue/list-views.hpp>
+{% endif %}
+{% if profile.packed(plan) %}
+#include <polyglue/record-list-words.hpp>
 {% endif %}
 #include <polyglue/wasm-provider.hpp>
 #include <polyglue/wasm-services.hpp>
@@ -79,13 +82,21 @@ namespace {{ plan.namespace }}::detail {
 class WordBridge {
    public:
 {% filter indent(4, first=true) %}
-{% for layout in plan.value_layouts + plan.results %}
-{{ codec(layout, profile, jni=false, packed_lists=plan.lists) | trim }}
+{% for layout in plan.value_layouts + plan.results if not (layout.record_element is defined and layout.record_element) and not (layout.set_key is defined and layout.set_key) %}
+{{ codec(layout, profile, jni=false, packed_lists=profile.packed_lists(plan)) | trim }}
+
+{% endfor %}
+{% for list in profile.record_lists(plan) %}
+{{ record_list_codec(list, profile) | trim }}
+
+{% endfor %}
+{% for keyed in profile.keyed(plan) %}
+{{ keyed_codec(keyed, profile) | trim }}
 
 {% endfor %}
 {% for interface in plan.interfaces if interface.implementable_in("js") %}
 {% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile, "polyglue_wasm", packed_lists=plan.lists) -}}
+{{ provide(operation, loop.index0, profile, "polyglue_wasm", packed_lists=profile.packed_lists(plan)) -}}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},

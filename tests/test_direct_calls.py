@@ -76,15 +76,15 @@ def test_kotlin_calls_static_operations_and_implements_only_its_marked_interface
     registry = (package / "GreeterRegistry.kt").read_text(encoding="utf-8")
     jni = (tmp_path / "kotlin/polyglue-kotlin.cpp").read_text(encoding="utf-8")
 
-    assert "public sealed interface Greeter : AutoCloseable {" in greeter
+    assert "public sealed interface Greeter : java.lang.AutoCloseable {" in greeter
     assert "public fun `create`(`prefix`: kotlin.String): Greeter = GreeterBinding.`create`(`prefix`)" in greeter
     assert "nativeStatic(0, polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)" in greeter_binding
     assert "return GreeterBinding.read(polyglueResult, 0, polyglueExchange)" in greeter_binding
     assert "ListenerBinding.write(`listener`, polyglueExchange).copyInto(polyglueInput, 0)" in greeter_binding
     assert "polyglue.support.PolyGlueExchange.caller().use { polyglueExchange ->" in greeter_binding
     assert "nativeBind" not in greeter_binding and "ServiceRegistry.set" not in registry
-    assert "throw PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)" in greeter_binding
-    assert "val provider = bind(value, ServiceRegistry.context)" in listener_binding
+    assert "throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)" in greeter_binding
+    assert "val provider = bind(value, polyglue.support.ServiceRegistry.context)" in listener_binding
     assert "Java_app_greetings_GreeterBinding_nativeStatic" in jni
     assert "polyglue_greetings_static_greeter_create(argument1, &nativeResult);" in jni
     assert "Java_app_greetings_GreeterBinding_nativeBind" not in jni and "Java_app_greetings_ListenerBinding_nativeBind" in jni
@@ -97,7 +97,7 @@ def test_swift_call_only_interfaces_are_final_classes_with_static_operations(tmp
     assert "public final class Greeter: Swift.Sendable {" in source
     assert "    public static func create(prefix polyglueArg1: Swift.String) throws -> Greeter {" in source
     assert "polyglue_greetings_static_greeter_create(polyglueView1, &result)" in source
-    assert "return Greeter(provider: PolyGlueProvider(taking: result))" in source
+    assert "return Greeter(provider: PolyGlueSupport.Provider(taking: result))" in source
     assert "public func announce(listener polyglueArg1: any Listener & Swift.Sendable, name polyglueArg2: Swift.String) throws -> Swift.Int32 {" in source
     assert "let polyglueLent1 = try polyglueLend(polyglueArg1)" in source
     assert "public static func get(_ type: Greeter.Type) throws -> Greeter {" in source
@@ -144,7 +144,7 @@ def test_swift_types_wrap_optional_implementable_interfaces():
         ("objc", "interface Greeter +cpp +objc { static create(): Greeter; greet(): string; }", "Objective-C calls static operations only"),
         ("dart", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { async badge(): Badge; }", "Async operations on the managed targets pass interface references only"),
         ("dart", "interface Listener +cpp +dart { heard(): void; } record Badge { owner: Listener; } interface Desk +cpp { badge(): Badge; }", "Dart receives references only to interfaces it calls"),
-        ("wasm", "interface Greeter +cpp { greet(): string; } record Crew { members: list<Greeter>; } interface Desk +cpp { crew(): Crew; }", "Lists of records currently require"),
+        ("wasm", "interface Greeter +cpp { greet(): string; } record Crew { members: list<Greeter>; } interface Desk +cpp { crew(): Crew; }", "Lists, sets and maps whose elements hold interface references"),
         ("kotlin", "interface Greeter +cpp { greet(): string; } record Crew { members: list<Greeter>; } interface Desk +cpp { crew(): Crew; }", "Kotlin passes a list of interface references only"),
         ("swift", "interface Listener +swift { heard(): void; } record Tag { listener: Listener; } interface Desk +swift { async open(tag: Tag): void; }", "Async operations on the managed targets pass interface references only"),
     ],
@@ -182,10 +182,10 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert "}, (output, outputValues) => polyglueReadGreeter(polyglueExchange, output, 0));" in script
     assert "input.set(polyglueWriteListener(polyglueExchange, polyglueArg1), 0);" in script
     assert 'const provider = bridge.lend("_polyglue_wasm_lend_polyglue_greetings_interface_listener", polyglueDispatchListener(bridge, value));' in script
-    assert 'throw new TypeError("Expected a Greeter returned by a PolyGlue call, because it is implemented in another language");' in script
+    assert 'throw new globalThis.TypeError("Expected a Greeter returned by a PolyGlue call, because it is implemented in another language");' in script
     assert "function polyglueDispatchGreeter" not in script
     assert 'suffix: "polyglue_greetings_interface_greeter", dispatch: null' in script
-    assert "return Object.freeze({ services, Greeter: polyglueGreeterStatics });" in script
+    assert "return globalThis.Object.freeze({ services, Greeter: polyglueGreeterStatics });" in script
     assert "export declare const Greeter: ServiceType<Greeter>;" in types
     assert "export declare const Listener: ImplementableServiceType<Listener>;" in types
     assert "    create(polyglueArg1: string): Greeter & { close(): void };" in types
@@ -204,7 +204,7 @@ def test_wasm_void_listeners_may_return_a_value_but_not_a_promise(tmp_path):
     dispatcher = dispatcher[: dispatcher.index("\n}\n")]
 
     assert 'if (typeof value?.then === "function") {' in dispatcher
-    assert 'throw new TypeError("A synchronous operation must not return a Promise");' in dispatcher
+    assert 'throw new globalThis.TypeError("A synchronous operation must not return a Promise");' in dispatcher
     assert "value !== undefined" not in dispatcher
 
 
@@ -228,7 +228,7 @@ interface Relay +cpp +kotlin +objc +swift +dart +js { forward(greeter: Greeter):
     [
         ("kotlin", "kotlin/app/greetings/RelayBinding.kt", ("provider.`forward`(GreeterBinding.read(input, 0, polyglueProvided))", "GreeterBinding.write(value, polyglueProvided).copyInto(output, 0)")),
         ("kotlin", "polyglue-kotlin.cpp", ("const auto released = polyglue_provider_release(value);",)),
-        ("swift", "polyglue-native.swift", ("greeter: try Greeter(provider: PolyGlueProvider(retaining: arg1))", "let lent = try polyglueLend(value)", "return submit(resultCookie, lent.borrow())")),
+        ("swift", "polyglue-native.swift", ("greeter: try Greeter(provider: PolyGlueSupport.Provider(retaining: arg1))", "let lent = try polyglueLend(value)", "return submit(resultCookie, lent.borrow())")),
         ("objc", "objc/polyglue-greetings-interface-relay.mm", ("polyglue::ObjcInterface<polyglue_greetings_interface_greeter_table>::retain(arg1)", "return submit(resultCookie, owner);")),
         ("dart", "dart/lib/src/polyglue_greetings_interface_relay_adapter.dart", ("provider.forward(polyglueReadGreeter(polyglueExchange, input, 0))", "polyglueWriteGreeter(polyglueExchange, value, output, 0);")),
         ("dart", "polyglue-dart.cpp", ("const auto released = polyglue_provider_release(value);",)),
@@ -269,7 +269,7 @@ interface Echo +kotlin +objc +swift {
         ("kotlin", "kotlin/app/greetings/HubBinding.kt", ("polyglue.support.PolyGlueExchange.caller().use { polyglueExchange ->", "return polyglueReadSubscription(polyglueResult, 0, polyglueResultBytes, polyglueExchange)")),
         ("kotlin", "kotlin/app/greetings/EchoBinding.kt", ("val polyglueProvided = polyglue.support.PolyGlueExchange.implementation()", "provider.`echo`(polyglueReadSubscription(input, 0, inputBytes, polyglueProvided))")),
         ("kotlin", "polyglue-kotlin.cpp", ("const auto kept = polyglue_provider_retain(value.listener, &retained);", "JniBridge::releasePolyglueGreetingsValueSubscription(output.data(), 0);", "JniBridge::releasePolyglueGreetingsOptionalInterfaceListener(output.data(), 0);")),
-        ("swift", "polyglue-native.swift", ("try polyglueWithLent(value.listener) { polyglueView1 in", "listener: try polyglue_swift_polyglue_greetings_interface_listener_Proxy(provider: PolyGlueProvider(retaining: value.listener))")),
+        ("swift", "polyglue-native.swift", ("try polyglueWithLent(value.listener) { polyglueView1 in", "listener: try polyglue_swift_polyglue_greetings_interface_listener_Proxy(provider: PolyGlueSupport.Provider(retaining: value.listener))")),
         ("objc", "objc/records-private.h", ("capture.lend(polyglue::ObjcInterface<polyglue_greetings_interface_listener_table>::lend(value, nullptr))", "polyglue::ObjcInterface<polyglue_greetings_interface_listener_table>::retain(value.value)")),
         ("objc", "objc/polyglue-greetings-value-subscription.h", ("@protocol PolyGlueGreetingsListener;",)),
     ],
@@ -402,8 +402,8 @@ def test_swift_calls_async_operations_and_statics_of_interfaces_it_implements(tm
     assert "    public func tune(listener polyglueArg1: any Listener & Swift.Sendable) async throws -> Watch {" in source
     assert "        let owner = provider.borrow()\n        let context = try ServiceRegistry.context()" in source
     assert "defer { withExtendedLifetime(polyglueLent1) {} }" in source
-    assert "PolyGlueAsyncNotification.materialize(cookie) { try Watch(provider: PolyGlueProvider(retaining: value)) }" in source
-    assert "let input1 = try polyglue_swift_polyglue_greetings_interface_listener_Proxy(provider: PolyGlueProvider(retaining: arg1))" in source
+    assert "PolyGlueSupport.AsyncNotification.materialize(cookie) { try Watch(provider: PolyGlueSupport.Provider(retaining: value)) }" in source
+    assert "let input1 = try polyglue_swift_polyglue_greetings_interface_listener_Proxy(provider: PolyGlueSupport.Provider(retaining: arg1))" in source
     assert "try polyglueWithLent(value) { native in" in source
 
 

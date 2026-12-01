@@ -8,19 +8,20 @@ from polyglue.native_defaults import WASM_ARRAY_TYPES, float_from_bits, wasm_def
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
+from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
-from polyglue.word_layout import WordLayout
 
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
 TIME_HELPERS = {"PolyGlueDate", "PolyGlueTimestamp"}
-BRIDGE_NAMES = {"Array", "BigInt", "Bindings", "Context", "Error", "ImplementableServiceType", "Map", "Object", "PolyGlueError", "ProviderOwner", "ReadonlyArray", "ServiceObservation", "ServiceType", "Services", "TypeError", "WasmBridge", "WeakMap", "WeakSet", "services"}
-RESERVED_TYPES = BRIDGE_NAMES | TIME_HELPERS | set(WASM_ARRAY_TYPES.values())
+# The bundle exports these names itself, so a user type with one of them is a genuine public collision. Generated code reaches JavaScript globals through globalThis, so a user type may shadow them.
+PUBLIC_NAMES = {"Bindings", "ImplementableServiceType", "PolyGlueError", "PolyGlueStatus", "ServiceObservation", "ServiceType", "Services"}
+RESERVED_TYPES = PUBLIC_NAMES | TIME_HELPERS
 
 
 class WasmProfile:
     def __init__(self, plan: NativePlan, span: SourceSpan) -> None:
-        self.layout = WordLayout(plan, span, "WASM")
+        self.layout = PackedListLayout(plan, span, "WASM")
         self.contract = contract_words(plan)
 
         names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
@@ -42,6 +43,37 @@ class WasmProfile:
                 if operation.cpp_name in {"name", "then"}:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript static name: {operation.cpp_name}", span)
 
+        # A packed list, set or map element that holds interface references would need the exchange of its call inside the packed bytes, so JavaScript rejects it.
+        if any(WasmProfile.element(native_type).captures_providers for native_type in WasmProfile.packed(plan)):
+            raise SemanticError("NATIVE_UNSUPPORTED", "Lists, sets and maps whose elements hold interface references currently require the C or C++ target", span)
+
+    # The lists of records, sets and maps that cross as one packed byte value, with each element through its word codec.
+    @staticmethod
+    def record_lists(plan: NativePlan) -> list[NativeType]:
+        return [layout for layout in plan.value_layouts if isinstance(layout, NativeType) and layout.record_element is not None]
+
+    @staticmethod
+    def keyed(plan: NativePlan) -> list[NativeType]:
+        return [layout for layout in plan.value_layouts if isinstance(layout, NativeType) and layout.set_key is not None]
+
+    @staticmethod
+    def packed(plan: NativePlan) -> list[NativeType]:
+        return WasmProfile.record_lists(plan) + WasmProfile.keyed(plan)
+
+    # The native glue reads packed lists of text, bytes, records, sets and maps through list views that keep them alive for the call.
+    @staticmethod
+    def packed_lists(plan: NativePlan) -> bool:
+        return bool(plan.lists) or bool(WasmProfile.packed(plan))
+
+    # The element a packed list, set or map stores: a list element, a set key or a map value.
+    @staticmethod
+    def element(native_type: NativeType) -> NativeType:
+        if native_type.record_element is not None:
+            return native_type.record_element
+
+        assert native_type.set_key is not None
+        return native_type.map_value or native_type.set_key
+
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["wasm_default"] = wasm_default
         return {f"polyglue-wasm.{extension}": environment.get_template(f"wasm/bindings.{extension}.jinja").render(plan=plan, profile=self).encode("utf-8") for extension in ("cpp", "mjs", "d.mts")}
@@ -62,17 +94,26 @@ class WasmProfile:
             value = "" if success.c_name == "void" else f"; readonly value: {WasmProfile.js_type(success)}"
             return f"{{ readonly ok: true{value} }} | {{ readonly ok: false; readonly error: {WasmProfile.js_type(failure)} }}"
 
+        if native_type.record_element is not None:
+            return f"globalThis.ReadonlyArray<{WasmProfile.js_type(native_type.record_element)}>"
+
+        if native_type.set_key is not None:
+            if native_type.map_value is not None:
+                return f"globalThis.ReadonlyMap<{WasmProfile.js_type(native_type.set_key)}, {WasmProfile.js_type(native_type.map_value)}>"
+
+            return f"globalThis.ReadonlySet<{WasmProfile.js_type(native_type.set_key)}>"
+
         if native_type.array_element is not None:
             if native_type.identity[0] == "list":
-                return f"ReadonlyArray<{WasmProfile.js_type(native_type.array_element)}>"
+                return f"globalThis.ReadonlyArray<{WasmProfile.js_type(native_type.array_element)}>"
 
-            return WASM_ARRAY_TYPES[native_type.array_element.identity[0]]
+            return f"globalThis.{WASM_ARRAY_TYPES[native_type.array_element.identity[0]]}"
 
         if native_type.list_element is not None:
-            return f"ReadonlyArray<{WasmProfile.js_type(native_type.list_element)}>"
+            return f"globalThis.ReadonlyArray<{WasmProfile.js_type(native_type.list_element)}>"
 
         if native_type.value_kind:
-            return "string" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Uint8Array"
+            return "string" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "globalThis.Uint8Array"
 
         if native_type.record or native_type.nominal or native_type.interface:
             return native_type.cpp_name
@@ -124,6 +165,17 @@ class WasmProfile:
 
         if native_type.float_width:
             return f"requireFloat({value}, {native_type.float_width})"
+
+        if native_type.record_element is not None:
+            return f"requireList({value}, (item) => {WasmProfile.validate(native_type.record_element, 'item')})"
+
+        if native_type.set_key is not None:
+            key = WasmProfile.validate(native_type.set_key, "key")
+
+            if native_type.map_value is not None:
+                return f"requireEntries({value}, (key) => {key}, (item) => {WasmProfile.validate(native_type.map_value, 'item')})"
+
+            return f"requireKeys({value}, (key) => {key})"
 
         if native_type.array_element is not None:
             if native_type.identity[0] == "list":
@@ -183,6 +235,14 @@ class WasmProfile:
             handles = f", {exchange}" if native_type.captures_providers else ""
             return f"polyglueWrite{native_type.cpp_name}({value}, {words}, {offset}{payload}{handles})"
 
+        # A list of records, a set or a map crosses as one packed value, and each element is written through its own word codec.
+        if native_type.record_element is not None:
+            return f"{references}.writePacked({offset}, requireArray({value}), {self.packed_codec(native_type, invalid, exchange)})"
+
+        if native_type.set_key is not None:
+            items = "requireMap" if native_type.map_value is not None else "requireSet"
+            return f"{references}.writePacked({offset}, {items}({value}), {self.packed_codec(native_type, invalid, exchange)})"
+
         if native_type.array_element is not None:
             if native_type.identity[0] == "list":
                 kind, check = self.scalar_list_codec(native_type)
@@ -201,20 +261,19 @@ class WasmProfile:
             return f"{words}[{offset}] = encodeFloat({value}, {native_type.float_width})"
 
         if native_type.nominal:
-            return f"{words}[{offset}] = BigInt.asUintN(32, BigInt({self.validate(native_type, value)}))"
+            return f"{words}[{offset}] = globalThis.BigInt.asUintN(32, globalThis.BigInt({self.validate(native_type, value)}))"
 
         if native_type.temporal == "date":
-            return f"{words}[{offset}] = BigInt.asUintN(64, BigInt({self.validate(native_type, value)}.epochDays))"
+            return f"{words}[{offset}] = globalThis.BigInt.asUintN(64, globalThis.BigInt({self.validate(native_type, value)}.epochDays))"
 
-        return f"{words}[{offset}] = BigInt.asUintN(64, BigInt({self.validate(native_type, value)}))"
+        return f"{words}[{offset}] = globalThis.BigInt.asUintN(64, globalThis.BigInt({self.validate(native_type, value)}))"
 
-    @staticmethod
-    def decode(native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
+    def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         if native_type.result_arguments:
-            return WasmProfile.decode_result(native_type, words, references, exchange)
+            return self.decode_result(native_type, words, references, exchange)
 
         if native_type.optional_payload is not None:
-            payload = WasmProfile.decode(native_type.optional_payload, words, f"{offset} + 1", references, exchange)
+            payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", references, exchange)
             return f"decodeOptional({words}[{offset}], () => {payload})"
 
         if native_type.boolean:
@@ -231,6 +290,13 @@ class WasmProfile:
         # The exchange decides the ownership: a caller adopts the owner a call returns, and a JavaScript implementation retains an argument native code lends for its call.
         if native_type.interface:
             return f"polyglueRead{native_type.cpp_name}({exchange}, {words}, {offset})"
+
+        if native_type.record_element is not None:
+            return f"{references}.readPacked({offset}, {self.packed_reader(native_type, exchange)})"
+
+        if native_type.set_key is not None:
+            decoder = "decodeMap" if native_type.map_value is not None else "decodeSet"
+            return f"{decoder}({references}.readPacked({offset}, {self.packed_reader(native_type, exchange)}))"
 
         if native_type.array_element is not None:
             # Every element of an enum or flags list native code returns is checked, so an unknown value fails as an invalid descriptor.
@@ -260,6 +326,38 @@ class WasmProfile:
         width, signed = TYPES[native_type.c_name]
         return f"decodeInteger({words}[{offset}], {width}, {signed})"
 
+    # The codec of a packed list, set or map: the element width and byte slots, a writer and a reader. A map entry is its key followed by its value.
+    def packed_codec(self, native_type: NativeType, invalid: str, exchange: str) -> str:
+        if native_type.record_element is not None:
+            element = native_type.record_element
+            write = self.encode(element, "polyglueItem", "polyglueWords", 0, "polyglueValues", invalid, exchange)
+            return f"{{ width: {self.layout.width(element)}, slots: [{', '.join(map(str, self.layout.element_slots(element)))}], write: (polyglueItem, polyglueWords, polyglueValues) => {{ {write} }}, read: null }}"
+
+        assert native_type.set_key is not None
+        key_width = self.layout.width(native_type.set_key)
+        item = "polyglueItem[0]" if native_type.map_value is not None else "polyglueItem"
+        write = self.encode(native_type.set_key, item, "polyglueWords", 0, "polyglueValues", invalid, exchange)
+
+        if native_type.map_value is not None:
+            write += " " + self.encode(native_type.map_value, "polyglueItem[1]", "polyglueWords", key_width, "polyglueValues", invalid, exchange)
+
+        return f"{{ width: {self.layout.entry_width(native_type)}, slots: [{', '.join(map(str, self.layout.entry_slots(native_type)))}], write: (polyglueItem, polyglueWords, polyglueValues) => {{ {write} }}, read: null }}"
+
+    def packed_reader(self, native_type: NativeType, exchange: str) -> str:
+        if native_type.record_element is not None:
+            element = native_type.record_element
+            read = self.decode(element, "polyglueWords", 0, "polyglueValues", exchange)
+            return f"{{ width: {self.layout.width(element)}, slots: [{', '.join(map(str, self.layout.element_slots(element)))}], write: null, read: (polyglueWords, polyglueValues) => {read} }}"
+
+        assert native_type.set_key is not None
+        key = self.decode(native_type.set_key, "polyglueWords", 0, "polyglueValues", exchange)
+
+        if native_type.map_value is not None:
+            value = self.decode(native_type.map_value, "polyglueWords", self.layout.width(native_type.set_key), "polyglueValues", exchange)
+            key = f"[{key}, {value}]"
+
+        return f"{{ width: {self.layout.entry_width(native_type)}, slots: [{', '.join(map(str, self.layout.entry_slots(native_type)))}], write: null, read: (polyglueWords, polyglueValues) => {key} }}"
+
     # A result is checked once, then its active branch is written after the tag word.
     def encode_result(self, native_type: NativeType, value: str, words: str, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
         success, failure = native_type.result_arguments
@@ -267,12 +365,11 @@ class WasmProfile:
         failed = self.encode(failure, "polyglueResult.error", words, 1, references, invalid, exchange)
         return f"{{ const polyglueResult = requireResult({value}); if (polyglueResult.ok) {{ {words}[0] = 0n;{succeeded} }} else {{ {words}[0] = 1n; {failed} }} }}"
 
-    @staticmethod
-    def decode_result(native_type: NativeType, words: str, references: str, exchange: str = "polyglueExchange") -> str:
+    def decode_result(self, native_type: NativeType, words: str, references: str, exchange: str = "polyglueExchange") -> str:
         success, failure = native_type.result_arguments
-        succeeded = "{ ok: true }" if success.c_name == "void" else f"{{ ok: true, value: {WasmProfile.decode(success, words, 1, references, exchange)} }}"
-        failed = f"{{ ok: false, error: {WasmProfile.decode(failure, words, 1, references, exchange)} }}"
-        return f"decodeResult({words}[0], () => Object.freeze({succeeded}), () => Object.freeze({failed}))"
+        succeeded = "{ ok: true }" if success.c_name == "void" else f"{{ ok: true, value: {self.decode(success, words, 1, references, exchange)} }}"
+        failed = f"{{ ok: false, error: {self.decode(failure, words, 1, references, exchange)} }}"
+        return f"decodeResult({words}[0], () => globalThis.Object.freeze({succeeded}), () => globalThis.Object.freeze({failed}))"
 
     # A constant is a frozen value, and a list or array constant is a frozen JavaScript array, so no caller mutates shared storage.
     @staticmethod
@@ -283,7 +380,7 @@ class WasmProfile:
             element = native_type.array_element or native_type.list_element
             assert element is not None and isinstance(payload, tuple)
             items = ", ".join(WasmProfile.constant_value(element, item) for item in payload)
-            return f"Object.freeze([{items}])"
+            return f"globalThis.Object.freeze([{items}])"
 
         assert isinstance(payload, int | bytes)
 
@@ -306,7 +403,7 @@ class WasmProfile:
         element = native_type.array_element or native_type.list_element
 
         if element is not None and native_type.identity[0] != "list":
-            return f"ReadonlyArray<{WasmProfile.js_type(element)}>"
+            return f"globalThis.ReadonlyArray<{WasmProfile.js_type(element)}>"
 
         return WasmProfile.js_type(native_type)
 
@@ -327,17 +424,37 @@ class WasmProfile:
         assert element is not None
         return WasmProfile.array_kind(native_type), f"(item) => {WasmProfile.validate(element, 'item')}"
 
+    # A record keeps its mutable members private and hands out copies, so no caller mutates a frozen record through shared storage.
     @staticmethod
-    def copy_expression(native_type: NativeType, value: str) -> str:
-        payload = native_type.optional_payload or native_type
+    def copy_value(native_type: NativeType, value: str) -> str:
+        if native_type.optional_payload is not None:
+            present = WasmProfile.copy_value(native_type.optional_payload, value)
+            return value if present == value else f"{value} === null ? null : {present}"
 
-        if payload.value_kind == "POLYGLUE_LIST_BYTES":
-            return f"{value}.map((item) => new Uint8Array(item))"
+        if native_type.record_element is not None:
+            item = WasmProfile.copy_value(native_type.record_element, "item")
+            return f"{value}.slice()" if item == "item" else f"{value}.map((item) => {item})"
 
-        if payload.identity[0] == "list":
+        if native_type.set_key is not None:
+            if native_type.map_value is None:
+                return f"new globalThis.Set({value})"
+
+            item = WasmProfile.copy_value(native_type.map_value, "item")
+            return f"new globalThis.Map({value})" if item == "item" else f"new globalThis.Map(globalThis.Array.from({value}, ([key, item]) => [key, {item}]))"
+
+        if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+            return f"new globalThis.Uint8Array({value})"
+
+        if native_type.value_kind == "POLYGLUE_LIST_BYTES":
+            return f"{value}.map((item) => new globalThis.Uint8Array(item))"
+
+        if native_type.list_element is not None or (native_type.array_element is not None and native_type.identity[0] == "list"):
             return f"{value}.slice()"
 
-        return f"new {WasmProfile.js_type(payload)}({value})"
+        if native_type.array_element is not None:
+            return f"new {WasmProfile.js_type(native_type)}({value})"
+
+        return value
 
     @staticmethod
     def is_text_list(native_type: NativeType) -> str:
@@ -345,5 +462,4 @@ class WasmProfile:
 
     @staticmethod
     def copies_member(native_type: NativeType) -> bool:
-        payload = native_type.optional_payload or native_type
-        return payload.value_kind == "POLYGLUE_VALUE_BYTES" or payload.array_element is not None or payload.list_element is not None
+        return WasmProfile.copy_value(native_type, "value") != "value"

@@ -1,0 +1,8 @@
+module:
+  name: inventory
+sources: [inventory.idl]
+targets:
+  cpp:
+    namespace: app::inventory
+  kotlin:
+    package: polyglue.example.inventory

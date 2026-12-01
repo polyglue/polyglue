@@ -120,7 +120,7 @@ jobs:
           cp examples/wasm/greetings/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
           node examples/wasm/browser-check.mjs "$work/bundle/polyglue-wasm.mjs" "$work/native/greetings-wasm.mjs" examples/wasm/greetings/interop-check.mjs
-      - name: Constants, lists, results, variants and dates
+      - name: Constants, lists, sets, maps, results, variants and dates
         run: |
           work="$PWD/build/wasm-checks"
           mkdir -p "$work"

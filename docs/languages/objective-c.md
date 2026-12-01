@@ -312,6 +312,8 @@ Swift sees the class as `CalculatorService` with throwing methods, such as `try 
 | `list<T>` of records, interfaces or lists | `NSArray`, such as `NSArray<PolyGlueDemoBook *> *` |
 | `list<optional<T>>` | `NSArray<id> *`, with `NSNull` for an absent element |
 | `Result<T, E>` | Generated result class, such as `PolyGlueDemoBookFaultResult *` |
+| `set<K>` | `NSSet`, such as `NSSet<NSString *> *`. Numbers, booleans and enums are `NSNumber *` |
+| `map<K, V>` | `NSDictionary`, such as `NSDictionary<NSString *, NSNumber *> *`, with `NSNull` for an absent optional value |
 | `variant` | Immutable tagged class, such as `PolyGlueDemoEntry *`, with a tag enum such as `PolyGlueDemoEntryTag` |
 | `date` | `PolyGlueDate *`, a calendar date from 0001-01-01 to 9999-12-31 |
 | `timestamp` | `PolyGlueTimestamp *`, exact UTC microseconds with an `NSDate` conversion |
@@ -521,6 +523,26 @@ if (found == nil) {
 
 A business failure is a result object, and a runtime failure is a `nil` return with an `NSError`. An Objective-C implementation returns `[PolyGlueDemoBookFaultResult failureWithError:PolyGlueDemoFaultMissing]` for a business failure, and C++ receives a `polyglue::Result` failure. When it returns `nil` with an error instead, C++ receives a runtime error.
 
+### Sets and maps
+
+`set<K>` becomes an `NSSet` and `map<K, V>` an `NSDictionary`. A boolean, number or enum key or value is an `NSNumber`. Sets and maps can nest, sit in records and optionals, and hold records and lists as values.
+
+```idl
+interface Ledger +cpp {
+    static create(): Ledger;
+    tags(values: set<string>): set<string>;
+    totals(values: map<string, int64>): map<string, int64>;
+    groups(values: map<int32, set<string>>): map<int32, set<string>>;
+}
+```
+
+```objc
+NSSet<NSString *> *tags = [ledger tags:[NSSet setWithObjects:@"caf\u00e9", @"cafe\u0301", nil] error:&error];
+NSDictionary<NSString *, NSNumber *> *totals = [ledger totals:@{@"rent": @(-5), @"food": @7} error:&error];
+```
+
+Keys are compared exactly, with no Unicode normalization, so the composed and decomposed spellings of `café` stay two keys. A key or value of the wrong class, an integer out of range, a number passed as a boolean or an undeclared enum value fails with `PolyGlueStatusInvalidArgument`. A set or dictionary from the other language that repeats a key fails with `PolyGlueStatusInvalidDescriptor` instead of keeping one of the entries. Swift's importer bridges `NSSet<NSString *>` to `Set<String>`, and Swift `String` merges canonically equivalent spellings, so Swift code that needs exact string keys should use the `swift` target. The full example is [ledger-check.m](../../examples/apple/objc/ledger/ledger-check.m).
+
 ### Variants
 
 A variant becomes an immutable class with one factory per case. `tag` tells you which case it holds, and each case with a payload has a property that is `nil` or zero when another case is held.
@@ -624,23 +646,40 @@ id<PolyGlueDemoStorage> storage = [PolyGlueDemoStorageService getWithError:&erro
 
 The Objective-C name stays `PolyGlueDemoStorage`, and `@cpp.name` changes only C++ names. Every target shares the C ABI, so generate all of them from the same IDL.
 
+`@objc.name` renames an Objective-C method. Objective-C has no overloads, so every overload of an operation needs its own `@objc.name`, and generation fails with `NATIVE_UNSUPPORTED` when one is missing. Two methods that would end with the same selector fail with `OBJC_NAME_COLLISION`.
+
+```idl
+interface Ledger +cpp {
+    @objc.name("findByNumber")
+    find(number: int64): string;
+    @objc.name("findByName")
+    find(name: string): int64;
+}
+```
+
+```objc
+NSString *label = [ledger findByNumber:12 error:&error];
+int64_t length = 0;
+[ledger findByName:@"four" result:&length error:&error];
+```
+
+C++ keeps both overloads as `find`. A type can use a name such as `Error`, `FieldValue` or `PolyGlueValue`. Only names that would be ambiguous for Swift's importer fail with `OBJC_NAME_COLLISION`: Swift keywords such as `Self`, `Swift`, `Foundation`, `ObjectiveC`, `NSObject`, `ObjcStatus`, `ServiceObservation` when the module has a service, and `ObjcDate`, `ObjcTimestamp` and `ObjcDuration` when it uses dates or times.
+
 ## Not available yet
 
 The `objc` target rejects these IDL features today.
 
 - Async operations.
 - `Result` outside a direct return.
-- Sets and maps.
+- `uuid` and `uuid` keys.
 - Variant payloads with interfaces, callbacks or buffers.
 - Lists, sets and map keys of dates, timestamps and durations.
 - Interface inheritance.
-- Overloads.
 - Generic records.
 - Callbacks.
 - Streams.
 - `DataView`, `MutableDataView` and `DataRef`.
 - `CancellationToken`.
-- `uuid`.
 - Async static operations.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.

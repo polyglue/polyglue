@@ -19,7 +19,7 @@ def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
 
     assert (swift / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     source = (swift / "polyglue-native.swift").read_text(encoding="utf-8")
-    assert "public protocol Store: AnyObject" in source
+    assert "public protocol Store: Swift.AnyObject" in source
     assert "func load(input: Widget, count: Swift.Int32) throws -> Widget" in source
     assert "public let `let`: Swift.Int16" in source
     assert "public init(part polyglueField1: Part, `let` polyglueField2: Swift.Int16)" in source
@@ -33,10 +33,10 @@ def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
     assert not (native / "support/swift").exists()
 
 
-def test_rejects_a_swift_type_that_collides_with_support_namespace(tmp_path):
+def test_rejects_a_swift_type_that_collides_with_the_public_support_api(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: widgets}\nsources: [widget.idl]\n", encoding="utf-8")
-    (tmp_path / "widget.idl").write_text("record PolyGlueProvider { id: uint64; }", encoding="utf-8")
+    (tmp_path / "widget.idl").write_text("record ServiceRegistry { id: uint64; }", encoding="utf-8")
     compiler = Compiler.from_file(config)
     output = tmp_path / "swift"
 
@@ -83,7 +83,7 @@ def test_swift_values_use_scoped_inputs_and_own_the_public_result(tmp_path):
     assert (swift / "support/swift/PolyGlueValue.swift").is_file()
     rendered = (swift / "polyglue-native.swift").read_text(encoding="utf-8")
     assert "func combine(text: Swift.String, payload: Foundation.Data, model: Model) throws -> Model" in rendered
-    assert "PolyGlueValue.withView(polyglueArg1) { polyglueView1 in\n            PolyGlueValue.withView(polyglueArg2) { polyglueView2 in\n                polyglueWithNative(polyglueArg3) { polyglueView3 in" in rendered
+    assert "PolyGlueSupport.Values.withView(polyglueArg1) { polyglueView1 in\n            PolyGlueSupport.Values.withView(polyglueArg2) { polyglueView2 in\n                polyglueWithNative(polyglueArg3) { polyglueView3 in" in rendered
     assert "defer { polyglue_owned_polyglue_texts_value_model_clear(&result) }" in rendered
 
 
@@ -104,11 +104,11 @@ def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp
     assert "func play(url: Swift.String) async throws" in output
     assert "func echo(input: Track) async throws -> Track" in output
     assert "func count() throws -> Swift.Int32" in output
-    assert "let input1 = try PolyGlueValue.text(arg1)" in output
+    assert "let input1 = try PolyGlueSupport.Values.text(arg1)" in output
     assert "try await provider.play(url: input1)" in output
     assert "polyglue_demo_async_player_echo_complete(completion, native)" in output
     assert "polyglue_async_execution_end(execution)" in output
-    assert "public protocol Player: AnyObject, Swift.Sendable" in output
+    assert "public protocol Player: Swift.AnyObject, Swift.Sendable" in output
     assert "public func connect" not in output and "public func bind" not in output
     assert "polyglue_demo_async_player_echo_observing(context, owner, cancellation.token, polyglueView1, &operation)" in output
     assert "polyglue_private_polyglue_demo_async_player_echo_deliver(operation, { cookie, _, value in" in output
@@ -135,4 +135,4 @@ def test_swift_results_share_the_c_abi_and_preserve_business_tags(tmp_path):
     assert "func logout() throws -> PolyGlueVoidResult<Swift.String>" in output
     assert "func validate() throws -> PolyGlueResult<Swift.Int32, Swift.Int32>" in output
     assert "return .success(())" in output
-    assert "return .failure(try PolyGlueValue.text(value.payload.failure))" in output
+    assert "return .failure(try PolyGlueSupport.Values.text(value.payload.failure))" in output

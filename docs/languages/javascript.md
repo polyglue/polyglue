@@ -282,7 +282,9 @@ In TypeScript, `set`, `get` and `observe` are typed by the token. The full examp
 | `array<int8>`, `array<int16>`, `array<int32>`, `array<int64>` | `Int8Array`, `Int16Array`, `Int32Array`, `BigInt64Array` |
 | `array<uint8>`, `array<uint16>`, `array<uint32>`, `array<uint64>` | `Uint8Array`, `Uint16Array`, `Uint32Array`, `BigUint64Array` |
 | `array<float32>`, `array<float64>` | `Float32Array`, `Float64Array` |
-| `list<T>` of scalars, `string`, `bytes`, enums or flags | `ReadonlyArray<T>` |
+| `list<T>` | `ReadonlyArray<T>` |
+| `set<K>` | `ReadonlySet<K>`, given as a `Set` |
+| `map<K, V>` | `ReadonlyMap<K, V>`, given as a `Map` |
 | `Result<T, E>` | `{ ok: true; value: T } \| { ok: false; error: E }` |
 | `variant Shape` | `{ tag: "Circle"; value: number } \| ...` |
 | `date` | `PolyGlueDate` |
@@ -434,6 +436,49 @@ A list of enums or flags holds their values. An element that the IDL does not de
 const modes: ReadonlyArray<Mode> = checker.modes([Mode.On, Mode.Auto]);
 ```
 
+A list can also hold records, variants, optional elements and inner lists. A record keeps its lists private and hands out a copy, so changing an array you got from a record changes nothing in the record.
+
+```idl
+record Book {
+    title: string;
+    tags: set<string>;
+    ratings: map<string, int32>;
+}
+
+record Shelf {
+    label: string;
+    books: list<Book>;
+    slots: list<optional<int32>>;
+    grid: list<list<int32>>;
+}
+```
+
+```ts
+const shelf = new Shelf("top", [new Book("Dune", new Set(["sf"]), new Map([["ana", 5]]))], [1, null], [[1, 2], [3]]);
+const arranged: Shelf = library.arrange(shelf);
+const first: Book | undefined = arranged.books[0];
+```
+
+A list whose elements hold interface references is not available yet.
+
+### Sets and maps
+
+A `set<K>` is a JavaScript `Set` and a `map<K, V>` is a JavaScript `Map`. Keys are `bool`, integers, `string` or enums, so JavaScript compares them exactly: 64-bit keys are `bigint`, and strings are not normalized, so `"é"` and `"e\u0301"` are two keys. Pass a real `Set` or `Map`, because an array or a plain object throws a `TypeError`.
+
+```idl
+interface Library {
+    merge(left: set<int64>, right: set<int64>): set<int64>;
+    index(books: list<Book>): map<string, Book>;
+}
+```
+
+```ts
+const merged: ReadonlySet<bigint> = library.merge(new Set([1n]), new Set([1n, 2n]));
+const byTitle: ReadonlyMap<string, Book> = library.index([first]);
+```
+
+Every call returns a new `Set` or `Map`. A key that comes back twice from the other language fails with `PolyGlueStatus.InvalidDescriptor`, because there is no last-wins rule.
+
 ### Results
 
 A `Result<T, E>` return value is a frozen object tagged by `ok`. TypeScript sees a discriminated union, so you reach `value` or `error` after checking `ok`. A `Result<void, E>` success has no `value`.
@@ -577,17 +622,30 @@ const store = services.get(Store);
 
 The C functions now use `acme_store` instead of `store`, for example `polyglue_demo_interface_acme_store_bind` in the module `demo`. `@cpp.name` renames only the C++ class, and the JavaScript names still come from the IDL names.
 
+JavaScript has no overloading, so every overload needs its own JavaScript name with `@javascript.name`. Generation fails when an overload has none, or when two methods end up with the same JavaScript name.
+
+```idl
+interface Library {
+    @javascript.name("findByCode") find(code: int32): string;
+    @javascript.name("findByTitle") find(title: string): int32;
+}
+```
+
+```ts
+const label: string = library.findByCode(7);
+const length: number = library.findByTitle("Emma");
+```
+
+Your types may use the names of JavaScript globals, such as `Object`, `Map` or `Error`, because the generated code reaches the globals through `globalThis`. Only the names the module exports itself are taken: `Bindings`, `Services`, `ServiceType`, `ImplementableServiceType`, `ServiceObservation`, `PolyGlueError`, `PolyGlueStatus`, `PolyGlueDate` and `PolyGlueTimestamp`.
+
 ## Not available yet
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
 - Async operations and `Promise` results.
-- Lists of records.
-- Sets and maps.
 - Variants whose payload is an interface reference, a callback or a buffer. No target generates them yet.
-- Interface references inside lists.
+- Interface references inside lists, sets and maps.
 - Interface inheritance.
-- Overloads.
 - Generic records and specialization aliases.
 - Callbacks.
 - Streams.

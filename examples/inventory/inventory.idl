@@ -1,0 +1,51 @@
+enum Kind { Tool = 1, Part = -2 }
+
+record Item {
+    name: string;
+    count: int32;
+}
+
+record Shelf {
+    labels: set<string>;
+    stock: map<string, Item>;
+    kinds: set<Kind>;
+}
+
+/// These records reuse names of PolyGlue support types and of a generated helper, which the module may declare.
+record FieldValue {
+    value: int32;
+}
+
+record PolyGlueValue {
+    value: int32;
+}
+
+record ServiceRegistry {
+    size: int32;
+}
+
+record InventoryBinding {
+    label: string;
+}
+
+/// A visitor is implemented in Kotlin, and C++ hands it nested maps and sets.
+interface Visitor +cpp +kotlin {
+    visit(groups: map<string, set<uint64>>): set<string>;
+}
+
+/// The inventory is implemented in C++ and exercises sets, maps, overloads and support type names.
+interface Inventory +cpp {
+    static create(): Inventory;
+    tags(values: set<int32>): set<int32>;
+    kinds(values: set<Kind>): set<Kind>;
+    switches(values: set<bool>): set<bool>;
+    stock(values: map<string, Item>): map<string, Item>;
+    shelf(value: Shelf): Shelf;
+    groups(values: map<string, set<uint64>>): map<string, set<uint64>>;
+    maybe(values: optional<set<string>>): optional<set<string>>;
+    visit(visitor: Visitor): set<string>;
+    find(id: int32): string;
+    find(name: string): string;
+    find(kind: Kind, limit: optional<int32>): string;
+    names(field: FieldValue, value: PolyGlueValue, registry: ServiceRegistry, binding: InventoryBinding): string;
+}

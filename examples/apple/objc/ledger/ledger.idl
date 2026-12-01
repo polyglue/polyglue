@@ -1,0 +1,46 @@
+enum Tier {
+    Basic = 0,
+    Gold = 1,
+}
+
+record Error {
+    code: int32;
+    message: string;
+}
+
+record FieldValue {
+    name: string;
+}
+
+record PolyGlueValue {
+    amount: int64;
+}
+
+record Account {
+    number: int64;
+    tags: set<string>;
+    limits: map<Tier, int64>;
+    notes: optional<map<string, optional<int32>>>;
+}
+
+interface Auditor +cpp +objc {
+    review(totals: map<string, int64>, tiers: set<Tier>): int64;
+}
+
+interface Ledger +cpp {
+    static create(): Ledger;
+    tags(values: set<string>): set<string>;
+    switches(values: set<bool>): set<bool>;
+    wide(values: set<uint64>): set<uint64>;
+    tiers(values: set<Tier>): set<Tier>;
+    totals(values: map<string, int64>): map<string, int64>;
+    groups(values: map<int32, set<string>>): map<int32, set<string>>;
+    accounts(values: map<string, Account>): map<string, Account>;
+    update(account: Account): Account;
+    @objc.name("findByNumber")
+    find(number: int64): string;
+    @objc.name("findByName")
+    find(name: string): int64;
+    describe(error: Error, field: FieldValue, value: PolyGlueValue): string;
+    audit(auditor: Auditor, totals: map<string, int64>): int64;
+}

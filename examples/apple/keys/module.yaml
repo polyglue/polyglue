@@ -1,0 +1,7 @@
+module:
+  name: keys
+sources: [keys.idl]
+targets:
+  cpp:
+    namespace: app::keys
+  swift: {}

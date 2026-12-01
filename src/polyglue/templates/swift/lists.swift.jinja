@@ -1,19 +1,19 @@
 {% for list in plan.lists %}
 {% set swift = list | swift_type %}
-{% set decode = "PolyGlueValue.text" if list.value_kind == "POLYGLUE_LIST_UTF8" else "PolyGlueValue.bytes" %}
+{% set decode = "PolyGlueSupport.Values.text" if list.value_kind == "POLYGLUE_LIST_UTF8" else "PolyGlueSupport.Values.bytes" %}
 private func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ list.c_name }}) throws -> Output) throws -> Output {
-    try PolyGlueList.withView(value) { view in
+    try PolyGlueSupport.Lists.withView(value) { view in
         try body(polyglue_private_list_{{ list.c_name }}(view))
     }
 }
 
 private func polyglueFromNative_{{ list.c_name }}(_ value: {{ list.c_name }}) throws -> {{ swift }} {
-    try PolyGlueList.copy(polyglue_private_view_{{ list.c_name }}(value), kind: {{ list.value_kind }}, decode: {{ decode }})
+    try PolyGlueSupport.Lists.copy(polyglue_private_view_{{ list.c_name }}(value), kind: {{ list.value_kind }}, decode: {{ decode }})
 }
 
 private func polyglueFromNative_{{ list.c_name }}(_ owner: polyglue_token) throws -> {{ swift }} {
-    try PolyGlueList.read(owner, kind: {{ list.value_kind }}) { cookie, access in
-        PolyGlueList.write(cookie, reading: access, decode: {{ decode }})
+    try PolyGlueSupport.Lists.read(owner, kind: {{ list.value_kind }}) { cookie, access in
+        PolyGlueSupport.Lists.write(cookie, reading: access, decode: {{ decode }})
     }
 }
 

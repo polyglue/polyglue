@@ -15,7 +15,7 @@ The Swift folder contains:
 
 - `polyglue-native.swift`: the generated Swift API.
 - `native-abi/module.modulemap`: a Clang module named `PolyGlueNativeABI` for the shared C layer.
-- `support/swift/`: PolyGlue Swift helpers such as `ServiceRegistry` and `PolyGlueRuntimeError`.
+- `support/swift/`: PolyGlue Swift helpers such as `ServiceRegistry` and `PolyGlueRuntimeError`. The helpers only generated code uses live in the internal `PolyGlueSupport` namespace, so your IDL types can use any other name. Only the public helpers, such as `ServiceRegistry`, `PolyGlueRuntimeError`, `PolyGlueStatus` and `PolyGlueTextKey`, are reserved.
 - `support/c/include/`: the C headers the module map uses.
 
 Build the C++ core and the PolyGlue runtime with CMake, as the [C++ guide](cpp.md#generate-and-build) shows. Then compile the generated Swift and the Swift support files into one Swift module. With `swiftc`, as the CI workflow does:
@@ -138,6 +138,8 @@ Its `status` is a `PolyGlueStatus`, such as `.missingService` or `.invalidArgume
 | `optional<T>` | `T?` |
 | `array<T>` | `ContiguousArray<T>` |
 | `list<T>` | `[T]` |
+| `set<T>` | `Set<T>`, with `PolyGlueTextKey` for `string` elements |
+| `map<K, V>` | `[K: V]`, with `PolyGlueTextKey` for `string` keys |
 | record | `struct` |
 | enum | `enum` with `Int32` raw values and camelCase cases |
 | flags | `OptionSet` with a `UInt32` raw value and camelCase members |
@@ -309,6 +311,57 @@ let heard = try canvas.notify(listeners: [SwiftListener(), SwiftListener()], sha
 
 An enum element that the IDL does not declare, or a flags element with an unknown bit, fails the call. Swift reports `.invalidArgument` when it sends such an element and `.invalidDescriptor` when it receives one. When one element of a list cannot be converted, the whole call fails and nothing of the list is kept.
 
+### Sets and maps
+
+A set becomes a Swift `Set` and a map a Swift dictionary. They work as arguments and results, inside records, lists and optionals, and as values of other maps.
+
+```idl
+record Shelf {
+    labels: set<string>;
+    counts: map<string, int64>;
+    tags: map<int32, Tag>;
+}
+
+interface Keys +cpp {
+    static create(): Keys;
+    words(input: set<string>): set<string>;
+    totals(input: map<string, int64>): map<string, int64>;
+}
+```
+
+```swift
+let keys = try Keys.create()
+let words = try keys.words(input: ["a", "ç"])
+let totals = try keys.totals(input: ["one": 1])
+```
+
+Swift compares strings by their meaning, so `"\u{E9}"` and `"e\u{301}"` are equal `String` values. PolyGlue compares keys by their exact characters, like every other language, so a `string` element or key is a `PolyGlueTextKey`. You can write it as a string literal, and its `text` property gives the `String` back. Two keys that only look alike stay two keys.
+
+```swift
+let accents: [PolyGlueTextKey: Int32] = [PolyGlueTextKey("\u{E9}"): 1, PolyGlueTextKey("e\u{301}"): 2]
+precondition(accents.count == 2)
+```
+
+A set or map with two equal keys fails the call with `.invalidArgument`, and nothing is merged.
+
+### Overloads
+
+Operations with the same name are allowed when their argument labels or types differ. Swift calls the right one from the labels and types.
+
+```idl
+interface Keys +cpp {
+    find(id: int32): string;
+    find(name: string): int32;
+}
+```
+
+```swift
+let text = try keys.find(id: 42)
+let length = try keys.find(name: "four")
+```
+
+The labels are the IDL parameter names, and two overloads always differ in their parameter types, so Swift can always tell them apart.
+
 ### Constants
 
 Public constants become `let` values in camelCase. Their values are exact, including the int64 limits, the bits of every float and `-0.0`.
@@ -380,8 +433,7 @@ case .failure(.invalidCredentials):
 
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
-- Sets and maps
-- Interfaces inside the values of async operations, inheritance and overloads
+- Interfaces inside the values of async operations, and overloads across inheritance
 - Generic records
 - Callbacks and streams
 - `DataView`, `MutableDataView` and `DataRef`

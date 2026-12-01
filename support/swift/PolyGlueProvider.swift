@@ -1,31 +1,33 @@
 import PolyGlueNativeABI
 
-// The owner token never changes and is released once, so a provider can cross concurrency domains, for example inside a record that holds a reference.
-final class PolyGlueProvider: @unchecked Sendable {
-    private let owner: polyglue_token
+extension PolyGlueSupport {
+    // The owner token never changes and is released once, so a provider can cross concurrency domains, for example inside a record that holds a reference.
+    final class Provider: @unchecked Sendable {
+        private let owner: polyglue_token
 
-    init(taking token: polyglue_token) {
-        owner = token
-    }
+        init(taking token: polyglue_token) {
+            owner = token
+        }
 
-    // Native code lends a reference only for the current call, so a provider that outlives the call retains it.
-    init(retaining token: polyglue_token) throws {
-        var retained = polyglue_token()
-        try PolyGlueProvider.check(polyglue_provider_retain(token, &retained))
-        owner = retained
-    }
+        // Native code lends a reference only for the current call, so a provider that outlives the call retains it.
+        init(retaining token: polyglue_token) throws {
+            var retained = polyglue_token()
+            try PolyGlueSupport.Provider.check(polyglue_provider_retain(token, &retained))
+            owner = retained
+        }
 
-    deinit {
-        precondition(polyglue_provider_release(owner) == POLYGLUE_OK)
-    }
+        deinit {
+            precondition(polyglue_provider_release(owner) == POLYGLUE_OK)
+        }
 
-    func borrow() -> polyglue_token {
-        owner
-    }
+        func borrow() -> polyglue_token {
+            owner
+        }
 
-    static func check(_ status: polyglue_status) throws {
-        if status != POLYGLUE_OK {
-            throw PolyGlueRuntimeError(code: status)
+        static func check(_ status: polyglue_status) throws {
+            if status != POLYGLUE_OK {
+                throw PolyGlueRuntimeError(code: status)
+            }
         }
     }
 }

@@ -4,15 +4,15 @@
 /** Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances. */
 public object {{ interface.cpp_name }} {
 {% for operation in interface.statics %}
-    public fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} = {{ interface.cpp_name }}Binding.`{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`{% if not loop.last %}, {% endif %}{% endfor %})
+    public fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} = {{ profile.binding(interface) }}.`{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`{% if not loop.last %}, {% endif %}{% endfor %})
 {% endfor %}
 }
 {% else %}
 {% if interface.implementable_in("kotlin") %}
-public interface {{ interface.cpp_name }} : AutoCloseable {
+public interface {{ interface.cpp_name }} : java.lang.AutoCloseable {
 {% else %}
 /** Implemented in {{ interface.implementations | join(", ") }}. Kotlin calls it and cannot implement it. */
-public sealed interface {{ interface.cpp_name }} : AutoCloseable {
+public sealed interface {{ interface.cpp_name }} : java.lang.AutoCloseable {
 {% endif %}
 {% for operation in interface.operations %}
     {{ "suspend " if operation.async_contract else "" }}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }}
@@ -24,7 +24,7 @@ public sealed interface {{ interface.cpp_name }} : AutoCloseable {
 
     public companion object {
 {% for operation in interface.statics %}
-        public fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} = {{ interface.cpp_name }}Binding.`{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`{% if not loop.last %}, {% endif %}{% endfor %})
+        public fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} = {{ profile.binding(interface) }}.`{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`{% if not loop.last %}, {% endif %}{% endfor %})
 {% endfor %}
     }
 {% endif %}

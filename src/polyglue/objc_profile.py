@@ -6,6 +6,7 @@ from polyglue.native_constants import c_float, c_string, integer
 from polyglue.native_defaults import objc_default
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
+from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.scalar_value import ScalarValue
@@ -14,7 +15,10 @@ from polyglue.source_span import SourceSpan
 
 METHOD_FAMILY = re.compile(r"(?:alloc|copy|init|mutableCopy|new)(?:[A-Z]|$)")
 OBJECT_PROPERTIES = {"class", "debugDescription", "description", "hash", "isProxy", "superclass"}
-IMPORT_TYPES = {"Any", "AnyObject", "Error", "Foundation", "NSObject", "ObjcProvider", "Self", "Swift"}
+# Swift imports each generated type under its bare name, so a keyword, a module the importer needs or a support type in the same module would be a real collision there.
+IMPORT_TYPES = {"Any", "AnyObject", "Foundation", "NSObject", "ObjcStatus", "ObjectiveC", "Self", "Swift", "Type"}
+TIME_IMPORTS = {"ObjcDate", "ObjcDuration", "ObjcTimestamp"}
+SUPPORT_CLASSES = {"NSData", "NSDictionary", "NSNumber", "NSObject", "NSSet", "NSString", "PolyGlueDate", "PolyGlueDuration", "PolyGlueObjcProvider", "PolyGlueObjcServiceObservation", "PolyGlueStatus", "PolyGlueTimestamp"}
 SYSTEM_MODULES = {"Combine", "Darwin", "Dispatch", "Foundation", "ObjectiveC", "Swift"}
 TIME_CLASSES = {"date": "PolyGlueDate", "timestamp": "PolyGlueTimestamp", "duration": "PolyGlueDuration"}
 VARIANT_MEMBERS = {"tag"}
@@ -26,6 +30,8 @@ class ObjcProfile:
         self.module = module if module is not None else default_scope
         self.prefix = prefix if prefix is not None else f"PolyGlue{default_scope}"
         self.call_only = frozenset(interface.cpp_name for interface in plan.interfaces if not interface.implementable_in("objc"))
+        plan_types = [field.type for record in plan.records for field in record.fields] + [native_type for interface in plan.interfaces for native_type in self.interface_types(interface)] + [constant.type for constant in plan.constants]
+        self.import_types = IMPORT_TYPES | (TIME_IMPORTS if self.uses_time(plan_types) else set()) | ({"ServiceObservation"} if any(not interface.pure_static for interface in plan.interfaces) else set())
 
         if self.module in SYSTEM_MODULES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
@@ -114,12 +120,24 @@ class ObjcProfile:
                 if METHOD_FAMILY.match(operation.cpp_name):
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C operation conflicts with an ARC method family: {operation.cpp_name}", span)
 
+            # Overloads and renamed operations must still end with distinct selectors, separately for instance and class methods.
+            for operations in (interface.operations, interface.statics):
+                selectors: set[str] = set()
+
+                for operation in operations:
+                    selector = self.selector(operation)
+
+                    if selector in selectors:
+                        raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C selector is already used in {interface.cpp_name}: {selector}. Give each overload a distinct @objc.name", span)
+
+                    selectors.add(selector)
+
             # Objective-C calls static operations through the class of a call-only interface.
             if interface.implementable_in("objc") and interface.statics:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C calls static operations only on an interface it cannot implement. Remove +objc from {interface.cpp_name} or move the static operations", span)
 
     def validate_type(self, name: str, span: SourceSpan) -> None:
-        if name in IMPORT_TYPES or f"{self.prefix}{name}" in {"NSData", "NSNumber", "NSObject", "NSString", "PolyGlueObjcProvider"}:
+        if name in self.import_types or f"{self.prefix}{name}" in SUPPORT_CLASSES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C type conflicts with a Swift importer name or Foundation declaration: {name}", span)
 
     def type(self, native_type: NativeType) -> str:
@@ -136,6 +154,12 @@ class ObjcProfile:
 
         if native_type.record_element is not None:
             return f"NSArray<{self.element_type(native_type.record_element)}> *"
+
+        if native_type.map_value is not None:
+            return f"NSDictionary<{self.boxed_type(native_type.set_key)}, {self.boxed_type(native_type.map_value)}> *"
+
+        if native_type.set_key is not None:
+            return f"NSSet<{self.boxed_type(native_type.set_key)}> *"
 
         if native_type.result_arguments:
             return f"{self.prefix}{self.result_name(native_type)} *"
@@ -165,9 +189,17 @@ class ObjcProfile:
     def element_type(self, native_type: NativeType) -> str:
         return "id" if native_type.optional_payload is not None else self.type(native_type)
 
+    # A set or dictionary holds objects only, so a scalar, enum or flags value is boxed in an NSNumber.
+    def boxed_type(self, native_type: NativeType) -> str:
+        if native_type.optional_payload is not None:
+            return "id"
+
+        objc_type = self.type(native_type)
+        return objc_type if objc_type.endswith("*") or native_type.interface else "NSNumber *"
+
     @staticmethod
     def is_object(native_type: NativeType) -> bool:
-        return native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.optional_payload is not None or native_type.record_element is not None or bool(native_type.result_arguments)
+        return native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.optional_payload is not None or native_type.record_element is not None or native_type.set_key is not None or bool(native_type.result_arguments)
 
     # A result class is named after its success and failure types, such as ItemLoadErrorResult.
     @classmethod
@@ -179,6 +211,12 @@ class ObjcProfile:
     def type_word(cls, native_type: NativeType) -> str:
         if native_type.optional_payload is not None:
             return f"{cls.type_word(native_type.optional_payload)}Optional"
+
+        if native_type.map_value is not None:
+            return f"{cls.type_word(native_type.set_key)}{cls.type_word(native_type.map_value)}Map"
+
+        if native_type.set_key is not None:
+            return f"{cls.type_word(native_type.set_key)}Set"
 
         element = native_type.record_element or native_type.array_element or native_type.list_element
 
@@ -217,7 +255,7 @@ class ObjcProfile:
     def nested_types(self, native_type: NativeType) -> list[NativeType]:
         found = [native_type]
 
-        for inner in (native_type.optional_payload, native_type.record_element, *native_type.result_arguments):
+        for inner in (native_type.optional_payload, native_type.record_element, native_type.set_key, native_type.map_value, *native_type.result_arguments):
             if inner is not None:
                 found.extend(self.nested_types(inner))
 
@@ -276,7 +314,7 @@ class ObjcProfile:
     @staticmethod
     def copies_field(native_type: NativeType) -> bool:
         payload = native_type.optional_payload or native_type
-        return payload.identity[0] == "list" or payload.value_kind in {"POLYGLUE_VALUE_BYTES", "POLYGLUE_VALUE_UTF8"}
+        return payload.identity[0] in {"list", "set", "map"} or payload.value_kind in {"POLYGLUE_VALUE_BYTES", "POLYGLUE_VALUE_UTF8"}
 
     @staticmethod
     def is_scalar_list(native_type: NativeType) -> bool:
@@ -297,6 +335,17 @@ class ObjcProfile:
 
     def parameter_type(self, native_type: NativeType) -> str:
         return self.type(native_type) + (" _Nullable" if native_type.optional_payload is not None else "")
+
+    # The selector mirrors the generated method declaration: the operation name, the argument labels, then the result and error parameters.
+    def selector(self, operation: NativeOperation) -> str:
+        parts = [operation.cpp_name if index == 0 else argument.cpp_name for index, argument in enumerate(operation.arguments)]
+        returns_value = not self.returns_object(operation.result) and operation.result.c_name != "void"
+
+        if returns_value:
+            parts.append("result" if operation.arguments else f"{operation.cpp_name}WithResult")
+
+        parts.append("error" if operation.arguments or returns_value else f"{operation.cpp_name}WithError")
+        return "".join(f"{part}:" for part in parts)
 
     @staticmethod
     def interface_types(interface: NativeInterface) -> list[NativeType]:

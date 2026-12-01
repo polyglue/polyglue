@@ -25,7 +25,7 @@ from polyglue.native_field import NativeField
 from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
 from polyglue.native_names import camel_from_snake, lower_names, reserved_c_prefix
-from polyglue.native_naming import NativeNaming, explicit_name
+from polyglue.native_naming import NativeNaming, explicit_name, name_namespace
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -43,8 +43,10 @@ from polyglue.variant_body import VariantBody
 
 ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 REFERENCE_TARGETS = {"c", "cpp"}
-RECORD_LIST_TARGETS = {"c", "cpp", "swift", "objc", "kotlin", "dart"}
+# These targets accept an overload only with an explicit target name on it.
+NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
 NAMES = frozenset({("c", "name"), ("cpp", "name")})
+METHOD_NAMES = {"dart": NAMES | {("dart", "name")}, "objc": NAMES | {("objc", "name")}, "wasm": NAMES | {("javascript", "name")}}
 VOID = NativeType(("void",), "void", "void")
 CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
 KEY_INTEGERS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t"}
@@ -293,12 +295,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         collect_layouts(layouts, arrays, lists, (field.type for field in fields))
 
         for field in fields:
-            if reaches(field.type, "set_key") and target not in REFERENCE_TARGETS:
-                raise unsupported("Sets and maps currently require the C or C++ target", entries[identity][0].span)
-
-            if reaches(field.type, "record_element") and target not in RECORD_LIST_TARGETS:
-                raise unsupported("Lists of records currently require the C or C++ target", entries[identity][0].span)
-
             if field.type.captures_buffers and target not in REFERENCE_TARGETS:
                 raise unsupported("Buffers currently cross synchronous C and C++ operations", entries[identity][0].span)
 
@@ -583,9 +579,6 @@ def resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], Na
 
 def collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[str, NativeType], lists: dict[str, NativeType], candidates: Iterable[NativeType]) -> None:
     for candidate in candidates:
-        if candidate.optional_payload is not None:
-            layouts.setdefault(candidate.c_name, candidate)
-
         payload = candidate.optional_payload or candidate
 
         if payload.array_element is not None:
@@ -609,6 +602,10 @@ def collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[
         if payload.record_element is not None:
             collect_layouts(layouts, arrays, lists, (payload.record_element,))
             layouts.setdefault(payload.c_name, payload)
+
+        # An optional follows the set, map or list it holds, because its layout embeds theirs.
+        if candidate.optional_payload is not None:
+            layouts.setdefault(candidate.c_name, candidate)
 
 
 def lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: dict[str, SourceSpan | None], naming: NativeNaming) -> NativeEnum:
@@ -655,11 +652,12 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
     statics: list[NativeOperation] = []
     overloaded = {name for name, count in Counter(method.name for method in body.methods).items() if count > 1}
 
-    if overloaded and target not in REFERENCE_TARGETS:
-        raise unsupported("Overloaded operations currently require the C or C++ target", declaration.span)
-
     for method in body.methods:
-        check_metadata(method.metadata, target)
+        check_metadata(method.metadata, target, METHOD_NAMES.get(target, NAMES))
+
+        # A target without faithful overloads needs an explicit name on every overload, never a silent numbering.
+        if method.name in overloaded and target in NAMED_OVERLOAD_TARGETS and explicit_name(method.metadata, name_namespace(target)) is None:
+            raise unsupported(f"Overloaded operation {method.name} needs @{name_namespace(target)}.name on every overload for the {target} target", method.metadata.span)
 
         if method.static and method.asynchronous:
             raise unsupported("Async static operations are not implemented", method.metadata.span)
@@ -678,6 +676,10 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         reserve(c_method, c_members, method.metadata.span)
 
         earlier = cpp_signatures.setdefault(cpp_method, {}).get(signature)
+
+        # A target without faithful overloads calls every operation by its name alone, so two operations with one name collide whatever their parameters.
+        if earlier is None and target in NAMED_OVERLOAD_TARGETS and cpp_signatures[cpp_method]:
+            earlier = next(iter(cpp_signatures[cpp_method].values()))
 
         if cpp_method in cpp_members or earlier is not None:
             raise SemanticError("NATIVE_NAME_COLLISION", f"Native identifier collision: {cpp_method}", method.metadata.span, () if earlier is None else (earlier,))
@@ -698,12 +700,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         if result.stream and target not in REFERENCE_TARGETS:
             raise unsupported("Streams currently require the C or C++ target", method.metadata.span)
-
-        if target not in REFERENCE_TARGETS and any(reaches(item, "set_key") for item in (result, *(argument.type for argument in arguments))):
-            raise unsupported("Sets and maps currently require the C or C++ target", method.metadata.span)
-
-        if target not in RECORD_LIST_TARGETS and any(reaches(item, "record_element") for item in (result, *(argument.type for argument in arguments))):
-            raise unsupported("Lists of records currently require the C or C++ target", method.metadata.span)
 
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
 
@@ -808,6 +804,10 @@ def cpp_key(native_type: NativeType) -> tuple[object, ...]:
 
     if native_type.record_element is not None:
         return ("vector", cpp_key(native_type.record_element))
+
+    # Sets and maps have no single C++ spelling here, so their key and value types tell their overloads apart.
+    if native_type.set_key is not None:
+        return ("map" if native_type.map_value is not None else "set", cpp_key(native_type.set_key), *(() if native_type.map_value is None else cpp_key(native_type.map_value)))
 
     return (re.sub(r"::std::(u?int[0-9]+_t)", r"\1", native_type.cpp_name),)
 
@@ -1085,11 +1085,6 @@ def declaration_category(declaration: Declaration) -> str:
         return "flags" if declaration.kind == DeclarationKind.FLAGS else "enums"
 
     return "callbacks" if isinstance(declaration.body, CallableSignature) else "interfaces"
-
-
-def reaches(native_type: NativeType, attribute: str) -> bool:
-    candidates = [native_type.optional_payload or native_type, *native_type.result_arguments]
-    return any(getattr(candidate, attribute) for candidate in candidates)
 
 
 # A collision between two declarations reports both. A name the generator keeps for itself has no declaration, so it reports only the new one.

@@ -127,6 +127,7 @@ Every template can also use these helpers:
 | `kotlin/enum.kt.jinja` | `kotlin` | One file per enum or flags type | `definition`, `profile` |
 | `kotlin/flags.kt.jinja` | `kotlin` | One file per enum or flags type | `definition`, `profile` |
 | `kotlin/interface.kt.jinja` | `kotlin` | One file per interface | `interface`, `profile` |
+| `kotlin/keyed.kt.jinja` | `kotlin` | One file per module with sets or maps | `plan`, `profile` |
 | `kotlin/operation-codecs.cpp.jinja` | `kotlin` | Partial | The including template's variables |
 | `kotlin/optionals.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/package.kt.jinja` | `kotlin` | Partial | The including template's variables |

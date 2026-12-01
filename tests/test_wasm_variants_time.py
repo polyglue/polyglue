@@ -19,22 +19,22 @@ def test_wasm_variants_are_frozen_tagged_objects_and_a_discriminated_union(tmp_p
 
     assert '    Circle: (value) => polyglueRequireShape({ tag: "Circle", value }),' in js
     assert '    Point: () => polyglueRequireShape({ tag: "Point" }),' in js
-    assert '            return Object.freeze({ tag: "Badge", value: requireRecord(input.value, polyglueFailureInstances, "Failure") });' in js
-    assert '            throw new TypeError("Unknown Shape case");' in js
-    assert '            return Object.freeze({ tag: "Label", value: values.readText(offset + 1) });' in js
+    assert '            return globalThis.Object.freeze({ tag: "Badge", value: requireRecord(input.value, polyglueFailureInstances, "Failure") });' in js
+    assert '            throw new globalThis.TypeError("Unknown Shape case");' in js
+    assert '            return globalThis.Object.freeze({ tag: "Label", value: values.readText(offset + 1) });' in js
     assert "            throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);" in js
     assert "            words[offset] = 2n;" in js
     assert "    this.shape = polyglueRequireShape(polyglueField5);" in js
     assert 'export type Shape = { readonly tag: "Circle"; readonly value: number } | { readonly tag: "Label"; readonly value: string } | { readonly tag: "Badge"; readonly value: Failure } | { readonly tag: "Point" };' in types
-    assert '    Point(): Extract<Shape, { readonly tag: "Point" }>;' in types
+    assert '    Point(): globalThis.Extract<Shape, { readonly tag: "Point" }>;' in types
     assert "static polyglue_status readPolyglueChecksVariantShape(" in glue
 
 
 def test_wasm_variants_carry_interface_references_through_the_call_exchange(tmp_path):
     js, _, _ = generate(tmp_path)
 
-    assert '            return Object.freeze({ tag: "Owner", value: requireObject(input.value, "Planner") });' in js
-    assert '            return Object.freeze({ tag: "Owner", value: polyglueReadPlanner(exchange, words, offset + 1) });' in js
+    assert '            return globalThis.Object.freeze({ tag: "Owner", value: requireObject(input.value, "Planner") });' in js
+    assert '            return globalThis.Object.freeze({ tag: "Owner", value: polyglueReadPlanner(exchange, words, offset + 1) });' in js
     assert "function polyglueWriteHolder(input, words, offset, values, invalid, exchange) {" in js
     assert "polyglueWriteHolder(polyglueArg1, input, 0, inputValues, PolyGlueStatus.InvalidArgument, polyglueExchange);" in js
 
@@ -45,13 +45,13 @@ def test_wasm_dates_are_calendar_wrappers_and_instants_and_durations_are_bigint(
     assert "export { PolyGlueDate, PolyGlueError, PolyGlueStatus, PolyGlueTimestamp };" in js
     assert "    this.day = PolyGlueDate.require(polyglueField2);" in js
     assert "    this.at = requireInteger(polyglueField3, 64, true);" in js
-    assert "words[offset + 1] = BigInt.asUintN(64, BigInt(PolyGlueDate.require(value.day).epochDays));" in js
+    assert "words[offset + 1] = globalThis.BigInt.asUintN(64, globalThis.BigInt(PolyGlueDate.require(value.day).epochDays));" in js
     assert "PolyGlueDate.decode(words[offset + 1])" in js
     assert "decodeInteger(words[offset + 2], 64, true)" in js
     assert "    readonly day: PolyGlueDate;" in types
     assert "    readonly length: bigint;" in types
     assert "    shift(polyglueArg1: PolyGlueDate, polyglueArg2: bigint, polyglueArg3: bigint): bigint;" in types
-    assert "    static toDate(microseconds: bigint): Date;" in types
+    assert "    static toDate(microseconds: bigint): globalThis.Date;" in types
 
 
 @pytest.mark.parametrize("name", ["PolyGlueDate", "PolyGlueTimestamp"])

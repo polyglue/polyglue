@@ -3,7 +3,7 @@
 {% set optional_fields = record.fields | selectattr("type.optional_payload") | list %}
 {% set optional_comparison = optional_fields | selectattr("type.optional_payload.value_kind", "equalto", "POLYGLUE_VALUE_BYTES") | list + optional_fields | selectattr("type.optional_payload.float_width") | list %}
 {% set sequence_fields = [] %}
-{% for field in record.fields if (field.type.optional_payload or field.type).array_element or (field.type.optional_payload or field.type).list_element or (field.type.optional_payload or field.type).record_element %}
+{% for field in record.fields if (field.type.optional_payload or field.type).array_element or (field.type.optional_payload or field.type).list_element or (field.type.optional_payload or field.type).record_element or (field.type.optional_payload or field.type).set_key %}
 {% set _ = sequence_fields.append(field) %}
 {% endfor %}
 {% set wrapped_fields = [] %}

@@ -1,0 +1,92 @@
+{% include "kotlin/package.kt.jinja" %}
+
+{% for keyed in plan.keyed %}
+{% set key = keyed.set_key %}
+{% set value = keyed.map_value %}
+{% set width = profile.layout.entry_width(keyed) %}
+{% set key_width = profile.layout.width(key) %}
+{% set slots = profile.layout.entry_slots(keyed) %}
+{% set slot_array = "kotlin.intArrayOf(" ~ (slots | join(", ")) ~ ")" %}
+{% set parts = (key, value) if value else (key,) %}
+{% if value %}
+// A map crosses as a packed list of entries, each its key followed by its value.
+internal fun polyglueWrite_{{ keyed.c_name }}(value: {{ profile.type(keyed) }}, failure: kotlin.Int): kotlin.ByteArray {
+    val writer = polyglue.support.RecordListWriter(value.size, {{ slot_array }})
+
+    for (entry in value) {
+        val words = kotlin.LongArray({{ width }})
+{% if slots %}
+        val bytes = kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }})
+{% endif %}
+        {{ profile.encode(key, "entry.key", "words", 0, "bytes" if slots else "null", "failure") }}
+        {{ profile.encode(value, "entry.value", "words", key_width, "bytes" if slots else "null", "failure") }}
+        writer.element(words, {{ "bytes" if slots else "null" }}, failure)
+    }
+
+    return writer.toByteArray()
+}
+
+// Native code may send the same key twice, which a Kotlin map cannot hold, so a repeated key fails instead of replacing the earlier entry.
+internal fun polyglueRead_{{ keyed.c_name }}(value: kotlin.ByteArray?): {{ profile.type(keyed) }} {
+    val reader = polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }})
+    val items = java.util.LinkedHashMap<{{ profile.type(key) }}, {{ profile.type(value) }}>()
+
+    repeat(reader.count) {
+{% if profile.uses_words(parts) %}
+        val words = reader.words()
+{% else %}
+        reader.words()
+{% endif %}
+{% if slots %}
+        val bytes = reader.bytes()
+{% endif %}
+        val key = {{ profile.decode(key, "words", 0, "bytes" if slots else "null") }}
+
+        if (items.containsKey(key)) throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)
+        items[key] = {{ profile.decode(value, "words", key_width, "bytes" if slots else "null") }}
+    }
+
+    reader.finish()
+    return java.util.Collections.unmodifiableMap(items)
+}
+{% else %}
+// A set crosses as a packed list of its keys.
+internal fun polyglueWrite_{{ keyed.c_name }}(value: {{ profile.type(keyed) }}, failure: kotlin.Int): kotlin.ByteArray {
+    val writer = polyglue.support.RecordListWriter(value.size, {{ slot_array }})
+
+    for (item in value) {
+        val words = kotlin.LongArray({{ width }})
+{% if slots %}
+        val bytes = kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }})
+{% endif %}
+        {{ profile.encode(key, "item", "words", 0, "bytes" if slots else "null", "failure") }}
+        writer.element(words, {{ "bytes" if slots else "null" }}, failure)
+    }
+
+    return writer.toByteArray()
+}
+
+// Native code may send the same key twice, which a Kotlin set cannot hold, so a repeated key fails instead of merging.
+internal fun polyglueRead_{{ keyed.c_name }}(value: kotlin.ByteArray?): {{ profile.type(keyed) }} {
+    val reader = polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }})
+    val items = java.util.LinkedHashSet<{{ profile.type(key) }}>()
+
+    repeat(reader.count) {
+{% if profile.uses_words(parts) %}
+        val words = reader.words()
+{% else %}
+        reader.words()
+{% endif %}
+{% if slots %}
+        val bytes = reader.bytes()
+{% endif %}
+
+        if (!items.add({{ profile.decode(key, "words", 0, "bytes" if slots else "null") }})) throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)
+    }
+
+    reader.finish()
+    return java.util.Collections.unmodifiableSet(items)
+}
+{% endif %}
+
+{% endfor %}

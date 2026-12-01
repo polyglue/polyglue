@@ -7,35 +7,35 @@ public enum ServiceRegistry {
     /// The process runtime is created by the first call that needs it and is never closed.
     static func context() throws -> polyglue_token {
         var token = polyglue_token()
-        try PolyGlueProvider.check(polyglue_runtime_context(&token))
+        try PolyGlueSupport.Provider.check(polyglue_runtime_context(&token))
         return token
     }
 
-    static func set(_ owner: PolyGlueProvider, as key: polyglue_service_key) throws {
-        try PolyGlueProvider.check(polyglue_service_set(key, owner.borrow()))
+    static func set(_ owner: PolyGlueSupport.Provider, as key: polyglue_service_key) throws {
+        try PolyGlueSupport.Provider.check(polyglue_service_set(key, owner.borrow()))
     }
 
     static func lookUp(_ key: polyglue_service_key) throws -> polyglue_token {
         var owner = polyglue_token()
-        try PolyGlueProvider.check(polyglue_service_get(key, &owner))
+        try PolyGlueSupport.Provider.check(polyglue_service_get(key, &owner))
         return owner
     }
 
     static func clear(_ key: polyglue_service_key) throws {
-        try PolyGlueProvider.check(polyglue_service_clear(key))
+        try PolyGlueSupport.Provider.check(polyglue_service_clear(key))
     }
 
     static func contains(_ key: polyglue_service_key) throws -> Swift.Bool {
         var present: Swift.UInt8 = 0
-        try PolyGlueProvider.check(polyglue_service_contains(key, &present))
+        try PolyGlueSupport.Provider.check(polyglue_service_contains(key, &present))
         return present != 0
     }
 
     static func notify(_ key: polyglue_service_key) throws {
-        try PolyGlueProvider.check(polyglue_service_notify(key))
+        try PolyGlueSupport.Provider.check(polyglue_service_notify(key))
     }
 
     static func observe(_ key: polyglue_service_key) throws -> Swift.AsyncStream<Swift.Void> {
-        try PolyGlueServiceObserver.observe(key, in: context())
+        try PolyGlueSupport.ServiceObserver.observe(key, in: context())
     }
 }

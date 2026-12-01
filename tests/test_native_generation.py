@@ -400,7 +400,7 @@ interface Store {
     assert "Swift.ContiguousArray<Swift.Float>([Swift.Float(bitPattern: 2147483648), Swift.Float(bitPattern: 1069547520)])" in swift
     assert "Swift.ContiguousArray<Swift.Bool>([true, false])" in swift
     assert "Swift.ContiguousArray<Swift.Int32>([])" in swift
-    assert "PolyGlueArray.read(owner, kind: POLYGLUE_SCALAR_F64)" in swift
+    assert "PolyGlueSupport.Arrays.read(owner, kind: POLYGLUE_SCALAR_F64)" in swift
     model = (kotlin / "Value.kt").read_text(encoding="utf-8")
     assert "@file:kotlin.OptIn(kotlin.ExperimentalUnsignedTypes::class)" in model
     assert "samples`: kotlin.FloatArray = kotlin.floatArrayOf(kotlin.Float.fromBits(0x80000000u.toInt())" in model
@@ -466,9 +466,9 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     swift = (swift_output / "polyglue-native.swift").read_text(encoding="utf-8")
     assert "Swift.Array<Swift.String>" in swift
     assert "Swift.Array<Foundation.Data>?" in swift
-    assert "PolyGlueList.copy(polyglue_private_view_polyglue_lists_list_string(value), kind: POLYGLUE_LIST_UTF8" in swift
-    assert "PolyGlueList.read(owner, kind: POLYGLUE_LIST_BYTES)" in swift
-    assert "let status = try PolyGlueValue.withView(polyglueArg1)" in swift
+    assert "PolyGlueSupport.Lists.copy(polyglue_private_view_polyglue_lists_list_string(value), kind: POLYGLUE_LIST_UTF8" in swift
+    assert "PolyGlueSupport.Lists.read(owner, kind: POLYGLUE_LIST_BYTES)" in swift
+    assert "let status = try PolyGlueSupport.Values.withView(polyglueArg1)" in swift
     assert "try polyglueWithNative(polyglueArg2)" in swift
 
 
@@ -510,8 +510,7 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
     assert previous.interfaces[0].contract != updated.interfaces[0].contract
 
     record_source = "record Entry { count: int32; } interface Service { run(input: list<Entry>): list<Entry>; }"
-    with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
-        Compiler.from_file(project(tmp_path / "record", record_source)).validate("wasm")
+    Compiler.from_file(project(tmp_path / "record", record_source)).validate("wasm")
 
     constant_source = "private const Pairs: list<list<int32>> = [[1]]; interface Service { run(): void; }"
     with pytest.raises(SemanticError, match="Expected a public record, variant, interface, callback, enum or flags declaration"):
@@ -583,16 +582,16 @@ def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
 
     assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "cpp/polyglue-native.h").read_bytes()
     types = (output / "polyglue-wasm.d.mts").read_text(encoding="utf-8")
-    assert "sequence(polyglueArg1: ReadonlyArray<bigint>): ReadonlyArray<bigint>;" in types
-    assert "wide(polyglueArg1: BigUint64Array): BigUint64Array;" in types
-    assert "readonly rates: ReadonlyArray<number> | null;" in types
-    assert "texts(polyglueArg1: ReadonlyArray<string>): ReadonlyArray<string>;" in types
-    assert "readonly blobs: ReadonlyArray<Uint8Array> | null;" in types
+    assert "sequence(polyglueArg1: globalThis.ReadonlyArray<bigint>): globalThis.ReadonlyArray<bigint>;" in types
+    assert "wide(polyglueArg1: globalThis.BigUint64Array): globalThis.BigUint64Array;" in types
+    assert "readonly rates: globalThis.ReadonlyArray<number> | null;" in types
+    assert "texts(polyglueArg1: globalThis.ReadonlyArray<string>): globalThis.ReadonlyArray<string>;" in types
+    assert "readonly blobs: globalThis.ReadonlyArray<globalThis.Uint8Array> | null;" in types
     js = (output / "polyglue-wasm.mjs").read_text(encoding="utf-8")
     assert "options.decisions : [true, false, true]" in js
     assert "options.digits : [18446744073709551615n, 9007199254740993n]" in js
     assert "return this.#rates === null ? null : this.#rates.slice();" in js
-    assert "return this.#blobs === null ? null : this.#blobs.map((item) => new Uint8Array(item));" in js
+    assert "return this.#blobs === null ? null : this.#blobs.map((item) => new globalThis.Uint8Array(item));" in js
     assert "inputValues.writeValueList(0, polyglueArg1, true, PolyGlueStatus.InvalidArgument)" in js
     assert "outputValues.readValueList(0, false)" in js
     assert 'inputValues.writeScalarList(0, polyglueArg1, "BigUint64Array", (item) => requireInteger(item, 64, false), PolyGlueStatus.InvalidArgument)' in js
@@ -639,9 +638,9 @@ def test_swift_scalar_lists_use_native_arrays_and_preserve_distinct_scalar_kinds
     assert "Swift.Array<Swift.Bool>([true, false, true])" in swift
     assert "public let readings: Swift.Array<Swift.Float>?" in swift
     assert "public let reference: Swift.ContiguousArray<Swift.Float>?" in swift
-    assert "PolyGlueArray.copyList(polyglue_private_view_polyglue_scalar_lists_list_float32(value), kind: POLYGLUE_LIST_F32" in swift
-    assert "PolyGlueArray.booleanList(polyglue_private_view_polyglue_scalar_lists_list_bool(value))" in swift
-    assert "PolyGlueArray.read(owner, kind: POLYGLUE_LIST_BOOL)" in swift
+    assert "PolyGlueSupport.Arrays.copyList(polyglue_private_view_polyglue_scalar_lists_list_float32(value), kind: POLYGLUE_LIST_F32" in swift
+    assert "PolyGlueSupport.Arrays.booleanList(polyglue_private_view_polyglue_scalar_lists_list_bool(value))" in swift
+    assert "PolyGlueSupport.Arrays.read(owner, kind: POLYGLUE_LIST_BOOL)" in swift
 
 
 @pytest.mark.parametrize("method", ["read(): bytes", "write(item: Outer): void"])
@@ -1210,8 +1209,7 @@ def test_record_lists_order_layouts_and_reject_managed_targets(tmp_path):
     assert inventory["polyglue_demo_list_value_point"].layouts[0].size == 16 and inventory["polyglue_owned_polyglue_demo_list_value_shape"].ownership == "owned"
 
     for name, declarations in (("field", "record Point { x: int32; } record Shape { points: list<Point>; }"), ("result", "enum Failure { Missing = 1 } record Point { x: int32; } interface Canvas { load(): Result<list<Point>, Failure>; }")):
-        with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
-            Compiler.from_file(project(tmp_path / name, declarations)).validate("wasm")
+        Compiler.from_file(project(tmp_path / name, declarations)).validate("wasm")
 
 
 def test_variants_lower_tagged_cases_with_owned_and_plain_layouts(tmp_path):
@@ -1452,7 +1450,7 @@ def test_overloads_get_signature_c_names_and_real_cpp_overloads(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("interface Service { find(id: int32): int32; find(name: string): int32; }", "kotlin", "Overloaded operations currently require the C or C\\+\\+ target"),
+        ("interface Service { find(id: int32): int32; find(name: string): int32; }", "wasm", "Overloaded operation find needs @javascript.name on every overload for the wasm target"),
         ("interface Service { find(data: bytes): int32; find(data: list<uint8>): int32; }", "cpp", "Native identifier collision: find"),
         ("callback First(): void; callback Second(): void; interface Service { run(done: First): void; run(done: Second): void; }", "cpp", "Native identifier collision: run"),
         ('interface Service { find(id: int32): int32; @c.name("find_int32") lookup(): int32; find(name: string): int32; }', "c", "Native identifier collision: find_int32"),
@@ -1536,8 +1534,7 @@ def test_nested_collections_and_optional_elements_order_their_element_layouts(tm
     assert names.index("polyglue_demo_optional_int32") < names.index("polyglue_demo_list_optional_int32") and names.index("polyglue_demo_value_player") < names.index("polyglue_demo_list_value_player") < names.index("polyglue_demo_list_list_value_player") < names.index("polyglue_demo_value_board")
     assert board.fields[2].type.record_element.record_element.owned_name == "polyglue_owned_polyglue_demo_value_player" and board.fields[3].type.optional_payload.owned_name == "polyglue_owned_polyglue_demo_value_player"
 
-    with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
-        Compiler.from_file(project(tmp_path / "wasm", "interface League { grid(): list<list<int32>>; }")).validate("wasm")
+    Compiler.from_file(project(tmp_path / "wasm", "interface League { grid(): list<list<int32>>; }")).validate("wasm")
 
 
 def test_sets_and_maps_lower_distinct_key_arrays(tmp_path):
@@ -1553,13 +1550,7 @@ def test_sets_and_maps_lower_distinct_key_arrays(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("source", "target", "message"),
-    [
-        ("interface Inventory { run(values: set<uuid>): void; }", "cpp", "Native type is not implemented: uuid"),
-        ("callback Done(): void; interface Inventory { run(values: map<int32, Done>): void; }", "cpp", "Map values with callbacks, cancellation tokens or streams are not implemented"),
-        ("interface Inventory { run(values: set<int32>): void; }", "swift", "Sets and maps currently require the C or C\\+\\+ target"),
-        ("record Stock { counts: map<string, int32>; }", "kotlin", "Sets and maps currently require the C or C\\+\\+ target"),
-    ],
+    ("source", "target", "message"), [("interface Inventory { run(values: set<uuid>): void; }", "cpp", "Native type is not implemented: uuid"), ("callback Done(): void; interface Inventory { run(values: map<int32, Done>): void; }", "cpp", "Map values with callbacks, cancellation tokens or streams are not implemented")]
 )
 def test_sets_and_maps_reject_unsupported_keys_values_and_targets(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
