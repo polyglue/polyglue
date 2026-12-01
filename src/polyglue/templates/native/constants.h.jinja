@@ -1,4 +1,4 @@
-{% for constant in plan.constants %}
+{% for constant in plan.constants if not constant.type.optional_payload %}
 {% set element = constant.type.array_element or constant.type.list_element %}
 {% if element %}
 {% if constant.default.payload %}

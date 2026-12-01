@@ -196,6 +196,12 @@ template <{% for parameter in parameters %}typename {{ parameter }}{% if not loo
 struct {{ template }};
 
 {% endfor %}
+{% for record in plan.records if record.type.c_name in plan.recursive %}
+struct {{ record.type.cpp_name }};
+{% if loop.last %}
+
+{% endif %}
+{% endfor %}
 {% for record in plan.records %}
 {% if record.type.variant %}
 struct {{ record.type.cpp_name }} {
@@ -343,6 +349,7 @@ struct Bridge<{{ callback.c_name }}_table> {
 {% for layout in plan.value_layouts %}
 {% if layout.record_element is defined and layout.record_element %}
 {% set list = layout %}
+{% set mode = "declare" if list.record_element.c_name in plan.recursive else "inline" %}
 {% include "native/record-list.hpp.jinja" %}
 
 {% elif layout.set_key is defined and layout.set_key %}
@@ -356,26 +363,27 @@ struct Bridge<{{ callback.c_name }}_table> {
 {% set record = layout %}
 {% if record.type.variant %}
 {% include "native/variant.hpp.jinja" %}
+{% elif record.type.c_name in plan.recursive %}
+{% set mode = "declare" %}
+{% include "native/record-conversion.hpp.jinja" %}
+
 {% else %}
-template <>
-struct Conversion<{{ record.type.c_name }}> {
-    static {{ record.type.c_name }} toNative(const {{ qualified(record.type) }}& value{% if record.type.captures_list %}, ::polyglue::detail::ListValue& listValues{% endif %}{% if record.type.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
-        return { {% for field in record.fields %}{{ to_c(field.type, "value." ~ field.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
-    }
-
-    static {{ qualified(record.type) }} fromNative(const {{ record.type.c_name }}& value){% if not record.type.owned_name %} noexcept{% endif %} {
-        return {{ qualified(record.type) }}{ {% for field in record.cpp_constructor_fields %}{{ from_c(field.type, "value." ~ field.c_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
-    }
-{% if record.type.owned_name %}
-
-    static {{ qualified(record.type) }} fromOwned(const {{ record.type.owned_name }}& value) {
-        return {{ qualified(record.type) }}{ {% for field in record.cpp_constructor_fields %}{{ from_c(field.type, "value." ~ field.c_name, owned=true) }}{% if not loop.last %}, {% endif %}{% endfor %} };
-    }
-{% endif %}
-};
+{% set mode = "inline" %}
+{% include "native/record-conversion.hpp.jinja" %}
 
 {% endif %}
 {% endif %}
+{% endfor %}
+{% for layout in plan.value_layouts if (layout.record_element is defined and layout.record_element and layout.record_element.c_name in plan.recursive) or (layout.fields is defined and layout.type.c_name in plan.recursive) %}
+{% set mode = "define" %}
+{% if layout.record_element is defined and layout.record_element %}
+{% set list = layout %}
+{% include "native/record-list.hpp.jinja" %}
+{% else %}
+{% set record = layout %}
+{% include "native/record-conversion.hpp.jinja" %}
+{% endif %}
+
 {% endfor %}
 {% for result in plan.results %}
 {% include "native/result.hpp.jinja" %}

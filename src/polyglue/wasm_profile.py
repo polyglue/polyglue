@@ -1,7 +1,10 @@
+import json
+
 from jinja2 import Environment
 
+from polyglue.collection_value import CollectionValue, SourceValue
 from polyglue.native_contract import contract_words
-from polyglue.native_defaults import WASM_ARRAY_TYPES, wasm_default
+from polyglue.native_defaults import WASM_ARRAY_TYPES, float_from_bits, wasm_default
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
@@ -51,6 +54,11 @@ class WasmProfile:
 
         if native_type.float_width:
             return "number"
+
+        if native_type.result_arguments:
+            success, failure = native_type.result_arguments
+            value = "" if success.c_name == "void" else f"; readonly value: {WasmProfile.js_type(success)}"
+            return f"{{ readonly ok: true{value} }} | {{ readonly ok: false; readonly error: {WasmProfile.js_type(failure)} }}"
 
         if native_type.array_element is not None:
             if native_type.identity[0] == "list":
@@ -139,6 +147,10 @@ class WasmProfile:
         return f"requireInteger({value}, {width}, {signed})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
+        # A result is only a direct operation result, so its tag is always the first word.
+        if native_type.result_arguments:
+            return self.encode_result(native_type, value, words, references, invalid, exchange)
+
         if native_type.optional_payload is not None:
             payload = self.encode_value(native_type.optional_payload, "polygluePayload", words, f"{offset} + 1", references, invalid, exchange)
             return f"{{ const polygluePayload = {value}; if (polygluePayload === null) {{ {words}[{offset}] = 0n; }} else {{ {words}[{offset}] = 1n; {payload}; }} }}"
@@ -179,6 +191,9 @@ class WasmProfile:
 
     @staticmethod
     def decode(native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
+        if native_type.result_arguments:
+            return WasmProfile.decode_result(native_type, words, references, exchange)
+
         if native_type.optional_payload is not None:
             payload = WasmProfile.decode(native_type.optional_payload, words, f"{offset} + 1", references, exchange)
             return f"decodeOptional({words}[{offset}], () => {payload})"
@@ -199,6 +214,10 @@ class WasmProfile:
             return f"polyglueRead{native_type.cpp_name}({exchange}, {words}, {offset})"
 
         if native_type.array_element is not None:
+            # Every element of an enum or flags list native code returns is checked, so an unknown value fails as an invalid descriptor.
+            if native_type.array_element.nominal:
+                return f"{references}.readCheckedList({offset}, {WasmProfile.array_kind(native_type)}, polyglueRequire{native_type.array_element.cpp_name})"
+
             reader = "readScalarList" if native_type.identity[0] == "list" else "readArray"
             return f"{references}.{reader}({offset}, {WasmProfile.array_kind(native_type)})"
 
@@ -216,10 +235,65 @@ class WasmProfile:
         width, signed = TYPES[native_type.c_name]
         return f"decodeInteger({words}[{offset}], {width}, {signed})"
 
+    # A result is checked once, then its active branch is written after the tag word.
+    def encode_result(self, native_type: NativeType, value: str, words: str, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
+        success, failure = native_type.result_arguments
+        succeeded = "" if success.c_name == "void" else " " + self.encode(success, "polyglueResult.value", words, 1, references, invalid, exchange)
+        failed = self.encode(failure, "polyglueResult.error", words, 1, references, invalid, exchange)
+        return f"{{ const polyglueResult = requireResult({value}); if (polyglueResult.ok) {{ {words}[0] = 0n;{succeeded} }} else {{ {words}[0] = 1n; {failed} }} }}"
+
+    @staticmethod
+    def decode_result(native_type: NativeType, words: str, references: str, exchange: str = "polyglueExchange") -> str:
+        success, failure = native_type.result_arguments
+        succeeded = "{ ok: true }" if success.c_name == "void" else f"{{ ok: true, value: {WasmProfile.decode(success, words, 1, references, exchange)} }}"
+        failed = f"{{ ok: false, error: {WasmProfile.decode(failure, words, 1, references, exchange)} }}"
+        return f"decodeResult({words}[0], () => Object.freeze({succeeded}), () => Object.freeze({failed}))"
+
+    # A constant is a frozen value, and a list or array constant is a frozen JavaScript array, so no caller mutates shared storage.
+    @staticmethod
+    def constant_value(native_type: NativeType, value: SourceValue) -> str:
+        payload = value.payload
+
+        if isinstance(value, CollectionValue):
+            element = native_type.array_element or native_type.list_element
+            assert element is not None and isinstance(payload, tuple)
+            items = ", ".join(WasmProfile.constant_value(element, item) for item in payload)
+            return f"Object.freeze([{items}])"
+
+        assert isinstance(payload, int | bytes)
+
+        if isinstance(payload, bytes):
+            return json.dumps(payload.decode("utf-8"))
+
+        if native_type.float_width:
+            return repr(float_from_bits(payload, native_type.float_width))
+
+        if native_type.boolean:
+            return "true" if payload else "false"
+
+        if native_type.c_name in {"int64_t", "uint64_t"}:
+            return f"{payload}n"
+
+        return str(payload)
+
+    @staticmethod
+    def constant_type(native_type: NativeType) -> str:
+        element = native_type.array_element or native_type.list_element
+
+        if element is not None and native_type.identity[0] != "list":
+            return f"ReadonlyArray<{WasmProfile.js_type(element)}>"
+
+        return WasmProfile.js_type(native_type)
+
     @staticmethod
     def array_kind(native_type: NativeType) -> str:
         element = native_type.array_element
         assert element is not None
+
+        # An enum element crosses as a signed 32-bit integer and a flags element as an unsigned bit mask.
+        if element.nominal:
+            return '"Int32Array"' if element.nominal == "enum" else '"Uint32Array"'
+
         return '"bool"' if element.boolean else f'"{WASM_ARRAY_TYPES[element.identity[0]]}"'
 
     @staticmethod

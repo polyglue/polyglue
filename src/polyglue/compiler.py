@@ -26,7 +26,7 @@ from polyglue.source_config import load_source_config
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
-from polyglue.swift_profile import swift_identifier, swift_throwing_types, swift_type, validate_swift
+from polyglue.swift_profile import swift_arena_values, swift_constant_names, swift_identifier, swift_throwing_types, swift_type, validate_swift
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
 
@@ -250,7 +250,9 @@ class Compiler:
             environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_type=lambda native_type: swift_type(native_type, call_only))
             throwing_types = swift_throwing_types(plan)
             error_enums = {result.result_arguments[1].c_name for result in plan.results}
-            files["polyglue-native.swift"] = environment.get_template("swift/bindings.swift.jinja").render(plan=plan, throwing_types=throwing_types, error_enums=error_enums, members=plan.enum_member_names).encode("utf-8")
+            arena_values = swift_arena_values(plan)
+            constant_names = swift_constant_names(plan, self.config_span())
+            files["polyglue-native.swift"] = environment.get_template("swift/bindings.swift.jinja").render(plan=plan, throwing_types=throwing_types, error_enums=error_enums, members=plan.enum_member_names, arena_values=arena_values, constant_names=constant_names).encode("utf-8")
             files["native-abi/module.modulemap"] = environment.get_template("swift/module.modulemap.jinja").render().encode("utf-8")
 
         if profile is not None:

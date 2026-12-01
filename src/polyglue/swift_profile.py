@@ -1,10 +1,14 @@
+from polyglue.native_names import lower_names
 from polyglue.native_plan import NativePlan
+from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 KEYWORDS = frozenset(
     [
+        "Any",
+        "Self",
         "actor",
         "any",
         "as",
@@ -26,6 +30,7 @@ KEYWORDS = frozenset(
         "extension",
         "fallthrough",
         "false",
+        "fileprivate",
         "for",
         "func",
         "guard",
@@ -43,6 +48,7 @@ KEYWORDS = frozenset(
         "open",
         "operator",
         "package",
+        "precedencegroup",
         "private",
         "protocol",
         "public",
@@ -73,6 +79,7 @@ RESERVED_TYPES = {
     "Error",
     "Foundation",
     "MemoryLayout",
+    "PolyGlueArena",
     "PolyGlueAsyncCancellation",
     "PolyGlueAsyncNotification",
     "PolyGlueArray",
@@ -110,6 +117,7 @@ def swift_identifier(name: str) -> str:
 def swift_throwing_types(plan: NativePlan) -> set[str]:
     throwing = {definition.type.c_name for definition in plan.enums} | {result.c_name for result in plan.results}
     throwing.update(value.c_name for value in plan.optionals)
+    throwing.update(value.c_name for value in plan.record_lists)
 
     for record in plan.records:
         if any(field.type.owned_name or field.type.c_name in throwing for field in record.fields):
@@ -150,6 +158,9 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset())
     if native_type.list_element is not None:
         return f"Swift.Array<{swift_type(native_type.list_element)}>"
 
+    if native_type.record_element is not None:
+        return f"Swift.Array<{swift_type(native_type.record_element, call_only)}>"
+
     if native_type.value_kind:
         return "Swift.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Foundation.Data"
 
@@ -157,3 +168,34 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset())
         return native_type.cpp_name
 
     return f"Swift.{SCALAR_NAMES[native_type.c_name]}"
+
+
+# A list with structured elements builds its native elements in an arena, so the views of every element stay valid without one nested scope per element. Only the lists, owned records and optionals reachable from such an element need an arena conversion.
+def swift_arena_values(plan: NativePlan) -> list[NativeRecord | NativeType]:
+    records = {record.type.c_name: record for record in plan.records}
+    ordered: dict[str, NativeRecord | NativeType] = {}
+    pending = list(plan.record_lists)
+
+    while pending:
+        native_type = pending.pop()
+
+        if native_type.c_name in ordered:
+            continue
+
+        if native_type.record_element is not None:
+            ordered[native_type.c_name] = native_type
+            pending.append(native_type.record_element)
+        elif native_type.optional_payload is not None and native_type.owned_name:
+            ordered[native_type.c_name] = native_type
+            pending.append(native_type.optional_payload)
+        elif native_type.record and native_type.owned_name:
+            record = records[native_type.c_name]
+            ordered[native_type.c_name] = record
+            pending.extend(field.type for field in record.fields)
+
+    return sorted(ordered.values(), key=lambda value: value.type.c_name if isinstance(value, NativeRecord) else value.c_name)
+
+
+# Swift names constants in camelCase (section 7.2), while the shared plan carries the C++ names.
+def swift_constant_names(plan: NativePlan, span: SourceSpan) -> dict[str, str]:
+    return {constant.c_name: lower_names(constant.logical_name, span)[1] for constant in plan.constants}

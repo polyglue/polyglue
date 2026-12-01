@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueNativeValueConstants LANGUAGES C CXX)
+
+enable_testing()
+option(POLYGLUE_CPP_SAMPLE "Build the C++ constants consumer" OFF)
+set(POLYGLUE_GENERATED_DIR "" CACHE PATH "Directory containing generated native bindings")
+add_subdirectory("${POLYGLUE_GENERATED_DIR}/support" support)
+
+add_executable(settings-c settings-c.c)
+set_target_properties(settings-c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_include_directories(settings-c PRIVATE "${POLYGLUE_GENERATED_DIR}")
+target_compile_options(settings-c PRIVATE -Wall -Wextra -Wpedantic -Werror)
+target_link_libraries(settings-c PRIVATE PolyGlue::runtime)
+add_test(NAME settings-c COMMAND settings-c)
+
+if(POLYGLUE_CPP_SAMPLE)
+    add_executable(settings-cpp settings-cpp.cpp)
+    set_target_properties(settings-cpp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    target_include_directories(settings-cpp PRIVATE "${POLYGLUE_GENERATED_DIR}")
+    target_compile_options(settings-cpp PRIVATE -Wall -Wextra -Werror)
+    target_link_libraries(settings-cpp PRIVATE PolyGlue::cpp)
+    add_test(NAME settings-cpp COMMAND settings-cpp)
+endif()

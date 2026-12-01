@@ -2,6 +2,22 @@
 {% set swift = array | swift_type %}
 {% set element = array.array_element | swift_type %}
 {% set scalar_list = array.identity[0] == "list" %}
+{% if array.array_element.nominal %}
+{% set raw = "Swift.Int32" if array.array_element.nominal == "enum" else "Swift.UInt32" %}
+// An enum or flags element crosses as its raw value, and every element read back is validated against the declared members or bits.
+private func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ array.c_name }}) throws -> Output) {{ "throws" if array.captures_list else "rethrows" }} -> Output {
+    try PolyGlueArray.withView(value.map { $0.rawValue }) { view in
+        try body(polyglue_private_array_{{ array.c_name }}(view))
+    }
+}
+
+private func polyglueDecode_{{ array.c_name }}(_ view: polyglue_array_view) throws -> {{ swift }} {
+    let raw = try PolyGlueArray.copyList(view, kind: {{ array.value_kind }}, as: {{ raw }}.self)
+    return {{ swift }}(try raw.map { (item: {{ raw }}) throws -> {{ element }} in try polyglueFromNative(item) })
+}
+{% set decode = "polyglueDecode_" ~ array.c_name %}
+{% set arguments = "" %}
+{% else %}
 {% if array.array_element.boolean %}
 {% set decode = "PolyGlueArray.booleanList" if scalar_list else "PolyGlueArray.booleans" %}
 {% set arguments = "" %}
@@ -14,6 +30,7 @@ private func polyglueWithNative<Output>(_ value: {{ swift }}, _ body: ({{ array.
         try body(polyglue_private_array_{{ array.c_name }}(view))
     }
 }
+{% endif %}
 
 private func polyglueFromNative_{{ array.c_name }}(_ value: {{ array.c_name }}) throws -> {{ swift }} {
     try {{ decode }}(polyglue_private_view_{{ array.c_name }}(value){{ arguments }})

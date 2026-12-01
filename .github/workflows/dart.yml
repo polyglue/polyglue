@@ -254,6 +254,37 @@ jobs:
           cp examples/templates/dart/stamps_check.dart "$work/check/"
           cd "$work/check"
           dart run stamps_check.dart
+      - name: Enum and flags lists
+        shell: bash
+        env:
+          NATIVE_LIBRARY: ${{ matrix.library }}
+        run: |
+          work="$PWD/build/dart-lists"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/dart/lists/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/dart/lists/module.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_LISTS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/dart/lists/pubspec.yaml examples/dart/lists/pubspec.lock "$work/app/"
+          cp examples/dart/lists/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          library="../native/${NATIVE_LIBRARY/arithmetic/catalog}"
+          dart run bin/lists_check.dart "$library" | tee lists.log
+          grep -q "Dart enum and flags lists passed" lists.log
+      - name: Constants
+        shell: bash
+        run: |
+          work="$PWD/build/dart-constants"
+          mkdir -p "$work/check"
+          uv run --locked polyglue generate --target dart --config examples/native-constants/module.yaml --output "$work/bundle"
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/dart/constants/constants_check.dart "$work/check/"
+          cd "$work/check"
+          dart run constants_check.dart | tee constants.log
+          grep -q "Dart constants passed" constants.log
       - name: Direct calls
         shell: bash
         env:

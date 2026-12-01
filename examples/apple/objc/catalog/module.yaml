@@ -1,0 +1,7 @@
+module:
+  name: objc_catalog
+sources: [catalog.idl]
+targets:
+  objc:
+    module: CatalogBindings
+    prefix: PolyGlueCatalog

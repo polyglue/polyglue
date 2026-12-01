@@ -6,6 +6,7 @@ from polyglue.native_contract import contract_words
 from polyglue.native_defaults import DART_ARRAY_TYPES, dart_default
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
+from polyglue.native_names import camel_from_snake
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -45,6 +46,70 @@ RESERVED_TYPES = {
     "Uint64",
     "VoidResult",
 } | {name for name in DART_ARRAY_TYPES.values() if name.endswith("List")}
+DART_KEYWORDS = {
+    "abstract",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "base",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "covariant",
+    "default",
+    "deferred",
+    "do",
+    "dynamic",
+    "else",
+    "enum",
+    "export",
+    "extends",
+    "extension",
+    "external",
+    "factory",
+    "false",
+    "final",
+    "finally",
+    "for",
+    "get",
+    "if",
+    "implements",
+    "import",
+    "in",
+    "interface",
+    "is",
+    "late",
+    "library",
+    "mixin",
+    "new",
+    "null",
+    "on",
+    "operator",
+    "part",
+    "required",
+    "rethrow",
+    "return",
+    "sealed",
+    "set",
+    "static",
+    "super",
+    "switch",
+    "this",
+    "throw",
+    "true",
+    "try",
+    "typedef",
+    "var",
+    "void",
+    "when",
+    "while",
+    "with",
+    "yield",
+}
 RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "external", "factory", "get", "hashCode", "in", "is", "late", "noSuchMethod", "null", "operator", "required", "rethrow", "runtimeType", "set", "toString", "with", "yield"}
 
 
@@ -69,6 +134,12 @@ class DartProfile:
 
         for interface in self.interfaces.values():
             self.validate_references(interface, span)
+
+        constants = [DartProfile.constant_name(constant) for constant in plan.constants]
+        reserved_constants = sorted(set(constants) & DART_KEYWORDS)
+
+        if reserved_constants:
+            raise SemanticError("DART_NAME_COLLISION", f"Dart reserves the constant name: {reserved_constants[0]}", span)
 
     # Dart receives a reference only to an interface it calls, because a received reference needs the explicit close that only call-only types declare. It may pass and return references to any interface.
     def validate_references(self, interface: NativeInterface, span: SourceSpan) -> None:
@@ -104,6 +175,9 @@ class DartProfile:
         interface_template = environment.get_template("dart/interface.dart.jinja")
         adapter_template = environment.get_template("dart/adapter.dart.jinja")
 
+        if plan.constants:
+            files["dart/lib/src/constants.dart"] = environment.get_template("dart/constants.dart.jinja").render(plan=plan, profile=self, members=members).encode("utf-8")
+
         for definition in plan.enums:
             template = environment.get_template("dart/flags.dart.jinja" if definition.flags else "dart/enum.dart.jinja")
             files[f"dart/lib/src/{definition.type.c_name}.dart"] = template.render(definition=definition).encode("utf-8")
@@ -116,6 +190,45 @@ class DartProfile:
             files[f"dart/lib/src/{interface.c_name}_adapter.dart"] = adapter_template.render(interface=interface, profile=self).encode("utf-8")
 
         return files
+
+    # Dart names constants in camelCase (section 7.2).
+    @staticmethod
+    def constant_name(constant: NativeField) -> str:
+        return camel_from_snake(constant.cpp_name.lower())
+
+    # A public constant is const when Dart can evaluate it at compile time. Otherwise it is final over an unmodifiable value, so shared storage cannot change.
+    @staticmethod
+    def constant(constant: NativeField, members: dict[tuple[str, int], str]) -> tuple[str, str]:
+        native_type = constant.type
+        value = dart_default(constant, members)
+        element = native_type.array_element or native_type.list_element
+
+        if element is None:
+            return ("const" if DartProfile.compile_time(native_type) else "final", value)
+
+        element_type = DartProfile.type(element)
+
+        if native_type.identity[0] == "list":
+            if DartProfile.compile_time(element):
+                return "const", value
+
+            return "final", f"List<{element_type}>.unmodifiable({value})"
+
+        array_type = DartProfile.type(native_type)
+        items = value[value.index("(") + 1 : -1]
+        return "final", f"List<{element_type}>.unmodifiable({items})" if array_type.startswith("List<") else f"{value}.asUnmodifiableView()"
+
+    # Dart evaluates scalars, strings and enum and flags members at compile time, but not BigInt.
+    @staticmethod
+    def compile_time(native_type: NativeType) -> bool:
+        return native_type.c_name not in {"int64_t", "uint64_t"}
+
+    def constant_imports(self, plan: NativePlan) -> list[str]:
+        return DartProfile.model_imports(constant.type for constant in plan.constants)
+
+    @staticmethod
+    def constants_use_typed_data(plan: NativePlan) -> bool:
+        return any(constant.type.array_element is not None and not DartProfile.type(constant.type).startswith("List<") for constant in plan.constants)
 
     @staticmethod
     def operation_types(interface: NativeInterface) -> list[NativeType]:
@@ -176,8 +289,9 @@ class DartProfile:
 
     @staticmethod
     def model_imports(types: Iterable[NativeType]) -> list[str]:
-        payloads = (native_type.optional_payload or native_type for native_type in types)
-        return sorted({payload.c_name for payload in payloads if payload.record or payload.nominal})
+        payloads = [native_type.optional_payload or native_type for native_type in types]
+        elements = [element for payload in payloads for element in (payload.array_element, payload.list_element) if element is not None]
+        return sorted({item.c_name for item in (*payloads, *elements) if item.record or item.nominal})
 
     @staticmethod
     def needs_scalar_codec(types: Iterable[NativeType]) -> bool:
@@ -205,6 +319,14 @@ class DartProfile:
     @staticmethod
     def array_codec(native_type: NativeType) -> str:
         payload = native_type.optional_payload or native_type
+        element = payload.array_element
+
+        # An enum or flags list converts each element through the type's own checked constructor.
+        if element is not None and element.nominal:
+            decode, encode = ("fromBits", "bits") if element.nominal == "flags" else ("fromRawValue", "rawValue")
+            signed = "false" if element.nominal == "flags" else "true"
+            return f"_polyglueArray.nominalList<{element.cpp_name}>({signed}, {element.cpp_name}.{decode}, (value) => value.{encode})"
+
         suffix = "List" if payload.identity[0] == "list" else "Array"
         return f"_polyglueArray.{payload.identity[1]}{suffix}"
 

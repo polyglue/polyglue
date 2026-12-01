@@ -1,0 +1,7 @@
+{% for constant in plan.constants %}
+{% set payload_type = constant.type.optional_payload or constant.type %}
+public let {{ constant_names[constant.c_name] | swift_id }}: {{ constant.type | swift_type }} = {% if payload_type.value_kind == "POLYGLUE_VALUE_BYTES" and constant.default.payload is not none %}Foundation.Data([{% for byte in constant.default.payload %}0x{{ "%02x" | format(byte) }}{% if not loop.last %}, {% endif %}{% endfor %}]){% else %}{{ constant | swift_default(members) }}{% endif +%}
+{% endfor %}
+{% if plan.constants %}
+
+{% endif %}

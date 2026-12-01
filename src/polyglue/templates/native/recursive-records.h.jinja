@@ -1,0 +1,17 @@
+{% for record in plan.records if record.type.c_name in plan.recursive %}
+typedef struct {{ record.type.c_name }} {{ record.type.c_name }};
+typedef struct {{ record.type.owned_name }} {{ record.type.owned_name }};
+{% endfor %}
+{% for list in plan.record_lists if list.record_element.c_name in plan.recursive %}
+typedef struct {{ list.c_name }} {{ list.c_name }};
+typedef struct {{ list.owned_name }} {{ list.owned_name }};
+{% endfor %}
+
+/* Records that list each other call each other's helpers, so every helper is declared before the first definition. */
+{% for value in plan.records | map(attribute="type") | list + plan.record_lists | list if (value.record_element or value).c_name in plan.recursive %}
+static inline void {{ value.owned_name }}_clear({{ value.owned_name }} *value);
+static inline int polyglue_private_empty_{{ value.owned_name }}(const {{ value.owned_name }} *value);
+static inline polyglue_status polyglue_private_check_{{ value.c_name }}({{ value.c_name }} value, uint64_t *total);
+static inline {{ value.c_name }} polyglue_private_capture_{{ value.c_name }}({{ value.c_name }} value, uint8_t **cursor);
+static inline polyglue_status polyglue_private_copy_{{ value.owned_name }}(polyglue_token scope, {{ value.c_name }} value, {{ value.owned_name }} *result);
+{% endfor %}

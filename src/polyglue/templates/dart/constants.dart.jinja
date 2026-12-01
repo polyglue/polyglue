@@ -1,0 +1,14 @@
+{% if profile.constants_use_typed_data(plan) %}
+import 'dart:typed_data';
+
+{% endif %}
+{% for name in profile.constant_imports(plan) %}
+import '{{ name }}.dart';
+{% endfor %}
+{% if profile.constant_imports(plan) %}
+
+{% endif %}
+{% for constant in plan.constants %}
+{% set keyword, value = profile.constant(constant, members) %}
+{{ keyword }} {{ profile.type(constant.type) }} {{ profile.constant_name(constant) }} = {{ value }};
+{% endfor %}

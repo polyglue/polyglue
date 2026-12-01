@@ -1,0 +1,14 @@
+const Signature: bytes = [80, 0, 255];
+const Blank: bytes = [];
+const Missing: optional<int32> = null;
+const Retries: optional<int32> = 3;
+const Floor: optional<int64> = -9223372036854775808;
+const Ceiling: optional<uint64> = 18446744073709551615;
+const Offset: optional<float64> = -0.0;
+const Greeting: optional<string> = "olá";
+const Silence: optional<string> = null;
+const Header: optional<bytes> = [0, 255];
+
+interface Settings {
+    version(): uint32;
+}

@@ -1,32 +1,50 @@
 {% set element = list.record_element %}
+{% set scope = "Conversion<" ~ list.c_name ~ ">::" if mode == "define" else "" %}
+{% set indent = "" if mode == "define" else "    " %}
+{% set signature_to = list.c_name ~ " " ~ scope ~ "toNative(const " ~ qualified(list) ~ "& value, ::polyglue::detail::ListValue& listValues" ~ (", ::polyglue::detail::ProviderScope& providers" if list.captures_providers else "") ~ ")" %}
+{% set signature_from = qualified(list) ~ " " ~ scope ~ "fromNative(const " ~ list.c_name ~ "& value)" %}
+{% set signature_owned = qualified(list) ~ " " ~ scope ~ "fromOwned(const " ~ list.owned_name ~ "& value)" %}
+{% macro to_body() %}
+{{ indent }}    // clang-format off
+{{ indent }}    const auto view = listValues.viewNominal<{{ element.c_name }}>(value, [&](const {{ qualified(element) }}& item) { return {{ to_c(element, "item") }}; });
+{{ indent }}    // clang-format on
+{{ indent }}    return {static_cast<const {{ element.c_name }}*>(view.data), view.count};
+{% endmacro %}
+{% macro copy_body(owned) %}
+{{ indent }}    {{ qualified(list) }} result;
+{{ indent }}    result.reserve(static_cast<::std::size_t>(value.count));
+
+{{ indent }}    for (uint64_t index = 0; index < value.count; ++index) {
+{{ indent }}        result.push_back({{ from_c(element, "value.items[index]", owned=owned) }});
+{{ indent }}    }
+
+{{ indent }}    return result;
+{% endmacro %}
+{% if mode == "define" %}
+inline {{ signature_to }} {
+{{ to_body() }}}
+
+inline {{ signature_from }} {
+{{ copy_body(false) }}}
+
+inline {{ signature_owned }} {
+{{ copy_body(true) }}}
+{% else %}
 template <>
 struct Conversion<{{ list.c_name }}> {
-    static {{ list.c_name }} toNative(const {{ qualified(list) }}& value, ::polyglue::detail::ListValue& listValues{% if list.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
-        // clang-format off
-        const auto view = listValues.viewNominal<{{ element.c_name }}>(value, [&](const {{ qualified(element) }}& item) { return {{ to_c(element, "item") }}; });
-        // clang-format on
-        return {static_cast<const {{ element.c_name }}*>(view.data), view.count};
-    }
+{% if mode == "declare" %}
+    static {{ signature_to }};
+    static {{ signature_from }};
+    static {{ signature_owned }};
+{% else %}
+    static {{ signature_to }} {
+{{ to_body() }}    }
 
-    static {{ qualified(list) }} fromNative(const {{ list.c_name }}& value) {
-        {{ qualified(list) }} result;
-        result.reserve(static_cast<::std::size_t>(value.count));
+    static {{ signature_from }} {
+{{ copy_body(false) }}    }
 
-        for (uint64_t index = 0; index < value.count; ++index) {
-            result.push_back({{ from_c(element, "value.items[index]") }});
-        }
-
-        return result;
-    }
-
-    static {{ qualified(list) }} fromOwned(const {{ list.owned_name }}& value) {
-        {{ qualified(list) }} result;
-        result.reserve(static_cast<::std::size_t>(value.count));
-
-        for (uint64_t index = 0; index < value.count; ++index) {
-            result.push_back({{ from_c(element, "value.items[index]", owned=true) }});
-        }
-
-        return result;
-    }
+    static {{ signature_owned }} {
+{{ copy_body(true) }}    }
+{% endif %}
 };
+{% endif %}

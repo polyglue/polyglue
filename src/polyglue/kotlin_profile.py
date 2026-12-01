@@ -1,15 +1,15 @@
 from jinja2 import Environment
 
+from polyglue.kotlin_word_layout import KotlinWordLayout
 from polyglue.native_defaults import KOTLIN_ARRAY_ELEMENTS, kotlin_default
 from polyglue.native_field import NativeField
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
-from polyglue.word_layout import WordLayout
 
 SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))} | {"float": "kotlin.Float", "double": "kotlin.Double"}
-RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueContext", "PolyGlueProvider", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueServiceObserver", "ServiceChanges", "ServiceRegistry"}
+RESERVED_TYPES = {"PolyGlueCallback", "PolyGlueConstants", "PolyGlueContext", "PolyGlueProvider", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueServiceObserver", "ServiceChanges", "ServiceRegistry"}
 OBJECT_MEMBERS = {"clone", "close", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
 MAX_JVM_PARAMETER_SLOTS = 240
 
@@ -43,7 +43,9 @@ class KotlinProfile:
 
                 self.validate_parameters(operation.arguments, span)
 
-        self.layout = WordLayout(plan, span, "KOTLIN")
+        self.layout = KotlinWordLayout(plan, span, "KOTLIN")
+        self.element_layouts = self.list_element_layouts(plan, span)
+        self.check_reference_lists(plan, span)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["kotlin_default"] = kotlin_default
@@ -71,6 +73,14 @@ class KotlinProfile:
             template = environment.get_template("kotlin/arrays.kt.jinja")
             files[f"{directory}/_polyglue-arrays.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
 
+        if self.record_lists(plan):
+            template = environment.get_template("kotlin/record-lists.kt.jinja")
+            files[f"{directory}/_polyglue-record-lists.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
+
+        if plan.constants:
+            template = environment.get_template("kotlin/constants.kt.jinja")
+            files[f"{directory}/polyglue-constants.kt"] = template.render(plan=plan, profile=self, members=members).encode("utf-8")
+
         if plan.results:
             template = environment.get_template("kotlin/results.kt.jinja")
             files[f"{directory}/_polyglue-results.kt"] = template.render(plan=plan, profile=self).encode("utf-8")
@@ -84,6 +94,63 @@ class KotlinProfile:
                 files[f"{directory}/{interface.cpp_name}Registry.kt"] = registry_template.render(interface=interface, profile=self).encode("utf-8")
 
         return files
+
+    @staticmethod
+    def record_lists(plan: NativePlan) -> list[NativeType]:
+        return [layout for layout in plan.value_layouts if isinstance(layout, NativeType) and layout.record_element is not None and layout.optional_payload is None]
+
+    # The elements of a list cross through the in-memory word codecs, so every record and optional an element contains needs one.
+    @staticmethod
+    def list_element_layouts(plan: NativePlan, span: SourceSpan) -> frozenset[str]:
+        records = {record.type.c_name: record for record in plan.records}
+        pending = [layout.record_element for layout in KotlinProfile.record_lists(plan)]
+        names = set()
+
+        while pending:
+            item = pending.pop()
+
+            if item.record_element is not None:
+                raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin lists whose elements contain lists of records or references are not implemented", span)
+
+            if item.optional_payload is not None and item.c_name not in names:
+                names.add(item.c_name)
+                pending.append(item.optional_payload)
+
+            if item.record and item.c_name not in names:
+                names.add(item.c_name)
+                pending.extend(field.type for field in records[item.c_name].fields)
+
+        return frozenset(names)
+
+    # A Kotlin implementation transfers the owner tokens of its result, and they are released after submit only for a list of references that is the whole result.
+    @staticmethod
+    def check_reference_lists(plan: NativePlan, span: SourceSpan) -> None:
+        records = {record.type.c_name: record for record in plan.records}
+
+        def nested(native_type: NativeType) -> bool:
+            if native_type.record_element is not None:
+                return native_type.record_element.captures_providers
+
+            inner = [*native_type.result_arguments]
+
+            if native_type.optional_payload is not None:
+                inner.append(native_type.optional_payload)
+
+            if native_type.record:
+                inner.extend(field.type for field in records[native_type.c_name].fields)
+
+            return any(nested(item) for item in inner)
+
+        def direct(native_type: NativeType) -> bool:
+            element = native_type.record_element
+            return element is not None and element.captures_providers and not element.interface
+
+        operations = [operation for interface in plan.interfaces for operation in interface.operations]
+        values = [field.type for record in plan.records for field in record.fields] + [branch for result in plan.results for branch in result.result_arguments]
+        positions = [item for operation in operations for item in (operation.result, *(argument.type for argument in operation.arguments))]
+
+        if any(nested(item) for item in values) or any(direct(item) for item in positions):
+            raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin passes a list of interface references only as a whole synchronous argument or result", span)
 
     @staticmethod
     def validate_parameters(fields: tuple[NativeField, ...], span: SourceSpan) -> None:
@@ -122,6 +189,9 @@ class KotlinProfile:
         if native_type.boolean:
             return "kotlin.Boolean"
 
+        if native_type.record_element is not None:
+            return f"kotlin.collections.List<{KotlinProfile.type(native_type.record_element)}>"
+
         if native_type.identity[0] == "list":
             element = native_type.array_element or native_type.list_element
             assert element is not None
@@ -154,6 +224,9 @@ class KotlinProfile:
         if native_type.float_width:
             word = f"{words}[{offset}]"
             return f"kotlin.Float.fromBits({word}.toInt())" if native_type.float_width == 32 else f"kotlin.Double.fromBits({word})"
+
+        if native_type.record_element is not None:
+            return f"polyglueRead_{native_type.c_name}({references}?.get({offset}){handles})"
 
         if native_type.array_element is not None:
             return f"polyglueRead_{native_type.c_name}({references}?.get({offset}))"
@@ -204,6 +277,9 @@ class KotlinProfile:
         if native_type.float_width:
             bits = f"{value}.toRawBits()"
             return f"{words}[{offset}] = {bits}.toUInt().toLong()" if native_type.float_width == 32 else f"{words}[{offset}] = {bits}"
+
+        if native_type.record_element is not None:
+            return f"{references}[{offset}] = polyglueWrite_{native_type.c_name}({value}, {failure}{handles})"
 
         if native_type.array_element is not None:
             if native_type.identity[0] == "list":

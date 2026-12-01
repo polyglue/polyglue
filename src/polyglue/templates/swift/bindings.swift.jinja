@@ -1,15 +1,15 @@
 {% macro c_type(type) -%}
-{% if type.interface %}polyglue_token{% elif type.record or type.nominal or type.value_kind or type.optional_payload %}{{ type.c_name }}{% elif type.boolean %}Swift.UInt8{% else %}{{ type | swift_type }}{% endif %}
+{% if type.interface %}polyglue_token{% elif type.record or type.nominal or type.value_kind or type.optional_payload or type.record_element %}{{ type.c_name }}{% elif type.boolean %}Swift.UInt8{% else %}{{ type | swift_type }}{% endif %}
 {%- endmacro %}
 {% macro to_c(type, value, index=0, nested=false) -%}
 {% if type.interface and not nested %}polyglueLent{{ index }}.borrow(){% elif type.owned_name %}polyglueView{{ index }}{% elif type.record %}polyglueToNative({{ value }}){% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro from_c(type, value, retained=false) -%}
 {% if type.c_name in throwing_types or type.value_kind or (type.interface and retained) %}try {% endif -%}
-{% if type.interface %}{{ type.cpp_name if type.cpp_name in call_only else "polyglue_swift_" ~ type.interface ~ "_Proxy" }}(provider: PolyGlueProvider({{ "retaining" if retained else "taking" }}: {{ value }})){% elif type.array_element or type.list_element %}polyglueFromNative_{{ type.c_name }}({{ value }}){% elif type.value_kind %}PolyGlueValue.{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record or type.nominal or type.result_arguments or type.optional_payload %}polyglueFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
+{% if type.interface %}{{ type.cpp_name if type.cpp_name in call_only else "polyglue_swift_" ~ type.interface ~ "_Proxy" }}(provider: PolyGlueProvider({{ "retaining" if retained else "taking" }}: {{ value }})){% elif type.array_element or type.list_element or type.record_element %}polyglueFromNative_{{ type.c_name }}({{ value }}){% elif type.value_kind %}PolyGlueValue.{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record or type.nominal or type.result_arguments or type.optional_payload %}polyglueFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro with_view(type, value) -%}
-{{ "polyglueWithLent" if type.interface else "polyglueWithNative" if type.record or type.result_arguments or type.optional_payload or type.array_element or type.list_element else "PolyGlueValue.withView" }}({{ value }})
+{{ "polyglueWithLent" if type.interface else "polyglueWithNative" if type.record or type.result_arguments or type.optional_payload or type.array_element or type.list_element or type.record_element else "PolyGlueValue.withView" }}({{ value }})
 {%- endmacro %}
 {% macro with_views(fields, prefix, indentation, members=false, throwing_body=false) -%}
 {% set scope = namespace(depth=0) %}
@@ -64,12 +64,13 @@
 {% endif %}
     }
 {%- endmacro %}
-{% if plan.has_owned_values %}
+{% if plan.has_owned_values or plan.constants | map(attribute="type") | selectattr("value_kind", "eq", "POLYGLUE_VALUE_BYTES") | list or plan.constants | map(attribute="type.optional_payload") | select | selectattr("value_kind", "eq", "POLYGLUE_VALUE_BYTES") | list %}
 import Foundation
 {% endif %}
 import PolyGlueNativeABI
 
 {% include "swift/enums.swift.jinja" %}
+{% include "swift/constants.swift.jinja" %}
 {% include "swift/arrays.swift.jinja" %}
 {% include "swift/lists.swift.jinja" %}
 {% for record in plan.records %}
@@ -108,6 +109,7 @@ private func polyglueFromNative(_ value: {{ record.type.c_name }}){% if record.t
 {% include "swift/optional.swift.jinja" %}
 {% endfor %}
 {% include "swift/results.swift.jinja" %}
+{% include "swift/record-lists.swift.jinja" %}
 {% for interface in plan.interfaces %}
 {% if interface.pure_static %}
 /// Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances.

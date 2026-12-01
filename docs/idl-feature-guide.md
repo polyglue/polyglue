@@ -53,12 +53,12 @@ The examples leave out the factory and show only the operations that each sectio
 | [Implementation markers and static factories](#implementation-markers-and-static-factories) | yes | yes | yes | yes | no | no | yes |
 | [Service slots](#service-slots) | yes | yes | yes | yes | yes | yes | yes |
 | [Async operations](#async-operations) | yes | yes | yes | yes | no | yes | no |
-| [Results](#results) | yes | yes | yes | yes | no | yes | no |
-| [Lists of records and enums](#lists-of-records-and-enums) | yes | yes | no | no | no | no | no |
+| [Results](#results) | yes | yes | yes | yes | yes | yes | yes |
+| [Lists of records and enums](#lists-of-records-and-enums) | yes | yes | yes | yes | yes | enums only | enums only |
 | [Sets and maps](#sets-and-maps) | yes | yes | no | no | no | no | no |
 | [Variants](#variants) | yes | yes | no | no | no | no | no |
 | [Date and time](#date-and-time) | yes | yes | no | no | no | no | no |
-| [Constants](#constants) | yes | yes | no | no | no | no | no |
+| [Constants](#constants) | yes | yes | yes | yes | yes | yes | yes |
 | [Interfaces as values](#interfaces-as-values) | yes | yes | arguments and results | arguments and results | no | no | arguments and results |
 | [Inheritance](#inheritance) | yes | yes | no | no | no | no | no |
 | [Overloads](#overloads) | yes | yes | no | no | no | no | no |
@@ -486,7 +486,7 @@ An implementation returns `polyglue::Result<std::string, demo::LoadError>::failu
 
 ## Lists of records and enums
 
-C and C++ also accept lists of records, enums, flags, optional values and nested lists.
+C, C++, Swift and Objective-C also accept lists of records, interface references, enums, flags, optional values and nested lists. Objective-C uses `NSArray`, with `NSNull` for an absent element.
 
 ```idl
 record Item {
@@ -500,6 +500,10 @@ interface Store {
 
 ```cpp
 std::vector<demo::Item> items = store->items();
+```
+
+```swift
+let items: [Item] = try store.items()
 ```
 
 ## Sets and maps
@@ -563,6 +567,14 @@ const Greeting: string = "hello";
 
 ```cpp
 static_assert(demo::MAX_ITEMS == 10);
+```
+
+```swift
+precondition(maxItems == 10 && greeting == "hello")
+```
+
+```dart
+assert(maxItems == 10 && greeting == 'hello');
 ```
 
 ## Interfaces as values

@@ -41,6 +41,10 @@ def validate_literal(expected: TypeExpression, literal: LiteralExpression) -> No
 
         if name in SCALAR_TYPES:
             parse_scalar_literal(name, literal)
+        elif name == "bytes":
+            require_kind(literal, name, (LiteralKind.SEQUENCE,))
+            for child in literal.children:
+                parse_scalar_literal("uint8", child)
         elif name in ("list", "array", "set"):
             require_kind(literal, name, (LiteralKind.SEQUENCE,))
             if name == "set":

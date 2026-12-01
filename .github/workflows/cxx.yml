@@ -18,7 +18,7 @@ jobs:
   test:
     name: CXX
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -224,6 +224,23 @@ jobs:
           cmake -S examples/native-record-lists -B build/record-list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-record-lists" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/record-list-consumer --parallel
           ctest --test-dir build/record-list-consumer --output-on-failure --output-junit junit.xml
+
+
+      - name: Recursive records
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-recursive-records/module.yaml --target cpp --output build/generated-recursive-records
+          cmake -S examples/native-recursive-records -B build/recursive-record-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-recursive-records" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/recursive-record-consumer --parallel
+          ctest --test-dir build/recursive-record-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Optional and bytes constants
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-value-constants/module.yaml --target cpp --output build/generated-value-constants
+          cmake -S examples/native-value-constants -B build/value-constant-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-value-constants" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/value-constant-consumer --parallel
+          ctest --test-dir build/value-constant-consumer --output-on-failure --output-junit junit.xml
 
       - name: Buffers
         run: |

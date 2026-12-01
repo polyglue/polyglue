@@ -2,25 +2,18 @@
 #pragma once
 
 #import <Foundation/Foundation.h>
-{% for field in record.fields if field.type.nominal %}
-#import "{{ profile.stem(field.type.c_name) }}.h"
+{% set imports, classes, protocols = profile.forward_declarations(record.fields | map(attribute="type") | list) %}
+{% for header in imports %}
+#import "{{ header }}.h"
 {% endfor %}
 {% if record.omittable_fields %}
 @class {{ profile.prefix }}{{ record.type.cpp_name }}Options;
 {% endif %}
-{% for field in record.fields if (field.type.optional_payload or field.type).record %}
-@class {{ profile.prefix }}{{ (field.type.optional_payload or field.type).cpp_name }};
+{% for class in classes if class != profile.prefix ~ record.type.cpp_name %}
+@class {{ class }};
 {% endfor %}
-{% for field in record.fields if (field.type.optional_payload or field.type).interface %}
-{% set reference = field.type.optional_payload or field.type %}
-{% if reference.cpp_name in profile.call_only %}
-@class {{ profile.prefix }}{{ reference.cpp_name }};
-{% else %}
-@protocol {{ profile.prefix }}{{ reference.cpp_name }};
-{% endif %}
-{% endfor %}
-{% for field in record.fields if profile.is_array(field.type.optional_payload or field.type) %}
-#import "{{ profile.stem((field.type.optional_payload or field.type).c_name) }}.h"
+{% for protocol in protocols %}
+@protocol {{ protocol }};
 {% endfor %}
 
 NS_ASSUME_NONNULL_BEGIN

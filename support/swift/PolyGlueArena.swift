@@ -1,0 +1,63 @@
+import Foundation
+import PolyGlueNativeABI
+
+// A list with structured elements copies the bytes behind every element view here, and keeps every lent provider alive, until the native call that reads the list returns. Releasing the arena frees them even when converting a later element fails.
+final class PolyGlueArena {
+    private var allocations: [Swift.UnsafeMutableRawPointer] = []
+    private var providers: [PolyGlueProvider] = []
+
+    deinit {
+        for allocation in allocations {
+            allocation.deallocate()
+        }
+    }
+
+    func text(_ value: Swift.String) -> polyglue_bytes_view {
+        view(of: value.utf8)
+    }
+
+    func bytes(_ value: Foundation.Data) -> polyglue_bytes_view {
+        view(of: value)
+    }
+
+    func array<Element: Swift.BitwiseCopyable>(_ values: some Swift.Collection<Element>) -> polyglue_array_view {
+        let items = copy(Swift.Array(values))
+        return polyglue_array_view(data: items.map { Swift.UnsafeRawPointer($0) }, count: Swift.UInt64(values.count))
+    }
+
+    func list(_ values: [Swift.String]) -> polyglue_list_view {
+        list(values.map(text))
+    }
+
+    func list(_ values: [Foundation.Data]) -> polyglue_list_view {
+        list(values.map(bytes))
+    }
+
+    func buffer<Element: Swift.BitwiseCopyable>(_ values: [Element]) -> Swift.UnsafePointer<Element>? {
+        copy(values)
+    }
+
+    func lend(_ provider: PolyGlueProvider) -> polyglue_token {
+        providers.append(provider)
+        return provider.borrow()
+    }
+
+    private func list(_ views: [polyglue_bytes_view]) -> polyglue_list_view {
+        polyglue_list_view(elements: copy(views), count: Swift.UInt64(views.count))
+    }
+
+    private func view<Bytes: Swift.Collection>(of value: Bytes) -> polyglue_bytes_view where Bytes.Element == Swift.UInt8 {
+        polyglue_bytes_view(data: copy(Swift.Array(value)), size: Swift.UInt64(value.count))
+    }
+
+    private func copy<Element: Swift.BitwiseCopyable>(_ values: [Element]) -> Swift.UnsafePointer<Element>? {
+        guard !values.isEmpty else {
+            return nil
+        }
+
+        let pointer = Swift.UnsafeMutablePointer<Element>.allocate(capacity: values.count)
+        pointer.initialize(from: values, count: values.count)
+        allocations.append(Swift.UnsafeMutableRawPointer(pointer))
+        return Swift.UnsafePointer(pointer)
+    }
+}

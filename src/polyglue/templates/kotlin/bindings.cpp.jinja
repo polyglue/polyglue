@@ -31,7 +31,15 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
 {% endif %}
 {% if output_width %}
     [[maybe_unused]] polyglue_jni::ByteArrays outputValues(env, resultBytes);
-{% if operation.result.captures_providers and not operation.result.interface %}
+{% if operation.result.record_element and operation.result.captures_providers %}
+
+    // The words of a list carry no reference, so they reach Kotlin first, and a failed list write releases the references it retained.
+    if (!polyglue_jni::Values::write(env, result, output)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    return JniBridge::{{ ("write_" ~ operation.result.c_name) | camel }}(nativeResult, outputValues, 0);
+{% elif operation.result.captures_providers and not operation.result.interface %}
     const auto encoded = JniBridge::{{ ("write_" ~ operation.result.c_name) | camel }}(nativeResult, output.data(), 0, outputValues);
 
     // The references retained before a failed write never reach Kotlin, so they are released here.
@@ -44,7 +52,8 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
 {% endif %}
 
 {% endif %}
-{% if operation.result.interface %}
+{% if operation.result.record_element and operation.result.captures_providers %}
+{% elif operation.result.interface %}
     // Kotlin adopts the returned reference, so it is released here only when the words cannot reach Kotlin.
     if (!polyglue_jni::Values::write(env, result, output)) {
         polyglue_provider_release(nativeResult);
@@ -74,6 +83,9 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
 #include <polyglue/jni-provider.hpp>
 #include <polyglue/jni-services.hpp>
 #include <polyglue/word-references.hpp>
+{% if profile.record_lists(plan) %}
+#include <polyglue/jni-record-lists.hpp>
+{% endif %}
 {% if plan.has_async %}
 #include <polyglue/jni-async-consumer.hpp>
 {% endif %}
@@ -82,13 +94,88 @@ namespace polyglue_jni = polyglue::jni;
 
 namespace {{ plan.namespace }}::detail {
 
+{% if profile.element_layouts %}
+// The in-memory codecs of the records and optionals inside list elements, which cross as words and byte slots unpacked from one byte array.
+class WordBridge {
+   public:
+{% filter indent(4, first=true) %}
+{% for layout in plan.value_layouts if (layout.type.c_name if layout.type is defined else layout.c_name) in profile.element_layouts %}
+{{ codec(layout, profile, jni=false, packed_lists=true) | trim }}
+
+{% endfor %}
+{% endfilter %}
+};
+
+{% endif %}
 // The JNI glue of this module: the codecs between C values and JVM words and the provider and consumer entry of every operation.
 class JniBridge {
    public:
 {% filter indent(4, first=true) %}
-{% for layout in plan.value_layouts %}
+{% set record_lists = profile.record_lists(plan) %}
+{% for layout in plan.value_layouts if layout not in record_lists %}
 {{ codec(layout, profile) | trim }}
 
+{% endfor %}
+{% for list in record_lists %}
+{% set element = list.record_element %}
+{% set slots = profile.layout.byte_slots(element) | map(attribute=0) | list %}
+static polyglue_status {{ ("read_" ~ list.c_name) | camel }}(polyglue_jni::ByteArrays& references, jsize index, polyglue_jni::ByteArrays::Snapshot& snapshot, polyglue_status invalid, {{ list.c_name }}& value) noexcept {
+    static constexpr std::array<std::uint32_t, {{ slots | length }}> slots{ {{ slots | join(", ") }} };
+    const auto read = []([[maybe_unused]] const std::uint64_t* words, [[maybe_unused]] const polyglue::detail::ByteValues* values, [[maybe_unused]] polyglue::detail::ListViews& lists, [[maybe_unused]] polyglue_status invalid, {{ element.c_name }}& item) noexcept -> polyglue_status {
+{{ read_value(element, "item", "words", 0, "values", "", "invalid", jni=false, packed_lists=true) | trim | indent(8, first=true) }}
+        return POLYGLUE_OK;
+    };
+    return polyglue_jni::RecordLists::read<{{ element.c_name }}>(references, index, snapshot, invalid, {{ profile.layout.width(element) }}, slots.data(), slots.size(), read, value.items, value.count);
+}
+
+{% for owned in (false, true) %}
+static polyglue_status {{ ("write_" ~ list.c_name) | camel }}(const {{ list.owned_name if owned else list.c_name }}& value, polyglue_jni::ByteArrays& references, jsize index) noexcept {
+    static constexpr std::array<std::uint32_t, {{ slots | length }}> slots{ {{ slots | join(", ") }} };
+{% if owned and element.interface %}
+    std::vector<polyglue_token> retained;
+
+    try {
+        retained.reserve(static_cast<std::size_t>(value.count));
+    } catch (const std::bad_alloc&) {
+        return POLYGLUE_RESOURCE_EXHAUSTED;
+    }
+
+    // Each reference is retained for Kotlin, which adopts it, and a failed list releases the references it already retained.
+    const auto write = [&value, &retained](std::uint64_t at, std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> polyglue_status {
+        polyglue_token token{};
+        const auto kept = polyglue_provider_retain(value.items[at], &token);
+
+        if (kept != POLYGLUE_OK) {
+            return kept;
+        }
+
+        retained.push_back(token);
+        words[0] = token.origin[0];
+        words[1] = token.origin[1];
+        words[2] = token.context;
+        words[3] = token.ticket;
+        return POLYGLUE_OK;
+    };
+    const auto status = polyglue_jni::RecordLists::write(references, index, value.count, {{ profile.layout.width(element) }}, slots.data(), slots.size(), write);
+
+    if (status != POLYGLUE_OK) {
+        for (const auto& token : retained) {
+            polyglue_provider_release(token);
+        }
+    }
+
+    return status;
+}
+{% else %}
+    const auto write = [&value](std::uint64_t at, [[maybe_unused]] std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> polyglue_status {
+{{ write_value(element, "value.items[at]", "words", 0, "values", owned, jni=false, retain=owned) | trim | indent(8, first=true) }}
+        return POLYGLUE_OK;
+    };
+    return polyglue_jni::RecordLists::write(references, index, value.count, {{ profile.layout.width(element) }}, slots.data(), slots.size(), write);
+}
+{% endif %}
+
+{% endfor %}
 {% endfor %}
 {% for result in plan.results %}
 {{ codec(result, profile) | trim }}
@@ -131,6 +218,16 @@ static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | came
         const auto submitted = submit(resultCookie, value);
         const auto released = polyglue_provider_release(value);
         return submitted != POLYGLUE_OK ? submitted : released;
+{% elif operation.result.record_element and operation.result.captures_providers %}
+
+        // Kotlin transferred an owner token for each reference in its list, and the caller retains what it keeps during submit.
+        const auto submitted = submit(resultCookie, value);
+
+        for (std::uint64_t index = 0; index < value.count; ++index) {
+            polyglue_provider_release(value.items[index]);
+        }
+
+        return submitted;
 {% elif operation.result.captures_providers %}
 
         // Kotlin transferred owner tokens for the references in its result, and the caller retains what it keeps during submit.

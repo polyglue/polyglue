@@ -6,6 +6,9 @@ export 'src/support/field_value.dart' show FieldValue;
 export 'src/support/polyglue_error.dart';
 export 'src/support/result.dart';
 export 'src/support/void_result.dart';
+{% if plan.constants %}
+export 'src/constants.dart';
+{% endif %}
 {% for definition in plan.enums %}
 export 'src/{{ definition.type.c_name }}.dart';
 {% endfor %}

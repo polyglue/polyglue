@@ -27,6 +27,7 @@ class NativePlan:
     constants: tuple[NativeField, ...]
     templates: tuple[tuple[str, tuple[str, ...]], ...]
     aliases: tuple[NativeAlias, ...]
+    recursive: frozenset[str] = frozenset()
 
     @property
     def records(self) -> tuple[NativeRecord, ...]:
@@ -66,7 +67,8 @@ class NativePlan:
 
     @property
     def has_owned_values(self) -> bool:
-        return any(record.type.owned_name for record in self.records) or any(operation.result.owned_name or any(argument.type.owned_name for argument in operation.arguments) for interface in self.interfaces for operation in interface.operations)
+        owned_constants = any((constant.type.optional_payload or constant.type).owned_name for constant in self.constants)
+        return owned_constants or any(record.type.owned_name for record in self.records) or any(operation.result.owned_name or any(argument.type.owned_name for argument in operation.arguments) for interface in self.interfaces for operation in interface.operations)
 
     # Imported checked types come from dependency plans, so a local record that holds one is checked too.
     def checked_types(self, imported: frozenset[str] = frozenset()) -> frozenset[str]:

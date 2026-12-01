@@ -481,6 +481,29 @@ polyglue_owned_polyglue_demo_list_value_item_clear(&output);
 
 Read a list of numbers with `polyglue_array_read` and a list kind such as `POLYGLUE_LIST_I32`, which differs from the array kind. A list of enums uses `POLYGLUE_LIST_I32` and a list of flags uses `POLYGLUE_LIST_U32`.
 
+A record can list itself, directly or through other records. Clearing the owned root clears the whole tree. This example comes from [examples/native-recursive-records](../../examples/native-recursive-records/garden-c.c).
+
+```idl
+record Node {
+    name: string;
+    children: list<Node>;
+}
+```
+
+```c
+polyglue_garden_value_node leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};
+const polyglue_garden_value_node root = {text("r"), {leaves, 2}};
+polyglue_owned_polyglue_garden_value_node copy = {0};
+
+if (polyglue_garden_call_garden_echo(garden, root, &copy) == POLYGLUE_OK) {
+    printf("%llu children\n", (unsigned long long)copy.children.count);
+}
+
+polyglue_owned_polyglue_garden_value_node_clear(&copy);
+```
+
+A record must reach itself through a list. Holding itself through an optional or a map value is rejected.
+
 ### Sets and maps
 
 A set is an array of keys. A map is an array of entries with `key` and `value`. Keys can be `bool`, integers, `string` or enums.
@@ -586,6 +609,20 @@ for (uint64_t index = 0; index < POLYGLUE_LIMITS_PRIMES.count; ++index) {
 ```
 
 Numbers, booleans, enums and flags are macros, so they work in array sizes and `switch` labels. Text is a `polyglue_bytes_view`, and lists and arrays are views over read-only data.
+
+A `bytes` constant is written as a list of numbers from 0 to 255 and becomes a `polyglue_bytes_view`. An optional constant becomes the module's optional struct, with `present` and `value`. This example comes from [examples/native-value-constants](../../examples/native-value-constants/settings-c.c).
+
+```idl
+const Signature: bytes = [80, 0, 255];
+const Retries: optional<int32> = 3;
+const Silence: optional<string> = null;
+```
+
+```c
+if (POLYGLUE_SETTINGS_RETRIES.present) {
+    printf("%d retries, %llu signature bytes\n", POLYGLUE_SETTINGS_RETRIES.value, (unsigned long long)POLYGLUE_SETTINGS_SIGNATURE.size);
+}
+```
 
 ### Interfaces
 

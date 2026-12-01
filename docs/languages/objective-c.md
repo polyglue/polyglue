@@ -308,6 +308,10 @@ Swift sees the class as `CalculatorService` with throwing methods, such as `try 
 | `list<T>` of scalars | `NSArray<NSNumber *> *` |
 | `list<string>` | `NSArray<NSString *> *` |
 | `list<bytes>` | `NSArray<NSData *> *` |
+| `list<T>` of enums or flags | `NSArray<NSNumber *> *` with checked raw values |
+| `list<T>` of records, interfaces or lists | `NSArray`, such as `NSArray<PolyGlueDemoBook *> *` |
+| `list<optional<T>>` | `NSArray<id> *`, with `NSNull` for an absent element |
+| `Result<T, E>` | Generated result class, such as `PolyGlueDemoBookFaultResult *` |
 | `interface` | Protocol, such as `id<PolyGlueDemoStore>` |
 
 ## Features
@@ -458,6 +462,79 @@ NSArray<NSData *> *blobs = [store blobs:@[[NSData data]] error:&error];
 
 Lists keep order, duplicates and empty elements. An element outside the declared range fails with `PolyGlueStatusInvalidArgument`.
 
+Lists of enums and flags hold the raw values in `NSNumber`. Every element must be a declared value. An unknown value you pass fails with `PolyGlueStatusInvalidArgument`, and an unknown value from native code fails with `PolyGlueStatusInvalidDescriptor`.
+
+Lists of records, interfaces and other lists hold the generated objects. An absent element of `list<optional<T>>` is `NSNull`.
+
+```idl
+record Book { title: string; shelf: Shelf; }
+
+interface Reader +cpp +objc { read(book: Book): int32; }
+
+interface Catalog +cpp {
+    static create(): Catalog;
+    books(): list<Book>;
+    tags(shelves: list<Shelf>): list<Tag>;
+    visit(readers: list<Reader>, book: Book): int32;
+    groups(values: list<list<Book>>): list<optional<Book>>;
+}
+```
+
+```objc
+NSArray<PolyGlueDemoBook *> *books = [catalog booksWithError:&error];
+NSArray<NSNumber *> *tags = [catalog tags:@[@(PolyGlueDemoShelfFront)] error:&error];
+int32_t total = 0;
+[catalog visit:@[[[ObjcReader alloc] init]] book:books[0] result:&total error:&error];
+NSArray *firsts = [catalog groups:@[books, @[]] error:&error];
+```
+
+An element of the wrong class fails the whole call with `PolyGlueStatusInvalidArgument`. The call releases every element it had already converted, including Objective-C objects it had bound for C++.
+
+### Results
+
+`Result<T, E>` becomes an immutable class named after its two types, such as `PolyGlueDemoBookFaultResult`. It has `isSuccess`, `value` and `error`, with `successWithValue:` and `failureWithError:` constructors. `Result<void, E>` has `success` instead of `successWithValue:`.
+
+```idl
+enum Fault { Missing = 1, Locked = 2 }
+
+interface Catalog +cpp {
+    find(title: string): Result<Book, Fault>;
+    remove(title: string): Result<void, Fault>;
+}
+```
+
+```objc
+PolyGlueDemoBookFaultResult *found = [catalog find:@"Dune" error:&error];
+
+if (found == nil) {
+    // A runtime failure, described by error.
+} else if (found.isSuccess) {
+    NSLog(@"%@", found.value.title);
+} else if (found.error == PolyGlueDemoFaultLocked) {
+    NSLog(@"Locked");
+}
+```
+
+A business failure is a result object, and a runtime failure is a `nil` return with an `NSError`. An Objective-C implementation returns `[PolyGlueDemoBookFaultResult failureWithError:PolyGlueDemoFaultMissing]` for a business failure, and C++ receives a `polyglue::Result` failure. When it returns `nil` with an error instead, C++ receives a runtime error.
+
+### Constants
+
+Public constants use the prefix and PascalCase, such as `PolyGlueDemoLowest` for `LOWEST`, and Swift sees them in camelCase, such as `lowest`. Scalars, enums and flags are `static const` values in `constants.h`, with exact integer limits and float bits, including `-0`. Strings, lists and arrays are immutable objects created once when the library loads.
+
+```idl
+const LOWEST: int64 = -9223372036854775808;
+const FAVORITE: Shelf = Shelf.Back;
+const GREETING: string = "Café";
+const SHELVES: list<Shelf> = [Shelf.Back, Shelf.Front];
+```
+
+```objc
+static const int64_t PolyGlueDemoLowest NS_SWIFT_NAME(lowest) = INT64_MIN;
+static const PolyGlueDemoShelf PolyGlueDemoFavorite NS_SWIFT_NAME(favorite) = PolyGlueDemoShelfBack;
+FOUNDATION_EXPORT NSString *const PolyGlueDemoGreeting NS_SWIFT_NAME(greeting);
+FOUNDATION_EXPORT NSArray<NSNumber *> *const PolyGlueDemoShelves NS_SWIFT_NAME(shelves);
+```
+
 ### Interfaces
 
 An interface without markers, or one marked `+objc`, becomes a protocol that you implement, plus a service class that sets and gets it. An interface Objective-C does not implement becomes a class you call, as in [Create and call C++ objects](#create-and-call-c-objects).
@@ -503,13 +580,10 @@ The Objective-C name stays `PolyGlueDemoStorage`, and `@cpp.name` changes only C
 The `objc` target rejects these IDL features today.
 
 - Async operations.
-- `Result` types.
-- Lists of records or enums.
+- `Result` outside a direct return.
 - Sets and maps.
 - Variants.
 - `date`, `timestamp` and `duration`.
-- Public constants.
-- Lists of interface references.
 - Interface inheritance.
 - Overloads.
 - Generic records.

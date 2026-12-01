@@ -1,0 +1,19 @@
+record Node {
+    name: string;
+    children: list<Node>;
+}
+
+record Forest {
+    trees: list<Tree>;
+}
+
+record Tree {
+    root: Node;
+    groves: list<Forest>;
+}
+
+interface Garden {
+    count(node: Node): int32;
+    echo(node: Node): Node;
+    plant(forest: Forest): Forest;
+}

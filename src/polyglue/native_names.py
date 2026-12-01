@@ -1,5 +1,6 @@
 import re
 
+from polyglue.name_words import NAME_WORDS
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
@@ -200,13 +201,8 @@ def valid_clang_module(name: str) -> bool:
 
 
 def lower_names(name: str, span: SourceSpan, *, type_name: bool = False, c_prefixed: bool = False) -> tuple[str, str]:
-    first = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", name)
-    second = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", first)
-    words = second.lower().strip("_").split("_")
-    identifier = "_".join(word for word in words if word)
-    pascal = "".join(word.capitalize() for word in words)
-    camel = pascal[:1].lower() + pascal[1:]
-    cpp_name = pascal if type_name else camel
+    identifier = NAME_WORDS.resolve(name, "snake_case")
+    cpp_name = NAME_WORDS.resolve(name, "PascalCase" if type_name else "camelCase")
 
     if not identifier or not identifier[0].isalpha() or (not c_prefixed and identifier in KEYWORDS) or cpp_name in KEYWORDS:
         raise SemanticError("NATIVE_NAME", f"Name cannot be emitted as a native identifier: {name}", span)
@@ -215,5 +211,4 @@ def lower_names(name: str, span: SourceSpan, *, type_name: bool = False, c_prefi
 
 
 def camel_from_snake(identifier: str) -> str:
-    head, *rest = identifier.split("_")
-    return head + "".join(word.capitalize() for word in rest)
+    return NAME_WORDS.resolve(identifier, "camelCase")

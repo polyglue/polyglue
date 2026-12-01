@@ -66,6 +66,12 @@ export interface Services {
 }
 
 {% include "wasm/enums.d.mts.jinja" %}
+{% for constant in plan.constants %}
+export declare const {{ constant.cpp_name }}: {{ profile.constant_type(constant.type) }};
+{% if loop.last %}
+
+{% endif %}
+{% endfor %}
 {% for record in plan.records %}
 {% set required_fields = record.fields | rejectattr("omittable") | list %}
 {% set option_fields = record.fields | selectattr("omittable") | list %}

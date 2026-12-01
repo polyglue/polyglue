@@ -1,0 +1,29 @@
+enum Mode { Off = 0, On = 1, Auto = -7 }
+flags Access { Read = 1, Write = 2, Remote = 2147483648 }
+enum Denial { Locked = 1, Expired = 2 }
+
+record Failure {
+    code: int32;
+    detail: string;
+}
+
+const SMALLEST: int64 = -9223372036854775808;
+const LARGEST: uint64 = 18446744073709551615;
+const RATIO: float32 = 0.1;
+const NEGATIVE_ZERO: float64 = -0.0;
+const GREETING: string = "olá";
+const ENABLED: bool = true;
+const DEFAULT_MODE: Mode = Mode.Auto;
+const WRITE_ACCESS: Access = Access.Write;
+const NAMES: list<string> = ["a", "b"];
+const SAMPLES: array<int32> = [1, -2, 3];
+const MODES: list<Mode> = [Mode.On, Mode.Off];
+
+interface Checker +cpp +js {
+    static create(): Checker;
+    static verify(other: Checker): int32;
+    modes(input: list<Mode>): list<Mode>;
+    access(input: list<Access>): list<Access>;
+    login(user: string): Result<int32, Denial>;
+    reset(user: string): Result<void, Failure>;
+}

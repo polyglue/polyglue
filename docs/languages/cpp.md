@@ -186,6 +186,20 @@ std::optional<int32_t> found = catalog->find("apple");
 std::map<std::string, int32_t> counts = catalog->tags({"new", "sale"});
 ```
 
+A record can list itself, directly or through other records, as in [examples/native-recursive-records](../../examples/native-recursive-records/garden-cpp.cpp). It must reach itself through a list, because an optional or a map value would hold it in place.
+
+```idl
+record Node {
+    name: string;
+    children: list<Node>;
+}
+```
+
+```cpp
+const garden::Node root{"r", {{"m", {{"a", {}}, {"b", {}}}}}};
+const garden::Node copy = garden->echo(root);
+```
+
 ### Variants
 
 ```idl
@@ -221,6 +235,18 @@ const MaxItems: int32 = 10;
 
 ```cpp
 std::array<int32_t, app::demo::MAX_ITEMS> slots{};
+```
+
+Optional constants become `std::optional`, and a `bytes` constant, written as a list of numbers from 0 to 255, becomes a `const std::vector<std::uint8_t>`. Optional numbers, booleans, enums and flags stay `constexpr`. This example comes from [examples/native-value-constants](../../examples/native-value-constants/settings-cpp.cpp).
+
+```idl
+const Signature: bytes = [80, 0, 255];
+const Retries: optional<int32> = 3;
+```
+
+```cpp
+static_assert(*settings::RETRIES == 3);
+const std::vector<std::uint8_t>& signature = settings::SIGNATURE;
 ```
 
 ### Async operations

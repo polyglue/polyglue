@@ -232,6 +232,28 @@ class ObjcValues {
         return {items, count};
     }
 
+    // Every element of an enum or flags list must be a declared value.
+    template <typename Element>
+    void requireValues(polyglue_array_view view, int (*valid)(Element)) const {
+        const auto *values = static_cast<const Element *>(view.data);
+
+        for (uint64_t index = 0; index < view.count; ++index) {
+            if (!valid(values[index])) {
+                throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            }
+        }
+    }
+
+    // Reserves the element array of a list of records, optionals, lists or references for the duration of the call.
+    template <typename Element>
+    Element *allocateItems(uint64_t count) {
+        return allocateScalars<Element>(count);
+    }
+
+    polyglue_status invalid() const {
+        return storedInvalid;
+    }
+
     static NSString *text(polyglue_bytes_view view) {
         check(view, POLYGLUE_VALUE_UTF8);
 

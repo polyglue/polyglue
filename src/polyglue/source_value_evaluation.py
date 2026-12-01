@@ -75,7 +75,7 @@ def resolve_value_type(expected: TypeExpression, scope: SourceScope, parameters:
     optional = expected.builtin and expected.name == ("optional",)
     node = expected.arguments[0] if optional else expected
     if node.builtin:
-        return (node.name, optional) if node.name[0] in SCALAR_TYPES or (closed and node.name in COLLECTION_TYPES) else None
+        return (node.name, optional) if node.name[0] in SCALAR_TYPES or node.name == ("bytes",) or (closed and node.name in COLLECTION_TYPES) else None
     if node.name in parameters:
         return None
     identity = scope.resolve(node.name, node.span)
@@ -98,6 +98,10 @@ def evaluate(value_type: ValueType, literal: LiteralExpression, reference: Value
 
     if optional and literal.kind == LiteralKind.NULL:
         return ScalarValue(identity, optional, None)
+
+    # A bytes literal is a sequence of uint8 values.
+    if identity == ("bytes",):
+        return ScalarValue(identity, optional, bytes(parse_scalar_literal("uint8", child) for child in literal.children))
 
     if len(identity) == 1:
         return ScalarValue(identity, optional, parse_scalar_literal(identity[0], literal))

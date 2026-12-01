@@ -6,7 +6,31 @@ import polyglue.support.allocateScalarArray
 import polyglue.support.decodeScalarArray
 
 {% set widths = {"Boolean": 1, "Byte": 1, "Short": 2, "Int": 4, "Long": 8, "Float": 4, "Double": 8} %}
-{% for array in plan.arrays %}
+{% for array in plan.arrays if array.array_element.nominal %}
+{% set nominal = array.array_element %}
+{% set flags = nominal.nominal == "flags" %}
+internal fun polyglueWrite_{{ array.c_name }}(value: {{ profile.type(array) }}, failure: kotlin.Int): kotlin.ByteArray {
+    val buffer = allocateScalarArray(value.size, 4)
+
+    for (item in value) {
+        if (buffer.remaining() < 4) throw PolyGlueRuntimeError(PolyGlueStatus.of(failure))
+        buffer.putInt(item.rawValue{% if flags %}.toInt(){% endif %})
+    }
+
+    if (buffer.hasRemaining()) throw PolyGlueRuntimeError(PolyGlueStatus.of(failure))
+    return buffer.array()
+}
+
+// An element outside the declared members or bits fails with a typed error instead of becoming an unknown value.
+internal fun polyglueRead_{{ array.c_name }}(value: kotlin.ByteArray?): {{ profile.type(array) }} {
+    val buffer = decodeScalarArray(value, 4)
+    return java.util.Collections.unmodifiableList(kotlin.collections.List(buffer.remaining() / 4) {
+        {{ nominal.cpp_name }}.{{ "fromBits(buffer.getInt().toUInt())" if flags else "fromRawValue(buffer.getInt())" }}
+    })
+}
+
+{% endfor %}
+{% for array in plan.arrays if not array.array_element.nominal %}
 {% set element = profile.array_element(array) %}
 {% set signed = element.removeprefix("U") %}
 {% set width = widths[signed] %}

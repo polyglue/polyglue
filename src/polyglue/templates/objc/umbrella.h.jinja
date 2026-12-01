@@ -10,6 +10,12 @@
 {% for record in plan.records %}
 #import "{{ profile.stem(record.type.c_name) }}.h"
 {% endfor %}
+{% for result in plan.results %}
+#import "{{ profile.stem(result.c_name) }}.h"
+{% endfor %}
+{% if plan.constants %}
+#import "constants.h"
+{% endif %}
 {% for interface in plan.interfaces %}
 #import "{{ profile.stem(interface.c_name) }}.h"
 {% endfor %}

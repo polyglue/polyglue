@@ -2,10 +2,13 @@ import re
 
 from jinja2 import Environment
 
+from polyglue.native_constants import c_float, c_string, integer
 from polyglue.native_defaults import objc_default
+from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
+from polyglue.scalar_value import ScalarValue
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
@@ -35,6 +38,22 @@ class ObjcProfile:
                     raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C interface symbol is already used: {symbol}", span)
 
                 symbols.add(symbol)
+
+        for result in plan.results:
+            symbol = f"{self.prefix}{self.result_name(result)}"
+
+            if symbol in symbols:
+                raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C result symbol is already used: {symbol}", span)
+
+            symbols.add(symbol)
+
+        for constant in plan.constants:
+            symbol = self.constant_name(constant)
+
+            if symbol in symbols:
+                raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C constant symbol is already used: {symbol}", span)
+
+            symbols.add(symbol)
 
         for array in self.arrays(plan):
             symbol = f"{self.prefix}{self.array_name(array)}"
@@ -97,6 +116,12 @@ class ObjcProfile:
         if native_type.list_element is not None:
             return f"NSArray<{self.type(native_type.list_element)}> *"
 
+        if native_type.record_element is not None:
+            return f"NSArray<{self.element_type(native_type.record_element)}> *"
+
+        if native_type.result_arguments:
+            return f"{self.prefix}{self.result_name(native_type)} *"
+
         if native_type.array_element is not None:
             return "NSArray<NSNumber *> *" if self.is_scalar_list(native_type) else f"{self.prefix}{self.array_name(native_type)} *"
 
@@ -115,9 +140,100 @@ class ObjcProfile:
 
         return native_type.c_name
 
+    # An NSArray holds objects only, so an absent optional element is NSNull and the element type is id.
+    def element_type(self, native_type: NativeType) -> str:
+        return "id" if native_type.optional_payload is not None else self.type(native_type)
+
     @staticmethod
     def is_object(native_type: NativeType) -> bool:
-        return native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or native_type.optional_payload is not None
+        return native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or native_type.optional_payload is not None or native_type.record_element is not None or bool(native_type.result_arguments)
+
+    # A result class is named after its success and failure types, such as ItemLoadErrorResult.
+    @classmethod
+    def result_name(cls, native_type: NativeType) -> str:
+        success, failure = native_type.result_arguments
+        return f"{cls.type_word(success)}{cls.type_word(failure)}Result"
+
+    @classmethod
+    def type_word(cls, native_type: NativeType) -> str:
+        if native_type.optional_payload is not None:
+            return f"{cls.type_word(native_type.optional_payload)}Optional"
+
+        element = native_type.record_element or native_type.array_element or native_type.list_element
+
+        if element is not None:
+            return f"{cls.type_word(element)}{'Array' if native_type.identity[0] == 'array' else 'List'}"
+
+        if native_type.value_kind:
+            return "String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Bytes"
+
+        if native_type.record or native_type.nominal or native_type.interface:
+            return native_type.cpp_name
+
+        if native_type.boolean:
+            return "Bool"
+
+        return native_type.identity[0].capitalize().replace("Uint", "UInt")
+
+    def constant_name(self, constant: NativeField) -> str:
+        name = constant.logical_name
+
+        if "_" in name or name.isupper():
+            return self.prefix + "".join(word.capitalize() for word in name.lower().split("_") if word)
+
+        return f"{self.prefix}{name[:1].upper()}{name[1:]}"
+
+    @staticmethod
+    def constant_swift_name(constant: NativeField) -> str:
+        name = constant.logical_name
+
+        if "_" in name or name.isupper():
+            words = [word for word in name.lower().split("_") if word]
+            return words[0] + "".join(word.capitalize() for word in words[1:])
+
+        return f"{name[:1].lower()}{name[1:]}"
+
+    def nested_types(self, native_type: NativeType) -> list[NativeType]:
+        found = [native_type]
+
+        for inner in (native_type.optional_payload, native_type.record_element, *native_type.result_arguments):
+            if inner is not None:
+                found.extend(self.nested_types(inner))
+
+        return found
+
+    # Records and interfaces reached through optionals, lists and results are declared ahead, and enums and arrays are imported.
+    def forward_declarations(self, types: list[NativeType]) -> tuple[list[str], list[str], list[str]]:
+        nested = [inner for native_type in types for inner in self.nested_types(native_type)]
+        imports = {self.stem(inner.c_name) for inner in nested if inner.nominal or self.is_array(inner)} | {self.stem(inner.c_name) for inner in nested if inner.result_arguments}
+        classes = {f"{self.prefix}{inner.cpp_name}" for inner in nested if inner.record or (inner.interface and inner.cpp_name in self.call_only)}
+        protocols = {f"{self.prefix}{inner.cpp_name}" for inner in nested if inner.interface and inner.cpp_name not in self.call_only}
+        return sorted(imports), sorted(classes), sorted(protocols)
+
+    # A string constant is built from its exact UTF-8 bytes, so embedded NUL and every scalar value survive.
+    def constant_object(self, native_type: NativeType, value: ScalarValue, members: dict[tuple[str, int], str]) -> str:
+        if isinstance(value.payload, bytes):
+            return f"[[NSString alloc] initWithBytes:{c_string(value.payload)} length:{len(value.payload)} encoding:NSUTF8StringEncoding]"
+
+        return f"@({self.constant_value(native_type, value, members)})"
+
+    def constant_value(self, native_type: NativeType, value: ScalarValue, members: dict[tuple[str, int], str]) -> str:
+        payload = value.payload
+        assert isinstance(payload, int)
+
+        if native_type.nominal == "enum":
+            return f"{self.prefix}{native_type.cpp_name}{members[native_type.c_name, payload]}"
+
+        if native_type.nominal == "flags":
+            return f"(({self.prefix}{native_type.cpp_name})UINT32_C({payload}))"
+
+        if native_type.boolean:
+            return "YES" if payload else "NO"
+
+        if native_type.float_width:
+            return c_float(native_type.float_width, payload)
+
+        return integer(native_type.c_name, payload)
 
     @staticmethod
     def array_name(native_type: NativeType) -> str:
@@ -153,21 +269,14 @@ class ObjcProfile:
     def interface_types(interface: NativeInterface) -> list[NativeType]:
         return [native_type for operation in (*interface.operations, *interface.statics) for native_type in (*(argument.type for argument in operation.arguments), operation.result)]
 
-    @staticmethod
-    def interface_imports(interface: NativeInterface) -> list[str]:
-        types = ObjcProfile.interface_types(interface)
-        arrays = {ObjcProfile.stem((native_type.optional_payload or native_type).c_name) for native_type in types if ObjcProfile.is_array(native_type.optional_payload or native_type)}
-        nominals = {ObjcProfile.stem(native_type.c_name) for native_type in types if native_type.nominal}
-        return sorted(arrays | nominals)
+    def interface_imports(self, interface: NativeInterface) -> list[str]:
+        return self.forward_declarations(self.interface_types(interface))[0]
 
     def interface_classes(self, interface: NativeInterface) -> list[str]:
-        types = self.interface_types(interface)
-        records = {f"{self.prefix}{(native_type.optional_payload or native_type).cpp_name}" for native_type in types if (native_type.optional_payload or native_type).record}
-        calls = {f"{self.prefix}{native_type.cpp_name}" for native_type in types if native_type.interface and native_type.cpp_name in self.call_only}
-        return sorted(records | calls)
+        return self.forward_declarations(self.interface_types(interface))[1]
 
     def interface_protocols(self, interface: NativeInterface) -> list[str]:
-        return sorted({f"{self.prefix}{native_type.cpp_name}" for native_type in self.interface_types(interface) if native_type.interface and native_type.cpp_name not in self.call_only})
+        return self.forward_declarations(self.interface_types(interface))[2]
 
     @staticmethod
     def stem(c_name: str) -> str:
@@ -197,6 +306,16 @@ class ObjcProfile:
                 for extension in ("h", "mm"):
                     contents = environment.get_template(f"objc/record{suffix}.{extension}.jinja").render(record=record, profile=self)
                     files[f"objc/{self.stem(record.type.c_name)}{suffix}.{extension}"] = contents.encode("utf-8")
+
+        for result in plan.results:
+            for extension in ("h", "mm"):
+                contents = environment.get_template(f"objc/result.{extension}.jinja").render(result=result, profile=self)
+                files[f"objc/{self.stem(result.c_name)}.{extension}"] = contents.encode("utf-8")
+
+        if plan.constants:
+            for extension in ("h", "mm"):
+                contents = environment.get_template(f"objc/constants.{extension}.jinja").render(plan=plan, profile=self)
+                files[f"objc/constants.{extension}"] = contents.encode("utf-8")
 
         if plan.interfaces:
             contents = environment.get_template("objc/interfaces-private.h.jinja").render(plan=plan, profile=self)

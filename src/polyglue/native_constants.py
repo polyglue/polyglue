@@ -35,6 +35,10 @@ def cpp_scalar(native_type: NativeType, value: SourceValue) -> str:
     payload = value.payload
     assert isinstance(payload, int | bytes)
 
+    if isinstance(payload, bytes) and native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+        items = ", ".join(f"UINT8_C({byte})" for byte in payload)
+        return f"::std::vector<::std::uint8_t>{{{items}}}"
+
     if isinstance(payload, bytes):
         return f"::std::string({c_string(payload)}, {len(payload)})"
 

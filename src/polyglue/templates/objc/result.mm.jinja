@@ -1,0 +1,105 @@
+{% set success, failure = result.result_arguments %}
+{% set name = profile.prefix ~ profile.result_name(result) %}
+#import "records-private.h"
+
+{% macro equal(type, field) -%}
+{% if profile.is_object(type) %}(stored{{ field }} == other->stored{{ field }} || [stored{{ field }} isEqual:other->stored{{ field }}]){% elif type.float_width %}polyglue::FloatWord::comparable(stored{{ field }}) == polyglue::FloatWord::comparable(other->stored{{ field }}){% else %}stored{{ field }} == other->stored{{ field }}{% endif %}
+{%- endmacro %}
+{% macro hash(type, field) -%}
+{% if profile.is_object(type) %}stored{{ field }}.hash{% elif type.float_width %}static_cast<NSUInteger>(polyglue::FloatWord::comparable(stored{{ field }})){% else %}static_cast<NSUInteger>(stored{{ field }}){% endif %}
+{%- endmacro %}
+{% if success.float_width or failure.float_width %}
+#include <polyglue/float-word.hpp>
+
+{% endif %}
+@implementation {{ name }} {
+    BOOL storedSuccess;
+{% if success.c_name != "void" %}
+    {{ profile.type(success) }}{% if not profile.is_object(success) %} {% endif %}storedValue;
+{% endif %}
+    {{ profile.type(failure) }}{% if not profile.is_object(failure) %} {% endif %}storedError;
+}
+
+{% if success.c_name == "void" %}
++ (instancetype)success {
+    {{ name }} *result = [super new];
+    result->storedSuccess = YES;
+    return result;
+}
+{% else %}
++ (instancetype)successWithValue:({{ profile.parameter_type(success) }})value {
+{% if profile.is_object(success) and not success.optional_payload %}
+    if (value == nil) {
+        [NSException raise:NSInvalidArgumentException format:@"A successful {{ profile.result_name(result) }} requires a value"];
+    }
+
+{% endif %}
+    {{ name }} *result = [super new];
+    result->storedSuccess = YES;
+    result->storedValue = {% if profile.copies_field(success) %}[value copy]{% elif success.boolean %}value != 0{% else %}value{% endif %};
+    return result;
+}
+{% endif %}
+
++ (instancetype)failureWithError:({{ profile.parameter_type(failure) }})error {
+{% if profile.is_object(failure) and not failure.optional_payload %}
+    if (error == nil) {
+        [NSException raise:NSInvalidArgumentException format:@"A failed {{ profile.result_name(result) }} requires an error"];
+    }
+
+{% endif %}
+    {{ name }} *result = [super new];
+    result->storedSuccess = NO;
+    result->storedError = {% if profile.copies_field(failure) %}[error copy]{% elif failure.boolean %}error != 0{% else %}error{% endif %};
+    return result;
+}
+
+- (BOOL)isSuccess {
+    return storedSuccess;
+}
+{% if success.c_name != "void" %}
+
+- ({{ profile.type(success) | trim }})value {
+    return storedValue;
+}
+{% endif %}
+
+- ({{ profile.type(failure) | trim }})error {
+    return storedError;
+}
+
++ (BOOL)accessInstanceVariablesDirectly {
+    return NO;
+}
+
+- (BOOL)isEqual:(id)object {
+    if (self == object) {
+        return YES;
+    }
+
+    if (![object isKindOfClass:[{{ name }} class]]) {
+        return NO;
+    }
+
+    {{ name }} *other = object;
+
+    if (storedSuccess != other->storedSuccess) {
+        return NO;
+    }
+
+{% if success.c_name == "void" %}
+    return storedSuccess || {{ equal(failure, "Error") }};
+{% else %}
+    return storedSuccess ? {{ equal(success, "Value") }} : {{ equal(failure, "Error") }};
+{% endif %}
+}
+
+- (NSUInteger)hash {
+{% if success.c_name == "void" %}
+    return storedSuccess ? 1 : {{ hash(failure, "Error") }} * 31;
+{% else %}
+    return storedSuccess ? {{ hash(success, "Value") }} : {{ hash(failure, "Error") }} * 31 + 1;
+{% endif %}
+}
+
+@end

@@ -1,0 +1,43 @@
+{% set scope = "Conversion<" ~ record.type.c_name ~ ">::" if mode == "define" else "" %}
+{% set signature_to = record.type.c_name ~ " " ~ scope ~ "toNative(const " ~ qualified(record.type) ~ "& value" ~ (", ::polyglue::detail::ListValue& listValues" if record.type.captures_list else "") ~ (", ::polyglue::detail::ProviderScope& providers" if record.type.captures_providers else "") ~ ")" %}
+{% set signature_from = qualified(record.type) ~ " " ~ scope ~ "fromNative(const " ~ record.type.c_name ~ "& value)" ~ (" noexcept" if not record.type.owned_name else "") %}
+{% set signature_owned = qualified(record.type) ~ " " ~ scope ~ "fromOwned(const " ~ (record.type.owned_name or "") ~ "& value)" %}
+{% set to_value %}{ {% for field in record.fields %}{{ to_c(field.type, "value." ~ field.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endset %}
+{% set from_value %}{{ qualified(record.type) }}{ {% for field in record.cpp_constructor_fields %}{{ from_c(field.type, "value." ~ field.c_name) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endset %}
+{% set owned_value %}{{ qualified(record.type) }}{ {% for field in record.cpp_constructor_fields %}{{ from_c(field.type, "value." ~ field.c_name, owned=true) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endset %}
+{% if mode == "define" %}
+inline {{ signature_to }} {
+    return {{ to_value }};
+}
+
+inline {{ signature_from }} {
+    return {{ from_value }};
+}
+
+inline {{ signature_owned }} {
+    return {{ owned_value }};
+}
+{% else %}
+template <>
+struct Conversion<{{ record.type.c_name }}> {
+{% if mode == "declare" %}
+    static {{ signature_to }};
+    static {{ signature_from }};
+    static {{ signature_owned }};
+{% else %}
+    static {{ signature_to }} {
+        return {{ to_value }};
+    }
+
+    static {{ signature_from }} {
+        return {{ from_value }};
+    }
+{% if record.type.owned_name %}
+
+    static {{ signature_owned }} {
+        return {{ owned_value }};
+    }
+{% endif %}
+{% endif %}
+};
+{% endif %}

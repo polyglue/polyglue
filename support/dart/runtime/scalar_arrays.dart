@@ -55,6 +55,18 @@ final uint64List = uint64Array;
 final float32List = _scalarList<double>(4, Float32List.sublistView, checkedFloat32);
 final float64List = _scalarList<double>(8, Float64List.sublistView, (value) => value);
 
+// An enum list crosses as signed 32-bit raw values and a flags list as unsigned 32-bit bits. Reading an unknown value fails with the element's own typed error.
+ScalarArray<List<T>> nominalList<T>(bool signed, T Function(int) decode, int Function(T) encode) {
+  List<int> view(TypedData bytes) => signed ? Int32List.sublistView(bytes) : Uint32List.sublistView(bytes);
+
+  return ScalarArray<List<T>>(4, (value) => value.length, List<T>.unmodifiable, (bytes) => List<T>.unmodifiable(view(bytes).map(decode)), (value, bytes, _) {
+    final output = view(bytes);
+    for (var index = 0; index < output.length; ++index) {
+      output[index] = encode(value[index]);
+    }
+  });
+}
+
 ScalarArray<List<int>> _integerList(int width, bool signed, List<int> Function(TypedData) view) {
   return _scalarList<int>(width, view, (value) => checkedInt(value, width * 8, signed));
 }

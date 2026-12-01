@@ -145,8 +145,7 @@ def test_swift_types_wrap_optional_implementable_interfaces():
         ("dart", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { async badge(): Badge; }", "Async operations on the managed targets pass interface references only"),
         ("dart", "interface Listener +cpp +dart { heard(): void; } record Badge { owner: Listener; } interface Desk +cpp { badge(): Badge; }", "Dart receives references only to interfaces it calls"),
         ("wasm", "interface Greeter +cpp { greet(): string; } record Crew { members: list<Greeter>; } interface Desk +cpp { crew(): Crew; }", "Lists of records currently require"),
-        ("kotlin", "interface Greeter +cpp { greet(): string; } interface Desk +cpp { all(): list<Greeter>; }", "Lists of records currently require"),
-        ("swift", "interface Greeter +cpp { greet(): string; } record Crew { members: list<Greeter>; } interface Desk +cpp { crew(): Crew; }", "Lists of records currently require"),
+        ("kotlin", "interface Greeter +cpp { greet(): string; } record Crew { members: list<Greeter>; } interface Desk +cpp { crew(): Crew; }", "Kotlin passes a list of interface references only"),
         ("swift", "interface Listener +swift { heard(): void; } record Tag { listener: Listener; } interface Desk +swift { async open(tag: Tag): void; }", "Async operations on the managed targets pass interface references only"),
     ],
 )
@@ -196,6 +195,17 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert "const auto status = polyglue_greetings_static_greeter_create(argument1, &value);" in glue
     assert "polyglue_wasm::Services::lend(key, WordBridge::polyglue_greetings_interface_listener_wasm_table, polyglue_greetings_interface_listener_bind, output);" in glue
     assert "polyglue_wasm_service_set_polyglue_greetings_interface_greeter" not in glue and "polyglue_greetings_interface_greeter_wasm_table" not in glue
+
+
+def test_wasm_void_listeners_may_return_a_value_but_not_a_promise(tmp_path):
+    compiler(tmp_path, WASM_GREETINGS).generate("wasm", tmp_path / "wasm")
+    script = (tmp_path / "wasm/polyglue-wasm.mjs").read_text(encoding="utf-8")
+    dispatcher = script[script.index("function polyglueDispatchListener") :]
+    dispatcher = dispatcher[: dispatcher.index("\n}\n")]
+
+    assert 'if (typeof value?.then === "function") {' in dispatcher
+    assert 'throw new TypeError("A synchronous operation must not return a Promise");' in dispatcher
+    assert "value !== undefined" not in dispatcher
 
 
 @pytest.mark.parametrize(("source", "code", "message"), [("interface Greeter +cpp { static name(): string; greet(): string; }", "WASM_NAME_COLLISION", "JavaScript static name: name")])

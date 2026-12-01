@@ -1,0 +1,58 @@
+enum Shelf { Front = 0, Back = 1 }
+
+flags Tag { Fresh = 1, Sale = 2 }
+
+enum Fault { Missing = 1, Locked = 2 }
+
+record Book {
+    title: string;
+    shelf: Shelf;
+}
+
+record Box {
+    books: list<Book>;
+    shelves: list<Shelf>;
+    tags: list<Tag>;
+}
+
+const LOWEST: int64 = -9223372036854775808;
+const HIGHEST: uint64 = 18446744073709551615;
+const NEGATIVE_ZERO: float64 = -0.0;
+const SMALLEST: float32 = 1.0e-45;
+const OPEN: bool = true;
+const GREETING: string = "Café";
+const FAVORITE: Shelf = Shelf.Back;
+const SPECIAL: Tag = Tag.Sale;
+const SHELVES: list<Shelf> = [Shelf.Back, Shelf.Front];
+const WORDS: list<string> = ["one", "two"];
+const LIMITS: array<int64> = [-9223372036854775808, 9223372036854775807];
+
+interface Reader +cpp +objc {
+    read(book: Book): int32;
+}
+
+interface Sorter +cpp +objc {
+    sort(books: list<Book>, shelves: list<Shelf>): list<Book>;
+}
+
+interface Lender +cpp +objc {
+    lend(title: string): Result<Book, Fault>;
+    returnBook(title: string): Result<void, Fault>;
+}
+
+interface Catalog +cpp {
+    static create(): Catalog;
+    find(title: string): Result<Book, Fault>;
+    remove(title: string): Result<void, Fault>;
+    books(): list<Book>;
+    count(books: list<Book>): int32;
+    pack(box: Box): Box;
+    tags(shelves: list<Shelf>): list<Tag>;
+    invalidShelves(): list<Shelf>;
+    visit(readers: list<Reader>, book: Book): int32;
+    readers(): list<Reader>;
+    order(sorter: Sorter, books: list<Book>): list<Book>;
+    borrow(lender: Lender, title: string): int32;
+    giveBack(lender: Lender, title: string): int32;
+    groups(values: list<list<Book>>): list<optional<Book>>;
+}

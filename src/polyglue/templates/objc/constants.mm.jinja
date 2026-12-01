@@ -1,0 +1,19 @@
+#import "polyglue-objc.h"
+
+// Each object constant is created once when the library loads and never changes.
+{% for constant in plan.constants %}
+{% set element = constant.type.array_element or constant.type.list_element %}
+{% set name = profile.constant_name(constant) %}
+{% if constant.type.value_kind and not element %}
+{{ profile.type(constant.type) }}const {{ name }} = {{ profile.constant_object(constant.type, constant.default, plan.enum_member_names) }};
+{% elif profile.is_array(constant.type) %}
+{% if constant.default.payload %}
+static const {{ element.c_name }} {{ name[:1] | lower }}{{ name[1:] }}Values[] = { {% for item in constant.default.payload %}{{ profile.constant_value(element, item, plan.enum_member_names) }}{% if not loop.last %}, {% endif %}{% endfor %} };
+{{ profile.type(constant.type) }}const {{ name }} = [[{{ profile.prefix }}{{ profile.array_name(constant.type) }} alloc] initWithValues:{{ name[:1] | lower }}{{ name[1:] }}Values count:{{ constant.default.payload | length }} error:nil];
+{% else %}
+{{ profile.type(constant.type) }}const {{ name }} = [[{{ profile.prefix }}{{ profile.array_name(constant.type) }} alloc] initWithValues:nullptr count:0 error:nil];
+{% endif %}
+{% elif element %}
+{{ profile.type(constant.type) }}const {{ name }} = @[{% for item in constant.default.payload %}{{ profile.constant_object(element, item, plan.enum_member_names) }}{% if not loop.last %}, {% endif %}{% endfor %}];
+{% endif %}
+{% endfor %}

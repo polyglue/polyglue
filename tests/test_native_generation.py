@@ -504,9 +504,6 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
     assert "::std::vector<Mode>{static_cast<Mode>(-7), static_cast<Mode>(5), static_cast<Mode>(-7)}" in cpp
     assert "listValues.viewNominal<polyglue_nominal_lists_flags_access>" in cpp
 
-    with pytest.raises(SemanticError, match=r"Enum and flags lists currently require the C or C\+\+ target"):
-        compiler.validate("swift")
-
     source = "enum Mode { Ready = 7 } interface Service { run(input: list<Mode>): list<Mode>; }"
     previous = Compiler.from_file(project(tmp_path / "previous", source)).validate("c")
     updated = Compiler.from_file(project(tmp_path / "updated", source.replace("Ready = 7", "Ready = 8"))).validate("c")
@@ -514,7 +511,7 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
 
     record_source = "record Entry { count: int32; } interface Service { run(input: list<Entry>): list<Entry>; }"
     with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
-        Compiler.from_file(project(tmp_path / "record", record_source)).validate("swift")
+        Compiler.from_file(project(tmp_path / "record", record_source)).validate("wasm")
 
     constant_source = "private const Pairs: list<list<int32>> = [[1]]; interface Service { run(): void; }"
     with pytest.raises(SemanticError, match="Expected a public record, variant, interface, callback, enum or flags declaration"):
@@ -955,11 +952,6 @@ def test_result_specializations_share_one_c_type_and_track_payload_shape(tmp_pat
     assert "::polyglue::Result<void, ::demo::Fault> end()" in header
     assert "typedef struct polyglue_demo_result_13_value_session_enum_fault" in (cpp / "polyglue-native.h").read_text(encoding="utf-8")
 
-    unsupported = Compiler.from_file(project(tmp_path / "managed", source.replace("async ", "")))
-
-    with pytest.raises(SemanticError, match="Result operations"):
-        unsupported.validate("objc")
-
     other = tmp_path / "other"
     other.mkdir()
     modified = source.replace("Invalid = 1", "Invalid = 2")
@@ -1208,7 +1200,7 @@ def test_buffers_reject_unsupported_positions_and_targets(tmp_path, source, targ
         Compiler.from_file(project(tmp_path, source)).validate(target)
 
 
-def test_record_lists_order_layouts_and_reject_recursion_and_managed_targets(tmp_path):
+def test_record_lists_order_layouts_and_reject_managed_targets(tmp_path):
     source = "record Point { x: int32; } record Shape { points: list<Point>; } interface Canvas { shapes(): list<Shape>; }"
     plan = Compiler.from_file(project(tmp_path / "plain", source)).validate("cpp")
 
@@ -1217,12 +1209,9 @@ def test_record_lists_order_layouts_and_reject_recursion_and_managed_targets(tmp
     inventory = {item.name: item for item in AbiInventory(plan).types}
     assert inventory["polyglue_demo_list_value_point"].layouts[0].size == 16 and inventory["polyglue_owned_polyglue_demo_list_value_shape"].ownership == "owned"
 
-    with pytest.raises(SemanticError, match="Recursive lists of records are not implemented"):
-        Compiler.from_file(project(tmp_path / "recursive", "record Node { children: list<Node>; }")).validate("cpp")
-
     for name, declarations in (("field", "record Point { x: int32; } record Shape { points: list<Point>; }"), ("result", "enum Failure { Missing = 1 } record Point { x: int32; } interface Canvas { load(): Result<list<Point>, Failure>; }")):
         with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
-            Compiler.from_file(project(tmp_path / name, declarations)).validate("kotlin")
+            Compiler.from_file(project(tmp_path / name, declarations)).validate("wasm")
 
 
 def test_variants_lower_tagged_cases_with_owned_and_plain_layouts(tmp_path):
@@ -1309,8 +1298,7 @@ def test_public_constants_join_the_contract_and_reject_unsupported_forms(tmp_pat
     assert fingerprint.semantic != {node.identity: node for node in updated.fingerprints}[("demo", "Limit")].semantic
 
     cases = (
-        ("swift", base, "Public constants currently require the C or C\\+\\+ target"),
-        ("cpp", "const Maybe: optional<int32> = null; interface Service { run(): void; }", "Public constants of this type are not implemented"),
+        ("cpp", "const Maybe: optional<list<int32>> = null; interface Service { run(): void; }", "Public constants of this type are not implemented"),
         ("cpp", "record Entry { id: int32; } const Entries: list<Entry> = []; interface Service { run(): void; }", "Public constants of this type are not implemented"),
         ("c", "enum Mode { Ready = 1 } const EnumModeReady: int32 = 1; interface Service { run(): void; }", "Native identifier collision: POLYGLUE_DEMO_ENUM_MODE_READY"),
     )
@@ -1472,7 +1460,7 @@ def test_overloads_get_signature_c_names_and_real_cpp_overloads(tmp_path):
         ("interface Service { find(id: int32): int32; find(name: string): int32; }", "kotlin", "Overloaded operations currently require the C or C\\+\\+ target"),
         ("interface Service { find(data: bytes): int32; find(data: list<uint8>): int32; }", "cpp", "Native identifier collision: find"),
         ("callback First(): void; callback Second(): void; interface Service { run(done: First): void; run(done: Second): void; }", "cpp", "Native identifier collision: run"),
-        ("interface Service { find(id: int32): int32; @c.name(\"find_int32\") lookup(): int32; find(name: string): int32; }", "c", "Native identifier collision: find_int32"),
+        ('interface Service { find(id: int32): int32; @c.name("find_int32") lookup(): int32; find(name: string): int32; }', "c", "Native identifier collision: find_int32"),
         ("interface Parent { find(id: int32): int32; } interface Child : Parent { find(name: string): int32; }", "cpp", "An operation that overloads an inherited operation is not implemented"),
     ],
 )
@@ -1554,7 +1542,7 @@ def test_nested_collections_and_optional_elements_order_their_element_layouts(tm
     assert board.fields[2].type.record_element.record_element.owned_name == "polyglue_owned_polyglue_demo_value_player" and board.fields[3].type.optional_payload.owned_name == "polyglue_owned_polyglue_demo_value_player"
 
     with pytest.raises(SemanticError, match="Lists of records currently require the C or C\\+\\+ target"):
-        Compiler.from_file(project(tmp_path / "kotlin", "interface League { grid(): list<list<int32>>; }")).validate("kotlin")
+        Compiler.from_file(project(tmp_path / "wasm", "interface League { grid(): list<list<int32>>; }")).validate("wasm")
 
 
 def test_sets_and_maps_lower_distinct_key_arrays(tmp_path):

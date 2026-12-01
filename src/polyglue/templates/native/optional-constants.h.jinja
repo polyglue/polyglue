@@ -1,0 +1,7 @@
+{% for constant in plan.constants if constant.type.optional_payload %}
+{% if constant.default.payload is none %}
+static const {{ constant.type.c_name }} {{ constant.c_name }} = {{ plan.guard }}_ZERO;
+{% else %}
+static const {{ constant.type.c_name }} {{ constant.c_name }} = { 1, {{ c_scalar(constant.type.optional_payload, constant.default, members) }} };
+{% endif %}
+{% endfor %}

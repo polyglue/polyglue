@@ -4,11 +4,17 @@ import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% 
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
 import { WasmBridge } from "./support/wasm/wasm-bridge.mjs";
-import { decodeBoolean, decodeFloat, decodeInteger, {% if plan.optionals %}decodeOptional, {% endif %}encodeFloat, requireBoolean, requireFloat, requireInteger, requireObject, requireRecord } from "./support/wasm/word-values.mjs";
+import { decodeBoolean, decodeFloat, decodeInteger, {% if plan.optionals %}decodeOptional, {% endif %}{% if plan.results %}decodeResult, {% endif %}encodeFloat, requireBoolean, requireFloat, requireInteger, requireObject, requireRecord{% if plan.results %}, requireResult{% endif %} } from "./support/wasm/word-values.mjs";
 
 export { PolyGlueError, PolyGlueStatus };
 
 {% include "wasm/enums.mjs.jinja" %}
+{% for constant in plan.constants %}
+export const {{ constant.cpp_name }} = {{ profile.constant_value(constant.type, constant.default) }};
+{% if loop.last %}
+
+{% endif %}
+{% endfor %}
 {% for record in plan.records %}
 {% set all_fields = profile.layout.fields(record.fields) %}
 {% set required_fields = all_fields | rejectattr("0.omittable") | list %}
@@ -107,8 +113,9 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
             {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
             return output;
 {% else %}
-            if (value !== undefined) {
-                throw new TypeError("A synchronous void operation must return undefined");
+            // A void operation ignores the returned value, as TypeScript allows, but a provider must not answer asynchronously.
+            if (typeof value?.then === "function") {
+                throw new TypeError("A synchronous operation must not return a Promise");
             }
 
             return new BigUint64Array();

@@ -20,11 +20,15 @@ class ByteArrays {
        public:
         polyglue_bytes_view view() const noexcept { return {static_cast<const std::uint8_t*>(storage.get()), storedSize}; }
 
+        // Values decoded from this snapshot, such as the elements of a list of records, stay alive as long as the snapshot.
+        void keep(std::shared_ptr<void> value) { retained.push_back(std::move(value)); }
+
        private:
         friend class ByteArrays;
         std::unique_ptr<void, decltype(&std::free)> storage{nullptr, std::free};
         std::uint64_t storedSize = 0;
         std::vector<polyglue_bytes_view> elements;
+        std::vector<std::shared_ptr<void>> retained;
     };
 
     ByteArrays(JNIEnv* env, jobjectArray array) noexcept : storedEnv(env), storedArray(array) {}

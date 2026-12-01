@@ -1,0 +1,40 @@
+{% set success, failure = result.result_arguments %}
+{% set name = profile.prefix ~ profile.result_name(result) %}
+{% set imports, classes, protocols = profile.forward_declarations([success, failure]) %}
+#pragma once
+
+#import <Foundation/Foundation.h>
+{% for header in imports %}
+#import "{{ header }}.h"
+{% endfor %}
+{% for class in classes %}
+@class {{ class }};
+{% endfor %}
+{% for protocol in protocols %}
+@protocol {{ protocol }};
+{% endfor %}
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// The success or business failure of an operation. A runtime failure arrives as an NSError instead.
+NS_SWIFT_NAME({{ profile.result_name(result) }})
+__attribute__((objc_subclassing_restricted))
+@interface {{ name }} : NSObject
+@property (nonatomic, readonly) BOOL isSuccess;
+{% if success.c_name != "void" %}
+/// The success value. It is {{ "nil" if profile.is_object(success) else "zero" }} when the result is a failure.
+@property (nonatomic, readonly{% if profile.is_object(success) %}, nullable, strong{% endif %}) {{ profile.type(success) }}{% if not profile.is_object(success) %} {% endif %}value;
+{% endif %}
+/// The business failure. It is {{ "nil" if profile.is_object(failure) else "zero" }} when the result is a success.
+@property (nonatomic, readonly{% if profile.is_object(failure) %}, nullable, strong{% endif %}) {{ profile.type(failure) }}{% if not profile.is_object(failure) %} {% endif %}error;
++ (instancetype)new NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
+{% if success.c_name == "void" %}
++ (instancetype)success NS_SWIFT_NAME(success());
+{% else %}
++ (instancetype)successWithValue:({{ profile.parameter_type(success) }})value NS_SWIFT_NAME(success(_:));
+{% endif %}
++ (instancetype)failureWithError:({{ profile.parameter_type(failure) }})error NS_SWIFT_NAME(failure(_:));
+@end
+
+NS_ASSUME_NONNULL_END

@@ -1,15 +1,5 @@
 {% set element = list.record_element %}
 {% set owned_element = element.owned_name or element.c_name %}
-typedef struct {{ list.c_name }} {
-    const {{ element.c_name }} *items;
-    uint64_t count;
-} {{ list.c_name }};
-
-typedef struct {{ list.owned_name }} {
-    {{ owned_element }} *items;
-    uint64_t count;
-} {{ list.owned_name }};
-
 static inline int polyglue_private_empty_{{ list.owned_name }}(const {{ list.owned_name }} *value) {
     return value->items == NULL && value->count == 0;
 }

@@ -282,7 +282,8 @@ In TypeScript, `set`, `get` and `observe` are typed by the token. The full examp
 | `array<int8>`, `array<int16>`, `array<int32>`, `array<int64>` | `Int8Array`, `Int16Array`, `Int32Array`, `BigInt64Array` |
 | `array<uint8>`, `array<uint16>`, `array<uint32>`, `array<uint64>` | `Uint8Array`, `Uint16Array`, `Uint32Array`, `BigUint64Array` |
 | `array<float32>`, `array<float64>` | `Float32Array`, `Float64Array` |
-| `list<T>` of scalars, `string` or `bytes` | `ReadonlyArray<T>` |
+| `list<T>` of scalars, `string`, `bytes`, enums or flags | `ReadonlyArray<T>` |
+| `Result<T, E>` | `{ ok: true; value: T } \| { ok: false; error: E }` |
 | `interface Store` | `Store` |
 | `void` | `void` |
 
@@ -423,6 +424,51 @@ const blobs: ReadonlyArray<Uint8Array> = store.blobs([new Uint8Array([0, 255])])
 
 Lists keep order, duplicates and empty elements. Every element is checked and copied, so changing a returned list does not change anything on the other side.
 
+A list of enums or flags holds their values. An element that the IDL does not declare fails with `PolyGlueError` whose `status` is `PolyGlueStatus.InvalidArgument` when you pass it, and `PolyGlueStatus.InvalidDescriptor` when the other language returns it.
+
+```ts
+const modes: ReadonlyArray<Mode> = checker.modes([Mode.On, Mode.Auto]);
+```
+
+### Results
+
+A `Result<T, E>` return value is a frozen object tagged by `ok`. TypeScript sees a discriminated union, so you reach `value` or `error` after checking `ok`. A `Result<void, E>` success has no `value`.
+
+```idl
+enum Denial { Locked = 1, Expired = 2 }
+interface Checker { login(user: string): Result<int32, Denial>; }
+```
+
+```ts
+const login = checker.login("ana");
+
+if (login.ok) {
+    console.log(login.value);
+} else {
+    console.log(login.error === Denial.Locked);
+}
+```
+
+A business error is an ordinary failure result, never an exception. A JavaScript implementation returns `{ ok: true, value }` or `{ ok: false, error }`. Returning anything without a boolean `ok` is a runtime failure, so the caller gets `PolyGlueError`, not a business error.
+
+### Constants
+
+A public constant becomes a frozen export named in SCREAMING_SNAKE_CASE. A 64-bit constant is a `bigint` with its exact value, a float keeps its exact value and sign, including `-0`, and a list or array constant is a frozen array.
+
+```idl
+const LARGEST: uint64 = 18446744073709551615;
+const NAMES: list<string> = ["a", "b"];
+```
+
+```ts
+import { LARGEST, NAMES } from "./generated/polyglue-wasm.mjs";
+
+const largest: bigint = LARGEST;
+const first: string | undefined = NAMES[0];
+```
+
+These snippets come from [examples/wasm/checks](../../examples/wasm/checks), which the WASM workflow builds and runs in Node and Chromium.
+
 ### Interfaces
 
 An interface becomes a TypeScript interface plus a runtime export with the same name that `services` uses as its token.
@@ -441,7 +487,7 @@ store.reset();
 store.close();
 ```
 
-Provider methods must return synchronously. If a JavaScript provider throws or returns a `Promise`, the caller gets the status `PolyGlueStatus.ProviderFailed`.
+Provider methods must return synchronously. If a JavaScript provider throws or returns a `Promise`, the caller gets the status `PolyGlueStatus.ProviderFailed`. A method declared `void` may return any other value, such as an arrow function that returns `push`, and PolyGlue ignores it.
 
 ### Static factories and interface values
 
@@ -500,12 +546,10 @@ The C functions now use `acme_store` instead of `store`, for example `polyglue_d
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
 - Async operations and `Promise` results.
-- `Result` return types.
-- Lists of records or enums.
+- Lists of records.
 - Sets and maps.
 - Variants.
 - `date`, `timestamp` and `duration`.
-- Public constants.
 - Interface references inside lists.
 - Interface inheritance.
 - Overloads.

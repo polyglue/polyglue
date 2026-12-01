@@ -1,0 +1,19 @@
+{% set imports = profile.forward_declarations(plan.constants | map(attribute="type") | list)[0] %}
+#pragma once
+
+#import <Foundation/Foundation.h>
+{% for header in imports %}
+#import "{{ header }}.h"
+{% endfor %}
+
+NS_ASSUME_NONNULL_BEGIN
+
+{% for constant in plan.constants %}
+{% if constant.type.array_element or constant.type.list_element or constant.type.value_kind %}
+FOUNDATION_EXPORT {{ profile.type(constant.type) }}const {{ profile.constant_name(constant) }} NS_SWIFT_NAME({{ profile.constant_swift_name(constant) }});
+{% else %}
+static const {{ profile.type(constant.type) }} {{ profile.constant_name(constant) }} NS_SWIFT_NAME({{ profile.constant_swift_name(constant) }}) = {{ profile.constant_value(constant.type, constant.default, plan.enum_member_names) }};
+{% endif %}
+{% endfor %}
+
+NS_ASSUME_NONNULL_END

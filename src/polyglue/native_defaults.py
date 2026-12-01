@@ -117,8 +117,14 @@ def kotlin_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
     if native_type.boolean:
         return str(payload).lower()
 
+    # The negated literal of a signed minimum does not fit its own type in Kotlin, so the minimum is named.
+    minimums = {"int8_t": ("Byte", -(1 << 7)), "int16_t": ("Short", -(1 << 15)), "int32_t": ("Int", -(1 << 31)), "int64_t": ("Long", -(1 << 63))}
+
+    if native_type.c_name in minimums and payload == minimums[native_type.c_name][1]:
+        return f"kotlin.{minimums[native_type.c_name][0]}.MIN_VALUE"
+
     if native_type.c_name == "int64_t":
-        return "kotlin.Long.MIN_VALUE" if payload == -(1 << 63) else f"{payload}L"
+        return f"{payload}L"
 
     suffix = {"int8_t": ".toByte()", "int16_t": ".toShort()", "uint8_t": "u.toUByte()", "uint16_t": "u.toUShort()", "uint32_t": "u", "uint64_t": "uL"}.get(native_type.c_name, "")
 

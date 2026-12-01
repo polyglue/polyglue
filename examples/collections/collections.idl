@@ -1,0 +1,53 @@
+enum Mode { Ready = 7, Busy = -3 }
+
+flags Access { Read = 1, Write = 2 }
+
+record Item {
+    name: string;
+    modes: list<Mode>;
+    weight: optional<float64>;
+}
+
+record Shelf {
+    label: string;
+    items: list<Item>;
+    spots: list<optional<int32>>;
+    grid: list<list<int32>>;
+    access: list<Access>;
+}
+
+public const Lowest: int32 = -2147483648;
+public const Biggest: uint64 = 18446744073709551615;
+public const NegativeZero: float64 = -0.0;
+public const Labels: list<string> = ["north", "south"];
+public const Steps: array<int16> = [-32768, 7];
+public const Preferred: Mode = Mode.Busy;
+
+/// A reader is implemented in C++ and reaches Kotlin inside lists.
+interface Reader +cpp {
+    name(): string;
+}
+
+/// A sorter is implemented in Kotlin, and C++ hands it a list of records.
+interface Sorter +cpp +kotlin {
+    sort(items: list<Item>): list<Item>;
+}
+
+/// A relay is implemented in Kotlin and hands a list of C++ readers back to C++.
+interface Relay +cpp +kotlin {
+    pass(readers: list<Reader>): list<Reader>;
+}
+
+/// The catalog is implemented in C++ and exercises lists of enums, flags, records, optionals, inner lists and references.
+interface Catalog +cpp {
+    static create(): Catalog;
+    modes(input: list<Mode>): list<Mode>;
+    access(input: list<Access>): list<Access>;
+    shelf(label: string, items: list<Item>): Shelf;
+    count(shelf: Shelf): int32;
+    readers(count: int32): list<Reader>;
+    names(readers: list<Reader>): list<string>;
+    sortWith(sorter: Sorter, items: list<Item>): list<Item>;
+    relay(relay: Relay, count: int32): list<string>;
+    undeclared(): list<Mode>;
+}

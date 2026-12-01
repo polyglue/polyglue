@@ -79,7 +79,7 @@ namespace {{ plan.namespace }}::detail {
 class WordBridge {
    public:
 {% filter indent(4, first=true) %}
-{% for layout in plan.value_layouts %}
+{% for layout in plan.value_layouts + plan.results %}
 {{ codec(layout, profile, jni=false, packed_lists=plan.lists) | trim }}
 
 {% endfor %}

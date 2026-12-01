@@ -1,0 +1,74 @@
+{% include "kotlin/package.kt.jinja" %}
+
+import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.RecordListReader
+import polyglue.support.RecordListWriter
+
+{% for list in profile.record_lists(plan) %}
+{% set element = list.record_element %}
+{% set width = profile.layout.width(element) %}
+{% set slots = profile.layout.byte_slots(element) | map(attribute=0) | list %}
+{% set handles = element.captures_providers %}
+{% set slot_array = "kotlin.intArrayOf(" ~ (slots | join(", ")) ~ ")" %}
+{% set words_used = not (element.value_kind or element.array_element or element.list_element) %}
+internal fun polyglueWrite_{{ list.c_name }}(value: {{ profile.type(list) }}, failure: kotlin.Int{% if handles %}, exchange: polyglue.support.PolyGlueExchange{% endif %}): kotlin.ByteArray {
+    val writer = RecordListWriter(value.size, {{ slot_array }})
+
+    for (item in value) {
+        val words = kotlin.LongArray({{ width }})
+{% if slots %}
+        val bytes = kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }})
+{% endif %}
+        {{ profile.encode(element, "item", "words", 0, "bytes" if slots else "null", "failure", "exchange") }}
+        writer.element(words, {{ "bytes" if slots else "null" }}, failure)
+    }
+
+    return writer.toByteArray()
+}
+
+{% if handles %}
+// An element that fails to decode closes the references already adopted, so a failed list leaks no provider.
+{% endif %}
+internal fun polyglueRead_{{ list.c_name }}(value: kotlin.ByteArray?{% if handles %}, exchange: polyglue.support.PolyGlueExchange{% endif %}): {{ profile.type(list) }} {
+    val reader = RecordListReader(value, {{ width }}, {{ slot_array }})
+    val items = java.util.ArrayList<{{ profile.type(element) }}>(reader.count)
+{% if handles %}
+
+    try {
+        repeat(reader.count) {
+{% if words_used %}
+            val words = reader.words()
+{% else %}
+            reader.words()
+{% endif %}
+{% if slots %}
+            val bytes = reader.bytes()
+{% endif %}
+            items.add({{ profile.decode(element, "words", 0, "bytes" if slots else "null", "exchange") }})
+        }
+
+        reader.finish()
+    } catch (error: PolyGlueRuntimeError) {
+        items.forEach { (it as? kotlin.AutoCloseable)?.close() }
+        throw error
+    }
+{% else %}
+
+    repeat(reader.count) {
+{% if words_used %}
+        val words = reader.words()
+{% else %}
+        reader.words()
+{% endif %}
+{% if slots %}
+        val bytes = reader.bytes()
+{% endif %}
+        items.add({{ profile.decode(element, "words", 0, "bytes" if slots else "null", "exchange") }})
+    }
+
+    reader.finish()
+{% endif %}
+    return java.util.Collections.unmodifiableList(items)
+}
+
+{% endfor %}

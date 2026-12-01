@@ -264,6 +264,7 @@ Run an example from the repository root with `sh examples/flutter/login/check.sh
 | `array<float32>`, `array<float64>` | `Float32List`, `Float64List` |
 | `list<T>` of scalars | `List<bool>`, `List<int>`, `List<BigInt>` or `List<double>` |
 | `list<string>`, `list<bytes>` | `List<String>`, `List<Uint8List>` |
+| `list<E>` of an enum or flags | `List<E>` |
 | `Result<T, E>` | `Result<T, E>` |
 | `Result<void, E>` | `VoidResult<E>` |
 | `async` operation returning `T` | `Future<T>` |
@@ -398,6 +399,43 @@ final names = store.echo(['first', '', 'first']);
 
 Lists keep order, duplicates and empty elements. Returned lists are read-only snapshots.
 
+Lists of enums and flags work the same way. Each element goes through the type's own `fromRawValue` or `fromBits`, so a value the IDL does not declare fails with a `PolyGlueError`. This comes from [lists_check.dart](../../examples/dart/lists/lists_check.dart).
+
+```idl
+interface Catalog +cpp {
+    static create(): Catalog;
+    modes(input: list<Mode>): list<Mode>;
+    grants(input: list<Access>): list<Access>;
+}
+```
+
+```dart
+final catalog = Catalog.create();
+final modes = catalog.modes([Mode.Pending, Mode.Active]);
+final grants = catalog.grants([Access.Read, Access.Write | Access.Remote]);
+catalog.close();
+```
+
+### Constants
+
+A public constant becomes a top-level declaration in camelCase, exported from the package. A value Dart can evaluate at compile time is `const`. A `BigInt`, an array or a list of `BigInt` is `final` over an unmodifiable value, so nobody can change it. This comes from [constants_check.dart](../../examples/dart/constants/constants_check.dart).
+
+```idl
+const MaxItems: uint32 = 128;
+const Largest: uint64 = 18446744073709551615;
+const Levels: list<Level> = [Level.Low, Level.High];
+const Weights: array<float64> = [0.5, -0.0, 1e308];
+```
+
+```dart
+const int maxItems = 128;
+final BigInt largest = BigInt.parse('18446744073709551615');
+const List<Level> levels = [Level.Low, Level.High];
+final Float64List weights = Float64List.fromList([0.5, -0.0, 1e+308]).asUnmodifiableView();
+```
+
+Every value is exact: 64-bit integers keep their full range as `BigInt`, and floats keep their bits, including `-0.0`. A constant named like a Dart keyword, such as `Late`, fails at generation time.
+
 ### Interfaces
 
 An interface that Dart may implement becomes an `abstract interface class`. Implement it in Dart and set it with `services.set`, or get the current implementation with `services.get`.
@@ -516,11 +554,11 @@ In a module named `shop`, the C bind function becomes `polyglue_shop_interface_k
 
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
-- Lists of records, enums or flags.
+- Lists of records and lists of interface references.
 - Sets and maps.
 - Variants.
 - `date`, `timestamp` and `duration`.
-- Public constants.
+- Optional and `bytes` constants.
 - Interface references in lists, inside the values of async operations and to interfaces with async operations.
 - Interface inheritance.
 - Overloads.

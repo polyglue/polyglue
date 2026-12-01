@@ -1,7 +1,7 @@
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from polyglue.name_words import NAME_WORDS
 from polyglue.naming_rule import NamingRule
 
 CASES = ("PascalCase", "camelCase", "snake_case", "SCREAMING_SNAKE_CASE")
@@ -25,25 +25,7 @@ class NamingPolicy:
 
     def apply(self, category: str, name: str) -> str:
         rule = self.rule(category)
-        words = split_words(name)
-
-        if rule.case == "PascalCase":
-            stem = "".join(word.capitalize() for word in words)
-        elif rule.case == "camelCase":
-            pascal = "".join(word.capitalize() for word in words)
-            stem = pascal[:1].lower() + pascal[1:]
-        elif rule.case == "snake_case":
-            stem = "_".join(words)
-        else:
-            stem = "_".join(words).upper()
-
-        return f"{rule.prefix}{stem}{rule.suffix}"
-
-
-def split_words(name: str) -> list[str]:
-    first = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", name)
-    second = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", first)
-    return [word for word in second.lower().split("_") if word]
+        return f"{rule.prefix}{NAME_WORDS.resolve(name, rule.case)}{rule.suffix}"
 
 
 DEFAULT_NAMING = NamingPolicy()

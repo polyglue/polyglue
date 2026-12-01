@@ -111,10 +111,18 @@ static inline {{ list.c_name }} polyglue_private_list_{{ list.c_name }}(polyglue
 {% include "native/constants.h.jinja" %}
 
 {% endif %}
+{% if plan.recursive %}
+{% include "native/recursive-records.h.jinja" %}
+
+{% endif %}
 {% for layout in plan.value_layouts %}
 {% if layout.record_element is defined and layout.record_element %}
 {% set list = layout %}
+{% include "native/record-list-types.h.jinja" %}
+{% if list.record_element.c_name not in plan.recursive %}
+
 {% include "native/record-list.h.jinja" %}
+{% endif %}
 
 {% elif layout.set_key is defined and layout.set_key %}
 {% set keyed = layout %}
@@ -147,6 +155,14 @@ static inline int polyglue_private_valid_{{ record.type.c_name }}({{ record.type
 
 {% endif %}
 {% endfor %}
+{% for list in plan.record_lists if list.record_element.c_name in plan.recursive %}
+{% include "native/record-list.h.jinja" %}
+
+{% endfor %}
+{% if plan.constants | selectattr("type.optional_payload") | list %}
+{% include "native/optional-constants.h.jinja" %}
+
+{% endif %}
 {% for alias in plan.aliases %}
 typedef {{ alias.type.c_name }} {{ alias.c_name }};
 

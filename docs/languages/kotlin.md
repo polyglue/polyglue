@@ -268,6 +268,41 @@ val names = stats.names(listOf(1uL, 2uL))
 
 Arrays of unsigned numbers use Kotlin's unsigned arrays, such as `ULongArray`, which need `@OptIn(ExperimentalUnsignedTypes::class)`.
 
+Lists can also hold enums, flags, records, optionals, inner lists and interfaces.
+
+```idl
+enum Mode { Ready = 7, Busy = -3 }
+record Point { x: int32; y: int32; }
+
+interface Canvas {
+    modes(): list<Mode>;
+    draw(points: list<Point>): int32;
+    rows(): list<list<int32>>;
+}
+```
+
+```kotlin
+val modes = canvas.modes()
+val drawn = canvas.draw(listOf(Point(1, 2), Point(3, 4)))
+```
+
+Every list you receive is read-only. An enum or flags element that the IDL does not declare fails with `PolyGlueStatus.InvalidArgument`. A list of interfaces works as a whole argument or result of a synchronous operation. A list element cannot hold another list of records or interfaces yet.
+
+### Constants
+
+```idl
+public const MaxRetries: int32 = 3;
+public const Names: list<string> = ["ana", "bia"];
+```
+
+```kotlin
+import com.example.greetings.MAX_RETRIES
+
+val limit = MAX_RETRIES
+```
+
+Constants are top-level `val`s named in `SCREAMING_SNAKE_CASE`. Java code reads them from the `PolyGlueConstants` class. A list constant is read-only, and an array constant returns a new copy each time you read it.
+
 ### Async operations
 
 ```idl
@@ -315,10 +350,10 @@ An implementation returns `PolyGlueResult.Success(token)` or `PolyGlueResult.Fai
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- Lists of records and enums, sets and maps
+- Sets and maps, and list elements that hold lists of records or interfaces
 - Variants, `date`, `timestamp` and `duration`
-- Constants
-- Lists of interfaces, interfaces inside the values of async operations, inheritance and overloads
+- Optional and `bytes` constants
+- Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance and overloads
 - Generic records
 - Callbacks and streams
 - `DataView`, `MutableDataView` and `DataRef`

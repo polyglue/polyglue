@@ -292,6 +292,21 @@ export class ByteValues {
         return kind === "bool" ? Array.from(array, Boolean) : Array.from(array);
     }
 
+    // An enum or flags list from native code is checked element by element, so an undeclared value fails as an invalid descriptor.
+    readCheckedList(index, kind, check) {
+        return Array.from(this.readArray(index, kind), (item) => {
+            try {
+                return check(item);
+            } catch (error) {
+                if (error instanceof TypeError || error instanceof RangeError) {
+                    throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
+                }
+
+                throw error;
+            }
+        });
+    }
+
     readValueList(index, text) {
         const view = this.#read(index);
 

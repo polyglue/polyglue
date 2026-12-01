@@ -7,6 +7,14 @@
         return decoded;
     }
 }
+{% elif type.record_element and jni %}
+{
+    const auto decoded = JniBridge::{{ ("read_" ~ type.c_name) | camel }}({{ references }}, {{ offset }}, {{ buffers }}[{{ offset }}], {{ invalid }}, {{ value }});
+
+    if (decoded != POLYGLUE_OK) {
+        return decoded;
+    }
+}
 {% elif type.list_element %}
 {
     polyglue_list_view view{};
@@ -76,6 +84,14 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {% if type.record or type.result_arguments or type.optional_payload %}
 {
     const auto encoded = {{ "JniBridge" if jni else "WordBridge" }}::{{ ("write_" ~ type.c_name) | camel }}({{ value }}, {{ words }}, {{ offset }}, {{ references }});
+
+    if (encoded != POLYGLUE_OK) {
+        return encoded;
+    }
+}
+{% elif type.record_element and jni %}
+{
+    const auto encoded = JniBridge::{{ ("write_" ~ type.c_name) | camel }}({{ value }}, {{ references }}, {{ offset }});
 
     if (encoded != POLYGLUE_OK) {
         return encoded;

@@ -2,7 +2,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
-from graphlib import CycleError, TopologicalSorter
+from graphlib import TopologicalSorter
 
 from polyglue.annotation_catalog import ANNOTATIONS
 from polyglue.annotation_validation import annotation_string
@@ -42,8 +42,8 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 ASYNC_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
-RESULT_TARGETS = {"c", "cpp", "dart", "kotlin", "swift"}
 REFERENCE_TARGETS = {"c", "cpp"}
+RECORD_LIST_TARGETS = {"c", "cpp", "swift", "objc", "kotlin"}
 NAMES = frozenset({("c", "name"), ("cpp", "name")})
 VOID = NativeType(("void",), "void", "void")
 CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
@@ -170,9 +170,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
                     continue
 
         if declaration.public and isinstance(declaration.body, ConstantBody):
-            if target not in REFERENCE_TARGETS:
-                raise unsupported("Public constants currently require the C or C++ target", declaration.span)
-
             c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, "constants")
             macro = f"{prefix}_{c_name}".upper()
             reserve(macro, constants, declaration.span)
@@ -248,10 +245,41 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         records[identity] = NativeRecord(types[identity], with_defaults(analysis, lower_fields(source, scope, types, prefix, naming), declaration.body))
 
     record_graph = {}
+    record_edges = {}
 
     for identity, record in records.items():
-        dependencies = (dependency for field in record.fields for dependency in record_dependencies(field.type))
-        record_graph[identity] = tuple(dependency.identity for dependency in dependencies if dependency.identity in records)
+        edges = tuple(edge for field in record.fields for edge in record_links(field.type) if edge[0] in records)
+        record_edges[identity] = edges
+        record_graph[identity] = tuple(dependency for dependency, _ in edges)
+
+    record_spans = {identity: entries[identity][0].span if identity in entries else source_span for identity in records}
+    recursive = recursive_records(record_edges, record_spans)
+
+    if recursive and target not in REFERENCE_TARGETS:
+        raise unsupported("Records that list themselves currently require the C or C++ target", record_spans[min(recursive)])
+
+    # A record that lists itself, directly or through other records, owns its list, so every record in the cycle is owned before any of them is lowered.
+    for identity in sorted(recursive):
+        types[identity] = replace(types[identity], owned_name=f"polyglue_owned_{types[identity].c_name}", captures_list=True)
+
+    captures_changed = bool(recursive)
+
+    while captures_changed:
+        captures_changed = False
+
+        for identity in sorted(recursive):
+            resolved = tuple(resolve_record_type(field.type, types) for field in records[identity].fields)
+            current = types[identity]
+            providers = current.captures_providers or any(item.captures_providers for item in resolved)
+            buffers = current.captures_buffers or any(item.captures_buffers for item in resolved)
+
+            if (providers, buffers) != (current.captures_providers, current.captures_buffers):
+                types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers)
+                captures_changed = True
+
+    # A list inside a cycle needs only a forward declaration of its element, so the order ignores the edges within a cycle.
+    for identity in recursive:
+        record_graph[identity] = tuple(dependency for dependency in record_graph[identity] if dependency not in recursive)
 
     layouts: dict[str, NativeRecord | NativeType] = {}
     arrays: dict[str, NativeType] = {}
@@ -260,10 +288,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     for definition in enums:
         graph.add(enum_node(definition))
 
-    try:
-        record_order = tuple(TopologicalSorter(record_graph).static_order())
-    except CycleError as error:
-        raise unsupported("Recursive lists of records are not implemented", entries[error.args[1][0]][0].span) from error
+    record_order = tuple(TopologicalSorter(record_graph).static_order())
 
     for identity in record_order:
         record = records[identity]
@@ -277,7 +302,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             if reaches(field.type, "set_key") and target not in REFERENCE_TARGETS:
                 raise unsupported("Sets and maps currently require the C or C++ target", entries[identity][0].span)
 
-            if reaches(field.type, "record_element") and target not in REFERENCE_TARGETS:
+            if reaches(field.type, "record_element") and target not in RECORD_LIST_TARGETS:
                 raise unsupported("Lists of records currently require the C or C++ target", entries[identity][0].span)
 
             if field.type.captures_buffers and target not in REFERENCE_TARGETS:
@@ -353,13 +378,10 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     lowered_constants = []
 
     for identity, declaration, scope, macro, cpp_name in public_constants:
-        constant = lower_constant(analysis, declaration, scope, types, prefix, macro, cpp_name)
+        constant = lower_constant(analysis, declaration, scope, types, prefix, macro, cpp_name, target)
         collect_layouts(layouts, arrays, lists, (constant.type,))
         graph.add(constant_node(identity, constant))
         lowered_constants.append((identity, constant))
-
-    if target not in {"c", "cpp"} and any(item.array_element is not None and item.array_element.nominal for item in arrays.values()):
-        raise unsupported("Enum and flags lists currently require the C or C++ target", source_span)
 
     # An alias shares the type of its instance, so only declarations that own their type are fingerprinted.
     owned = {identity for identity in entries if identity in types and types[identity].identity == identity}
@@ -375,17 +397,39 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     final_aliases = tuple(replace(alias, type=types[alias.type.identity]) for alias in aliases)
     constant_fields = tuple(constant for _, constant in lowered_constants)
     guard = prefix.upper() + "_NATIVE"
-    return NativePlan(module, namespace, guard, tuple(layouts.values()), tuple(interfaces), tuple(enums), tuple(results.values()), tuple(arrays.values()), tuple(lists.values()), (), fingerprints, tuple(streams.values()), constant_fields, tuple(sorted(templates.items())), final_aliases)
+    return NativePlan(
+        module,
+        namespace,
+        guard,
+        tuple(layouts.values()),
+        tuple(interfaces),
+        tuple(enums),
+        tuple(results.values()),
+        tuple(arrays.values()),
+        tuple(lists.values()),
+        (),
+        fingerprints,
+        tuple(streams.values()),
+        constant_fields,
+        tuple(sorted(templates.items())),
+        final_aliases,
+        frozenset(types[identity].c_name for identity in recursive),
+    )
 
 
-# A public constant holds an evaluated value, so only scalars, text, enums, flags and their lists and arrays are materialized.
-def lower_constant(analysis: SourceAnalysis, declaration: Declaration, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, macro: str, cpp_name: str) -> NativeField:
+# A public constant holds an evaluated value, so only scalars, text, bytes, enums, flags, their optionals and their lists and arrays are materialized.
+def lower_constant(analysis: SourceAnalysis, declaration: Declaration, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, macro: str, cpp_name: str, target: str) -> NativeField:
     assert isinstance(declaration.body, ConstantBody)
     native_type = lower_type(declaration.body.type, scope, types, prefix)
     element = native_type.array_element or native_type.list_element
+    single = native_type.optional_payload or native_type
+    native_only = native_type.optional_payload is not None or single.value_kind == "POLYGLUE_VALUE_BYTES"
 
-    if not constant_element(native_type) and (element is None or not constant_element(element)):
-        raise unsupported("Public constants of this type are not implemented. Use a scalar, string, enum, flags or a list or array of them", declaration.span)
+    if not constant_element(single) and single.value_kind != "POLYGLUE_VALUE_BYTES" and (element is None or not constant_element(element)):
+        raise unsupported("Public constants of this type are not implemented. Use a scalar, string, bytes, enum, flags, an optional of them or a list or array of them", declaration.span)
+
+    if native_only and target not in REFERENCE_TARGETS:
+        raise unsupported("Optional and bytes constants currently require the C or C++ target", declaration.span)
 
     span = declaration.body.value.span
     value = analysis.collection_values[span] if element is not None else analysis.scalar_values[span]
@@ -412,6 +456,10 @@ def with_defaults(analysis: SourceAnalysis, fields: tuple[NativeField, ...], bod
 
         if payload.array_element is not None or payload.list_element is not None:
             value = analysis.collection_values[literal.span]
+
+        # A bytes literal is evaluated for constants. Record fields do not render bytes defaults yet.
+        if payload.value_kind == "POLYGLUE_VALUE_BYTES" and literal.kind != LiteralKind.NULL:
+            value = None
 
         if value is None:
             if literal.kind != LiteralKind.NULL:
@@ -480,13 +528,44 @@ def substitute(node: TypeExpression, parameters: Mapping[str, TypeExpression]) -
 
 
 # The records that a field reaches through optionals and list elements, which must be lowered before the record that holds the field.
-def record_dependencies(native_type: NativeType) -> Iterator[NativeType]:
+# Each record a type holds, with whether it is held through a list element and so has no fixed place inside the holder.
+def record_links(native_type: NativeType, listed: bool = False) -> Iterator[tuple[tuple[str, ...], bool]]:
     if native_type.record:
-        yield native_type
+        yield native_type.identity, listed
 
-    for inner in (native_type.optional_payload, native_type.record_element, native_type.map_value):
+    for inner in (native_type.optional_payload, native_type.map_value):
         if inner is not None:
-            yield from record_dependencies(inner)
+            yield from record_links(inner, listed)
+
+    if native_type.record_element is not None:
+        yield from record_links(native_type.record_element, True)
+
+
+# Records in a cycle of record references are recursive. Every edge of the cycle must go through a list, because an optional or map value holds its record in place.
+def recursive_records(edges: dict[tuple[str, ...], tuple[tuple[tuple[str, ...], bool], ...]], spans: dict[tuple[str, ...], SourceSpan]) -> frozenset[tuple[str, ...]]:
+    reachable = {}
+
+    for start, links in edges.items():
+        seen: set[tuple[str, ...]] = set()
+        pending = [dependency for dependency, _ in links]
+
+        while pending:
+            current = pending.pop()
+
+            if current not in seen:
+                seen.add(current)
+                pending.extend(dependency for dependency, _ in edges[current])
+
+        reachable[start] = seen
+
+    recursive = frozenset(identity for identity in edges if identity in reachable[identity])
+
+    for identity in sorted(recursive):
+        for dependency, listed in edges[identity]:
+            if identity in reachable[dependency] and not listed:
+                raise unsupported("A record that holds itself through an optional or map is not implemented. Hold it through a list", spans[identity])
+
+    return recursive
 
 
 # A lowered record can gain owned storage, so a type that wraps it reads the record again, through every nested optional and list element.
@@ -610,7 +689,7 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
             raise SemanticError("NATIVE_NAME_COLLISION", f"Native identifier collision: {cpp_method}", method.metadata.span, () if earlier is None else (earlier,))
 
         cpp_signatures[cpp_method][signature] = method.metadata.span
-        result = lower_return_type(method.return_type, scope, types, prefix, results, allow_result=target in RESULT_TARGETS)
+        result = lower_return_type(method.return_type, scope, types, prefix, results)
         function = f"{prefix}_{'static' if method.static else 'call'}_{c_name}_{c_method}"
         async_prefix = f"{prefix}_async_{c_name}_{c_method}" if method.asynchronous else ""
 
@@ -632,7 +711,7 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if target not in REFERENCE_TARGETS and any(reaches(item, "set_key") for item in (result, *(argument.type for argument in arguments))):
             raise unsupported("Sets and maps currently require the C or C++ target", method.metadata.span)
 
-        if target not in REFERENCE_TARGETS and any(reaches(item, "record_element") for item in (result, *(argument.type for argument in arguments))):
+        if target not in RECORD_LIST_TARGETS and any(reaches(item, "record_element") for item in (result, *(argument.type for argument in arguments))):
             raise unsupported("Lists of records currently require the C or C++ target", method.metadata.span)
 
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
@@ -801,7 +880,7 @@ def callback_lifetime(metadata: SyntaxMetadata) -> str:
     return lifetime
 
 
-def lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, results: dict[str, NativeType], *, allow_result: bool) -> NativeType:
+def lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, results: dict[str, NativeType]) -> NativeType:
     if node.name == ("Stream",):
         return lower_stream(node, scope, types, prefix)
 
@@ -815,9 +894,6 @@ def lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tupl
             raise unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)
 
         return lowered
-
-    if not allow_result:
-        raise unsupported("Result operations currently require the C, C++, Dart, Kotlin or Swift target", node.span)
 
     success, error = node.arguments
     success_type = lower_type(success, scope, types, prefix, result=True)

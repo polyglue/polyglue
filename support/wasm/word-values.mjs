@@ -31,6 +31,27 @@ export function decodeOptional(tag, read) {
     return read();
 }
 
+// A business result is a tagged object, so its own ok flag decides which branch crosses, and a malformed result is a caller error, not a business error.
+export function requireResult(value) {
+    if (value === null || typeof value !== "object" || (value.ok !== true && value.ok !== false)) {
+        throw new TypeError("Expected a result object with a boolean ok");
+    }
+
+    return value;
+}
+
+export function decodeResult(tag, success, failure) {
+    if (tag === 0n) {
+        return success();
+    }
+
+    if (tag !== 1n) {
+        throw new PolyGlueError(PolyGlueStatus.InvalidDescriptor);
+    }
+
+    return failure();
+}
+
 export function requireRecord(value, instances, name) {
     if (!instances.has(value)) {
         throw new TypeError(`Expected a ${name} record`);

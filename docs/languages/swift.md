@@ -229,7 +229,56 @@ let total = try stats.sum(values: [1, 2, 3])
 let names = try stats.names(ids: [1, 2])
 ```
 
-Use `array` for numbers you process in bulk and `list` for everything else. Lists of records and enums are not available in Swift yet.
+Use `array` for numbers you process in bulk and `list` for everything else.
+
+Lists can also hold records, enums, flags, optionals, other lists and interfaces. This comes from [examples/apple/collections](../../examples/apple/collections).
+
+```idl
+record Point {
+    x: int32;
+    y: int32;
+}
+
+interface Listener +cpp +swift {
+    heard(shape: Shape): int32;
+}
+
+interface Canvas +cpp {
+    static create(): Canvas;
+    total(points: list<Point>): int64;
+    modes(input: list<Mode>): list<Mode>;
+    grid(rounds: list<list<int32>>, names: list<optional<string>>): list<list<Point>>;
+    notify(listeners: list<Listener>, shape: Shape): int32;
+}
+```
+
+```swift
+let canvas = try Canvas.create()
+let sum = try canvas.total(points: [Point(x: 1, y: 2), Point(x: 3, y: 4)])
+let reversed = try canvas.modes(input: [.Pending, .Active])
+let grid = try canvas.grid(rounds: [[1, 2], [3]], names: ["a", nil])
+let heard = try canvas.notify(listeners: [SwiftListener(), SwiftListener()], shape: shape)
+```
+
+An enum element that the IDL does not declare, or a flags element with an unknown bit, fails the call. Swift reports `.invalidArgument` when it sends such an element and `.invalidDescriptor` when it receives one. When one element of a list cannot be converted, the whole call fails and nothing of the list is kept.
+
+### Constants
+
+Public constants become `let` values in camelCase. Their values are exact, including the int64 limits, the bits of every float and `-0.0`.
+
+```idl
+const MaxItems: uint32 = 128;
+const Smallest: int64 = -9223372036854775808;
+const Primes: list<int32> = [2, 3, 5, 7];
+const DefaultMode: Mode = Mode.Active;
+```
+
+```swift
+precondition(maxItems == 128 && smallest == Int64.min)
+precondition(primes == [2, 3, 5, 7] && defaultMode == .Active)
+```
+
+A list constant is a Swift value, so changing a copy never changes the constant.
 
 ### Async operations
 
@@ -284,10 +333,9 @@ case .failure(.InvalidCredentials):
 
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
-- Lists of records and enums, sets and maps
+- Sets and maps
 - Variants, `date`, `timestamp` and `duration`
-- Constants
-- Lists of interfaces, interfaces inside the values of async operations, inheritance and overloads
+- Interfaces inside the values of async operations, inheritance and overloads
 - Generic records
 - Callbacks and streams
 - `DataView`, `MutableDataView` and `DataRef`

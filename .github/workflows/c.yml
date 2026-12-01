@@ -18,7 +18,7 @@ jobs:
   test:
     name: C
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,6 +63,21 @@ jobs:
           cmake -S examples/native-constants -B build/constant-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-constants" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/constant-consumer --parallel
           ctest --test-dir build/constant-consumer --output-on-failure --output-junit junit.xml
+
+
+      - name: Recursive records
+        run: |
+          uv run --locked polyglue generate --config examples/native-recursive-records/module.yaml --target c --output build/generated-recursive-records
+          cmake -S examples/native-recursive-records -B build/recursive-record-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-recursive-records" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/recursive-record-consumer --parallel
+          ctest --test-dir build/recursive-record-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Optional and bytes constants
+        run: |
+          uv run --locked polyglue generate --config examples/native-value-constants/module.yaml --target c --output build/generated-value-constants
+          cmake -S examples/native-value-constants -B build/value-constant-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-value-constants" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/value-constant-consumer --parallel
+          ctest --test-dir build/value-constant-consumer --output-on-failure --output-junit junit.xml
 
       - name: Inheritance
         run: |
