@@ -37,12 +37,13 @@ def test_dart_emits_native_package_with_exact_types_and_shared_abi(tmp_path):
     assert "BigInt add(BigInt value, int count);" in interface
     assert "void reset();" in interface
     bridge = (dart / "polyglue-dart.cpp").read_text(encoding="utf-8")
-    assert "polyglue_dart_check_contract(std::uint64_t first" in bridge
+    assert "polyglue_dart_check_contract_sample_tools(std::uint64_t first" in bridge
     assert "const polyglue_dart::Entry entry(attachment);" in bridge
 
     manifest = json.loads((dart / "polyglue-manifest.json").read_text(encoding="utf-8"))
     assert "support/dart/dart-target.cmake" in manifest["files"]
-    assert "dart/lib/src/support/dart_bridge.dart" in manifest["files"]
+    assert "dart-support/lib/dart_bridge.dart" in manifest["files"]
+    assert "dart-support/pubspec.yaml" in manifest["files"]
     assert not (dart / "support/dart/runtime").exists()
     assert not (native / "support/dart").exists()
 

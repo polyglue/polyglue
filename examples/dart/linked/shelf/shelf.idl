@@ -1,0 +1,18 @@
+record Book {
+    title: string;
+    pages: int32;
+}
+
+enum Genre {
+    Novel = 1,
+    Poetry = 2,
+}
+
+flags Mark {
+    Signed = 1,
+    Rare = 2,
+}
+
+interface Reader +dart {
+    read(book: Book): int32;
+}

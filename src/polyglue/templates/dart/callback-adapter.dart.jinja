@@ -8,26 +8,26 @@ import 'dart:typed_data';
 {% endif %}
 
 {% for name in profile.result_imports(interface) %}
-import 'support/{{ name }}.dart';
+import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% for name in profile.model_imports(types) %}
-import '{{ name }}.dart';
+import '{{ profile.source(name) }}';
 {% endfor %}
 import '{{ interface.c_name }}.dart';
-import 'support/dart_bridge.dart';
-import 'support/polyglue_error.dart';
-import 'support/polyglue_exchange.dart';
+import 'package:polyglue_support/dart_bridge.dart';
+import 'package:polyglue_support/polyglue_error.dart';
+import 'package:polyglue_support/polyglue_exchange.dart';
 {% for name in profile.support_imports(types) %}
-import 'support/{{ name }}.dart';
+import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if profile.uses_arrays(types) %}
-import 'support/scalar_arrays.dart' as _polyglueArray;
+import 'package:polyglue_support/scalar_arrays.dart' as _polyglueArray;
 {% endif %}
 {% if profile.uses_value_lists(types) %}
-import 'support/value_lists.dart' as _polyglueList;
+import 'package:polyglue_support/value_lists.dart' as _polyglueList;
 {% endif %}
 {% if profile.needs_scalar_codec(types) %}
-import 'support/scalar_values.dart';
+import 'package:polyglue_support/scalar_values.dart';
 {% endif %}
 
 DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {

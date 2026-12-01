@@ -1,0 +1,50 @@
+interface Named {
+    name(): string;
+}
+
+interface Animal : Named {
+    legs(): int32;
+}
+
+interface Dog : Animal {
+    bark(times: int32): string;
+}
+
+record Visit {
+    name: string;
+    minutes: int32;
+}
+
+record Page<T> {
+    items: list<T>;
+    total: int32 = 0;
+}
+
+specialize Page<Visit> as VisitPage;
+
+interface Shelter +cpp {
+    static create(): Shelter;
+    describe(animal: Animal): string;
+    admit(name: string, dog: bool): Named;
+    isDog(named: Named): bool;
+    visits(count: int32): VisitPage;
+    tally(names: Page<string>): int32;
+    walks(count: int32): Stream<Visit>;
+    refusals(): Stream<int32>;
+}
+
+interface Watch {
+    stopped(cancellation: CancellationToken): bool;
+}
+
+interface Clinic +cpp {
+    checkup(name: string, cancellation: CancellationToken): string;
+    async treat(name: string, cancellation: CancellationToken): string;
+    waiting(): bool;
+    drop(): void;
+    ask(watch: Watch, cancellation: CancellationToken): bool;
+}
+
+interface Setup +cpp {
+    static install(): void;
+}

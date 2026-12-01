@@ -1,0 +1,50 @@
+#ifndef POLYGLUE_EXAMPLE_CPP_DESK_HPP
+#define POLYGLUE_EXAMPLE_CPP_DESK_HPP
+
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "polyglue-native.hpp"
+
+namespace app::library {
+
+// The desk receives and returns the records, enums, flags and interfaces of the shelf module.
+class CppDesk final : public Desk {
+   public:
+    Loan lend(Loan loan) override {
+        loan.book.pages *= 2;
+        loan.genre = loan.genre == ::app::shelf::Genre::Novel ? ::app::shelf::Genre::Poetry : ::app::shelf::Genre::Novel;
+        loan.marks = loan.marks | ::app::shelf::Mark::Rare;
+
+        if (!loan.extras.empty()) {
+            loan.spare = loan.extras.front();
+        }
+
+        loan.extras.push_back(loan.book);
+        return loan;
+    }
+
+    int32_t read(std::shared_ptr<::app::shelf::Reader> reader, ::app::shelf::Book book) override {
+        return reader->read(std::move(book)) * 10;
+    }
+
+    Label label(::app::shelf::Book book) override {
+        return Label{std::move(book.title), book.pages};
+    }
+
+    Tally<int32_t> tally(std::vector<Tally<int32_t>> counts) override {
+        Tally<int32_t> total{0, 0};
+
+        for (const auto& count : counts) {
+            total.item += count.item;
+            total.count += count.count;
+        }
+
+        return total;
+    }
+};
+
+}  // namespace app::library
+
+#endif

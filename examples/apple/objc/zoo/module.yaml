@@ -1,0 +1,7 @@
+module:
+  name: objc_zoo
+sources: [zoo.idl]
+targets:
+  objc:
+    module: ZooBindings
+    prefix: PolyGlueZoo

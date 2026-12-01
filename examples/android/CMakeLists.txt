@@ -82,6 +82,10 @@ add_library(meter-fixture OBJECT ../meter/cpp/meter.cpp "${POLYGLUE_METER_CPP_BU
 target_include_directories(meter-fixture PRIVATE "${POLYGLUE_METER_CPP_BUNDLE}")
 target_link_libraries(meter-fixture PRIVATE PolyGlue::cpp PolyGlue::jni)
 target_compile_options(meter-fixture PRIVATE -Wall -Wextra -Werror)
+add_library(shelter-fixture OBJECT ../shelter/cpp/shelter.cpp "${POLYGLUE_SHELTER_CPP_BUNDLE}/polyglue-native.cpp")
+target_include_directories(shelter-fixture PRIVATE "${POLYGLUE_SHELTER_CPP_BUNDLE}")
+target_link_libraries(shelter-fixture PRIVATE PolyGlue::cpp)
+target_compile_options(shelter-fixture PRIVATE -Wall -Wextra -Werror)
 
 # The kitchen header includes the pantry header through the pantry bundle's include prefix.
 set_source_files_properties("${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/polyglue-kotlin.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_PANTRY_KOTLIN_BUNDLE}/include")
@@ -105,6 +109,7 @@ add_library(android-fixture SHARED
     "${POLYGLUE_PANTRY_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     "${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     "${POLYGLUE_METER_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
+    "${POLYGLUE_SHELTER_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
     ../native/calculator-interop.cpp
     calculator-fixture.cpp
     nominal-fixture.cpp
@@ -114,5 +119,5 @@ target_include_directories(android-fixture PRIVATE
     "${POLYGLUE_CPP_BUNDLE}"
     ../native
 )
-target_link_libraries(android-fixture PRIVATE PolyGlue::cpp PolyGlue::jni nominal-fixture values-fixture audio-fixture async-fixture result-fixture optional-fixture array-fixture registry-fixture player-fixture greetings-fixture subscriptions-fixture collections-fixture schedule-fixture inventory-fixture kitchen-fixture meter-fixture)
+target_link_libraries(android-fixture PRIVATE PolyGlue::cpp PolyGlue::jni nominal-fixture values-fixture audio-fixture async-fixture result-fixture optional-fixture array-fixture registry-fixture player-fixture greetings-fixture subscriptions-fixture collections-fixture schedule-fixture inventory-fixture kitchen-fixture meter-fixture shelter-fixture)
 target_compile_options(android-fixture PRIVATE -Wall -Wextra -Werror)

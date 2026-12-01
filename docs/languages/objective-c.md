@@ -679,6 +679,48 @@ interface Store {
 
 Required object results come back directly, while scalars, enums, flags and optionals use a `result` pointer with a `BOOL` return. Operation names that start an ARC method family, such as `copy`, `copyData`, `new`, `alloc`, `init` or `mutableCopy`, fail generation with `OBJC_NAME_COLLISION`.
 
+### Inheritance
+
+A derived interface's protocol inherits its base protocol, so your object conforms to both. A class C++ implements subclasses its base class when the base is a class too.
+
+```idl
+interface Animal { legs(): int32; }
+interface Dog : Animal { bark(times: int32): string; }
+interface Shape +cpp { area(): float64; }
+interface Square : Shape +cpp { side(): float64; }
+```
+
+```objc
+// An object that implements Dog reaches C++ as an Animal and keeps its Dog view.
+id<PolyGlueZooDog> dog = [PolyGlueZooDogService cast:animal error:&error];
+PolyGlueZooSquare *square = [PolyGlueZooSquare cast:shape error:&error];
+```
+
+`cast` returns the same implementation, with no second provider, or `nil` when the implementation does not provide the derived interface. It fills the error only when the check itself fails. An object you pass where a base is expected lends its most derived interface, so C++ can cast it back. An interface Objective-C implements cannot inherit an interface Objective-C only calls. The full example is [zoo-check.m](../../examples/apple/objc/zoo/zoo-check.m), and Swift uses it in [ImportedZooCheck.swift](../../examples/apple/objc/zoo/ImportedZooCheck.swift).
+
+### Generic records
+
+Objective-C has no generic classes, so each concrete instance is its own class named after its C name, such as `PolyGluePagesPageUser` for `Page<User>` and `PolyGluePagesPairUserEnumStatus` for `Pair<User, Status>`. See [pages-check.m](../../examples/apple/objc/pages/pages-check.m).
+
+### Cancellation
+
+A `CancellationToken` parameter is a `PolyGlueObjcCancellationToken`. A `PolyGlueObjcCancellationSource` owns the right to cancel, and the token only observes it. An implementation receives its own token and reads `cancelled`. A token that is already cancelled stops a call before it reaches the implementation, with `PolyGlueStatusCancelled`.
+
+```objc
+PolyGlueObjcCancellationSource *source = [[PolyGlueObjcCancellationSource alloc] initWithError:&error];
+[downloader download:0 cancellation:source.token completion:^(int32_t result, NSError *error) { /* error.code is PolyGlueStatusCancelled */ }];
+[source cancel];
+```
+
+A completion block has no cancel method, so every async method of a class you call also has a `start` method that returns a `PolyGlueObjcAsyncCall`. Cancelling the call affects only that operation, and the completion still runs exactly once.
+
+```objc
+PolyGlueObjcAsyncCall *call = [downloader startHoldWithCompletion:^(int32_t result, NSError *error) { /* error.code is PolyGlueStatusCancelled */ }];
+[call cancel];
+```
+
+Swift imports these as `ObjcCancellationSource`, `ObjcCancellationToken` and `ObjcAsyncCall`. A protocol you implement has no `start` method, because calling your own object needs no cancellation. See [downloads-check.m](../../examples/apple/objc/downloads/downloads-check.m).
+
 ### Modules that import other modules
 
 A module can use the records, enums, flags and interfaces of a module it depends on. Set `targets.objc.include_prefix` in the dependency. Each module keeps its own prefix and Clang module, and the importing module's headers import the dependency's module.
@@ -736,14 +778,13 @@ The `objc` target rejects these IDL features today.
 
 - `Result` outside a direct return.
 - Variant payloads with interfaces, callbacks or buffers.
+- Inheriting an interface with async operations or from another module, and generic instances owned by another module.
+- References to an interface with async operations, so such an interface is reached through its service slot.
 - Lists, sets and map keys of dates, timestamps and durations.
-- Interface inheritance.
-- Generic records.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
 - Streams.
 - `DataView`, `MutableDataView` and `DataRef`.
-- `CancellationToken`.
 - Async static operations.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.

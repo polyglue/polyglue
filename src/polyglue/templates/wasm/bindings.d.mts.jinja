@@ -118,6 +118,12 @@ export class {{ record.type.cpp_name }} {
 
 {% endif %}
 {% endfor %}
+{% for alias in plan.aliases if alias.type.instance %}
+/** The `specialize` alias of {{ alias.type.cpp_name }}. */
+export type {{ alias.cpp_name }} = {{ alias.type.cpp_name }};
+export declare const {{ alias.cpp_name }}: typeof {{ alias.type.cpp_name }};
+
+{% endfor %}
 {% for interface in plan.interfaces %}
 {% set service_type = "ImplementableServiceType" if interface.implementable_in("js") else "ServiceType" %}
 {% if interface.callback %}
@@ -132,7 +138,7 @@ export interface {{ interface.cpp_name }}Statics {
 {% endfor %}
 }
 {% else %}
-export interface {{ interface.cpp_name }} {
+export interface {{ interface.cpp_name }}{% if interface.ancestors %} extends {{ interface.ancestors[0].cpp_name }}{% endif %} {
 {% for operation in interface.operations %}
     {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_operation_type(operation) }};
 {% endfor %}
@@ -142,7 +148,12 @@ export interface {{ interface.cpp_name }} {
 {% endif %}
 }
 
+{% if interface.ancestors %}
+/** The service token of {{ interface.cpp_name }}. `cast` returns a reference as {{ interface.cpp_name }} when its implementation advertises it, as a view of the same reference, or null. */
+export declare const {{ interface.cpp_name }}: {{ service_type }}<{{ interface.cpp_name }}> & { cast(value: {{ interface.ancestors[-1].cpp_name }} | null | undefined): {{ interface.cpp_name }} | null };
+{% else %}
 export declare const {{ interface.cpp_name }}: {{ service_type }}<{{ interface.cpp_name }}>;
+{% endif %}
 {% if interface.statics %}
 
 /** The static operations of {{ interface.cpp_name }}, which call its C++ implementation directly. The object also names the service slot. */

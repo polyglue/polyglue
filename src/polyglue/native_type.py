@@ -31,9 +31,13 @@ class NativeType:
     uuid: bool = False
     generic: str = ""
     cancellation: bool = False
+    # The interface a weak reference names. A weak reference never retains its provider.
+    weak_target: NativeType | None = None
     set_key: NativeType | None = None
     map_value: NativeType | None = None
     instance: str = ""
+    # The concrete arguments of a generic instance, so a target without C++ templates can name the instance from them.
+    generic_arguments: tuple[NativeType, ...] = ()
 
     # A stream codec is a private C++ type, named from the stream identity so that public stream types never show C names.
     @property
@@ -43,4 +47,4 @@ class NativeType:
 
     @property
     def record(self) -> bool:
-        return len(self.identity) > 1 and not (self.nominal or self.interface or self.result_arguments or self.optional_payload or self.array_element or self.list_element or self.stream_element or self.record_element or self.set_key)
+        return len(self.identity) > 1 and not (self.nominal or self.interface or self.result_arguments or self.optional_payload or self.array_element or self.list_element or self.stream_element or self.record_element or self.set_key or self.weak_target)

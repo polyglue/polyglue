@@ -8,6 +8,10 @@ const wordBytes = 8;
 const providerFailed = codeOf(PolyGlueStatus.ProviderFailed);
 const statusLast = codeOf(PolyGlueStatus.DeadlineExceeded);
 const notTerminal = new Set([codeOf(PolyGlueStatus.DrainPending), codeOf(PolyGlueStatus.NotReady)]);
+const notReady = codeOf(PolyGlueStatus.NotReady);
+const cancelled = codeOf(PolyGlueStatus.Cancelled);
+const streamItem = 1;
+const streamWindow = 16;
 const attachments = new WeakSet();
 const attachmentsByToken = new WeakMap();
 
@@ -32,6 +36,7 @@ export class WasmBridge {
     #tokens = new WeakMap();
     #providers = new Map();
     #observers = new Map();
+    #streams = new FinalizationRegistry((source) => source.release());
     #operations = new Map();
     #scopes = [];
     #callbacks = new FinalizationRegistry((token) => token.close());
@@ -167,6 +172,299 @@ export class WasmBridge {
         return this.#token(words.slice(0, tokenWidth));
     }
 
+    // Turns an AbortSignal into a native cancellation source for one call. The token words go into the call, and the call closes the source when it or its promise settles. Aborting only requests cancellation and grants no other authority.
+    cancellation(signal, lent) {
+        if (!(signal instanceof AbortSignal)) {
+            throw new TypeError("Expected an AbortSignal");
+        }
+
+        const [source, token] = this.#withWords(tokenWidth * 2, (output) => {
+            this.#write(output, new BigUint64Array(tokenWidth * 2));
+            check(this.#module._polyglue_wasm_cancel_source_create(output, output + tokenWidth * wordBytes));
+            return [this.#read(output, tokenWidth), this.#read(output + tokenWidth * wordBytes, tokenWidth)];
+        });
+        const request = () => this.#module._polyglue_wasm_cancel_source_request(...source);
+
+        if (signal.aborted) {
+            request();
+        } else {
+            signal.addEventListener("abort", request, { once: true });
+        }
+
+        lent.push({
+            close: () => {
+                signal.removeEventListener("abort", request);
+                this.#module._polyglue_wasm_cancel_token_release(...token);
+                this.#module._polyglue_wasm_cancel_source_release(...source);
+            },
+        });
+        return token;
+    }
+
+    // Gives a JavaScript implementation an AbortSignal for the cancellation token native code lends to its call. A token already cancelled aborts the signal before the implementation runs, and a later cancellation aborts it in a microtask.
+    observeCancellation(words, lent) {
+        const controller = new AbortController();
+        const key = this.#allocateKey();
+        this.#observers.set(key, () => controller.abort());
+
+        try {
+            const [observer, requested] = this.#withWords(tokenWidth * 2 + 1, (address) => {
+                const observerAt = address + tokenWidth * wordBytes;
+                const requestedAt = observerAt + tokenWidth * wordBytes;
+                this.#write(address, words);
+                this.#write(observerAt, new BigUint64Array(tokenWidth + 1));
+                check(this.#module._polyglue_wasm_cancel_requested(address, requestedAt));
+                const already = this.#module.HEAPU8[requestedAt] !== 0;
+                check(this.#module._polyglue_wasm_cancel_observe(key, address, observerAt));
+                return [this.#read(observerAt, tokenWidth), already];
+            });
+
+            lent.push({
+                close: () => {
+                    this.#observers.delete(key);
+                    this.#module._polyglue_wasm_cancel_observer_release(...observer);
+                },
+            });
+
+            if (requested) {
+                controller.abort();
+            }
+        } catch (error) {
+            this.#observers.delete(key);
+            throw error;
+        }
+
+        return controller.signal;
+    }
+
+    // A native stream as an AsyncIterable. Iterating it subscribes once, keeps a window of demand and takes items in order. Ending the loop early cancels the subscription, and a stream that is never iterated releases its source when it is garbage collected.
+    stream(words, takePoint, width, values, decode) {
+        const source = { words: words.slice(0, tokenWidth), released: false, release: () => this.#releaseTicket(source) };
+        const stream = {
+            [Symbol.asyncIterator]: () => {
+                if (source.released) {
+                    throw new PolyGlueError(PolyGlueStatus.InvalidState);
+                }
+
+                const subscription = this.#withWords(tokenWidth * 2, (address) => {
+                    this.#write(address, source.words);
+                    this.#write(address + tokenWidth * wordBytes, new BigUint64Array(tokenWidth));
+                    check(this.#module._polyglue_wasm_stream_subscribe(address, address + tokenWidth * wordBytes));
+                    return this.#read(address + tokenWidth * wordBytes, tokenWidth);
+                });
+                source.release();
+                this.#streams.unregister(stream);
+                return this.#iterate(subscription, takePoint, width, values, decode);
+            },
+        };
+        this.#streams.register(stream, source, stream);
+        return stream;
+    }
+
+    // Pumps a JavaScript AsyncIterable into a new native stream and returns the source words for native code, which owns the source. Upstream work starts only after a subscriber asks for items, and a cancelled subscription returns the iterator.
+    produce(iterable, offerPoint, width, values, encode) {
+        const iterator = iterable?.[Symbol.asyncIterator]?.();
+
+        if (typeof iterator?.next !== "function") {
+            throw new TypeError("Expected an AsyncIterable");
+        }
+
+        const [producer, source] = this.#withWords(tokenWidth * 2, (address) => {
+            this.#write(address, new BigUint64Array(tokenWidth * 2));
+            check(this.#module._polyglue_wasm_stream_create(streamWindow, address, address + tokenWidth * wordBytes));
+            return [this.#read(address, tokenWidth), this.#read(address + tokenWidth * wordBytes, tokenWidth)];
+        });
+        this.#pump(producer, iterator, offerPoint, width, values, encode);
+        return source;
+    }
+
+    async #pump(producer, iterator, offerPoint, width, values, encode) {
+        let status = 0;
+        let stopped = false;
+
+        try {
+            for (;;) {
+                await this.#watchStream(producer, 1);
+                const item = await iterator.next();
+
+                if (item.done) {
+                    break;
+                }
+
+                let offered = this.#offer(producer, offerPoint, width, values, encode, item.value);
+
+                while (offered === notReady) {
+                    await this.#watchStream(producer, 1);
+                    offered = this.#offer(producer, offerPoint, width, values, encode, item.value);
+                }
+
+                if (offered === cancelled) {
+                    stopped = true;
+                    await iterator.return?.();
+                    break;
+                }
+
+                check(offered);
+            }
+        } catch (error) {
+            status = failureCode(error);
+        } finally {
+            // A subscriber that cancelled already ended the stream, so only a producer that finished or failed ends it.
+            if (!stopped) {
+                this.#module._polyglue_wasm_stream_end(...producer, status);
+            }
+
+            this.#module._polyglue_wasm_stream_release(...producer);
+        }
+    }
+
+    // An item the producer yielded that cannot be encoded is the producer failing, so it ends the stream as a provider failure.
+    #offer(producer, offerPoint, width, values, encode, value) {
+        return this.#withWords(tokenWidth + width + 1, (address) => this.#withValues(values ? width : 0, (inputHandle) => {
+            const itemAt = address + tokenWidth * wordBytes;
+            const descriptor = values ? itemAt + width * wordBytes : 0;
+            const words = new BigUint64Array(width);
+
+            try {
+                encode(value, words, ByteValues.native(this.#module, inputHandle, descriptor));
+            } catch {
+                return providerFailed;
+            }
+
+            this.#write(address, producer);
+            this.#write(itemAt, words);
+            return this.#module[offerPoint](address, itemAt, inputHandle);
+        }));
+    }
+
+    #iterate(subscription, takePoint, width, values, decode) {
+        let done = false;
+        let credits = 0;
+        let queue = Promise.resolve();
+        const finish = () => {
+            if (!done) {
+                done = true;
+                this.#module._polyglue_wasm_stream_release(...subscription);
+            }
+        };
+        const step = async () => {
+            if (done) {
+                return { done: true, value: undefined };
+            }
+
+            try {
+                if (credits === 0) {
+                    check(this.#module._polyglue_wasm_stream_request(...subscription, streamWindow));
+                    credits = streamWindow;
+                }
+
+                for (;;) {
+                    const event = this.#take(subscription, takePoint, width, values, decode);
+
+                    if (event === null) {
+                        await this.#watchStream(subscription, 0);
+                        continue;
+                    }
+
+                    if (event.kind === streamItem) {
+                        credits -= 1;
+                        return { done: false, value: event.value };
+                    }
+
+                    finish();
+                    check(event.status);
+                    return { done: true, value: undefined };
+                }
+            } catch (error) {
+                finish();
+                throw error;
+            }
+        };
+        const iterator = {
+            next: () => {
+                queue = queue.then(step, step);
+                return queue;
+            },
+            return: async () => {
+                if (!done) {
+                    this.#module._polyglue_wasm_stream_cancel(...subscription);
+                    finish();
+                }
+
+                return { done: true, value: undefined };
+            },
+            [Symbol.asyncIterator]: () => iterator,
+        };
+        return iterator;
+    }
+
+    // Takes one event, or null when the stream has nothing yet.
+    #take(subscription, takePoint, width, values, decode) {
+        return this.#withWords(tokenWidth + 1 + width + 1, (address) => this.#withValues(values ? width : 0, (outputHandle) => {
+            const headerAt = address + tokenWidth * wordBytes;
+            const resultAt = headerAt + wordBytes;
+            const descriptor = values ? resultAt + width * wordBytes : 0;
+            this.#write(address, subscription);
+            this.#write(headerAt, new BigUint64Array(1 + width));
+            const status = this.#module[takePoint](address, headerAt, resultAt, outputHandle);
+
+            if (status === notReady) {
+                return null;
+            }
+
+            check(status);
+            const header = this.#view(headerAt, 1);
+            const kind = header.getUint32(0, true);
+            const eventStatus = header.getUint32(4, true);
+            return kind === streamItem ? { kind, value: decode(this.#read(resultAt, width), ByteValues.native(this.#module, outputHandle, descriptor)) } : { kind, status: eventStatus };
+        }));
+    }
+
+    // Resolves once native code signals that a subscription or a producer can make progress.
+    #watchStream(ticket, producer) {
+        return new Promise((resolve, reject) => {
+            const key = this.#allocateKey();
+            this.#observers.set(key, () => {
+                this.#observers.delete(key);
+                resolve();
+            });
+
+            try {
+                this.#withWords(tokenWidth, (address) => {
+                    this.#write(address, ticket);
+                    check(this.#module._polyglue_wasm_stream_watch(address, key, producer));
+                });
+            } catch (error) {
+                this.#observers.delete(key);
+                reject(error);
+            }
+        });
+    }
+
+    #releaseTicket(source) {
+        if (!source.released) {
+            source.released = true;
+            this.#module._polyglue_wasm_stream_release(...source.words);
+        }
+    }
+
+    // Asks native code whether the provider behind a token advertises another contract. Only an incompatible contract answers no, and every other failure is an error.
+    supports(entryPoint, token) {
+        const words = this.#find(token).words;
+
+        return this.#withWords(tokenWidth, (address) => {
+            this.#write(address, words);
+            const status = this.#module[entryPoint](address);
+
+            if (status === codeOf(PolyGlueStatus.IncompatibleContract)) {
+                return false;
+            }
+
+            check(status);
+            return true;
+        });
+    }
+
     // The owner words of a live token, which native code borrows for the duration of one call.
     words(token) {
         return this.#find(token).words.slice();
@@ -244,7 +542,7 @@ export class WasmBridge {
     }
 
     // Runs an async operation of a JavaScript implementation. The dispatch already decoded the arguments, and this settles the native completion exactly once with the result or the failure.
-    serve(tokens, finishPoint, outputWidth, outputValues, start, encode) {
+    serve(tokens, finishPoint, outputWidth, outputValues, start, encode, lent = []) {
         let work;
 
         try {
@@ -256,7 +554,11 @@ export class WasmBridge {
         work.then(
             (value) => this.#finish(tokens, finishPoint, 0, outputWidth, outputValues, (output, values) => encode(value, output, values)),
             (error) => this.#finish(tokens, finishPoint, failureCode(error), 0, false, null),
-        );
+        ).finally(() => {
+            for (const held of lent) {
+                held.close();
+            }
+        });
     }
 
     #startAsync(owner, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode) {
@@ -341,13 +643,14 @@ export class WasmBridge {
             let status = failed;
             this.#write(address, tokens);
 
+            // A value the implementation resolved with that cannot be encoded is the implementation failing, whatever error the encoder raised.
             if (status === 0) {
                 try {
                     const words = new BigUint64Array(outputWidth);
                     encode(words, ByteValues.native(this.#module, outputHandle, descriptor));
                     this.#write(resultAt, words);
-                } catch (error) {
-                    status = failureCode(error);
+                } catch {
+                    status = providerFailed;
                 }
             }
 

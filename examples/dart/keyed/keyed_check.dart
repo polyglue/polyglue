@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:polyglue_generated_keyed/polyglue.dart';
-import 'package:polyglue_generated_keyed/src/support/record_list_codec.dart';
+import 'package:polyglue_support/record_list_codec.dart';
 
 void check(bool condition, String message) {
   if (!condition) {

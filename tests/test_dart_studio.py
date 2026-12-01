@@ -29,7 +29,7 @@ def test_dart_variants_are_sealed_classes_with_one_final_class_per_case(tmp_path
     assert "        case ShapeRatio(value: final payload):\n            words[offset] = 2;\n            words[offset + 1] = encodeFloat(payload, 64);\n" in variant
     assert "        case ShapeEmpty():\n            words[offset] = 3;\n" in variant
     assert "export 'src/polyglue_studio_variant_shape.dart' show Shape, ShapeCircle, ShapeLabel, ShapeRatio, ShapeEmpty;" in barrel
-    assert "export 'src/support/polyglue_date.dart';\nexport 'src/support/polyglue_duration.dart';\nexport 'src/support/polyglue_timestamp.dart';\n" in barrel
+    assert "export 'package:polyglue_support/polyglue_date.dart';\nexport 'package:polyglue_support/polyglue_duration.dart';\nexport 'package:polyglue_support/polyglue_timestamp.dart';\n" in barrel
 
 
 def test_dart_dates_times_and_lists_of_records_cross_as_words_and_packed_byte_values(tmp_path):
@@ -41,12 +41,12 @@ def test_dart_dates_times_and_lists_of_records_cross_as_words_and_packed_byte_va
     tags = "RecordListCodec<Tag>(2, const [0], (polyglueItem, polyglueWords, polyglueValues) { writeTag(polyglueItem, polyglueWords, 0, polyglueValues, invalid); }, (polyglueWords, polyglueValues) => readTag(polyglueWords, 0, polyglueValues))"
 
     assert "Event(this.day, this.at, this.took, this.shape, List<Tag> tags, List<List<Tag>> groups, List<Tag?> maybe) : tags = List<Tag>.unmodifiable(tags)" in event
-    assert "import 'support/polyglue_date.dart';\nimport 'support/polyglue_duration.dart';\nimport 'support/polyglue_timestamp.dart';\nimport 'support/record_list_codec.dart';\n" in event
+    assert "import 'package:polyglue_support/polyglue_date.dart';\nimport 'package:polyglue_support/polyglue_duration.dart';\nimport 'package:polyglue_support/polyglue_timestamp.dart';\nimport 'package:polyglue_support/record_list_codec.dart';\n" in event
     assert "PolyGlueDate.decode(words[offset + 0]), PolyGlueTimestamp.decode(words[offset + 1]), PolyGlueDuration.decode(words[offset + 2])" in event
     assert "    words[offset + 0] = value.day.daysSinceEpoch;\n    words[offset + 1] = value.at.encode();\n" in event
     assert f"    values.writeRecords(offset + 6, {tags}, value.tags);\n" in event
     assert "sameResultValue(groups, other.groups)" in event
-    assert "import 'support/polyglue_date.dart';\n" in interface
+    assert "import 'package:polyglue_support/polyglue_date.dart';\n" in interface
     assert "record_list_codec" not in interface
     assert "#include <polyglue/record-list-words.hpp>" in bridge
     assert "polyglue::detail::RecordListWords::read<polyglue_studio_value_tag>(references, index, lists, invalid, 2, slots.data(), slots.size(), read, value.items, value.count);" in bridge
@@ -64,12 +64,12 @@ def test_dart_imports_only_the_codecs_nested_values_need(tmp_path):
     barrel = (tmp_path / "nested-dart/dart/lib/polyglue.dart").read_text(encoding="utf-8")
 
     assert "import 'polyglue_demo_value_item.dart';\n" in store
-    assert "import 'support/record_list_codec.dart';\n" in store
-    assert "import 'support/scalar_values.dart';\n" in store
+    assert "import 'package:polyglue_support/record_list_codec.dart';\n" in store
+    assert "import 'package:polyglue_support/scalar_values.dart';\n" in store
     assert "checkedInt(polyglueItem" not in store
     assert "decodeInt(polyglueWords[0 + 1], 8, true)" in store
-    assert "import 'support/polyglue_timestamp.dart';\n" in clock
-    assert "export 'src/support/polyglue_timestamp.dart';\n" in barrel
+    assert "import 'package:polyglue_support/polyglue_timestamp.dart';\n" in clock
+    assert "export 'package:polyglue_support/polyglue_timestamp.dart';\n" in barrel
     assert "polyglue_date" not in barrel
 
 

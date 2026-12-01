@@ -5,3 +5,5 @@ environment:
 dependencies:
   polyglue_generated_keyed:
     path: ../bundle/dart
+  polyglue_support:
+    path: ../bundle/dart-support

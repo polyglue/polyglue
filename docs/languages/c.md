@@ -1062,12 +1062,27 @@ polyglue_owned_polyglue_names_value_account_clear(&account);
 
 The constant becomes `POLYGLUE_NAMES_LIMIT`. Every PolyGlue target uses the C header, so `@c.name` changes the C symbol for all of them. The C target ignores `@cpp.name` and other language annotations.
 
+## Weak references
+
+A `WeakRef<T>` parameter, result or record field is a `polyglue_token` weak ticket. It never keeps the implementation alive.
+
+```c
+polyglue_token weak = {0};
+polyglue_token owner = {0};
+uint32_t present = 0;
+
+polyglue_provider_weaken(listener, &weak);
+polyglue_weak_upgrade(weak, &owner, &present);
+```
+
+`polyglue_weak_upgrade` sets `present` to 1 and returns a new owner while some owner still holds the implementation, and sets it to 0 after the last owner has gone. Release the owner with `polyglue_provider_release`, copy a weak ticket with `polyglue_weak_retain` and release it with `polyglue_weak_release`. A token of another kind fails with `POLYGLUE_WRONG_HANDLE_KIND` and a token from another process with `POLYGLUE_INVALID_ORIGIN`, never as absence.
+
 ## Not available yet
 
 These IDL features are not generated for C. The generator stops with a diagnostic and writes nothing.
 
 - `static` operations fail with `NATIVE_UNSUPPORTED`.
-- `WeakRef<T>` fails with `NATIVE_UNSUPPORTED`.
+- `WeakRef<T>` in lists, sets, maps, results, streams and async operations fails with `NATIVE_UNSUPPORTED`.
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.
 
 Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, an async operation accepts an interface reference only as a direct parameter or result, not inside a record. The diagnostic names the file, the line and the reason.

@@ -6,11 +6,11 @@ import '{{ interface.c_name }}.dart';
 {% endif %}
 import '{{ interface.c_name }}_adapter.dart';
 {% endfor %}
-import 'support/dart_attachment.dart';
-import 'support/dart_bridge.dart';
+import 'package:polyglue_support/dart_attachment.dart';
+import 'package:polyglue_support/dart_bridge.dart';
 
 final class NativeBindings {
-    NativeBindings.attach(DynamicLibrary library) : _bridge = DartBridge(library, const [{% for word in profile.contract %}{{ "0x%016x" | format(word) }}{% if not loop.last %}, {% endif %}{% endfor %}]);
+    NativeBindings.attach(DynamicLibrary library) : _bridge = DartBridge(library, const { {% for entry, contract in profile.contracts.items() %}'{{ entry }}': [{% for word in contract %}{{ "0x%016x" | format(word) }}{% if not loop.last %}, {% endif %}{% endfor %}]{% if not loop.last %}, {% endif %}{% endfor %} });
 
     final DartBridge _bridge;
 

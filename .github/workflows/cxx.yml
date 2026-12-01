@@ -250,6 +250,22 @@ jobs:
           cmake --build build/uuid-consumer --parallel
           ctest --test-dir build/uuid-consumer --output-on-failure --output-junit junit.xml
 
+      - name: Async interface references
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-async-interfaces/module.yaml --target cpp --output build/generated-async-interfaces
+          cmake -S examples/native-async-interfaces -B build/async-interface-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async-interfaces" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/async-interface-consumer --parallel
+          ctest --test-dir build/async-interface-consumer --output-on-failure --output-junit junit.xml
+
+      - name: Weak references
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-weak-references/module.yaml --target cpp --output build/generated-weak-references
+          cmake -S examples/native-weak-references -B build/weak-reference-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-weak-references" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/weak-reference-consumer --parallel
+          ctest --test-dir build/weak-reference-consumer --output-on-failure --output-junit junit.xml
+
       - name: Result parameters
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

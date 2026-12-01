@@ -89,7 +89,7 @@ Future<void> main(List<String> args) async {
   final setNative = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_set_native');
   final verifyFromNative = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_service_verify');
   final foreignCall = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_foreign_call');
-  final mismatch = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>('polyglue_dart_check_contract');
+  final mismatch = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>('polyglue_dart_check_contract_arithmetic');
   check(mismatch(0, 0, 0, 0) == 6, 'A mismatched artifact contract must fail');
 
   final highBit = BigInt.one << 63;

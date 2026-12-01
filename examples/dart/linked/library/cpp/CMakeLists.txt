@@ -1,0 +1,25 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueLinkedDart LANGUAGES C CXX)
+
+# The shelf Dart bundle owns the shared support, and the library Dart bundle includes the shelf C header from it.
+set(POLYGLUE_SHELF_DART_BUNDLE "" CACHE PATH "Generated Dart bundle of the shelf module")
+set(POLYGLUE_LIBRARY_DART_BUNDLE "" CACHE PATH "Generated Dart bundle of the library module")
+set(POLYGLUE_SHELF_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of the shelf module")
+set(POLYGLUE_LIBRARY_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of the library module")
+
+add_subdirectory("${POLYGLUE_SHELF_DART_BUNDLE}/support" support)
+include("${POLYGLUE_SHELF_DART_BUNDLE}/support/dart/dart-target.cmake")
+
+# One shared library holds both modules' Dart glue, so the Dart check attaches the library module and reaches the shelf types through it.
+add_library(linked-dart SHARED desk.cpp "${POLYGLUE_LIBRARY_CPP_BUNDLE}/polyglue-native.cpp" "${POLYGLUE_SHELF_DART_BUNDLE}/polyglue-dart.cpp" "${POLYGLUE_LIBRARY_DART_BUNDLE}/polyglue-dart.cpp")
+set_source_files_properties(desk.cpp "${POLYGLUE_LIBRARY_CPP_BUNDLE}/polyglue-native.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_LIBRARY_CPP_BUNDLE};${POLYGLUE_SHELF_CPP_BUNDLE}/include")
+set_source_files_properties("${POLYGLUE_SHELF_DART_BUNDLE}/polyglue-dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_SHELF_DART_BUNDLE}/include")
+set_source_files_properties("${POLYGLUE_LIBRARY_DART_BUNDLE}/polyglue-dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_LIBRARY_DART_BUNDLE};${POLYGLUE_SHELF_DART_BUNDLE}/include")
+target_link_libraries(linked-dart PRIVATE PolyGlue::cpp PolyGlue::dart)
+set_target_properties(linked-dart PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+
+if(MSVC)
+    target_compile_options(linked-dart PRIVATE /W4 /WX)
+else()
+    target_compile_options(linked-dart PRIVATE -Wall -Wextra -Werror)
+endif()

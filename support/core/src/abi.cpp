@@ -195,6 +195,38 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_release(polyglue_toke
     return AbiBoundary::callRuntime(&Runtime::retire, owner, TicketKind::provider);
 }
 
+extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_weaken(polyglue_token owner, polyglue_token* weak) {
+    if (!AbiBoundary::aligned(weak)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    *weak = {};
+    return AbiBoundary::callRuntime(&Runtime::weaken, owner, *weak);
+}
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_weak_upgrade(polyglue_token weak, polyglue_token* owner, uint32_t* present) {
+    if (!AbiBoundary::aligned(owner) || !AbiBoundary::aligned(present)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    *owner = {};
+    *present = 0;
+    return AbiBoundary::callRuntime(&Runtime::upgrade, weak, *owner, *present);
+}
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_weak_retain(polyglue_token weak, polyglue_token* retained) {
+    if (!AbiBoundary::aligned(retained)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    *retained = {};
+    return AbiBoundary::callRuntime(&Runtime::copyWeak, weak, *retained);
+}
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_weak_release(polyglue_token weak) {
+    return AbiBoundary::callRuntime(&Runtime::forget, weak);
+}
+
 extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_lease(polyglue_token owner, uint32_t flags, polyglue_token* lease) {
     if (!AbiBoundary::aligned(lease) || flags > POLYGLUE_LEASE_ONE_SHOT) {
         return POLYGLUE_INVALID_ARGUMENT;

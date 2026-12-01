@@ -141,6 +141,21 @@ jobs:
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
           swiftc -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/objc/objc" -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/tasks/ImportedTasksCheck.swift "$work/native/libobjc-bindings.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
           "$work/imported"
+      - name: Inheritance, generics and cancellation
+        run: |
+          for sample in zoo pages downloads; do
+            work="$PWD/build/objc-$sample"
+            mkdir -p "$work"
+            uv run --locked polyglue generate --target objc --config "examples/apple/objc/$sample/module.yaml" --output "$work/objc"
+            uv run --locked polyglue generate --target cpp --config "examples/apple/objc/$sample/module.yaml" --output "$work/cpp"
+            option=$(printf '%s' "$sample" | tr '[:lower:]' '[:upper:]')
+            cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" "-DPOLYGLUE_${option}_SAMPLE=ON" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "$work/native" --parallel
+            ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
+          done
+          work="$PWD/build/objc-zoo"
+          swiftc -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/objc/objc" -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/zoo/ImportedZooCheck.swift "$work/native/libobjc-bindings.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
+          "$work/imported"
       - name: iOS
         run: |
           work="$PWD/build/objc-optional"

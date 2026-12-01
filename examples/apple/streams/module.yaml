@@ -1,0 +1,7 @@
+module:
+  name: telemetry
+sources: [telemetry.idl]
+targets:
+  cpp:
+    namespace: app::telemetry
+  swift: {}

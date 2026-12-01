@@ -221,7 +221,6 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("callback Done(): void; interface Service { load(done: optional<Done>): void; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; enum Failure { Missing = 1 } interface Service { load(): Result<Done, Failure>; }", "NATIVE_UNSUPPORTED"),
         ("interface Session { async share(other: optional<Service>): int32; } interface Service { id(): int32; }", "NATIVE_UNSUPPORTED"),
-        ("interface Session { async load(): int32; } interface Service { open(): Session; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; interface Service { load(items: list<Done>): void; }", "NATIVE_UNSUPPORTED"),
         ("async callback Done(): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; record Holder { done: Done; }", "NATIVE_UNSUPPORTED"),
@@ -721,9 +720,9 @@ def test_dependency_references_keep_the_defining_module_identity(tmp_path):
 
     compiler = Compiler.from_file(config)
     plain = Compiler.from_file(layered_project(tmp_path / "plain", "import domain.User; interface Users { find(id: uint64): User; }"))
-    with pytest.raises(SemanticError, match="The module refers to: domain") as raised:
+    with pytest.raises(SemanticError, match="Set targets.dart.include_prefix in module domain") as raised:
         plain.validate("dart", ("repository",))
-    assert raised.value.code == "NATIVE_UNSUPPORTED"
+    assert raised.value.code == "NATIVE_IMPORT"
     with pytest.raises(SemanticError, match="Set targets.kotlin.include_prefix in module domain") as raised:
         plain.validate("kotlin", ("repository",))
     assert raised.value.code == "NATIVE_IMPORT"
@@ -1135,6 +1134,22 @@ def test_importing_modules_include_dependency_headers_and_namespaces(tmp_path):
     assert "#include <core/identity/domain.hpp>\n" in moved and "::core::identity::User owner;" in moved
 
 
+def test_lists_of_imported_enums_and_flags_name_the_defining_namespace(tmp_path):
+    domain = "enum Role { Admin = 1, Guest = 2 } flags Access { Read = 1 }"
+    repository = "import domain.Role; import domain.Access; interface Users { roles(values: list<Role>): list<Role>; access(values: list<Access>): list<Access>; }"
+    root = tmp_path / "layers"
+    config = layered_project(root, repository)
+    (root / "domain/main.idl").write_text(domain, encoding="utf-8")
+    (root / "domain/module.yaml").write_text("module: {name: domain}\nsources: [main.idl]\ntargets:\n  cpp: {namespace: app::domain, include_prefix: app/domain}\n", encoding="utf-8")
+    (root / "repository/module.yaml").write_text("module: {name: repository}\nsources: [main.idl]\ndependencies: {domain: {path: ../domain/module.yaml}}\ntargets:\n  cpp: {namespace: app::repository, include_prefix: app/repository}\n", encoding="utf-8")
+    Compiler.from_file(config).generate("cpp", tmp_path / "out", module=("repository",))
+    cpp = (tmp_path / "out/include/app/repository/repository.hpp").read_text(encoding="utf-8")
+
+    assert "::std::vector<::app::domain::Role> roles(::std::vector<::app::domain::Role> values)" in cpp
+    assert "static ::app::domain::Role decode(" in cpp and "return ::app::domain::Access::fromBits(value);" in cpp
+    assert "::app::repository::Role" not in cpp and "::app::repository::Access" not in cpp
+
+
 def test_diamond_dependencies_are_lowered_once_and_included_through_each_path(tmp_path):
     modules = {"base": ("record Id { value: uint64; }", []), "left": ("import base.Id; record Left { id: Id; }", ["base"]), "right": ("import base.Id; record Right { id: Id; }", ["base"]), "top": ("import left.Left; import right.Right; interface Join { pair(left: Left, right: Right): bool; }", ["left", "right"])}
 
@@ -1164,7 +1179,7 @@ def test_streams_lower_to_typed_helpers_for_supported_elements(tmp_path):
     [
         ("interface Sensor { readings(): Stream<optional<DataRef>>; }", "cpp", "Stream elements with nested references, callbacks, views or streams are not implemented"),
         ("interface Peer { id(): int32; } record Holder { peer: Peer; } interface Sensor { readings(): Stream<Holder>; }", "cpp", "Stream elements with nested references, callbacks, views or streams are not implemented"),
-        ("interface Sensor { readings(): Stream<int32>; }", "swift", "Streams currently require the C or C\\+\\+ target"),
+        ("interface Sensor { readings(): Stream<int32>; }", "dart", "Streams are not implemented for this target yet"),
     ],
 )
 def test_streams_reject_unsupported_elements_positions_and_targets(tmp_path, source, target, message):
@@ -1322,7 +1337,7 @@ def test_interface_inheritance_orders_bases_and_advertises_views(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("interface Parent { id(): int32; } interface Child : Parent { run(): void; }", "swift", "Interface inheritance currently requires the C or C\\+\\+ target"),
+        ("interface Parent { id(): int32; } interface Child : Parent { run(): void; }", "dart", "Interface inheritance is not implemented for this target yet"),
         ("interface Parent { id(): int32; } interface Child : Parent { async run(): void; }", "cpp", "Inheritance of interfaces with async operations is not implemented"),
         ("interface Parent { id(): int32; } interface Child : Parent { Id(): int32; }", "cpp", "An operation that overloads an inherited operation is not implemented"),
     ],
@@ -1392,11 +1407,6 @@ def test_generic_records_reject_instances_across_modules(tmp_path, base, consume
 
     with pytest.raises(SemanticError, match=message):
         lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "cpp", module, c_prefixes)
-
-
-def test_generic_records_require_the_c_or_cpp_target(tmp_path):
-    with pytest.raises(SemanticError, match="Generic records currently require the C or C\\+\\+ target"):
-        Compiler.from_file(project(tmp_path, "record Box<T> { item: T; } record Holder { box: Box<int32>; }")).validate("kotlin")
 
 
 def test_explicit_names_apply_to_their_own_target_only(tmp_path):
@@ -1481,7 +1491,7 @@ def test_cancellation_tokens_are_checked_retained_and_observed(tmp_path):
         ("interface Service { token(): CancellationToken; }", "cpp"),
         ("interface Service { run(token: optional<CancellationToken>): void; }", "cpp"),
         ("interface Service { run(first: CancellationToken, second: CancellationToken): void; }", "cpp"),
-        ("interface Service { run(token: CancellationToken): void; }", "swift"),
+        ("interface Service { run(token: CancellationToken): void; }", "dart"),
         ("record Box<T> { item: T; } interface Service { run(box: Box<CancellationToken>): void; }", "cpp"),
         ("variant Reply { Token: CancellationToken; }", "cpp"),
     ],

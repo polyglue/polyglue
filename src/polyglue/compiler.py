@@ -1,6 +1,7 @@
 from dataclasses import replace
 from hashlib import sha256
 from importlib.metadata import version
+from os.path import relpath
 from pathlib import Path
 
 from jinja2 import Environment, StrictUndefined, TemplateError, TemplateNotFound, TemplateSyntaxError
@@ -26,7 +27,7 @@ from polyglue.source_config import load_source_config
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
-from polyglue.swift_profile import swift_arena_values, swift_callbacks, swift_closure, swift_constant_names, swift_identifier, swift_member_names, swift_module_name, swift_throwing_types, swift_type, swift_variant_cases, validate_swift
+from polyglue.swift_profile import swift_arena_values, swift_callbacks, swift_closure, swift_constant_names, swift_descendants, swift_identifier, swift_inherited, swift_member_names, swift_module_name, swift_throwing_types, swift_type, swift_variant_cases, validate_swift
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
 
@@ -46,7 +47,7 @@ class Compiler:
     # Validation plans the complete output inventory without loading or rendering templates, so unportable paths fail before anything is written.
     def validate(self, target: str, module: tuple[str, ...] | None = None) -> NativePlan:
         plan, span, profile, manifest, dependencies, _ = self.prepare(target, module)
-        planned = tuple(self.render(target, plan, profile, manifest, dependencies, PlanningEnvironment())) + tuple(load_native_support(span, target=target))
+        planned = tuple(self.render(target, plan, profile, manifest, dependencies, PlanningEnvironment())) + tuple(Compiler.support(target, span, profile))
         problem = OutputInventory.problem(planned)
 
         if problem is not None:
@@ -90,7 +91,17 @@ class Compiler:
 
         return module
 
-    def prepare(self, target: str, module: tuple[str, ...] | None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
+    # A Dart module that imports another uses the support package of its dependencies, so its bundle carries no copy of its own.
+    @staticmethod
+    def support(target: str, span: SourceSpan, profile: DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None) -> dict[str, bytes]:
+        files = load_native_support(span, target=target)
+
+        if isinstance(profile, DartProfile) and not profile.owns_support:
+            return {name: contents for name, contents in files.items() if not name.startswith("dart-support/")}
+
+        return files
+
+    def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         span = self.config_span()
 
         if target not in {"c", "cpp", "dart", "swift", "kotlin", "objc", "wasm"}:
@@ -101,10 +112,6 @@ class Compiler:
         c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
         naming = {name: dependency.cpp_naming for name, dependency in manifests.items()} if target == "cpp" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming)
-
-        if plan.imports and target not in {"c", "cpp", "kotlin", "objc", "swift", "wasm"}:
-            imported = ", ".join(".".join(item.module) for item in plan.imports)
-            raise SemanticError("NATIVE_UNSUPPORTED", f"Generated {target} references to declarations of another module are not implemented. The module refers to: {imported}", span)
 
         cache: dict[tuple[str, ...], NativeDependency] = {}
 
@@ -151,7 +158,21 @@ class Compiler:
         profile = None
 
         if target == "dart":
-            profile = DartProfile(plan, span, package=manifest.dart_package)
+            packages: dict[tuple[str, ...], DartProfile] = {}
+            folders = {name: manifests[name].path.parent.joinpath(*manifests[name].output(target).split("/")).resolve() for name in cache}
+
+            # Each dependency package lives in that module's configured Dart output, and the support package comes from the modules without Dart dependencies. The cache holds a dependency before the modules that import it.
+            def support_folder(name: tuple[str, ...]) -> Path:
+                roots = {support_folder(item.module) for item in cache[name].plan.imports}
+                return folders[name] / "dart-support" if not roots else Compiler.single_support(roots, span)
+
+            for name, item in cache.items():
+                packages[name] = DartProfile(item.plan, span, package=manifests[name].dart_package, imports=dict(packages), header=self.c_include(manifests[name], target))
+
+            folder = (output if output is not None else manifest.path.parent.joinpath(*manifest.output(target).split("/"))).resolve()
+            located = {packages[item.module].package: Path(relpath(folders[item.module] / "dart", folder / "dart")).as_posix() for item in plan.imports}
+            support = "../dart-support" if not plan.imports else Path(relpath(Compiler.single_support({support_folder(item.module) for item in plan.imports}, span), folder / "dart")).as_posix()
+            profile = DartProfile(plan, span, package=manifest.dart_package, imports=packages, header=self.c_include(manifest, target), dependencies=located, support=support)
 
         if target == "kotlin":
             imports: dict[tuple[str, ...], KotlinProfile] = {}
@@ -183,8 +204,8 @@ class Compiler:
         return plan, span, profile, manifest, dependencies, analysis
 
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False, cleanup_retired: bool = False) -> tuple[str, ...]:
-        plan, span, profile, manifest, dependencies, analysis = self.prepare(target, module)
-        support = load_native_support(span, target=target)
+        plan, span, profile, manifest, dependencies, analysis = self.prepare(target, module, output)
+        support = Compiler.support(target, span, profile)
         inputs = GenerationInputs.collect(manifest, target, version("polyglue"), support, dependencies)
         identity = {"format": 1, "module": list(plan.module), "target": target}
         current = reusable_manifest(output, identity)
@@ -260,6 +281,14 @@ class Compiler:
         include_prefix = manifest.include_prefixes.get(target)
         return '"polyglue-native.h"' if include_prefix is None else f"<{include_prefix}/{manifest.name[-1].replace('_', '-')}.h>"
 
+    # Dart resolves one package per name, so every dependency of a Dart module must reach the same support package.
+    @staticmethod
+    def single_support(folders: set[Path], span: SourceSpan) -> Path:
+        if len(folders) != 1:
+            raise SemanticError("DART_SUPPORT", "The Dart dependencies of a module use different support packages. Generate them from one module that owns the support package", span)
+
+        return next(iter(folders))
+
     def render(self, target: str, plan: NativePlan, profile: DartProfile | KotlinProfile | ObjcProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
         checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))
@@ -288,7 +317,7 @@ class Compiler:
             swift_module = swift_module_name(manifest)
             interfaces = (*plan.interfaces, *(interface for dependency in dependencies for interface in dependency.plan.interfaces))
             call_only = frozenset(interface.cpp_name for interface in interfaces if not interface.implementable_in("swift"))
-            environment.globals["call_only"] = call_only
+            environment.globals.update(call_only=call_only, descendants=swift_descendants(plan), swift_inherited=swift_inherited)
             callbacks = swift_callbacks(plan)
             environment.globals["swift_closure"] = lambda invoke: swift_closure(invoke, call_only, external)
             environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_type=lambda native_type: swift_type(native_type, call_only, callbacks, external))

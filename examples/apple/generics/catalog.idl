@@ -1,0 +1,38 @@
+record Tag {
+    id: uint64;
+    label: string;
+}
+
+enum Kind {
+    Plain = 1,
+    Bold = 2,
+}
+
+record Page<T> {
+    items: list<T>;
+    page: int32 = 1;
+    total: int64;
+}
+
+record Pair<A, B> {
+    first: A;
+    second: B;
+}
+
+specialize Page<Tag> as TagPage;
+
+/// Implemented in Swift and handed generic instances by C++.
+interface Reader +swift {
+    read(page: Page<Tag>): int64;
+}
+
+/// Implemented in C++, so Swift receives and passes concrete generic instances.
+interface Catalog +cpp {
+    static create(): Catalog;
+    tags(page: int32): TagPage;
+    kinds(): Page<Kind>;
+    words(): Page<string>;
+    swap(pair: Pair<Tag, Kind>): Pair<Kind, Tag>;
+    nested(): Page<Page<int32>>;
+    count(reader: Reader): int64;
+}

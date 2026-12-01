@@ -408,6 +408,116 @@ Status Runtime::retain(detail::Token owner, detail::Token& retained) {
     return Status::Ok;
 }
 
+Status Runtime::weaken(detail::Token owner, detail::Token& weak) {
+    const std::lock_guard lock(storedMutex);
+    std::shared_ptr<Provider> provider;
+    const auto status = findProvider(owner, TicketKind::provider, provider);
+
+    if (status != Status::Ok) {
+        return status;
+    }
+
+    const auto token = issue(owner.context, TicketKind::weakProvider);
+
+    if (token.ticket == 0) {
+        return Status::ResourceExhausted;
+    }
+
+    weakTickets.emplace(token.ticket, WeakTicket{token.context, provider});
+    weak = token;
+    return Status::Ok;
+}
+
+// An upgrade takes a strong reference atomically, so a provider whose last owner is already gone stays gone and reports absence.
+Status Runtime::upgrade(detail::Token weak, detail::Token& owner, std::uint32_t& present) {
+    std::shared_ptr<Provider> provider;
+
+    {
+        const std::lock_guard lock(storedMutex);
+        const auto status = check(weak, TicketKind::weakProvider);
+
+        if (status != Status::Ok) {
+            return status;
+        }
+
+        const auto entry = weakTickets.find(weak.ticket);
+
+        if (entry == weakTickets.end() || entry->second.context != weak.context) {
+            return Status::StaleHandle;
+        }
+
+        provider = entry->second.provider.lock();
+        present = provider ? 1 : 0;
+
+        if (!provider) {
+            return Status::Ok;
+        }
+
+        const auto context = contexts.find(weak.context);
+
+        if (context == contexts.end() || context->second->closing) {
+            present = 0;
+            return Status::ClosedContext;
+        }
+
+        const auto token = issue(weak.context, TicketKind::provider);
+
+        if (token.ticket == 0) {
+            present = 0;
+            return Status::ResourceExhausted;
+        }
+
+        storedTickets.emplace(token.ticket, Ticket{token.context, provider});
+        owner = token;
+    }
+
+    // The local reference ends after the lock, so a provider it outlives destroys outside the runtime lock.
+    return Status::Ok;
+}
+
+Status Runtime::copyWeak(detail::Token weak, detail::Token& copy) {
+    const std::lock_guard lock(storedMutex);
+    const auto status = check(weak, TicketKind::weakProvider);
+
+    if (status != Status::Ok) {
+        return status;
+    }
+
+    const auto entry = weakTickets.find(weak.ticket);
+
+    if (entry == weakTickets.end() || entry->second.context != weak.context) {
+        return Status::StaleHandle;
+    }
+
+    const auto token = issue(weak.context, TicketKind::weakProvider);
+
+    if (token.ticket == 0) {
+        return Status::ResourceExhausted;
+    }
+
+    weakTickets.emplace(token.ticket, WeakTicket{token.context, entry->second.provider});
+    copy = token;
+    return Status::Ok;
+}
+
+Status Runtime::forget(detail::Token weak) {
+    const std::lock_guard lock(storedMutex);
+    const auto status = check(weak, TicketKind::weakProvider);
+
+    if (status != Status::Ok) {
+        return status;
+    }
+
+    const auto entry = weakTickets.find(weak.ticket);
+
+    if (entry == weakTickets.end() || entry->second.context != weak.context) {
+        return Status::StaleHandle;
+    }
+
+    weakTickets.erase(entry);
+    return Status::Ok;
+}
+
 Status Runtime::enter(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call) {
     for (;;) {
         std::shared_ptr<Provider> candidate;

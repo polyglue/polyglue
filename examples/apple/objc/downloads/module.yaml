@@ -1,0 +1,7 @@
+module:
+  name: objc_downloads
+sources: [downloads.idl]
+targets:
+  objc:
+    module: DownloadsBindings
+    prefix: PolyGlueDownloads

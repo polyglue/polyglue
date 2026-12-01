@@ -8,5 +8,12 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  polyglue_support:
+    dependency: transitive
+    description:
+      path: "../bundle/dart-support"
+      relative: true
+    source: path
+    version: "0.0.1"
 sdks:
   dart: ">=3.14.1 <4.0.0"

@@ -182,6 +182,21 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/modules" -I "$work/domain-swift/native-abi" -I "$work/repository-swift/native-abi" -Xcc "-I$work/repository-swift/support/c/include" examples/apple/modules/swift/ModulesCheck.swift "$work/modules/libAppRepository.a" "$work/modules/libAppDomain.a" "$work/modules/libPolyGlue.a" "$work/modules-native/libmodules-core.a" "$work/modules-native/support/libpolyglue-runtime.a" -lc++ -o "$work/modules-check"
           "$work/modules-check" | grep -Fq "Swift modules passed"
 
+      - name: Inheritance, generics, cancellation and streams
+        run: |
+          work="$PWD/build/apple"
+          for sample in inheritance:zoo:ZooBindings:InheritanceCheck:inheritance generics:catalog:CatalogBindings:GenericsCheck:generics cancellation:downloads:DownloadsBindings:CancellationCheck:cancellation streams:telemetry:TelemetryBindings:StreamsCheck:streams; do
+            IFS=: read -r folder name module check label <<< "$sample"
+            bundle="$work/$name-swift"
+            uv run --locked polyglue generate --target swift --config "examples/apple/$folder/module.yaml" --output "$bundle"
+            uv run --locked polyglue generate --target cpp --config "examples/apple/$folder/module.yaml" --output "$work/$name-cpp"
+            cmake -S "examples/apple/$folder/cpp" -B "$work/$name-native" -DPOLYGLUE_GENERATED_DIR="$work/$name-cpp" -DCMAKE_BUILD_TYPE=Release
+            cmake --build "$work/$name-native" --parallel --target "$name-core"
+            sh examples/apple/swift-module.sh "$bundle" "$module" "$work/modules"
+            swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" "examples/apple/$folder/swift/$check.swift" "$work/modules/lib$module.a" "$work/modules/libPolyGlue.a" "$work/$name-native/lib$name-core.a" "$work/$name-native/support/libpolyglue-runtime.a" -lc++ -o "$work/$name"
+            "$work/$name" | grep -Fq "Swift $label passed"
+          done
+
       - name: Collections
         run: |
           work="$PWD/build/apple"

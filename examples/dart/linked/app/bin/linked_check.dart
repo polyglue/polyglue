@@ -1,0 +1,48 @@
+import 'dart:ffi';
+import 'dart:io';
+
+import 'package:app_library/polyglue.dart';
+import 'package:app_shelf/polyglue.dart' as shelf;
+
+void check(bool condition, String message) {
+  if (!condition) {
+    throw StateError(message);
+  }
+}
+
+// A Dart reader of the shelf module, which the library module's C++ desk calls back.
+final class DartReader implements shelf.Reader {
+  @override
+  int read(shelf.Book book) => book.pages + book.title.length;
+}
+
+// The library module passes the records, enums, flags and interfaces of the shelf module, and one native library holds the glue of both.
+void main(List<String> args) {
+  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
+  final bindings = NativeBindings.attach(library);
+
+  try {
+    final desk = Desk.create();
+
+    try {
+      final book = shelf.Book('Dune', 412);
+      final extra = shelf.Book('Odes', 90);
+      final loan = desk.lend(Loan(book, shelf.Genre.Novel, shelf.Mark.Signed, [extra]));
+      check(loan.book == shelf.Book('Dune', 824) && loan.genre == shelf.Genre.Poetry, 'C++ changes the imported record and enum');
+      check(loan.marks == (shelf.Mark.Signed | shelf.Mark.Rare), 'C++ combines the imported flags');
+      check(loan.extras.length == 2 && loan.extras.last == shelf.Book('Dune', 824) && loan.spare == extra, 'A list and an optional of the imported record cross both ways');
+      check(desk.read(DartReader(), book) == 4160, 'C++ calls a Dart implementation of the imported interface');
+
+      final Label label = desk.label(book);
+      check(label == TallyString('Dune', 412), 'A specialize name is a typedef of its instance class');
+      final counts = [TallyInt32(3, 1), TallyInt32(4, 2)];
+      check(desk.tally(counts) == TallyInt32(7, 3), 'Each generic instance is its own class named from its arguments');
+    } finally {
+      desk.close();
+    }
+  } finally {
+    bindings.close();
+  }
+
+  print('Dart linked modules passed');
+}

@@ -1,4 +1,5 @@
 from polyglue.name_words import NAME_WORDS
+from polyglue.native_interface import NativeInterface
 from polyglue.native_names import lower_names
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
@@ -78,17 +79,38 @@ KEYWORDS = frozenset(
 )
 
 # Only the public support API and the modules the generated code names collide with a user type. The helpers only generated code uses live in the PolyGlueSupport namespace, and standard library types are written as Swift.X.
-RESERVED_TYPES = {"Any", "Foundation", "PolyGlue", "PolyGlueDate", "PolyGlueDuration", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueStatus", "PolyGlueSupport", "PolyGlueTextKey", "PolyGlueTimestamp", "PolyGlueVoidResult", "Self", "ServiceRegistry", "Swift"}
+SUPPORT_TYPES = {"PolyGlueCancellationSource", "PolyGlueCancellationToken", "PolyGlueDate", "PolyGlueDuration", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueStatus", "PolyGlueStream", "PolyGlueSupport", "PolyGlueTextKey", "PolyGlueTimestamp", "PolyGlueVoidResult", "ServiceRegistry"}
+RESERVED_TYPES = SUPPORT_TYPES | {"Any", "Foundation", "PolyGlue", "Self", "Swift"}
 TEMPORAL_NAMES = {"date": "PolyGlueDate", "timestamp": "PolyGlueTimestamp", "duration": "PolyGlueDuration"}
 SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)} | {"float": "Float", "double": "Double"}
 
 
 def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
-    names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
+    records = [swift_instance_name(record.type) if record.type.generic else record.type.cpp_name for record in plan.records]
+    names = set(records) | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
+
+    # A generic instance is named from its definition and arguments, so its name can match another declaration.
+    if len(names) < len(records) + len(plan.interfaces) + len(plan.enums):
+        name = min(name for name in records if records.count(name) > 1 or name in {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums})
+        raise SemanticError("SWIFT_NAME_COLLISION", f"Swift type name is used twice: {name}", span)
 
     if names & RESERVED_TYPES:
         name = min(names & RESERVED_TYPES)
         raise SemanticError("SWIFT_NAME_COLLISION", f"Swift type conflicts with the native support module: {name}", span)
+
+    # A stream item is a copied snapshot, so an element that holds a reference or a buffer cannot cross into Swift yet.
+    for stream in plan.streams:
+        if stream.stream_element is not None and (stream.stream_element.interface or stream.stream_element.buffer):
+            raise SemanticError("NATIVE_UNSUPPORTED", "Swift streams of interface references or buffers are not implemented", span)
+
+    for interface in plan.interfaces:
+        if interface.implementable_in("swift") and any(operation.async_contract and operation.result.stream for operation in interface.operations):
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Swift implementations of async operations that return a stream are not implemented: {interface.cpp_name}", span)
+
+    # A Swift protocol can refine another protocol but not a class, so an interface Swift implements cannot inherit one Swift only calls.
+    for interface in plan.interfaces:
+        if interface.ancestors and interface.implementable_in("swift") and not interface.ancestors[0].implementable_in("swift"):
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Swift implements {interface.cpp_name} but only calls its base {interface.ancestors[0].cpp_name}, so it cannot inherit it", span)
 
 
 def swift_identifier(name: str) -> str:
@@ -126,6 +148,14 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
 
     # A declaration of another module is named through that module, so it never clashes with a local name.
     name = f"{(external or {})[native_type.identity]}.{native_type.cpp_name}" if native_type.identity in (external or {}) else native_type.cpp_name
+
+    # A stream is an owning sequence that is read once (section 13).
+    if native_type.stream_element is not None:
+        return f"PolyGlueStream<{swift_type(native_type.stream_element, call_only, callbacks, external)}>"
+
+    # A token only observes cancellation, so it crosses as the wrapper that cannot cancel (section 13.3).
+    if native_type.cancellation:
+        return "PolyGlueCancellationToken"
 
     # A call-only interface is a final class, and an implementable one is a protocol whose implementations must be Sendable to cross languages.
     if native_type.interface:
@@ -173,10 +203,45 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
     if native_type.value_kind:
         return "Swift.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Foundation.Data"
 
+    if native_type.generic:
+        return swift_instance_name(native_type)
+
     if native_type.record or native_type.nominal:
         return name
 
     return f"Swift.{SCALAR_NAMES[native_type.c_name]}"
+
+
+# Swift exposes each concrete generic instance as its own struct, named from its definition and arguments such as PageUser, like C (section 4.9).
+def swift_instance_name(native_type: NativeType) -> str:
+    return native_type.generic + "".join(swift_argument_word(argument) for argument in native_type.generic_arguments)
+
+
+def swift_argument_word(native_type: NativeType) -> str:
+    if native_type.generic:
+        return swift_instance_name(native_type)
+
+    if native_type.boolean:
+        return "Bool"
+
+    if native_type.temporal:
+        return native_type.temporal.capitalize()
+
+    if native_type.uuid:
+        return "Uuid"
+
+    element = native_type.array_element or native_type.list_element
+
+    if element is not None:
+        return swift_argument_word(element) + "List"
+
+    if native_type.value_kind:
+        return "String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Data"
+
+    if native_type.record or native_type.nominal:
+        return native_type.cpp_name
+
+    return SCALAR_NAMES[native_type.c_name]
 
 
 def swift_closure(invoke: NativeOperation, call_only: frozenset[str] = frozenset(), external: dict[tuple[str, ...], str] | None = None) -> str:
@@ -237,3 +302,27 @@ def swift_member_names(plan: NativePlan) -> dict[tuple[str, int], str]:
 
 def swift_variant_cases(plan: NativePlan) -> dict[tuple[str, str], str]:
     return {(record.type.c_name, case.c_name): NAME_WORDS.resolve(case.logical_name, "camelCase") for record in plan.records if record.type.variant for case in record.fields}
+
+
+# The interfaces that inherit an interface, deepest first, so a received reference becomes the most derived type its provider advertises.
+def swift_descendants(plan: NativePlan) -> dict[str, list[NativeInterface]]:
+    descendants: dict[str, list[NativeInterface]] = {}
+
+    for interface in sorted(plan.interfaces, key=lambda item: (-len(item.ancestors), item.c_name)):
+        for ancestor in interface.ancestors:
+            descendants.setdefault(ancestor.c_name, []).append(interface)
+
+    return descendants
+
+
+# A class reaches the operations of the protocols it conforms to through its own methods, up to the nearest class it inherits.
+def swift_inherited(interface: NativeInterface) -> list[tuple[NativeInterface, NativeOperation]]:
+    inherited = []
+
+    for ancestor in interface.ancestors:
+        if not interface.implementable_in("swift") and not ancestor.implementable_in("swift"):
+            break
+
+        inherited.extend((ancestor, operation) for operation in ancestor.operations)
+
+    return inherited

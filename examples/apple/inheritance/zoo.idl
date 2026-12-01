@@ -1,0 +1,34 @@
+/// Implemented anywhere, so Swift reaches it as a protocol.
+interface Named {
+    name(): string;
+}
+
+/// Refines Named, so Swift implements it as a refined protocol.
+interface Animal : Named {
+    legs(): int32;
+}
+
+/// Implemented in C++, so Swift calls it through a class that conforms to Animal.
+interface Dog : Animal +cpp {
+    bark(times: int32): string;
+}
+
+/// A hierarchy implemented in C++, so Swift sees a class and its subclass.
+interface Shape +cpp {
+    static square(side: int32): Shape;
+    static plain(area: int32): Shape;
+    area(): int32;
+}
+
+interface Square : Shape +cpp {
+    side(): int32;
+}
+
+/// Reads animals of either language and hands references back.
+interface Keeper +cpp {
+    static create(): Keeper;
+    describe(animal: Animal): string;
+    adopt(named: Named): Named;
+    favorite(): Named;
+    dog(): Dog;
+}

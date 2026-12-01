@@ -119,6 +119,11 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_create(polyglue_tok
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_retain(polyglue_token owner, polyglue_token* retained);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_release(polyglue_token owner);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_lease(polyglue_token owner, uint32_t flags, polyglue_token* lease);
+/* A weak reference names a provider without keeping it alive. An upgrade sets present to 1 and returns a new owner, or sets it to 0 once every owner has gone. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_weaken(polyglue_token owner, polyglue_token* weak);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_upgrade(polyglue_token weak, polyglue_token* owner, uint32_t* present);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_retain(polyglue_token weak, polyglue_token* retained);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_release(polyglue_token weak);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_revoke(polyglue_token lease);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_enter(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize, polyglue_provider_call* call);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_leave(polyglue_token pin);
@@ -137,6 +142,14 @@ static inline void polyglue_provider_clear(polyglue_token* owner) {
         const polyglue_token empty = {{0, 0}, 0, 0};
         (void)polyglue_provider_release(*owner);
         *owner = empty;
+    }
+}
+
+static inline void polyglue_weak_clear(polyglue_token* weak) {
+    if (!polyglue_provider_is_empty(*weak)) {
+        const polyglue_token empty = {{0, 0}, 0, 0};
+        (void)polyglue_weak_release(*weak);
+        *weak = empty;
     }
 }
 

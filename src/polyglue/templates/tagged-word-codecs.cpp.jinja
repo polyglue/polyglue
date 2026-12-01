@@ -74,7 +74,7 @@ if (!{{ references }}->has({{ offset }})) {
 {% elif type.uuid %}
 {% set word = "polyglue_jni::Values::decode<std::uint64_t>" if jni else "static_cast<std::uint64_t>" %}
 {{ value }} = polyglue::detail::UuidAbi::fromWords({{ word }}({{ words }}[{{ offset }}]), {{ word }}({{ words }}[{{ offset }} + 1]));
-{% elif type.interface %}
+{% elif type.interface or type.cancellation or type.stream %}
 {% set word = "polyglue_jni::Values::decode<std::uint64_t>" if jni else "static_cast<std::uint64_t>" %}
 {{ value }} = polyglue_token{ { {{ word }}({{ words }}[{{ offset }}]), {{ word }}({{ words }}[{{ offset }} + 1]) }, {{ word }}({{ words }}[{{ offset }} + 2]), {{ word }}({{ words }}[{{ offset }} + 3]) };
 {% else %}
@@ -132,7 +132,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
         return encoded;
     }
 }
-{% elif type.interface %}
+{% elif type.interface or type.cancellation or type.stream %}
 {% set word = "polyglue_jni::Values::encode" if jni else "static_cast<std::uint64_t>" %}
 {% if retain %}
 {

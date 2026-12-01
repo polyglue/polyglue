@@ -1,0 +1,7 @@
+module:
+  name: downloads
+sources: [downloads.idl]
+targets:
+  cpp:
+    namespace: app::downloads
+  swift: {}

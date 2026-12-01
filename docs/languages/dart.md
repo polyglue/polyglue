@@ -20,6 +20,7 @@ The Dart bundle contains:
 | Path | What it is |
 | --- | --- |
 | `dart/` | The Dart package. Import `package:polyglue_generated_messages/polyglue.dart`. |
+| `dart-support/` | The `polyglue_support` package with the Dart runtime. The generated package depends on it with a path dependency. |
 | `polyglue-dart.cpp` | The FFI adapter. Compile it into your native library. |
 | `polyglue-native.h` | The shared C interface of the module. |
 | `support/` | The PolyGlue runtime as a CMake project. |
@@ -57,7 +58,7 @@ The result is `libmessages-dart.dylib` on macOS, `libmessages-dart.so` on Linux 
 
 ### 3. Add the package and load the library
 
-Add the generated package to your app as a path dependency.
+Add the generated package to your app as a path dependency. It brings the `polyglue_support` package with it.
 
 ```yaml
 dependencies:
@@ -519,6 +520,46 @@ final Float64List weights = Float64List.fromList([0.5, -0.0, 1e+308]).asUnmodifi
 
 Every value is exact: 64-bit integers keep their full range as `BigInt`, and floats keep their bits, including `-0.0`. A constant named like a Dart keyword, such as `Late`, fails at generation time.
 
+### Generic records
+
+Dart has no generic records, so each concrete use of a generic record becomes its own class, named from the record and its arguments. `Box<int32>` becomes `BoxInt32`. A `specialize` name becomes a `typedef`.
+
+```idl
+record Box<T> { item: T; count: int32; }
+specialize Box<string> as TextBox;
+```
+
+```dart
+final box = BoxInt32(7, 1);
+final TextBox label = BoxString('shelf', 2);
+```
+
+### Several modules
+
+A module can use the records, enums, flags and interfaces of another module. Give the imported module an include prefix for its C header.
+
+```yaml
+targets:
+  dart:
+    package: app_shelf
+    include_prefix: app/shelf
+```
+
+Generate both modules, for example from a `polyglue.yaml` project file. The importing package depends on the imported package with a path dependency. All packages share the one `polyglue_support` package of the module that imports nothing. The paths come from each module's configured Dart output, so generate the imported module there.
+
+Build one native library with the support runtime once and the `polyglue-dart.cpp` of every module. Attach the bindings of the importing module. It also checks the contract of every module it imports. Both packages export a `NativeBindings` class, so import one of them with a prefix.
+
+```dart
+import 'package:app_library/polyglue.dart';
+import 'package:app_shelf/polyglue.dart' as shelf;
+
+final bindings = NativeBindings.attach(library);
+final desk = Desk.create();
+final loan = desk.lend(Loan(shelf.Book('Dune', 412), shelf.Genre.Novel, shelf.Mark.Signed, []));
+```
+
+The complete example is [examples/dart/linked](../../examples/dart/linked).
+
 ### Interfaces
 
 An interface that Dart may implement becomes an `abstract interface class`. Implement it in Dart and set it with `services.set`, or get the current implementation with `services.get`.
@@ -712,14 +753,14 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Interface references in lists, inside the values of async operations and to interfaces with async operations.
 - Interface inheritance.
 - Overloads of an inherited operation.
-- Generic records and specializations.
+- Instances of a generic record defined in another module.
 - Streams.
 - `DataView`, `MutableDataView` and `DataRef`.
 - `CancellationToken`.
 - Async static operations.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
-- Types and interfaces of another module. Every generated Dart package carries its own copy of the support runtime, so packages cannot share values yet.
+- Dependencies that do not share one root module. Every module a Dart module imports must reach the same `polyglue_support` package.
 - Retained and one-shot callbacks received by a Dart implementation.
 - Dart Web. Only Dart Native is generated.
 

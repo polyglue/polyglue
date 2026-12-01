@@ -122,6 +122,25 @@ function polyglueWrite{{ record.type.cpp_name }}(input, words, offset{% if recor
 
 {% endif %}
 {% endfor %}
+{% for alias in plan.aliases if alias.type.instance %}
+// The specialize alias names the same class, so values built with either name are the same record.
+export const {{ alias.cpp_name }} = {{ alias.type.cpp_name }};
+
+{% endfor %}
+{% for stream in plan.streams %}
+{% set element = stream.stream_element %}
+// The private helpers of {{ profile.js_type(stream) }}: a caller reads a native stream as an AsyncIterable, and a JavaScript implementation hands its AsyncIterable to native code.
+function polyglueStream{{ profile.stream_name(stream) }}(bridge, words, offset) {
+    return bridge.stream(words.subarray(offset, offset + 4), "_polyglue_wasm_take_{{ stream.stream }}", {{ profile.layout.width(element) }}, {{ "true" if profile.layout.byte_slots(element) else "false" }}, (output, outputValues) => {{ profile.decode(element, "output", 0, "outputValues") }});
+}
+
+function polyglueProduce{{ profile.stream_name(stream) }}(bridge, value) {
+    return bridge.produce(value, "_polyglue_wasm_offer_{{ stream.stream }}", {{ profile.layout.width(element) }}, {{ "true" if profile.layout.byte_slots(element) else "false" }}, (item, input, inputValues) => {
+        {{ profile.encode(element, "item", "input", 0, "inputValues", "PolyGlueStatus.InvalidDescriptor") }}
+    });
+}
+
+{% endfor %}
 {% macro call(operation, invoke, owner) %}
 {% set width = profile.layout.field_width(operation.arguments) %}
 {% set body %}
@@ -162,7 +181,7 @@ const polyglueProxyOwners = new globalThis.WeakMap();
 {% set implementable = interface.implementable_in("js") %}
 {% if implementable %}
 function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
-{% for operation in interface.operations %}
+{% for operation in profile.operations_of(interface) %}
     if (typeof provider?.{{ operation.cpp_name }} !== "function") {
         throw new globalThis.TypeError("Provider must implement {{ operation.cpp_name }}");
     }
@@ -170,7 +189,7 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 {% endfor %}
     return (operation, input, inputValues, outputValues) => {
         switch (operation) {
-{% for operation in interface.operations %}
+{% for operation in profile.operations_of(interface) %}
         case {{ loop.index0 }}: {
 {% if profile.exchanges(operation) %}
             const polyglueExchange = { bridge, implementation: true, lent: [] };
@@ -184,21 +203,35 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 {% if operation.result.c_name != "void" %}
                 {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
 {% endif %}
-            });
+            }{% if profile.observes(operation) %}, polyglueExchange.lent{% endif %});
             return new globalThis.BigUint64Array();
 {% else %}
-            const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% set body %}
+const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.c_name != "void" %}
-            const output = new globalThis.BigUint64Array({{ profile.layout.width(operation.result) }});
-            {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
-            return output;
+const output = new globalThis.BigUint64Array({{ profile.layout.width(operation.result) }});
+{{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
+return output;
 {% else %}
-            // A void operation ignores the returned value, as TypeScript allows, but a provider must not answer asynchronously.
-            if (typeof value?.then === "function") {
-                throw new globalThis.TypeError("A synchronous operation must not return a Promise");
-            }
+// A void operation ignores the returned value, as TypeScript allows, but a provider must not answer asynchronously.
+if (typeof value?.then === "function") {
+    throw new globalThis.TypeError("A synchronous operation must not return a Promise");
+}
 
-            return new globalThis.BigUint64Array();
+return new globalThis.BigUint64Array();
+{% endif %}
+{% endset %}
+{% if profile.observes(operation) %}
+            // The cancellation token is observed only while the implementation runs.
+            try {
+{{ body | trim | indent(16, first=true) }}
+            } finally {
+                for (const lent of polyglueExchange.lent) {
+                    lent.close();
+                }
+            }
+{% else %}
+{{ body | trim | indent(12, first=true) }}
 {% endif %}
 {% endif %}
         }
@@ -243,11 +276,30 @@ function polyglueReceive{{ interface.cpp_name }}(exchange, words, offset, lifeti
 {% else %}
 /** The service token of {{ interface.cpp_name }}, which is implemented in another language. Pass it to `services.get` and `observe`. */
 {% endif %}
+{% if interface.ancestors %}
+export const {{ interface.cpp_name }} = globalThis.Object.freeze({ name: "{{ interface.cpp_name }}", cast: (value) => polyglueCast{{ interface.cpp_name }}(value) });
+
+// A reference casts down only when its provider advertises {{ interface.cpp_name }}. The result is a view of the same reference, so closing either closes both.
+function polyglueCast{{ interface.cpp_name }}(value) {
+    if (value === null || value === undefined) {
+        return null;
+    }
+
+    const owner = polyglueProxyOwners.get(value);
+
+    if (owner === undefined) {
+        return {% for operation in profile.operations_of(interface) %}typeof value.{{ operation.cpp_name }} === "function"{% if not loop.last %} && {% endif %}{% endfor %} ? value : null;
+    }
+
+    return owner.bridge.supports("_polyglue_wasm_supports_{{ interface.c_name }}", owner.retained) ? polyglueProxy{{ interface.cpp_name }}(owner.bridge, owner.retained) : null;
+}
+{% else %}
 export const {{ interface.cpp_name }} = globalThis.Object.freeze({ name: "{{ interface.cpp_name }}" });
+{% endif %}
 
 function polyglueProxy{{ interface.cpp_name }}(bridge, retained) {
     const proxy = globalThis.Object.freeze({
-{% for operation in interface.operations %}
+{% for operation in profile.operations_of(interface) %}
         {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {{ call(operation, "invoke", "retained, ") | trim | indent(12, first=true) }}
         },

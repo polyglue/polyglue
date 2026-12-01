@@ -1,0 +1,22 @@
+{% include "kotlin/package.kt.jinja" %}
+
+// Each stream type the module returns gets a take function that reads one event of a subscription, and a flow that collects the stream through it.
+internal object PolyGlueStreams {
+{% for stream in plan.streams %}
+{% set element = stream.stream_element %}
+{% set width = profile.layout.width(element) %}
+{% set slots = profile.layout.byte_slots(element) %}
+    internal fun flow{{ loop.index0 }}(source: kotlin.LongArray): kotlinx.coroutines.flow.Flow<{{ profile.type(element) }}> = polyglue.support.StreamFlow.flow(source) { subscription ->
+        val event = kotlin.IntArray(2)
+        val words = kotlin.LongArray({{ width }})
+        val bytes = {% if slots %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }}){% else %}null{% endif +%}
+        val status = nativeTake{{ loop.index0 }}(subscription, event, words, bytes)
+        polyglue.support.StreamEvent(status, event[0], event[1], if (status == 0 && event[0] == 1) {{ profile.decode(element, "words", 0, "bytes") }} else null)
+    }
+
+    private external fun nativeTake{{ loop.index0 }}(subscription: kotlin.LongArray, event: kotlin.IntArray, words: kotlin.LongArray, bytes: kotlin.Array<kotlin.ByteArray?>?): kotlin.Int
+{% if not loop.last %}
+
+{% endif %}
+{% endfor %}
+}

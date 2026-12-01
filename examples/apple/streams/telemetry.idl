@@ -1,0 +1,30 @@
+enum Unit {
+    Celsius = 1,
+    Fahrenheit = 2,
+}
+
+record Reading {
+    sensor: uint32;
+    value: float64;
+    unit: Unit;
+    label: string;
+}
+
+/// Implemented in C++, so Swift reads its streams with for try await.
+interface Sensor +cpp {
+    static create(): Sensor;
+    readings(count: int32): Stream<Reading>;
+    ticks(): Stream<int64>;
+    broken(): Stream<Unit>;
+    tickerCancelled(): bool;
+    total(feed: Feed): int64;
+    joined(feed: Feed): string;
+    failure(feed: Feed): int32;
+}
+
+/// Implemented in Swift, so C++ reads Swift sequences as streams.
+interface Feed +swift {
+    numbers(count: int32): Stream<int64>;
+    labels(): Stream<string>;
+    failing(): Stream<int64>;
+}

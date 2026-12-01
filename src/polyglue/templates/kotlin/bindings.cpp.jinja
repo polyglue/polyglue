@@ -25,7 +25,7 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
         return status;
     }
 
-{% if operation.result.owned_name and not operation.result.interface %}
+{% if operation.result.owned_name and not operation.result.interface and not operation.result.stream %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&nativeResult, {{ release }});
 {% endif %}
@@ -61,6 +61,14 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
     }
 
     return POLYGLUE_OK;
+{% elif operation.result.stream %}
+    // Kotlin owns the returned stream source and subscribes to it, so it is released here only when the words cannot reach Kotlin.
+    if (!polyglue_jni::Values::write(env, result, output)) {
+        polyglue_stream_release(nativeResult);
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    return POLYGLUE_OK;
 {% elif operation.result.captures_providers %}
     // Kotlin adopts the references retained for it, so they are released here only when the words cannot reach Kotlin.
     if (!polyglue_jni::Values::write(env, result, output)) {
@@ -74,6 +82,67 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
 {% endif %}
 }
 {% endmacro %}
+{% macro provide(operation, name, operation_index) %}
+{% set fields = profile.layout.fields(operation.arguments) %}
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+{% set input_refs = input_width if input_slots else 0 %}
+{% set output_refs = output_width if output_slots else 0 %}
+static polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* resultCookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
+    std::array<jlong, {{ input_width }}> input{};
+    std::array<jlong, {{ output_width }}> output{};
+    const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] polyglue_jni::ByteArrays& references) noexcept -> polyglue_status {
+{{ send_arguments(fields) }}        return POLYGLUE_OK;
+    };
+    const auto receive = [&]([[maybe_unused]] polyglue_jni::ByteArrays& references) noexcept -> polyglue_status {
+{% if output_width %}
+        [[maybe_unused]] std::array<polyglue_jni::ByteArrays::Snapshot, {{ output_width if output_slots else 0 }}> buffers{};
+{% if operation.result.owned_name %}
+        {{ operation.result.c_name }} value{};
+{{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "POLYGLUE_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
+{% if operation.result.interface %}
+
+        // Kotlin transferred an owner token for its result, and the caller retains what it keeps during submit.
+        const auto submitted = submit(resultCookie, value);
+        const auto released = polyglue_provider_release(value);
+        return submitted != POLYGLUE_OK ? submitted : released;
+{% elif operation.result.record_element and operation.result.captures_providers %}
+
+        // Kotlin transferred an owner token for each reference in its list, and the caller retains what it keeps during submit.
+        const auto submitted = submit(resultCookie, value);
+
+        for (std::uint64_t index = 0; index < value.count; ++index) {
+            polyglue_provider_release(value.items[index]);
+        }
+
+        return submitted;
+{% elif operation.result.captures_providers %}
+
+        // Kotlin transferred owner tokens for the references in its result, and the caller retains what it keeps during submit.
+        const auto submitted = submit(resultCookie, value);
+        JniBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(output.data(), 0);
+        return submitted;
+{% else %}
+        return submit(resultCookie, value);
+{% endif %}
+{% else %}
+{{ read_value(operation.result, "*result", "output.data()", 0, "references", "buffers.data()", "POLYGLUE_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
+        return POLYGLUE_OK;
+{% endif %}
+{% else %}
+        return POLYGLUE_OK;
+{% endif %}
+    };
+    const auto* provider = static_cast<const polyglue_jni::Provider*>(cookie);
+    return provider->call({{ operation_index }}, input, output, {{ input_refs }}, {{ output_refs }}, send, receive);
+}
+{% endmacro %}
+{% macro base_table(interface, level) %}
+{% set ancestor = interface.ancestors[level] %}
+{ {POLYGLUE_ABI_VERSION, sizeof({{ ancestor.c_name }}_table)},{% if level + 1 < interface.ancestors | length %} {{ base_table(interface, level + 1) | trim }},{% endif %}{% for operation in ancestor.operations %} {{ ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel }},{% endfor %} }
+{%- endmacro %}
 #include "{{ profile.header }}.h"
 
 #include <array>
@@ -239,54 +308,7 @@ static polyglue_status {{ ("write_" ~ list.c_name) | camel }}(const {{ list.owne
 
 {% else %}
 {% if implementable %}
-static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* resultCookie{% elif output_width %}, {{ operation.result.c_name }}* result{% endif %}) noexcept {
-    std::array<jlong, {{ input_width }}> input{};
-    std::array<jlong, {{ output_width }}> output{};
-    const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] polyglue_jni::ByteArrays& references) noexcept -> polyglue_status {
-{{ send_arguments(fields) }}        return POLYGLUE_OK;
-    };
-    const auto receive = [&]([[maybe_unused]] polyglue_jni::ByteArrays& references) noexcept -> polyglue_status {
-{% if output_width %}
-        [[maybe_unused]] std::array<polyglue_jni::ByteArrays::Snapshot, {{ output_width if output_slots else 0 }}> buffers{};
-{% if operation.result.owned_name %}
-        {{ operation.result.c_name }} value{};
-{{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "POLYGLUE_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
-{% if operation.result.interface %}
-
-        // Kotlin transferred an owner token for its result, and the caller retains what it keeps during submit.
-        const auto submitted = submit(resultCookie, value);
-        const auto released = polyglue_provider_release(value);
-        return submitted != POLYGLUE_OK ? submitted : released;
-{% elif operation.result.record_element and operation.result.captures_providers %}
-
-        // Kotlin transferred an owner token for each reference in its list, and the caller retains what it keeps during submit.
-        const auto submitted = submit(resultCookie, value);
-
-        for (std::uint64_t index = 0; index < value.count; ++index) {
-            polyglue_provider_release(value.items[index]);
-        }
-
-        return submitted;
-{% elif operation.result.captures_providers %}
-
-        // Kotlin transferred owner tokens for the references in its result, and the caller retains what it keeps during submit.
-        const auto submitted = submit(resultCookie, value);
-        JniBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(output.data(), 0);
-        return submitted;
-{% else %}
-        return submit(resultCookie, value);
-{% endif %}
-{% else %}
-{{ read_value(operation.result, "*result", "output.data()", 0, "references", "buffers.data()", "POLYGLUE_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
-        return POLYGLUE_OK;
-{% endif %}
-{% else %}
-        return POLYGLUE_OK;
-{% endif %}
-    };
-    const auto* provider = static_cast<const polyglue_jni::Provider*>(cookie);
-    return provider->call({{ operation_index }}, input, output, {{ input_refs }}, {{ output_refs }}, send, receive);
-}
+{{ provide(operation, ("provide_" ~ operation.function) | camel, operation_index) }}
 
 {% endif %}
 {{ consume(operation, true) }}
@@ -296,8 +318,19 @@ static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | came
 {{ consume(operation, false) }}
 {% endfor %}
 {% if implementable %}
+{% for ancestor in interface.ancestors %}
+{% set offset = (interface.operations | length) + (interface.ancestors[:loop.index0] | map(attribute="operations") | map("length") | sum) %}
+{% for operation in ancestor.operations %}
+// An inherited operation reaches the Kotlin implementation of {{ interface.cpp_name }} through its own index after the operations the interface declares.
+{{ provide(operation, ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel, offset + loop.index0) }}
+
+{% endfor %}
+{% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_jvm_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+{% if interface.ancestors %}
+    {{ base_table(interface, 0) | trim }},
+{% endif %}
 {% for operation in interface.operations %}
     {{ ("provide_" ~ operation.function) | camel }},
 {% endfor %}
@@ -418,7 +451,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(in
 }
 {% endif %}
 
-{% if interface.operations | rejectattr("async_contract") | list %}
+{% if profile.operations(interface) | rejectattr("async_contract") | list %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeInvoke(JNIEnv* env, jobject, jlongArray owner, jint operation, jlongArray arguments, jobjectArray argumentBytes, jlongArray result, jobjectArray resultBytes) {
     polyglue_token token{};
 
@@ -427,7 +460,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(in
     }
 
     switch (operation) {
-{% for operation in interface.operations %}
+{% for operation in profile.operations(interface) %}
 {% if not operation.async_contract %}
         case {{ loop.index0 }}:
             return polyglue_jni::Values::statusWord(JniBridge::consume_{{ operation.function }}(env, token, arguments, argumentBytes, result, resultBytes));
@@ -436,6 +469,18 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(in
         default:
             return POLYGLUE_INVALID_ARGUMENT;
     }
+}
+
+{% endif %}
+{% if interface.ancestors %}
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(interface) }}_nativeSupports(JNIEnv* env, jobject, jlongArray owner) {
+    polyglue_token token{};
+
+    if (!polyglue_jni::Values::readToken(env, owner, token)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    return polyglue_jni::Values::statusWord(polyglue_provider_supports(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table)));
 }
 
 {% endif %}
@@ -452,4 +497,47 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.binding(in
 }
 
 {% endif %}
+{% endfor %}
+{% for stream in plan.streams %}
+{% set element = stream.stream_element %}
+{% set width = profile.layout.width(element) %}
+{% set slots = profile.layout.byte_slots(element) %}
+
+// Takes the next event of a {{ element.cpp_name or element.c_name }} stream and writes its item for Kotlin. NOT_READY tells Kotlin to watch and wait.
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_PolyGlueStreams_nativeTake{{ profile.stream_index(stream) }}(JNIEnv* env, jobject, jlongArray subscription, jintArray event, jlongArray words, jobjectArray bytes) {
+    polyglue_token token{};
+
+    if (!polyglue_jni::Values::readToken(env, subscription, token) || !polyglue_jni::Values::matches<{{ width }}>(env, words) || !polyglue_jni::ByteArrays::matches(env, bytes, {{ width if slots else 0 }})) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    {{ stream.stream }}_event taken{};
+    const auto status = {{ stream.stream }}_take(token, &taken);
+
+    if (status != POLYGLUE_OK) {
+        return polyglue_jni::Values::statusWord(status);
+    }
+
+    const std::unique_ptr<{{ stream.stream }}_event, decltype(&{{ stream.stream }}_event_clear)> owned(&taken, {{ stream.stream }}_event_clear);
+    const std::array<jint, 2> header{static_cast<jint>(taken.kind), polyglue_jni::Values::statusWord(taken.status)};
+    env->SetIntArrayRegion(event, 0, 2, header.data());
+
+    if (env->ExceptionCheck() || taken.kind != POLYGLUE_STREAM_ITEM) {
+        return env->ExceptionCheck() ? POLYGLUE_INVALID_ARGUMENT : POLYGLUE_OK;
+    }
+
+    std::array<jlong, {{ width }}> output{};
+    [[maybe_unused]] polyglue_jni::ByteArrays outputValues(env, bytes);
+    const auto write = [&]() noexcept -> polyglue_status {
+{{ write_value(element, "taken.value", "output.data()", 0, "outputValues", owned=true) | trim | indent(8, first=true) }}
+        return POLYGLUE_OK;
+    };
+    const auto written = write();
+
+    if (written != POLYGLUE_OK) {
+        return polyglue_jni::Values::statusWord(written);
+    }
+
+    return polyglue_jni::Values::write(env, words, output) ? POLYGLUE_OK : POLYGLUE_INVALID_ARGUMENT;
+}
 {% endfor %}

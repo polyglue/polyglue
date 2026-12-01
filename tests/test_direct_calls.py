@@ -94,7 +94,7 @@ def test_swift_call_only_interfaces_are_final_classes_with_static_operations(tmp
     compiler(tmp_path).generate("swift", tmp_path / "swift")
     source = (tmp_path / "swift/polyglue-native.swift").read_text(encoding="utf-8")
 
-    assert "public final class Greeter: Swift.Sendable {" in source
+    assert "public final class Greeter: PolyGlueSupport.ProviderBacked, Swift.Sendable {" in source
     assert "    public static func create(prefix polyglueArg1: Swift.String) throws -> Greeter {" in source
     assert "polyglue_greetings_static_greeter_create(polyglueView1, &result)" in source
     assert "return Greeter(provider: PolyGlueSupport.Provider(taking: result))" in source
@@ -322,7 +322,7 @@ interface Hub +cpp {
         (
             "dart",
             "dart/lib/src/polyglue_greetings_value_subscription.dart",
-            ("Subscription readSubscription(Pointer<Uint64> words, int offset, DartByteValues values, PolyGlueExchange exchange) {", "polyglueReadWatch(exchange, words, offset + 1)", "polyglueWriteWatch(exchange, value.watch, words, offset + 1);", "import 'support/polyglue_exchange.dart';"),
+            ("Subscription readSubscription(Pointer<Uint64> words, int offset, DartByteValues values, PolyGlueExchange exchange) {", "polyglueReadWatch(exchange, words, offset + 1)", "polyglueWriteWatch(exchange, value.watch, words, offset + 1);", "import 'package:polyglue_support/polyglue_exchange.dart';"),
             (),
         ),
         ("dart", "dart/lib/src/polyglue_greetings_value_delivery.dart", ("void writeDelivery(Delivery value, Pointer<Uint64> words, int offset, DartByteValues values, PolyGlueStatus invalid, PolyGlueExchange exchange) {", "import 'polyglue_greetings_interface_listener.dart';"), ("readDelivery",)),

@@ -18,7 +18,7 @@ jobs:
   test:
     name: ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -58,6 +58,7 @@ jobs:
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           dart format --page-width=320 examples/dart support/dart/runtime && git diff --exit-code -- examples/dart support/dart/runtime
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/pubspec.yaml examples/dart/pubspec.lock "$work/app/"
           cp examples/dart/*.dart "$work/app/bin/"
@@ -79,6 +80,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/player/module.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_PLAYER_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/player/pubspec.yaml examples/dart/player/pubspec.lock "$work/app/"
           cp examples/dart/player/*.dart "$work/app/bin/"
@@ -100,6 +102,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/nominal/module.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_NOMINAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/nominal/pubspec.yaml examples/dart/nominal/pubspec.lock "$work/app/"
           cp examples/dart/nominal/*.dart "$work/app/bin/"
@@ -121,6 +124,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/native-values/module.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_VALUES_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/values/pubspec.yaml examples/dart/values/pubspec.lock "$work/app/"
           cp examples/dart/values/*.dart "$work/app/bin/"
@@ -142,6 +146,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/native-async/module.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_ASYNC_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/async/pubspec.yaml examples/dart/async/pubspec.lock "$work/app/"
           cp examples/dart/async/async_check.dart "$work/app/bin/"
@@ -163,6 +168,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/native-result/module.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_RESULT_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/result/pubspec.yaml examples/dart/result/pubspec.lock "$work/app/"
           cp examples/dart/result/*.dart "$work/app/bin/"
@@ -184,6 +190,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/native-optional/record-defaults.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_OPTIONAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/optional/pubspec.yaml examples/dart/optional/pubspec.lock "$work/app/"
           cp examples/dart/optional/*.dart "$work/app/bin/"
@@ -205,6 +212,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/native-arrays/dart.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_ARRAY_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/arrays/pubspec.yaml examples/dart/arrays/pubspec.lock "$work/app/"
           cp examples/dart/arrays/*.dart "$work/app/bin/"
@@ -250,6 +258,7 @@ jobs:
           mkdir -p "$work/check"
           uv run --locked polyglue generate --target dart --config examples/templates/module.yaml --output "$work/bundle"
           grep -q "templates/dart-barrel.jinja" "$work/bundle/polyglue-manifest.json"
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/templates/dart/stamps_check.dart "$work/check/"
           cd "$work/check"
@@ -265,6 +274,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/dart/lists/module.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_LISTS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/lists/pubspec.yaml examples/dart/lists/pubspec.lock "$work/app/"
           cp examples/dart/lists/*.dart "$work/app/bin/"
@@ -285,6 +295,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/dart/studio/module.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_STUDIO_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/studio/pubspec.yaml examples/dart/studio/pubspec.lock "$work/app/"
           cp examples/dart/studio/*.dart "$work/app/bin/"
@@ -305,6 +316,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/dart/keyed/module.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_KEYED_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/keyed/pubspec.yaml examples/dart/keyed/pubspec.lock "$work/app/"
           cp examples/dart/keyed/*.dart "$work/app/bin/"
@@ -320,6 +332,7 @@ jobs:
           work="$PWD/build/dart-constants"
           mkdir -p "$work/check"
           uv run --locked polyglue generate --target dart --config examples/native-constants/module.yaml --output "$work/bundle"
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/constants/constants_check.dart "$work/check/"
           cd "$work/check"
@@ -336,6 +349,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/greetings/module.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_GREETINGS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/greetings/dart/pubspec.yaml examples/greetings/dart/pubspec.lock "$work/app/"
           cp examples/greetings/dart/*.dart "$work/app/bin/"
@@ -356,6 +370,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/mailbox/module.yaml --output "$work/cpp"
           cmake -S examples/mailbox/cpp -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel --target mailbox-dart
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/mailbox/dart/pubspec.yaml examples/mailbox/dart/pubspec.lock "$work/app/"
           cp examples/mailbox/dart/*.dart "$work/app/bin/"
@@ -365,6 +380,25 @@ jobs:
           library="../native/${NATIVE_LIBRARY/arithmetic/mailbox}"
           dart run bin/mailbox_check.dart "$library" | tee mailbox.log
           grep -q "Dart mailbox passed" mailbox.log
+      - name: Linked modules
+        shell: bash
+        env:
+          NATIVE_LIBRARY: ${{ matrix.library }}
+        run: |
+          work="$PWD/build/dart-linked"
+          linked="$PWD/examples/dart/linked"
+          uv run --locked polyglue generate --config examples/dart/linked/polyglue.yaml --target dart
+          uv run --locked polyglue generate --config examples/dart/linked/polyglue.yaml --target cpp
+          cmake -S examples/dart/linked/library/cpp -B "$work/native" -DPOLYGLUE_SHELF_DART_BUNDLE="$linked/shelf/generated/dart" -DPOLYGLUE_LIBRARY_DART_BUNDLE="$linked/library/generated/dart" -DPOLYGLUE_SHELF_CPP_BUNDLE="$linked/shelf/generated/cpp" -DPOLYGLUE_LIBRARY_CPP_BUNDLE="$linked/library/generated/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel --target linked-dart
+          dart pub get --offline --directory "$linked/library/generated/dart/dart"
+          dart analyze --fatal-infos "$linked/library/generated/dart/dart/lib"
+          cd "$linked/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          library="$work/native/${NATIVE_LIBRARY/arithmetic/linked}"
+          dart run bin/linked_check.dart "$library" | tee "$work/linked.log"
+          grep -q "Dart linked modules passed" "$work/linked.log"
       - name: Async providers and callbacks
         shell: bash
         env:
@@ -376,6 +410,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/courier/module.yaml --output "$work/cpp"
           cmake -S examples/courier/cpp -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel --target courier-dart
+          dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/courier/dart/pubspec.yaml examples/courier/dart/pubspec.lock "$work/app/"
           cp examples/courier/dart/*.dart "$work/app/bin/"

@@ -1,0 +1,9 @@
+name: polyglue_dart_linked_example
+publish_to: none
+environment:
+  sdk: ">=3.14.1 <4.0.0"
+dependencies:
+  app_library:
+    path: ../library/generated/dart/dart
+  app_shelf:
+    path: ../shelf/generated/dart/dart

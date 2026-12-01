@@ -1,0 +1,134 @@
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include "polyglue-native.hpp"
+
+namespace app::telemetry::example {
+
+using Readings = decltype(std::declval<app::telemetry::Sensor&>().readings(0));
+using Ticks = decltype(std::declval<app::telemetry::Sensor&>().ticks());
+using Units = decltype(std::declval<app::telemetry::Sensor&>().broken());
+
+// Produces from worker threads that wait for demand, and reads Swift streams one item at a time.
+class CppSensor final : public app::telemetry::Sensor {
+   public:
+    ~CppSensor() override {
+        for (auto& worker : workers) {
+            worker.join();
+        }
+    }
+
+    Readings readings(int32_t count) override {
+        auto [producer, source] = Readings::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                const app::telemetry::Reading reading{static_cast<uint32_t>(index), index * 0.5, index % 2 == 0 ? app::telemetry::Unit::Celsius : app::telemetry::Unit::Fahrenheit, "sensor " + std::to_string(index)};
+
+                if (producer.send(reading) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    // Produces until the reader cancels, which a reader that stops early must do.
+    Ticks ticks() override {
+        auto [producer, source] = Ticks::create(1);
+
+        workers.emplace_back([this, producer = std::move(producer)]() mutable {
+            for (int64_t tick = 0;; ++tick) {
+                const auto status = producer.send(tick);
+
+                if (status != polyglue::Status::Ok) {
+                    cancelled = status == polyglue::Status::Cancelled;
+                    return;
+                }
+            }
+        });
+
+        return std::move(source);
+    }
+
+    Units broken() override {
+        auto [producer, source] = Units::create();
+        (void)producer.end(polyglue::Status::ProviderFailed);
+        return std::move(source);
+    }
+
+    bool tickerCancelled() override {
+        return cancelled;
+    }
+
+    int64_t total(std::shared_ptr<app::telemetry::Feed> feed) override {
+        auto subscription = feed->numbers(5).subscribe();
+        int64_t sum = 0;
+
+        for (;;) {
+            subscription.request(1);
+            const auto value = subscription.next();
+
+            if (!value) {
+                return sum;
+            }
+
+            sum += *value;
+        }
+    }
+
+    std::string joined(std::shared_ptr<app::telemetry::Feed> feed) override {
+        auto subscription = feed->labels().subscribe();
+        std::string text;
+
+        for (;;) {
+            subscription.request(1);
+            const auto value = subscription.next();
+
+            if (!value) {
+                return text;
+            }
+
+            text += *value;
+        }
+    }
+
+    // A Swift sequence that throws ends its stream with the error's status.
+    int32_t failure(std::shared_ptr<app::telemetry::Feed> feed) override {
+        auto subscription = feed->failing().subscribe();
+
+        try {
+            for (;;) {
+                subscription.request(1);
+
+                if (!subscription.next()) {
+                    return 0;
+                }
+            }
+        } catch (const polyglue::RuntimeError& error) {
+            return static_cast<int32_t>(polyglue::StatusCode::code(error.status()));
+        }
+    }
+
+   private:
+    std::vector<std::thread> workers;
+    std::atomic<bool> cancelled{false};
+};
+
+}  // namespace app::telemetry::example
+
+namespace app::telemetry {
+
+std::shared_ptr<Sensor> Sensor::create() {
+    return std::make_shared<example::CppSensor>();
+}
+
+}  // namespace app::telemetry

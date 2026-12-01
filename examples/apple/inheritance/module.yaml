@@ -1,0 +1,7 @@
+module:
+  name: zoo
+sources: [zoo.idl]
+targets:
+  cpp:
+    namespace: app::zoo
+  swift: {}

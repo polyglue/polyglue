@@ -1,0 +1,10 @@
+module:
+  name: library
+sources: [library.idl]
+dependencies:
+  shelf: {path: ../shelf/module.yaml}
+targets:
+  cpp:
+    namespace: app::library
+  dart:
+    package: app_library

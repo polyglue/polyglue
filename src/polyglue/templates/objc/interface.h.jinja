@@ -1,10 +1,13 @@
-{% from "objc/interface-method.jinja" import async_method, async_swift_names, method, swift_name %}
+{% from "objc/interface-method.jinja" import async_method, async_swift_names, method, start_method, start_swift_name, swift_name %}
 #pragma once
 
 #import <polyglue/objc-status.h>
 #import <polyglue/objc-service-observation.h>
 {% if profile.uses_time(profile.interface_types(interface)) %}
 #import <polyglue/objc-time.h>
+{% endif %}
+{% if profile.uses_cancellation(interface) %}
+#import <polyglue/objc-cancellation.h>
 {% endif %}
 
 {% for dependency in profile.dependencies %}
@@ -23,19 +26,34 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+{% set parent = interface.ancestors[0] if interface.ancestors else none %}
 {% if call_only %}
 /// Implemented in {{ interface.implementations | join(", ") }}. Objective-C calls it and cannot implement it.
 NS_SWIFT_NAME({{ interface.cpp_name }})
+{% if not profile.subclassed(interface) %}
 __attribute__((objc_subclassing_restricted))
+{% endif %}
+{% if profile.subclasses_base(interface) %}
+@interface {{ profile.prefix }}{{ interface.cpp_name }} : {{ profile.prefix }}{{ parent.cpp_name }}
+{% elif parent %}
+@interface {{ profile.prefix }}{{ interface.cpp_name }} : NSObject <{{ profile.prefix }}{{ parent.cpp_name }}>
+{% else %}
 @interface {{ profile.prefix }}{{ interface.cpp_name }} : NSObject
+{% endif %}
 + (instancetype)new NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;
+{% if parent %}
+/// Returns the same object as this interface when its implementation provides it, or nil when it does not.
++ (nullable {{ profile.prefix }}{{ interface.cpp_name }} *)cast:({{ profile.object_type(interface.ancestors[-1]) }})value error:(NSError * _Nullable * _Nullable)error __attribute__((swift_error(nonnull_error))) NS_SWIFT_NAME(cast(_:));
+{% endif %}
 {% for operation in interface.statics %}
 {{ method(operation, profile, "+") }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
 {% endfor %}
 {% for operation in interface.operations %}
 {% if operation.async_prefix %}
 {{ async_method(operation, profile) }} {{ async_swift_names(operation) }};
+/// Starts the same operation and returns the call, which can cancel it. The completion still runs exactly once.
+{{ start_method(operation, profile) }} {{ start_swift_name(operation) }};
 {% else %}
 {{ method(operation, profile) }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
 {% endif %}
@@ -43,7 +61,7 @@ __attribute__((objc_subclassing_restricted))
 @end
 {% else %}
 NS_SWIFT_NAME({{ interface.cpp_name }})
-@protocol {{ profile.prefix }}{{ interface.cpp_name }} <NSObject>
+@protocol {{ profile.prefix }}{{ interface.cpp_name }} <{{ profile.prefix ~ parent.cpp_name if parent else "NSObject" }}>
 {% for operation in interface.operations %}
 {% if operation.async_prefix %}
 {{ async_method(operation, profile) }} {{ async_swift_names(operation) }};
@@ -68,6 +86,10 @@ __attribute__((objc_subclassing_restricted))
 {% if not call_only %}
 /// Sets the implementation every layer reaches, replacing the previous one.
 + (BOOL)set:(id<{{ profile.prefix }}{{ interface.cpp_name }}>)implementation error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(set(_:));
+{% if parent %}
+/// Returns the same object as this interface when its implementation provides it, or nil when it does not.
++ (nullable id<{{ profile.prefix }}{{ interface.cpp_name }}>)cast:({{ profile.object_type(interface.ancestors[-1]) }})value error:(NSError * _Nullable * _Nullable)error __attribute__((swift_error(nonnull_error))) NS_SWIFT_NAME(cast(_:));
+{% endif %}
 {% endif %}
 /// The service reaches the current implementation at every call, so it can be obtained before any layer sets it.
 + (nullable {{ profile.prefix ~ interface.cpp_name ~ " *" if call_only else "id<" ~ profile.prefix ~ interface.cpp_name ~ ">" }})getWithError:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(get());

@@ -330,6 +330,39 @@ std::shared_ptr<app::demo::Item> item = store->find(7);
 
 The value is a reference to the same implementation. Your own C++ objects come back as the original objects.
 
+An interface with async operations is always reached through a proxy, because your implementation completes through `Completion` while callers get futures. Wrap your implementation once with `wrap` to get a reference that crosses as it:
+
+```idl
+interface Worker { async run(n: int32): int32; }
+interface Boss { pass(worker: Worker): Worker; }
+```
+
+```cpp
+std::shared_ptr<app::demo::Worker> worker = app::demo::Worker::wrap(std::make_shared<CppWorker>());
+int32_t doubled = boss->pass(worker)->run(3).get();
+```
+
+`CppWorker` derives from `Worker::Provider`. The same implementation comes back as a proxy over it, so it is never registered twice.
+
+### Weak references
+
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `polyglue::WeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or no value after the last owner has gone.
+
+```idl
+interface Hub { keep(listener: WeakRef<Listener>): void; }
+```
+
+```cpp
+polyglue::WeakRef<app::demo::Listener> weak(listener);
+hub->keep(weak);
+
+if (auto alive = weak.lock()) {
+    alive->hear("ping").get();
+}
+```
+
+You can weaken a reference that crosses as an implementation, such as one from another language or one made with `wrap`. A C++ object of an interface without async operations stays a plain C++ object, so weakening it fails with `InvalidArgument`. A weak reference crosses as a parameter, a result, a record field or an optional value of a synchronous operation. Lists, sets, maps, results and streams of weak references are not available yet.
+
 ### Inheritance
 
 ```idl
@@ -450,9 +483,9 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 ## Not available yet
 
 - Async `static` operations
-- `WeakRef<T>`
+- `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
-- References to interfaces that have async operations
+- `Result` inside records, lists, optionals and async values
 
 ## Next steps
 

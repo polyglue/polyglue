@@ -2,6 +2,7 @@ import re
 
 from jinja2 import Environment
 
+from polyglue.instance_naming import InstanceNaming
 from polyglue.native_constants import c_float, c_string, integer
 from polyglue.native_defaults import objc_default
 from polyglue.native_field import NativeField
@@ -18,7 +19,8 @@ OBJECT_PROPERTIES = {"class", "debugDescription", "description", "hash", "isProx
 # Swift imports each generated type under its bare name, so a keyword, a module the importer needs or a support type in the same module would be a real collision there.
 IMPORT_TYPES = {"Any", "AnyObject", "Foundation", "NSObject", "ObjcStatus", "ObjectiveC", "Self", "Swift", "Type"}
 TIME_IMPORTS = {"ObjcDate", "ObjcDuration", "ObjcTimestamp"}
-SUPPORT_CLASSES = {"NSData", "NSDictionary", "NSNumber", "NSObject", "NSSet", "NSString", "PolyGlueDate", "PolyGlueDuration", "PolyGlueObjcProvider", "PolyGlueObjcServiceObservation", "PolyGlueStatus", "PolyGlueTimestamp"}
+CANCELLATION_IMPORTS = {"ObjcAsyncCall", "ObjcCancellationSource", "ObjcCancellationToken"}
+SUPPORT_CLASSES = {"NSData", "NSDictionary", "NSNumber", "NSObject", "NSSet", "NSString", "PolyGlueDate", "PolyGlueDuration", "PolyGlueObjcAsyncCall", "PolyGlueObjcCancellationSource", "PolyGlueObjcCancellationToken", "PolyGlueObjcProvider", "PolyGlueObjcServiceObservation", "PolyGlueStatus", "PolyGlueTimestamp"}
 SYSTEM_MODULES = {"Combine", "Darwin", "Dispatch", "Foundation", "ObjectiveC", "Swift"}
 TIME_CLASSES = {"date": "PolyGlueDate", "timestamp": "PolyGlueTimestamp", "duration": "PolyGlueDuration"}
 VARIANT_MEMBERS = {"tag"}
@@ -26,6 +28,7 @@ VARIANT_MEMBERS = {"tag"}
 
 class ObjcProfile:
     def __init__(self, plan: NativePlan, span: SourceSpan, *, module: str | None, prefix: str | None, imports: dict[tuple[str, ...], ObjcProfile] | None = None, header: str = "polyglue-native") -> None:
+        plan = InstanceNaming.plan(plan)
         default_scope = "".join(word.capitalize() for word in plan.namespace.replace("::", "_").split("_"))
         self.module = module if module is not None else default_scope
         self.prefix = prefix if prefix is not None else f"PolyGlue{default_scope}"
@@ -36,8 +39,17 @@ class ObjcProfile:
         self.dependencies = sorted({imports[item.module].module: imports[item.module] for item in plan.imports}.values(), key=lambda dependency: dependency.module)
         self.call_only = frozenset(interface.cpp_name for interface in plan.interfaces if not interface.callback and not interface.implementable_in("objc"))
         self.callbacks = {interface.c_name: interface for interface in plan.interfaces if interface.callback}
+        self.interfaces = tuple(interface for interface in plan.interfaces if not interface.callback)
+
+        # A protocol cannot inherit a class, so an interface Objective-C implements needs a base that Objective-C may implement too.
+        for interface in self.interfaces:
+            if interface.ancestors and interface.cpp_name not in self.call_only and interface.ancestors[0].cpp_name in self.call_only:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Interface {interface.cpp_name} is implemented in Objective-C but inherits {interface.ancestors[0].cpp_name}, which Objective-C only calls", span)
         plan_types = [field.type for record in plan.records for field in record.fields] + [native_type for interface in plan.interfaces for native_type in self.interface_types(interface)] + [constant.type for constant in plan.constants]
-        self.import_types = IMPORT_TYPES | (TIME_IMPORTS if self.uses_time(plan_types) else set()) | ({"ServiceObservation"} if any(not interface.pure_static and not interface.callback for interface in plan.interfaces) else set())
+        time_types = TIME_IMPORTS if self.uses_time(plan_types) else set()
+        cancellation_types = CANCELLATION_IMPORTS if any(self.uses_cancellation(interface) for interface in self.interfaces) else set()
+        service_types = {"ServiceObservation"} if any(not interface.pure_static for interface in self.interfaces) else set()
+        self.import_types = IMPORT_TYPES | time_types | cancellation_types | service_types
 
         if self.module in SYSTEM_MODULES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
@@ -187,6 +199,9 @@ class ObjcProfile:
         if native_type.uuid:
             return "NSUUID *"
 
+        if native_type.cancellation:
+            return "PolyGlueObjcCancellationToken *"
+
         if native_type.record:
             return f"{self.prefix}{native_type.cpp_name} *"
 
@@ -231,7 +246,8 @@ class ObjcProfile:
 
     @staticmethod
     def is_object(native_type: NativeType) -> bool:
-        return native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.uuid or native_type.optional_payload is not None or native_type.record_element is not None or native_type.set_key is not None or bool(native_type.result_arguments)
+        boxed = native_type.optional_payload is not None or native_type.record_element is not None or native_type.set_key is not None or bool(native_type.result_arguments)
+        return boxed or native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.uuid or native_type.cancellation
 
     # A result class is named after its success and failure types, such as ItemLoadErrorResult.
     @classmethod
@@ -425,7 +441,33 @@ class ObjcProfile:
         return [native_type for operation in (*interface.operations, *interface.statics) for native_type in (*(argument.type for argument in operation.arguments), operation.result)]
 
     def interface_imports(self, interface: NativeInterface) -> list[str]:
-        return self.forward_declarations(self.interface_types(interface))[0]
+        parent = [self.stem(interface.ancestors[0].c_name)] if interface.ancestors else []
+        return sorted({*parent, *self.forward_declarations(self.interface_types(interface))[0]})
+
+    # A call-only interface whose base is call-only too subclasses the base class and inherits its methods. Every other derived type declares the inherited operations itself.
+    def subclasses_base(self, interface: NativeInterface) -> bool:
+        return bool(interface.ancestors) and interface.cpp_name in self.call_only and interface.ancestors[0].cpp_name in self.call_only
+
+    def inherited_operations(self, interface: NativeInterface) -> list[NativeOperation]:
+        return [] if self.subclasses_base(interface) else [operation for ancestor in reversed(interface.ancestors) for operation in ancestor.operations]
+
+    # A call-only class stays open only while another call-only class derives from it.
+    def subclassed(self, interface: NativeInterface) -> bool:
+        return any(self.subclasses_base(other) and other.ancestors[0].c_name == interface.c_name for other in self.interfaces)
+
+    # The interfaces Objective-C implements that derive from this one, deepest first, so an object lends its most derived contract.
+    def descendants(self, interface: NativeInterface) -> list[NativeInterface]:
+        derived = [other for other in self.interfaces if other.cpp_name not in self.call_only and any(ancestor.c_name == interface.c_name for ancestor in other.ancestors)]
+        return sorted(derived, key=lambda other: (-len(other.ancestors), other.cpp_name))
+
+    # A declared CancellationToken and the cancellable start of an async operation both use the cancellation support classes.
+    def uses_cancellation(self, interface: NativeInterface) -> bool:
+        operations = [*interface.operations, *interface.statics, *self.inherited_operations(interface)]
+        return any(operation.async_prefix or any(argument.type.cancellation for argument in operation.arguments) for operation in operations)
+
+    def object_type(self, interface: NativeInterface) -> str:
+        name = f"{self.prefix}{interface.cpp_name}"
+        return f"{name} *" if interface.cpp_name in self.call_only else f"id<{name}>"
 
     def interface_classes(self, interface: NativeInterface) -> list[str]:
         return self.forward_declarations(self.interface_types(interface))[1]
@@ -443,6 +485,7 @@ class ObjcProfile:
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["objc_default"] = objc_default
+        plan = InstanceNaming.plan(plan)
         files = {}
 
         for template, name in (("umbrella.h", "polyglue-objc.h"), ("module.modulemap", "module.modulemap"), ("records-private.h", "records-private.h"), ("module-private.h", self.private_header()), ("module.h", f"{self.module}.h")):

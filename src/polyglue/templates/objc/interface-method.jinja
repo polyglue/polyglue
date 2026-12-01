@@ -43,3 +43,15 @@ provider(
 {{ to_objc(arg.type, "arg" ~ loop.index, profile) }}, {% endfor -%}
 {%- if not profile.returns_object(operation.result) and operation.result.c_name != "void" %}&value, {% endif %}&error)
 {%- endmacro %}
+
+{% macro start_method(operation, profile) -%}
+- (PolyGlueObjcAsyncCall *)start{{ operation.cpp_name[0] | upper }}{{ operation.cpp_name[1:] }}
+{%- for arg in operation.arguments -%}
+{{ "" if loop.first else " " ~ arg.cpp_name }}:({{ profile.parameter_type(arg.type) }})arg{{ loop.index }}
+{%- endfor -%}
+{{ " completion" if operation.arguments else "WithCompletion" }}:(NS_SWIFT_SENDABLE {{ profile.completion_block(operation) }})completion
+{%- endmacro %}
+
+{% macro start_swift_name(operation) -%}
+NS_SWIFT_NAME(start{{ operation.cpp_name[0] | upper }}{{ operation.cpp_name[1:] }}({% for arg in operation.arguments %}{{ "_:" if loop.first else arg.cpp_name ~ ":" }}{% endfor %}completion:))
+{%- endmacro %}

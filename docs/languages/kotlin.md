@@ -191,6 +191,9 @@ Throw `PolyGlueRuntimeError(PolyGlueStatus.InvalidState)` from your implementati
 | `timestamp` | `java.time.Instant` |
 | `duration` | `java.time.Duration` |
 | `uuid` | `java.util.UUID` |
+| `Stream<T>` | `kotlinx.coroutines.flow.Flow<T>` |
+| `CancellationToken` | `polyglue.support.CancellationToken` |
+| generic record instance | a class named after it, such as `PageVisit`, plus a `typealias` for each `specialize` name |
 
 ## Features
 
@@ -465,6 +468,48 @@ interface Kitchen +cpp {
 
 The generated Kotlin of `kitchen` uses `Item` and `Scale` from the package of the `pantry` module, so both modules share one Kotlin type. Generate each module on its own and compile both into the same Gradle module. Set `targets.kotlin.include_prefix` in the imported module, so the native code of the importing module can include its header from `include/<prefix>`. A runnable example is in [examples/linked-modules](../../examples/linked-modules).
 
+### Inheritance
+
+A derived IDL interface is a Kotlin interface that extends its base, so a `Dog` is also an `Animal` and a `Named`. Kotlin calls every inherited operation on a C++ object, and C++ calls them on a Kotlin object.
+
+```kotlin
+shelter.admit("fido", true).use { named ->
+    Dog.cast(named)?.use { dog -> dog.bark(2) }
+}
+```
+
+`Dog.cast` returns the same implementation as a `Dog`, or `null` when it does not offer that interface. A cast of a C++ object holds its own reference, so close it. Passing a C++ object as one of its base interfaces lends its own reference, and passing a Kotlin object binds it through the most derived interface it implements, so C++ can cast it back. Kotlin can implement a derived interface only when it can also implement every interface the derived one inherits.
+
+### Generic records
+
+Each concrete instance of a generic record is its own Kotlin class, named after it like the C name, such as `PageVisit` for `Page<Visit>` and `PageString` for `Page<string>`. A `specialize Page<Visit> as VisitPage;` adds `typealias VisitPage = PageVisit`. Instances of a generic record that another module defines are not available yet.
+
+### Cancellation tokens
+
+A `CancellationToken` parameter takes a `polyglue.support.CancellationToken`. A `CancellationSource` owns the right to cancel: create a token with `token()`, cancel once with `cancel()` and close both when done. Closing a source does not cancel.
+
+```kotlin
+CancellationSource().use { source ->
+    source.token().use { token ->
+        clinic.checkup("rex", token)
+        source.cancel()
+    }
+}
+```
+
+A token passed to C++ grants no cancel authority. A call with a token that is already cancelled never enters the implementation and throws `PolyGlueStatus.Cancelled`, and cancelling while an async call waits ends it the same way. A Kotlin implementation receives the token lent for its call and checks `isCancelled`, and `retain()` keeps observing after the call. A Kotlin implementation of an async operation observes coroutine cancellation instead, so Kotlin cannot implement an async operation that declares a token.
+
+### Streams
+
+A synchronous operation that returns `Stream<T>` returns a `Flow<T>`. Collect it once: each item is requested only after the previous one reached the collector, a collector that stops early, such as with `take(2)`, cancels the producer, and an end with a failure throws its status.
+
+```kotlin
+val walks = shelter.walks(5).toList()
+val firstTwo = shelter.walks(1_000).take(2).toList()
+```
+
+Async operations that return streams, streams of interface references and Kotlin implementations that produce streams are not available yet.
+
 ### Custom names
 
 `@c.name` changes the shared C symbol and has no visible effect in Kotlin. `targets.kotlin.package` chooses the package.
@@ -478,12 +523,11 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - List elements that hold lists of records or interfaces, and map values that hold interfaces
 - Variant cases that hold callbacks, buffers or records with interfaces
 - Optional and `bytes` constants
-- Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance, and overloads of an inherited operation
-- Generic records
-- Streams, async callbacks, callbacks with interface references and callbacks outside operation parameters
+- Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
+- Instances of a generic record defined in another module
+- Async streams, streams of interface references, streams a Kotlin implementation produces, async callbacks, callbacks with interface references and callbacks outside operation parameters
 - `DataView`, `MutableDataView` and `DataRef`
-- `CancellationToken`
-- A list of an enum from another module, because its C++ type does not name the other module's namespace
+- A `CancellationToken` in an async operation that Kotlin implements
 - Async `static` operations, `WeakRef` and `private` declarations
 
 A desktop JVM build is planned.

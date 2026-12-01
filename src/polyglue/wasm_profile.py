@@ -5,9 +5,12 @@ from dataclasses import replace
 from jinja2 import Environment
 
 from polyglue.collection_value import CollectionValue, SourceValue
+from polyglue.instance_naming import InstanceNaming
 from polyglue.native_contract import contract_words
 from polyglue.native_defaults import WASM_ARRAY_TYPES, float_from_bits, wasm_default
+from polyglue.native_interface import NativeInterface
 from polyglue.native_lowering import plan_types
+from polyglue.native_names import camel_from_snake
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -142,12 +145,25 @@ class WasmProfile:
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["wasm_default"] = wasm_default
-        return {f"polyglue-wasm.{extension}": environment.get_template(f"wasm/bindings.{extension}.jinja").render(plan=plan, profile=self).encode("utf-8") for extension in ("cpp", "mjs", "d.mts")}
+        script = WasmProfile.script_plan(plan)
+        plans = {"cpp": plan, "mjs": script, "d.mts": script}
+        return {f"polyglue-wasm.{extension}": environment.get_template(f"wasm/bindings.{extension}.jinja").render(plan=plans[extension], profile=self).encode("utf-8") for extension in plans}
+
+    # JavaScript has no generic records, so the script side names each concrete instance after its C name, and the C++ glue keeps the C++ names.
+    @staticmethod
+    def script_plan(plan: NativePlan) -> NativePlan:
+        return InstanceNaming.plan(plan)
 
     @staticmethod
     def js_type(native_type: NativeType) -> str:
         if native_type.optional_payload is not None:
             return f"{WasmProfile.js_type(native_type.optional_payload)} | null"
+
+        if native_type.cancellation:
+            return "globalThis.AbortSignal"
+
+        if native_type.stream_element is not None:
+            return f"globalThis.AsyncIterable<{WasmProfile.js_type(native_type.stream_element)}>"
 
         if native_type.boolean:
             return "boolean"
@@ -210,14 +226,44 @@ class WasmProfile:
         result = WasmProfile.js_result_type(operation.result)
         return f"globalThis.Promise<{result}>" if operation.async_contract else result
 
+    # The private helpers of a stream are named after its C stream name, which is unique in the module.
+    @staticmethod
+    def stream_name(native_type: NativeType) -> str:
+        name = camel_from_snake(native_type.stream)
+        return name[:1].upper() + name[1:]
+
+    # A derived provider table embeds its base tables first, so its dispatch indexes run from the root interface's operations to its own.
+    @staticmethod
+    def operations_of(interface: NativeInterface) -> list[NativeOperation]:
+        inherited = [operation for ancestor in reversed(interface.ancestors) for operation in ancestor.operations]
+        return inherited + list(interface.operations)
+
+    # An inherited operation of a derived provider gets its own entry, named after the derived interface, beside the base interface's entry.
+    @staticmethod
+    def provide_name(interface: NativeInterface, operation: NativeOperation) -> str:
+        if operation in interface.operations:
+            return camel_from_snake(f"provide_{operation.function}")
+
+        return camel_from_snake(f"provide_{interface.c_name}_{operation.function}")
+
     @staticmethod
     def lends(operation: NativeOperation) -> bool:
-        return any(argument.type.captures_providers for argument in operation.arguments)
+        return any(argument.type.captures_providers or argument.type.cancellation for argument in operation.arguments)
 
-    # A call that passes interface references, directly or inside a value, keeps an exchange that decides their ownership.
+    # A call that passes interface references, directly or inside a value, or a cancellation token keeps an exchange that decides their ownership.
     @staticmethod
     def exchanges(operation: NativeOperation) -> bool:
-        return operation.result.captures_providers or any(argument.type.captures_providers for argument in operation.arguments)
+        return operation.result.captures_providers or WasmProfile.lends(operation)
+
+    # The one-based position of an operation's declared CancellationToken, or zero without one.
+    @staticmethod
+    def cancellation_index(operation: NativeOperation) -> int:
+        return next((index for index, argument in enumerate(operation.arguments, 1) if argument.type.cancellation), 0)
+
+    # A JavaScript implementation observes a cancellation token only while its call runs, so its dispatch closes what the exchange holds.
+    @staticmethod
+    def observes(operation: NativeOperation) -> bool:
+        return any(argument.type.cancellation for argument in operation.arguments)
 
     @staticmethod
     def call_arguments(operation: NativeOperation, receiver: bool) -> str:
@@ -308,6 +354,14 @@ class WasmProfile:
         if native_type.callback:
             return f"{words}.set(polyglueLend{native_type.cpp_name}({exchange}.bridge, {value}, {exchange}.lent), {offset})"
 
+        # A JavaScript implementation returns any AsyncIterable, which becomes a native stream that native code owns.
+        if native_type.stream_element is not None:
+            return f"{words}.set(polyglueProduce{WasmProfile.stream_name(native_type)}(bridge, {value}), {offset})"
+
+        # An AbortSignal becomes a native cancellation source for the call, released when the call or its promise settles.
+        if native_type.cancellation:
+            return f"{words}.set({exchange}.bridge.cancellation({value}, {exchange}.lent), {offset})"
+
         # The exchange decides the ownership: a caller lends a reference for the call, and a JavaScript implementation hands its result over to native code.
         if native_type.interface:
             return f"{words}.set(polyglueWrite{native_type.cpp_name}({exchange}, {value}), {offset})"
@@ -371,6 +425,14 @@ class WasmProfile:
             payload = f", {references}" if native_type.owned_name else ""
             handles = f", {exchange}" if native_type.captures_providers else ""
             return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload}{handles})"
+
+        # A caller receives a native stream as an AsyncIterable that owns the stream source.
+        if native_type.stream_element is not None:
+            return f"polyglueStream{WasmProfile.stream_name(native_type)}(bridge, {words}, {offset})"
+
+        # A JavaScript implementation receives a native cancellation token as an AbortSignal, observed until its call or promise settles.
+        if native_type.cancellation:
+            return f"{exchange}.bridge.observeCancellation({words}.subarray({offset}, {offset} + 4), {exchange}.lent)"
 
         # A JavaScript implementation receives a native callback as a function with the lifetime its parameter declares.
         if native_type.callback:

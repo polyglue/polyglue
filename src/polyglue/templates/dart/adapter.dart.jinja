@@ -10,38 +10,38 @@ import 'dart:typed_data';
 {% endif %}
 
 {% for name in profile.result_imports(interface) %}
-import 'support/{{ name }}.dart';
+import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% for name in profile.model_imports(types) %}
-import '{{ name }}.dart';
+import '{{ profile.source(name) }}';
 {% endfor %}
 {% if not call_only %}
 import '{{ interface.c_name }}.dart';
 {% endif %}
 {% for referenced in profile.referenced_interfaces(interface) %}
 {% if not profile.call_only(referenced) %}
-import '{{ referenced.c_name }}.dart';
+import '{{ profile.source(referenced.c_name) }}';
 {% endif %}
-import '{{ referenced.c_name }}_adapter.dart';
+import '{{ profile.source(referenced.c_name, "_adapter") }}';
 {% endfor %}
-import 'support/dart_bridge.dart';
+import 'package:polyglue_support/dart_bridge.dart';
 {% if profile.uses_exchange(interface) %}
-import 'support/polyglue_exchange.dart';
+import 'package:polyglue_support/polyglue_exchange.dart';
 {% endif %}
 {% for name in profile.support_imports(types) %}
-import 'support/{{ name }}.dart';
+import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if profile.uses_arrays(types) %}
-import 'support/scalar_arrays.dart' as _polyglueArray;
+import 'package:polyglue_support/scalar_arrays.dart' as _polyglueArray;
 {% endif %}
 {% if profile.uses_value_lists(types) %}
-import 'support/value_lists.dart' as _polyglueList;
+import 'package:polyglue_support/value_lists.dart' as _polyglueList;
 {% endif %}
 {% if profile.needs_scalar_codec(types) %}
-import 'support/scalar_values.dart';
+import 'package:polyglue_support/scalar_values.dart';
 {% endif %}
 {% if profile.uses_errors(interface) %}
-import 'support/polyglue_error.dart';
+import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
 {% if call_only %}
 

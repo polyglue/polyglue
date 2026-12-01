@@ -25,6 +25,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `CONSTANT_CYCLE` | error | Constants refer to each other in a cycle. | Break the cycle by giving one constant a literal value. |
 | `DART_BRIDGE_LIMIT` | error | A value crossing the Dart bridge has too many scalar fields. | Split the record or pass part of it separately. |
 | `DART_NAME_COLLISION` | error | Two generated Dart names collide. | Rename one declaration or give it an explicit target name. |
+| `DART_SUPPORT` | error | The Dart dependencies of a module use different support packages. | Generate the dependencies so they share one module that owns the Dart support package. |
 | `DECLARATION_LIMIT` | error | The sources declare more symbols than the limit allows. | Split the module or raise the documented limit. |
 | `DEPENDENCY_CYCLE` | error | Modules depend on each other in a cycle. | Move the shared declarations into a module both can import. |
 | `DUPLICATE_COLLECTION_KEY` | error | A set or map literal repeats a key. | Remove the repeated key. |

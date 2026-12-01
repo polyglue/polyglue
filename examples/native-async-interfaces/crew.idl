@@ -1,0 +1,16 @@
+interface Worker {
+    async run(n: int32): int32;
+    calls(): int32;
+}
+
+record Crew {
+    lead: Worker;
+    spare: optional<Worker>;
+}
+
+interface Boss {
+    pick(): Worker;
+    pass(worker: Worker): Worker;
+    crew(worker: Worker): Crew;
+    async promote(worker: Worker): Worker;
+}

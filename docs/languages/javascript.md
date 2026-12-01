@@ -665,6 +665,46 @@ The ownership of the parameter decides how long a function from C++ works in you
 - `@ownership("retained")` keeps it until you call its `close()` or the garbage collector frees it.
 - `@ownership("one-shot")` works for one call and then releases itself.
 
+### Inheritance
+
+A derived interface extends its base in TypeScript, and a proxy of a derived interface also has every inherited operation. A reference of a base interface casts down with the derived interface's `cast`, which returns `null` when the implementation does not advertise that interface. The result is a view of the same reference, so closing either closes both. A JavaScript object casts when it implements every operation.
+
+```js
+const named = keeper.adopt();
+const dog = Dog.cast(named);
+dog?.bark(2);
+keeper.describe({ name: () => "Bo", legs: () => 3, bark: () => "yip" });
+```
+
+### Generic records
+
+JavaScript has no generic records, so each concrete instance becomes a class named after it, such as `PageTag` for `Page<Tag>` and `PageInt64` for `Page<int64>`. A `specialize` alias, such as `specialize Page<Tag> as TagPage;`, exports the same class under its own name.
+
+```js
+const page = keeper.tags(3);
+page instanceof TagPage && page instanceof PageTag; // true
+```
+
+### Cancellation
+
+A `CancellationToken` parameter takes an `AbortSignal`. Aborting it requests cancellation and grants no other authority. A signal that is already aborted reaches the implementation as a requested token, and an async operation fails with `PolyGlueStatus.Cancelled` before the implementation runs. Aborting while the promise is pending cancels the operation. A JavaScript implementation receives an `AbortSignal` that aborts when its caller cancels, and it is observed until the call or its promise settles.
+
+```js
+const controller = new AbortController();
+const pending = timer.wait(0, controller.signal);
+controller.abort(); // pending rejects with PolyGlueStatus.Cancelled
+```
+
+### Streams
+
+A `Stream<T>` result is an `AsyncIterable<T>`. Iterating it subscribes once, keeps a window of demand and delivers items in order. Leaving the loop early cancels the subscription, a failed stream throws its status and a second iteration throws `PolyGlueStatus.InvalidState`. A stream that is never iterated releases its source when it is garbage collected. A JavaScript implementation returns any `AsyncIterable`, such as an async generator, and PolyGlue asks it for items only after a subscriber asks for them. An item that cannot be encoded ends the stream as `ProviderFailed`.
+
+```js
+for await (const value of keeper.count(40n)) {
+    console.log(value);
+}
+```
+
 ### Modules
 
 A module can use the types of another module. Both modules share one WebAssembly instance: build their two `polyglue-wasm.cpp` files into one Emscripten module, with the support folder of one bundle.
@@ -730,12 +770,12 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Interfaces with async operations as values. No target generates them yet.
 - Variants whose payload is an interface reference, a callback or a buffer. No target generates them yet.
 - Interface references inside lists, sets and maps.
-- Interface inheritance.
-- Generic records and specialization aliases.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
-- Streams.
 - `DataView`, `MutableDataView` and `DataRef`.
-- `CancellationToken`.
+- Streams whose items own text or bytes, hold an interface or carry a buffer. A JavaScript stream carries scalars, enums, flags, uuids and records of them.
+- Generic records defined in another module. No target generates them yet.
+- Inheritance of interfaces with async operations, and inheriting an interface of another module. No target generates them yet.
+- A cancellable-start companion for a promise without a declared `CancellationToken`.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

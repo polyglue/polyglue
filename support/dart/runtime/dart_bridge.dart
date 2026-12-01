@@ -30,14 +30,17 @@ typedef _NotifyNative = Void Function(Uint32);
 typedef DartDispatch = void Function(int, Pointer<Uint64>, DartByteValues, Pointer<Uint64>, DartByteValues);
 
 final class DartBridge {
-  DartBridge(DynamicLibrary library, List<int> contract) : _library = library {
+  // Every module checks its own contract entry, and an importing module also checks each module it imports, so the glue of several modules can share one library.
+  DartBridge(DynamicLibrary library, Map<String, List<int>> contracts) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
     if (abi() != 4) {
       throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
     }
 
-    final verify = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>('polyglue_dart_check_contract');
-    PolyGlueError.check(verify(contract[0], contract[1], contract[2], contract[3]));
+    for (final MapEntry(key: entry, value: contract) in contracts.entries) {
+      final verify = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>(entry);
+      PolyGlueError.check(verify(contract[0], contract[1], contract[2], contract[3]));
+    }
 
     final tokenSize = library.lookupFunction<Size Function(), int Function()>('polyglue_dart_token_size');
     _tokenSize = tokenSize();

@@ -1,0 +1,7 @@
+module:
+  name: objc_pages
+sources: [pages.idl]
+targets:
+  objc:
+    module: PagesBindings
+    prefix: PolyGluePages

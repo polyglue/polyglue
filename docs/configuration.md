@@ -96,6 +96,7 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.wasm.module` | The module name in kebab-case | The ESM specifier that importing modules write to import this module's JavaScript, a package name or a path relative to the importing bundle. |
 | `targets.objc.include_prefix` | None | Writes the C header of the Objective-C bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Objective-C. |
 | `targets.dart.package` | `polyglue_generated_<module>` | Dart package name in the generated `pubspec.yaml`. |
+| `targets.dart.include_prefix` | None | Writes the C header of the Dart bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Dart. |
 | `targets.<target>.templates.directory` | None | Folder searched for custom templates. See [Custom templates](templates.md). |
 | `targets.<target>.templates.overrides.<template>` | None | File that replaces one built-in template, keyed by its template ID. |
 | `targets.<target>.templates.inherit_builtin` | `true` | Whether templates without a custom file come from the built-in catalog. |

@@ -13,4 +13,5 @@ interface Kitchen +cpp {
     cook(portion: Portion): Portion;
     weigh(scale: Scale, item: Item): int32;
     scale(): Scale;
+    swap(measures: list<Measure>): list<Measure>;
 }

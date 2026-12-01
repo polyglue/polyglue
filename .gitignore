@@ -38,3 +38,5 @@ __pycache__/
 *.keystore
 *.mobileprovision
 *.log
+/examples/dart/linked/*/generated/
+/examples/dart/linked/app/.dart_tool/

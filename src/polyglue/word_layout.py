@@ -46,8 +46,8 @@ class WordLayout:
         if native_type.record:
             return self.records[native_type.c_name]
 
-        # An interface reference crosses as the four words of its owner token.
-        if native_type.interface:
+        # An interface reference crosses as the four words of its owner token, a cancellation token as the four words of the token a call borrows and a stream as the four words of its source ticket.
+        if native_type.interface or native_type.cancellation or native_type.stream:
             return 4
 
         # A uuid crosses as two words, bytes 0 to 7 and then bytes 8 to 15, each most significant byte first.

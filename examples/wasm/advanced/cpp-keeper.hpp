@@ -1,0 +1,66 @@
+#ifndef APP_ADVANCED_CPP_KEEPER_HPP
+#define APP_ADVANCED_CPP_KEEPER_HPP
+
+#include <cstdint>
+#include <memory>
+#include <polyglue/cancellation-source.hpp>
+#include <string>
+
+#include "count-pump.hpp"
+#include "cpp-dog.hpp"
+#include "polyglue-native.hpp"
+
+namespace app::advanced::fixture {
+
+class CppKeeper final : public Keeper {
+   public:
+    std::shared_ptr<Named> adopt() override {
+        return std::make_shared<CppDog>();
+    }
+
+    std::string describe(std::shared_ptr<Animal> animal) override {
+        return animal->name() + " has " + std::to_string(animal->legs()) + " legs";
+    }
+
+    Page<Tag> tags(int32_t count) override {
+        Page<Tag> page{};
+
+        for (int32_t index = 0; index < count; ++index) {
+            page.items.push_back(Tag{"tag" + std::to_string(index), index * 10});
+        }
+
+        page.total = count;
+        return page;
+    }
+
+    Page<int64_t> counts(int32_t count) override {
+        Page<int64_t> page{};
+
+        for (int32_t index = 0; index < count; ++index) {
+            page.items.push_back(INT64_MIN + index);
+        }
+
+        page.total = count;
+        return page;
+    }
+
+    Int64Stream count(int64_t limit) override {
+        return CountPump::start(limit);
+    }
+
+    Int64Stream relay(std::shared_ptr<Feed> feed) override {
+        return feed->values();
+    }
+
+    // A JavaScript feed sees a token cancelled before its call as an aborted signal, and a fresh token as an open one.
+    int32_t check(std::shared_ptr<Feed> feed) override {
+        polyglue::CancellationSource cancelled;
+        cancelled.cancel();
+        const polyglue::CancellationSource open;
+        return feed->aborted(cancelled.token()) && !feed->aborted(open.token()) ? 1 : 0;
+    }
+};
+
+}  // namespace app::advanced::fixture
+
+#endif

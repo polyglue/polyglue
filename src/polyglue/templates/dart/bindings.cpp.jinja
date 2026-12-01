@@ -1,7 +1,7 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 {% from "dart/async-provider.cpp.jinja" import provide_async %}
-#include "polyglue-native.h"
+#include {{ profile.header }}
 
 #include <polyglue/float-word.hpp>
 #include <polyglue/uuid-abi.hpp>
@@ -15,16 +15,16 @@
 #include <polyglue/dart-services.hpp>
 #include <polyglue/word-references.hpp>
 #include <utility>
-{% if profile.packed_lists(plan) %}
+{% if profile.packed_lists(profile.glue) %}
 #include <polyglue/list-views.hpp>
 {% endif %}
-{% if profile.record_lists(plan) or profile.keyed(plan) %}
+{% if profile.record_lists(profile.glue) or profile.keyed(profile.glue) %}
 #include <polyglue/record-list-words.hpp>
 {% endif %}
 
 namespace polyglue_dart = polyglue::dart;
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_check_contract(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL {{ profile.contract_entry }}(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
     const auto supplied = std::array{first, second, third, fourth};
     const std::array<std::uint64_t, 4> expected = { {% for word in profile.contract %}{{ word }}ull{% if not loop.last %}, {% endif %}{% endfor %} };
     return supplied == expected ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_CONTRACT;
@@ -36,24 +36,24 @@ namespace {{ plan.namespace }}::detail {
 class WordBridge {
    public:
 {% filter indent(4, first=true) %}
-{% for layout in plan.value_layouts + plan.results if not (layout.record_element is defined and layout.record_element) and not (layout.set_key is defined and layout.set_key) %}
-{{ codec(layout, profile, jni=false, packed_lists=profile.packed_lists(plan)) | trim }}
+{% for layout in profile.glue.value_layouts + profile.glue.results if not (layout.record_element is defined and layout.record_element) and not (layout.set_key is defined and layout.set_key) %}
+{{ codec(layout, profile, jni=false, packed_lists=profile.packed_lists(profile.glue)) | trim }}
 
 {% endfor %}
-{% for list in profile.record_lists(plan) %}
+{% for list in profile.record_lists(profile.glue) %}
 {{ record_list_codec(list, profile) | trim }}
 
 {% endfor %}
-{% for keyed in profile.keyed(plan) %}
+{% for keyed in profile.keyed(profile.glue) %}
 {{ keyed_codec(keyed, profile) | trim }}
 
 {% endfor %}
 {% for interface in plan.interfaces if interface.implementable_in("dart") %}
 {% for operation in interface.operations %}
 {% if operation.async_contract %}
-{{ provide_async(operation, loop.index0, profile, packed_lists=profile.packed_lists(plan)) -}}
+{{ provide_async(operation, loop.index0, profile, packed_lists=profile.packed_lists(profile.glue)) -}}
 {% else %}
-{{ provide(operation, loop.index0, profile, "polyglue_dart", packed_lists=profile.packed_lists(plan)) -}}
+{{ provide(operation, loop.index0, profile, "polyglue_dart", packed_lists=profile.packed_lists(profile.glue)) -}}
 {% endif %}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
@@ -126,7 +126,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-{{ decode_arguments(operation, profile, packed_lists=profile.packed_lists(plan)) }}
+{{ decode_arguments(operation, profile, packed_lists=profile.packed_lists(profile.glue)) }}
 {% if output_width %}
     {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% else %}

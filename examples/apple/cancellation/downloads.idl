@@ -1,0 +1,18 @@
+/// Implemented in C++. Every operation receives the caller's token and chooses to observe it.
+interface Downloads +cpp {
+    probe(size: int32, cancellation: CancellationToken): int32;
+    async download(size: int32, cancellation: CancellationToken): int32;
+    pending(): bool;
+    sawCancellation(): bool;
+    check(fetcher: Fetcher, cancellation: CancellationToken): int32;
+}
+
+/// Implemented in Swift and handed the C++ caller's token.
+interface Fetcher +swift {
+    fetch(size: int32, cancellation: CancellationToken): int32;
+}
+
+/// Sets the C++ downloads service, because Swift reaches an interface with async operations through its service slot.
+interface Setup +cpp {
+    static install(): void;
+}

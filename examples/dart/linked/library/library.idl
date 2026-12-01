@@ -1,0 +1,24 @@
+import shelf.{Book, Genre, Mark, Reader};
+
+record Loan {
+    book: Book;
+    genre: Genre;
+    marks: Mark;
+    extras: list<Book>;
+    spare: optional<Book>;
+}
+
+record Tally<T> {
+    item: T;
+    count: int32;
+}
+
+specialize Tally<string> as Label;
+
+interface Desk +cpp {
+    static create(): Desk;
+    lend(loan: Loan): Loan;
+    read(reader: Reader, book: Book): int32;
+    label(book: Book): Label;
+    tally(counts: list<Tally<int32>>): Tally<int32>;
+}

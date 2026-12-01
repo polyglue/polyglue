@@ -5,10 +5,10 @@ import 'dart:typed_data';
 
 {% endif %}
 {% for name in profile.result_imports(interface) + profile.type_imports(types) %}
-import 'support/{{ name }}.dart';
+import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% for name in profile.model_imports(types) %}
-import '{{ name }}.dart';
+import '{{ profile.source(name) }}';
 {% endfor %}
 
 /// A Dart function that native code calls while this isolate is calling into native code.

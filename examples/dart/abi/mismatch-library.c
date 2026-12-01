@@ -13,7 +13,7 @@ ABI_MISMATCH_EXPORT uint32_t polyglue_dart_abi(void) {
     return REPORTED_ABI;
 }
 
-ABI_MISMATCH_EXPORT uint32_t polyglue_dart_check_contract(uint64_t first, uint64_t second, uint64_t third, uint64_t fourth) {
+ABI_MISMATCH_EXPORT uint32_t polyglue_dart_check_contract_arithmetic(uint64_t first, uint64_t second, uint64_t third, uint64_t fourth) {
     (void)first;
     (void)second;
     (void)third;

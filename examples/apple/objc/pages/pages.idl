@@ -1,0 +1,44 @@
+record User {
+    id: uint64;
+    name: string;
+}
+
+enum Status {
+    Active = 1,
+    Blocked = 2,
+}
+
+/// A generic page that each concrete instance specializes.
+record Page<T> {
+    items: list<T>;
+    page: int32 = 1;
+    total: int64;
+}
+
+record Pair<A, B> {
+    first: A;
+    second: B;
+}
+
+record Report {
+    statuses: Page<Status>;
+    latest: optional<Page<User>>;
+    nested: Page<Page<int32>>;
+}
+
+specialize Page<User> as UserPage;
+
+/// Objective-C implements a shelf that C++ calls with generic instances.
+interface Shelf +objc {
+    reverse(page: UserPage): UserPage;
+}
+
+/// The C++ directory that Objective-C calls with generic instances.
+interface Directory +cpp {
+    static create(): Directory;
+    users(page: int32): UserPage;
+    labels(): Page<string>;
+    pair(left: Pair<User, Status>): Pair<Status, User>;
+    report(input: Report): Report;
+    flip(shelf: Shelf, page: UserPage): UserPage;
+}

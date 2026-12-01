@@ -1,0 +1,36 @@
+/// Every animal has a name.
+interface Named {
+    name(): string;
+}
+
+/// An animal is named and has legs.
+interface Animal : Named {
+    legs(): int32;
+}
+
+/// Objective-C and C++ implement dogs, and each side reaches a dog through its Animal and Named views.
+interface Dog : Animal {
+    bark(times: int32): string;
+}
+
+/// A shape is implemented in C++, so Objective-C only calls it.
+interface Shape +cpp {
+    area(): float64;
+}
+
+/// A square subclasses the call-only shape in Objective-C.
+interface Square : Shape +cpp {
+    static create(side: float64): Square;
+    side(): float64;
+}
+
+/// The keeper is C++, and it receives and returns animals and shapes through their base views.
+interface Keeper +cpp {
+    static create(): Keeper;
+    describe(animal: Animal): string;
+    adopt(animal: Animal): Named;
+    dog(name: string): Animal;
+    cat(name: string): Animal;
+    measure(shape: Shape): float64;
+    widest(): Shape;
+}

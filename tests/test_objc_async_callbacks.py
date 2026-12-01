@@ -41,7 +41,7 @@ def test_async_operations_take_completion_blocks_that_swift_imports_as_async(tmp
     assert "void (^)(NSString * _Nullable_result result, NSError * _Nullable error)" in tasks
     assert "void (^)(PolyGlueDemoHandle * _Nullable result, NSError * _Nullable error)" in tasks
     assert "using CompletionPolyglueDemoCallTasksCount = void (^)(int32_t result, NSError * _Nullable error);" in tasks_source
-    assert "polyglue_demo_async_tasks_count_start_completion(context, owner, polyglue::ObjcConversion<polyglue_demo_value_job>::fromObjc(arg1, capture), deliverPolyglueDemoCallTasksCount, user);" in tasks_source
+    assert "polyglue_demo_async_tasks_count_start_completion_tracked(context, owner, polyglue::ObjcConversion<polyglue_demo_value_job>::fromObjc(arg1, capture), deliverPolyglueDemoCallTasksCount, user, operation);" in tasks_source
     assert "value = polyglue::ObjcInterface<polyglue_demo_interface_handle_table>::adopt(*result);" in tasks_source
     assert "const std::unique_ptr<polyglue_owned_polyglue_demo_optional_string, decltype(&polyglue_owned_polyglue_demo_optional_string_clear)> owned(result, polyglue_owned_polyglue_demo_optional_string_clear);" in tasks_source
     assert "dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{" in tasks_source

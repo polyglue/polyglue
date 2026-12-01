@@ -470,6 +470,67 @@ case .failure(.invalidCredentials):
 
 `try` handles runtime failures. The `Result` carries business errors.
 
+### Inheritance
+
+A derived interface Swift implements is a protocol that refines its base protocol. A derived interface implemented only in C++ is a class: it subclasses its base class, or conforms to its base protocol. This code comes from [examples/apple/inheritance](../../examples/apple/inheritance).
+
+```idl
+interface Named { name(): string; }
+interface Animal : Named { legs(): int32; }
+interface Dog : Animal +cpp { bark(times: int32): string; }
+```
+
+```swift
+let favorite = try keeper.favorite()
+if let dog = favorite as? Dog {
+    print(try dog.bark(times: 2))
+}
+```
+
+A reference arrives as the most derived interface its implementation advertises, so `as?` casts it down. A Swift implementation passed as a base interface is bound as the most derived protocol it conforms to. A protocol Swift implements cannot refine an interface only C++ implements.
+
+### Generic records
+
+Each concrete generic record is its own struct named after its types, such as `PageTag` for `Page<Tag>` and `PagePageInt32` for `Page<Page<int32>>`. A `specialize` declaration adds a `typealias`, such as `public typealias TagPage = PageTag`. This code comes from [examples/apple/generics](../../examples/apple/generics).
+
+```swift
+let tags: TagPage = try catalog.tags(page: 4)
+print(tags.items.map(\.label))
+```
+
+### Cancellation
+
+A `CancellationToken` parameter is a `PolyGlueCancellationToken`. It only observes cancellation: read `isCancellationRequested`. A `PolyGlueCancellationSource` owns the right to cancel its token, and releasing a source does not cancel it. A call with a token that is already cancelled fails with `.cancelled` before the implementation runs. This code comes from [examples/apple/cancellation](../../examples/apple/cancellation).
+
+```swift
+let source = try PolyGlueCancellationSource()
+let size = try downloads.probe(size: 5, cancellation: source.token)
+source.cancel()
+```
+
+An async method is cancelled with its task, so it needs no token for that. `PolyGlueCancellationSource.withTaskCancellation { token in ... }` gives a token that the current task's cancellation cancels, for methods that declare one.
+
+### Streams
+
+A `Stream<T>` result is a `PolyGlueStream<T>`, an `AsyncSequence` you read once with `for try await`. Swift asks for one item at a time, so the producer never runs ahead. Leaving the loop early or cancelling the reading task cancels the stream, and a stream that fails throws its status. This code comes from [examples/apple/streams](../../examples/apple/streams).
+
+```swift
+for try await reading in try sensor.readings(count: 5) {
+    print(reading.label)
+}
+```
+
+A Swift implementation returns any `AsyncSequence` wrapped in `PolyGlueStream`. PolyGlue reads it in a task and waits for the reader's demand, and a sequence that throws ends the stream with its status.
+
+```swift
+func numbers(count: Int32) throws -> PolyGlueStream<Int64> {
+    PolyGlueStream(AsyncStream { continuation in
+        for value in 1...Int64(count) { continuation.yield(value) }
+        continuation.finish()
+    })
+}
+```
+
 ### Custom names
 
 `@c.name` changes the shared C symbol and has no visible effect in Swift. `@swift.name` and `@swift.label` are accepted in IDL but not applied yet.
@@ -479,10 +540,9 @@ case .failure(.invalidCredentials):
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - Interfaces inside the values of async operations, and overloads across inheritance
-- Generic records
-- Streams
+- Generic records owned by another module
+- Streams of interfaces or buffers, and Swift implementations of async methods that return a stream
 - `DataView`, `MutableDataView` and `DataRef`
-- `CancellationToken`
 - Async `static` operations, `WeakRef` and `private` declarations
 
 ## Next steps

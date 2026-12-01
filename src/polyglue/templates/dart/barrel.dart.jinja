@@ -1,13 +1,13 @@
 export 'src/native_bindings.dart';
-export 'src/support/dart_attachment.dart';
+export 'package:polyglue_support/dart_attachment.dart';
 {% if profile.uses_field_value %}
-export 'src/support/field_value.dart' show FieldValue;
+export 'package:polyglue_support/field_value.dart' show FieldValue;
 {% endif %}
-export 'src/support/polyglue_error.dart';
-export 'src/support/result.dart';
-export 'src/support/void_result.dart';
+export 'package:polyglue_support/polyglue_error.dart';
+export 'package:polyglue_support/result.dart';
+export 'package:polyglue_support/void_result.dart';
 {% for name in profile.exported_types(plan) %}
-export 'src/support/{{ name }}.dart';
+export 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if plan.constants %}
 export 'src/constants.dart';
@@ -17,6 +17,9 @@ export 'src/{{ definition.type.c_name }}.dart';
 {% endfor %}
 {% for record in plan.records %}
 export 'src/{{ record.type.c_name }}.dart' show {{ record.type.cpp_name }}{% if record.type.variant %}{% for case in record.fields %}, {{ profile.case_name(record, case) }}{% endfor %}{% endif %};
+{% endfor %}
+{% for alias in plan.aliases %}
+export 'src/{{ alias.c_name }}.dart';
 {% endfor %}
 {% for interface in plan.interfaces %}
 export 'src/{{ interface.c_name }}.dart';

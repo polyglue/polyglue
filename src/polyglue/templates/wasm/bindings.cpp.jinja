@@ -1,5 +1,6 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, keyed_codec, read_value, record_list_codec, release_value, write_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
+{% macro base_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ profile.provide_name(owner, operation) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% macro consume(operation, receiver) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
 {% set output_width = profile.layout.width(operation.result) %}
@@ -34,7 +35,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_{{ "invoke" if rec
     if (status != POLYGLUE_OK) {
         return status;
     }
-{% if operation.result.owned_name and not operation.result.interface %}
+{% if operation.result.owned_name and not operation.result.interface and not operation.result.stream_element %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
@@ -74,7 +75,13 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_{{ operation
     }
 
     polyglue_token operation{};
+{% set cancellation = profile.cancellation_index(operation) %}
+{% if cancellation %}
+    // The declared token also cancels the caller's operation, so a token already cancelled fails the promise before the provider runs.
+    const auto started = {{ operation.async_prefix }}_observing(context, token, argument{{ cancellation }}{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+{% else %}
     const auto started = {{ operation.function }}(context, token{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+{% endif %}
     return started == POLYGLUE_OK ? polyglue_wasm::AsyncWatch::start(operation, pending, key) : started;
 }
 
@@ -203,7 +210,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_{{ operation.function 
 #include <array>
 #include <cstddef>
 #include <cstdint>
-{% if plan.has_async %}
+{% if plan.has_async or plan.streams %}
 #include <cstring>
 {% endif %}
 #include <emscripten.h>
@@ -252,17 +259,20 @@ class WordBridge {
 
 {% endfor %}
 {% for interface in plan.interfaces if interface.implementable_in("js") %}
-{% for operation in interface.operations %}
+{% for operation in profile.operations_of(interface) %}
 {% if operation.async_contract %}
 {{ provide_async(operation, loop.index0) -}}
 {% else %}
-{{ provide(operation, loop.index0, profile, "polyglue_wasm", packed_lists=profile.packed_lists(profile.glue)) -}}
+{{ provide(operation, loop.index0, profile, "polyglue_wasm", packed_lists=profile.packed_lists(profile.glue), name=profile.provide_name(interface, operation)) -}}
 {% endif %}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+{% if interface.ancestors %}
+    {{ base_table(interface, interface.ancestors) }},
+{% endif %}
 {% for operation in interface.operations %}
-    {{ ("provide_" ~ operation.function) | camel }},
+    {{ profile.provide_name(interface, operation) }},
 {% endfor %}
 };
 
@@ -309,6 +319,19 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_observe_{{
 }
 {% endif %}
 
+{% if interface.ancestors %}
+// Reports whether a reference of another interface also advertises {{ interface.cpp_name }}, so JavaScript can cast it down.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_supports_{{ interface.c_name }}(std::uint32_t owner) {
+    polyglue_token token{};
+
+    if (!polyglue_wasm::Values::readToken(owner, token)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    return polyglue_provider_supports(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+}
+
+{% endif %}
 {% for operation in interface.operations %}
 {% if operation.async_contract %}
 {{ start(operation) }}
@@ -322,4 +345,55 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_observe_{{
 {% for operation in interface.statics %}
 {{ consume(operation, false) }}
 {% endfor %}
+{% endfor %}
+{% for stream in plan.streams %}
+{% set element = stream.stream_element %}
+{% set width = profile.layout.width(element) %}
+{% set slots = profile.layout.byte_slots(element) %}
+// Takes the next event of a {{ element.c_name }} stream into the words JavaScript reads: its kind and status, and the item for an item event.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ stream.stream }}(std::uint32_t subscription, std::uint32_t header, std::uint32_t result, std::uint32_t outputHandle) {
+    polyglue_token token{};
+    const auto outputLease = polyglue_wasm::ByteValueScope::owning(outputHandle);
+    [[maybe_unused]] auto* outputValues = outputLease.get();
+
+    if ((outputHandle != 0 && outputValues == nullptr) || !polyglue::detail::ByteValues::matches(outputValues, {{ width if slots else 0 }}) || !polyglue_wasm::Values::readToken(subscription, token) || !polyglue_wasm::Values::valid(header, 2 * sizeof(std::uint32_t)) || !polyglue_wasm::Values::valid(result, {{ width }} * sizeof(std::uint64_t))) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    {{ stream.stream }}_event event{};
+    const auto taken = {{ stream.stream }}_take(token, &event);
+
+    if (taken != POLYGLUE_OK) {
+        return taken;
+    }
+
+    const std::unique_ptr<{{ stream.stream }}_event, void (*)({{ stream.stream }}_event*)> cleared(&event, {{ stream.stream }}_event_clear);
+    const std::array<std::uint32_t, 2> kind{event.kind, static_cast<std::uint32_t>(event.status)};
+    std::memcpy(reinterpret_cast<void*>(static_cast<std::uintptr_t>(header)), kind.data(), sizeof(kind));
+
+    if (event.kind == POLYGLUE_STREAM_ITEM) {
+        std::array<std::uint64_t, {{ width }}> output{};
+{{ write_value(element, "event.value", "output.data()", 0, "outputValues", jni=false) | trim | indent(8, first=true) }}
+        polyglue_wasm::Values::write(result, output);
+    }
+
+    return POLYGLUE_OK;
+}
+
+// Offers one item a JavaScript producer wrote into words. A stream without room answers not ready, and JavaScript waits for the producer watch.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_offer_{{ stream.stream }}(std::uint32_t producer, std::uint32_t item, std::uint32_t inputHandle) {
+    polyglue_token token{};
+    std::array<std::uint64_t, {{ width }}> input{};
+    const auto inputLease = polyglue_wasm::ByteValueScope::owning(inputHandle);
+    [[maybe_unused]] const auto* inputValues = inputLease.get();
+
+    if ((inputHandle != 0 && inputValues == nullptr) || !polyglue::detail::ByteValues::matches(inputValues, {{ width if slots else 0 }}) || !polyglue_wasm::Values::readToken(producer, token) || !polyglue_wasm::Values::read(item, input)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    {{ element.c_name }} value{};
+{{ read_value(element, "value", "input.data()", 0, "inputValues", "", "POLYGLUE_INVALID_ARGUMENT", jni=false) | trim | indent(4, first=true) }}
+    return {{ stream.stream }}_offer(token, value);
+}
+
 {% endfor %}

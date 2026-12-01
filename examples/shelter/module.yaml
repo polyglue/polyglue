@@ -1,0 +1,8 @@
+module:
+  name: shelter
+sources: [shelter.idl]
+targets:
+  cpp:
+    namespace: app::shelter
+  kotlin:
+    package: polyglue.example.shelter

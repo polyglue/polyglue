@@ -1,0 +1,45 @@
+interface Named {
+    name(): string;
+}
+
+interface Animal : Named {
+    legs(): int32;
+}
+
+interface Dog : Animal {
+    bark(times: int32): string;
+}
+
+record Tag {
+    label: string;
+    weight: int32;
+}
+
+record Page<T> {
+    items: list<T>;
+    total: int64;
+}
+
+specialize Page<Tag> as TagPage;
+
+interface Feed +js {
+    values(): Stream<int64>;
+    aborted(cancellation: CancellationToken): bool;
+}
+
+interface Timer +cpp {
+    probe(size: int32, cancellation: CancellationToken): int32;
+    async wait(size: int32, cancellation: CancellationToken): int32;
+}
+
+interface Keeper +cpp {
+    static create(): Keeper;
+    static installTimer(): void;
+    adopt(): Named;
+    describe(animal: Animal): string;
+    tags(count: int32): TagPage;
+    counts(count: int32): Page<int64>;
+    count(limit: int64): Stream<int64>;
+    relay(feed: Feed): Stream<int64>;
+    check(feed: Feed): int32;
+}

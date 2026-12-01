@@ -1,0 +1,138 @@
+package polyglue.example
+
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import polyglue.example.shelter.Animal
+import polyglue.example.shelter.Clinic
+import polyglue.example.shelter.Dog
+import polyglue.example.shelter.PageString
+import polyglue.example.shelter.Setup
+import polyglue.example.shelter.Shelter
+import polyglue.example.shelter.VisitPage
+import polyglue.example.shelter.Watch
+import polyglue.example.shelter.get
+import polyglue.support.CancellationSource
+import polyglue.support.CancellationToken
+import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
+import polyglue.support.ServiceRegistry
+
+// A Kotlin dog that C++ calls through the base interfaces it inherits.
+internal class KotlinDog(private val label: String) : Dog {
+    override fun name(): String = label
+
+    override fun legs(): Int = 4
+
+    override fun bark(times: Int): String = List(times) { "arf" }.joinToString(" ")
+}
+
+// A Kotlin watch that reads the token C++ lends it and keeps its own observation.
+internal class KotlinWatch : Watch {
+    var kept: CancellationToken? = null
+
+    override fun stopped(cancellation: CancellationToken): Boolean {
+        kept = cancellation.retain()
+        return cancellation.isCancelled
+    }
+}
+
+internal object ShelterChecks {
+    fun verify() {
+        Shelter.create().use { shelter ->
+            verifyInheritance(shelter)
+            verifyGenerics(shelter)
+            verifyStreams(shelter)
+        }
+
+        Setup.install()
+        ServiceRegistry.get(Clinic::class).use { clinic -> verifyCancellation(clinic) }
+    }
+
+    // C++ calls a Kotlin dog as an Animal, Kotlin casts a C++ root reference to Dog, and a proxy passed as a base interface keeps its own provider.
+    private fun verifyInheritance(shelter: Shelter) {
+        check(shelter.describe(KotlinDog("rex")) == "rex has 4 legs")
+        check(shelter.isDog(KotlinDog("ace")))
+
+        shelter.admit("fido", true).use { named ->
+            check(named.name() == "fido")
+
+            val dog = checkNotNull(Dog.cast(named))
+
+            dog.use {
+                check(it.bark(2) == "woof woof" && it.legs() == 4 && it.name() == "fido")
+                val animal: Animal = it
+                check(shelter.describe(animal) == "fido has 4 legs")
+                check(shelter.isDog(it))
+            }
+        }
+
+        shelter.admit("tag", false).use { named ->
+            check(named.name() == "tag" && Dog.cast(named) == null && !shelter.isDog(named))
+        }
+    }
+
+    // Each concrete instance of Page is its own class, and the specialize name is a typealias of it.
+    private fun verifyGenerics(shelter: Shelter) {
+        val page: VisitPage = shelter.visits(2)
+        check(page.total == 2 && page.items.map { it.name } == listOf("visit 0", "visit 1") && page.items[1].minutes == 20)
+        check(shelter.tally(PageString(listOf("ab", "cde"))) == 5 && shelter.tally(PageString(listOf("x"), 10)) == 11)
+    }
+
+    // A C++ stream reaches Kotlin as a Flow in order, one requested item at a time. A collector that stops early cancels the producer, and a failed end throws its status.
+    private fun verifyStreams(shelter: Shelter) = runBlocking {
+        withTimeout(15_000) {
+            val walks = shelter.walks(5).toList()
+            check(walks.map { it.name } == List(5) { "walk $it" } && walks.map { it.minutes } == List(5) { it })
+
+            val first = shelter.walks(1_000).take(2).toList()
+            check(first.map { it.name } == listOf("walk 0", "walk 1"))
+
+            val failure = runCatching { shelter.refusals().toList() }.exceptionOrNull() as? PolyGlueRuntimeError
+            check(failure?.status == PolyGlueStatus.ProviderFailed)
+        }
+    }
+
+    // A declared token reaches C++ without cancel authority, a later cancellation ends the pending start, and a cancelled token never enters the provider.
+    private fun verifyCancellation(clinic: Clinic) = runBlocking {
+        withTimeout(15_000) {
+            CancellationSource().use { source ->
+                source.token().use { token ->
+                    check(clinic.checkup("rex", token) == "checked rex")
+                    check(clinic.treat("rex", token) == "treated rex")
+
+                    val watch = KotlinWatch()
+                    check(!clinic.ask(watch, token))
+
+                    val pending = async { runCatching { clinic.treat("slow", token) } }
+
+                    while (!clinic.waiting()) {
+                        delay(1)
+                    }
+
+                    source.cancel()
+                    val failure = pending.await().exceptionOrNull() as? PolyGlueRuntimeError
+                    check(failure?.status == PolyGlueStatus.Cancelled && token.isCancelled)
+                    clinic.drop()
+
+                    val kept = checkNotNull(watch.kept)
+                    check(kept.isCancelled)
+                    kept.close()
+
+                    check(status { clinic.checkup("rex", token) } == PolyGlueStatus.Cancelled)
+                    check(runCatching { clinic.treat("rex", token) }.exceptionOrNull().let { it is PolyGlueRuntimeError && it.status == PolyGlueStatus.Cancelled })
+                }
+            }
+        }
+    }
+
+    private fun status(action: () -> Unit): PolyGlueStatus? = try {
+        action()
+        null
+    } catch (error: PolyGlueRuntimeError) {
+        error.status
+    }
+}

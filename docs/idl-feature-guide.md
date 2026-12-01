@@ -60,15 +60,15 @@ The examples leave out the factory and show only the operations that each sectio
 | [Date and time](#date-and-time) | yes | yes | yes | yes | yes | yes | yes |
 | [Constants](#constants) | yes | yes | yes | yes | yes | yes | yes |
 | [Interfaces as values](#interfaces-as-values) | yes | yes | arguments and results | arguments and results | arguments and results | no | arguments and results |
-| [Inheritance](#inheritance) | yes | yes | no | no | no | no | no |
+| [Inheritance](#inheritance) | yes | yes | yes | yes | yes | no | yes |
 | [Overloads](#overloads) | yes | yes | yes | yes | with `@objc.name` | yes | with `@javascript.name` |
-| [Generic records](#generic-records) | yes | yes | no | no | no | no | no |
+| [Generic records](#generic-records) | yes | yes | yes | yes | yes | yes | yes |
 | [Callbacks](#callbacks) | yes | yes | yes | yes | yes | yes | yes |
-| [Streams](#streams) | yes | yes | no | no | no | no | no |
+| [Streams](#streams) | yes | yes | elements without references | synchronous results | no | no | scalars, enums, flags, uuids and records of them |
 | [Buffers](#buffers) | yes | yes | no | no | no | no | no |
-| [Cancellation](#cancellation) | yes | yes | no | no | no | no | no |
+| [Cancellation](#cancellation) | yes | yes | yes | yes | yes | no | `AbortSignal` |
 | [Custom names](#custom-names) | yes | yes | no | no | no | no | no |
-| [Imports](#files-modules-and-imports) | yes | yes | yes | yes | yes | no | yes |
+| [Imports](#files-modules-and-imports) | yes | yes | yes | yes | yes | yes | yes |
 
 Each "no" is planned work. If a module uses a feature that a declared target does not generate, `polyglue validate` and `polyglue generate` stop with `NATIVE_UNSUPPORTED` and write nothing.
 
@@ -95,6 +95,8 @@ import demo.Point as Location;
 In Swift the importing module writes `import` with the dependency's Swift module name, `targets.swift.module`, and names its types through it, such as `AppDomain.User`. See [the Swift guide](languages/swift.md#several-modules).
 
 In JavaScript the importing module imports the dependency's JavaScript module from `targets.wasm.module`, and both modules share one WebAssembly instance. See [the JavaScript guide](languages/javascript.md#modules).
+
+In Dart the importing package depends on the dependency's package and both share one `polyglue_support` package. See [the Dart guide](languages/dart.md#several-modules).
 
 Comments use `//` and `/* */`. A `///` comment documents the next declaration. See [Configuration](configuration.md#several-modules) for modules that depend on each other.
 
@@ -689,6 +691,12 @@ std::shared_ptr<demo::Dog> again = demo::Dog::cast(animal);
 
 `cast` returns the same implementation when it is a `Dog`, and an empty pointer otherwise.
 
+In Swift a derived protocol refines its base protocol, a class C++ implements subclasses its base class, and a reference arrives as the most derived interface its implementation advertises, so `named as? Dog` works. See [the Swift guide](languages/swift.md#inheritance).
+
+In Objective-C the protocol inherits the base protocol, and a class C++ implements subclasses its base class. `[DogService cast:animal error:&error]`, or `[Square cast:shape error:&error]` for a class, returns the same implementation or `nil`. See [the Objective-C guide](languages/objective-c.md#inheritance).
+
+In JavaScript and TypeScript a derived interface extends its base, and `Dog.cast(named)` casts a reference down when its implementation advertises `Dog`. See [the JavaScript guide](languages/javascript.md#inheritance).
+
 ## Overloads
 
 Operations can share a name when their parameter types differ. Dart, Objective-C and JavaScript have no overloads, so each overload needs its own `@dart.name`, `@objc.name` or `@javascript.name` there.
@@ -731,6 +739,14 @@ specialize Page<int32> as NumberPage;
 ```cpp
 demo::NumberPage page = store->first();
 ```
+
+Objective-C has no generic classes, so each combination is its own class named after its types, such as `PageInt32` for `Page<int32>`.
+
+Dart has no generic records either, so each combination is its own class named the same way, and `specialize` gives it a `typedef`, such as `typedef NumberPage = PageInt32;`.
+
+In Swift each concrete instance is its own struct named after its types, such as `PageUser` for `Page<User>`, and `specialize` adds a `typealias`. See [the Swift guide](languages/swift.md#generic-records).
+
+In JavaScript each concrete instance is its own class, such as `PageUser` for `Page<User>`, and a `specialize` alias exports the same class under its name. See [the JavaScript guide](languages/javascript.md#generic-records).
 
 ## Callbacks
 
@@ -783,6 +799,10 @@ while (auto reading = subscription.next()) {
 
 An implementation creates the stream with `create` and sends values from any thread. See [examples/native-streams](../examples/native-streams).
 
+In Swift a stream is a `PolyGlueStream`, an `AsyncSequence` you read once with `for try await`, and cancelling the reading task cancels the stream. A Swift implementation returns `PolyGlueStream(sequence)`. See [the Swift guide](languages/swift.md#streams).
+
+In JavaScript a stream is an `AsyncIterable`, so `for await` reads it, and leaving the loop early cancels it. See [the JavaScript guide](languages/javascript.md#streams).
+
 ## Buffers
 
 Buffers pass large binary data without copying it.
@@ -825,6 +845,12 @@ source.cancel();
 
 The implementation checks `cancel.requested()`. One source can cancel many operations.
 
+In Swift the parameter is a `PolyGlueCancellationToken`, and a `PolyGlueCancellationSource` owns the right to cancel. `PolyGlueCancellationSource.withTaskCancellation` gives a token that the current task's cancellation cancels. Async methods are already cancelled with their task. See [the Swift guide](languages/swift.md#cancellation).
+
+In JavaScript and TypeScript the parameter is an `AbortSignal`, and aborting it requests cancellation. See [the JavaScript guide](languages/javascript.md#cancellation).
+
+In Objective-C the parameter is a `PolyGlueObjcCancellationToken`, and a `PolyGlueObjcCancellationSource` owns the right to cancel. A completion block has no cancel method, so every async method of a C++ object also has a `start` method, such as `startFetch:cancel:completion:`, that returns a `PolyGlueObjcAsyncCall` you can cancel. See [the Objective-C guide](languages/objective-c.md#cancellation).
+
 ## Custom names
 
 `@c.name` changes the C symbol, and `@cpp.name` changes the C++ name. The IDL name stays the same for imports.
@@ -847,7 +873,7 @@ auto account = store->fetchAccount(7);
 These IDL forms are accepted by the parser but no language generates them yet. Using them stops generation with `NATIVE_UNSUPPORTED`.
 
 - Async `static` operations
-- `WeakRef<T>`
+- `WeakRef<T>` on the managed targets, and in lists, sets, maps, results, streams and async operations on C and C++. C and C++ pass it as a parameter, result, record field or optional value. See the [C](languages/c.md#weak-references) and [C++](languages/cpp.md#weak-references) guides
 - `private` records, enums, variants and interfaces. A `private` constant already works as a field default.
 
 ## Next steps

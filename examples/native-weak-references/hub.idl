@@ -1,0 +1,17 @@
+interface Listener {
+    async hear(text: string): int32;
+}
+
+record Watch {
+    name: string;
+    target: WeakRef<Listener>;
+    backup: optional<WeakRef<Listener>>;
+}
+
+interface Hub {
+    make(base: int32): Listener;
+    keep(listener: WeakRef<Listener>): void;
+    ping(text: string): int32;
+    current(): WeakRef<Listener>;
+    watch(watch: Watch): Watch;
+}

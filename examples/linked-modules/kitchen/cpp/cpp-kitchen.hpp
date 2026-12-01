@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "cpp-scale.hpp"
 #include "polyglue-native.hpp"
@@ -31,6 +32,14 @@ class CppKitchen final : public Kitchen {
 
     std::shared_ptr<::app::pantry::Scale> scale() override {
         return std::make_shared<CppScale>();
+    }
+
+    std::vector<::app::pantry::Measure> swap(std::vector<::app::pantry::Measure> measures) override {
+        for (auto& measure : measures) {
+            measure = measure == ::app::pantry::Measure::Gram ? ::app::pantry::Measure::Piece : ::app::pantry::Measure::Gram;
+        }
+
+        return measures;
     }
 };
 

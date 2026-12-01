@@ -3,6 +3,7 @@ from dataclasses import replace
 
 from jinja2 import Environment
 
+from polyglue.instance_naming import InstanceNaming
 from polyglue.kotlin_word_layout import KotlinWordLayout
 from polyglue.native_defaults import KOTLIN_ARRAY_ELEMENTS, kotlin_default
 from polyglue.native_field import NativeField
@@ -26,6 +27,7 @@ TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.t
 
 class KotlinProfile:
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: Mapping[tuple[str, ...], KotlinProfile] | None = None, header: str = "polyglue-native") -> None:
+        plan = InstanceNaming.plan(plan)
         self.package = package if package is not None else f"polyglue.generated.{plan.namespace.replace('::', '.')}"
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
@@ -43,6 +45,12 @@ class KotlinProfile:
         for record in plan.records:
             self.reserve(record.type.cpp_name, names, span)
             self.validate_parameters(record.fields, span)
+
+        for alias in plan.aliases:
+            self.reserve(alias.cpp_name, names, span)
+
+        if plan.streams:
+            self.reserve("PolyGlueStreams", names, span)
 
         for interface in plan.interfaces:
             if interface.statics_of:
@@ -64,7 +72,20 @@ class KotlinProfile:
             self.check_erasure(interface.cpp_name, interface.operations, span)
             self.check_erasure(interface.cpp_name, interface.statics, span)
 
+            # A Kotlin implementation of an async operation already observes coroutine cancellation, and a lent token could not outlive the start of the operation.
+            if interface.implementable_in("kotlin") and any(operation.async_contract and any(argument.type.cancellation for argument in operation.arguments) for operation in interface.operations):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin cannot implement the async operations of {interface.cpp_name} that take a CancellationToken, because a Kotlin implementation observes coroutine cancellation. Mark the interface with the language that implements it", span)
+
+            # A Kotlin class that implements a derived interface also implements its bases, so a base Kotlin may only call cannot have a derived interface Kotlin implements.
+            if interface.implementable_in("kotlin") and any(not ancestor.implementable_in("kotlin") for ancestor in interface.ancestors):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
+
         self.bindings = self.allocate_bindings(plan, names)
+        self.streams = [stream.stream for stream in plan.streams]
+        self.check_streams(plan, span)
+
+        # A Kotlin object passed as a base interface binds through the most derived interface it implements, so its provider advertises every view and a cast in another language finds it.
+        self.descendants = {interface.c_name: sorted((other for other in plan.interfaces if other.implementable_in("kotlin") and interface in other.ancestors), key=lambda other: -len(other.ancestors)) for interface in plan.interfaces}
 
         if min_sdk < JAVA_TIME_SDK and self.uses_time(plan):
             raise SemanticError("KOTLIN_SDK_FLOOR", f"Dates, timestamps and durations map to java.time, which needs Android API {JAVA_TIME_SDK}, but targets.kotlin.min_sdk is {min_sdk}", span)
@@ -78,6 +99,8 @@ class KotlinProfile:
             raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin maps whose values hold interface references are not implemented", span)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        # Kotlin names each concrete generic instance after its C name, such as PageUser, and the JNI glue only uses C names.
+        plan = InstanceNaming.plan(plan)
         environment.filters["kotlin_default"] = kotlin_default
         directory = "kotlin/" + self.package.replace(".", "/")
         record_template = environment.get_template("kotlin/record.kt.jinja")
@@ -92,6 +115,12 @@ class KotlinProfile:
         for definition in plan.enums:
             template = environment.get_template("kotlin/flags.kt.jinja" if definition.flags else "kotlin/enum.kt.jinja")
             files[f"{directory}/{definition.type.cpp_name}.kt"] = template.render(definition=definition, profile=self).encode("utf-8")
+
+        if plan.streams:
+            files[f"{directory}/_polyglue-streams.kt"] = environment.get_template("kotlin/streams.kt.jinja").render(plan=plan, profile=self).encode("utf-8")
+
+        for alias in plan.aliases:
+            files[f"{directory}/{alias.cpp_name}.kt"] = environment.get_template("kotlin/alias.kt.jinja").render(alias=alias, profile=self).encode("utf-8")
 
         for record in plan.records:
             template = environment.get_template("kotlin/variant.kt.jinja") if record.type.variant else record_template
@@ -288,6 +317,32 @@ class KotlinProfile:
 
         return bindings
 
+    # A derived interface's proxy and provider handle its own operations first, then each ancestor's from the direct base to the root, so one index names every operation the interface reaches.
+    @staticmethod
+    def operations(interface: NativeInterface) -> tuple[NativeOperation, ...]:
+        return interface.operations + tuple(operation for ancestor in interface.ancestors for operation in ancestor.operations)
+
+    # Kotlin collects a stream an operation returns synchronously, item by item. An async start keeps its own result and a Kotlin implementation would have to produce the stream, so both need another language.
+    @staticmethod
+    def check_streams(plan: NativePlan, span: SourceSpan) -> None:
+        for interface in plan.interfaces:
+            for operation in interface.operations + interface.statics:
+                if operation.result.stream_element is None:
+                    continue
+
+                if operation.async_contract:
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin collects streams that {interface.cpp_name}.{operation.cpp_name} returns only from a synchronous operation", span)
+
+                if interface.implementable_in("kotlin") and operation in interface.operations:
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin cannot implement {interface.cpp_name}.{operation.cpp_name}, because producing a stream from Kotlin is not implemented. Mark the interface with the language that implements it", span)
+
+                if operation.result.stream_element.captures_providers:
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin streams of interface references, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
+
+    # Each stream type the module returns has its own take function in the package's PolyGlueStreams object.
+    def stream_index(self, native_type: NativeType) -> int:
+        return self.streams.index(native_type.stream)
+
     def binding(self, native_type: NativeType | NativeInterface) -> str:
         owner = self.owner(native_type) if isinstance(native_type, NativeType) else None
 
@@ -391,6 +446,12 @@ class KotlinProfile:
         if native_type.uuid:
             return "java.util.UUID"
 
+        if native_type.cancellation:
+            return "polyglue.support.CancellationToken"
+
+        if native_type.stream_element is not None:
+            return f"kotlinx.coroutines.flow.Flow<{self.type(native_type.stream_element)}>"
+
         return SCALAR_TYPES[native_type.c_name]
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
@@ -438,6 +499,14 @@ class KotlinProfile:
         # The exchange decides the ownership: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
         if native_type.interface:
             return f"{self.binding(native_type)}.read({words}, {offset}, {exchange})"
+
+        # A Kotlin caller owns the returned stream source, and the flow subscribes to it when it is collected.
+        if native_type.stream_element is not None:
+            return f"PolyGlueStreams.flow{self.stream_index(native_type)}({words}.copyOfRange({offset}, {offset} + 4))"
+
+        # A token reaches a Kotlin implementation lent for the call, and the implementation retains it to observe longer.
+        if native_type.cancellation:
+            return f"polyglue.support.CancellationToken.lease({words}, {offset})"
 
         if native_type.temporal:
             return f"polyglue.support.decode{TEMPORAL_TYPES[native_type.temporal][1]}({words}[{offset}])"
@@ -515,6 +584,10 @@ class KotlinProfile:
         # The exchange decides the ownership: a caller lends a reference until the call returns, and an implementation transfers an owner token for its result.
         if native_type.interface:
             return f"{self.binding(native_type)}.write({value}, {exchange}).copyInto({words}, {offset})"
+
+        # A Kotlin caller lends its token for the call, and the runtime retains it when the operation keeps observing.
+        if native_type.cancellation:
+            return f"{value}.borrow().copyInto({words}, {offset})"
 
         if native_type.temporal:
             return f"{words}[{offset}] = polyglue.support.encode{TEMPORAL_TYPES[native_type.temporal][1]}({value})"

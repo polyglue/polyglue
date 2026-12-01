@@ -1,0 +1,171 @@
+#ifndef POLYGLUE_EXAMPLE_CPP_SHELTER_HPP
+#define POLYGLUE_EXAMPLE_CPP_SHELTER_HPP
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include "polyglue-native.hpp"
+
+namespace app::shelter {
+
+// A C++ dog that Kotlin reaches through every interface it inherits.
+class CppDog final : public Dog {
+   public:
+    explicit CppDog(std::string name) : storedName(std::move(name)) {}
+
+    std::string name() override {
+        return storedName;
+    }
+
+    int32_t legs() override {
+        return 4;
+    }
+
+    std::string bark(int32_t times) override {
+        std::string text;
+
+        for (int32_t index = 0; index < times; ++index) {
+            text += index == 0 ? "woof" : " woof";
+        }
+
+        return text;
+    }
+
+   private:
+    std::string storedName;
+};
+
+// A C++ object that only offers the root interface, so a cast to a derived interface finds nothing.
+class CppTag final : public Named {
+   public:
+    explicit CppTag(std::string name) : storedName(std::move(name)) {}
+
+    std::string name() override {
+        return storedName;
+    }
+
+   private:
+    std::string storedName;
+};
+
+// Calls animals through their base interfaces, hands out C++ animals as the root interface, and produces streams from worker threads that wait for demand.
+class CppShelter final : public Shelter {
+   public:
+    using Walks = decltype(std::declval<Shelter&>().walks(0));
+    using Refusals = decltype(std::declval<Shelter&>().refusals());
+
+    ~CppShelter() override {
+        for (auto& worker : workers) {
+            worker.join();
+        }
+    }
+
+    std::string describe(std::shared_ptr<Animal> animal) override {
+        return animal->name() + " has " + std::to_string(animal->legs()) + " legs";
+    }
+
+    std::shared_ptr<Named> admit(std::string name, bool dog) override {
+        if (dog) {
+            return std::make_shared<CppDog>(std::move(name));
+        }
+
+        return std::make_shared<CppTag>(std::move(name));
+    }
+
+    bool isDog(std::shared_ptr<Named> named) override {
+        return Dog::cast(named) != nullptr;
+    }
+
+    VisitPage visits(int32_t count) override {
+        std::vector<Visit> items;
+
+        for (int32_t index = 0; index < count; ++index) {
+            items.push_back(Visit{"visit " + std::to_string(index), 10 * (index + 1)});
+        }
+
+        return VisitPage(std::move(items), count);
+    }
+
+    int32_t tally(Page<std::string> names) override {
+        int32_t letters = 0;
+
+        for (const auto& name : names.items) {
+            letters += static_cast<int32_t>(name.size());
+        }
+
+        return letters + names.total;
+    }
+
+    Walks walks(int32_t count) override {
+        auto [producer, source] = Walks::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                if (producer.send(Visit{"walk " + std::to_string(index), index}) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    Refusals refusals() override {
+        auto [producer, source] = Refusals::create();
+        (void)producer.end(polyglue::Status::ProviderFailed);
+        return std::move(source);
+    }
+
+   private:
+    std::vector<std::thread> workers;
+};
+
+// Checks declared tokens: a cancelled token never reaches checkup, treat keeps one start pending until its token cancels, and ask lends its token to a Kotlin watch.
+class CppClinic final : public Clinic::Provider {
+   public:
+    std::string checkup(std::string name, polyglue::CancellationToken cancellation) override {
+        return cancellation.requested() ? "late " + name : "checked " + name;
+    }
+
+    void treat(std::string name, polyglue::CancellationToken cancellation, polyglue::Completion<std::string> completion) override {
+        if (name != "slow") {
+            (void)completion.complete("treated " + name);
+            return;
+        }
+
+        token.emplace(std::move(cancellation));
+        pending.emplace(std::move(completion));
+    }
+
+    bool waiting() override {
+        return pending.has_value();
+    }
+
+    void drop() override {
+        if (pending) {
+            (void)pending->complete(std::string("dropped"));
+        }
+
+        pending.reset();
+        token.reset();
+    }
+
+    bool ask(std::shared_ptr<Watch> watch, polyglue::CancellationToken cancellation) override {
+        return watch->stopped(cancellation);
+    }
+
+   private:
+    std::optional<polyglue::CancellationToken> token;
+    std::optional<polyglue::Completion<std::string>> pending;
+};
+
+}  // namespace app::shelter
+
+#endif

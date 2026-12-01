@@ -1,0 +1,7 @@
+module:
+  name: catalog
+sources: [catalog.idl]
+targets:
+  cpp:
+    namespace: app::catalog
+  swift: {}

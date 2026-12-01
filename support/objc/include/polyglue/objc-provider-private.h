@@ -14,4 +14,9 @@ __attribute__((objc_subclassing_restricted))
 - (polyglue_status)readOwner:(polyglue_token *)owner;
 @end
 
+// Every generated proxy and call-only class holds the provider owner it calls through, so a derived or base view can reuse that owner.
+@protocol PolyGlueObjcOwned <NSObject>
+@property(nonatomic, readonly) PolyGlueObjcProvider *polyglueOwner;
+@end
+
 NS_ASSUME_NONNULL_END

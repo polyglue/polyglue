@@ -6,7 +6,7 @@
 {%- endmacro %}
 {% for value in arena_values %}
 {% if value.fields is defined and value.type.variant %}
-package func polyglueToNative(_ value: {{ value.type.cpp_name }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.type.c_name }} {
+package func polyglueToNative(_ value: {{ value.type | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.type.c_name }} {
     var native = {{ value.type.c_name }}()
 
     switch value {
@@ -23,7 +23,7 @@ package func polyglueToNative(_ value: {{ value.type.cpp_name }}, in arena: Poly
 }
 
 {% elif value.fields is defined %}
-package func polyglueToNative(_ value: {{ value.type.cpp_name }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.type.c_name }} {
+package func polyglueToNative(_ value: {{ value.type | swift_type }}, in arena: PolyGlueSupport.Arena) throws -> {{ value.type.c_name }} {
     {{ value.type.c_name }}({% for field in value.fields %}{{ field.c_name }}: {{ to_arena(field.type, "value." ~ (field.cpp_name | swift_id)) }}{% if not loop.last %}, {% endif %}{% endfor %})
 }
 

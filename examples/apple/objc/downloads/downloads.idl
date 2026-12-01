@@ -1,0 +1,17 @@
+/// Objective-C reads the token C++ passes it, without the authority to cancel.
+interface Watcher +objc {
+    observe(cancellation: CancellationToken): bool;
+}
+
+/// The setup sets the C++ downloader in its service slot.
+interface Setup +cpp {
+    static install(): void;
+}
+
+/// A C++ downloader that observes the tokens Objective-C passes and keeps a held operation pending until it is cancelled.
+interface Downloader +cpp {
+    probe(size: int32, cancellation: CancellationToken): int32;
+    async download(size: int32, cancellation: CancellationToken): int32;
+    async hold(): int32;
+    watch(watcher: Watcher, cancelled: bool): bool;
+}

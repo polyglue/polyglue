@@ -6,13 +6,13 @@ import 'dart:typed_data';
 
 {% endif %}
 {% for name in profile.result_imports(interface) + profile.type_imports(profile.operation_types(interface)) %}
-import 'support/{{ name }}.dart';
+import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% for name in profile.model_imports(profile.operation_types(interface)) %}
-import '{{ name }}.dart';
+import '{{ profile.source(name) }}';
 {% endfor %}
 {% for referenced in profile.referenced_interfaces(interface) %}
-import '{{ referenced.c_name }}{% if profile.call_only(referenced) %}_adapter{% endif %}.dart';
+import '{{ profile.source(referenced.c_name, "_adapter" if profile.call_only(referenced) else "") }}';
 {% endfor %}
 {% if interface.statics %}
 import '{{ interface.c_name }}_adapter.dart';

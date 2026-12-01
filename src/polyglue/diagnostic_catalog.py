@@ -26,6 +26,7 @@ DIAGNOSTICS = (
     Diagnostic("CONSTANT_CYCLE", ERROR, "Constants refer to each other in a cycle", "Break the cycle by giving one constant a literal value."),
     Diagnostic("DART_BRIDGE_LIMIT", ERROR, "A value crossing the Dart bridge has too many scalar fields", "Split the record or pass part of it separately."),
     Diagnostic("DART_NAME_COLLISION", ERROR, "Two generated Dart names collide", "Rename one declaration or give it an explicit target name."),
+    Diagnostic("DART_SUPPORT", ERROR, "The Dart dependencies of a module use different support packages", "Generate the dependencies so they share one module that owns the Dart support package."),
     Diagnostic("DECLARATION_LIMIT", ERROR, "The sources declare more symbols than the limit allows", "Split the module or raise the documented limit."),
     Diagnostic("DEPENDENCY_CYCLE", ERROR, "Modules depend on each other in a cycle", "Move the shared declarations into a module both can import."),
     Diagnostic("DUPLICATE_COLLECTION_KEY", ERROR, "A set or map literal repeats a key", "Remove the repeated key."),

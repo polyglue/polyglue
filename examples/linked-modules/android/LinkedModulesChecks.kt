@@ -27,6 +27,7 @@ internal object LinkedModulesChecks {
             check(cooked.spare == bean)
 
             check(kitchen.weigh(KotlinScale(), Item("salt", 5)) == 150)
+            check(kitchen.swap(listOf(Measure.Gram, Measure.Piece, Measure.Gram)) == listOf(Measure.Piece, Measure.Gram, Measure.Piece))
 
             kitchen.scale().use { scale ->
                 check(scale.weigh(Item("oil", 20)) == 23)

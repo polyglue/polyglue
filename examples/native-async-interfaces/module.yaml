@@ -1,0 +1,6 @@
+module:
+  name: crew
+sources: [crew.idl]
+targets:
+  cpp:
+    namespace: app::crew

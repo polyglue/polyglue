@@ -29,6 +29,7 @@
 #include "token-output.hpp"
 #include "value-capture.hpp"
 #include "value-ticket.hpp"
+#include "weak-ticket.hpp"
 
 namespace polyglue {
 
@@ -62,6 +63,10 @@ class Runtime {
     Status awaitContext(detail::Token control, std::uint64_t timeoutMilliseconds);
     Status retain(detail::Token owner, detail::Token& retained);
     Status lease(detail::Token owner, std::uint32_t flags, detail::Token& lease);
+    Status weaken(detail::Token owner, detail::Token& weak);
+    Status upgrade(detail::Token weak, detail::Token& owner, std::uint32_t& present);
+    Status forget(detail::Token weak);
+    Status copyWeak(detail::Token weak, detail::Token& copy);
     Status enter(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call);
     Status supports(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize);
     Status retire(detail::Token ticket, TicketKind kind);
@@ -143,6 +148,7 @@ class Runtime {
     std::unordered_map<std::uint64_t, std::pair<TicketKind, std::shared_ptr<Stream>>> streams;
     std::unordered_map<std::uint64_t, DataTicket> storedData;
     std::unordered_map<std::uint64_t, ServiceTicket> serviceTickets;
+    std::unordered_map<std::uint64_t, WeakTicket> weakTickets;
     std::unordered_map<std::uint64_t, std::shared_ptr<ServiceObserver>> observationTickets;
     ServiceSlots services;
     detail::Token processControl{};

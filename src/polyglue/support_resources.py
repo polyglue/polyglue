@@ -54,7 +54,8 @@ def load_native_support(span: SourceSpan, *, target: str = "c") -> dict[str, byt
         if len(contents) != size or expected is None or expected.mode != "sha256" or expected.value != encoded:
             raise SemanticError("SUPPORT_RESOURCES", f"Installed support resource hash mismatch: {relative}", span)
 
-        name = f"dart/lib/src/support/{relative.name}" if component == "dart" and relative.suffix == ".dart" else f"support/{relative.as_posix()}"
+        # The Dart runtime is its own package, so every generated module package and the modules that import it share one copy of its classes.
+        name = f"dart-support/lib/{relative.name}" if component == "dart" and relative.suffix == ".dart" else f"support/{relative.as_posix()}"
         resources[name] = contents
 
     return resources

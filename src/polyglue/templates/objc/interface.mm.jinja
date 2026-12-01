@@ -1,14 +1,20 @@
 {% from "objc/nominal-cast.jinja" import nominal_cast %}
-{% from "objc/interface-method.jinja" import async_method, method, send %}
+{% from "objc/interface-method.jinja" import async_method, method, send, start_method %}
 {% from "objc/invoke.jinja" import call_body %}
 {% from "objc/provider-entry.jinja" import async_entry, sync_entry %}
 {% from "objc/value-conversions.jinja" import from_objc, to_objc %}
 #import "interfaces-private.h"
+{% for derived in profile.descendants(interface) %}
+#import "{{ profile.stem(derived.c_name) }}.h"
+{% endfor %}
 {% if interface.operations | selectattr("async_prefix") | list %}
 #import <polyglue/objc-async-execution-private.h>
 #import <polyglue/objc-async-private.h>
 {% endif %}
 #import <polyglue/objc-bridge-private.h>
+{% if profile.uses_cancellation(interface) %}
+#import <polyglue/objc-cancellation-private.h>
+{% endif %}
 #import <polyglue/objc-provider-private.h>
 #import <polyglue/objc-service-observation-private.h>
 #import <polyglue/objc-table-private.h>
@@ -19,12 +25,51 @@
 {% set call_only = interface.cpp_name in profile.call_only %}
 {% set proxy = name if call_only else "POLYGLUE_Private_" ~ interface.c_name %}
 {% set object = name ~ " *" if call_only else "id<" ~ name ~ "> " %}
+{% set inherited = profile.inherited_operations(interface) %}
+{% macro cast_method() %}
++ ({{ object | trim }})cast:({{ profile.object_type(interface.ancestors[-1]) }})value error:(NSError **)error {
+    if (value == nil) {
+        return nil;
+    }
+
+{% if call_only %}
+    if ([value isKindOfClass:[{{ name }} class]]) {
+        return ({{ name }} *)value;
+    }
+{% else %}
+    if ([value conformsToProtocol:@protocol({{ name }})]) {
+        return (id<{{ name }}>)value;
+    }
+{% endif %}
+
+    // Another proxy shares the provider when that provider advertises this interface, so the cast never creates a second implementation.
+    if (![value conformsToProtocol:@protocol(PolyGlueObjcOwned)]) {
+        return nil;
+    }
+
+    polyglue_token owner{};
+
+    if (!polyglue::ObjcBridge::check([((id<PolyGlueObjcOwned>)value).polyglueOwner readOwner:&owner], error)) {
+        return nil;
+    }
+
+    const auto supported = polyglue_provider_supports(owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+
+    if (supported == POLYGLUE_INCOMPATIBLE_CONTRACT || !polyglue::ObjcBridge::check(supported, error)) {
+        return nil;
+    }
+
+    return polyglue::ObjcInterface<{{ interface.c_name }}_table>::retain(owner);
+}
+{% endmacro %}
+{% macro table_value(chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}{% if chain | length > 1 %}, {{ table_value(chain[1:]) }}{% endif %}{% for operation in chain[0].operations %}, {{ ("provide_" ~ operation.function) | camel }}{% endfor %} }{% endmacro %}
 {% if not call_only %}
 namespace polyglue {
 
+// Each inherited operation gets an entry over the same object, so the embedded base tables reach this implementation too.
 template <>
 struct ObjcTable<{{ interface.c_name }}_table> {
-{% for operation in interface.operations %}
+{% for operation in inherited + (interface.operations | list) %}
 {% if operation.async_prefix %}
 {{ async_entry(operation, profile, "id<" ~ name ~ ">") }}
 {% else %}
@@ -32,17 +77,12 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 {% endif %}
 
 {% endfor %}
-    static inline const {{ interface.c_name }}_table table = {
-        {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
-{% for operation in interface.operations %}
-        {{ ("provide_" ~ operation.function) | camel }},
-{% endfor %}
-    };
+    static inline const {{ interface.c_name }}_table table = {{ table_value([interface] + (interface.ancestors | list)) }};
 };
 
 }  // namespace polyglue
 
-@interface {{ proxy }} : NSObject <{{ name }}>
+@interface {{ proxy }} : NSObject <{{ name }}, PolyGlueObjcOwned>
 - (instancetype)initWithPolyglueOwner:(PolyGlueObjcProvider *)owner;
 @property(nonatomic, readonly) PolyGlueObjcProvider *polyglueOwner;
 @end
@@ -108,7 +148,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
         }
     }
 
-    static BOOL {{ ("start_" ~ operation.function) | camel }}(PolyGlueObjcProvider *storedOwner{% for arg in operation.arguments %}, {{ profile.parameter_type(arg.type) }} arg{{ loop.index }}{% endfor %}, {{ profile.completion_type(operation) }} completion, NSError *_Nullable *_Nullable error) {
+    static BOOL {{ ("start_" ~ operation.function) | camel }}(PolyGlueObjcProvider *storedOwner{% for arg in operation.arguments %}, {{ profile.parameter_type(arg.type) }} arg{{ loop.index }}{% endfor %}, {{ profile.completion_type(operation) }} completion, polyglue_token *_Nullable operation, NSError *_Nullable *_Nullable error) {
         try {
             @try {
 {% if profile.requires_objects(operation) %}
@@ -133,7 +173,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
                 polyglue::ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
 {% endif %}
                 void *user = (__bridge_retained void *)completion;
-                const auto status = {{ operation.async_prefix }}_start_completion(context, owner{% for arg in operation.arguments %}, {{ from_objc(arg.type, "arg" ~ loop.index) }}{% endfor %}, {{ ("deliver_" ~ operation.function) | camel }}, user);
+                const auto status = {{ operation.async_prefix }}_start_completion_tracked(context, owner{% for arg in operation.arguments %}, {{ from_objc(arg.type, "arg" ~ loop.index) }}{% endfor %}, {{ ("deliver_" ~ operation.function) | camel }}, user, operation);
 
                 // A rejected start never runs the completion, so the block reference returns here.
                 if (status != POLYGLUE_OK) {
@@ -168,17 +208,23 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 }
 
 - (instancetype)initWithPolyglueOwner:(PolyGlueObjcProvider *)owner {
-    self = [super init];
+    self = [super {{ "initWithPolyglueOwner:owner" if profile.subclasses_base(interface) else "init" }}];
     if (self != nil) {
         storedOwner = owner;
     }
 
     return self;
 }
+{% if not profile.subclasses_base(interface) %}
 
 - (PolyGlueObjcProvider *)polyglueOwner {
     return storedOwner;
 }
+{% endif %}
+{% if interface.ancestors and call_only %}
+
+{{ cast_method() }}
+{% endif %}
 {% endif %}
 
 {% macro emit_async(operation) %}
@@ -186,7 +232,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
     {{ profile.completion_block(operation, "deliver") }} = [completion copy];
     NSError *error = nil;
 
-    if (!polyglue::ObjcAsync<{{ interface.c_name }}_table>::{{ ("start_" ~ operation.function) | camel }}(storedOwner{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, deliver, &error)) {
+    if (!polyglue::ObjcAsync<{{ interface.c_name }}_table>::{{ ("start_" ~ operation.function) | camel }}(storedOwner{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, deliver, nullptr, &error)) {
 {% if operation.result.c_name != "void" %}
         {{ profile.type(operation.result) }} empty{};
 {% endif %}
@@ -194,6 +240,24 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
             deliver({% if operation.result.c_name != "void" %}empty, {% endif %}error);
         });
     }
+}
+{% endmacro %}
+{% macro emit_start(operation) %}
+{{ start_method(operation, profile) }} {
+    {{ profile.completion_block(operation, "deliver") }} = [completion copy];
+    NSError *error = nil;
+    polyglue_token operation{};
+
+    if (!polyglue::ObjcAsync<{{ interface.c_name }}_table>::{{ ("start_" ~ operation.function) | camel }}(storedOwner{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, deliver, &operation, &error)) {
+{% if operation.result.c_name != "void" %}
+        {{ profile.type(operation.result) }} empty{};
+{% endif %}
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+            deliver({% if operation.result.c_name != "void" %}empty, {% endif %}error);
+        });
+    }
+
+    return [[PolyGlueObjcAsyncCall alloc] initWithOperation:operation];
 }
 {% endmacro %}
 {% macro emit(operation, receiver) %}
@@ -208,8 +272,11 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% for operation in interface.statics %}
 {{ emit(operation, false) }}
 {% endfor %}
-{% for operation in interface.operations %}
+{% for operation in inherited + (interface.operations | list) %}
 {{ emit(operation, true) }}
+{% if call_only and operation.async_prefix %}
+{{ emit_start(operation) }}
+{% endif %}
 {% endfor %}
 @end
 {% if not interface.pure_static %}
@@ -227,9 +294,16 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 {% else %}
 
     // A proxy lends the reference it already owns, and an Objective-C implementation is bound for as long as the caller keeps the owner.
-    if ([value isKindOfClass:[{{ proxy }} class]]) {
-        return (({{ proxy }} *)value).polyglueOwner;
+    if ([value conformsToProtocol:@protocol(PolyGlueObjcOwned)]) {
+        return ((id<PolyGlueObjcOwned>)value).polyglueOwner;
     }
+{% for derived in profile.descendants(interface) %}
+
+    // An object that implements a derived interface lends that contract, so native code can cast it back without a second provider.
+    if ([value conformsToProtocol:@protocol({{ profile.prefix }}{{ derived.cpp_name }})]) {
+        return ObjcInterface<{{ derived.c_name }}_table>::lend((id<{{ profile.prefix }}{{ derived.cpp_name }}>)value, error);
+    }
+{% endfor %}
 
     polyglue_token context{};
 
@@ -295,6 +369,10 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
     const auto released = polyglue_provider_release(token);
     return polyglue::ObjcBridge::check(published, error) && polyglue::ObjcBridge::check(released, error);
 }
+{% if interface.ancestors %}
+
+{{ cast_method() }}
+{% endif %}
 {% endif %}
 
 + ({{ object | trim }})getWithError:(NSError **)error {

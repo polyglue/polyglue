@@ -106,6 +106,7 @@ Every template can also use these helpers:
 | Template ID | Targets | Output | Render variables |
 | --- | --- | --- | --- |
 | `dart/adapter.dart.jinja` | `dart` | One file per interface | `interface`, `profile` |
+| `dart/alias.dart.jinja` | `dart` | One file per `specialize` name | `alias`, `profile` |
 | `dart/async-provider.cpp.jinja` | `dart` | Partial | The including template's variables |
 | `dart/async.cpp.jinja` | `dart` | Partial | The including template's variables |
 | `dart/barrel.dart.jinja` | `dart` | One file per module | `plan`, `profile` |
@@ -121,7 +122,9 @@ Every template can also use these helpers:
 | `dart/pubspec.yaml.jinja` | `dart` | One file per module | `plan`, `profile` |
 | `dart/record.dart.jinja` | `dart` | One file per record | `members`, `profile`, `record` |
 | `dart/result.dart.jinja` | `dart` | Partial | The including template's variables |
+| `dart/support-pubspec.yaml.jinja` | `dart` | One file per module without Dart dependencies | None |
 | `dart/variant.dart.jinja` | `dart` | One file per variant | `members`, `profile`, `record` |
+| `kotlin/alias.kt.jinja` | `kotlin` | One file per `specialize` name | `alias`, `profile` |
 | `kotlin/arrays.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/async-consumer.cpp.jinja` | `kotlin` | Partial | The including template's variables |
 | `kotlin/async-provider.cpp.jinja` | `kotlin` | Partial | The including template's variables |
@@ -141,6 +144,7 @@ Every template can also use these helpers:
 | `kotlin/record.kt.jinja` | `kotlin` | One file per record | `members`, `profile`, `record` |
 | `kotlin/registry.kt.jinja` | `kotlin` | One file per interface | `interface`, `profile` |
 | `kotlin/results.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
+| `kotlin/streams.kt.jinja` | `kotlin` | One file per module that returns streams | `plan`, `profile` |
 | `kotlin/variant.kt.jinja` | `kotlin` | One file per variant | `members`, `profile`, `record` |
 | `native-word-operations.cpp.jinja` | `dart`, `wasm` | Partial | The including template's variables |
 | `native/async-completion.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |

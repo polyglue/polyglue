@@ -30,44 +30,44 @@ import 'dart:typed_data';
 {% endif %}
 
 {% for name in profile.model_imports(record.fields | map(attribute="type")) %}
-import '{{ name }}.dart';
+import '{{ profile.source(name) }}';
 {% endfor %}
 {% for referenced in profile.record_references(record) %}
 {% if not profile.call_only(referenced) %}
-import '{{ referenced.c_name }}.dart';
+import '{{ profile.source(referenced.c_name) }}';
 {% endif %}
-import '{{ referenced.c_name }}_adapter.dart';
+import '{{ profile.source(referenced.c_name, "_adapter") }}';
 {% endfor %}
 {% if required_fields | selectattr('type.value_kind', 'equalto', 'POLYGLUE_VALUE_BYTES') | list %}
-import 'support/byte_equality.dart';
+import 'package:polyglue_support/byte_equality.dart';
 {% endif %}
 {% if record.type.owned_name %}
-import 'support/dart_bridge.dart';
+import 'package:polyglue_support/dart_bridge.dart';
 {% endif %}
 {% if wrapped_fields %}
-import 'support/field_value.dart' as _polyglueFields;
+import 'package:polyglue_support/field_value.dart' as _polyglueFields;
 {% endif %}
 {% for name in profile.support_imports(record.fields | map(attribute="type")) %}
-import 'support/{{ name }}.dart';
+import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if profile.needs_scalar_codec(record.fields | map(attribute="type")) %}
-import 'support/scalar_values.dart';
+import 'package:polyglue_support/scalar_values.dart';
 {% endif %}
 
 {% if profile.uses_arrays(record.fields | map(attribute="type")) %}
-import 'support/scalar_arrays.dart' as _polyglueArray;
+import 'package:polyglue_support/scalar_arrays.dart' as _polyglueArray;
 {% endif %}
 {% if profile.uses_value_lists(record.fields | map(attribute="type")) %}
-import 'support/value_lists.dart' as _polyglueList;
+import 'package:polyglue_support/value_lists.dart' as _polyglueList;
 {% endif %}
 {% if optional_comparison or sequence_fields %}
-import 'support/result_value.dart';
+import 'package:polyglue_support/result_value.dart';
 {% endif %}
 {% if optional_fields or record.type.owned_name %}
-import 'support/polyglue_error.dart';
+import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
 {% if record.type.captures_providers %}
-import 'support/polyglue_exchange.dart';
+import 'package:polyglue_support/polyglue_exchange.dart';
 {% endif %}
 
 final class {{ record.type.cpp_name }} {

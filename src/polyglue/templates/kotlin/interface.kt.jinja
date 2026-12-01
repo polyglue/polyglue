@@ -8,11 +8,12 @@ public object {{ interface.cpp_name }} {
 {% endfor %}
 }
 {% else %}
+{% set parent = interface.ancestors[0].cpp_name if interface.ancestors else "java.lang.AutoCloseable" %}
 {% if interface.implementable_in("kotlin") %}
-public interface {{ interface.cpp_name }} : java.lang.AutoCloseable {
+public interface {{ interface.cpp_name }} : {{ parent }} {
 {% else %}
 /** Implemented in {{ interface.implementations | join(", ") }}. Kotlin calls it and cannot implement it. */
-public sealed interface {{ interface.cpp_name }} : java.lang.AutoCloseable {
+public sealed interface {{ interface.cpp_name }} : {{ parent }} {
 {% endif %}
 {% for operation in interface.operations %}
     {{ "suspend " if operation.async_contract else "" }}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }}
@@ -20,12 +21,17 @@ public sealed interface {{ interface.cpp_name }} : java.lang.AutoCloseable {
 
     /** Releases this reference. An implementation can override it to release its own resources. */
     override fun close() {}
-{% if interface.statics %}
+{% if interface.statics or interface.ancestors %}
 
     public companion object {
 {% for operation in interface.statics %}
         public fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} = {{ profile.binding(interface) }}.`{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`{% if not loop.last %}, {% endif %}{% endfor %})
 {% endfor %}
+{% if interface.ancestors %}
+
+        /** Returns the same implementation as a {{ interface.cpp_name }}, or null when it does not offer that interface. A successful cast of a proxy holds its own reference, so close it when done. */
+        public fun cast(value: {{ interface.ancestors[-1].cpp_name }}): {{ interface.cpp_name }}? = {{ profile.binding(interface) }}.cast(value)
+{% endif %}
     }
 {% endif %}
 }

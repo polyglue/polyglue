@@ -1,4 +1,4 @@
-{% set owned_arguments = operation.arguments | selectattr("type.owned_name") | rejectattr("type.interface") | rejectattr("type.buffer") | list %}
+{% set owned_arguments = operation.arguments | selectattr("type.owned_name") | rejectattr("type.interface") | rejectattr("type.weak_target") | rejectattr("type.buffer") | list %}
 {% set owned_result = operation.result.owned_name %}
 {% set result_type = owned_result or operation.result.c_name %}
 {% if owned_result %}
@@ -36,7 +36,7 @@ static inline polyglue_status {{ operation.function }}(polyglue_token owner{% fo
 
     uint8_t *cursor = snapshot;
 {% for arg in operation.arguments %}
-{% if arg.type.owned_name and not arg.type.interface and not arg.type.buffer %}
+{% if arg.type.owned_name and not arg.type.interface and not arg.type.weak_target and not arg.type.buffer %}
     arg{{ loop.index }} = {{ capture(arg.type, "arg" ~ loop.index, "&cursor") }};
 {% endif %}
 {% endfor %}

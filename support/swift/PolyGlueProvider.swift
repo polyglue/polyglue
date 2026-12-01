@@ -24,6 +24,18 @@ extension PolyGlueSupport {
             owner
         }
 
+        // A reference can be viewed as a derived interface only when its provider advertises that interface.
+        package func supports(_ contract: polyglue_contract_id, tableSize: Swift.UInt32) throws -> Swift.Bool {
+            let status = polyglue_provider_supports(owner, contract, tableSize)
+
+            if status == POLYGLUE_INCOMPATIBLE_CONTRACT {
+                return false
+            }
+
+            try PolyGlueSupport.Provider.check(status)
+            return true
+        }
+
         package static func check(_ status: polyglue_status) throws {
             if status != POLYGLUE_OK {
                 throw PolyGlueRuntimeError(code: status)

@@ -28,6 +28,7 @@ SETTINGS = (
     ConfigSetting("targets.kotlin.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
     ConfigSetting("targets.objc.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
     ConfigSetting("targets.wasm.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
+    ConfigSetting("targets.dart.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
     ConfigSetting("targets.wasm.module", "target", "string", "ESM package name or relative path", None, "The module name in kebab-case", False, "replace"),
     ConfigSetting("targets.cpp.namespace", "target", "string", "C++ namespace of identifiers, no reserved names", None, "The module name, with `.` replaced by `::`", False, "replace"),
     ConfigSetting("targets.cpp.naming.<category>", "target", "string or mapping", f"a case ({', '.join(CASES)}) or a mapping of case, prefix and suffix", None, "See [C++ naming](#c-naming)", False, "inherit"),

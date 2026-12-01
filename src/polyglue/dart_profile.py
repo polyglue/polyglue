@@ -1,7 +1,9 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from dataclasses import replace
 
 from jinja2 import Environment
 
+from polyglue.instance_naming import InstanceNaming
 from polyglue.native_contract import contract_words
 from polyglue.native_defaults import DART_ARRAY_TYPES, dart_default
 from polyglue.native_field import NativeField
@@ -117,9 +119,20 @@ RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "externa
 
 
 class DartProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: Mapping[tuple[str, ...], DartProfile] | None = None, header: str = '"polyglue-native.h"', dependencies: Mapping[str, str] | None = None, support: str = "../dart-support") -> None:
+        # Dart has no generic records, so each concrete instance is named after its C name, such as BoxInt32 for Box<int32>.
+        plan = InstanceNaming.plan(plan)
         self.package = package or "polyglue_generated_" + plan.namespace.replace("::", "_")
-        self.layout = PackedListLayout(plan, span, "DART")
+        self.imports = dict(imports or {})
+        self.header = header
+        self.dependencies = dict(sorted((dependencies or {}).items()))
+        self.support = support
+        self.owns_support = not plan.imports
+        self.contract_entry = f"polyglue_dart_check_contract_{'_'.join(plan.module)}"
+        self.glue = DartProfile.merge(plan, self.imports)
+        self.contracts = {profile.contract_entry: profile.contract for profile in self.imports.values()} | {self.contract_entry: contract_words(plan)}
+        self.external = {native_type.interface or native_type.c_name: self.imports[item.module].package for item in plan.imports for native_type in item.types}
+        self.layout = PackedListLayout(self.glue, span, "DART")
         self.contract = contract_words(plan)
         cases = [DartProfile.case_name(record, case) for record in plan.records if record.type.variant for case in record.fields]
         names = {record.type.cpp_name for record in plan.records} | {interface.cpp_name for interface in plan.interfaces} | {definition.type.cpp_name for definition in plan.enums}
@@ -128,7 +141,7 @@ class DartProfile:
         if clashing:
             raise SemanticError("DART_NAME_COLLISION", f"The Dart variant case class collides with another name: {clashing[0]}", span)
 
-        names |= set(cases)
+        names |= set(cases) | {alias.cpp_name for alias in plan.aliases}
         members = {field.cpp_name for record in plan.records for field in record.fields} | {operation.cpp_name for interface in plan.interfaces for operation in interface.operations}
         self.uses_field_value = any(self.wraps_default(field) for record in plan.records for field in record.fields)
         reserved = RESERVED_TYPES | {"FieldValue"} if self.uses_field_value else RESERVED_TYPES
@@ -139,11 +152,14 @@ class DartProfile:
         if members & RESERVED_MEMBERS:
             raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the member name: {min(members & RESERVED_MEMBERS)}", span)
 
-        self.interfaces = {interface.c_name: interface for interface in plan.interfaces if not interface.statics_of}
-        self.records = {record.type.c_name: record for record in plan.records}
+        imported_interfaces = {name: interface for dependency in self.imports.values() for name, interface in dependency.interfaces.items()}
+        imported_records = {name: record for dependency in self.imports.values() for name, record in dependency.records.items()}
+        self.interfaces = imported_interfaces | {interface.c_name: interface for interface in plan.interfaces if not interface.statics_of}
+        self.records = imported_records | {record.type.c_name: record for record in plan.records}
 
-        for interface in self.interfaces.values():
-            self.validate_references(interface, span)
+        for interface in plan.interfaces:
+            if not interface.statics_of:
+                self.validate_references(interface, span)
 
         # A packed list element that holds interface references would need the exchange of its call, so Dart rejects it.
         if any(native_type.record_element.captures_providers for native_type in DartProfile.record_lists(plan) if native_type.record_element is not None):
@@ -190,10 +206,15 @@ class DartProfile:
         return {name for item in nested for name in self.referenced_names(item)}
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        plan = InstanceNaming.plan(plan)
         environment.filters["dart_default"] = dart_default
         members = plan.enum_member_names
         paths = {"bindings.cpp": "polyglue-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": "dart/lib/polyglue.dart", "bindings.dart": "dart/lib/src/native_bindings.dart"}
         files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan).encode("utf-8") for template, path in paths.items()}
+
+        # A module without Dart dependencies publishes the support package, and the modules that import it use that same package.
+        if self.owns_support:
+            files["dart-support/pubspec.yaml"] = environment.get_template("dart/support-pubspec.yaml.jinja").render().encode("utf-8")
         record_template = environment.get_template("dart/record.dart.jinja")
         variant_template = environment.get_template("dart/variant.dart.jinja")
         interface_template = environment.get_template("dart/interface.dart.jinja")
@@ -212,6 +233,9 @@ class DartProfile:
             template = variant_template if record.type.variant else record_template
             files[f"dart/lib/src/{record.type.c_name}.dart"] = template.render(record=record, profile=self, members=members).encode("utf-8")
 
+        for alias in plan.aliases:
+            files[f"dart/lib/src/{alias.c_name}.dart"] = environment.get_template("dart/alias.dart.jinja").render(alias=alias, profile=self).encode("utf-8")
+
         for interface in plan.interfaces:
             declaration = callback_template if interface.callback else interface_template
             adapter = callback_adapter_template if interface.callback else adapter_template
@@ -219,6 +243,26 @@ class DartProfile:
             files[f"dart/lib/src/{interface.c_name}_adapter.dart"] = adapter.render(interface=interface, profile=self).encode("utf-8")
 
         return files
+
+    # The glue of an importing module carries its own codecs for the composite values of its dependencies, so it sees the layouts of every dependency before its own. C names carry their module prefix, so only a dependency reached twice repeats a layout.
+    @staticmethod
+    def merge(plan: NativePlan, imports: Mapping[tuple[str, ...], DartProfile]) -> NativePlan:
+        layouts: dict[str, NativeRecord | NativeType] = {}
+        results: dict[str, NativeType] = {}
+
+        for profile in imports.values():
+            for layout in profile.glue.value_layouts:
+                layouts.setdefault(layout.type.c_name if isinstance(layout, NativeRecord) else layout.c_name, layout)
+
+            for result in profile.glue.results:
+                results.setdefault(result.c_name, result)
+
+        return replace(plan, value_layouts=(*layouts.values(), *plan.value_layouts), results=(*results.values(), *plan.results))
+
+    # A declaration of another module lives in that module's package, so its library is imported through the package name.
+    def source(self, name: str, suffix: str = "") -> str:
+        package = self.external.get(name)
+        return f"{name}{suffix}.dart" if package is None else f"package:{package}/src/{name}{suffix}.dart"
 
     # A variant case is a final class named after its variant and case, because Dart has no nested classes.
     @staticmethod

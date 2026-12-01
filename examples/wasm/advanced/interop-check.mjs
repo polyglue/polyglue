@@ -1,0 +1,124 @@
+function check(result, description) {
+    if (!result) {
+        throw new Error(description);
+    }
+}
+
+async function rejects(expected, action, description) {
+    try {
+        await action();
+    } catch (error) {
+        check(expected(error), `${description}: received ${error}`);
+        return;
+    }
+
+    throw new Error(description);
+}
+
+// Lets the event loop run once, so pending promise reactions and readiness signals settle.
+function turn() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+// A C++ Dog reaches JavaScript as Named and casts down, inherited operations work on every view, and a JavaScript Dog crosses where C++ expects an Animal.
+function verifyInheritance(api, keeper) {
+    const named = keeper.adopt();
+    check(named.name() === "Rex", "A Named view calls the C++ Dog");
+    const dog = api.Dog.cast(named);
+    check(dog !== null && dog.bark(2) === "woofwoof" && dog.legs() === 4 && dog.name() === "Rex", "A Named reference casts down to Dog and calls inherited operations");
+    check(api.Animal.cast(named)?.legs() === 4, "The same reference casts to Animal");
+    check(api.Dog.cast(null) === null, "A missing reference casts to null");
+    const local = { name: () => "Bo", legs: () => 3, bark: () => "yip" };
+    check(api.Dog.cast(local) === local && api.Dog.cast({ name: () => "x" }) === null, "A JavaScript object casts only when it implements every operation");
+    check(keeper.describe(local) === "Bo has 3 legs", "A JavaScript Dog crosses as an Animal and C++ calls its inherited operation");
+    named.close();
+}
+
+// A specialize alias and the concrete classes of generic records cross in both directions.
+function verifyGenerics(api, keeper) {
+    const page = keeper.tags(3);
+    check(page instanceof api.TagPage && page instanceof api.PageTag && page.total === 3n, "C++ returns a Page<Tag> as the TagPage class");
+    check(page.items.map((tag) => `${tag.label}:${tag.weight}`).join(",") === "tag0:0,tag1:10,tag2:20", "The items keep their order and values");
+    const counts = keeper.counts(2);
+    check(counts instanceof api.PageInt64 && counts.items[0] === -(2n ** 63n) && counts.items[1] === -(2n ** 63n) + 1n, "A Page<int64> keeps exact 64-bit items");
+}
+
+// A declared CancellationToken is an AbortSignal: an aborted signal reaches C++ as a requested token, and aborting later cancels a pending call.
+async function verifyCancellation(api, bindings) {
+    const hasStatus = (status) => (error) => error instanceof api.PolyGlueError && error.status === status;
+    bindings.Keeper.installTimer();
+    const timer = bindings.services.get(api.Timer);
+    check(timer.probe(5, new AbortController().signal) === 5, "An open signal reaches C++ as an open token");
+    check(timer.probe(5, AbortSignal.abort()) === -1, "An aborted signal reaches C++ as a requested token");
+    check((await timer.wait(7, new AbortController().signal)) === 7, "An async call with an open signal completes");
+    await rejects(hasStatus(api.PolyGlueStatus.Cancelled), () => timer.wait(7, AbortSignal.abort()), "An aborted signal fails the async call before C++ runs");
+    const controller = new AbortController();
+    const pending = timer.wait(0, controller.signal);
+    await turn();
+    controller.abort();
+    await rejects(hasStatus(api.PolyGlueStatus.Cancelled), () => pending, "Aborting later cancels the pending async call");
+    timer.close();
+}
+
+// A C++ stream is an AsyncIterable with demand and ordering, an early break cancels it, and a JavaScript AsyncIterable crosses through C++ and back.
+async function verifyStreams(api, keeper) {
+    const counted = [];
+
+    for await (const value of keeper.count(40n)) {
+        counted.push(value);
+    }
+
+    check(counted.length === 40 && counted.every((value, index) => value === BigInt(index + 1)), "C++ produces every item in order as JavaScript asks for more");
+    const stream = keeper.count(1000n);
+    const early = [];
+
+    for await (const value of stream) {
+        early.push(value);
+
+        if (early.length === 3) {
+            break;
+        }
+    }
+
+    check(early.join(",") === "1,2,3", "Leaving the loop early stops the C++ producer");
+    let threw = false;
+
+    try {
+        stream[Symbol.asyncIterator]();
+    } catch (error) {
+        threw = error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.InvalidState;
+    }
+
+    check(threw, "A stream admits one subscription");
+    let returned = false;
+    const feed = {
+        async *values() {
+            try {
+                for (let value = 10n; value < 13n; value += 1n) {
+                    yield value;
+                }
+            } finally {
+                returned = true;
+            }
+        },
+        aborted: (signal) => signal.aborted,
+    };
+    const relayed = [];
+
+    for await (const value of keeper.relay(feed)) {
+        relayed.push(value);
+    }
+
+    check(relayed.join(",") === "10,11,12" && returned, "A JavaScript stream reaches C++ and comes back in order");
+    check(keeper.check(feed) === 1, "A JavaScript feed sees a cancelled token as an aborted signal and an open token as an open one");
+}
+
+export async function verifyInterop(createModule, api) {
+    const bindings = await api.loadBindings(createModule);
+    const keeper = bindings.Keeper.create();
+    verifyInheritance(api, keeper);
+    verifyGenerics(api, keeper);
+    await verifyCancellation(api, bindings);
+    await verifyStreams(api, keeper);
+    keeper.close();
+}

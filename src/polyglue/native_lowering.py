@@ -44,6 +44,9 @@ from polyglue.variant_body import VariantBody
 REFERENCE_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
+CANCELLATION_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
+STREAM_TARGETS = {"c", "cpp", "kotlin", "swift", "wasm"}
+INHERITANCE_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
 NAMES = frozenset({("c", "name"), ("cpp", "name")})
 METHOD_NAMES = {"dart": NAMES | {("dart", "name")}, "objc": NAMES | {("objc", "name")}, "wasm": NAMES | {("javascript", "name")}}
 VOID = NativeType(("void",), "void", "void")
@@ -202,8 +205,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
             types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_callback_{c_name}", captures_providers=True, callback=True)
 
-        # Version 1 passes references only to interfaces without async operations.
-        if isinstance(declaration.body, InterfaceBody) and not any(method.asynchronous for method in declaration.body.methods):
+        # C and C++ reference interfaces with async operations through an async proxy. The managed targets reference only interfaces without them.
+        if isinstance(declaration.body, InterfaceBody) and (target in REFERENCE_TARGETS or not any(method.asynchronous for method in declaration.body.methods)):
             types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_interface_{c_name}", captures_providers=True)
 
         if isinstance(declaration.body, EnumBody):
@@ -295,6 +298,9 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         collect_layouts(layouts, arrays, lists, (field.type for field in fields))
 
         for field in fields:
+            if weak_position(field.type, record_spans[identity]) and target not in REFERENCE_TARGETS:
+                raise unsupported("WeakRef currently crosses synchronous operations on the C or C++ target", entries[identity][0].span)
+
             if field.type.captures_buffers and target not in REFERENCE_TARGETS:
                 raise unsupported("Buffers currently cross synchronous C and C++ operations", entries[identity][0].span)
 
@@ -465,9 +471,6 @@ def instance_types(analysis: SourceAnalysis, module: tuple[str, ...], entries: M
     instances = sorted((instance for instance in analysis.instances.values() if instance.owner == module), key=lambda instance: (len(instance.name), instance.name))
 
     for instance in instances:
-        if naming.target not in REFERENCE_TARGETS:
-            raise unsupported("Generic records currently require the C or C++ target", instance.span)
-
         if instance.definition[:-1] != module:
             raise unsupported("Instances of a generic record defined in another module are not implemented", instance.span)
 
@@ -484,7 +487,7 @@ def instance_types(analysis: SourceAnalysis, module: tuple[str, ...], entries: M
         reserve(c_name, c_names, instance.span)
         identity = (*module, instance.name)
         cpp_name = f"{template}<{', '.join(argument.cpp_name for argument in arguments)}>"
-        types[identity] = NativeType(identity, f"{prefix}_value_{c_name}", cpp_name, generic=template, instance=instance.name)
+        types[identity] = NativeType(identity, f"{prefix}_value_{c_name}", cpp_name, generic=template, instance=instance.name, generic_arguments=arguments)
 
     return tuple(instances)
 
@@ -574,6 +577,17 @@ def resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], Na
     return types[native_type.identity] if native_type.record else native_type
 
 
+# A weak reference crosses directly, inside an optional or as a record field. A collection, result or stream of weak references is not implemented.
+def weak_position(native_type: NativeType, span: SourceSpan) -> bool:
+    payload = native_type.optional_payload or native_type
+    nested = (payload.array_element, payload.list_element, payload.record_element, payload.set_key, payload.map_value, payload.stream_element, *payload.result_arguments)
+
+    if any(item is not None and (item.optional_payload or item).weak_target is not None for item in nested):
+        raise unsupported("Collections, results and streams of WeakRef are not implemented", span)
+
+    return payload.weak_target is not None
+
+
 def collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[str, NativeType], lists: dict[str, NativeType], candidates: Iterable[NativeType]) -> None:
     for candidate in candidates:
         payload = candidate.optional_payload or candidate
@@ -633,8 +647,8 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
     if body.base is not None:
         base = scope.resolve(body.base.name, body.base.span)
 
-        if target not in REFERENCE_TARGETS:
-            raise unsupported("Interface inheritance currently requires the C or C++ target", declaration.span)
+        if target not in INHERITANCE_TARGETS:
+            raise unsupported("Interface inheritance is not implemented for this target yet", declaration.span)
 
         if base[:-1] != identity[:-1]:
             raise unsupported("Inheriting an interface of another module is not implemented", body.base.span)
@@ -693,13 +707,22 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if method.asynchronous and target not in REFERENCE_TARGETS and any(not item.interface for item in references):
             raise unsupported("Async operations on the managed targets pass interface references only as direct arguments and results. A reference inside a record, optional or result needs the C or C++ target", method.metadata.span)
 
-        if result.stream and target not in REFERENCE_TARGETS:
-            raise unsupported("Streams currently require the C or C++ target", method.metadata.span)
+        weak = [weak_position(item, method.metadata.span) for item in (result, *(argument.type for argument in arguments))]
+
+        if any(weak) and (target not in REFERENCE_TARGETS or method.asynchronous):
+            raise unsupported("WeakRef currently crosses synchronous operations on the C or C++ target", method.metadata.span)
+
+        if result.stream and target not in STREAM_TARGETS:
+            raise unsupported("Streams are not implemented for this target yet", method.metadata.span)
+
+        # JavaScript reads each stream item out of its event before the event is cleared, so an item that owns bytes or holds a reference needs the C or C++ target.
+        if result.stream and target == "wasm" and (result.stream_element.owned_name or result.stream_element.captures_providers or result.stream_element.buffer):
+            raise unsupported("JavaScript streams carry scalars, enums, flags, uuids and records of them. Other stream elements currently require the C or C++ target", method.metadata.span)
 
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
 
-        if tokens and target not in REFERENCE_TARGETS:
-            raise unsupported("CancellationToken parameters currently require the C or C++ target", method.metadata.span)
+        if tokens and target not in CANCELLATION_TARGETS:
+            raise unsupported("CancellationToken parameters are not implemented for this target yet", method.metadata.span)
 
         if tokens > 1:
             raise unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)
@@ -990,6 +1013,11 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
 
         if node.name == ("CancellationToken",):
             return CANCELLATION
+
+        # Analysis already limits a weak reference to an interface, and a weak ticket never retains its provider.
+        if node.name == ("WeakRef",):
+            target = lower_type(node.arguments[0], scope, types, prefix)
+            return NativeType(("WeakRef", *target.identity), "polyglue_token", "", owned_name="polyglue_token", weak_target=target)
 
         c_name = INTEGER_TYPES.get(node.name)
 

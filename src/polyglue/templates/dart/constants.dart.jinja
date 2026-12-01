@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 {% endif %}
 {% for name in profile.constant_imports(plan) %}
-import '{{ name }}.dart';
+import '{{ profile.source(name) }}';
 {% endfor %}
 {% if profile.constant_imports(plan) %}
 

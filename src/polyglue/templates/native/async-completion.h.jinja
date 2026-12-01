@@ -40,9 +40,9 @@ static inline void POLYGLUE_CALL {{ operation.async_prefix }}_completion_release
     free(state);
 }
 
-/* The completion runs exactly once after an accepted start, on the thread that completes the operation.
-   On POLYGLUE_OK it receives the result{% if operation.result.owned_name %} and owns it{% endif %}. A failed start never runs it. */
-static inline polyglue_status {{ operation.async_prefix }}_start_completion(polyglue_token context, polyglue_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, {{ operation.async_prefix }}_completion completion, void *user) {
+/* Like _start_completion, and also writes the operation token on an accepted start, so the caller can cancel the operation with polyglue_async_cancel.
+   The completion releases the operation, so a later cancel finds a stale handle and changes nothing. */
+static inline polyglue_status {{ operation.async_prefix }}_start_completion_tracked(polyglue_token context, polyglue_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, {{ operation.async_prefix }}_completion completion, void *user, polyglue_token *operation) {
     if (!completion) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
@@ -62,10 +62,16 @@ static inline polyglue_status {{ operation.async_prefix }}_start_completion(poly
         return status;
     }
 
+    // The completion may free the state on another thread once the watch is accepted, so the operation is read first.
+    const polyglue_token started = state->operation;
     polyglue_notification watch = {state, {{ operation.async_prefix }}_completion_ready, {{ operation.async_prefix }}_completion_release};
-    status = polyglue_async_watch(state->operation, &watch);
+    status = polyglue_async_watch(started, &watch);
 
     if (status == POLYGLUE_OK) {
+        if (operation) {
+            *operation = started;
+        }
+
         return POLYGLUE_OK;
     }
 
@@ -79,4 +85,10 @@ static inline polyglue_status {{ operation.async_prefix }}_start_completion(poly
     (void)polyglue_async_operation_release(state->operation);
     free(state);
     return status;
+}
+
+/* The completion runs exactly once after an accepted start, on the thread that completes the operation.
+   On POLYGLUE_OK it receives the result{% if operation.result.owned_name %} and owns it{% endif %}. A failed start never runs it. */
+static inline polyglue_status {{ operation.async_prefix }}_start_completion(polyglue_token context, polyglue_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, {{ operation.async_prefix }}_completion completion, void *user) {
+    return {{ operation.async_prefix }}_start_completion_tracked(context, owner{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, completion, user, NULL);
 }

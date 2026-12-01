@@ -48,8 +48,8 @@ def test_managed_bridges_carry_a_uuid_as_two_words(tmp_path):
     assert "polyglueUuid -> output[0] = polyglueUuid.mostSignificantBits; output[0 + 1] = polyglueUuid.leastSignificantBits" in kotlin_sources
     assert "PolyGlueUuid echo(PolyGlueUuid id);" in dart_sources
     assert "PolyGlueUuid.decode(output[0], output[0 + 1])" in dart_sources
-    assert "import 'support/polyglue_uuid.dart';" in dart_sources
-    assert "export 'src/support/polyglue_uuid.dart';" in read(dart / "dart/lib/polyglue.dart")
+    assert "import 'package:polyglue_support/polyglue_uuid.dart';" in dart_sources
+    assert "export 'package:polyglue_support/polyglue_uuid.dart';" in read(dart / "dart/lib/polyglue.dart")
     assert "decodeUuid, encodeFloat, encodeUuid" in js and ", requireUuid }" in js
     assert "{ const polyglueUuid = encodeUuid(polyglueArg1); input[0] = polyglueUuid[0]; input[0 + 1] = polyglueUuid[1]; }" in js
     assert "echo(polyglueArg1: string): string;" in types
