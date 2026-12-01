@@ -10,15 +10,9 @@
 
 int main(void) {
     @autoreleasepool {
-        polyglue_token context = {0};
-        polyglue_token native = {0};
-        CHECK(polyglue_context_open(&context) == POLYGLUE_OK);
-        CHECK(polyglue_fixture_bind_options(context, &native) == POLYGLUE_OK);
+        CHECK(polyglue_fixture_set_options() == POLYGLUE_OK);
         NSError *error = nil;
-        PolyGlueObjcProvider *owner = [PolyGlueObjcProvider retainingNativeOwner:native error:&error];
-        CHECK(owner != nil);
-        CHECK(polyglue_provider_release(native) == POLYGLUE_OK);
-        id<PolyGlueOptionsOptionsStore> client = PolyGlueOptionsOptionsStoreConnect(owner, &error);
+        id<PolyGlueOptionsOptionsStore> client = [PolyGlueOptionsOptionsStoreService getWithError:&error];
         CHECK(client != nil);
 
         PolyGlueOptionsOptions *selected = nil;
@@ -188,16 +182,8 @@ int main(void) {
         }
         CHECK(invalidFloatList);
 
-        PolyGlueObjcProvider *managed = PolyGlueOptionsOptionsStoreBind([ObjcOptionsStore new], context, &error);
-        CHECK(managed != nil);
-        polyglue_token managedToken = {0};
-        CHECK([managed retainNativeOwner:&managedToken error:&error]);
-        CHECK(polyglue_fixture_verify_options(managedToken) == POLYGLUE_OK);
-        CHECK(polyglue_provider_release(managedToken) == POLYGLUE_OK);
-        CHECK([managed closeWithError:&error]);
-        client = nil;
-        CHECK([owner closeWithError:&error]);
-        CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK([PolyGlueOptionsOptionsStoreService set:[ObjcOptionsStore new] error:&error]);
+        CHECK(polyglue_fixture_verify_options() == POLYGLUE_OK);
+        CHECK([PolyGlueOptionsOptionsStoreService clearWithError:&error]);
     }
 }

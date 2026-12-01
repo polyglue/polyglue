@@ -5,19 +5,9 @@ import OptionsBindings
 @main
 struct ImportedOptionalCheck {
     static func main() throws {
-        var context = polyglue_token()
-        precondition(polyglue_context_open(&context) == POLYGLUE_OK)
-
         try autoreleasepool {
-            var token = polyglue_token()
-            precondition(polyglue_fixture_bind_options(context, &token) == POLYGLUE_OK)
-            let owner = try ObjcProvider(retainingNativeOwner: token)
-            precondition(polyglue_provider_release(token) == POLYGLUE_OK)
-
-            var error: NSError?
-            guard let api = connectOptionsStore(owner, error: &error) else {
-                preconditionFailure("Missing imported store")
-            }
+            precondition(polyglue_fixture_set_options() == POLYGLUE_OK)
+            let api = try OptionsStoreService.get()
 
             var text: NSString?
             try api.text("", result: &text)
@@ -78,10 +68,9 @@ struct ImportedOptionalCheck {
                 precondition(error.code == .providerFailed)
             }
 
-            try owner.close()
+            try OptionsStoreService.clear()
         }
 
-        precondition(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK)
         print("Swift imported Objective-C optional values passed")
     }
 }

@@ -4,6 +4,8 @@
 #include <limits>
 #include <mutex>
 #include <optional>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
 
 #include "polyglue-native.hpp"
 
@@ -89,6 +91,24 @@ extern "C" polyglue_status polyglue_async_fixture_bind_sensor(polyglue_token con
 extern "C" polyglue_status polyglue_async_fixture_bind_messages(polyglue_token context, polyglue_token* owner) {
     std::unique_ptr<example::Messages::Provider> messages = std::make_unique<Messages>();
     return example::Messages::bind(context, messages, owner);
+}
+
+extern "C" polyglue_status polyglue_async_fixture_set_sensor(void) {
+    try {
+        polyglue::ServiceRegistry::set<example::Sensor>(std::make_shared<Sensor>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
+    }
+}
+
+extern "C" polyglue_status polyglue_async_fixture_set_messages(void) {
+    try {
+        polyglue::ServiceRegistry::set<example::Messages>(std::make_shared<Messages>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
+    }
 }
 
 extern "C" std::uint8_t polyglue_async_fixture_echo_pending() {

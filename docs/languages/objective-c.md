@@ -105,25 +105,11 @@ interface Calculator {
 }
 ```
 
-With the prefix `Calc`, Objective-C gets the classes `CalcOperands` and `CalcAnswer`, the protocol `CalcCalculator` and two functions. `CalcCalculatorBind` hands an Objective-C object to PolyGlue. `CalcCalculatorConnect` gives you an object you can call.
+With the prefix `Calc`, Objective-C gets the classes `CalcOperands` and `CalcAnswer`, the protocol `CalcCalculator` and the service class `CalcCalculatorService`. The service class sets your implementation for every other layer and gets the implementation another layer set.
 
-### Open a context
+### Call a C++ implementation from Objective-C
 
-Every provider lives in a context. Open one at startup and close it after you have released every provider.
-
-```objc
-polyglue_token context = {0};
-polyglue_context_open(&context);
-
-// Bind and call providers here.
-
-polyglue_context_close(context);
-polyglue_context_release(context);
-```
-
-### Call a C++ provider from Objective-C
-
-The C++ side implements the generated `calculator::Calculator` class and binds it. This example hands the provider to Objective-C directly with a small C function that binds the provider and returns its owner token. [Set and use services](#set-and-use-services) shows the simpler way through service slots.
+The C++ side implements the generated `calculator::Calculator` class and sets it as the calculator service. A small C function lets Objective-C start it.
 
 ```cpp
 class NativeCalculator final : public calculator::Calculator {
@@ -136,26 +122,25 @@ class NativeCalculator final : public calculator::Calculator {
     void reset() override {}
 };
 
-extern "C" polyglue_status bind_cpp_calculator(polyglue_token context, polyglue_token* owner) {
-    std::unique_ptr<calculator::Calculator> provider = std::make_unique<NativeCalculator>();
-    return calculator::Calculator::bind(context, provider, owner);
+extern "C" polyglue_status set_cpp_calculator_service(void) {
+    try {
+        polyglue::ServiceRegistry::set<calculator::Calculator>(std::make_shared<NativeCalculator>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
+    }
 }
 ```
 
-In Objective-C, wrap the token in a `PolyGlueObjcProvider`, connect and call.
+In Objective-C, get the service and call it.
 
 ```objc
 @import AppCalculator;
 
-polyglue_token native = {0};
-bind_cpp_calculator(context, &native);
+set_cpp_calculator_service();
 
 NSError *error = nil;
-PolyGlueObjcProvider *owner = [PolyGlueObjcProvider retainingNativeOwner:native error:&error];
-polyglue_provider_release(native);
-
-id<CalcCalculator> calculator = CalcCalculatorConnect(owner, &error);
-[owner closeWithError:&error];
+id<CalcCalculator> calculator = [CalcCalculatorService getWithError:&error];
 
 CalcOperands *operands = [[CalcOperands alloc] initWithLeftValue:2 rightValue:3];
 CalcAnswer *answer = [calculator sum:operands error:&error];
@@ -164,7 +149,7 @@ if (answer == nil) {
 }
 ```
 
-`retainingNativeOwner:error:` takes its own reference, so release your token right away. The connected `calculator` also keeps its own reference, so you can close the owner after you connect. ARC frees `calculator` when you no longer use it.
+ARC frees `calculator` when you no longer use it.
 
 ### Call an Objective-C provider from C++
 
@@ -195,26 +180,21 @@ Implement the protocol in a normal Objective-C class. Return `nil` or `NO` and s
 @end
 ```
 
-Bind the object, take a token for C++ and close the Objective-C owner.
+Set the object as the calculator service.
 
 ```objc
 NSError *error = nil;
-PolyGlueObjcProvider *bound = CalcCalculatorBind([[ObjcCalculator alloc] init], context, &error);
+[CalcCalculatorService set:[[ObjcCalculator alloc] init] error:&error];
 
-polyglue_token native = {0};
-[bound retainNativeOwner:&native error:&error];
-[bound closeWithError:&error];
-
-call_calculator(native);
-polyglue_provider_release(native);
+call_calculator();
 ```
 
-C++ connects with the token and calls the Objective-C object like any C++ object.
+C++ gets the service and calls the Objective-C object like any C++ object.
 
 ```cpp
-extern "C" polyglue_status call_calculator(polyglue_token owner) {
+extern "C" polyglue_status call_calculator(void) {
     try {
-        const auto calculator = calculator::Calculator::connect(owner);
+        const auto calculator = polyglue::ServiceRegistry::get<calculator::Calculator>();
         const auto answer = calculator->sum({2, 3});
         return answer.value == 5 ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
     } catch (const polyglue::RuntimeError& error) {
@@ -225,7 +205,7 @@ extern "C" polyglue_status call_calculator(polyglue_token owner) {
 }
 ```
 
-A token from `retainNativeOwner:error:` needs exactly one `polyglue_provider_release`. PolyGlue calls your provider on the thread that makes the call and does not move it to the main thread. Your provider must accept calls, and its final release, on that thread.
+The slot keeps the Objective-C object until another implementation replaces it or `clearWithError:` empties the slot. PolyGlue calls your provider on the thread that makes the call and does not move it to the main thread. Your provider must accept calls, and its final release, on that thread.
 
 ### Errors
 
@@ -249,37 +229,16 @@ final class SwiftCalculator: NSObject, Calculator {
 }
 ```
 
-Connect to a provider and bind a Swift object with the imported functions.
+The service class becomes `CalculatorService` in Swift, and its methods throw.
 
 ```swift
-let owner = try ObjcProvider(retainingNativeOwner: native)
-polyglue_provider_release(native)
-
-var error: NSError?
-let connected = connectCalculator(owner, error: &error)
-if let error {
-    throw error
-}
-guard let calculator = connected else {
-    return
-}
-
+let calculator = try CalculatorService.get()
 let answer = try calculator.sum(Operands(leftValue: 2, rightValue: 3))
-try owner.close()
 
-let binding = bindCalculator(SwiftCalculator(), context: context, error: &error)
-if let error {
-    throw error
-}
-guard let provider = binding else {
-    return
-}
-
-try provider.retainNativeOwner(&native)
-try provider.close()
+try CalculatorService.set(SwiftCalculator())
 ```
 
-Your own C functions, such as `bind_cpp_calculator`, need their own module map or bridging header so Swift can see them. PolyGlue also has a separate Swift target that does not go through Objective-C.
+Your own C functions, such as `set_cpp_calculator_service`, need their own module map or bridging header so Swift can see them. PolyGlue also has a separate Swift target that does not go through Objective-C.
 
 ## Set and use services
 
@@ -477,7 +436,7 @@ Lists keep order, duplicates and empty elements. An element outside the declared
 
 ### Interfaces
 
-An interface becomes a protocol that you implement, plus a `Bind` function to provide it and a `Connect` function to call it.
+An interface becomes a protocol that you implement, plus a service class that sets and gets it.
 
 ```idl
 interface Store {
@@ -509,7 +468,7 @@ interface Storage {
 ```
 
 ```objc
-id<PolyGlueDemoStorage> storage = PolyGlueDemoStorageConnect(owner, &error);
+id<PolyGlueDemoStorage> storage = [PolyGlueDemoStorageService getWithError:&error];
 [storage clearWithError:&error];
 ```
 

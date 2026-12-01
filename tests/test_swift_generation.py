@@ -109,7 +109,7 @@ def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp
     assert "polyglue_demo_async_player_echo_complete(completion, native)" in output
     assert "polyglue_async_execution_end(execution)" in output
     assert "public protocol Player: AnyObject, Swift.Sendable" in output
-    assert "using owner: PolyGlueProvider, in context: polyglue_token" in output
+    assert "public func connect" not in output and "public func bind" not in output
     assert "polyglue_demo_async_player_echo_observing(context, owner, cancellation.token, polyglueView1, &operation)" in output
     assert "polyglue_private_polyglue_demo_async_player_echo_deliver(operation, { cookie, _, value in" in output
     assert (swift / "support/swift/PolyGlueAsyncNotification.swift").is_file()

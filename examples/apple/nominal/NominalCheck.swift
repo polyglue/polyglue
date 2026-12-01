@@ -5,23 +5,14 @@ import PolyGlueNominalFixture
 @main
 struct NominalCheck {
     static func main() throws {
-        var context = polyglue_token()
-        try check(polyglue_context_open(&context))
-        try verifyCppProvider(context: context)
-        try verifySwiftProvider(context: context)
-        try check(polyglue_context_close(context))
-        try check(polyglue_context_release(context))
+        try verifyCppProvider()
+        try verifySwiftProvider()
         print("Apple enum and flags interop passed")
     }
 
-    static func verifyCppProvider(context: polyglue_token) throws {
-        var token = polyglue_token()
-        try check(bind_cpp_configuration(context, &token))
-        let owner = try PolyGlueProvider(retaining: token)
-        try check(polyglue_provider_release(token))
-
-        let api = try connect(Configuration.self, using: owner)
-        try owner.close()
+    static func verifyCppProvider() throws {
+        try check(set_cpp_configuration_service())
+        let api = try ServiceRegistry.get(Configuration.self)
         let response = try api.configure(input: Envelope(settings: Settings(mode: .Default, access: [.Read, .Remote])))
         precondition(response.settings.mode.rawValue == Int32.min && response.settings.access == .All)
         let empty = try api.configure(input: Envelope(settings: Settings(mode: .Current, access: .None)))
@@ -42,9 +33,9 @@ struct NominalCheck {
         }
     }
 
-    static func verifySwiftProvider(context: polyglue_token) throws {
-        let owner = try bind(SwiftConfiguration(), in: context)
-        let api = try connect(Configuration.self, using: owner)
+    static func verifySwiftProvider() throws {
+        try ServiceRegistry.set(Configuration.self, SwiftConfiguration())
+        let api = try ServiceRegistry.get(Configuration.self)
 
         do {
             _ = try api.invalidFlags()
@@ -53,10 +44,8 @@ struct NominalCheck {
             precondition(error.status == .invalidDescriptor)
         }
 
-        let token = try owner.retainNativeOwner()
-        try owner.close()
-        try check(verify_foreign_configuration(token))
-        try check(polyglue_provider_release(token))
+        try check(verify_configuration_service())
+        try ServiceRegistry.clear(Configuration.self)
     }
 
     static func check(_ status: polyglue_status) throws {

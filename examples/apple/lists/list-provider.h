@@ -7,8 +7,11 @@
 extern "C" {
 #endif
 
-polyglue_status polyglue_fixture_bind_list_store(polyglue_token context, polyglue_token* owner);
-int polyglue_fixture_check_list_store(polyglue_token owner);
+/* Sets a C++ store as the store service. */
+polyglue_status polyglue_fixture_set_list_store(void);
+
+/* Calls the current store service from C++ and returns 1 when every check passes. */
+int polyglue_fixture_check_list_store(void);
 
 #ifdef __cplusplus
 }

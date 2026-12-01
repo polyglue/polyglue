@@ -6,33 +6,14 @@ import PolyGlueNativeABI
 @main
 enum ListCheck {
     static func main() async throws {
-        var context = polyglue_token()
-        try check(polyglue_context_open(&context))
-        let control = context
-        defer { precondition(polyglue_context_release(control) == POLYGLUE_OK) }
-
-        try await verifyNativeProvider(control)
-        try await verifySwiftProvider(control)
-
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(5)
-        var status = polyglue_context_close(control)
-
-        while status == POLYGLUE_DRAIN_PENDING && clock.now < deadline {
-            try await clock.sleep(for: .milliseconds(1))
-            status = polyglue_context_close(control)
-        }
-
-        try check(status)
+        try await verifyNativeProvider()
+        try await verifySwiftProvider()
         print("Swift scalar lists passed")
     }
 
-    private static func verifyNativeProvider(_ context: polyglue_token) async throws {
-        var token = polyglue_token()
-        try check(polyglue_fixture_bind_list_store(context, &token))
-        defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
-        let owner = try PolyGlueProvider(retaining: token)
-        let store = try connect(Store.self, using: owner, in: context)
+    private static func verifyNativeProvider() async throws {
+        try check(polyglue_fixture_set_list_store())
+        let store = try ServiceRegistry.get(Store.self)
 
         let defaults = try store.echo(input: Sample())
         precondition(defaults.maxima == [UInt64.max, 9_007_199_254_740_993])
@@ -55,17 +36,16 @@ enum ListCheck {
         }
     }
 
-    private static func verifySwiftProvider(_ context: polyglue_token) async throws {
-        let owner = try bind(SwiftListStore(), in: context)
-        let token = try owner.retainNativeOwner()
-        defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
+    private static func verifySwiftProvider() async throws {
+        try ServiceRegistry.set(Store.self, SwiftListStore())
         let passed = await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
-                continuation.resume(returning: polyglue_fixture_check_list_store(token) == 1)
+                continuation.resume(returning: polyglue_fixture_check_list_store() == 1)
             }
         }
 
         precondition(passed)
+        try ServiceRegistry.clear(Store.self)
     }
 
     private static func check(_ status: polyglue_status) throws {

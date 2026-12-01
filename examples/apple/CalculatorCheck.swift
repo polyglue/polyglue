@@ -5,24 +5,15 @@ import PolyGlueNativeABI
 @main
 struct CalculatorCheck {
     static func main() throws {
-        var context = polyglue_token()
-        try check(polyglue_context_open(&context))
-        try verifyNativeProvider(context: context)
-        try verifySwiftProvider(context: context)
-        try check(polyglue_context_close(context))
-        try verifyRejectedBinding(context: context)
-        try check(polyglue_context_release(context))
+        try verifyNativeProvider()
+        try verifySwiftProvider()
         print("Apple calculator interop passed")
     }
 
-    static func verifyNativeProvider(context: polyglue_token) throws {
-        var token = polyglue_token()
-        try check(bind_cpp_calculator(context, &token))
-        let owner = try PolyGlueProvider(retaining: token)
-        try check(polyglue_provider_release(token))
+    static func verifyNativeProvider() throws {
+        try check(set_cpp_calculator_service())
 
-        let calculator = try connect(Calculator.self, using: owner)
-        try owner.close()
+        let calculator = try ServiceRegistry.get(Calculator.self)
         let answer = try calculator.sum(input: Operands(leftValue: Int32.max, rightValue: 23))
         precondition(answer.value == 2_147_483_670 && answer.nonnegativeRight && answer.ratio.bitPattern == 0x80000000 && answer.precision.bitPattern == 1)
         let negativeRight = try calculator.sum(input: Operands(leftValue: 10, rightValue: -1))
@@ -36,31 +27,30 @@ struct CalculatorCheck {
             precondition(error.status == .providerFailed)
         }
 
+        try ServiceRegistry.clear(Calculator.self)
+
         do {
-            _ = try connect(Calculator.self, using: owner)
-            preconditionFailure("Connection accepted a closed owner")
+            try calculator.reset()
+            preconditionFailure("An empty calculator slot accepted a call")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == .staleHandle)
+            precondition(error.status == .missingService)
         }
     }
 
-    static func verifySwiftProvider(context: polyglue_token) throws {
+    static func verifySwiftProvider() throws {
         weak var observed: SwiftCalculator?
-        let owner: PolyGlueProvider
 
         do {
             let implementation = SwiftCalculator()
             observed = implementation
-            owner = try bind(implementation, in: context)
+            try ServiceRegistry.set(Calculator.self, implementation)
         }
 
         precondition(observed != nil)
 
-        let token = try owner.retainNativeOwner()
-        try owner.close()
-        try check(verify_foreign_calculator(token))
+        try check(verify_calculator_service())
         precondition(observed != nil)
-        try check(polyglue_provider_release(token))
+        try ServiceRegistry.clear(Calculator.self)
         precondition(observed == nil)
     }
 
@@ -68,23 +58,5 @@ struct CalculatorCheck {
         guard status == POLYGLUE_OK else {
             throw PolyGlueRuntimeError(code: status)
         }
-    }
-
-    static func verifyRejectedBinding(context: polyglue_token) throws {
-        weak var observed: SwiftCalculator?
-
-        do {
-            let implementation = SwiftCalculator()
-            observed = implementation
-
-            do {
-                _ = try bind(implementation, in: context)
-                preconditionFailure("Binding accepted a closed context")
-            } catch let error as PolyGlueRuntimeError {
-                precondition(error.status == .closedContext)
-            }
-        }
-
-        precondition(observed == nil)
     }
 }

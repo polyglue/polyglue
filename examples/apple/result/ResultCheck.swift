@@ -6,33 +6,14 @@ import ResultFixture
 @main
 enum ResultCheck {
     static func main() async throws {
-        var context = polyglue_token()
-        try check(polyglue_context_open(&context))
-        let control = context
-        defer { precondition(polyglue_context_release(control) == POLYGLUE_OK) }
-
-        try await verifyNativeProvider(control)
-        try await verifySwiftProvider(control)
-
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(5)
-        var status = polyglue_context_close(control)
-
-        while status == POLYGLUE_DRAIN_PENDING && clock.now < deadline {
-            try await clock.sleep(for: .milliseconds(1))
-            status = polyglue_context_close(control)
-        }
-
-        try check(status)
+        try await verifyNativeProvider()
+        try await verifySwiftProvider()
         print("Swift business results passed")
     }
 
-    private static func verifyNativeProvider(_ context: polyglue_token) async throws {
-        var token = polyglue_token()
-        try check(polyglue_result_fixture_bind(context, &token))
-        defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
-        let owner = try PolyGlueProvider(retaining: token)
-        let client = try connect(LoginService.self, using: owner, in: context)
+    private static func verifyNativeProvider() async throws {
+        try check(polyglue_result_fixture_set_service())
+        let client = try ServiceRegistry.get(LoginService.self)
         let email = "name\0é🌐@example.org"
         let accepted = try await client.login(email: email, password: "test")
         let rejected = try await client.login(email: email, password: "")
@@ -52,17 +33,16 @@ enum ResultCheck {
         }
     }
 
-    private static func verifySwiftProvider(_ context: polyglue_token) async throws {
-        let owner = try bind(SwiftLogin(), in: context)
-        let token = try owner.retainNativeOwner()
-        defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
+    private static func verifySwiftProvider() async throws {
+        try ServiceRegistry.set(LoginService.self, SwiftLogin())
         let status = await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
-                continuation.resume(returning: polyglue_result_fixture_verify(token))
+                continuation.resume(returning: polyglue_result_fixture_verify_service())
             }
         }
 
         try check(status)
+        try ServiceRegistry.clear(LoginService.self)
     }
 
     private static func check(_ status: polyglue_status) throws {

@@ -1,14 +1,13 @@
 #include <polyglue/jni-thread.hpp>
-#include <polyglue/jni-values.hpp>
 
 namespace playback::flutter {
 
-// The Java host that binds the Kotlin player, resolved once when the library loads.
+// The Java host that sets the Kotlin player as the audio service, resolved once when the library loads.
 class PlaybackHost {
    public:
     static inline JavaVM* vm = nullptr;
     static inline jclass host = nullptr;
-    static inline jmethodID bindAudio = nullptr;
+    static inline jmethodID setAudio = nullptr;
 };
 
 }  // namespace playback::flutter
@@ -29,7 +28,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* javaVm, void*) {
         return JNI_ERR;
     }
 
-    const auto method = env->GetStaticMethodID(type, "bind", "([J[J)I");
+    const auto method = env->GetStaticMethodID(type, "set", "()I");
 
     if (method == nullptr) {
         return JNI_ERR;
@@ -43,7 +42,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* javaVm, void*) {
 
     PlaybackHost::vm = javaVm;
     PlaybackHost::host = retained;
-    PlaybackHost::bindAudio = method;
+    PlaybackHost::setAudio = method;
     return JNI_VERSION_1_6;
 }
 
@@ -55,11 +54,7 @@ extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM* javaVm, void*) {
     }
 }
 
-extern "C" JNIEXPORT polyglue_status POLYGLUE_CALL polyglue_flutter_audio_bind(const polyglue_token* context, polyglue_token* output) {
-    if (context == nullptr || output == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
+extern "C" JNIEXPORT polyglue_status POLYGLUE_CALL polyglue_flutter_audio_set(void) {
     if (PlaybackHost::vm == nullptr) {
         return POLYGLUE_INVALID_STATE;
     }
@@ -71,30 +66,12 @@ extern "C" JNIEXPORT polyglue_status POLYGLUE_CALL polyglue_flutter_audio_bind(c
         return POLYGLUE_PROVIDER_FAILED;
     }
 
-    if (env->PushLocalFrame(2) != JNI_OK) {
-        env->ExceptionClear();
-        return POLYGLUE_RESOURCE_EXHAUSTED;
-    }
-
-    polyglue_status status = POLYGLUE_RESOURCE_EXHAUSTED;
-    const auto control = env->NewLongArray(4);
-
-    if (control != nullptr && polyglue::jni::Values::writeToken(env, control, *context)) {
-        const auto owner = env->NewLongArray(4);
-
-        if (owner != nullptr) {
-            status = static_cast<polyglue_status>(env->CallStaticIntMethod(PlaybackHost::host, PlaybackHost::bindAudio, control, owner));
-
-            if (env->ExceptionCheck() || (status == POLYGLUE_OK && !polyglue::jni::Values::readToken(env, owner, *output))) {
-                status = POLYGLUE_PROVIDER_FAILED;
-            }
-        }
-    }
+    auto status = static_cast<polyglue_status>(env->CallStaticIntMethod(PlaybackHost::host, PlaybackHost::setAudio));
 
     if (env->ExceptionCheck()) {
         env->ExceptionClear();
+        status = POLYGLUE_PROVIDER_FAILED;
     }
 
-    env->PopLocalFrame(nullptr);
     return status;
 }

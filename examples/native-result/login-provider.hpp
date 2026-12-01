@@ -9,6 +9,8 @@ namespace auth::sample {
 class LoginProviders {
    public:
     static polyglue_status bind(polyglue_token context, polyglue_token* owner);
+
+    static void setService();
 };
 
 }  // namespace auth::sample

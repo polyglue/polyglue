@@ -4,6 +4,8 @@
 #include <cstdlib>
 #include <memory>
 #include <optional>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <vector>
 
@@ -49,9 +51,11 @@ extern "C" polyglue_status polyglue_optional_fixture_bind(polyglue_token context
     return Preferences::bind(context, provider, owner);
 }
 
-extern "C" polyglue_status polyglue_optional_fixture_verify(polyglue_token owner) {
-    try {
-        auto service = Preferences::connect(owner);
+namespace preferences::fixture {
+
+class PreferencesChecks {
+   public:
+    static polyglue_status verify(const std::shared_ptr<Preferences>& service) {
         const auto absent = service->select(Search{});
         const std::vector<std::uint8_t> bytes{0, 255};
         const auto present = service->select(Search{Selection{std::string{}, false, 0, bytes}});
@@ -78,6 +82,31 @@ extern "C" polyglue_status polyglue_optional_fixture_verify(polyglue_token owner
         }
 
         return POLYGLUE_INVALID_DESCRIPTOR;
+    }
+};
+
+}  // namespace preferences::fixture
+
+extern "C" polyglue_status polyglue_optional_fixture_verify(polyglue_token owner) {
+    try {
+        return preferences::fixture::PreferencesChecks::verify(Preferences::connect(owner));
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
+    }
+}
+
+extern "C" polyglue_status polyglue_optional_fixture_set_service(void) {
+    try {
+        polyglue::ServiceRegistry::set<Preferences>(std::make_shared<PreferencesProvider>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
+    }
+}
+
+extern "C" polyglue_status polyglue_optional_fixture_verify_service(void) {
+    try {
+        return preferences::fixture::PreferencesChecks::verify(polyglue::ServiceRegistry::get<Preferences>());
     } catch (const polyglue::RuntimeError& error) {
         return polyglue::StatusCode::code(error.status());
     }

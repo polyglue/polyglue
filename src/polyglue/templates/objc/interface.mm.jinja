@@ -189,57 +189,6 @@ return polyglue::ObjcBridge::check(invoked, error);
 {% endfor %}
 @end
 
-PolyGlueObjcProvider *{{ name }}Bind(id<{{ name }}> provider, polyglue_token context, NSError **error) {
-    if (provider == nil) {
-        polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
-        return nil;
-    }
-
-    PolyGlueObjcProvider *wrapper = [PolyGlueObjcProvider alloc];
-    auto *cookie = (__bridge_retained void *)provider;
-    polyglue_token owner{};
-    const auto status = {{ interface.c_name }}_bind(context, &polyglue::ObjcTable<{{ interface.c_name }}_table>::table, cookie, polyglue::ObjcBridge::destroyProvider, &owner);
-
-    if (!polyglue::ObjcBridge::check(status, error)) {
-        polyglue::ObjcBridge::destroyProvider(cookie);
-        return nil;
-    }
-
-    return [wrapper initTakingOwner:owner];
-}
-
-id<{{ name }}> {{ name }}Connect(PolyGlueObjcProvider *owner, NSError **error) {
-    polyglue_token token{};
-
-    if (owner == nil) {
-        polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
-        return nil;
-    }
-
-    if (!polyglue::ObjcBridge::check([owner readOwner:&token], error)) {
-        return nil;
-    }
-
-    PolyGlueObjcProvider *retained = [PolyGlueObjcProvider retainingNativeOwner:token error:error];
-
-    if (retained == nil) {
-        return nil;
-    }
-
-    if (!polyglue::ObjcBridge::check([retained readOwner:&token], error)) {
-        return nil;
-    }
-
-    polyglue_provider_call call{};
-    const auto entered = polyglue_provider_enter(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
-
-    if (!polyglue::ObjcBridge::check(entered, error) || !polyglue::ObjcBridge::check(polyglue_provider_leave(call.pin), error)) {
-        return nil;
-    }
-
-    return [[{{ proxy }} alloc] initWithOwner:retained];
-}
-
 @implementation {{ name }}Service
 
 + (BOOL)set:(id<{{ name }}>)implementation error:(NSError **)error {
@@ -249,14 +198,22 @@ id<{{ name }}> {{ name }}Connect(PolyGlueObjcProvider *owner, NSError **error) {
         return NO;
     }
 
-    PolyGlueObjcProvider *owner = {{ name }}Bind(implementation, context, error);
-    polyglue_token token{};
+    if (implementation == nil) {
+        return polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
+    }
 
-    if (owner == nil || !polyglue::ObjcBridge::check([owner readOwner:&token], error)) {
+    auto *cookie = (__bridge_retained void *)implementation;
+    polyglue_token token{};
+    const auto status = {{ interface.c_name }}_bind(context, &polyglue::ObjcTable<{{ interface.c_name }}_table>::table, cookie, polyglue::ObjcBridge::destroyProvider, &token);
+
+    if (!polyglue::ObjcBridge::check(status, error)) {
+        polyglue::ObjcBridge::destroyProvider(cookie);
         return NO;
     }
 
-    return polyglue::ObjcBridge::check(polyglue_service_set({{ interface.c_name }}_service_key(), token), error);
+    const auto published = polyglue_service_set({{ interface.c_name }}_service_key(), token);
+    const auto released = polyglue_provider_release(token);
+    return polyglue::ObjcBridge::check(published, error) && polyglue::ObjcBridge::check(released, error);
 }
 
 + (id<{{ name }}>)getWithError:(NSError **)error {

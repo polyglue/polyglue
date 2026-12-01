@@ -4,6 +4,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <new>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
 #include <optional>
 #include <vector>
 
@@ -31,18 +34,20 @@ class ListStore final : public scalar_lists::Store::Provider {
 
 using scalar_lists::fixture::ListStore;
 
-extern "C" polyglue_status polyglue_fixture_bind_list_store(polyglue_token context, polyglue_token* owner) {
+extern "C" polyglue_status polyglue_fixture_set_list_store(void) {
     try {
-        std::unique_ptr<scalar_lists::Store::Provider> provider = std::make_unique<ListStore>();
-        return scalar_lists::Store::bind(context, provider, owner);
+        polyglue::ServiceRegistry::set<scalar_lists::Store>(std::make_shared<ListStore>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
     } catch (const std::bad_alloc&) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 }
 
-extern "C" int polyglue_fixture_check_list_store(polyglue_token owner) {
+extern "C" int polyglue_fixture_check_list_store(void) {
     try {
-        const auto client = scalar_lists::Store::connect(owner);
+        const auto client = polyglue::ServiceRegistry::get<scalar_lists::Store>();
         const auto sample = client->echo(scalar_lists::Sample{});
         const std::vector<std::uint64_t> exact{UINT64_MAX, UINT64_C(9007199254740993)};
         const std::vector<bool> switches{true, false, true};

@@ -6,22 +6,14 @@ import PolyGlueValuesFixture
 @main
 struct ValuesCheck {
     static func main() throws {
-        var context = polyglue_token()
-        try check(polyglue_context_open(&context))
-        try verifyCppProvider(context: context)
-        try verifySwiftProvider(context: context)
-        try check(polyglue_context_close(context))
-        try check(polyglue_context_release(context))
+        try verifyCppProvider()
+        try verifySwiftProvider()
         print("Swift text and bytes interop passed")
     }
 
-    static func verifyCppProvider(context: polyglue_token) throws {
-        var token = polyglue_token()
-        try check(bind_cpp_value_store(context, &token))
-        let owner = try PolyGlueProvider(retaining: token)
-        try check(polyglue_provider_release(token))
-        let api = try connect(Store.self, using: owner)
-        try owner.close()
+    static func verifyCppProvider() throws {
+        try check(set_cpp_value_store_service())
+        let api = try ServiceRegistry.get(Store.self)
 
         let text = "\u{FEFF}e\u{0301}\u{0000}\u{1F4A1}"
         let bytes = Data([0xff, 0, 0x80])
@@ -48,12 +40,10 @@ struct ValuesCheck {
         }
     }
 
-    static func verifySwiftProvider(context: polyglue_token) throws {
-        let owner = try bind(SwiftValueStore(), in: context)
-        let token = try owner.retainNativeOwner()
-        try owner.close()
-        try check(verify_foreign_value_store(token))
-        try check(polyglue_provider_release(token))
+    static func verifySwiftProvider() throws {
+        try ServiceRegistry.set(Store.self, SwiftValueStore())
+        try check(verify_value_store_service())
+        try ServiceRegistry.clear(Store.self)
     }
 
     static func check(_ status: polyglue_status) throws {

@@ -7,33 +7,14 @@ import PolyGlueNativeABI
 @main
 enum OptionalCheck {
     static func main() async throws {
-        var context = polyglue_token()
-        try check(polyglue_context_open(&context))
-        let control = context
-        defer { precondition(polyglue_context_release(control) == POLYGLUE_OK) }
-
-        try await verifyNativeProvider(control)
-        try await verifySwiftProvider(control)
-
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(5)
-        var status = polyglue_context_close(control)
-
-        while status == POLYGLUE_DRAIN_PENDING && clock.now < deadline {
-            try await clock.sleep(for: .milliseconds(1))
-            status = polyglue_context_close(control)
-        }
-
-        try check(status)
+        try await verifyNativeProvider()
+        try await verifySwiftProvider()
         print("Swift optional values passed")
     }
 
-    private static func verifyNativeProvider(_ context: polyglue_token) async throws {
-        var token = polyglue_token()
-        try check(polyglue_optional_fixture_bind(context, &token))
-        defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
-        let owner = try PolyGlueProvider(retaining: token)
-        let client = try connect(Preferences.self, using: owner, in: context)
+    private static func verifyNativeProvider() async throws {
+        try check(polyglue_optional_fixture_set_service())
+        let client = try ServiceRegistry.get(Preferences.self)
         let absent = try client.select(input: Search())
         let bytes = Data([0, 255])
         let present = try client.select(input: Search(filter: Selection(label: "", enabled: false, limit: 0, attachment: bytes)))
@@ -54,17 +35,16 @@ enum OptionalCheck {
         }
     }
 
-    private static func verifySwiftProvider(_ context: polyglue_token) async throws {
-        let owner = try bind(SwiftPreferences(), in: context)
-        let token = try owner.retainNativeOwner()
-        defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
+    private static func verifySwiftProvider() async throws {
+        try ServiceRegistry.set(Preferences.self, SwiftPreferences())
         let status = await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
-                continuation.resume(returning: polyglue_optional_fixture_verify(token))
+                continuation.resume(returning: polyglue_optional_fixture_verify_service())
             }
         }
 
         try check(status)
+        try ServiceRegistry.clear(Preferences.self)
     }
 
     private static func check(_ status: polyglue_status) throws {

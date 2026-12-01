@@ -27,7 +27,7 @@ def test_every_target_names_the_complete_status_set_in_abi_order():
     tables = {
         "status.cpp": ("core/src/status.cpp", r"\{\n(.*?)\n\};", r"\"([A-Z_]+)\"", expected),
         "C++": ("cpp/include/polyglue/status.hpp", r"\{\n(.*?)\n\};", r"(\w+) = POLYGLUE_", [pascal(name) for name in expected]),
-        "Objective-C": ("objc/include/polyglue/objc-status.h", r"\{\n(.*?)\n\}", r"PolyGlueStatus(\w+) = POLYGLUE_", [pascal(name) for name in expected]),
+        "Objective-C": ("objc/include/polyglue/objc-status.h", r"\{\n(.*?)\n\}", r"PolyGlueStatus(\w+) = \d+", [pascal(name) for name in expected]),
         "Swift": ("swift/PolyGlueStatus.swift", r"\{\n(.*?)\n\}", r"case (\w+) = \d+", [camel(name) for name in expected]),
         "Kotlin": ("kotlin/PolyGlueStatus.kt", r"\{\n(.*?);", r"(\w+)\(\d+\)", [pascal(name) for name in expected]),
         "Dart": ("dart/runtime/polyglue_status.dart", r"\{\n(.*?);", r"(\w+)", [camel(name) for name in expected]),

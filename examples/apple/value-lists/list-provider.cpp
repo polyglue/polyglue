@@ -2,6 +2,9 @@
 
 #include <cstdlib>
 #include <memory>
+#include <new>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
 
 #include "polyglue-native.hpp"
 
@@ -35,18 +38,20 @@ class ValueListStore final : public lists::Store::Provider {
 
 using lists::fixture::ValueListStore;
 
-extern "C" polyglue_status polyglue_fixture_bind_value_list_store(polyglue_token context, polyglue_token* owner) {
+extern "C" polyglue_status polyglue_fixture_set_value_list_store(void) {
     try {
-        std::unique_ptr<lists::Store::Provider> provider = std::make_unique<ValueListStore>();
-        return lists::Store::bind(context, provider, owner);
+        polyglue::ServiceRegistry::set<lists::Store>(std::make_shared<ValueListStore>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
     } catch (const std::bad_alloc&) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 }
 
-extern "C" int polyglue_fixture_check_value_list_store(polyglue_token owner) {
+extern "C" int polyglue_fixture_check_value_list_store(void) {
     try {
-        const auto store = lists::Store::connect(owner);
+        const auto store = polyglue::ServiceRegistry::get<lists::Store>();
         const ValueListStore::Names names{"é", std::string("a\0b", 3), "", "é"};
         const ValueListStore::Blobs blobs{{0xff, 0}, {}, {0xff, 0}};
         const auto echoed = store->echo(lists::Envelope{lists::Batch{"x", names, blobs}});

@@ -11,14 +11,14 @@ internal object PlaybackHost {
 
     @JvmStatic
     @Synchronized
-    fun bind(context: LongArray, owner: LongArray): Int {
+    fun set(): Int {
         if (session != null) {
             return 4
         }
 
         return try {
             val next = PlaybackSession()
-            next.bind(context).copyInto(owner)
+            next.set()
             session = next
             0
         } catch (error: PolyGlueRuntimeError) {

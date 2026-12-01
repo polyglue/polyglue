@@ -141,7 +141,7 @@ private final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cp
 {% else %}
     func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_id }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
 {% if not interface.has_async %}
-        let owner = try provider.borrow()
+        let owner = provider.borrow()
 {% endif %}
 {% if op.result.owned_name %}
         var result = {{ op.result.owned_name }}()
@@ -165,7 +165,7 @@ private final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cp
 {% endfor %}
 }
 
-public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in context: polyglue_token) throws -> PolyGlueProvider {
+private func polyglueBind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in context: polyglue_token) throws -> PolyGlueProvider {
     let header = polyglue_abi_header(abiVersion: POLYGLUE_ABI_VERSION, structSize: Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride))
     let table = {{ interface.c_name }}_table(header: header{% for op in interface.operations %}, {{ op.c_name }}: polyglue_swift_{{ op.function }}{% endfor %})
     let storage = polyglue_swift_{{ interface.c_name }}_Storage(provider: provider, table: table)
@@ -181,33 +181,10 @@ public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in c
     return PolyGlueProvider(taking: owner)
 }
 
-public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: PolyGlueProvider{% if interface.has_async %}, in context: polyglue_token{% endif %}) throws -> any {{ interface.cpp_name }} {
-{% if interface.has_async %}
-    let token = try owner.retainNativeOwner()
-    let size = Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride)
-    let status = polyglue_async_binding_validate(context, token, {{ interface.c_name }}_contract(), size)
-
-    guard status == POLYGLUE_OK else {
-        _ = polyglue_provider_release(token)
-        throw PolyGlueRuntimeError(code: status)
-    }
-
-    return polyglue_swift_{{ interface.c_name }}_Proxy(taking: token, context: context)
-{% else %}
-    let provider = try PolyGlueProvider(retaining: owner.borrow())
-    let token = try provider.borrow()
-    let size = Swift.UInt32(MemoryLayout<{{ interface.c_name }}_table>.stride)
-    var call = polyglue_provider_call()
-    try PolyGlueProvider.check(polyglue_provider_enter(token, {{ interface.c_name }}_contract(), size, &call))
-    try PolyGlueProvider.check(polyglue_provider_leave(call.pin))
-    return polyglue_swift_{{ interface.c_name }}_Proxy(provider: provider)
-{% endif %}
-}
-
 extension ServiceRegistry {
     /// Sets the implementation every layer reaches through this interface, replacing the previous one.
     public static func set(_ type: (any {{ interface.cpp_name }}).Type, _ implementation: any {{ interface.cpp_name }} & Swift.Sendable) throws {
-        let owner = try bind(implementation, in: context())
+        let owner = try polyglueBind(implementation, in: context())
         try set(owner, as: {{ interface.c_name }}_service_key())
     }
 

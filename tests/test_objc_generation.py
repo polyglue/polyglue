@@ -78,7 +78,9 @@ def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_modul
     assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "native/polyglue-native.h").read_bytes()
     assert (output / "objc/module.modulemap").read_text(encoding="utf-8").startswith(f"module {expected_module} {{")
     assert f"@interface {expected_prefix}Item : NSObject" in (output / "objc/polyglue-demo-value-item.h").read_text(encoding="utf-8")
-    assert f"{expected_prefix}ReaderConnect" in (output / "objc/polyglue-demo-interface-reader.h").read_text(encoding="utf-8")
+    reader = (output / "objc/polyglue-demo-interface-reader.h").read_text(encoding="utf-8")
+    assert f"@interface {expected_prefix}ReaderService : NSObject" in reader
+    assert "polyglue_" not in reader
 
 
 @pytest.mark.parametrize(

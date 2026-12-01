@@ -48,25 +48,6 @@ export class WasmBridge {
         return bridge;
     }
 
-    openContext() {
-        return this.#withWords(tokenWidth, (output) => {
-            check(this.#module._polyglue_wasm_context_open(output));
-            return this.#remember(output, "context");
-        });
-    }
-
-    bind(context, binding, dispatch) {
-        const key = this.#allocateKey();
-        this.#providers.set(key, dispatch);
-
-        try {
-            return this.bindNative(context, (control, owner) => this.#module[binding](control, key, owner));
-        } catch (error) {
-            this.#providers.delete(key);
-            throw error;
-        }
-    }
-
     setService(entryPoint, dispatch) {
         const key = this.#allocateKey();
         this.#providers.set(key, dispatch);
@@ -82,7 +63,7 @@ export class WasmBridge {
         return this.#withWords(tokenWidth, (output) => {
             this.#write(output, new BigUint64Array(tokenWidth));
             check(this.#module[entryPoint](output));
-            return this.#remember(output, "provider");
+            return this.#remember(output);
         });
     }
 
@@ -131,16 +112,8 @@ export class WasmBridge {
         }
     }
 
-    bindNative(context, bind) {
-        return this.#acquire(context, "context", bind);
-    }
-
-    retain(owner, entryPoint) {
-        return this.#acquire(owner, "provider", (input, output) => this.#module[entryPoint](input, output));
-    }
-
     invoke(owner, entryPoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode) {
-        const token = this.#find(owner, "provider");
+        const token = this.#find(owner);
         const usesValues = inputValues || outputValues;
         const width = tokenWidth + inputWidth + outputWidth + (usesValues ? 1 : 0);
 
@@ -200,50 +173,20 @@ export class WasmBridge {
         }
     }
 
-    #acquire(token, kind, acquire) {
-        const entry = this.#find(token, kind);
-        return this.#withWords(2 * tokenWidth, (input) => {
-            const output = input + tokenWidth * wordBytes;
-            this.#write(input, entry.words);
-            this.#write(output, new BigUint64Array(tokenWidth));
-            check(acquire(input, output));
-            return this.#remember(output, "provider");
-        });
-    }
-
-    #remember(address, kind) {
+    #remember(address) {
         const words = this.#read(address, tokenWidth);
 
         if (words[3] === 0n) {
             throw new PolyGlueError(PolyGlueStatus.InternalError);
         }
 
-        const token = { close: () => this.#close(token, kind) };
-
-        if (kind === "provider") {
-            token.withNativeOwner = (action) => this.#withOwner(token, action);
-        }
-
+        const token = { close: () => this.#close(token) };
         attachmentsByToken.set(token, this);
-        this.#tokens.set(token, { kind, words, closing: false });
+        this.#tokens.set(token, { words, closing: false });
         return Object.freeze(token);
     }
 
-    #withOwner(token, action) {
-        const entry = this.#find(token, "provider");
-        return this.#withWords(tokenWidth, (address) => {
-            this.#write(address, entry.words);
-            const result = action(address);
-
-            if (result != null && typeof result.then === "function") {
-                throw new TypeError("Native owner access must finish synchronously");
-            }
-
-            return result;
-        });
-    }
-
-    #find(token, kind) {
+    #find(token) {
         const attachment = attachmentsByToken.get(token);
 
         if (attachment !== undefined && attachment !== this) {
@@ -256,14 +199,10 @@ export class WasmBridge {
             throw new PolyGlueError(PolyGlueStatus.StaleHandle);
         }
 
-        if (entry.kind !== kind) {
-            throw new PolyGlueError(PolyGlueStatus.WrongHandleKind);
-        }
-
         return entry;
     }
 
-    #close(token, kind) {
+    #close(token) {
         const entry = this.#tokens.get(token);
 
         if (entry === undefined || entry.closing) {
@@ -273,7 +212,7 @@ export class WasmBridge {
         entry.closing = true;
 
         try {
-            const status = kind === "context" ? this.#module._polyglue_wasm_context_close(...entry.words) : this.#module._polyglue_wasm_provider_release(...entry.words);
+            const status = this.#module._polyglue_wasm_provider_release(...entry.words);
             check(status);
             this.#tokens.delete(token);
         } finally {

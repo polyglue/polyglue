@@ -7,51 +7,33 @@ import PolyGlueNativeABI
 @main
 enum AsyncCheck {
     static func main() async throws {
-        var context = polyglue_token()
-        try check(polyglue_context_open(&context))
-        let control = context
-        defer { precondition(polyglue_context_release(control) == POLYGLUE_OK) }
-
-        try await verifySensor(in: control)
-        try await verifyMessages(in: control)
-        try await closeContext(control)
+        try await verifySensor()
+        try await verifyMessages()
         print("Swift async C++ consumer passed")
     }
 
-    private static func verifySensor(in context: polyglue_token) async throws {
-        var token = polyglue_token()
-        try check(polyglue_async_fixture_bind_sensor(context, &token))
-        let owner = try PolyGlueProvider(retaining: token)
-        try check(polyglue_provider_release(token))
-
-        var alternate = polyglue_token()
-        try check(polyglue_context_open(&alternate))
-        defer { precondition(polyglue_context_release(alternate) == POLYGLUE_OK) }
-        do {
-            _ = try connect(Sensor.self, using: owner, in: alternate)
-            preconditionFailure("Expected invalid origin")
-        } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == .invalidOrigin)
-        }
-        try check(polyglue_context_close(alternate))
-
-        let sensor = try connect(Sensor.self, using: owner, in: context)
-        try owner.close()
+    private static func verifySensor() async throws {
+        try check(polyglue_async_fixture_set_sensor())
+        let sensor = try ServiceRegistry.get(Sensor.self)
 
         let reading = try await sensor.calibrate(reading: Reading(sensor: UInt64.max, value: -5), offset: 19)
         precondition(reading.sensor == UInt64.max && reading.value == 14)
         let count = try sensor.count()
         precondition(count == 7)
         try await sensor.reset()
+        try ServiceRegistry.clear(Sensor.self)
+
+        do {
+            try await sensor.reset()
+            preconditionFailure("Expected an empty sensor slot")
+        } catch let error as PolyGlueRuntimeError {
+            precondition(error.status == .missingService)
+        }
     }
 
-    private static func verifyMessages(in context: polyglue_token) async throws {
-        var token = polyglue_token()
-        try check(polyglue_async_fixture_bind_messages(context, &token))
-        let owner = try PolyGlueProvider(retaining: token)
-        try check(polyglue_provider_release(token))
-        let service = try connect(Messages.self, using: owner, in: context)
-        try owner.close()
+    private static func verifyMessages() async throws {
+        try check(polyglue_async_fixture_set_messages())
+        let service = try ServiceRegistry.get(Messages.self)
 
         let text = "line\0é🙂"
         let bytes = Data([0, 1, 255])
@@ -116,21 +98,6 @@ enum AsyncCheck {
                 continuation.resume(returning: polyglue_async_fixture_finish_echo())
             }
         }
-    }
-
-    private static func closeContext(_ context: polyglue_token) async throws {
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(5)
-
-        while clock.now < deadline {
-            let status = polyglue_context_close(context)
-            if status != POLYGLUE_DRAIN_PENDING {
-                return try check(status)
-            }
-            try await clock.sleep(for: .milliseconds(1))
-        }
-
-        throw PolyGlueRuntimeError(.drainPending)
     }
 
     private static func check(_ status: polyglue_status) throws {

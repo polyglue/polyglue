@@ -5,19 +5,9 @@ import PolyGlueValuesFixture
 @main
 struct ImportedValuesCheck {
     static func main() throws {
-        var context = polyglue_token()
-        precondition(polyglue_context_open(&context) == POLYGLUE_OK)
-
         try autoreleasepool {
-            var token = polyglue_token()
-            precondition(bind_cpp_value_store(context, &token) == POLYGLUE_OK)
-            let owner = try ObjcProvider(retainingNativeOwner: token)
-            precondition(polyglue_provider_release(token) == POLYGLUE_OK)
-
-            var error: NSError?
-            guard let api = connectStore(owner, error: &error) else {
-                preconditionFailure("Missing imported store")
-            }
+            precondition(set_cpp_value_store_service() == POLYGLUE_OK)
+            let api = try StoreService.get()
 
             let text = "\u{FEFF}e\u{0301}\u{0000}\u{1F4A1}"
             let bytes = Data([0xff, 0, 0x80])
@@ -34,10 +24,9 @@ struct ImportedValuesCheck {
                 precondition(error.code == .invalidDescriptor)
             }
 
-            try owner.close()
+            try StoreService.clear()
         }
 
-        precondition(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK)
         print("Swift imported Objective-C text and bytes interop passed")
     }
 }

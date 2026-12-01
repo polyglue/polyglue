@@ -1,6 +1,6 @@
 #pragma once
 
-#import <polyglue/objc-provider.h>
+#import <polyglue/objc-status.h>
 {% for array in profile.arrays(plan) %}
 #import "{{ profile.stem(array.c_name) }}.h"
 {% endfor %}

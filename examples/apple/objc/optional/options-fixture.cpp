@@ -5,6 +5,8 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <vector>
 
@@ -40,14 +42,20 @@ class NativeOptions final : public objc_options::OptionsStore {
 
 using objc_options::fixture::NativeOptions;
 
-extern "C" polyglue_status polyglue_fixture_bind_options(polyglue_token context, polyglue_token* owner) {
-    std::unique_ptr<objc_options::OptionsStore> provider = std::make_unique<NativeOptions>();
-    return objc_options::OptionsStore::bind(context, provider, owner);
+extern "C" polyglue_status polyglue_fixture_set_options(void) {
+    try {
+        polyglue::ServiceRegistry::set<objc_options::OptionsStore>(std::make_shared<NativeOptions>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
+    } catch (...) {
+        return POLYGLUE_INTERNAL_ERROR;
+    }
 }
 
-extern "C" polyglue_status polyglue_fixture_verify_options(polyglue_token owner) {
+extern "C" polyglue_status polyglue_fixture_verify_options(void) {
     try {
-        const auto client = objc_options::OptionsStore::connect(owner);
+        const auto client = polyglue::ServiceRegistry::get<objc_options::OptionsStore>();
         const std::vector<std::uint8_t> bytes{0, 255};
         const auto present = client->select(objc_options::Options{std::string{}, bytes, false, 0, -0.0f, objc_options::Mode::Unknown});
 

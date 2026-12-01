@@ -1,21 +1,9 @@
 import PolyGlueNativeABI
 
-@_cdecl("polyglue_flutter_audio_bind")
-public func bindFlutterAudio(_ context: UnsafePointer<polyglue_token>?, _ output: UnsafeMutablePointer<polyglue_token>?) -> polyglue_status {
-    guard let context, let output else {
-        return POLYGLUE_INVALID_ARGUMENT
-    }
-
+@_cdecl("polyglue_flutter_audio_set")
+public func setFlutterAudio() -> polyglue_status {
     do {
-        let provider = try bind(FlutterAudioPlayer(), in: context.pointee)
-        let owner = try provider.retainNativeOwner()
-        do {
-            try provider.close()
-        } catch {
-            _ = polyglue_provider_release(owner)
-            throw error
-        }
-        output.pointee = owner
+        try ServiceRegistry.set(AudioPlayer.self, FlutterAudioPlayer())
         return POLYGLUE_OK
     } catch let error as PolyGlueRuntimeError {
         return error.code

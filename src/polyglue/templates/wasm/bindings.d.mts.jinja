@@ -1,5 +1,3 @@
-declare const contextBrand: unique symbol;
-declare const ownerBrand: unique symbol;
 declare const serviceBrand: unique symbol;
 
 export const PolyGlueStatus: {
@@ -39,17 +37,6 @@ export type PolyGlueStatus = (typeof PolyGlueStatus)[keyof typeof PolyGlueStatus
 export class PolyGlueError extends Error {
     constructor(status: Exclude<PolyGlueStatus, "ok">);
     readonly status: Exclude<PolyGlueStatus, "ok">;
-}
-
-export interface Context {
-    readonly [contextBrand]: void;
-    close(): void;
-}
-
-export interface ProviderOwner {
-    readonly [ownerBrand]: void;
-    close(): void;
-    withNativeOwner<Result>(action: (address: number) => Result): Result;
 }
 
 /** A runtime token that names an interface's service slot. */
@@ -99,12 +86,6 @@ export declare const {{ interface.cpp_name }}: ServiceType<{{ interface.cpp_name
 {% endfor %}
 export interface Bindings {
     readonly services: Services;
-    openContext(): Context;
-    bindNative(context: Context, binding: (contextAddress: number, ownerAddress: number) => number): ProviderOwner;
-{% for interface in plan.interfaces %}
-    bind{{ interface.cpp_name }}(context: Context, provider: {{ interface.cpp_name }}): ProviderOwner;
-    connect{{ interface.cpp_name }}(owner: ProviderOwner): {{ interface.cpp_name }} & { close(): void };
-{% endfor %}
 }
 
 export function loadBindings(createModule: (options: Record<string, unknown>) => Promise<object>, options?: Record<string, unknown>): Promise<Bindings>;

@@ -1,5 +1,7 @@
 #include "audio-fixture.h"
 
+#include <polyglue/service-registry.hpp>
+
 #include "polyglue-native.hpp"
 
 namespace playback::fixture {
@@ -7,9 +9,9 @@ namespace playback::fixture {
 class PlaybackCalls {
    public:
     template <typename Invoke>
-    static polyglue_status run(polyglue_token owner, Invoke invoke) noexcept {
+    static polyglue_status run(Invoke invoke) noexcept {
         try {
-            const auto player = AudioPlayer::connect(owner);
+            const auto player = polyglue::ServiceRegistry::get<AudioPlayer>();
             invoke(*player).get();
             return POLYGLUE_OK;
         } catch (const polyglue::RuntimeError& error) {
@@ -24,14 +26,14 @@ class PlaybackCalls {
 
 using playback::fixture::PlaybackCalls;
 
-extern "C" polyglue_status polyglue_audio_play(polyglue_token owner, const char* url) {
+extern "C" polyglue_status polyglue_audio_play(const char* url) {
     if (url == nullptr) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return PlaybackCalls::run(owner, [url](auto& player) { return player.play(url); });
+    return PlaybackCalls::run([url](auto& player) { return player.play(url); });
 }
 
-extern "C" polyglue_status polyglue_audio_pause(polyglue_token owner) {
-    return PlaybackCalls::run(owner, [](auto& player) { return player.pause(); });
+extern "C" polyglue_status polyglue_audio_pause(void) {
+    return PlaybackCalls::run([](auto& player) { return player.pause(); });
 }

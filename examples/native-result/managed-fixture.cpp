@@ -1,5 +1,8 @@
 #include "managed-fixture.h"
 
+#include <memory>
+#include <polyglue/service-registry.hpp>
+
 #include "login-provider.hpp"
 #include "polyglue-native.hpp"
 
@@ -7,9 +10,11 @@ extern "C" polyglue_status polyglue_result_fixture_bind(polyglue_token context, 
     return auth::sample::LoginProviders::bind(context, owner);
 }
 
-extern "C" polyglue_status polyglue_result_fixture_verify(polyglue_token owner) {
-    try {
-        const auto client = auth::LoginService::connect(owner);
+namespace auth::sample {
+
+class LoginChecks {
+   public:
+    static polyglue_status verify(const std::shared_ptr<auth::LoginService>& client) {
         const auto accepted = client->login("user@example.org", "test").get();
         const auto rejected = client->login("user@example.org", "").get();
         const auto incomplete = client->logout().get();
@@ -25,6 +30,31 @@ extern "C" polyglue_status polyglue_result_fixture_verify(polyglue_token owner) 
         }
 
         return POLYGLUE_OK;
+    }
+};
+
+}  // namespace auth::sample
+
+extern "C" polyglue_status polyglue_result_fixture_verify(polyglue_token owner) {
+    try {
+        return auth::sample::LoginChecks::verify(auth::LoginService::connect(owner));
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
+    }
+}
+
+extern "C" polyglue_status polyglue_result_fixture_set_service(void) {
+    try {
+        auth::sample::LoginProviders::setService();
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
+    }
+}
+
+extern "C" polyglue_status polyglue_result_fixture_verify_service(void) {
+    try {
+        return auth::sample::LoginChecks::verify(polyglue::ServiceRegistry::get<auth::LoginService>());
     } catch (const polyglue::RuntimeError& error) {
         return polyglue::StatusCode::code(error.status());
     }

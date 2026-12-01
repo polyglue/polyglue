@@ -17,14 +17,12 @@ function rejects(action, predicate) {
 
 export async function verifyInterop(createModule, api) {
     let wasm;
-    const bindings = await api.loadBindings(async (options) => {
+    const { services } = await api.loadBindings(async (options) => {
         wasm = await createModule(options);
         return wasm;
     });
-    const context = bindings.openContext();
-    const nativeOwner = bindings.bindNative(context, wasm._polyglue_fixture_bind);
-    const native = bindings.connectPreferences(nativeOwner);
-    let managedOwner;
+    check(wasm._polyglue_fixture_set_service() === 0, "C++ sets its preferences");
+    const native = services.get(api.Preferences);
 
     try {
         const source = new Uint8Array([0, 255]);
@@ -114,7 +112,8 @@ export async function verifyInterop(createModule, api) {
             rejects(() => native.wide(new BigUint64Array(new SharedArrayBuffer(8))), (error) => error.status === "invalidArgument");
         }
 
-        nativeOwner.withNativeOwner((owner) => {
+        {
+            const owner = wasm._malloc(32) >>> 0;
             const scratch = wasm._malloc(32) >>> 0;
             const bytesIn = wasm._polyglue_wasm_values_create(2);
             const bytesOut = wasm._polyglue_wasm_values_create(2);
@@ -122,6 +121,7 @@ export async function verifyInterop(createModule, api) {
             const packedOut = wasm._polyglue_wasm_values_create(1);
 
             try {
+                check(wasm._polyglue_wasm_service_get_polyglue_web_preferences_interface_preferences(owner) === 0, "The preferences slot must give a native owner");
                 const words = new DataView(wasm.HEAPU8.buffer);
                 const call = () => wasm._polyglue_wasm_invoke_polyglue_web_preferences_call_preferences_lookup(owner, scratch, scratch + 16, bytesIn, bytesOut);
                 words.setBigUint64(scratch, 2n, true);
@@ -149,16 +149,19 @@ export async function verifyInterop(createModule, api) {
                 heap.setBigUint64(packed + 8, 1n, true);
                 heap.setUint8(packed + 16, 255);
                 check(invokeText() === 1, "The native adapter rejects malformed packed UTF-8");
+                const ownerWords = [0, 8, 16, 24].map((offset) => new DataView(wasm.HEAPU8.buffer, owner, 32).getBigUint64(offset, true));
+                check(wasm._polyglue_wasm_provider_release(...ownerWords) === 0, "The native owner must be released once");
             } finally {
                 wasm._polyglue_wasm_values_release(packedIn);
                 wasm._polyglue_wasm_values_release(packedOut);
                 wasm._polyglue_wasm_values_release(bytesIn);
                 wasm._polyglue_wasm_values_release(bytesOut);
                 wasm._free(scratch);
+                wasm._free(owner);
             }
-        });
+        }
 
-        managedOwner = bindings.bindPreferences(context, {
+        services.set(api.Preferences, {
             select: (input) => input,
             lookup: (query) => query,
             limit: (value) => value,
@@ -167,11 +170,9 @@ export async function verifyInterop(createModule, api) {
             texts: (input) => input,
             binary: (input) => input,
         });
-        check(managedOwner.withNativeOwner((owner) => wasm._polyglue_fixture_check_host(owner)) === 0, "C++ invokes the JavaScript provider with nullable values and scalar arrays");
+        check(wasm._polyglue_fixture_verify_service() === 0, "C++ invokes the JavaScript provider with nullable values and scalar arrays");
     } finally {
-        managedOwner?.close();
         native.close();
-        nativeOwner.close();
-        context.close();
+        services.clear(api.Preferences);
     }
 }

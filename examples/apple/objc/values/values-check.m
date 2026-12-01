@@ -8,14 +8,11 @@
 
 #define REQUIRE(condition) do { if (!(condition)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); abort(); } } while (0)
 
-static void verifyCppProvider(polyglue_token context) {
-    polyglue_token token = {0};
-    REQUIRE(bind_cpp_value_store(context, &token) == POLYGLUE_OK);
+static void verifyCppProvider(void) {
+    REQUIRE(set_cpp_value_store_service() == POLYGLUE_OK);
     NSError *error = nil;
-    PolyGlueObjcProvider *owner = [PolyGlueObjcProvider retainingNativeOwner:token error:&error];
-    REQUIRE(owner != nil && polyglue_provider_release(token) == POLYGLUE_OK);
-    id<PolyGlueMessagesStore> api = PolyGlueMessagesStoreConnect(owner, &error);
-    REQUIRE(api != nil && [owner closeWithError:&error]);
+    id<PolyGlueMessagesStore> api = [PolyGlueMessagesStoreService getWithError:&error];
+    REQUIRE(api != nil && error == nil);
 
     const unichar characters[] = {0xfeff, 'e', 0x0301, 0, 0xd83d, 0xdca1};
     NSString *text = [NSString stringWithCharacters:characters length:6];
@@ -51,28 +48,23 @@ static void verifyCppProvider(polyglue_token context) {
     REQUIRE(![composed isEqual:decomposed]);
 }
 
-static void verifyObjcProvider(polyglue_token context) {
+static void verifyObjcProvider(void) {
     NSError *error = nil;
-    PolyGlueObjcProvider *owner = PolyGlueMessagesStoreBind([[ObjcStore alloc] init], context, &error);
-    REQUIRE(owner != nil);
-    polyglue_token token = {0};
-    REQUIRE([owner retainNativeOwner:&token error:&error]);
-    REQUIRE(verify_foreign_value_store(token) == POLYGLUE_OK && polyglue_provider_release(token) == POLYGLUE_OK);
+    REQUIRE([PolyGlueMessagesStoreService set:[[ObjcStore alloc] init] error:&error]);
+    REQUIRE(verify_value_store_service() == POLYGLUE_OK);
 
-    id<PolyGlueMessagesStore> api = PolyGlueMessagesStoreConnect(owner, &error);
-    REQUIRE(api != nil && [owner closeWithError:&error]);
+    id<PolyGlueMessagesStore> api = [PolyGlueMessagesStoreService getWithError:&error];
+    REQUIRE(api != nil && error == nil);
     REQUIRE([api text:@"invalid Objective-C result" error:&error] == nil && error.code == PolyGlueStatusInvalidDescriptor);
+    REQUIRE([PolyGlueMessagesStoreService clearWithError:&error]);
 }
 
 int main(void) {
     @autoreleasepool {
-        polyglue_token context = {0};
-        REQUIRE(polyglue_context_open(&context) == POLYGLUE_OK);
         @autoreleasepool {
-            verifyCppProvider(context);
-            verifyObjcProvider(context);
+            verifyCppProvider();
+            verifyObjcProvider();
         }
-        REQUIRE(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
         puts("Objective-C text and bytes interop passed");
     }
 }

@@ -94,18 +94,17 @@ The build writes `build/messages-wasm.mjs` and `build/messages-wasm.wasm`.
 Import the generated module and the Emscripten factory. Pass the factory to `loadBindings`. It starts the WebAssembly module and checks that the compiled adapter matches the generated JavaScript. A mismatch throws a `PolyGlueError`.
 
 ```js
-import { Header, Packet, loadBindings } from "./generated/wasm/polyglue-wasm.mjs";
+import { Header, Packet, Store, loadBindings } from "./generated/wasm/polyglue-wasm.mjs";
 import createModule from "./build/messages-wasm.mjs";
 
 let wasm;
-const bindings = await loadBindings(async (options) => {
+const { services } = await loadBindings(async (options) => {
     wasm = await createModule(options);
     return wasm;
 });
-const context = bindings.openContext();
 ```
 
-The small wrapper keeps the module instance in `wasm`, so you can reach your own C++ exports later. `openContext()` creates the context that owns every provider you bind. Open it before you bind anything.
+The small wrapper keeps the module instance in `wasm`, so you can reach your own C++ exports later. `services` holds the service slots of this module instance.
 
 Save this code as `messages/main.mjs`. In Node, run it with `node main.mjs` from the `messages` folder.
 
@@ -124,15 +123,13 @@ TypeScript reads the types from `polyglue-wasm.d.mts` when you import `polyglue-
 import type { Bindings } from "./generated/wasm/polyglue-wasm.mjs";
 
 export function run(bindings: Bindings) {
-    const context = bindings.openContext();
-    // Bind and connect providers here.
-    context.close();
+    // Set and get services here.
 }
 ```
 
 ## Implement and call an interface
 
-An object that implements an interface is a provider. Binding a provider to the context gives you a provider owner. Connecting to an owner gives you a proxy. You call methods on the proxy, and the calls reach the provider in whichever language it lives.
+An object that implements an interface is a provider. Setting it as a service lets every layer call it. Getting a service gives you an object whose calls reach the provider in whichever language it lives.
 
 ### JavaScript calls C++
 
@@ -143,13 +140,12 @@ Implement the interface in `store.cpp` by subclassing the generated class.
 
 #include <cstdint>
 #include <memory>
-#include <polyglue/wasm-values.hpp>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <vector>
 
 #include "polyglue-native.hpp"
-
-namespace wasm = polyglue::wasm;
 
 class StoreProvider final : public messages::Store {
    public:
@@ -171,33 +167,24 @@ class StoreProvider final : public messages::Store {
 };
 ```
 
-JavaScript cannot create a C++ object by itself. Export one small C++ function that binds the provider. You choose its name. JavaScript passes it the context, and the function writes the new owner back.
+JavaScript cannot create a C++ object by itself. Export one small C++ function that sets the provider as the store service. You choose its name.
 
 ```cpp
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status bind_cpp_store(std::uint32_t input, std::uint32_t output) {
-    polyglue_token context{};
-
-    if (!wasm::Values::valid(output, sizeof(polyglue_token)) || !wasm::Values::readToken(input, context)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status set_cpp_store() {
+    try {
+        polyglue::ServiceRegistry::set<messages::Store>(std::make_shared<StoreProvider>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
     }
-
-    std::unique_ptr<messages::Store> provider = std::make_unique<StoreProvider>();
-    polyglue_token owner{};
-    const auto status = messages::Store::bind(context, provider, &owner);
-
-    if (status == POLYGLUE_OK) {
-        wasm::Values::writeToken(output, owner);
-    }
-
-    return status;
 }
 ```
 
-In JavaScript, pass that export to `bindNative`. Then connect and call.
+In JavaScript, call that export, then get the service and call it.
 
 ```js
-const cppOwner = bindings.bindNative(context, wasm._bind_cpp_store);
-const store = bindings.connectStore(cppOwner);
+wasm._set_cpp_store();
+const store = services.get(Store);
 
 const packet = store.echo(new Packet(new Uint8Array([1, 2]), new Header("Ada", true)));
 console.log(packet.header.text);
@@ -208,10 +195,10 @@ The last line prints `3n`. A `uint64` result is a `bigint`.
 
 ### C++ calls JavaScript
 
-Implement the interface as a plain JavaScript object and bind it with `bindStore`.
+Implement the interface as a plain JavaScript object and set it as the service.
 
 ```js
-const jsOwner = bindings.bindStore(context, {
+services.set(Store, {
     echo: (input) => input,
     text: (input) => input.toUpperCase(),
     binary: (input) => input,
@@ -219,18 +206,12 @@ const jsOwner = bindings.bindStore(context, {
 });
 ```
 
-Export a second C++ function that receives the owner and connects to it.
+Export a second C++ function that gets the service and calls it.
 
 ```cpp
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status use_javascript_store(std::uint32_t input) {
-    polyglue_token owner{};
-
-    if (!wasm::Values::readToken(input, owner)) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status use_javascript_store() {
     try {
-        const auto store = messages::Store::connect(owner);
+        const auto store = polyglue::ServiceRegistry::get<messages::Store>();
         const std::string reply = store->text("hello");
         return reply == "HELLO" ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
     } catch (const polyglue::RuntimeError& error) {
@@ -239,25 +220,18 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status use_javascript_store(std::uint32
 }
 ```
 
-`withNativeOwner` gives C++ the address of the owner for the length of one synchronous call.
-
 ```js
-const status = jsOwner.withNativeOwner((address) => wasm._use_javascript_store(address));
-console.log(status === 0);
+console.log(wasm._use_javascript_store() === 0);
 ```
 
 ### Clean up
 
-Close every proxy and owner when you are done. Close the context last.
+Close every object you got from `services.get` when you are done. `services.clear(Store)` empties the slot and releases the JavaScript provider.
 
 ```js
 store.close();
-cppOwner.close();
-jsOwner.close();
-context.close();
+services.clear(Store);
 ```
-
-A context does not close while it still has open owners. The close throws a `PolyGlueError` whose `status` is `PolyGlueStatus.DrainPending`. Close the owners and call `close()` again.
 
 The full code that CI runs in Node and Chromium is in [examples/wasm/values](../../examples/wasm/values) and [examples/native-values](../../examples/native-values).
 
@@ -451,7 +425,7 @@ Lists keep order, duplicates and empty elements. Every element is checked and co
 
 ### Interfaces
 
-An interface becomes a TypeScript interface plus `bind` and `connect` functions on `Bindings`.
+An interface becomes a TypeScript interface plus a runtime export with the same name that `services` uses as its token.
 
 ```idl
 interface Store {
@@ -461,11 +435,10 @@ interface Store {
 
 ```ts
 const provider: Store = { reset() {} };
-const owner = bindings.bindStore(context, provider);
-const store = bindings.connectStore(owner);
+services.set(Store, provider);
+const store = services.get(Store);
 store.reset();
 store.close();
-owner.close();
 ```
 
 Provider methods must return synchronously. If a JavaScript provider throws or returns a `Promise`, the caller gets the status `PolyGlueStatus.ProviderFailed`.
@@ -482,8 +455,8 @@ interface Store {
 ```
 
 ```ts
-const owner = bindings.bindStore(context, { reset() {} });
-const store = bindings.connectStore(owner);
+services.set(Store, { reset() {} });
+const store = services.get(Store);
 ```
 
 The C functions now use `acme_store` instead of `store`, for example `polyglue_demo_interface_acme_store_bind` in the module `demo`. `@cpp.name` renames only the C++ class, and the JavaScript names still come from the IDL names.

@@ -3,13 +3,12 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <polyglue/wasm-values.hpp>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <vector>
 
 #include "polyglue-native.hpp"
-
-namespace wasm = polyglue::wasm;
 
 namespace web_preferences::fixture {
 
@@ -52,33 +51,20 @@ class PreferencesProvider final : public web_preferences::Preferences {
 
 using web_preferences::fixture::PreferencesProvider;
 
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_bind(std::uint32_t input, std::uint32_t output) {
-    polyglue_token control{};
-
-    if (!wasm::Values::valid(output, sizeof(polyglue_token)) || !wasm::Values::readToken(input, control)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_set_service() {
+    try {
+        polyglue::ServiceRegistry::set<web_preferences::Preferences>(std::make_shared<PreferencesProvider>());
+        return POLYGLUE_OK;
+    } catch (const polyglue::RuntimeError& error) {
+        return polyglue::StatusCode::code(error.status());
+    } catch (...) {
+        return POLYGLUE_INTERNAL_ERROR;
     }
-
-    std::unique_ptr<web_preferences::Preferences> provider = std::make_unique<PreferencesProvider>();
-    polyglue_token owner{};
-    const auto status = web_preferences::Preferences::bind(control, provider, &owner);
-
-    if (status == POLYGLUE_OK) {
-        wasm::Values::writeToken(output, owner);
-    }
-
-    return status;
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_check_host(std::uint32_t input) {
-    polyglue_token owner{};
-
-    if (!wasm::Values::readToken(input, owner)) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_verify_service() {
     try {
-        const auto provider = web_preferences::Preferences::connect(owner);
+        const auto provider = polyglue::ServiceRegistry::get<web_preferences::Preferences>();
         const std::vector<std::uint8_t> bytes{0, 255};
         auto supplied = web_preferences::Selection{"", false, bytes, std::nullopt, 0};
         const std::vector<std::vector<std::uint8_t>> blobs{bytes, {}, bytes};

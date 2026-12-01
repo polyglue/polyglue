@@ -57,14 +57,6 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_tab
 using ::{{ plan.namespace }}::detail::WordBridge;
 
 {% for interface in plan.interfaces %}
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_bind_{{ interface.c_name }}(std::uint32_t context, std::uint32_t key, std::uint32_t owner) {
-    return polyglue_wasm::Provider::bind(context, key, owner, WordBridge::{{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind);
-}
-
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_retain_{{ interface.c_name }}(std::uint32_t owner, std::uint32_t retained) {
-    return polyglue_wasm::Provider::retain(owner, retained, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
-}
-
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_set_{{ interface.c_name }}(std::uint32_t key) {
     return polyglue_wasm::Services::set(key, WordBridge::{{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }

@@ -7,8 +7,11 @@
 extern "C" {
 #endif
 
-polyglue_status polyglue_fixture_bind_options(polyglue_token context, polyglue_token *owner);
-polyglue_status polyglue_fixture_verify_options(polyglue_token owner);
+/* Sets a C++ options store as the options store service. */
+polyglue_status polyglue_fixture_set_options(void);
+
+/* Calls the current options store service from C++. */
+polyglue_status polyglue_fixture_verify_options(void);
 
 #ifdef __cplusplus
 }

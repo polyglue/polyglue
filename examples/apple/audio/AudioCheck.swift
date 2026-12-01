@@ -12,33 +12,21 @@ enum AudioCheck {
         let player = try AppleAudioPlayer(source: source, data: wave())
         defer { player.stop() }
 
-        var context = polyglue_token()
-        try check(polyglue_context_open(&context))
-        let control = context
-        defer { _ = polyglue_context_release(control) }
+        try ServiceRegistry.set(AudioPlayer.self, player)
 
-        let owner = try bind(player, in: control)
-        defer { try? owner.close() }
-
-        do {
-            let token = try owner.retainNativeOwner()
-            defer { precondition(polyglue_provider_release(token) == POLYGLUE_OK) }
-
-            let url = source.absoluteString
-            let status = await onWorker {
-                url.withCString { polyglue_audio_play(token, $0) }
-            }
-            try check(status)
-            try check(await onWorker { polyglue_audio_pause(token) })
-
-            let invalid = await onWorker {
-                "".withCString { polyglue_audio_play(token, $0) }
-            }
-            precondition(invalid == POLYGLUE_INVALID_ARGUMENT)
+        let url = source.absoluteString
+        let status = await onWorker {
+            url.withCString { polyglue_audio_play($0) }
         }
+        try check(status)
+        try check(await onWorker { polyglue_audio_pause() })
 
-        try owner.close()
-        try await closeContext(control)
+        let invalid = await onWorker {
+            "".withCString { polyglue_audio_play($0) }
+        }
+        precondition(invalid == POLYGLUE_INVALID_ARGUMENT)
+
+        try ServiceRegistry.clear(AudioPlayer.self)
         print("Swift async playback passed")
     }
 
@@ -54,24 +42,6 @@ enum AudioCheck {
                 continuation.resume(returning: invoke())
             }
         }
-    }
-
-    private static func closeContext(_ token: polyglue_token) async throws {
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(2)
-
-        while clock.now < deadline {
-            let status = polyglue_context_close(token)
-
-            if status != POLYGLUE_DRAIN_PENDING {
-                try check(status)
-                return
-            }
-
-            try await clock.sleep(for: .milliseconds(1))
-        }
-
-        throw PolyGlueRuntimeError(.drainPending)
     }
 
     private static func wave() -> Data {

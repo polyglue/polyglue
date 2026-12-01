@@ -1,7 +1,7 @@
 {% from "objc/interface-method.jinja" import method, swift_name %}
 #pragma once
 
-#import <polyglue/objc-provider.h>
+#import <polyglue/objc-status.h>
 #import <polyglue/objc-service-observation.h>
 
 {% for operation in interface.operations %}
@@ -33,9 +33,6 @@ NS_SWIFT_NAME({{ interface.cpp_name }})
 {{ method(operation, profile) }} NS_SWIFT_NAME({{ swift_name(operation, profile) }});
 {% endfor %}
 @end
-
-FOUNDATION_EXPORT PolyGlueObjcProvider * _Nullable {{ profile.prefix }}{{ interface.cpp_name }}Bind(id<{{ profile.prefix }}{{ interface.cpp_name }}> provider, polyglue_token context, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(bind{{ interface.cpp_name }}(_:context:error:));
-FOUNDATION_EXPORT id<{{ profile.prefix }}{{ interface.cpp_name }}> _Nullable {{ profile.prefix }}{{ interface.cpp_name }}Connect(PolyGlueObjcProvider *owner, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(connect{{ interface.cpp_name }}(_:error:));
 
 /// The service slot of {{ interface.cpp_name }}. Any layer can set it, the last implementation set wins and every caller reaches it.
 NS_SWIFT_NAME({{ interface.cpp_name }}Service)

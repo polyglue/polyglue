@@ -4,26 +4,25 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:polyglue_generated_playback/polyglue.dart';
 
-typedef _BindNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
-typedef _BindDart = int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>);
+typedef _SetNative = Uint32 Function();
+typedef _SetDart = int Function();
 
 final class AudioSession {
   static const _androidLifecycle = MethodChannel('polyglue.example/audio-lifecycle');
 
-  AudioSession._(this._bindings, this._context, this._owner);
+  AudioSession._(this._bindings, this._player);
 
   factory AudioSession.open() {
     final library = DynamicLibrary.open(Platform.isAndroid ? 'libplayback.so' : '@rpath/playback.framework/playback');
-    final bind = library.lookupFunction<_BindNative, _BindDart>('polyglue_flutter_audio_bind');
+    final setPlayer = library.lookupFunction<_SetNative, _SetDart>('polyglue_flutter_audio_set');
     final bindings = NativeBindings.attach(library);
     try {
-      final context = bindings.openContext();
-      try {
-        return AudioSession._(bindings, context, bindings.bindNative(context, bind));
-      } catch (_) {
-        context.close();
-        rethrow;
+      final status = setPlayer();
+      if (status != 0) {
+        throw PolyGlueError(PolyGlueStatus.of(status));
       }
+
+      return AudioSession._(bindings, bindings.services.get<AudioPlayer>());
     } catch (_) {
       bindings.close();
       rethrow;
@@ -31,18 +30,18 @@ final class AudioSession {
   }
 
   final NativeBindings _bindings;
-  final NativeContext _context;
-  final ProviderOwner _owner;
+  final AudioPlayer _player;
   Future<void>? _shutdown;
 
-  Future<void> play(Uri source) => _bindings.connectAudioPlayer(_owner, (player) => player.play(source.toString()));
+  Future<void> play(Uri source) => _player.play(source.toString());
 
-  Future<void> pause() => _bindings.connectAudioPlayer(_owner, (player) => player.pause());
+  Future<void> pause() => _player.pause();
 
   Future<void> close() => _shutdown ??= _close();
 
   Future<void> _close() async {
-    _owner.close();
+    _bindings.services.clear<AudioPlayer>();
+    await _bindings.services.close();
     if (Platform.isAndroid) {
       await _androidLifecycle.invokeMethod<void>('close');
     }
@@ -50,7 +49,6 @@ final class AudioSession {
     final deadline = Stopwatch()..start();
     while (true) {
       try {
-        _context.close();
         _bindings.close();
         return;
       } on PolyGlueError catch (error) {

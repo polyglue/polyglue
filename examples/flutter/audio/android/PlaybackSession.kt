@@ -10,8 +10,9 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import polyglue.example.AndroidAudioPlayer
-import polyglue.generated.playback.AudioPlayerBinding
-import polyglue.support.PolyGlueContext
+import polyglue.generated.playback.AudioPlayer
+import polyglue.generated.playback.set
+import polyglue.support.ServiceRegistry
 
 internal class PlaybackSession {
     private val handler = Handler(Looper.getMainLooper())
@@ -23,10 +24,8 @@ internal class PlaybackSession {
     private val job = SupervisorJob()
     private val player = AndroidAudioPlayer()
 
-    fun bind(context: LongArray): LongArray {
-        val scope = CoroutineScope(dispatcher + job)
-        val control = PolyGlueContext.borrowingNative(context)
-        return AudioPlayerBinding.bind(player, control, scope).use { it.retainNativeOwner() }
+    fun set() {
+        ServiceRegistry.set(AudioPlayer::class, player, CoroutineScope(dispatcher + job))
     }
 
     fun close(completed: () -> Unit) {

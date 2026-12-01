@@ -14,18 +14,11 @@ static void require(BOOL condition) {
     }
 }
 
-static void verifyCppProvider(polyglue_token context) {
-    polyglue_token native = {0};
-    require(bind_cpp_calculator(context, &native) == POLYGLUE_OK);
+static void verifyCppProvider(void) {
+    require(set_cpp_calculator_service() == POLYGLUE_OK);
     NSError *error = nil;
-    PolyGlueObjcProvider *owner = [PolyGlueObjcProvider retainingNativeOwner:native error:&error];
-    require(owner != nil && error == nil);
-    require(polyglue_provider_release(native) == POLYGLUE_OK);
-
-    id<CalcCalculator> calculator = CalcCalculatorConnect(owner, &error);
+    id<CalcCalculator> calculator = [CalcCalculatorService getWithError:&error];
     require(calculator != nil && error == nil);
-    require([owner closeWithError:&error]);
-    require(CalcCalculatorConnect(owner, &error) == nil && error.code == PolyGlueStatusStaleHandle);
 
     CalcOperands *operands = [[CalcOperands alloc] initWithLeftValue:INT32_MAX rightValue:23];
 
@@ -49,36 +42,27 @@ static void verifyCppProvider(polyglue_token context) {
     CalcOperands *invalid = [[CalcOperands alloc] initWithLeftValue:-1 rightValue:0];
     require([calculator sum:invalid error:&error] == nil);
     require([error.domain isEqualToString:PolyGlueObjcErrorDomain] && error.code == PolyGlueStatusProviderFailed);
+    require([CalcCalculatorService clearWithError:&error]);
 }
 
-static void verifyObjcProvider(polyglue_token context) {
+// The slot keeps the Objective-C provider alive while it is set and releases it when cleared.
+static void verifyObjcProvider(void) {
     __weak ObjcCalculator *weakProvider;
-    polyglue_token native = {0};
     @autoreleasepool {
         ObjcCalculator *provider = [[ObjcCalculator alloc] initWithRegistrationThread:pthread_self()];
         weakProvider = provider;
         NSError *error = nil;
-        PolyGlueObjcProvider *bound = CalcCalculatorBind(provider, context, &error);
-        require(bound != nil && error == nil);
-        require([bound retainNativeOwner:&native error:&error]);
-        require([bound closeWithError:&error]);
+        require([CalcCalculatorService set:provider error:&error] && error == nil);
     }
 
     require(weakProvider != nil);
-    require(verify_foreign_calculator(native) == POLYGLUE_OK);
-    require(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
+    require(verify_calculator_service() == POLYGLUE_OK);
 
-    __weak ObjcCalculator *weakRejected;
     @autoreleasepool {
-        ObjcCalculator *provider = [[ObjcCalculator alloc] initWithRegistrationThread:pthread_self()];
-        weakRejected = provider;
         NSError *error = nil;
-        require(CalcCalculatorBind(provider, context, &error) == nil);
-        require(error.code == PolyGlueStatusClosedContext);
+        require([CalcCalculatorService clearWithError:&error]);
     }
 
-    require(weakRejected == nil);
-    require(polyglue_provider_release(native) == POLYGLUE_OK);
     require(weakProvider == nil);
 }
 
@@ -123,14 +107,10 @@ int main(void) {
         @autoreleasepool {
             verifyServiceSlot();
         }
-        polyglue_token context = {0};
-        require(polyglue_context_open(&context) == POLYGLUE_OK);
         @autoreleasepool {
-            verifyCppProvider(context);
+            verifyCppProvider();
         }
-        verifyObjcProvider(context);
-        require(polyglue_context_close(context) == POLYGLUE_OK);
-        require(polyglue_context_release(context) == POLYGLUE_OK);
+        verifyObjcProvider();
         puts("Objective-C calculator interop passed");
         puts("Objective-C service slots passed");
     }

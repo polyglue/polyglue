@@ -12,14 +12,11 @@ static void require(BOOL condition) {
     }
 }
 
-static void verifyCppProvider(polyglue_token context) {
-    polyglue_token token = {0};
-    require(bind_cpp_configuration(context, &token) == POLYGLUE_OK);
+static void verifyCppProvider(void) {
+    require(set_cpp_configuration_service() == POLYGLUE_OK);
     NSError *error = nil;
-    PolyGlueObjcProvider *owner = [PolyGlueObjcProvider retainingNativeOwner:token error:&error];
-    require(owner != nil && polyglue_provider_release(token) == POLYGLUE_OK);
-    id<PolyGlueModesConfiguration> api = PolyGlueModesConfigurationConnect(owner, &error);
-    require(api != nil && [owner closeWithError:&error]);
+    id<PolyGlueModesConfiguration> api = [PolyGlueModesConfigurationService getWithError:&error];
+    require(api != nil && error == nil);
 
     PolyGlueModesAccess mask = PolyGlueModesAccessRead | PolyGlueModesAccessRemote;
     require(mask == UINT32_C(2147483649));
@@ -34,29 +31,24 @@ static void verifyCppProvider(polyglue_token context) {
     require(![api invalidResultWithResult:&mode error:&error] && error.code == PolyGlueStatusInvalidDescriptor && mode == INT32_MIN);
 }
 
-static void verifyObjcProvider(polyglue_token context) {
+static void verifyObjcProvider(void) {
     NSError *error = nil;
-    PolyGlueObjcProvider *owner = PolyGlueModesConfigurationBind([[ObjcConfiguration alloc] init], context, &error);
-    require(owner != nil);
-    polyglue_token token = {0};
-    require([owner retainNativeOwner:&token error:&error] && verify_foreign_configuration(token) == POLYGLUE_OK);
-    require(polyglue_provider_release(token) == POLYGLUE_OK);
+    require([PolyGlueModesConfigurationService set:[[ObjcConfiguration alloc] init] error:&error]);
+    require(verify_configuration_service() == POLYGLUE_OK);
 
-    id<PolyGlueModesConfiguration> api = PolyGlueModesConfigurationConnect(owner, &error);
-    require(api != nil && [owner closeWithError:&error]);
+    id<PolyGlueModesConfiguration> api = [PolyGlueModesConfigurationService getWithError:&error];
+    require(api != nil && error == nil);
     PolyGlueModesAccess mask = PolyGlueModesAccessNone;
     require(![api invalidFlagsWithResult:&mask error:&error] && error.code == PolyGlueStatusInvalidDescriptor && mask == PolyGlueModesAccessNone);
+    require([PolyGlueModesConfigurationService clearWithError:&error]);
 }
 
 int main(void) {
     @autoreleasepool {
-        polyglue_token context = {0};
-        require(polyglue_context_open(&context) == POLYGLUE_OK);
         @autoreleasepool {
-            verifyCppProvider(context);
-            verifyObjcProvider(context);
+            verifyCppProvider();
+            verifyObjcProvider();
         }
-        require(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
         puts("Objective-C enum and flags interop passed");
     }
 }

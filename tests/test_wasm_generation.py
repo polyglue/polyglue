@@ -30,8 +30,11 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
     assert "readonly delta: number;" in types
     assert "echo(polyglueArg1: Sample): Sample;" in types
     assert "reset(): void;" in types
+    assert "export interface Bindings {\n    readonly services: Services;\n}" in types
+    assert "return Object.freeze({ services });" in js
     wasm = (bundle / "polyglue-wasm.cpp").read_text(encoding="utf-8")
     assert "polyglue_wasm_invoke_polyglue_demo_call_probe_echo" in wasm
+    assert "polyglue_wasm_bind_" not in wasm
     assert "polyglue_wasm_check_contract(std::uint64_t first" in wasm
     assert "const contract = [" in js
     assert "provider->call(2, input, output)" in wasm
