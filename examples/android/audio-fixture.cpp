@@ -28,7 +28,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayba
                     player->pause().get();
                     status = POLYGLUE_OK;
                 } catch (const polyglue::RuntimeError& error) {
-                    status = error.status();
+                    status = polyglue::StatusCode::code(error.status());
                 } catch (...) {
                     status = POLYGLUE_INTERNAL_ERROR;
                 }

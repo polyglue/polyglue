@@ -9,6 +9,7 @@ import polyglue.example.player.MediaPlayer
 import polyglue.example.player.PlayerStatus
 import polyglue.example.player.notify
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 import polyglue.support.ServiceRegistry
 
 /** Plays audio with Android's MediaPlayer. Other languages call it from their own threads, so every method holds the player's lock, and a main-thread ticker announces progress while it plays. */
@@ -26,7 +27,7 @@ internal class KotlinMediaPlayer : MediaPlayer {
     private var volume = 1f
 
     override fun load(url: String) {
-        val path = Uri.parse(url).path ?: throw PolyGlueRuntimeError(INVALID_ARGUMENT)
+        val path = Uri.parse(url).path ?: throw PolyGlueRuntimeError(PolyGlueStatus.InvalidArgument)
         val prepared = AndroidMediaPlayer()
         FileInputStream(path).use { file -> prepared.setDataSource(file.fd) }
         prepared.prepare()
@@ -42,7 +43,7 @@ internal class KotlinMediaPlayer : MediaPlayer {
 
     override fun play() {
         synchronized(lock) {
-            val current = player ?: throw PolyGlueRuntimeError(INVALID_STATE)
+            val current = player ?: throw PolyGlueRuntimeError(PolyGlueStatus.InvalidState)
             current.start()
         }
 
@@ -88,10 +89,5 @@ internal class KotlinMediaPlayer : MediaPlayer {
             player?.release()
             player = null
         }
-    }
-
-    private companion object {
-        const val INVALID_ARGUMENT = 1
-        const val INVALID_STATE = 9
     }
 }

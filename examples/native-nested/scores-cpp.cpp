@@ -81,7 +81,7 @@ int main() {
             (void)client->labels(false);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() != POLYGLUE_OK);
+            CHECK(error.status() != polyglue::Status::Ok);
         }
 
         league::Board invalid{{}, {}, {std::string("ok"), std::string("\xff")}, {}, {}};
@@ -90,7 +90,7 @@ int main() {
             (void)client->echo(invalid);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_INVALID_ARGUMENT);
+            CHECK(error.status() == polyglue::Status::InvalidArgument);
         }
     }
 

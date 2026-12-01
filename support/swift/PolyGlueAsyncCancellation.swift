@@ -13,7 +13,7 @@ final class PolyGlueAsyncCancellation: Swift.Sendable {
 
         guard status == POLYGLUE_OK else {
             _ = polyglue_cancel_source_release(source)
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
 
         self.source = source

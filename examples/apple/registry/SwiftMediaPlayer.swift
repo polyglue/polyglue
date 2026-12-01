@@ -14,17 +14,17 @@ final class SwiftMediaPlayer: MediaPlayer {
         player = try AVAudioPlayer(data: data)
 
         guard player.prepareToPlay() else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_PROVIDER_FAILED)
+            throw PolyGlueRuntimeError(.providerFailed)
         }
     }
 
     func play(url: String) async throws {
         guard url == source.absoluteString else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_ARGUMENT)
+            throw PolyGlueRuntimeError(.invalidArgument)
         }
 
         guard player.play() else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_PROVIDER_FAILED)
+            throw PolyGlueRuntimeError(.providerFailed)
         }
     }
 

@@ -23,7 +23,7 @@ final class ValueList<T> {
   _PreparedList<T> _prepare(List<T> values, int invalid) {
     final count = values.length;
     if (count > _maxCount) {
-      throw const PolyGlueError(10);
+      throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
     }
 
     var size = (count + 1) * _wordBytes;
@@ -59,26 +59,26 @@ final class ValueList<T> {
 
   List<T> read(Uint8List bytes) {
     if (bytes.length < _wordBytes) {
-      throw const PolyGlueError(2);
+      throw const PolyGlueError(PolyGlueStatus.invalidDescriptor);
     }
 
     final table = ByteData.sublistView(bytes);
     final count = table.getUint64(0, Endian.little);
     if (count < 0 || count > _maxCount) {
-      throw const PolyGlueError(2);
+      throw const PolyGlueError(PolyGlueStatus.invalidDescriptor);
     }
 
     final payloadStart = (count + 1) * _wordBytes;
     final size = bytes.length - payloadStart;
     if (size < 0) {
-      throw const PolyGlueError(2);
+      throw const PolyGlueError(PolyGlueStatus.invalidDescriptor);
     }
 
     var start = 0;
     final values = List<T>.generate(count, (index) {
       final end = table.getUint64((index + 1) * _wordBytes, Endian.little);
       if (end < start || end > size) {
-        throw const PolyGlueError(2);
+        throw const PolyGlueError(PolyGlueStatus.invalidDescriptor);
       }
 
       final value = _read(Uint8List.sublistView(bytes, payloadStart + start, payloadStart + end));
@@ -87,7 +87,7 @@ final class ValueList<T> {
     }, growable: false);
 
     if (start != size) {
-      throw const PolyGlueError(2);
+      throw const PolyGlueError(PolyGlueStatus.invalidDescriptor);
     }
 
     return List<T>.unmodifiable(values);
@@ -101,7 +101,7 @@ String _identityText(String value) => value;
 
 int _byteLength(Uint8List value, int invalid, int limit) {
   if (value.length > limit) {
-    throw const PolyGlueError(10);
+    throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
   }
 
   return value.length;

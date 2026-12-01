@@ -51,7 +51,7 @@ enum ListCheck {
         let inspected = try store.inspect(input: [-0.0])
         let absent = try store.inspect(input: nil)
         guard case .success(let list) = inspected, list.first?.bitPattern == 0x80000000, case .failure([true, false, true]) = absent else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+            throw PolyGlueRuntimeError(.invalidDescriptor)
         }
     }
 
@@ -70,7 +70,7 @@ enum ListCheck {
 
     private static func check(_ status: polyglue_status) throws {
         guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 }

@@ -55,7 +55,7 @@ class Value {
         const auto status = polyglue_value_read(owner, Kind, reader, &result);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         return result;

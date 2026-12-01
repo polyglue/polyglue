@@ -27,17 +27,17 @@ class ListStore final : public lists::Store::Provider {
     lists::Scalars scalars(lists::Scalars input) override { return input; }
 
     void bits(std::vector<bool> input, polyglue::Completion<std::vector<bool>> completion) override {
-        CHECK(completion.complete(input) == POLYGLUE_OK);
+        CHECK(completion.complete(input) == polyglue::Status::Ok);
     }
 
     void later(std::string label, Names values, polyglue::Completion<Names> completion) override {
         if (label == "invalid") {
-            CHECK(completion.complete({std::string("\xff", 1)}) == POLYGLUE_INVALID_DESCRIPTOR);
+            CHECK(completion.complete({std::string("\xff", 1)}) == polyglue::Status::InvalidDescriptor);
             return;
         }
 
         CHECK(label == "x");
-        CHECK(completion.complete(values) == POLYGLUE_OK);
+        CHECK(completion.complete(values) == polyglue::Status::Ok);
     }
 };
 
@@ -100,7 +100,7 @@ int main() {
         try {
             (void)store->later("invalid", names).get();
         } catch (const polyglue::RuntimeError& error) {
-            failed = error.status() == POLYGLUE_INVALID_DESCRIPTOR;
+            failed = error.status() == polyglue::Status::InvalidDescriptor;
         }
         CHECK(failed);
     }

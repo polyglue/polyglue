@@ -46,7 +46,7 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
                 return;
 {% endfor %}
             default:
-                throw const PolyGlueError(1);
+                throw const PolyGlueError(PolyGlueStatus.invalidArgument);
         }
     };
 }

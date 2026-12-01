@@ -44,7 +44,7 @@ struct ValuesCheck {
             _ = try api.text(input: "bad result")
             preconditionFailure("C++ returned invalid UTF-8 without an error")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == POLYGLUE_INVALID_DESCRIPTOR)
+            precondition(error.status == .invalidDescriptor)
         }
     }
 
@@ -58,7 +58,7 @@ struct ValuesCheck {
 
     static func check(_ status: polyglue_status) throws {
         guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 }

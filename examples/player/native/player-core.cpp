@@ -13,7 +13,7 @@ polyglue_status PlayerCore::start() {
         polyglue::ServiceRegistry::set<MediaPlayer>(std::make_shared<SilentPlayer>(180));
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     }
 }
 
@@ -24,7 +24,7 @@ polyglue_status PlayerCore::play(const std::string& url) {
         player->play();
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     }
 }
 
@@ -33,7 +33,7 @@ polyglue_status PlayerCore::position(double& seconds) {
         seconds = polyglue::ServiceRegistry::get<MediaPlayer>()->status().position;
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     }
 }
 

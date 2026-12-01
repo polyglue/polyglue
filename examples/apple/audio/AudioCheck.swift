@@ -44,7 +44,7 @@ enum AudioCheck {
 
     private static func check(_ status: polyglue_status) throws {
         guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 
@@ -71,7 +71,7 @@ enum AudioCheck {
             try await clock.sleep(for: .milliseconds(1))
         }
 
-        throw PolyGlueRuntimeError(status: POLYGLUE_DRAIN_PENDING)
+        throw PolyGlueRuntimeError(.drainPending)
     }
 
     private static func wave() -> Data {

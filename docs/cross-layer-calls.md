@@ -97,7 +97,7 @@ polyglue_status PlayerCore::start() {
         polyglue::ServiceRegistry::set<MediaPlayer>(std::make_shared<SilentPlayer>(180));
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     }
 }
 
@@ -118,7 +118,7 @@ polyglue_status PlayerCore::play(const std::string& url) {
         player->play();
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     }
 }
 
@@ -127,7 +127,7 @@ polyglue_status PlayerCore::position(double& seconds) {
         seconds = polyglue::ServiceRegistry::get<MediaPlayer>()->status().position;
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     }
 }
 ```
@@ -148,7 +148,7 @@ class SilentPlayer final : public MediaPlayer {
             const std::lock_guard lock(mutex);
 
             if (!loadedUrl) {
-                throw polyglue::RuntimeError(POLYGLUE_INVALID_STATE);
+                throw polyglue::RuntimeError(polyglue::Status::InvalidState);
             }
 
             playing = true;
@@ -676,7 +676,7 @@ The examples follow the same story in every language:
 2. The layer under test gets the player, controls it and reads its status. The C++ player answers.
 3. The layer sets its own player. Every reference obtained earlier with `get` reaches the new player from its next call on, in every language.
 4. C++ calls `player_core_play` and `player_core_position`, and they reach the new player.
-5. A layer calls `clear`. Every later call fails with `POLYGLUE_MISSING_SERVICE` until a layer sets a player again. The silent player never comes back.
+5. A layer calls `clear`. Every later call fails with the missing service status until a layer sets a player again. The silent player never comes back.
 
 A call that already started finishes on the player it started on. The old player is released after its last call returns.
 
@@ -720,11 +720,11 @@ ServiceRegistry.set(MediaPlayer::class, AsyncKotlinPlayer(), scope)
 
 ## Errors
 
-| Status | Meaning |
-| --- | --- |
-| `POLYGLUE_MISSING_SERVICE` | The slot is empty when you call the service |
-| `POLYGLUE_INCOMPATIBLE_CONTRACT` | Another build set a different version of the interface with the same name |
-| `POLYGLUE_INVALID_ORIGIN` | The implementation was bound in a context you opened yourself in C, not in the app's runtime |
+| Status | C | C++ | Swift | Objective-C | Kotlin | Dart | JS/TS | Meaning |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Missing service | `POLYGLUE_MISSING_SERVICE` | `Status::MissingService` | `.missingService` | `PolyGlueStatusMissingService` | `PolyGlueStatus.MissingService` | `PolyGlueStatus.missingService` | `"missingService"` | The slot is empty when you call the service |
+| Incompatible contract | `POLYGLUE_INCOMPATIBLE_CONTRACT` | `Status::IncompatibleContract` | `.incompatibleContract` | `PolyGlueStatusIncompatibleContract` | `PolyGlueStatus.IncompatibleContract` | `PolyGlueStatus.incompatibleContract` | `"incompatibleContract"` | Another build set a different version of the interface with the same name |
+| Invalid origin | `POLYGLUE_INVALID_ORIGIN` | `Status::InvalidOrigin` | `.invalidOrigin` | `PolyGlueStatusInvalidOrigin` | `PolyGlueStatus.InvalidOrigin` | `PolyGlueStatus.invalidOrigin` | `"invalidOrigin"` | The implementation was bound in a context you opened yourself in C, not in the app's runtime |
 
 C++ throws `polyglue::RuntimeError`, Swift and Kotlin throw `PolyGlueRuntimeError`, Objective-C returns an `NSError`, Dart and JavaScript throw `PolyGlueError`, and C returns the status. A failure of the implementation itself reaches the caller as is. PolyGlue never tries another implementation.
 

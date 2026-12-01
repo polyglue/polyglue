@@ -17,7 +17,7 @@ private func polyglueWithNative<Output>(_ value: {{ optional | swift_type }}, _ 
 private func polyglueFromNative(_ value: {{ native }}) throws -> {{ optional | swift_type }} {
 {% if native == optional.owned_name %}
     guard value.initialized == 1 else {
-        throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+        throw PolyGlueRuntimeError(.invalidDescriptor)
     }
 
 {% endif %}
@@ -27,7 +27,7 @@ private func polyglueFromNative(_ value: {{ native }}) throws -> {{ optional | s
     case 1:
         return {{ from_c(payload, "value.value") }}
     default:
-        throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+        throw PolyGlueRuntimeError(.invalidDescriptor)
     }
 }
 

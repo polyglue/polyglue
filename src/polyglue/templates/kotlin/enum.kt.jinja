@@ -10,7 +10,7 @@ public enum class {{ definition.type.cpp_name }}(public val rawValue: kotlin.Int
 {% for member in definition.members %}
             {{ member.value }} -> `{{ member.cpp_name }}`
 {% endfor %}
-            else -> throw polyglue.support.PolyGlueRuntimeError(1)
+            else -> throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)
         }
     }
 }

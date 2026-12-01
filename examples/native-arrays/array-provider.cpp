@@ -24,7 +24,7 @@ class ArrayProvider final : public arrays::Store::Provider {
     }
 
     void measure(std::string label, std::vector<double> readings, polyglue::Completion<std::vector<double>> completion) override {
-        if (label != "x" || completion.complete(readings) != POLYGLUE_OK) {
+        if (label != "x" || completion.complete(readings) != polyglue::Status::Ok) {
             std::abort();
         }
     }

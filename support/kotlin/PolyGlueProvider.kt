@@ -20,7 +20,7 @@ public class PolyGlueProvider private constructor(private var owner: LongArray?)
     }
 
     internal fun borrow(): LongArray = synchronized(this) {
-        owner ?: throw PolyGlueRuntimeError(4)
+        owner ?: throw PolyGlueRuntimeError(PolyGlueStatus.StaleHandle)
     }
 
     public companion object {

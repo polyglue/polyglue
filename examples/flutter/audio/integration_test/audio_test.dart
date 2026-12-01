@@ -39,7 +39,7 @@ void main() {
     await _expectStatus(tester, 'Playing');
     await tester.tap(find.text('Pause'));
     await _expectStatus(tester, 'Paused');
-    await expectLater(audio.play(Uri.parse('https://example.invalid/tone.wav')), throwsA(isA<PolyGlueError>().having((error) => error.status, 'status', 1)));
+    await expectLater(audio.play(Uri.parse('https://example.invalid/tone.wav')), throwsA(isA<PolyGlueError>().having((error) => error.status, 'status', PolyGlueStatus.invalidArgument)));
 
     await audio.close();
     final reopened = AudioSession.open();

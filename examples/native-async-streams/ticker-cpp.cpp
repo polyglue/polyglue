@@ -41,15 +41,15 @@ class Ticker final : public ticker::Ticker::Provider {
                 const auto status = producer.send(ticker::Quote{"Q" + std::to_string(index), index * 100});
 
                 // The caller released an unclaimed source, so the stream rejects further items.
-                if (status != POLYGLUE_OK) {
+                if (status != polyglue::Status::Ok) {
                     return;
                 }
             }
 
-            CHECK(producer.end() == POLYGLUE_OK);
+            CHECK(producer.end() == polyglue::Status::Ok);
         });
 
-        CHECK(completion.complete(std::move(source)) == POLYGLUE_OK);
+        CHECK(completion.complete(std::move(source)) == polyglue::Status::Ok);
     }
 
    private:
@@ -76,9 +76,9 @@ class Exchange final : public ticker::Exchange {
         auto data = polyglue::DataRef::copy(storedContext, bytes);
         data.read([this](std::span<const std::uint8_t> view) { storage = view.data(); });
         sent = std::thread([producer = std::move(producer), data = std::move(data)]() mutable {
-            CHECK(producer.send(data) == POLYGLUE_OK);
+            CHECK(producer.send(data) == polyglue::Status::Ok);
             data = polyglue::DataRef();
-            CHECK(producer.end() == POLYGLUE_OK);
+            CHECK(producer.end() == polyglue::Status::Ok);
         });
         return std::move(source);
     }
@@ -87,9 +87,9 @@ class Exchange final : public ticker::Exchange {
         auto [producer, source] = Brokers::create(storedContext, 2);
         broker = std::make_shared<Broker>();
         sentBrokers = std::thread([producer = std::move(producer), item = broker]() mutable {
-            CHECK(producer.send(item) == POLYGLUE_OK);
+            CHECK(producer.send(item) == polyglue::Status::Ok);
             item.reset();
-            CHECK(producer.end() == POLYGLUE_OK);
+            CHECK(producer.end() == polyglue::Status::Ok);
         });
         return std::move(source);
     }

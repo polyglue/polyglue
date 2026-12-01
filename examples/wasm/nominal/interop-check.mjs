@@ -39,7 +39,7 @@ export async function verifyInterop(createModule, { Access, Envelope, Mode, Poly
         rejects(() => Mode.fromRawValue(42), isRangeError);
         rejects(() => new Settings(42, Access.Read), isRangeError);
         rejects(() => api.select(Mode.Default, 2), isRangeError);
-        rejects(() => api.invalidResult(), (error) => error instanceof PolyGlueError && error.status === 2);
+        rejects(() => api.invalidResult(), (error) => error instanceof PolyGlueError && error.status === "invalidDescriptor");
 
         const response = api.configure(new Envelope(new Settings(Mode.Default, access)));
         check(response.settings.mode === Mode.Default && response.settings.access === Access.All, "Nested nominal values survive a native round trip");

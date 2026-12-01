@@ -33,14 +33,14 @@ struct CalculatorCheck {
             _ = try calculator.sum(input: Operands(leftValue: -1, rightValue: 0))
             preconditionFailure("Native provider accepted an invalid input")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == POLYGLUE_PROVIDER_FAILED)
+            precondition(error.status == .providerFailed)
         }
 
         do {
             _ = try connect(Calculator.self, using: owner)
             preconditionFailure("Connection accepted a closed owner")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == POLYGLUE_STALE_HANDLE)
+            precondition(error.status == .staleHandle)
         }
     }
 
@@ -66,7 +66,7 @@ struct CalculatorCheck {
 
     static func check(_ status: polyglue_status) throws {
         guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 
@@ -81,7 +81,7 @@ struct CalculatorCheck {
                 _ = try bind(implementation, in: context)
                 preconditionFailure("Binding accepted a closed context")
             } catch let error as PolyGlueRuntimeError {
-                precondition(error.status == POLYGLUE_CLOSED_CONTEXT)
+                precondition(error.status == .closedContext)
             }
         }
 

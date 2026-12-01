@@ -67,10 +67,10 @@ extern "C" polyglue_status verify_foreign_value_store(polyglue_token owner) {
             (void)consumer->text("provider error");
             return POLYGLUE_INVALID_DESCRIPTOR;
         } catch (const polyglue::RuntimeError& error) {
-            return error.status() == POLYGLUE_PROVIDER_FAILED ? POLYGLUE_OK : error.status();
+            return error.status() == polyglue::Status::ProviderFailed ? POLYGLUE_OK : polyglue::StatusCode::code(error.status());
         }
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     } catch (const std::bad_alloc&) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     } catch (...) {

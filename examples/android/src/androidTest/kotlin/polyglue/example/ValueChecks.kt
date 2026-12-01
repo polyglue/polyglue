@@ -6,6 +6,7 @@ import polyglue.generated.messages.StoreBinding
 import polyglue.support.PolyGlueContext
 import polyglue.support.PolyGlueProvider
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 internal object ValueChecks {
     fun verify(control: LongArray, context: PolyGlueContext) {
@@ -32,8 +33,8 @@ internal object ValueChecks {
                     check(store.text(text) == text && store.length(text) == 11uL)
                     check(store.binary(bytes).contentEquals(bytes))
                     check(store.text("").isEmpty() && store.binary(ByteArray(0)).isEmpty())
-                    checkStatus(1) { store.text("\uD800") }
-                    checkStatus(2) { store.text("bad result") }
+                    checkStatus(PolyGlueStatus.InvalidArgument) { store.text("\uD800") }
+                    checkStatus(PolyGlueStatus.InvalidDescriptor) { store.text("bad result") }
                 }
             }
         } finally {
@@ -42,7 +43,7 @@ internal object ValueChecks {
 
         StoreBinding.bind(KotlinValueStore(), context).use { owner ->
             StoreBinding.connect(owner) { store ->
-                checkStatus(2) { store.text("invalid Kotlin result") }
+                checkStatus(PolyGlueStatus.InvalidDescriptor) { store.text("invalid Kotlin result") }
             }
             val retained = owner.retainNativeOwner()
 
@@ -54,7 +55,7 @@ internal object ValueChecks {
         }
     }
 
-    private fun checkStatus(expected: Int, call: () -> Unit) {
+    private fun checkStatus(expected: PolyGlueStatus, call: () -> Unit) {
         try {
             call()
         } catch (failure: PolyGlueRuntimeError) {

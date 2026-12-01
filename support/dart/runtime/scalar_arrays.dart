@@ -16,7 +16,7 @@ final class ScalarArray<T> {
   int byteLength(T value) {
     final count = _count(value);
     if (count > maxValueBytes ~/ width) {
-      throw const PolyGlueError(10);
+      throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
     }
     return count * width;
   }

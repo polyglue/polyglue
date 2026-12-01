@@ -4,7 +4,7 @@
 switch (output[0]) {
             0 => {{ type }}.success({% if success.c_name != "void" %}{{ profile.decode(success, "output", 1, "outputValues") }}{% endif %}),
             1 => {{ type }}.failure({{ profile.decode(failure, "output", 1, "outputValues") }}),
-            _ => throw const PolyGlueError(2),
+            _ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor),
         }
 {%- endmacro %}
 {% macro encode_result(result, profile) %}

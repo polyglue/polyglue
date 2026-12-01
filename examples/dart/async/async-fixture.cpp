@@ -20,16 +20,16 @@ class Messages final : public example::Messages::Provider {
 
     void text(std::string input, polyglue::Completion<std::string> completion) override {
         if (input == "reject") {
-            const auto status = completion.fail(POLYGLUE_PROVIDER_FAILED);
+            const auto status = completion.fail(polyglue::Status::ProviderFailed);
 
-            if (status != POLYGLUE_OK) {
+            if (status != polyglue::Status::Ok) {
                 std::abort();
             }
 
             return;
         }
 
-        if (completion.complete(input) != POLYGLUE_OK) {
+        if (completion.complete(input) != polyglue::Status::Ok) {
             std::abort();
         }
     }
@@ -43,7 +43,7 @@ class Messages final : public example::Messages::Provider {
 
         {
             const std::jthread worker([input = std::move(storedInput), completion = std::move(*storedCompletion), &result]() mutable {
-                result = completion.complete(input);
+                result = polyglue::StatusCode::code(completion.complete(input));
             });
         }
 
@@ -61,13 +61,13 @@ class Sensor final : public example::Sensor::Provider {
     void calibrate(example::Reading reading, std::int16_t offset, polyglue::Completion<example::Reading> completion) override {
         reading.value += offset;
 
-        if (completion.complete(reading) != POLYGLUE_OK) {
+        if (completion.complete(reading) != polyglue::Status::Ok) {
             std::abort();
         }
     }
 
     void reset(polyglue::Completion<void> completion) override {
-        if (completion.complete() != POLYGLUE_OK) {
+        if (completion.complete() != polyglue::Status::Ok) {
             std::abort();
         }
     }

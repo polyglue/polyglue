@@ -6,7 +6,7 @@ final class {{ name }} {
 
     factory {{ name }}.fromBits(int bits) {
         if (bits != bits.toUnsigned(32) || (bits & ~_known) != 0) {
-            throw const PolyGlueError(1);
+            throw const PolyGlueError(PolyGlueStatus.invalidArgument);
         }
         return {{ name }}._(bits);
     }

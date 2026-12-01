@@ -22,7 +22,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_v
 
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }

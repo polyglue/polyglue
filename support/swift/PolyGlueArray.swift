@@ -20,7 +20,7 @@ enum PolyGlueArray {
 
     static func withView<Output>(_ value: [Swift.Bool], _ body: (polyglue_array_view) throws -> Output) throws -> Output {
         guard Swift.UInt64(value.count) <= polyglue_value_default_limit() else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_RESOURCE_EXHAUSTED)
+            throw PolyGlueRuntimeError(.resourceExhausted)
         }
 
         let bytes = Swift.ContiguousArray<Swift.UInt8>(value.lazy.map { $0 ? 1 : 0 })
@@ -53,7 +53,7 @@ enum PolyGlueArray {
         try PolyGlueProvider.check(status)
 
         guard let result else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+            throw PolyGlueRuntimeError(.invalidDescriptor)
         }
 
         return result
@@ -69,7 +69,7 @@ enum PolyGlueArray {
             cookie.assumingMemoryBound(to: Swift.Optional<Output>.self).pointee = value
             return POLYGLUE_OK
         } catch let error as PolyGlueRuntimeError {
-            return error.status
+            return error.code
         } catch {
             return POLYGLUE_INVALID_DESCRIPTOR
         }

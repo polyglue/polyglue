@@ -40,11 +40,11 @@ class Feed final : public feed::Feed {
 
         workers.emplace_back([producer = std::move(producer)]() mutable {
             for (const auto* title : {"first", "", "\xc3\xa9t\xc3\xa9"}) {
-                CHECK(producer.send(std::string(title)) == POLYGLUE_OK);
+                CHECK(producer.send(std::string(title)) == polyglue::Status::Ok);
             }
 
-            CHECK(producer.send(std::string("\xff")) == POLYGLUE_INVALID_ARGUMENT);
-            CHECK(producer.end() == POLYGLUE_OK);
+            CHECK(producer.send(std::string("\xff")) == polyglue::Status::InvalidArgument);
+            CHECK(producer.end() == polyglue::Status::Ok);
         });
 
         return std::move(source);
@@ -56,10 +56,10 @@ class Feed final : public feed::Feed {
         workers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
                 feed::Post post{"post " + std::to_string(index), {"a", std::string(static_cast<std::size_t>(index), 'x')}, index % 2 == 0 ? std::optional<int32_t>(index) : std::nullopt};
-                CHECK(producer.send(post) == POLYGLUE_OK);
+                CHECK(producer.send(post) == polyglue::Status::Ok);
             }
 
-            CHECK(producer.end() == POLYGLUE_OK);
+            CHECK(producer.end() == polyglue::Status::Ok);
         });
 
         return std::move(source);
@@ -69,7 +69,7 @@ class Feed final : public feed::Feed {
         auto [producer, source] = Batches::create(storedContext, 2);
 
         workers.emplace_back([producer = std::move(producer)]() mutable {
-            CHECK(producer.send({1, 2, 3}) == POLYGLUE_OK && producer.send({}) == POLYGLUE_OK && producer.end() == POLYGLUE_OK);
+            CHECK(producer.send({1, 2, 3}) == polyglue::Status::Ok && producer.send({}) == polyglue::Status::Ok && producer.end() == polyglue::Status::Ok);
         });
 
         return std::move(source);
@@ -80,7 +80,7 @@ class Feed final : public feed::Feed {
         auto [producer, source] = Posts::create(storedContext, 4);
 
         workers.emplace_back([producer = std::move(producer)]() mutable {
-            CHECK(producer.send(feed::Post{"kept", {"one", "two"}, 7}) == POLYGLUE_OK);
+            CHECK(producer.send(feed::Post{"kept", {"one", "two"}, 7}) == polyglue::Status::Ok);
             (void)producer.send(feed::Post{"dropped", {"three"}, std::nullopt});
             (void)producer.end();
         });

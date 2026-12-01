@@ -18,7 +18,7 @@ final class PolyGlueAsyncNotification: Swift.Sendable {
                     if released == POLYGLUE_OK {
                         continuation.resume(with: result)
                     } else {
-                        continuation.resume(throwing: PolyGlueRuntimeError(status: released))
+                        continuation.resume(throwing: PolyGlueRuntimeError(code: released))
                     }
                 }
             })
@@ -38,7 +38,7 @@ final class PolyGlueAsyncNotification: Swift.Sendable {
             if status != POLYGLUE_OK {
                 root.release()
                 _ = polyglue_async_operation_release(operation)
-                continuation.resume(throwing: PolyGlueRuntimeError(status: status))
+                continuation.resume(throwing: PolyGlueRuntimeError(code: status))
             }
         }
     }
@@ -53,7 +53,7 @@ final class PolyGlueAsyncNotification: Swift.Sendable {
             cookie.assumingMemoryBound(to: Swift.Optional<Output>.self).pointee = value
             return POLYGLUE_OK
         } catch let error as PolyGlueRuntimeError {
-            return error.status
+            return error.code
         } catch {
             return POLYGLUE_INVALID_DESCRIPTOR
         }

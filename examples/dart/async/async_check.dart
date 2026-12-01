@@ -10,7 +10,7 @@ void check(bool condition, String message) {
   }
 }
 
-Future<void> rejects(int status, Future<void> Function() operation) async {
+Future<void> rejects(PolyGlueStatus status, Future<void> Function() operation) async {
   try {
     await operation();
   } on PolyGlueError catch (error) {
@@ -45,7 +45,7 @@ Future<void> main(List<String> args) async {
           check(await messages.text(text) == text, 'Inline text changed');
           check(await messages.text('') == '', 'Empty text changed');
 
-          await rejects(13, () => messages.text('reject'));
+          await rejects(PolyGlueStatus.providerFailed, () => messages.text('reject'));
 
           final bytes = Uint8List.fromList([255, 0, 128]);
           final pending = messages.echo(Message(MessageText(text), bytes));
@@ -61,8 +61,8 @@ Future<void> main(List<String> args) async {
           final result = await observed;
           check(result.text.value == text && result.data.join(',') == '255,0,128', 'Deferred result changed');
 
-          final cancelled = rejects(14, () => messages.echo(Message(MessageText(text), bytes)));
-          await rejects(11, () async => context.close());
+          final cancelled = rejects(PolyGlueStatus.cancelled, () => messages.echo(Message(MessageText(text), bytes)));
+          await rejects(PolyGlueStatus.drainPending, () async => context.close());
           await cancelled;
           check(finish() == 14, 'Late provider completion must be cancelled');
         })

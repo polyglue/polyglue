@@ -15,7 +15,7 @@ class CppTranslator final : public Translator {
         const auto found = phrases.find({text, language});
 
         if (found == phrases.end()) {
-            throw polyglue::RuntimeError(POLYGLUE_INVALID_ARGUMENT);
+            throw polyglue::RuntimeError(polyglue::Status::InvalidArgument);
         }
 
         return found->second;

@@ -16,7 +16,7 @@ class Selector final : public app::async_example::ModeSelector::Provider {
     }
 
     void update(app::async_example::Mode mode, app::async_example::Access access, polyglue::Completion<app::async_example::Access> completion) override {
-        if (mode != app::async_example::Mode::Current || completion.complete(access) != POLYGLUE_OK) {
+        if (mode != app::async_example::Mode::Current || completion.complete(access) != polyglue::Status::Ok) {
             std::abort();
         }
     }
@@ -40,7 +40,7 @@ int main() {
         (void)Access::fromBits(2);
         return 1;
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != POLYGLUE_INVALID_ARGUMENT) {
+        if (error.status() != polyglue::Status::InvalidArgument) {
             return 1;
         }
     }
@@ -64,7 +64,7 @@ int main() {
         (void)client->update(static_cast<Mode>(0), Access::Read);
         return 1;
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != POLYGLUE_INVALID_ARGUMENT) {
+        if (error.status() != polyglue::Status::InvalidArgument) {
             return 1;
         }
     }

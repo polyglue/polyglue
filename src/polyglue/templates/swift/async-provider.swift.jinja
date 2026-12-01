@@ -39,8 +39,8 @@ Swift.Task {
         _ = {{ op.async_prefix }}_complete(completion{% if op.result.c_name != "void" %}, {{ to_c(op.result, "value") }}{% endif %})
 {% endif %}
     } catch let error as PolyGlueRuntimeError {
-        let valid = error.status > POLYGLUE_OK && error.status <= POLYGLUE_STATUS_LAST && error.status != POLYGLUE_DRAIN_PENDING && error.status != POLYGLUE_NOT_READY
-        _ = {{ op.async_prefix }}_fail(completion, valid ? error.status : POLYGLUE_PROVIDER_FAILED)
+        let valid = error.status != .ok && error.status != .drainPending && error.status != .notReady
+        _ = {{ op.async_prefix }}_fail(completion, valid ? error.code : POLYGLUE_PROVIDER_FAILED)
     } catch is Swift.CancellationError {
         _ = {{ op.async_prefix }}_fail(completion, POLYGLUE_CANCELLED)
     } catch {
@@ -51,7 +51,7 @@ return POLYGLUE_OK
 {% endfilter %}
 {% if throwing_input %}
     } catch let error as PolyGlueRuntimeError {
-        return error.status == POLYGLUE_OK ? POLYGLUE_PROVIDER_FAILED : error.status
+        return error.status == .ok ? POLYGLUE_PROVIDER_FAILED : error.code
     } catch {
         return POLYGLUE_PROVIDER_FAILED
     }

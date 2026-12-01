@@ -31,7 +31,7 @@ class Broker final : public agents::Broker::Provider {
    public:
     void hire(std::string name, polyglue::Completion<std::shared_ptr<agents::Agent>> completion) override {
         hired = std::make_shared<Agent>(std::move(name));
-        CHECK(completion.complete(hired) == POLYGLUE_OK);
+        CHECK(completion.complete(hired) == polyglue::Status::Ok);
     }
 
     void introduce(std::shared_ptr<agents::Agent> agent, std::string greeting, polyglue::Completion<std::string> completion) override {
@@ -74,7 +74,7 @@ int main() {
         }();
 
         CHECK(broker->introduced->name() == "Bo");
-        CHECK(broker->pending->complete(broker->pendingGreeting + " " + broker->introduced->name()) == POLYGLUE_OK);
+        CHECK(broker->pending->complete(broker->pendingGreeting + " " + broker->introduced->name()) == polyglue::Status::Ok);
         broker->pending.reset();
         broker->introduced.reset();
         CHECK(introduced.get() == "Hello Bo");

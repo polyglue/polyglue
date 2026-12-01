@@ -14,7 +14,7 @@ class ProviderReference {
         const auto status = polyglue_provider_retain(owner, &storedOwned);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
     }
 

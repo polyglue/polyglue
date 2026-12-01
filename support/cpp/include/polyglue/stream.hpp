@@ -27,7 +27,7 @@ class StreamSignal {
         const auto status = watch(ticket, &notification);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         (void)owned.release();
@@ -77,7 +77,7 @@ class StreamSubscription {
         const auto status = polyglue_stream_request(storedSubscription, count);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
     }
 
@@ -85,7 +85,7 @@ class StreamSubscription {
         const auto status = polyglue_stream_cancel(storedSubscription);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
     }
 
@@ -101,7 +101,7 @@ class StreamSubscription {
             }
 
             if (status != POLYGLUE_OK) {
-                throw RuntimeError(status);
+                throw RuntimeError(StatusCode::from(status));
             }
 
             // An owned element stays in the event until it is copied, and the guard releases it on every path.
@@ -112,7 +112,7 @@ class StreamSubscription {
             }
 
             if (event.status != POLYGLUE_OK) {
-                throw RuntimeError(event.status);
+                throw RuntimeError(StatusCode::from(event.status));
             }
 
             return std::nullopt;
@@ -167,7 +167,7 @@ class StreamSource {
         const auto status = polyglue_stream_subscribe(storedSource, &subscription);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         return StreamSubscription<T, Traits>(subscription);
@@ -195,14 +195,14 @@ class StreamProducer {
         }
     }
 
-    polyglue_status offer(const T& value) { return Traits::offer(storedProducer, value); }
+    Status offer(const T& value) { return StatusCode::from(Traits::offer(storedProducer, value)); }
 
     // Waits for demand and capacity instead of dropping the item. Returns the status that ended the wait.
-    polyglue_status send(const T& value) {
+    Status send(const T& value) {
         for (;;) {
             const auto status = offer(value);
 
-            if (status != POLYGLUE_NOT_READY) {
+            if (status != Status::NotReady) {
                 return status;
             }
 
@@ -210,7 +210,7 @@ class StreamProducer {
         }
     }
 
-    polyglue_status end(polyglue_status status = POLYGLUE_OK) noexcept { return polyglue_stream_end(storedProducer, status); }
+    Status end(Status status = Status::Ok) noexcept { return StatusCode::from(polyglue_stream_end(storedProducer, StatusCode::code(status))); }
 
    private:
     polyglue_token storedProducer{};
@@ -223,7 +223,7 @@ std::pair<StreamProducer<T, Traits>, StreamSource<T, Traits>> StreamSource<T, Tr
     const auto status = polyglue_stream_create(scope, capacity, &producer, &source);
 
     if (status != POLYGLUE_OK) {
-        throw RuntimeError(status);
+        throw RuntimeError(StatusCode::from(status));
     }
 
     return {StreamProducer<T, Traits>(producer), StreamSource(source)};

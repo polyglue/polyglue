@@ -23,7 +23,7 @@
                 try PolyGlueAsyncNotification.check(status)
 
                 guard let output else {
-                    throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+                    throw PolyGlueRuntimeError(.invalidDescriptor)
                 }
 
                 return output

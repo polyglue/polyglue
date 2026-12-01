@@ -15,6 +15,7 @@ import polyglue.support.PolyGlueContext
 import polyglue.support.PolyGlueProvider
 import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 internal object ArrayChecks {
     fun verify(control: LongArray, context: PolyGlueContext) = runBlocking {
@@ -142,10 +143,10 @@ internal object ArrayChecks {
         check(store.texts(requested) == requested && store.texts(emptyList()).isEmpty())
         check(store.echo(Series()).names == listOf("first", "", "first"))
         val invalid = runCatching { store.texts(listOf("\uD800")) }.exceptionOrNull()
-        check(invalid is PolyGlueRuntimeError && invalid.status == 1)
+        check(invalid is PolyGlueRuntimeError && invalid.status == PolyGlueStatus.InvalidArgument)
         val oversized = java.util.Collections.nCopies(4_194_305, "")
         val tooLarge = runCatching { store.texts(oversized) }.exceptionOrNull()
-        check(tooLarge is PolyGlueRuntimeError && tooLarge.status == 10)
+        check(tooLarge is PolyGlueRuntimeError && tooLarge.status == PolyGlueStatus.ResourceExhausted)
 
         val leaf = byteArrayOf(0, -1)
         val source = mutableListOf(leaf, byteArrayOf(), leaf)

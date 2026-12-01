@@ -14,7 +14,7 @@ final class NativeContext {
     }
 
     if (_busy) {
-      throw const PolyGlueError(9);
+      throw const PolyGlueError(PolyGlueStatus.invalidState);
     }
 
     _busy = true;

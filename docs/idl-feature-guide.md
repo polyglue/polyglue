@@ -150,7 +150,7 @@ val name = store.rename("draft")
 val digest = store.checksum(byteArrayOf(1, 2, 3))
 ```
 
-Each call copies the text or bytes, so the receiver owns its own value. Invalid UTF-8 is rejected with `POLYGLUE_INVALID_ARGUMENT` or `POLYGLUE_INVALID_DESCRIPTOR`.
+Each call copies the text or bytes, so the receiver owns its own value. Invalid UTF-8 is rejected with the invalid argument status, or the invalid descriptor status when a provider returns it.
 
 ## Records and default values
 

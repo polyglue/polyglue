@@ -9,7 +9,7 @@ final class CheckingStore implements Store {
 
   @override
   String text(String input) => switch (input) {
-    'provider error' => throw const PolyGlueError(13),
+    'provider error' => throw const PolyGlueError(PolyGlueStatus.providerFailed),
     'invalid Dart result' => String.fromCharCode(0xd800),
     _ => input,
   };

@@ -1,6 +1,7 @@
 {% include "kotlin/package.kt.jinja" %}
 
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 import polyglue.support.allocateScalarArray
 import polyglue.support.decodeScalarArray
 
@@ -16,11 +17,11 @@ internal fun polyglueWrite_{{ array.c_name }}(value: {{ profile.type(array) }}, 
     val buffer = allocateScalarArray(value.size, {{ width }})
 
     for (item in value) {
-        if (buffer.remaining() < {{ width }}) throw PolyGlueRuntimeError(failure)
+        if (buffer.remaining() < {{ width }}) throw PolyGlueRuntimeError(PolyGlueStatus.of(failure))
         buffer.put{{ method }}({% if element == "Boolean" %}if (item) 1 else 0{% else %}item{% if element != signed %}.to{{ signed }}(){% endif %}{% endif %})
     }
 
-    if (buffer.hasRemaining()) throw PolyGlueRuntimeError(failure)
+    if (buffer.hasRemaining()) throw PolyGlueRuntimeError(PolyGlueStatus.of(failure))
     return buffer.array()
 }
 
@@ -50,7 +51,7 @@ internal fun polyglueRead_{{ array.c_name }}(value: kotlin.ByteArray?): {{ profi
         when (buffer.get().toInt()) {
             0 -> false
             1 -> true
-            else -> throw PolyGlueRuntimeError(2)
+            else -> throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)
         }
     }
 {% else %}

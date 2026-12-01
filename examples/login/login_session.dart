@@ -24,7 +24,7 @@ final class LoginSession implements LoginService {
     final release = library.lookupFunction<_ControlNative, _ControlDart>('polyglue_login_release_worker');
     final slot = allocate(sizeOf<IntPtr>()).cast<Pointer<_Worker>>();
     if (slot == nullptr) {
-      throw const PolyGlueError(10);
+      throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
     }
 
     try {
@@ -66,7 +66,7 @@ final class LoginSession implements LoginService {
   @override
   Future<Result<Session, LoginError>> login(String email, String password) {
     if (_shutdown != null) {
-      return Future.error(const PolyGlueError(4));
+      return Future.error(const PolyGlueError(PolyGlueStatus.staleHandle));
     }
 
     final call = _bindings.connectLoginService(_owner, (service) => service.login(email, password));

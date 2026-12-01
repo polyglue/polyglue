@@ -19,13 +19,13 @@ class ValueListStore final : public lists::Store::Provider {
     lists::Scalars scalars(lists::Scalars input) override { return input; }
 
     void later(std::string, Names input, polyglue::Completion<Names> completion) override {
-        if (completion.complete(input) != POLYGLUE_OK) {
+        if (completion.complete(input) != polyglue::Status::Ok) {
             std::abort();
         }
     }
 
     void bits(std::vector<bool> input, polyglue::Completion<std::vector<bool>> completion) override {
-        if (completion.complete(input) != POLYGLUE_OK) {
+        if (completion.complete(input) != polyglue::Status::Ok) {
             std::abort();
         }
     }
@@ -62,7 +62,7 @@ extern "C" int polyglue_fixture_check_value_list_store(polyglue_token owner) {
         try {
             (void)store->later("limit", {}).get();
         } catch (const polyglue::RuntimeError& error) {
-            return error.status() == POLYGLUE_RESOURCE_EXHAUSTED;
+            return error.status() == polyglue::Status::ResourceExhausted;
         }
     } catch (...) {
         return 0;

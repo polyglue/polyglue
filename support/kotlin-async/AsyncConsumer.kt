@@ -13,7 +13,7 @@ internal class AsyncConsumer<T>(private val continuation: CancellableContinuatio
             outcome = Result.success(decode(words, bytes))
             0
         } catch (error: PolyGlueRuntimeError) {
-            error.status
+            error.status.code
         } catch (_: OutOfMemoryError) {
             10
         } catch (_: Throwable) {
@@ -23,9 +23,9 @@ internal class AsyncConsumer<T>(private val continuation: CancellableContinuatio
 
     fun complete(status: Int) {
         val result = when (status) {
-            0 -> outcome ?: Result.failure(PolyGlueRuntimeError(2))
+            0 -> outcome ?: Result.failure(PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor))
             14 -> Result.failure(CancellationException("Native operation cancelled"))
-            else -> Result.failure(PolyGlueRuntimeError(status))
+            else -> Result.failure(PolyGlueRuntimeError(PolyGlueStatus.of(status)))
         }
 
         continuation.resumeWith(result)

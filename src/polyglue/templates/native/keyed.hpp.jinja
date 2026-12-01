@@ -27,7 +27,7 @@ struct Conversion<{{ keyed.c_name }}> {
     {% endif %}
 
             if (!inserted) {
-                throw ::polyglue::RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
+                throw ::polyglue::RuntimeError(::polyglue::Status::InvalidDescriptor);
             }
         }
 

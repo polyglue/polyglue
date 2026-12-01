@@ -17,7 +17,7 @@ public value class {{ definition.type.cpp_name }} private constructor(public val
 
         public fun fromBits(value: kotlin.UInt): {{ definition.type.cpp_name }} {
             if ((value and {{ definition.known_mask }}u.inv()) != 0u) {
-                throw polyglue.support.PolyGlueRuntimeError(1)
+                throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)
             }
 
             return {{ definition.type.cpp_name }}(value)

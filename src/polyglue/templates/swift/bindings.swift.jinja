@@ -106,7 +106,7 @@ private func polyglue_swift_{{ op.function }}(_ cookie: UnsafeMutableRawPointer?
         return POLYGLUE_OK
 {% endif %}
     } catch let error as PolyGlueRuntimeError {
-        return error.status == POLYGLUE_OK ? POLYGLUE_PROVIDER_FAILED : error.status
+        return error.status == .ok ? POLYGLUE_PROVIDER_FAILED : error.code
     } catch {
         return POLYGLUE_PROVIDER_FAILED
     }
@@ -175,7 +175,7 @@ public func bind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in c
 
     guard status == POLYGLUE_OK else {
         cookie.release()
-        throw PolyGlueRuntimeError(status: status)
+        throw PolyGlueRuntimeError(code: status)
     }
 
     return PolyGlueProvider(taking: owner)
@@ -189,7 +189,7 @@ public func connect(_ type: (any {{ interface.cpp_name }}).Type, using owner: Po
 
     guard status == POLYGLUE_OK else {
         _ = polyglue_provider_release(token)
-        throw PolyGlueRuntimeError(status: status)
+        throw PolyGlueRuntimeError(code: status)
     }
 
     return polyglue_swift_{{ interface.c_name }}_Proxy(taking: token, context: context)

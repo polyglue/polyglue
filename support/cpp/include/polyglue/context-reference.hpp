@@ -14,7 +14,7 @@ class ContextReference {
         const auto status = polyglue_context_reference(ticket, &storedOwned);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
     }
 

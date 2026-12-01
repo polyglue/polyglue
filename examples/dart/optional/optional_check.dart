@@ -55,7 +55,7 @@ Future<void> main(List<String> args) async {
             await preferences.lookup('fail');
             throw StateError('Expected an invocation failure');
           } on PolyGlueError catch (error) {
-            check(error.status == 13, 'Runtime failure must stay separate from absence');
+            check(error.status == PolyGlueStatus.providerFailed, 'Runtime failure must stay separate from absence');
           }
         })
         .timeout(const Duration(seconds: 10));

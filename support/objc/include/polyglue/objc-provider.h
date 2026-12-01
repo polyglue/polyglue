@@ -2,10 +2,9 @@
 
 #import <Foundation/Foundation.h>
 #include <polyglue/abi.h>
+#import <polyglue/objc-status.h>
 
 NS_ASSUME_NONNULL_BEGIN
-
-FOUNDATION_EXPORT NSErrorDomain const PolyGlueObjcErrorDomain;
 
 NS_SWIFT_NAME(ObjcProvider)
 __attribute__((objc_subclassing_restricted))

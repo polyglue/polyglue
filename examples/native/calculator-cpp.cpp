@@ -68,7 +68,7 @@ int main() {
         (void)proxy->sum({-1, 0});
         return EXIT_FAILURE;
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != POLYGLUE_PROVIDER_FAILED) {
+        if (error.status() != polyglue::Status::ProviderFailed) {
             return EXIT_FAILURE;
         }
     }

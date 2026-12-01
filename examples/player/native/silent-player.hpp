@@ -34,7 +34,7 @@ class SilentPlayer final : public MediaPlayer {
             const std::lock_guard lock(mutex);
 
             if (!loadedUrl) {
-                throw polyglue::RuntimeError(POLYGLUE_INVALID_STATE);
+                throw polyglue::RuntimeError(polyglue::Status::InvalidState);
             }
 
             playing = true;

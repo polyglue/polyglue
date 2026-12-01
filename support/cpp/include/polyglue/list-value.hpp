@@ -65,7 +65,7 @@ class ListValue {
         std::unique_ptr<void, decltype(&std::free)> storage(std::malloc(values.size() * sizeof(Storage)), std::free);
 
         if (!storage) {
-            throw RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
+            throw RuntimeError(Status::ResourceExhausted);
         }
 
         auto* output = static_cast<Storage*>(storage.get());
@@ -84,7 +84,7 @@ class ListValue {
         const auto status = polyglue_array_validate(kind, view);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         return materializeNominal<Storage, Element, Decode>(view);
@@ -98,7 +98,7 @@ class ListValue {
                 *static_cast<std::vector<Element>*>(cookie) = materializeNominal<Storage, Element, Decode>(view);
                 return POLYGLUE_OK;
             } catch (const RuntimeError& error) {
-                return error.status();
+                return StatusCode::code(error.status());
             } catch (const std::bad_alloc&) {
                 return POLYGLUE_RESOURCE_EXHAUSTED;
             } catch (...) {
@@ -108,7 +108,7 @@ class ListValue {
         const auto status = polyglue_array_read(owner, kind, reader, &result);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         return result;
@@ -119,7 +119,7 @@ class ListValue {
         const auto status = polyglue_list_validate(kind<Element>(), view);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         std::vector<Element> result;
@@ -162,7 +162,7 @@ class ListValue {
         const auto status = polyglue_list_read(owner, kind<Element>(), read, &result);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         return result;
@@ -184,7 +184,7 @@ class ListValue {
 
     void reserve(std::size_t count, std::size_t width) {
         if (count > POLYGLUE_DEFAULT_MAX_VALUE_BYTES / width || count > (POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - storedBytes) / width) {
-            throw RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
+            throw RuntimeError(Status::ResourceExhausted);
         }
 
         storedBytes += count * width;

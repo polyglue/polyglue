@@ -25,7 +25,7 @@ static void verifyCppProvider(polyglue_token context) {
     id<CalcCalculator> calculator = CalcCalculatorConnect(owner, &error);
     require(calculator != nil && error == nil);
     require([owner closeWithError:&error]);
-    require(CalcCalculatorConnect(owner, &error) == nil && error.code == POLYGLUE_STALE_HANDLE);
+    require(CalcCalculatorConnect(owner, &error) == nil && error.code == PolyGlueStatusStaleHandle);
 
     CalcOperands *operands = [[CalcOperands alloc] initWithLeftValue:INT32_MAX rightValue:23];
 
@@ -48,7 +48,7 @@ static void verifyCppProvider(polyglue_token context) {
 
     CalcOperands *invalid = [[CalcOperands alloc] initWithLeftValue:-1 rightValue:0];
     require([calculator sum:invalid error:&error] == nil);
-    require([error.domain isEqualToString:PolyGlueObjcErrorDomain] && error.code == POLYGLUE_PROVIDER_FAILED);
+    require([error.domain isEqualToString:PolyGlueObjcErrorDomain] && error.code == PolyGlueStatusProviderFailed);
 }
 
 static void verifyObjcProvider(polyglue_token context) {
@@ -74,7 +74,7 @@ static void verifyObjcProvider(polyglue_token context) {
         weakRejected = provider;
         NSError *error = nil;
         require(CalcCalculatorBind(provider, context, &error) == nil);
-        require(error.code == POLYGLUE_CLOSED_CONTEXT);
+        require(error.code == PolyGlueStatusClosedContext);
     }
 
     require(weakRejected == nil);
@@ -114,7 +114,7 @@ static void verifyServiceSlot(void) {
 
     require([CalcCalculatorService clearWithError:&error]);
     awaitSignal(changed);
-    require([service sum:[[CalcOperands alloc] initWithLeftValue:2 rightValue:3] error:&error] == nil && error.code == POLYGLUE_MISSING_SERVICE);
+    require([service sum:[[CalcOperands alloc] initWithLeftValue:2 rightValue:3] error:&error] == nil && error.code == PolyGlueStatusMissingService);
     [observation close];
 }
 

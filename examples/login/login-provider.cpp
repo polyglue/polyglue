@@ -16,7 +16,7 @@ class Login final : public auth::LoginService::Provider {
         LoginRequest request{std::move(email), std::move(password), std::move(completion)};
         const auto status = storedWorker.submit(std::move(request));
 
-        if (status != POLYGLUE_OK) {
+        if (status != polyglue::Status::Ok) {
             (void)request.completion.fail(status);
         }
     }

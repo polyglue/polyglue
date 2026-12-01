@@ -13,14 +13,34 @@ def defined_statuses() -> list[str]:
     return [values[index] for index in range(last + 1)]
 
 
+def pascal(name: str) -> str:
+    return "".join(part.capitalize() for part in name.split("_"))
+
+
+def camel(name: str) -> str:
+    head = pascal(name)
+    return head[:1].lower() + head[1:]
+
+
 def test_every_target_names_the_complete_status_set_in_abi_order():
     expected = defined_statuses()
-    tables = {"status.cpp": ("core/src/status.cpp", r"\{\n(.*?)\n\};"), "Kotlin": ("kotlin/PolyGlueRuntimeError.kt", r"listOf\((.*?)\)"), "Dart": ("dart/runtime/polyglue_error.dart", r"_names = \[(.*?)\];"), "JavaScript": ("wasm/polyglue-error.mjs", r"Object\.freeze\(\[(.*?)\]\)")}
+    tables = {
+        "status.cpp": ("core/src/status.cpp", r"\{\n(.*?)\n\};", r"\"([A-Z_]+)\"", expected),
+        "C++": ("cpp/include/polyglue/status.hpp", r"\{\n(.*?)\n\};", r"(\w+) = POLYGLUE_", [pascal(name) for name in expected]),
+        "Objective-C": ("objc/include/polyglue/objc-status.h", r"\{\n(.*?)\n\}", r"PolyGlueStatus(\w+) = POLYGLUE_", [pascal(name) for name in expected]),
+        "Swift": ("swift/PolyGlueStatus.swift", r"\{\n(.*?)\n\}", r"case (\w+) = \d+", [camel(name) for name in expected]),
+        "Kotlin": ("kotlin/PolyGlueStatus.kt", r"\{\n(.*?);", r"(\w+)\(\d+\)", [pascal(name) for name in expected]),
+        "Dart": ("dart/runtime/polyglue_status.dart", r"\{\n(.*?);", r"(\w+)", [camel(name) for name in expected]),
+        "JavaScript": ("wasm/polyglue-error.mjs", r"Object\.freeze\(\[(.*?)\]\)", r"\"(\w+)\"", [camel(name) for name in expected]),
+    }
 
     assert len(expected) == 30
     assert {"NOT_READY", "CLOSED_ATTACHMENT", "WRONG_EXECUTOR", "DEADLINE_EXCEEDED"} <= set(expected)
 
-    for label, (path, pattern) in tables.items():
+    for label, (path, pattern, entry, names) in tables.items():
         source = (SUPPORT / path).read_text(encoding="utf-8")
         table = re.search(pattern, source, re.DOTALL).group(1)
-        assert re.findall(r"[\"']([A-Z_]+)[\"']", table) == expected, label
+        assert re.findall(entry, table) == names, label
+
+    swift = (SUPPORT / "swift/PolyGlueStatus.swift").read_text(encoding="utf-8")
+    assert [int(code) for code in re.findall(r"case \w+ = (\d+)", swift)] == list(range(len(expected)))

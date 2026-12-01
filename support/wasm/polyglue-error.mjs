@@ -1,11 +1,22 @@
-const names = Object.freeze(["OK", "INVALID_ARGUMENT", "INVALID_DESCRIPTOR", "INVALID_ORIGIN", "STALE_HANDLE", "WRONG_HANDLE_KIND", "INCOMPATIBLE_CONTRACT", "INCOMPATIBLE_ABI", "CLOSED_CONTEXT", "INVALID_STATE", "RESOURCE_EXHAUSTED", "DRAIN_PENDING", "INTERNAL_ERROR", "PROVIDER_FAILED", "CANCELLED", "HOST_LOST", "NOT_READY", "SCHEDULER_REJECTED", "CLOSED_ATTACHMENT", "MISSING_SERVICE", "MISSING_STATIC_BINDING", "DUPLICATE_STATIC_BINDING", "UNSUPPORTED_CAPABILITY", "UNAVAILABLE_PLATFORM", "WRONG_EXECUTOR", "UNSUPPORTED_SYNC", "REENTRANT_WAIT", "CONVERSION_FAILED", "PRECISION_LOSS", "DEADLINE_EXCEEDED"]);
+const statuses = Object.freeze(["ok", "invalidArgument", "invalidDescriptor", "invalidOrigin", "staleHandle", "wrongHandleKind", "incompatibleContract", "incompatibleAbi", "closedContext", "invalidState", "resourceExhausted", "drainPending", "internalError", "providerFailed", "cancelled", "hostLost", "notReady", "schedulerRejected", "closedAttachment", "missingService", "missingStaticBinding", "duplicateStaticBinding", "unsupportedCapability", "unavailablePlatform", "wrongExecutor", "unsupportedSync", "reentrantWait", "conversionFailed", "precisionLoss", "deadlineExceeded"]);
+
+// A code outside the ABI range is an internal error, because the ABI gives it no other meaning.
+export function statusOf(code) {
+    return statuses[code] ?? "internalError";
+}
+
+export function codeOf(status) {
+    return statuses.indexOf(status);
+}
 
 export class PolyGlueError extends Error {
     constructor(status) {
-        const name = names[status] ?? "UNKNOWN_STATUS";
-        super(`PolyGlue status ${name} (${status})`);
+        if (status === "ok" || !statuses.includes(status)) {
+            throw new TypeError(`Unknown PolyGlue failure status ${String(status)}`);
+        }
+
+        super(`PolyGlue status ${status}`);
         this.name = "PolyGlueError";
         this.status = status;
-        this.statusName = name;
     }
 }

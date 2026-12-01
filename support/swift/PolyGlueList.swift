@@ -24,7 +24,7 @@ enum PolyGlueList {
         try PolyGlueProvider.check(status)
 
         guard let result else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+            throw PolyGlueRuntimeError(.invalidDescriptor)
         }
 
         return result
@@ -49,7 +49,7 @@ enum PolyGlueList {
             cookie.assumingMemoryBound(to: Swift.Optional<[Element]>.self).pointee = result
             return POLYGLUE_OK
         } catch let error as PolyGlueRuntimeError {
-            return error.status
+            return error.code
         } catch {
             return POLYGLUE_INVALID_DESCRIPTOR
         }
@@ -64,7 +64,7 @@ enum PolyGlueList {
         for value in values {
             let length = bytes(value).count
             guard Swift.UInt64(length) <= limit - Swift.UInt64(size) else {
-                throw PolyGlueRuntimeError(status: POLYGLUE_RESOURCE_EXHAUSTED)
+                throw PolyGlueRuntimeError(.resourceExhausted)
             }
             size += length
         }

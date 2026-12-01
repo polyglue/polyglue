@@ -71,12 +71,12 @@ class CalculatorChecks {
             try {
                 (void)calculator.sum({-1, 0});
             } catch (const polyglue::RuntimeError& error) {
-                return error.status() == POLYGLUE_PROVIDER_FAILED ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
+                return error.status() == polyglue::Status::ProviderFailed ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
             }
 
             return POLYGLUE_INTERNAL_ERROR;
         } catch (const polyglue::RuntimeError& error) {
-            return error.status();
+            return polyglue::StatusCode::code(error.status());
         } catch (...) {
             return POLYGLUE_INTERNAL_ERROR;
         }
@@ -89,7 +89,7 @@ extern "C" polyglue_status verify_foreign_calculator(polyglue_token owner) {
     try {
         return calculator::CalculatorChecks::verifyOnOtherThread(calculator::Calculator::connect(owner));
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }
@@ -100,7 +100,7 @@ extern "C" polyglue_status set_cpp_calculator_service(void) {
         polyglue::ServiceRegistry::set<calculator::Calculator>(std::make_shared<calculator::NativeCalculator>());
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }
@@ -110,7 +110,7 @@ extern "C" polyglue_status verify_calculator_service(void) {
     try {
         return calculator::CalculatorChecks::verifyOnOtherThread(polyglue::ServiceRegistry::get<calculator::Calculator>());
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }

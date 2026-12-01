@@ -27,7 +27,7 @@ void HttpLoginWorker::authenticate(const std::string& endpoint, const LoginReque
     const std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
 
     if (!curl) {
-        (void)request.completion.fail(POLYGLUE_RESOURCE_EXHAUSTED);
+        (void)request.completion.fail(polyglue::Status::ResourceExhausted);
         return;
     }
 
@@ -38,7 +38,7 @@ void HttpLoginWorker::authenticate(const std::string& endpoint, const LoginReque
     const auto password = escape(request.password);
 
     if (!email || !password) {
-        (void)request.completion.fail(POLYGLUE_RESOURCE_EXHAUSTED);
+        (void)request.completion.fail(polyglue::Status::ResourceExhausted);
         return;
     }
 
@@ -49,21 +49,21 @@ void HttpLoginWorker::authenticate(const std::string& endpoint, const LoginReque
     };
 
     if (!configure(CURLOPT_URL, endpoint.c_str()) || !configure(CURLOPT_NOPROXY, "*") || !configure(CURLOPT_NOSIGNAL, 1L) || !configure(CURLOPT_TIMEOUT_MS, 5000L) || !configure(CURLOPT_POSTFIELDS, body.c_str()) || !configure(CURLOPT_WRITEFUNCTION, writeResponse) || !configure(CURLOPT_WRITEDATA, &response)) {
-        (void)request.completion.fail(POLYGLUE_INTERNAL_ERROR);
+        (void)request.completion.fail(polyglue::Status::InternalError);
         return;
     }
 
     long status = 0;
 
     if (curl_easy_perform(curl.get()) != CURLE_OK || curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status) != CURLE_OK) {
-        (void)request.completion.fail(POLYGLUE_PROVIDER_FAILED);
+        (void)request.completion.fail(polyglue::Status::ProviderFailed);
         return;
     }
 
     switch (status) {
         case 200:
             if (response.empty()) {
-                (void)request.completion.fail(POLYGLUE_INVALID_DESCRIPTOR);
+                (void)request.completion.fail(polyglue::Status::InvalidDescriptor);
                 return;
             }
 
@@ -76,7 +76,7 @@ void HttpLoginWorker::authenticate(const std::string& endpoint, const LoginReque
             (void)request.completion.complete(LoginResult::failure(LoginError::Unavailable));
             return;
         default:
-            (void)request.completion.fail(POLYGLUE_PROVIDER_FAILED);
+            (void)request.completion.fail(polyglue::Status::ProviderFailed);
     }
 }
 
@@ -87,27 +87,27 @@ HttpLoginWorker::~HttpLoginWorker() {
     drain();
 }
 
-polyglue_status HttpLoginWorker::submit(LoginRequest&& request) {
+polyglue::Status HttpLoginWorker::submit(LoginRequest&& request) {
     {
         const std::lock_guard lock(storedMutex);
 
         if (closing) {
-            return POLYGLUE_INVALID_STATE;
+            return polyglue::Status::InvalidState;
         }
 
         if (pending) {
-            return POLYGLUE_SCHEDULER_REJECTED;
+            return polyglue::Status::SchedulerRejected;
         }
 
         if (request.email.size() > maxFieldSize || request.password.size() > maxFieldSize) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return polyglue::Status::InvalidArgument;
         }
 
         pending.emplace(std::move(request));
     }
 
     ready.notify_one();
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }
 
 void HttpLoginWorker::drain() {
@@ -144,9 +144,9 @@ void HttpLoginWorker::run() noexcept {
                 authenticate(storedEndpoint, *request);
             }
         } catch (const std::bad_alloc&) {
-            (void)request->completion.fail(POLYGLUE_RESOURCE_EXHAUSTED);
+            (void)request->completion.fail(polyglue::Status::ResourceExhausted);
         } catch (...) {
-            (void)request->completion.fail(POLYGLUE_PROVIDER_FAILED);
+            (void)request->completion.fail(polyglue::Status::ProviderFailed);
         }
     }
 }

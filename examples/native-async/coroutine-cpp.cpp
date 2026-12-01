@@ -53,14 +53,14 @@ struct Task {
 class Echo final : public Messages::Provider {
    public:
     void echo(app::async_example::Message input, polyglue::Completion<app::async_example::Message> completion) override {
-        if (completion.complete(input) != POLYGLUE_OK) {
+        if (completion.complete(input) != polyglue::Status::Ok) {
             std::abort();
         }
     }
 
     void text(std::string input, polyglue::Completion<std::string> completion) override {
         if (input == "inline") {
-            CHECK(completion.complete(input) == POLYGLUE_OK);
+            CHECK(completion.complete(input) == polyglue::Status::Ok);
             return;
         }
 
@@ -99,7 +99,7 @@ int main() {
 
     auto delayed = Relay::run(*client, "later");
     CHECK(!delayed.handle.done() && echo->pending);
-    std::thread providerThread([echo] { CHECK(echo->pending->complete(echo->value) == POLYGLUE_OK); });
+    std::thread providerThread([echo] { CHECK(echo->pending->complete(echo->value) == polyglue::Status::Ok); });
     const auto providerId = providerThread.get_id();
     providerThread.join();
     CHECK(delayed.handle.done() && !delayed.handle.promise().error);

@@ -12,7 +12,7 @@ final class ProviderOwner {
   R withNativeOwner<R>(R Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>) use) {
     final token = _token;
     if (token == nullptr || _closing) {
-      throw const PolyGlueError(4);
+      throw const PolyGlueError(PolyGlueStatus.staleHandle);
     }
 
     _borrows++;
@@ -34,7 +34,7 @@ final class ProviderOwner {
     }
 
     if (_borrows != 0) {
-      throw const PolyGlueError(9);
+      throw const PolyGlueError(PolyGlueStatus.invalidState);
     }
 
     _closing = true;

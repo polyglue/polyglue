@@ -179,7 +179,7 @@ Implement the protocol in a normal Objective-C class. Return `nil` or `NO` and s
 - (CalcAnswer *)sum:(CalcOperands *)input error:(NSError **)error {
     if (input.leftValue < 0) {
         if (error != NULL) {
-            *error = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:POLYGLUE_PROVIDER_FAILED userInfo:nil];
+            *error = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:PolyGlueStatusProviderFailed userInfo:nil];
         }
         return nil;
     }
@@ -218,7 +218,7 @@ extern "C" polyglue_status call_calculator(polyglue_token owner) {
         const auto answer = calculator->sum({2, 3});
         return answer.value == 5 ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }
@@ -229,7 +229,7 @@ A token from `retainNativeOwner:error:` needs exactly one `polyglue_provider_rel
 
 ### Errors
 
-Every generated method takes an `NSError **` as its last argument. On failure it returns `nil` or `NO` and fills the error. The error domain is `PolyGlueObjcErrorDomain` and the code is a PolyGlue status such as `POLYGLUE_PROVIDER_FAILED` or `POLYGLUE_INVALID_ARGUMENT`. When a provider throws an exception, in any language, the caller gets `POLYGLUE_PROVIDER_FAILED`. An Objective-C provider that sets an error from `PolyGlueObjcErrorDomain` passes its code through, and any other error becomes `POLYGLUE_PROVIDER_FAILED`. Exceptions never cross from one language into another.
+Every generated method takes an `NSError **` as its last argument. On failure it returns `nil` or `NO` and fills the error. The error domain is `PolyGlueObjcErrorDomain` and the code is a `PolyGlueStatus` such as `PolyGlueStatusProviderFailed` or `PolyGlueStatusInvalidArgument`. Swift imports these errors as `ObjcStatus`, so `catch ObjcStatus.providerFailed` works. When a provider throws an exception, in any language, the caller gets `PolyGlueStatusProviderFailed`. An Objective-C provider that sets an error from `PolyGlueObjcErrorDomain` passes its code through, and any other error becomes `PolyGlueStatusProviderFailed`. Exceptions never cross from one language into another.
 
 ## Use it from Swift
 
@@ -293,7 +293,7 @@ id<CalcCalculator> calculator = [CalcCalculatorService getWithError:&error];
 CalcAnswer *answer = [calculator sum:[[CalcOperands alloc] initWithLeftValue:2 rightValue:3] error:&error];
 ```
 
-`getWithError:` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. A call made while the slot is empty fails with `POLYGLUE_MISSING_SERVICE`. The last set wins, `clearWithError:` empties the slot and never brings back an earlier implementation, and `containsWithError:` tells you whether the slot holds an implementation right now.
+`getWithError:` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. A call made while the slot is empty fails with `PolyGlueStatusMissingService`. The last set wins, `clearWithError:` empties the slot and never brings back an earlier implementation, and `containsWithError:` tells you whether the slot holds an implementation right now.
 
 Other languages call your implementation from their own threads, so protect its data with `@synchronized` or another lock. After the data changes, call `notifyWithError:`. Observers get a block on the dispatch queue they choose after every set, clear and notify. Keep the observation while you want signals, and call `close` to stop.
 
@@ -370,7 +370,7 @@ NSString *text = [store text:@"Olá" error:&error];
 NSData *data = [store binary:[NSData dataWithBytes:"\x00\xff" length:2] error:&error];
 ```
 
-Text keeps the exact characters, including an embedded NUL. A string with broken UTF-16 fails with `POLYGLUE_INVALID_ARGUMENT`.
+Text keeps the exact characters, including an embedded NUL. A string with broken UTF-16 fails with `PolyGlueStatusInvalidArgument`.
 
 ### Enums
 
@@ -391,7 +391,7 @@ if ([store mode:PolyGlueDemoModeBusy result:&mode error:&error]) {
 }
 ```
 
-A value that the enum does not declare fails the call. It fails with `POLYGLUE_INVALID_ARGUMENT` as an argument and with `POLYGLUE_INVALID_DESCRIPTOR` as a result.
+A value that the enum does not declare fails the call. It fails with `PolyGlueStatusInvalidArgument` as an argument and with `PolyGlueStatusInvalidDescriptor` as a result.
 
 ### Flags
 
@@ -432,7 +432,7 @@ if ([store find:@"key" result:&found error:&error] && found != nil) {
 }
 ```
 
-A method with an optional result returns `BOOL`, and `YES` with a `nil` result means the value is absent. A box of the wrong kind or out of range, such as `@(-1)` for a `uint64`, fails with `POLYGLUE_INVALID_ARGUMENT`.
+A method with an optional result returns `BOOL`, and `YES` with a `nil` result means the value is absent. A box of the wrong kind or out of range, such as `@(-1)` for a `uint64`, fails with `PolyGlueStatusInvalidArgument`.
 
 ### Arrays
 
@@ -473,7 +473,7 @@ NSArray<NSString *> *names = [store names:@[@"first", @"", @"first"] error:&erro
 NSArray<NSData *> *blobs = [store blobs:@[[NSData data]] error:&error];
 ```
 
-Lists keep order, duplicates and empty elements. An element outside the declared range fails with `POLYGLUE_INVALID_ARGUMENT`.
+Lists keep order, duplicates and empty elements. An element outside the declared range fails with `PolyGlueStatusInvalidArgument`.
 
 ### Interfaces
 

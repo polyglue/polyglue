@@ -31,7 +31,7 @@ class SensorProvider final : public Sensor::Provider {
 
     void calibrate(Reading input, int16_t offset, Completion<Reading> completion) override {
         if (offset < 0) {
-            throw RuntimeError(POLYGLUE_PROVIDER_FAILED);
+            throw RuntimeError(polyglue::Status::ProviderFailed);
         }
 
         CHECK(input.sensor == 1024);
@@ -39,7 +39,7 @@ class SensorProvider final : public Sensor::Provider {
         const auto adjusted = static_cast<int64_t>(input.value) + offset;
 
         if (adjusted < INT32_MIN || adjusted > INT32_MAX) {
-            CHECK(completion.fail(POLYGLUE_INVALID_ARGUMENT) == POLYGLUE_OK);
+            CHECK(completion.fail(polyglue::Status::InvalidArgument) == polyglue::Status::Ok);
             return;
         }
 
@@ -49,7 +49,7 @@ class SensorProvider final : public Sensor::Provider {
     }
 
     void reset(Completion<void> completion) override {
-        CHECK(completion.complete() == POLYGLUE_OK);
+        CHECK(completion.complete() == polyglue::Status::Ok);
     }
 
     uint32_t count() override { return storedStarts; }
@@ -67,7 +67,7 @@ class SensorChecks {
         CHECK(pending.has_value());
         // clang-format off
         std::thread producer([completion = std::move(*pending), value] {
-            CHECK(completion.complete(value) == POLYGLUE_OK);
+            CHECK(completion.complete(value) == polyglue::Status::Ok);
         });
         // clang-format on
         pending.reset();
@@ -110,7 +110,7 @@ class SensorChecks {
             future.get();
             CHECK(false);
         } catch (const RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_CANCELLED);
+            CHECK(error.status() == polyglue::Status::Cancelled);
         }
 
         CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
@@ -133,7 +133,7 @@ class SensorChecks {
             failed.get();
             CHECK(false);
         } catch (const RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_PROVIDER_FAILED);
+            CHECK(error.status() == polyglue::Status::ProviderFailed);
         }
 
         auto overflow = consumer->calibrate({1024, INT32_MAX}, 1);
@@ -142,7 +142,7 @@ class SensorChecks {
             overflow.get();
             CHECK(false);
         } catch (const RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_INVALID_ARGUMENT);
+            CHECK(error.status() == polyglue::Status::InvalidArgument);
         }
 
         polyglue_token operation{};
@@ -166,7 +166,7 @@ class SensorChecks {
         consumer.reset();
         // clang-format off
         std::thread canceller([&cancelled] {
-            CHECK(cancelled.cancel() == POLYGLUE_OK);
+            CHECK(cancelled.cancel() == polyglue::Status::Ok);
         });
         // clang-format on
 
@@ -174,13 +174,13 @@ class SensorChecks {
             cancelled.get();
             CHECK(false);
         } catch (const RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_CANCELLED);
+            CHECK(error.status() == polyglue::Status::Cancelled);
         }
 
         canceller.join();
         CHECK(pending->cancelled());
         CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING && !destroyed);
-        CHECK(pending->complete(output) == POLYGLUE_CANCELLED);
+        CHECK(pending->complete(output) == polyglue::Status::Cancelled);
         pending.reset();
         CHECK(destroyed);
     }

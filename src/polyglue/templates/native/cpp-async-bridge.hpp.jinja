@@ -15,7 +15,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.fun
 {% endif %}
             return {{ operation.async_prefix }}_complete(ticket, {{ to_c(operation.result, "*value") }});
         } catch (const ::polyglue::RuntimeError& error) {
-            failure = error.status();
+            failure = ::polyglue::StatusCode::code(error.status());
         } catch (const ::std::bad_alloc&) {
             failure = POLYGLUE_RESOURCE_EXHAUSTED;
         } catch (...) {
@@ -37,7 +37,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.fun
         provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}::std::move(copied{{ loop.index }}), {% endfor %}::std::move(completionOwner));
     } catch (const ::std::bad_alloc&) {
         if (completionOwner.valid()) {
-            (void)completionOwner.fail(POLYGLUE_RESOURCE_EXHAUSTED);
+            (void)completionOwner.fail(::polyglue::Status::ResourceExhausted);
         }
     } catch (...) {
         // The completion owner reports an unfinished provider call when execution ends.

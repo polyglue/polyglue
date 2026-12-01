@@ -56,7 +56,7 @@ Future<void> main(List<String> args) async {
         await login.login(email, 'cannot fit');
         throw StateError('The worker should reject a third concurrent request');
       } on PolyGlueError catch (error) {
-        check(error.status == 17, 'Unexpected scheduler status');
+        check(error.status == PolyGlueStatus.schedulerRejected, 'Unexpected scheduler status');
       }
 
       answer.complete();
@@ -72,7 +72,7 @@ Future<void> main(List<String> args) async {
         await login.login(email, 'server closed');
         throw StateError('Expected the invocation to fail');
       } on PolyGlueError catch (error) {
-        check(error.status == 13, 'Expected a transport failure');
+        check(error.status == PolyGlueStatus.providerFailed, 'Expected a transport failure');
       }
     } finally {
       if (!answer.isCompleted) {

@@ -9,7 +9,7 @@
 - (NSString *)text:(NSString *)input error:(NSError **)error {
     if ([input isEqualToString:@"provider error"]) {
         if (error != NULL) {
-            *error = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:POLYGLUE_PROVIDER_FAILED userInfo:nil];
+            *error = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:PolyGlueStatusProviderFailed userInfo:nil];
         }
 
         return nil;

@@ -14,7 +14,7 @@ polyglue_status ServicesCore::start() {
         polyglue::ServiceRegistry::set<Translator>(std::make_shared<CppTranslator>());
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     }
 }
 
@@ -25,7 +25,7 @@ polyglue_status ServicesCore::playMedia(const std::string& url) {
         player->pause().get();
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     }
 }
 

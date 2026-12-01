@@ -74,8 +74,8 @@ struct ImportedOptionalCheck {
             do {
                 try api.text("fail", result: &text)
                 preconditionFailure("Runtime failure must throw")
-            } catch let error as NSError {
-                precondition(error.domain == PolyGlueObjcErrorDomain && error.code == Int(POLYGLUE_PROVIDER_FAILED))
+            } catch let error as ObjcStatus {
+                precondition(error.code == .providerFailed)
             }
 
             try owner.close()

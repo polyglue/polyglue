@@ -29,7 +29,7 @@ class ScalarArray {
         const auto status = polyglue_array_validate(sequenceKind<Element, List>(), source);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         return materialize<Element, List>(source);
@@ -51,7 +51,7 @@ class ScalarArray {
         const auto status = polyglue_array_read(owner, sequenceKind<Element, List>(), reader, &result);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         return result;

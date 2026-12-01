@@ -28,15 +28,15 @@ struct ImportedNominalCheck {
             do {
                 try api.invalidResult(result: &selected)
                 preconditionFailure("Accepted an unknown enum result")
-            } catch let error as NSError {
-                precondition(error.domain == PolyGlueObjcErrorDomain && error.code == Int(POLYGLUE_INVALID_DESCRIPTOR) && selected == .Current)
+            } catch let error as ObjcStatus {
+                precondition(error.code == .invalidDescriptor && selected == .Current)
             }
 
             do {
                 _ = try api.configure(Envelope(settings: Settings(mode: .Current, access: Access(rawValue: 2))))
                 preconditionFailure("Accepted an unknown flag bit")
-            } catch let error as NSError {
-                precondition(error.domain == PolyGlueObjcErrorDomain && error.code == Int(POLYGLUE_INVALID_ARGUMENT))
+            } catch let error as ObjcStatus {
+                precondition(error.code == .invalidArgument)
             }
 
             try owner.close()

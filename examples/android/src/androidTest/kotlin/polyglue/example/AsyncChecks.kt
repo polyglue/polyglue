@@ -13,6 +13,7 @@ import polyglue.generated.async_example.SensorBinding
 import polyglue.support.PolyGlueContext
 import polyglue.support.PolyGlueProvider
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 internal object AsyncChecks {
     fun verify(control: LongArray, context: PolyGlueContext) = runBlocking {
@@ -42,7 +43,7 @@ internal object AsyncChecks {
                         val text = "Olá\u0000🌎"
                         check(messages.text(text) == text)
                         val failure = runCatching { messages.text("reject") }.exceptionOrNull()
-                        check(failure is PolyGlueRuntimeError && failure.status == 13)
+                        check(failure is PolyGlueRuntimeError && failure.status == PolyGlueStatus.ProviderFailed)
 
                         val bytes = byteArrayOf(0, -1, 42)
                         val input = Message(MessageText(text), bytes)

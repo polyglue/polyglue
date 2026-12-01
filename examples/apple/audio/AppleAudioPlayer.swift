@@ -14,7 +14,7 @@ final class AppleAudioPlayer: AudioPlayer {
         player.numberOfLoops = -1
 
         guard player.prepareToPlay() else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_PROVIDER_FAILED)
+            throw PolyGlueRuntimeError(.providerFailed)
         }
     }
 
@@ -23,24 +23,24 @@ final class AppleAudioPlayer: AudioPlayer {
         await Task.yield()
 
         guard url == source.absoluteString else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_ARGUMENT)
+            throw PolyGlueRuntimeError(.invalidArgument)
         }
 
         guard player.play(), player.isPlaying else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_PROVIDER_FAILED)
+            throw PolyGlueRuntimeError(.providerFailed)
         }
     }
 
     func pause() async throws {
         MainActor.preconditionIsolated()
         guard player.isPlaying else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_STATE)
+            throw PolyGlueRuntimeError(.invalidState)
         }
 
         player.pause()
 
         guard !player.isPlaying else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_PROVIDER_FAILED)
+            throw PolyGlueRuntimeError(.providerFailed)
         }
     }
 

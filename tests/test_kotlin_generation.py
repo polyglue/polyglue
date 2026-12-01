@@ -234,7 +234,7 @@ def test_kotlin_optionals_preserve_presence_in_records_calls_and_results(tmp_pat
     optional = (directory / "_polyglue-optionals.kt").read_text(encoding="utf-8")
     assert "0L -> null" in optional
     assert "1L -> polyglue.support.decodeBytes(bytes?.get(offset + 1))" in optional
-    assert "else -> throw PolyGlueRuntimeError(2)" in optional
+    assert "else -> throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)" in optional
     results = (directory / "_polyglue-results.kt").read_text(encoding="utf-8")
     assert "polyglueWrite_polyglue_demo_optional_int32(value.value, words, 1)" in results
     bridge = (kotlin / "polyglue-kotlin.cpp").read_text(encoding="utf-8")

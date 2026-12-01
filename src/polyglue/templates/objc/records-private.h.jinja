@@ -87,7 +87,7 @@ struct ObjcConversion<{{ optional.c_name }}> {
     static {{ profile.parameter_type(optional) }} toObjc({{ native }} value) {
 {% if native == optional.owned_name %}
         if (value.initialized != 1) {
-            throw RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
+            throw RuntimeError(Status::InvalidDescriptor);
         }
 
 {% endif %}
@@ -96,7 +96,7 @@ struct ObjcConversion<{{ optional.c_name }}> {
         }
 
         if (value.present != 1) {
-            throw RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
+            throw RuntimeError(Status::InvalidDescriptor);
         }
 
 {% if profile.is_object(payload) %}

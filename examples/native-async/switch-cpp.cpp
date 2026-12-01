@@ -14,13 +14,13 @@ class ToggleProvider final : public app::async_example::Toggle::Provider {
     app::async_example::SwitchReading inspect(app::async_example::SwitchReading reading) override { return reading; }
 
     void apply(bool enabled, polyglue::Completion<bool> completion) override {
-        if (completion.complete(!enabled) != POLYGLUE_OK) {
+        if (completion.complete(!enabled) != polyglue::Status::Ok) {
             std::abort();
         }
     }
 
     void widen(float value, polyglue::Completion<double> completion) override {
-        if (completion.complete(static_cast<double>(value)) != POLYGLUE_OK) {
+        if (completion.complete(static_cast<double>(value)) != polyglue::Status::Ok) {
             std::abort();
         }
     }

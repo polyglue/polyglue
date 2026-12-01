@@ -25,7 +25,7 @@ enum RegistryCheck {
             _ = try translator.translate(text: "goodbye", language: "pt")
             preconditionFailure("An unknown phrase must fail")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == POLYGLUE_INVALID_ARGUMENT)
+            precondition(error.status == .invalidArgument)
         }
     }
 
@@ -60,7 +60,7 @@ enum RegistryCheck {
 
     private static func check(_ status: polyglue_status) throws {
         guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 

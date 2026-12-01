@@ -18,7 +18,7 @@ class CancellationToken {
         const auto status = polyglue_cancel_token_retain(token, &retained);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         return CancellationToken(retained);
@@ -44,7 +44,7 @@ class CancellationToken {
         const auto status = polyglue_cancel_token_requested(storedToken, &requested);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         return requested != 0;
@@ -65,7 +65,7 @@ class CancellationSource {
         const auto status = polyglue_cancel_source_create(context, &storedSource);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
     }
 
@@ -78,7 +78,7 @@ class CancellationSource {
         const auto status = polyglue_cancel_source_token(storedSource, &token);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
 
         return CancellationToken::adopt(token);
@@ -88,7 +88,7 @@ class CancellationSource {
         const auto status = polyglue_cancel_source_request(storedSource);
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
     }
 

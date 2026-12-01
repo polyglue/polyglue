@@ -81,7 +81,7 @@ std::shared_ptr<app::demo::Store> store = polyglue::ServiceRegistry::get<app::de
 int32_t total = store->count();
 ```
 
-`get` returns a proxy that reaches the implementation in the slot at the time of each call, in whatever language it lives. You can call `get` before any layer sets the service. A call made while the slot is empty throws `polyglue::RuntimeError` with `POLYGLUE_MISSING_SERVICE`.
+`get` returns a proxy that reaches the implementation in the slot at the time of each call, in whatever language it lives. You can call `get` before any layer sets the service. A call made while the slot is empty throws `polyglue::RuntimeError` whose `status()` is `polyglue::Status::MissingService`.
 
 The last set wins. When Swift or Kotlin sets a `Store` later, the same `store` reaches that one. `clear<I>()` empties the slot and never brings back an earlier implementation. `contains<I>()` tells you whether the slot holds an implementation right now.
 
@@ -164,7 +164,7 @@ auto access = app::demo::Access::Read | app::demo::Access::Write;
 auto checked = app::demo::Access::fromBits(3);
 ```
 
-`fromBits` throws `polyglue::RuntimeError` with `POLYGLUE_INVALID_ARGUMENT` for unknown bits.
+`fromBits` throws `polyglue::RuntimeError` with `polyglue::Status::InvalidArgument` for unknown bits.
 
 ### Optional values, arrays, lists, sets and maps
 

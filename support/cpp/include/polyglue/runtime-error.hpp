@@ -2,6 +2,8 @@
 #define POLYGLUE_RUNTIME_ERROR_HPP
 
 #include <polyglue/abi.h>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 
 #include <exception>
 
@@ -9,16 +11,16 @@ namespace polyglue {
 
 class RuntimeError final : public std::exception {
    public:
-    explicit RuntimeError(polyglue_status status) noexcept : storedStatus(status) {}
-    polyglue_status status() const noexcept { return storedStatus; }
+    explicit RuntimeError(Status status) noexcept : storedStatus(status) {}
+    Status status() const noexcept { return storedStatus; }
 
     const char* what() const noexcept override {
-        const char* name = polyglue_status_name(storedStatus);
+        const char* name = polyglue_status_name(StatusCode::code(storedStatus));
         return name != nullptr ? name : "UNKNOWN_STATUS";
     }
 
    private:
-    polyglue_status storedStatus;
+    Status storedStatus;
 };
 
 }  // namespace polyglue

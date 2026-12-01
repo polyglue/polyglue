@@ -56,21 +56,21 @@ int main() {
             (void)calendar->next(2023y / February / 29);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_CONVERSION_FAILED);
+            CHECK(error.status() == polyglue::Status::ConversionFailed);
         }
 
         try {
             (void)calendar->next(10000y / January / 1);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_INVALID_ARGUMENT);
+            CHECK(error.status() == polyglue::Status::InvalidArgument);
         }
 
         try {
             (void)calendar->next(9999y / December / 31);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_INVALID_DESCRIPTOR);
+            CHECK(error.status() == polyglue::Status::InvalidDescriptor);
         }
     }
 

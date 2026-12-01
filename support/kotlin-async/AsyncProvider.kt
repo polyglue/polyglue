@@ -27,7 +27,7 @@ internal object AsyncProvider {
                     0
                 }
             } catch (error: PolyGlueRuntimeError) {
-                error.status
+                error.status.code
             } catch (_: CancellationException) {
                 14
             } catch (_: OutOfMemoryError) {

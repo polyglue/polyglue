@@ -50,7 +50,7 @@ extern "C" polyglue_status verify_foreign_configuration(polyglue_token owner) {
 
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }

@@ -28,7 +28,7 @@ final class PolyGlueServiceObserver: Swift.Sendable {
         guard status == POLYGLUE_OK else {
             root.release()
             continuation.finish()
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
 
         // Ending the iteration closes the observation, so a task that stops listening releases it.

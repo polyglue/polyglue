@@ -13,6 +13,7 @@ import polyglue.support.PolyGlueContext
 import polyglue.support.PolyGlueProvider
 import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 internal object OptionalChecks {
     fun verify(control: LongArray, context: PolyGlueContext) = runBlocking {
@@ -49,7 +50,7 @@ internal object OptionalChecks {
                         check(preferences.probe(null) == PolyGlueResult.Success(null))
                         check(preferences.probe(-1) == PolyGlueResult.Failure(null))
                         val failure = runCatching { preferences.lookup("fail") }.exceptionOrNull()
-                        check(failure is PolyGlueRuntimeError && failure.status == 13)
+                        check(failure is PolyGlueRuntimeError && failure.status == PolyGlueStatus.ProviderFailed)
                     }
                 }
             } finally {

@@ -9,6 +9,7 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import polyglue.generated.services.MediaPlayer
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 /** Plays audio with Android's MediaPlayer on the main thread, which the registration's coroutine scope provides. */
 internal class AsyncKotlinPlayer : MediaPlayer {
@@ -20,7 +21,7 @@ internal class AsyncKotlinPlayer : MediaPlayer {
         val path = source.path
 
         if (source.scheme != "file" || path == null) {
-            throw PolyGlueRuntimeError(1)
+            throw PolyGlueRuntimeError(PolyGlueStatus.InvalidArgument)
         }
 
         val player = player ?: AndroidMediaPlayer().also { player = it }
@@ -51,7 +52,7 @@ internal class AsyncKotlinPlayer : MediaPlayer {
                 }
                 player.setOnErrorListener { _, _, _ ->
                     if (continuation.isActive) {
-                        continuation.resumeWithException(PolyGlueRuntimeError(13))
+                        continuation.resumeWithException(PolyGlueRuntimeError(PolyGlueStatus.ProviderFailed))
                     }
 
                     true

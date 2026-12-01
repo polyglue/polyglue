@@ -76,7 +76,7 @@ int main() {
             (void)canvas->relabel({{"ok", 1}, {"fine", 2}, {"bad", 3}, {"later", 4}});
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_INVALID_DESCRIPTOR);
+            CHECK(error.status() == polyglue::Status::InvalidDescriptor);
         }
 
         const auto shapes = canvas->shapes(3);

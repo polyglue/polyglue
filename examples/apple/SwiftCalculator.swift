@@ -8,7 +8,7 @@ final class SwiftCalculator: Calculator, Sendable {
         precondition(pthread_main_np() == 0)
 
         guard input.leftValue >= 0 else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_PROVIDER_FAILED)
+            throw PolyGlueRuntimeError(.providerFailed)
         }
 
         let nonnegative = input.rightValue >= 0

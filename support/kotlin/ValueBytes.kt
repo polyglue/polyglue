@@ -12,7 +12,7 @@ internal fun encodeText(value: String, invalid: Int, limit: Int = MaxValueBytes)
     try {
         return value.encodeToByteArray(throwOnInvalidSequence = true)
     } catch (_: CharacterCodingException) {
-        throw PolyGlueRuntimeError(invalid)
+        throw PolyGlueRuntimeError(PolyGlueStatus.of(invalid))
     }
 }
 
@@ -29,12 +29,12 @@ private fun checkTextSize(value: String, invalid: Int, limit: Int) {
                 offset++
                 4
             }
-            unit.isSurrogate() -> throw PolyGlueRuntimeError(invalid)
+            unit.isSurrogate() -> throw PolyGlueRuntimeError(PolyGlueStatus.of(invalid))
             else -> 3
         }
 
         if (byteCount > limit) {
-            throw PolyGlueRuntimeError(10)
+            throw PolyGlueRuntimeError(PolyGlueStatus.ResourceExhausted)
         }
     }
 }
@@ -48,17 +48,17 @@ internal fun decodeTextRange(value: ByteArray, start: Int, end: Int): String {
     try {
         return value.decodeToString(start, end, throwOnInvalidSequence = true)
     } catch (_: CharacterCodingException) {
-        throw PolyGlueRuntimeError(2)
+        throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)
     }
 }
 
 internal fun decodeBytes(value: ByteArray?): ByteArray {
-    return value ?: throw PolyGlueRuntimeError(2)
+    return value ?: throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)
 }
 
 internal fun allocateScalarArray(count: Int, width: Int): ByteBuffer {
     if (count > MaxValueBytes / width) {
-        throw PolyGlueRuntimeError(10)
+        throw PolyGlueRuntimeError(PolyGlueStatus.ResourceExhausted)
     }
 
     return ByteBuffer.allocate(count * width).order(ByteOrder.nativeOrder())
@@ -68,11 +68,11 @@ internal fun decodeScalarArray(bytes: ByteArray?, width: Int): ByteBuffer {
     val value = decodeBytes(bytes)
 
     if (value.size % width != 0) {
-        throw PolyGlueRuntimeError(2)
+        throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)
     }
 
     if (value.size > MaxValueBytes) {
-        throw PolyGlueRuntimeError(10)
+        throw PolyGlueRuntimeError(PolyGlueStatus.ResourceExhausted)
     }
 
     return ByteBuffer.wrap(value).order(ByteOrder.nativeOrder())

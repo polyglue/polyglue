@@ -26,6 +26,6 @@ extern "C" polyglue_status polyglue_result_fixture_verify(polyglue_token owner) 
 
         return POLYGLUE_OK;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     }
 }

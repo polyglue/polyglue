@@ -22,7 +22,7 @@ internal object PlaybackHost {
             session = next
             0
         } catch (error: PolyGlueRuntimeError) {
-            error.status
+            error.status.code
         }
     }
 

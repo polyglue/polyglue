@@ -21,8 +21,8 @@ std::optional<Echo> pending;
 
 class Statuses {
    public:
-    static void requireOk(polyglue_status status) {
-        if (status != POLYGLUE_OK) {
+    static void requireOk(polyglue::Status status) {
+        if (status != polyglue::Status::Ok) {
             std::abort();
         }
     }
@@ -42,7 +42,7 @@ class Messages final : public example::Messages::Provider {
 
     void text(std::string input, polyglue::Completion<std::string> completion) override {
         if (input == "reject") {
-            Statuses::requireOk(completion.fail(POLYGLUE_PROVIDER_FAILED));
+            Statuses::requireOk(completion.fail(polyglue::Status::ProviderFailed));
             return;
         }
 
@@ -56,7 +56,7 @@ class Sensor final : public example::Sensor::Provider {
         const auto adjusted = static_cast<std::int64_t>(reading.value) + offset;
 
         if (adjusted < std::numeric_limits<std::int32_t>::min() || adjusted > std::numeric_limits<std::int32_t>::max()) {
-            Statuses::requireOk(completion.fail(POLYGLUE_INVALID_ARGUMENT));
+            Statuses::requireOk(completion.fail(polyglue::Status::InvalidArgument));
             return;
         }
 
@@ -110,5 +110,5 @@ extern "C" polyglue_status polyglue_async_fixture_finish_echo() {
         pending.reset();
     }
 
-    return finished->completion.complete(finished->input);
+    return polyglue::StatusCode::code(finished->completion.complete(finished->input));
 }

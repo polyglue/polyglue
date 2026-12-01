@@ -5,13 +5,14 @@ import polyglue.generated.preferences.Search
 import polyglue.generated.preferences.Selection
 import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 internal class KotlinPreferences : Preferences {
     override fun select(input: Search): Selection? = input.filter
 
     override suspend fun lookup(query: String?): String? {
         if (query == "fail") {
-            throw PolyGlueRuntimeError(13)
+            throw PolyGlueRuntimeError(PolyGlueStatus.ProviderFailed)
         }
 
         return query

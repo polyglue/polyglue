@@ -11,14 +11,14 @@ final class FlutterAudioPlayer: AudioPlayer {
     func play(url: String) async throws {
         MainActor.preconditionIsolated()
         guard let source = URL(string: url), source.isFileURL else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_ARGUMENT)
+            throw PolyGlueRuntimeError(.invalidArgument)
         }
 
         let next = try AVAudioPlayer(contentsOf: source)
         next.numberOfLoops = -1
 
         guard next.play(), next.isPlaying else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_PROVIDER_FAILED)
+            throw PolyGlueRuntimeError(.providerFailed)
         }
 
         player?.stop()
@@ -28,13 +28,13 @@ final class FlutterAudioPlayer: AudioPlayer {
     func pause() async throws {
         MainActor.preconditionIsolated()
         guard let player, player.isPlaying else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_STATE)
+            throw PolyGlueRuntimeError(.invalidState)
         }
 
         player.pause()
 
         guard !player.isPlaying else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_PROVIDER_FAILED)
+            throw PolyGlueRuntimeError(.providerFailed)
         }
     }
 }

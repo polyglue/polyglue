@@ -7,7 +7,7 @@ final _floatBits = ByteData(8);
 bool decodeBool(int word) => switch (word) {
   0 => false,
   1 => true,
-  _ => throw const PolyGlueError(2),
+  _ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor),
 };
 
 int checkedInt(int value, int width, bool signed) {
@@ -54,7 +54,7 @@ int encodeFloat(double value, int width) {
 double decodeFloat(int word, int width) {
   if (width == 32) {
     if (word < 0 || word > 0xffffffff) {
-      throw const PolyGlueError(2);
+      throw const PolyGlueError(PolyGlueStatus.invalidDescriptor);
     }
     _floatBits.setUint32(0, word);
     return _floatBits.getFloat32(0);

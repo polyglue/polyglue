@@ -13,6 +13,7 @@ import polyglue.example.modes_bindings.Settings
 import polyglue.support.PolyGlueContext
 import polyglue.support.PolyGlueProvider
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 public class CalculatorInstrumentation : Instrumentation() {
     override fun onCreate(arguments: Bundle?) {
@@ -49,11 +50,11 @@ public class CalculatorInstrumentation : Instrumentation() {
                         check(answer.value == 2_147_483_670L && answer.nonnegativeRight && answer.ratio.toRawBits() == Int.MIN_VALUE && answer.precision.toRawBits() == 1L)
                         val special = calculator.sum(Operands(10, -1))
                         check(!special.nonnegativeRight && special.ratio.isInfinite() && special.precision.isNaN())
-                        checkStatus(13) { calculator.sum(Operands(-1, 0)) }
+                        checkStatus(PolyGlueStatus.ProviderFailed) { calculator.sum(Operands(-1, 0)) }
                         calculator.reset()
                         calculator
                     }
-                    checkStatus(4) { escaped.reset() }
+                    checkStatus(PolyGlueStatus.StaleHandle) { escaped.reset() }
                 }
             } finally {
                 check(releaseOnCppThread(cpp) == 0)
@@ -75,7 +76,7 @@ public class CalculatorInstrumentation : Instrumentation() {
             try {
                 check(verifyKotlin(native) == 0)
                 check(closeContext(control) == 11)
-                checkStatus(8) { CalculatorBinding.bind(provider, context) }
+                checkStatus(PolyGlueStatus.ClosedContext) { CalculatorBinding.bind(provider, context) }
             } finally {
                 check(releaseOnCppThread(native) == 0)
             }
@@ -102,9 +103,9 @@ public class CalculatorInstrumentation : Instrumentation() {
                     check(configuration.configure(Envelope(settings)).settings == settings)
                     check(Mode.fromRawValue(Int.MIN_VALUE) == Mode.Default)
                     check(configuration.configure(Envelope(Settings(Mode.Current, Access.None))).settings.access.rawValue == 0u)
-                    checkStatus(1) { Mode.fromRawValue(42) }
-                    checkStatus(1) { Access.fromBits(2u) }
-                    checkStatus(2) { configuration.invalidResult() }
+                    checkStatus(PolyGlueStatus.InvalidArgument) { Mode.fromRawValue(42) }
+                    checkStatus(PolyGlueStatus.InvalidArgument) { Access.fromBits(2u) }
+                    checkStatus(PolyGlueStatus.InvalidDescriptor) { configuration.invalidResult() }
                 }
             }
             check(verifyRejectedNominalWords(cpp) == 0)
@@ -121,7 +122,7 @@ public class CalculatorInstrumentation : Instrumentation() {
         }
     }
 
-    private fun checkStatus(expected: Int, operation: () -> Unit) {
+    private fun checkStatus(expected: PolyGlueStatus, operation: () -> Unit) {
         try {
             operation()
         } catch (failure: PolyGlueRuntimeError) {

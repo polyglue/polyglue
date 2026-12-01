@@ -46,8 +46,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_v
             store->numbers({7});
             return POLYGLUE_INVALID_DESCRIPTOR;
         } catch (const polyglue::RuntimeError& error) {
-            if (error.status() != POLYGLUE_INVALID_DESCRIPTOR) {
-                return error.status();
+            if (error.status() != polyglue::Status::InvalidDescriptor) {
+                return polyglue::StatusCode::code(error.status());
             }
         }
 
@@ -56,7 +56,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_v
                              defaults.signedValues == std::vector<std::int64_t>{INT64_MIN, INT64_MAX} && defaults.unsignedValues == std::vector<std::uint64_t>{UINT64_MAX};
         return matches ? POLYGLUE_OK : POLYGLUE_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }

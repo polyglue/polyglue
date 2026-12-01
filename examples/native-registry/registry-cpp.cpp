@@ -65,7 +65,7 @@ class RegistryExample {
         try {
             action();
         } catch (const polyglue::RuntimeError& error) {
-            return error.status();
+            return polyglue::StatusCode::code(error.status());
         }
 
         return POLYGLUE_OK;

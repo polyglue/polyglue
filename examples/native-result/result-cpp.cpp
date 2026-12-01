@@ -46,7 +46,7 @@ int main() {
         (void)client->login("", "test").get();
         return EXIT_FAILURE;
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != POLYGLUE_PROVIDER_FAILED) {
+        if (error.status() != polyglue::Status::ProviderFailed) {
             return EXIT_FAILURE;
         }
     }

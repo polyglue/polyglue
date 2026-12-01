@@ -18,7 +18,7 @@ public func bindFlutterAudio(_ context: UnsafePointer<polyglue_token>?, _ output
         output.pointee = owner
         return POLYGLUE_OK
     } catch let error as PolyGlueRuntimeError {
-        return error.status
+        return error.code
     } catch {
         return POLYGLUE_PROVIDER_FAILED
     }

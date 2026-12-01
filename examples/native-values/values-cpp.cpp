@@ -32,7 +32,7 @@ int main() {
         (void)consumer->text(std::string(1, static_cast<char>(0xff)));
         abort();
     } catch (const polyglue::RuntimeError& error) {
-        REQUIRE(error.status() == POLYGLUE_INVALID_ARGUMENT);
+        REQUIRE(error.status() == polyglue::Status::InvalidArgument);
     }
 
     REQUIRE(bind_cpp_value_store(context, &cppOwner) == POLYGLUE_OK);
@@ -44,7 +44,7 @@ int main() {
         (void)cppConsumer->text("bad result");
         abort();
     } catch (const polyglue::RuntimeError& error) {
-        REQUIRE(error.status() == POLYGLUE_INVALID_DESCRIPTOR);
+        REQUIRE(error.status() == polyglue::Status::InvalidDescriptor);
     }
 
     REQUIRE(polyglue_provider_release(cOwner) == POLYGLUE_OK);

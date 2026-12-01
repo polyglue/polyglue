@@ -33,7 +33,7 @@ class Users final : public repository::Users {
     // A stream of another module's record type ends at once.
     Updates updates() override {
         auto [producer, source] = Updates::create(storedContext);
-        CHECK(producer.end() == POLYGLUE_OK);
+        CHECK(producer.end() == polyglue::Status::Ok);
         return std::move(source);
     }
 

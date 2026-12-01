@@ -13,7 +13,7 @@ namespace app::async_example::check {
 class Repository final : public Messages::Provider {
    public:
     void echo(Message input, polyglue::Completion<Message> completion) override {
-        if (completion.complete(input) != POLYGLUE_OK) {
+        if (completion.complete(input) != polyglue::Status::Ok) {
             std::abort();
         }
     }
@@ -22,14 +22,14 @@ class Repository final : public Messages::Provider {
         if (input == "bad result") {
             input.assign(1, static_cast<char>(0xff));
 
-            if (completion.complete(input) != POLYGLUE_INVALID_DESCRIPTOR) {
+            if (completion.complete(input) != polyglue::Status::InvalidDescriptor) {
                 std::abort();
             }
 
             return;
         }
 
-        if (completion.complete(input) != POLYGLUE_OK) {
+        if (completion.complete(input) != polyglue::Status::Ok) {
             std::abort();
         }
     }
@@ -63,7 +63,7 @@ int main() {
         (void)rejected.get();
         return EXIT_FAILURE;
     } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != POLYGLUE_INVALID_DESCRIPTOR) {
+        if (error.status() != polyglue::Status::InvalidDescriptor) {
             return EXIT_FAILURE;
         }
     }

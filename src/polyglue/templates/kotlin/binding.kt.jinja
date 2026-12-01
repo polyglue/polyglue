@@ -64,7 +64,7 @@ public object {{ interface.cpp_name }}Binding {
                     else -> 1
                 }
             } catch (error: PolyGlueRuntimeError) {
-                error.status
+                error.status.code
             }
         }
         return PolyGlueProvider.acquire { owner -> nativeBind(context.token, callback, owner) }

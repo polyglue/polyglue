@@ -19,7 +19,7 @@ class Login final : public LoginService::Provider {
    public:
     void login(std::string email, std::string password, polyglue::Completion<LoginResult> completion) override {
         if (email.empty()) {
-            check(completion.fail(POLYGLUE_PROVIDER_FAILED));
+            check(completion.fail(polyglue::Status::ProviderFailed));
             return;
         }
 
@@ -40,8 +40,8 @@ class Login final : public LoginService::Provider {
     }
 
    private:
-    static void check(polyglue_status status) {
-        if (status != POLYGLUE_OK) {
+    static void check(polyglue::Status status) {
+        if (status != polyglue::Status::Ok) {
             std::abort();
         }
     }

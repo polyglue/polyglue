@@ -48,7 +48,7 @@ Future<void> main(List<String> args) async {
             store.wide([BigInt.from(-1)]);
             throw StateError('Expected an invalid argument');
           } on PolyGlueError catch (error) {
-            check(error.status == 1, 'Out-of-range arrays must fail with invalid argument');
+            check(error.status == PolyGlueStatus.invalidArgument, 'Out-of-range arrays must fail with invalid argument');
           }
 
           final good = store.inspect(values);
@@ -115,14 +115,14 @@ Future<void> checkLists(ListStore store) async {
     store.numbers([256]);
     throw StateError('Expected a numeric range error');
   } on PolyGlueError catch (error) {
-    check(error.status == 1, 'Integer overflow must fail with invalid argument');
+    check(error.status == PolyGlueStatus.invalidArgument, 'Integer overflow must fail with invalid argument');
   }
 
   try {
     ListPacket(names: FieldValue([String.fromCharCode(0xd800)]));
     throw StateError('Expected an invalid UTF-16 list element');
   } on PolyGlueError catch (error) {
-    check(error.status == 1, 'An unpaired surrogate must fail with invalid argument');
+    check(error.status == PolyGlueStatus.invalidArgument, 'An unpaired surrogate must fail with invalid argument');
   }
 
   final success = await store.transfer('x', input);

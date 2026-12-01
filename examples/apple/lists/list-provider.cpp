@@ -21,7 +21,7 @@ class ListStore final : public scalar_lists::Store::Provider {
     }
 
     void measure(std::vector<double> input, polyglue::Completion<std::vector<double>> completion) override {
-        if (completion.complete(input) != POLYGLUE_OK) {
+        if (completion.complete(input) != polyglue::Status::Ok) {
             std::abort();
         }
     }

@@ -104,7 +104,7 @@ class DataRef {
 
     static void check(polyglue_status status) {
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
     }
 

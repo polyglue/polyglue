@@ -12,7 +12,7 @@ export function requireBoolean(value) {
 
 export function decodeBoolean(word) {
     if (word !== 0n && word !== 1n) {
-        throw new PolyGlueError(2);
+        throw new PolyGlueError("invalidDescriptor");
     }
 
     return word === 1n;
@@ -24,7 +24,7 @@ export function decodeOptional(tag, read) {
     }
 
     if (tag !== 1n) {
-        throw new PolyGlueError(2);
+        throw new PolyGlueError("invalidDescriptor");
     }
 
     return read();
@@ -87,7 +87,7 @@ export function encodeFloat(value, width) {
 export function decodeFloat(word, width) {
     if (width === 32) {
         if (word < 0n || word > 0xffffffffn) {
-            throw new PolyGlueError(2);
+            throw new PolyGlueError("invalidDescriptor");
         }
 
         floatBits.setUint32(0, Number(word));

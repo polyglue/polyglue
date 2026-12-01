@@ -54,7 +54,7 @@ final class AudioSession {
         _bindings.close();
         return;
       } on PolyGlueError catch (error) {
-        if (error.status != 11 || deadline.elapsed > const Duration(seconds: 2)) {
+        if (error.status != PolyGlueStatus.drainPending || deadline.elapsed > const Duration(seconds: 2)) {
           rethrow;
         }
         await Future<void>.delayed(const Duration(milliseconds: 1));

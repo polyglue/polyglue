@@ -10,6 +10,7 @@ import polyglue.support.PolyGlueContext
 import polyglue.support.PolyGlueProvider
 import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 internal object ResultChecks {
     fun verify(control: LongArray, context: PolyGlueContext) = runBlocking {
@@ -28,7 +29,7 @@ internal object ResultChecks {
                         check(login.validate(email) == PolyGlueResult.Success(42))
                         check(login.validate("") == PolyGlueResult.Failure(42))
                         val failure = runCatching { login.login("", "test") }.exceptionOrNull()
-                        check(failure is PolyGlueRuntimeError && failure.status == 13)
+                        check(failure is PolyGlueRuntimeError && failure.status == PolyGlueStatus.ProviderFailed)
                     }
                 }
             } finally {

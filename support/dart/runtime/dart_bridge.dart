@@ -28,7 +28,7 @@ final class DartBridge {
   DartBridge(DynamicLibrary library, List<int> contract) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
     if (abi() != 4) {
-      throw const PolyGlueError(7);
+      throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
     }
 
     final verify = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>('polyglue_dart_check_contract');
@@ -56,7 +56,7 @@ final class DartBridge {
       try {
         final attachment = attach(invoke.nativeFunction, notify.nativeFunction);
         if (attachment == nullptr) {
-          throw const PolyGlueError(10);
+          throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
         }
 
         _attachment = attachment;
@@ -122,12 +122,12 @@ final class DartBridge {
 
   ProviderOwner bindNative(NativeContext context, NativeBind bind) {
     if (!identical(this, context._bridge)) {
-      throw const PolyGlueError(3);
+      throw const PolyGlueError(PolyGlueStatus.invalidOrigin);
     }
 
     final control = context._token;
     if (control == nullptr || context._busy) {
-      throw const PolyGlueError(4);
+      throw const PolyGlueError(PolyGlueStatus.staleHandle);
     }
 
     context._busy = true;
@@ -173,7 +173,7 @@ final class DartBridge {
     final pointer = width == 0 ? nullptr.cast<PolyGlueByteValues>() : _createValues(width);
 
     if (width != 0 && pointer == nullptr) {
-      throw const PolyGlueError(10);
+      throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
     }
 
     try {
@@ -200,7 +200,7 @@ final class DartBridge {
 
     if (status != 0) {
       _roots.remove(key)?.released.complete();
-      throw PolyGlueError(status);
+      throw PolyGlueError(PolyGlueStatus.of(status));
     }
   }
 
@@ -287,7 +287,7 @@ final class DartBridge {
     }
 
     if (_contexts != 0 || _owners != 0 || _roots.isNotEmpty || _operations.isNotEmpty || _observers.isNotEmpty) {
-      throw const PolyGlueError(11);
+      throw const PolyGlueError(PolyGlueStatus.drainPending);
     }
 
     PolyGlueError.check(_detach(_attachment));
@@ -303,20 +303,20 @@ final class DartBridge {
 
   void _ensureOpen() {
     if (_closed) {
-      throw const PolyGlueError(8);
+      throw const PolyGlueError(PolyGlueStatus.closedContext);
     }
   }
 
   void _checkOwner(ProviderOwner owner) {
     if (!identical(this, owner._bridge)) {
-      throw const PolyGlueError(3);
+      throw const PolyGlueError(PolyGlueStatus.invalidOrigin);
     }
   }
 
   Pointer<Void> _allocateBytes(int bytes) {
     final memory = _allocate(bytes);
     if (memory == nullptr) {
-      throw const PolyGlueError(10);
+      throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
     }
     return memory;
   }
@@ -345,7 +345,7 @@ final class DartBridge {
       root.invoke(operation, input, inputBytes, output, outputBytes);
       return 0;
     } on PolyGlueError catch (error) {
-      return error.status > 0 && error.status <= 13 ? error.status : 13;
+      return error.status.code > 0 && error.status.code <= PolyGlueStatus.providerFailed.code ? error.status.code : PolyGlueStatus.providerFailed.code;
     } catch (_) {
       return 13;
     } finally {
@@ -356,7 +356,7 @@ final class DartBridge {
 
   int _allocateKey() {
     if (_nextKey > 0xffffffff) {
-      throw const PolyGlueError(10);
+      throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
     }
 
     return _nextKey++;

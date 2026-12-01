@@ -67,7 +67,7 @@ class ServiceRegistry {
     template <typename Interface>
     [[nodiscard]] static ServiceObservation observe(std::function<void()> handler) {
         if (!handler) {
-            throw RuntimeError(POLYGLUE_INVALID_ARGUMENT);
+            throw RuntimeError(Status::InvalidArgument);
         }
 
         auto owned = std::make_unique<std::function<void()>>(std::move(handler));
@@ -88,7 +88,7 @@ class ServiceRegistry {
    private:
     static void check(polyglue_status status) {
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
     }
 

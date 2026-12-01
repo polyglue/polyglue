@@ -43,14 +43,14 @@ enum OptionalCheck {
         let copied = try await client.lookup(query: unicode)
 
         guard absent == nil, let present, present.label == "", present.enabled == false, present.limit == 0, present.attachment == bytes, missing == nil, empty == "", copied == unicode else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+            throw PolyGlueRuntimeError(.invalidDescriptor)
         }
 
         let probe = try client.probe(limit: nil)
         let rejected = try client.probe(limit: -1)
 
         guard case .success(nil) = probe, case .failure(nil) = rejected else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+            throw PolyGlueRuntimeError(.invalidDescriptor)
         }
     }
 
@@ -69,7 +69,7 @@ enum OptionalCheck {
 
     private static func check(_ status: polyglue_status) throws {
         guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 }

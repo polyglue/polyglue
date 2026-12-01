@@ -41,7 +41,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_v
         const auto echoed = provider->echo(input);
         return !echoed.biography && !echoed.revision && echoed.maximum == 0 && echoed.accountId == 7 ? POLYGLUE_OK : POLYGLUE_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }
@@ -64,7 +64,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_v
         const auto& value = *present.value();
         return value.label == "" && value.enabled == false && value.limit == 0 && value.attachment == bytes ? POLYGLUE_OK : POLYGLUE_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }

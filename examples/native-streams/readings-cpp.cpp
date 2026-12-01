@@ -41,13 +41,13 @@ class Sensor final : public telemetry::Sensor {
             for (int32_t index = 0; index < count; ++index) {
                 const auto status = producer.send({static_cast<uint32_t>(index), index * 0.5, telemetry::Unit::Celsius, index % 2 == 0});
 
-                if (status != POLYGLUE_OK) {
-                    producerCancelled = status == POLYGLUE_CANCELLED;
+                if (status != polyglue::Status::Ok) {
+                    producerCancelled = status == polyglue::Status::Cancelled;
                     return;
                 }
             }
 
-            CHECK(producer.end() == POLYGLUE_OK);
+            CHECK(producer.end() == polyglue::Status::Ok);
         });
 
         return std::move(source);
@@ -55,13 +55,13 @@ class Sensor final : public telemetry::Sensor {
 
     Ticks ticks() override {
         auto [producer, source] = Ticks::create(storedContext);
-        CHECK(producer.end() == POLYGLUE_OK);
+        CHECK(producer.end() == polyglue::Status::Ok);
         return std::move(source);
     }
 
     Units broken() override {
         auto [producer, source] = Units::create(storedContext);
-        CHECK(producer.end(POLYGLUE_PROVIDER_FAILED) == POLYGLUE_OK);
+        CHECK(producer.end(polyglue::Status::ProviderFailed) == polyglue::Status::Ok);
         return std::move(source);
     }
 
@@ -109,7 +109,7 @@ int main() {
             (void)failed.next();
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_PROVIDER_FAILED);
+            CHECK(error.status() == polyglue::Status::ProviderFailed);
         }
 
         auto source = client->readings(1000);
@@ -124,7 +124,7 @@ int main() {
             (void)second.subscribe();
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_INVALID_STATE);
+            CHECK(error.status() == polyglue::Status::InvalidState);
         }
 
         unused.request(1);

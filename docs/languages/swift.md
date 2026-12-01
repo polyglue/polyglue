@@ -45,7 +45,7 @@ let store = try ServiceRegistry.get(Store.self)
 let total = try store.count()
 ```
 
-`store` is a normal Swift object. Each call goes to the implementation that is in the slot at that moment, in C++ or any other language. You can call `get` before any layer sets the service. A call made while the slot is empty throws `PolyGlueRuntimeError` with `POLYGLUE_MISSING_SERVICE`. Swift releases the service when the last reference to it goes away.
+`store` is a normal Swift object. Each call goes to the implementation that is in the slot at that moment, in C++ or any other language. You can call `get` before any layer sets the service. A call made while the slot is empty throws `PolyGlueRuntimeError` with the status `.missingService`. Swift releases the service when the last reference to it goes away.
 
 ## Provide a service
 
@@ -97,11 +97,11 @@ Every generated operation `throws`. A failure in the other language arrives as `
 do {
     _ = try store.count()
 } catch let error as PolyGlueRuntimeError {
-    print(error.status == POLYGLUE_MISSING_SERVICE)
+    print(error.status == .missingService)
 }
 ```
 
-Throw `PolyGlueRuntimeError(status:)` from your implementation to report a specific status. Any other error becomes `POLYGLUE_PROVIDER_FAILED`.
+Its `status` is a `PolyGlueStatus`, such as `.missingService` or `.invalidArgument`. Throw `PolyGlueRuntimeError(.invalidState)` from your implementation to report a specific status. Any other error becomes `.providerFailed`.
 
 ## Types
 

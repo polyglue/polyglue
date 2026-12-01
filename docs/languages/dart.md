@@ -200,19 +200,19 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_v
         const auto store = messages::Store::connect(*owner);
         return store->text("hello") == "hello" ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     }
 }
 ```
 
-If the Dart provider throws, C++ receives a `polyglue::RuntimeError`. A thrown `PolyGlueError` keeps its status. Any other exception becomes `PROVIDER_FAILED`.
+If the Dart provider throws, C++ receives a `polyglue::RuntimeError`. A thrown `PolyGlueError` keeps its status. Any other exception becomes `PolyGlueStatus.providerFailed`.
 
 ### Isolates
 
 PolyGlue respects Dart isolates. These rules come from [interop_check.dart](../../examples/dart/interop_check.dart).
 
-- Each isolate opens the library and calls `NativeBindings.attach` itself. Contexts and owners belong to the attachment that created them. Using them from another attachment fails with `INVALID_ORIGIN`.
-- A Dart provider runs only on its own isolate thread, during an FFI call that the isolate started. The native code marks that call with `polyglue::dart::Entry`. A call from any other native thread fails with `INVALID_STATE` and never enters Dart.
+- Each isolate opens the library and calls `NativeBindings.attach` itself. Contexts and owners belong to the attachment that created them. Using them from another attachment fails with `PolyGlueStatus.invalidOrigin`.
+- A Dart provider runs only on its own isolate thread, during an FFI call that the isolate started. The native code marks that call with `polyglue::dart::Entry`. A call from any other native thread fails with `PolyGlueStatus.invalidState` and never enters Dart.
 - Synchronous calls into Dart run inline. PolyGlue never uses `NativeCallable.listener` for them.
 - Async results come back on the isolate that made the call.
 - A worker isolate can use PolyGlue too. Attach, open a context and close everything inside that isolate, for example inside `Isolate.run`.
@@ -229,7 +229,7 @@ final store = services.get<Store>();
 final reply = store.text('hello');
 ```
 
-`get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. A call made while the slot is empty throws `PolyGlueError` with status 19, `MISSING_SERVICE`. The last set wins, `clear<T>()` empties the slot and never brings back an earlier implementation, and `contains<T>()` tells you whether the slot holds an implementation right now.
+`get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. A call made while the slot is empty throws `PolyGlueError` with the status `PolyGlueStatus.missingService`. The last set wins, `clear<T>()` empties the slot and never brings back an earlier implementation, and `contains<T>()` tells you whether the slot holds an implementation right now.
 
 After the data of your implementation changes, call `notify<T>()`. `observe<T>()` returns a `Stream<void>`. It emits once when you start listening and again after every set, clear and notify.
 
@@ -321,7 +321,7 @@ final text = store.echo('Olá 💡');
 final data = store.copy(Uint8List.fromList([0, 255]));
 ```
 
-Bytes are copied in both directions, so changing your list later does not change the call. A `String` with an unpaired surrogate fails with `PolyGlueError` status `INVALID_ARGUMENT`.
+Bytes are copied in both directions, so changing your list later does not change the call. A `String` with an unpaired surrogate fails with `PolyGlueError` status `PolyGlueStatus.invalidArgument`.
 
 ### Enums
 
@@ -340,7 +340,7 @@ final raw = mode.rawValue;
 final parsed = Mode.fromRawValue(0);
 ```
 
-`fromRawValue` throws `PolyGlueError` status `INVALID_ARGUMENT` for an unknown value.
+`fromRawValue` throws `PolyGlueError` status `PolyGlueStatus.invalidArgument` for an unknown value.
 
 ### Flags
 
@@ -359,7 +359,7 @@ final canWrite = (access & Access.Write) == Access.Write;
 final empty = Access.fromBits(0);
 ```
 
-`fromBits` throws `PolyGlueError` status `INVALID_ARGUMENT` for bits that the IDL does not declare.
+`fromBits` throws `PolyGlueError` status `PolyGlueStatus.invalidArgument` for bits that the IDL does not declare.
 
 ### Optionals
 

@@ -24,6 +24,7 @@ import polyglue.generated.services.get
 import polyglue.generated.services.observe
 import polyglue.generated.services.set
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 import polyglue.support.ServiceRegistry
 
 /** C++ sets a translator that Kotlin uses, and Kotlin sets a media player that C++ and Kotlin use and observe. */
@@ -42,7 +43,7 @@ internal object RegistryChecks {
                 translator.translate("goodbye", "pt")
                 error("An unknown phrase must fail")
             } catch (failure: PolyGlueRuntimeError) {
-                check(failure.name == "INVALID_ARGUMENT")
+                check(failure.status == PolyGlueStatus.InvalidArgument)
             }
         }
     }

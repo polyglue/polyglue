@@ -1,6 +1,6 @@
-import { Integers, Sample } from "./bundle/polyglue-wasm.mjs";
+import { Integers, PolyGlueError, Sample } from "./bundle/polyglue-wasm.mjs";
 import { Probe } from "./bundle/polyglue-wasm.mjs";
-import type { Bindings } from "./bundle/polyglue-wasm.mjs";
+import type { Bindings, PolyGlueStatus } from "./bundle/polyglue-wasm.mjs";
 
 export function checkTypes(bindings: Bindings) {
     const context = bindings.openContext();
@@ -37,4 +37,13 @@ export function checkTypes(bindings: Bindings) {
     observation.close();
     service.close();
     return present ? result : 0n;
+}
+
+export function checkStatus(failure: unknown): boolean {
+    const missing: PolyGlueStatus = new PolyGlueError("missingService").status;
+    // @ts-expect-error A failure never carries the ok status.
+    const ok = new PolyGlueError("ok");
+    // @ts-expect-error A status is a camelCase name, not a C constant.
+    const constant = new PolyGlueError("MISSING_SERVICE");
+    return failure instanceof PolyGlueError && failure.status === missing && ok !== constant;
 }

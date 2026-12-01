@@ -21,7 +21,7 @@ enum PolyGlueValue {
         let bytes = try checkedBuffer(view)
 
         guard let value = Swift.String(validating: bytes, as: Swift.UTF8.self) else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+            throw PolyGlueRuntimeError(.invalidDescriptor)
         }
 
         return value
@@ -62,7 +62,7 @@ enum PolyGlueValue {
         try PolyGlueProvider.check(status)
 
         guard let result else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+            throw PolyGlueRuntimeError(.invalidDescriptor)
         }
 
         return result
@@ -78,7 +78,7 @@ enum PolyGlueValue {
             cookie.assumingMemoryBound(to: Swift.Optional<Result>.self).pointee = value
             return POLYGLUE_OK
         } catch let error as PolyGlueRuntimeError {
-            return error.status
+            return error.code
         } catch {
             return POLYGLUE_INVALID_DESCRIPTOR
         }

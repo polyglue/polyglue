@@ -77,7 +77,7 @@ ServiceRegistry.get(Store::class).use { store ->
 }
 ```
 
-The service functions `set`, `get`, `clear`, `contains`, `notify` and `observe` are generated as extension functions in your package, so import them from there. Each call goes to the implementation that is in the slot at that moment. You can call `get` before any layer sets the service. A call made while the slot is empty throws `PolyGlueRuntimeError` named `MISSING_SERVICE`.
+The service functions `set`, `get`, `clear`, `contains`, `notify` and `observe` are generated as extension functions in your package, so import them from there. Each call goes to the implementation that is in the slot at that moment. You can call `get` before any layer sets the service. A call made while the slot is empty throws `PolyGlueRuntimeError` with the status `PolyGlueStatus.MissingService`.
 
 Generated interfaces implement `AutoCloseable`. Close a service you got with `get` when you are done, or use `use { }`. The JVM garbage collector does not release it for you.
 
@@ -132,17 +132,17 @@ scope.launch {
 
 ## Errors
 
-A failure in the other language arrives as `PolyGlueRuntimeError`. Its `status` and `name` tell you what happened.
+A failure in the other language arrives as `PolyGlueRuntimeError`. Its `status` is a `PolyGlueStatus`, such as `PolyGlueStatus.MissingService`, and tells you what happened.
 
 ```kotlin
 try {
     store.count()
 } catch (failure: PolyGlueRuntimeError) {
-    println(failure.name)
+    println(failure.status == PolyGlueStatus.MissingService)
 }
 ```
 
-Throw `PolyGlueRuntimeError(status)` from your implementation to report a specific status.
+Throw `PolyGlueRuntimeError(PolyGlueStatus.InvalidState)` from your implementation to report a specific status. Any other exception becomes `PolyGlueStatus.ProviderFailed`.
 
 ## Types
 
@@ -193,7 +193,7 @@ interface Files {
 val data: ByteArray = files.read("notes.txt")
 ```
 
-Text crosses as strict UTF-8. A string with an unpaired surrogate is rejected with `POLYGLUE_INVALID_ARGUMENT`.
+Text crosses as strict UTF-8. A string with an unpaired surrogate is rejected with `PolyGlueStatus.InvalidArgument`.
 
 ### Enums
 

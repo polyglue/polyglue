@@ -23,7 +23,7 @@ void check(bool condition, String message) {
   }
 }
 
-void rejects(int status, void Function() operation) {
+void rejects(PolyGlueStatus status, void Function() operation) {
   try {
     operation();
   } on PolyGlueError catch (error) {
@@ -79,7 +79,7 @@ Future<void> verifyServices(DynamicLibrary library, CheckingProvider provider, B
 
   check(!services.contains<Probe>(), 'The probe slot starts empty');
   final probe = services.get<Probe>();
-  rejects(19, probe.reset);
+  rejects(PolyGlueStatus.missingService, probe.reset);
 
   services.set<Probe>(provider);
   await waitFor(() => signals == 2, 'Setting the service must signal observers');
@@ -126,8 +126,8 @@ Future<void> main(List<String> args) async {
   final other = NativeBindings.attach(library);
   final context = bindings.openContext();
   final owner = bindings.bindNative(context, nativeBind(library));
-  rejects(3, () => other.connectProbe(owner, (_) {}));
-  rejects(3, () => other.bindNative(context, nativeBind(library)));
+  rejects(PolyGlueStatus.invalidOrigin, () => other.connectProbe(owner, (_) {}));
+  rejects(PolyGlueStatus.invalidOrigin, () => other.bindNative(context, nativeBind(library)));
   other.close();
 
   final highBit = BigInt.one << 63;
@@ -155,11 +155,11 @@ Future<void> main(List<String> args) async {
       // The finite input cannot be represented as float32.
     }
 
-    rejects(13, () => proxy.echo(Sample(input.values, -1, false, 0, 0)));
+    rejects(PolyGlueStatus.providerFailed, () => proxy.echo(Sample(input.values, -1, false, 0, 0)));
     proxy.reset();
     return proxy;
   });
-  rejects(4, escaped.reset);
+  rejects(PolyGlueStatus.staleHandle, escaped.reset);
   owner.close();
 
   final provider = CheckingProvider(signedMin, signedMax, unsignedMax, highBit);
@@ -172,9 +172,9 @@ Future<void> main(List<String> args) async {
   final foreignTicket = dartOwner.withNativeOwner(retain);
   check(foreignTicket != nullptr, 'The native owner must retain an independent ticket');
   dartOwner.close();
-  rejects(11, context.close);
-  rejects(11, bindings.close);
-  rejects(8, () => bindings.bindProbe(context, provider));
+  rejects(PolyGlueStatus.drainPending, context.close);
+  rejects(PolyGlueStatus.drainPending, bindings.close);
+  rejects(PolyGlueStatus.closedContext, () => bindings.bindProbe(context, provider));
   check(release(foreignTicket) == 0, 'The native worker must release the last ticket');
   await bindings.drainCallbacks().timeout(const Duration(seconds: 10));
   context.close();

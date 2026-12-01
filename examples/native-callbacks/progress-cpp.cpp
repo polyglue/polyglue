@@ -50,7 +50,7 @@ class Downloader final : public transfers::Downloader {
             (void)label(text);
             return "invoked twice";
         } catch (const polyglue::RuntimeError& error) {
-            return error.status() == POLYGLUE_INVALID_STATE ? first : "unexpected status";
+            return error.status() == polyglue::Status::InvalidState ? first : "unexpected status";
         }
     }
 
@@ -121,7 +121,7 @@ class CallbackChecks {
             (void)downloader->run(1, nullptr);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_INVALID_ARGUMENT);
+            CHECK(error.status() == polyglue::Status::InvalidArgument);
         }
     }
 

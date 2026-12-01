@@ -9,7 +9,7 @@
     NSURL *source = [NSURL URLWithString:url];
 
     if (source == nil) {
-        *error = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:POLYGLUE_INVALID_ARGUMENT userInfo:nil];
+        *error = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:PolyGlueStatusInvalidArgument userInfo:nil];
         return NO;
     }
 
@@ -35,7 +35,7 @@
     }
 
     if (!started) {
-        *error = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:POLYGLUE_INVALID_STATE userInfo:nil];
+        *error = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:PolyGlueStatusInvalidState userInfo:nil];
         return NO;
     }
 

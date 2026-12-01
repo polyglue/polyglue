@@ -38,8 +38,8 @@ struct ImportedCalculatorCheck {
             do {
                 _ = try calculator.sum(Operands(leftValue: -1, rightValue: 0))
                 preconditionFailure("Expected provider failure")
-            } catch let error as NSError {
-                precondition(error.domain == PolyGlueObjcErrorDomain && error.code == Int(POLYGLUE_PROVIDER_FAILED))
+            } catch let error as ObjcStatus {
+                precondition(error.code == .providerFailed)
             }
 
             let binding = bindCalculator(ImportedCalculator(), context: context, error: &error)

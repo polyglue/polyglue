@@ -13,6 +13,6 @@ enum {{ definition.type.cpp_name }} {
 {% for member in definition.members %}
         {{ member.value }} => {{ member.cpp_name }},
 {% endfor %}
-        _ => throw const PolyGlueError(1),
+        _ => throw const PolyGlueError(PolyGlueStatus.invalidArgument),
     };
 }

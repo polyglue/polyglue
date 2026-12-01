@@ -30,8 +30,8 @@ struct ImportedValuesCheck {
             do {
                 _ = try api.text("bad result")
                 preconditionFailure("Native provider returned invalid UTF-8 without an error")
-            } catch let error as NSError {
-                precondition(error.domain == PolyGlueObjcErrorDomain && error.code == Int(POLYGLUE_INVALID_DESCRIPTOR))
+            } catch let error as ObjcStatus {
+                precondition(error.code == .invalidDescriptor)
             }
 
             try owner.close()

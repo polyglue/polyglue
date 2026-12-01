@@ -30,8 +30,8 @@ static void verifyCppProvider(polyglue_token context) {
 
     PolyGlueModesMode mode = PolyGlueModesModeCurrent;
     require([api select:PolyGlueModesModeDefault access:PolyGlueModesAccessAll result:&mode error:&error] && mode == INT32_MIN);
-    require(![api select:(PolyGlueModesMode)42 access:PolyGlueModesAccessNone result:&mode error:&error] && error.code == POLYGLUE_INVALID_ARGUMENT);
-    require(![api invalidResultWithResult:&mode error:&error] && error.code == POLYGLUE_INVALID_DESCRIPTOR && mode == INT32_MIN);
+    require(![api select:(PolyGlueModesMode)42 access:PolyGlueModesAccessNone result:&mode error:&error] && error.code == PolyGlueStatusInvalidArgument);
+    require(![api invalidResultWithResult:&mode error:&error] && error.code == PolyGlueStatusInvalidDescriptor && mode == INT32_MIN);
 }
 
 static void verifyObjcProvider(polyglue_token context) {
@@ -45,7 +45,7 @@ static void verifyObjcProvider(polyglue_token context) {
     id<PolyGlueModesConfiguration> api = PolyGlueModesConfigurationConnect(owner, &error);
     require(api != nil && [owner closeWithError:&error]);
     PolyGlueModesAccess mask = PolyGlueModesAccessNone;
-    require(![api invalidFlagsWithResult:&mask error:&error] && error.code == POLYGLUE_INVALID_DESCRIPTOR && mask == PolyGlueModesAccessNone);
+    require(![api invalidFlagsWithResult:&mask error:&error] && error.code == PolyGlueStatusInvalidDescriptor && mask == PolyGlueModesAccessNone);
 }
 
 int main(void) {

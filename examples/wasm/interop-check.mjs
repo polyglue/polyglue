@@ -40,7 +40,7 @@ async function verifyServices(createModule, { Probe, Integers, Sample, PolyGlueE
 
     check(!services.contains(Probe), "The probe slot starts empty");
     const probe = services.get(Probe);
-    rejects(() => probe.reset(), hasStatus(19));
+    rejects(() => probe.reset(), hasStatus("missingService"));
 
     services.set(Probe, {
         echo(value) {
@@ -74,7 +74,7 @@ async function verifyServices(createModule, { Probe, Integers, Sample, PolyGlueE
     services.clear(Probe);
     await settle();
     check(signals === 4 && !services.contains(Probe), "Clearing empties the slot and signals observers");
-    rejects(() => probe.reset(), hasStatus(19));
+    rejects(() => probe.reset(), hasStatus("missingService"));
 
     observation.close();
     services.notify(Probe);
@@ -119,8 +119,8 @@ export async function verifyInterop(createModule, generated) {
     const context = bindings.openContext();
     const nativeOwner = bindings.bindNative(context, wasm._polyglue_fixture_bind);
     const native = bindings.connectProbe(nativeOwner);
-    rejects(() => independentBindings.connectProbe(nativeOwner), hasStatus(3));
-    rejects(() => bindings.connectProbe(context), hasStatus(5));
+    rejects(() => independentBindings.connectProbe(nativeOwner), hasStatus("invalidOrigin"));
+    rejects(() => bindings.connectProbe(context), hasStatus("wrongHandleKind"));
     nativeOwner.withNativeOwner((address) => {
         const view = new DataView(wasm.HEAPU8.buffer, address, 32);
         const words = [0, 8, 16, 24].map((offset) => view.getBigUint64(offset, true));
@@ -161,11 +161,11 @@ export async function verifyInterop(createModule, generated) {
     rejects(() => native.select(1), (error) => error instanceof TypeError);
     rejects(() => native.select(1n << 64n), (error) => error instanceof RangeError);
     rejects(() => native.echo({ values: input.values, index: 17 }), (error) => error instanceof TypeError);
-    rejects(() => native.echo(new Sample(input.values, -1, false, 0, 0)), hasStatus(13));
+    rejects(() => native.echo(new Sample(input.values, -1, false, 0, 0)), hasStatus("providerFailed"));
     rejects(() => new Sample(input.values, 17, 1, 0, 0), (error) => error instanceof TypeError);
     native.reset();
     native.close();
-    rejects(() => native.reset(), hasStatus(4));
+    rejects(() => native.reset(), hasStatus("staleHandle"));
 
     let resets = 0;
     const javascript = bindings.bindProbe(context, {
@@ -201,13 +201,13 @@ export async function verifyInterop(createModule, generated) {
         reset() {},
     });
     const caller = bindings.connectProbe(throwing);
-    rejects(() => caller.echo(input), hasStatus(13));
-    rejects(() => caller.select(0n), hasStatus(13));
+    rejects(() => caller.echo(input), hasStatus("providerFailed"));
+    rejects(() => caller.select(0n), hasStatus("providerFailed"));
     caller.close();
 
-    rejects(() => context.close(), hasStatus(11));
-    rejects(() => bindings.connectProbe(throwing), hasStatus(8));
-    rejects(() => bindings.bindProbe(context, { echo() {}, select() {}, reset() {} }), hasStatus(8));
+    rejects(() => context.close(), hasStatus("drainPending"));
+    rejects(() => bindings.connectProbe(throwing), hasStatus("closedContext"));
+    rejects(() => bindings.bindProbe(context, { echo() {}, select() {}, reset() {} }), hasStatus("closedContext"));
     const allocate = wasm._malloc;
     wasm._malloc = () => 0;
     try {

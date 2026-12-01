@@ -25,7 +25,7 @@ class CppChoices final : public Choices::Provider {
     }
 
     void confirm(std::vector<Mode> modes, polyglue::Completion<std::vector<Mode>> completion) override {
-        if (completion.complete(modes) != POLYGLUE_OK) {
+        if (completion.complete(modes) != polyglue::Status::Ok) {
             std::abort();
         }
     }
@@ -53,7 +53,7 @@ class ChoicesClient {
             (void)client->echo(Selection{{static_cast<Mode>(0)}});
             std::abort();
         } catch (const polyglue::RuntimeError& error) {
-            if (error.status() != POLYGLUE_INVALID_ARGUMENT) {
+            if (error.status() != polyglue::Status::InvalidArgument) {
                 std::abort();
             }
         }

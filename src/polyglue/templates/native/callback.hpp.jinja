@@ -19,7 +19,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.functi
         return POLYGLUE_OK;
 {% endif %}
     } catch (const ::polyglue::RuntimeError& error) {
-        return error.status();
+        return ::polyglue::StatusCode::code(error.status());
     } catch (const ::std::bad_alloc&) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     } catch (...) {
@@ -49,7 +49,7 @@ inline {{ qualified(invoke.result) }} Bridge<{{ callback.c_name }}_table>::call(
     const auto polyglueStatus = {{ invoke.function }}(owner{% for arg in invoke.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if invoke.result.c_name != "void" %}, &polyglueResult{% endif %});
 
     if (polyglueStatus != POLYGLUE_OK) {
-        throw ::polyglue::RuntimeError(polyglueStatus);
+        throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(polyglueStatus));
     }
 {% if invoke.result.c_name != "void" %}
 
@@ -76,7 +76,7 @@ inline ::{{ plan.namespace }}::{{ callback.cpp_name }} Bridge<{{ callback.c_name
 
 inline polyglue_token Bridge<{{ callback.c_name }}_table>::toOwner(::polyglue::ProviderScope& providers, const ::{{ plan.namespace }}::{{ callback.cpp_name }}& value) {
     if (!value) {
-        throw ::polyglue::RuntimeError(POLYGLUE_INVALID_ARGUMENT);
+        throw ::polyglue::RuntimeError(::polyglue::Status::InvalidArgument);
     }
 
     auto holder = ::std::make_unique<{{ callback.c_name }}_holder>(value);
@@ -84,7 +84,7 @@ inline polyglue_token Bridge<{{ callback.c_name }}_table>::toOwner(::polyglue::P
     const auto status = {{ callback.c_name }}_bind(providers.reference(), &table(), holder.get(), {{ callback.c_name }}_destroy, &owner);
 
     if (status != POLYGLUE_OK) {
-        throw ::polyglue::RuntimeError(status);
+        throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(status));
     }
 
     (void)holder.release();

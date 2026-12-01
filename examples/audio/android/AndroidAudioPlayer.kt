@@ -9,6 +9,7 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import polyglue.generated.playback.AudioPlayer
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 internal class AndroidAudioPlayer : AudioPlayer, AutoCloseable {
     private var player: MediaPlayer? = null
@@ -19,9 +20,9 @@ internal class AndroidAudioPlayer : AudioPlayer, AutoCloseable {
         check(Looper.getMainLooper().isCurrentThread)
         check(!preparing)
         val source = Uri.parse(url)
-        val path = source.path ?: throw PolyGlueRuntimeError(1)
+        val path = source.path ?: throw PolyGlueRuntimeError(PolyGlueStatus.InvalidArgument)
         if (source.scheme != "file") {
-            throw PolyGlueRuntimeError(1)
+            throw PolyGlueRuntimeError(PolyGlueStatus.InvalidArgument)
         }
 
         val player = player ?: MediaPlayer().also { player = it }
@@ -39,7 +40,7 @@ internal class AndroidAudioPlayer : AudioPlayer, AutoCloseable {
                 }
                 player.setOnErrorListener { _, _, _ ->
                     if (callback.isActive) {
-                        callback.resumeWithException(PolyGlueRuntimeError(13))
+                        callback.resumeWithException(PolyGlueRuntimeError(PolyGlueStatus.ProviderFailed))
                     }
                     true
                 }

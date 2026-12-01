@@ -2,6 +2,8 @@
 #define POLYGLUE_ASYNC_COMPLETION_HPP
 
 #include <polyglue/async.h>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 
 #include <concepts>
 #include <cstdint>
@@ -27,24 +29,24 @@ class Completion {
 
     template <typename Value = T>
         requires std::same_as<Value, T> && (!std::is_void_v<T>) && std::copy_constructible<Value>
-    polyglue_status complete(const Value& value) const noexcept {
-        return valid() ? storedSubmit(storedCompletion, const_cast<Value*>(&value)) : POLYGLUE_INVALID_STATE;
+    Status complete(const Value& value) const noexcept {
+        return valid() ? StatusCode::from(storedSubmit(storedCompletion, const_cast<Value*>(&value))) : Status::InvalidState;
     }
 
     template <typename Value = T>
         requires std::same_as<Value, T> && (!std::is_void_v<T>)
-    polyglue_status complete(Value&& value) const noexcept {
-        return valid() ? storedSubmit(storedCompletion, &value) : POLYGLUE_INVALID_STATE;
+    Status complete(Value&& value) const noexcept {
+        return valid() ? StatusCode::from(storedSubmit(storedCompletion, &value)) : Status::InvalidState;
     }
 
-    polyglue_status complete() const noexcept
+    Status complete() const noexcept
         requires std::is_void_v<T>
     {
-        return valid() ? storedSubmit(storedCompletion, nullptr) : POLYGLUE_INVALID_STATE;
+        return valid() ? StatusCode::from(storedSubmit(storedCompletion, nullptr)) : Status::InvalidState;
     }
 
-    polyglue_status fail(polyglue_status status) const noexcept {
-        return valid() ? storedFail(storedCompletion, status) : POLYGLUE_INVALID_STATE;
+    Status fail(Status status) const noexcept {
+        return valid() ? StatusCode::from(storedFail(storedCompletion, StatusCode::code(status))) : Status::InvalidState;
     }
 
     [[nodiscard]] bool cancelled() const noexcept {

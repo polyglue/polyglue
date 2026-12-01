@@ -1,24 +1,18 @@
 import { ByteValues } from "./byte-values.mjs";
-import { PolyGlueError } from "./polyglue-error.mjs";
+import { PolyGlueError, codeOf, statusOf } from "./polyglue-error.mjs";
 
 const abiVersion = 3;
 const tokenWidth = 4;
 const wordBytes = 8;
 const invalidArgument = 1;
-const invalidOrigin = 3;
 const staleHandle = 4;
-const wrongHandleKind = 5;
-const incompatibleContract = 6;
-const incompatibleAbi = 7;
-const resourceExhausted = 10;
-const internalError = 12;
 const providerFailed = 13;
 const attachments = new WeakSet();
 const attachmentsByToken = new WeakMap();
 
 function check(status) {
     if (status !== 0) {
-        throw new PolyGlueError(status);
+        throw new PolyGlueError(statusOf(status));
     }
 }
 
@@ -39,15 +33,15 @@ export class WasmBridge {
         });
 
         if (module?._polyglue_wasm_abi?.() !== abiVersion || !(module.HEAPU8 instanceof Uint8Array)) {
-            throw new PolyGlueError(incompatibleAbi);
+            throw new PolyGlueError("incompatibleAbi");
         }
 
         if (module._polyglue_wasm_check_contract?.(...contract) !== 0) {
-            throw new PolyGlueError(incompatibleContract);
+            throw new PolyGlueError("incompatibleContract");
         }
 
         if (attachments.has(module)) {
-            throw new PolyGlueError(invalidOrigin);
+            throw new PolyGlueError("invalidOrigin");
         }
 
         attachments.add(module);
@@ -81,7 +75,7 @@ export class WasmBridge {
 
         if (status !== 0) {
             this.#providers.delete(key);
-            throw new PolyGlueError(status);
+            throw new PolyGlueError(statusOf(status));
         }
     }
 
@@ -168,7 +162,7 @@ export class WasmBridge {
         const key = this.#nextKey;
 
         if (key > 0xffffffff) {
-            throw new PolyGlueError(resourceExhausted);
+            throw new PolyGlueError("resourceExhausted");
         }
 
         this.#nextKey += 1;
@@ -197,7 +191,7 @@ export class WasmBridge {
         const handle = this.#module._polyglue_wasm_values_create(width) >>> 0;
 
         if (handle === 0) {
-            throw new PolyGlueError(resourceExhausted);
+            throw new PolyGlueError("resourceExhausted");
         }
 
         try {
@@ -222,7 +216,7 @@ export class WasmBridge {
         const words = this.#read(address, tokenWidth);
 
         if (words[3] === 0n) {
-            throw new PolyGlueError(internalError);
+            throw new PolyGlueError("internalError");
         }
 
         const token = { close: () => this.#close(token, kind) };
@@ -254,17 +248,17 @@ export class WasmBridge {
         const attachment = attachmentsByToken.get(token);
 
         if (attachment !== undefined && attachment !== this) {
-            throw new PolyGlueError(invalidOrigin);
+            throw new PolyGlueError("invalidOrigin");
         }
 
         const entry = this.#tokens.get(token);
 
         if (entry === undefined || entry.closing) {
-            throw new PolyGlueError(staleHandle);
+            throw new PolyGlueError("staleHandle");
         }
 
         if (entry.kind !== kind) {
-            throw new PolyGlueError(wrongHandleKind);
+            throw new PolyGlueError("wrongHandleKind");
         }
 
         return entry;
@@ -309,7 +303,7 @@ export class WasmBridge {
         try {
             return inputHandle !== 0 || outputHandle !== 0 ? this.#withWords(1, call) : call(0);
         } catch (error) {
-            const status = error instanceof PolyGlueError ? error.status : providerFailed;
+            const status = error instanceof PolyGlueError ? codeOf(error.status) : providerFailed;
             return Number.isInteger(status) && status > 0 && status <= providerFailed ? status : providerFailed;
         }
     }
@@ -318,7 +312,7 @@ export class WasmBridge {
         const address = this.#module._malloc(width * wordBytes) >>> 0;
 
         if (address === 0) {
-            throw new PolyGlueError(resourceExhausted);
+            throw new PolyGlueError("resourceExhausted");
         }
 
         try {
@@ -333,7 +327,7 @@ export class WasmBridge {
         const bytes = width * wordBytes;
 
         if (address === 0 || address % wordBytes !== 0 || bytes > heap.byteLength - address) {
-            throw new PolyGlueError(invalidArgument);
+            throw new PolyGlueError("invalidArgument");
         }
 
         return new DataView(heap.buffer, heap.byteOffset + address, bytes);

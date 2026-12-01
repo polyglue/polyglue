@@ -92,7 +92,7 @@ class ReferenceChecks {
             (void)registry->relay(nullptr);
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_INVALID_ARGUMENT);
+            CHECK(error.status() == polyglue::Status::InvalidArgument);
         }
     }
 

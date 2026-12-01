@@ -16,7 +16,7 @@ void check(bool condition, String message) {
   }
 }
 
-void rejects(int status, void Function() operation) {
+void rejects(PolyGlueStatus status, void Function() operation) {
   try {
     operation();
   } on PolyGlueError catch (error) {
@@ -42,16 +42,16 @@ Future<void> main(List<String> args) async {
       check(access.bits == 2147483649 && access == Access.All && access.hashCode == Access.All.hashCode, 'Flags preserve bit 31 and structural equality');
       check((access & Access.Remote) == Access.Remote && (access ^ Access.Read) == Access.Remote && ~Access.Read == Access.Remote, 'Flags operators keep the known bits');
       check(Access.fromBits(0) == Access.None && Mode.fromRawValue(-2147483648) == Mode.Default, 'Raw values preserve empty flags and the signed minimum');
-      rejects(1, () => Access.fromBits(2));
-      rejects(1, () => Access.fromBits(0x100000001));
-      rejects(1, () => Mode.fromRawValue(42));
+      rejects(PolyGlueStatus.invalidArgument, () => Access.fromBits(2));
+      rejects(PolyGlueStatus.invalidArgument, () => Access.fromBits(0x100000001));
+      rejects(PolyGlueStatus.invalidArgument, () => Mode.fromRawValue(42));
 
       bindings.connectConfiguration(owner, (configuration) {
         final input = Envelope(Settings(Mode.Default, access));
         final returned = configuration.configure(input);
         check(returned == input && returned.hashCode == input.hashCode, 'Nested enums and flags survive a native round trip');
         check(configuration.select(Mode.Default, Access.None) == Mode.Current, 'Empty flags survive a direct call');
-        rejects(2, configuration.invalidResult);
+        rejects(PolyGlueStatus.invalidDescriptor, configuration.invalidResult);
       });
       check(owner.withNativeOwner(nativeRejectWords) == 0, 'FFI rejects oversized nominal words before narrowing');
     } finally {

@@ -2,9 +2,11 @@ declare const contextBrand: unique symbol;
 declare const ownerBrand: unique symbol;
 declare const serviceBrand: unique symbol;
 
+export type PolyGlueStatus = "ok" | "invalidArgument" | "invalidDescriptor" | "invalidOrigin" | "staleHandle" | "wrongHandleKind" | "incompatibleContract" | "incompatibleAbi" | "closedContext" | "invalidState" | "resourceExhausted" | "drainPending" | "internalError" | "providerFailed" | "cancelled" | "hostLost" | "notReady" | "schedulerRejected" | "closedAttachment" | "missingService" | "missingStaticBinding" | "duplicateStaticBinding" | "unsupportedCapability" | "unavailablePlatform" | "wrongExecutor" | "unsupportedSync" | "reentrantWait" | "conversionFailed" | "precisionLoss" | "deadlineExceeded";
+
 export class PolyGlueError extends Error {
-    constructor(status: number);
-    status: number;
+    constructor(status: Exclude<PolyGlueStatus, "ok">);
+    readonly status: Exclude<PolyGlueStatus, "ok">;
 }
 
 export interface Context {

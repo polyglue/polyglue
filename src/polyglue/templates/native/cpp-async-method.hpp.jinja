@@ -19,7 +19,7 @@
                     static_cast<::std::optional<{{ qualified(operation.result) }}>*>(cookie)->emplace({{ from_c(operation.result, "value") }});
                     return POLYGLUE_OK;
                 } catch (const ::polyglue::RuntimeError& error) {
-                    return error.status();
+                    return ::polyglue::StatusCode::code(error.status());
                 } catch (const ::std::bad_alloc&) {
                     return POLYGLUE_RESOURCE_EXHAUSTED;
                 } catch (...) {

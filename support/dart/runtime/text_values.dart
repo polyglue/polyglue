@@ -14,7 +14,7 @@ int textByteLength(String value, int invalid, int limit) {
         ? 3
         : 4;
     if (size > limit) {
-      throw const PolyGlueError(10);
+      throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
     }
   }
   return size;
@@ -54,7 +54,7 @@ String readUtf8(Uint8List data) {
     final text = const Utf8Decoder().convert(data, start);
     return start == 0 ? text : '\uFEFF' * (start ~/ 3) + text;
   } on FormatException {
-    throw const PolyGlueError(2);
+    throw const PolyGlueError(PolyGlueStatus.invalidDescriptor);
   }
 }
 

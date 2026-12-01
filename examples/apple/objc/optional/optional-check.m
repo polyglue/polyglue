@@ -28,15 +28,15 @@ int main(void) {
         CHECK([client missingWithResult:&selected error:&error] && selected == nil && error == nil);
         CHECK([client text:@"" result:&text error:&error] && [text isEqualToString:@""] && error == nil);
         CHECK([client text:nil result:&text error:&error] && text == nil && error == nil);
-        CHECK(![client text:@"fail" result:&text error:&error] && error.code == POLYGLUE_PROVIDER_FAILED);
+        CHECK(![client text:@"fail" result:&text error:&error] && error.code == PolyGlueStatusProviderFailed);
 
         CHECK([client wide:@(UINT64_MAX) result:&number error:&error] && number.unsignedLongLongValue == UINT64_MAX && error == nil);
-        CHECK(![client wide:@(-1) result:&number error:&error] && error.code == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(![client wide:@(YES) result:&number error:&error] && error.code == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(![client wide:@1.25 result:&number error:&error] && error.code == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(![client wide:@(-1) result:&number error:&error] && error.code == PolyGlueStatusInvalidArgument);
+        CHECK(![client wide:@(YES) result:&number error:&error] && error.code == PolyGlueStatusInvalidArgument);
+        CHECK(![client wide:@1.25 result:&number error:&error] && error.code == PolyGlueStatusInvalidArgument);
         CHECK([client ratio:@(-0.0f) result:&number error:&error] && signbit(number.floatValue));
-        CHECK(![client ratio:@(DBL_MAX) result:&number error:&error] && error.code == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(![client ratio:@1 result:&number error:&error] && error.code == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(![client ratio:@(DBL_MAX) result:&number error:&error] && error.code == PolyGlueStatusInvalidArgument);
+        CHECK(![client ratio:@1 result:&number error:&error] && error.code == PolyGlueStatusInvalidArgument);
 
         NSMutableData *bytes = [NSMutableData dataWithLength:2];
         ((uint8_t *)bytes.mutableBytes)[1] = 255;
@@ -71,10 +71,10 @@ int main(void) {
         PolyGlueOptionsUInt64Array *received = [client exact:array error:&error];
         CHECK(error == nil && received.count == 2 && [received valueAtIndex:0] == UINT64_MAX);
         CHECK([received valueAtIndex:1] == UINT64_C(9007199254740993) && [received isEqual:array] && received.hash == array.hash);
-        CHECK([[PolyGlueOptionsUInt64Array alloc] initWithValues:NULL count:1 error:&error] == nil && error.code == POLYGLUE_INVALID_ARGUMENT);
+        CHECK([[PolyGlueOptionsUInt64Array alloc] initWithValues:NULL count:1 error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
         const uint8_t invalidBytes[] = {2};
-        CHECK([[PolyGlueOptionsBoolArray alloc] initWithValues:invalidBytes count:1 error:&error] == nil && error.code == POLYGLUE_INVALID_ARGUMENT);
-        CHECK([client exact:(PolyGlueOptionsUInt64Array *)(id)settings.switches error:&error] == nil && error.code == POLYGLUE_INVALID_ARGUMENT);
+        CHECK([[PolyGlueOptionsBoolArray alloc] initWithValues:invalidBytes count:1 error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
+        CHECK([client exact:(PolyGlueOptionsUInt64Array *)(id)settings.switches error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
 
         const float samples[] = {-0.0f, INFINITY, NAN};
         PolyGlueOptionsFloat32Array *sampleArray = [[PolyGlueOptionsFloat32Array alloc] initWithValues:samples count:3 error:&error];
@@ -100,9 +100,9 @@ int main(void) {
         CHECK(settings.accountId == 8 && settings.maximum == 0);
 
         PolyGlueOptionsOptions *invalidBoolean = [[PolyGlueOptionsOptions alloc] initWithLabel:nil payload:nil enabled:@0 limit:nil ratio:nil mode:nil];
-        CHECK(![client select:invalidBoolean result:&selected error:&error] && error.code == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(![client select:invalidBoolean result:&selected error:&error] && error.code == PolyGlueStatusInvalidArgument);
         PolyGlueOptionsOptions *invalidMode = [[PolyGlueOptionsOptions alloc] initWithLabel:nil payload:nil enabled:nil limit:nil ratio:nil mode:@0];
-        CHECK(![client select:invalidMode result:&selected error:&error] && error.code == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(![client select:invalidMode result:&selected error:&error] && error.code == PolyGlueStatusInvalidArgument);
 
         const unsigned char sequence[] = {0xef, 0xbb, 0xbf, 'e', 0xcc, 0x81, 0, 0xf0, 0x9f, 0x92, 0xa1};
         NSString *name = [[NSString alloc] initWithBytes:sequence + 3 length:sizeof(sequence) - 3 encoding:NSUTF8StringEncoding];
@@ -112,9 +112,9 @@ int main(void) {
         CHECK([returnedNames isEqualToArray:names] && returnedNames.count == 3 && error == nil);
         CHECK([[returnedNames.firstObject dataUsingEncoding:NSUTF8StringEncoding] isEqualToData:[NSData dataWithBytes:sequence length:sizeof(sequence)]]);
         CHECK([client texts:@[] error:&error].count == 0 && error == nil);
-        CHECK([client texts:(NSArray<NSString *> *)(id)@[@42] error:&error] == nil && error.code == POLYGLUE_INVALID_ARGUMENT);
+        CHECK([client texts:(NSArray<NSString *> *)(id)@[@42] error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
         NSString *largeText = [@"" stringByPaddingToLength:32 * 1024 * 1024 withString:@"x" startingAtIndex:0];
-        CHECK(([client texts:@[largeText, largeText] error:&error] == nil && error.code == POLYGLUE_RESOURCE_EXHAUSTED));
+        CHECK(([client texts:@[largeText, largeText] error:&error] == nil && error.code == PolyGlueStatusResourceExhausted));
 
         NSMutableData *mutableBlob = [original mutableCopy];
         NSMutableArray<NSData *> *inputBlobs = [NSMutableArray arrayWithArray:@[mutableBlob, [NSData data], mutableBlob]];
@@ -138,12 +138,12 @@ int main(void) {
         NSArray<NSNumber *> *boxed = [client boxes:wideBoxes error:&error];
         CHECK([boxed isEqualToArray:wideBoxes] && boxed[0].unsignedLongLongValue == UINT64_MAX && boxed[1].unsignedLongLongValue == UINT64_C(9007199254740993));
         CHECK([client boxes:@[] error:&error].count == 0 && error == nil);
-        CHECK([client boxes:@[@(-1)] error:&error] == nil && error.code == POLYGLUE_INVALID_ARGUMENT);
-        CHECK([client boxes:@[@YES] error:&error] == nil && error.code == POLYGLUE_INVALID_ARGUMENT);
-        CHECK([client boxes:@[@1.0] error:&error] == nil && error.code == POLYGLUE_INVALID_ARGUMENT);
+        CHECK([client boxes:@[@(-1)] error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
+        CHECK([client boxes:@[@YES] error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
+        CHECK([client boxes:@[@1.0] error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
         NSArray<NSNumber *> *bools = @[@YES, @NO, @YES];
         CHECK([[client bits:bools error:&error] isEqualToArray:bools] && error == nil);
-        CHECK([client bits:@[@1] error:&error] == nil && error.code == POLYGLUE_INVALID_ARGUMENT);
+        CHECK([client bits:@[@1] error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
 
         NSMutableArray<NSNumber *> *floatList = [NSMutableArray arrayWithArray:@[@(-0.0f), @(INFINITY), @(NAN)]];
         PolyGlueOptionsNumericLists *numeric = [PolyGlueOptionsNumericLists makeWithConfiguration:^(PolyGlueOptionsNumericListsOptions *fields) {

@@ -84,7 +84,7 @@ class Loader final : public archive::Loader::Provider {
 
     void fetch(int32_t size, polyglue::Completion<polyglue::DataRef> completion) override {
         auto data = polyglue::DataRef::allocate(storedContext, static_cast<std::uint64_t>(size));
-        CHECK(completion.complete(data) == POLYGLUE_OK);
+        CHECK(completion.complete(data) == polyglue::Status::Ok);
     }
 
     // The provider keeps the arguments until it completes later, after the caller released its own owners.
@@ -161,7 +161,7 @@ int main() {
             total += item.size();
         }
 
-        CHECK(loader->pending->complete(total) == POLYGLUE_OK);
+        CHECK(loader->pending->complete(total) == polyglue::Status::Ok);
         loader->pending.reset();
         loader->held.clear();
         CHECK(measured.get() == 6);

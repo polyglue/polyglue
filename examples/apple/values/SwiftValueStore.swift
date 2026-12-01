@@ -9,7 +9,7 @@ final class SwiftValueStore: Store, Sendable {
 
     func text(input: String) throws -> String {
         if input == "provider error" {
-            throw PolyGlueRuntimeError(status: POLYGLUE_PROVIDER_FAILED)
+            throw PolyGlueRuntimeError(.providerFailed)
         }
 
         return input

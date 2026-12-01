@@ -83,7 +83,7 @@ function polyglueDispatch{{ interface.cpp_name }}(provider) {
         }
 {% endfor %}
         default:
-            throw new PolyGlueError(1);
+            throw new PolyGlueError("invalidArgument");
         }
     };
 }

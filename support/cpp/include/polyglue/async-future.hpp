@@ -31,7 +31,7 @@ class Future {
         const auto started = start(&future.operation);
 
         if (started != POLYGLUE_OK) {
-            throw RuntimeError(started);
+            throw RuntimeError(StatusCode::from(started));
         }
 
         future.storedOwned = true;
@@ -42,7 +42,7 @@ class Future {
             watched.reset(static_cast<std::shared_ptr<Signal>*>(watch.data));
 
             if (registered != POLYGLUE_CLOSED_CONTEXT) {
-                throw RuntimeError(registered);
+                throw RuntimeError(StatusCode::from(registered));
             }
 
             signal->notify();
@@ -70,18 +70,18 @@ class Future {
 
     [[nodiscard]] bool valid() const noexcept { return storedOwned.load(); }
 
-    polyglue_status cancel() const noexcept {
+    Status cancel() const noexcept {
         if (!valid()) {
-            return POLYGLUE_INVALID_STATE;
+            return Status::InvalidState;
         }
 
         const auto status = polyglue_async_cancel(operation);
-        return status == POLYGLUE_STALE_HANDLE ? POLYGLUE_INVALID_STATE : status;
+        return status == POLYGLUE_STALE_HANDLE ? Status::InvalidState : StatusCode::from(status);
     }
 
     void wait() const {
         if (!valid()) {
-            throw RuntimeError(POLYGLUE_INVALID_STATE);
+            throw RuntimeError(Status::InvalidState);
         }
 
         storedReady.wait();
@@ -89,7 +89,7 @@ class Future {
 
     bool await_ready() const {
         if (!valid()) {
-            throw RuntimeError(POLYGLUE_INVALID_STATE);
+            throw RuntimeError(Status::InvalidState);
         }
 
         return storedSignal->ready();
@@ -109,7 +109,7 @@ class Future {
             finish(storedTake(operation, &result));
 
             if (!result) {
-                throw RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
+                throw RuntimeError(Status::InvalidDescriptor);
             }
 
             return std::move(*result);
@@ -183,7 +183,7 @@ class Future {
         reset();
 
         if (status != POLYGLUE_OK) {
-            throw RuntimeError(status);
+            throw RuntimeError(StatusCode::from(status));
         }
     }
 

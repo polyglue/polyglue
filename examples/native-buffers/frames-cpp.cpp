@@ -94,7 +94,7 @@ int main() {
             writable.write([](std::span<std::uint8_t>) {});
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_INVALID_STATE);
+            CHECK(error.status() == polyglue::Status::InvalidState);
         }
 
         CHECK(shared.bytes() == std::vector<std::uint8_t>({0, 9, 0}));
@@ -103,7 +103,7 @@ int main() {
             processor->keep(polyglue::DataRef());
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == POLYGLUE_INVALID_ARGUMENT);
+            CHECK(error.status() == polyglue::Status::InvalidArgument);
         }
     }
 

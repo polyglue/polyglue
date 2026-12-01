@@ -23,7 +23,7 @@ final class DartMediaPlayer implements MediaPlayer {
   @override
   void play() {
     if (url == null) {
-      throw const PolyGlueError(9);
+      throw const PolyGlueError(PolyGlueStatus.invalidState);
     }
 
     clock.start();

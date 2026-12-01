@@ -12,7 +12,7 @@ extension DartAsyncCalls on DartBridge {
     _checkOwner(owner);
     final context = owner._context._token;
     if (context == nullptr || owner._context._busy) {
-      throw const PolyGlueError(8);
+      throw const PolyGlueError(PolyGlueStatus.closedContext);
     }
 
     final start = _library.lookupFunction<_StartNative, _StartDart>(startSymbol);
@@ -66,7 +66,7 @@ extension DartAsyncCalls on DartBridge {
             value = decode(words, values);
             return 0;
           } on PolyGlueError catch (error) {
-            return error.status > 0 && error.status <= 17 ? error.status : 2;
+            return error.status.code > 0 && error.status.code <= PolyGlueStatus.schedulerRejected.code ? error.status.code : PolyGlueStatus.invalidDescriptor.code;
           } on OutOfMemoryError {
             return 10;
           } catch (_) {

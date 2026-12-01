@@ -31,14 +31,14 @@ struct NominalCheck {
             _ = try api.configure(input: Envelope(settings: Settings(mode: .Current, access: Access(rawValue: 2))))
             preconditionFailure("Native call accepted an unknown flag bit")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == POLYGLUE_INVALID_ARGUMENT)
+            precondition(error.status == .invalidArgument)
         }
 
         do {
             _ = try api.invalidResult()
             preconditionFailure("Native call returned an unknown enum value")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == POLYGLUE_INVALID_DESCRIPTOR)
+            precondition(error.status == .invalidDescriptor)
         }
     }
 
@@ -50,7 +50,7 @@ struct NominalCheck {
             _ = try api.invalidFlags()
             preconditionFailure("Swift provider returned an unknown flag bit")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == POLYGLUE_INVALID_DESCRIPTOR)
+            precondition(error.status == .invalidDescriptor)
         }
 
         let token = try owner.retainNativeOwner()
@@ -61,7 +61,7 @@ struct NominalCheck {
 
     static func check(_ status: polyglue_status) throws {
         guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 }

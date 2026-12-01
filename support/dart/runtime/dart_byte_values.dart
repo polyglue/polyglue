@@ -18,7 +18,7 @@ final class DartByteValues {
   T readArray<T>(int index, ScalarArray<T> codec) {
     final bytes = _read(index);
     if (bytes.length % codec.width != 0) {
-      throw const PolyGlueError(2);
+      throw const PolyGlueError(PolyGlueStatus.invalidDescriptor);
     }
     return codec.read(bytes);
   }
@@ -42,7 +42,7 @@ final class DartByteValues {
 
   Uint8List _allocate(int index, int size) {
     if (size > maxValueBytes) {
-      throw const PolyGlueError(10);
+      throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
     }
 
     final output = _descriptor();

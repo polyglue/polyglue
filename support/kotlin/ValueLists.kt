@@ -13,28 +13,28 @@ internal fun encodeTextList(values: List<String>, invalid: Int): ByteArray {
 
 internal fun encodeByteList(values: List<ByteArray>, invalid: Int): ByteArray {
     return encodeList(values, invalid) { value, limit ->
-        if (value.size > limit) throw PolyGlueRuntimeError(10)
+        if (value.size > limit) throw PolyGlueRuntimeError(PolyGlueStatus.ResourceExhausted)
         value
     }
 }
 
 private inline fun <T> encodeList(values: List<T>, invalid: Int, encode: (T, Int) -> ByteArray): ByteArray {
     val count = values.size
-    if (count < 0) throw PolyGlueRuntimeError(invalid)
-    if (count > MaxListElements) throw PolyGlueRuntimeError(10)
+    if (count < 0) throw PolyGlueRuntimeError(PolyGlueStatus.of(invalid))
+    if (count > MaxListElements) throw PolyGlueRuntimeError(PolyGlueStatus.ResourceExhausted)
 
     val payloadStart = (count + 1) * WordBytes
     var size = payloadStart
     val items = ArrayList<ByteArray>(count)
 
     for (value in values) {
-        if (items.size == count) throw PolyGlueRuntimeError(invalid)
+        if (items.size == count) throw PolyGlueRuntimeError(PolyGlueStatus.of(invalid))
         val bytes = encode(value, MaxValueBytes - size)
         items.add(bytes)
         size += bytes.size
     }
 
-    if (items.size != count) throw PolyGlueRuntimeError(invalid)
+    if (items.size != count) throw PolyGlueRuntimeError(PolyGlueStatus.of(invalid))
 
     val packed = ByteArray(size)
     val table = ByteBuffer.wrap(packed).order(ByteOrder.LITTLE_ENDIAN)
@@ -56,26 +56,26 @@ internal fun decodeByteList(value: ByteArray?): List<ByteArray> = decodeList(val
 
 private inline fun <T> decodeList(value: ByteArray?, decode: (ByteArray, Int, Int) -> T): List<T> {
     val packed = decodeBytes(value)
-    if (packed.size < WordBytes || packed.size > MaxValueBytes) throw PolyGlueRuntimeError(2)
+    if (packed.size < WordBytes || packed.size > MaxValueBytes) throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)
 
     val table = ByteBuffer.wrap(packed).order(ByteOrder.LITTLE_ENDIAN)
     val count = table.getLong()
-    if (count < 0 || count > MaxListElements) throw PolyGlueRuntimeError(2)
+    if (count < 0 || count > MaxListElements) throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)
 
     val payloadStart = (count.toInt() + 1) * WordBytes
-    if (payloadStart > packed.size) throw PolyGlueRuntimeError(2)
+    if (payloadStart > packed.size) throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)
 
     val size = packed.size - payloadStart
     var start = 0
     val items = List(count.toInt()) {
         val end = table.getLong()
-        if (end < start || end > size) throw PolyGlueRuntimeError(2)
+        if (end < start || end > size) throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)
         val item = decode(packed, payloadStart + start, payloadStart + end.toInt())
         start = end.toInt()
         item
     }
 
-    if (start != size) throw PolyGlueRuntimeError(2)
+    if (start != size) throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)
     return Collections.unmodifiableList(items)
 }
 

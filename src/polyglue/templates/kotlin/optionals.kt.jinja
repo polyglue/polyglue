@@ -1,6 +1,7 @@
 {% include "kotlin/package.kt.jinja" %}
 
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 {% for optional in plan.optionals %}
 {% set payload = optional.optional_payload %}
@@ -9,7 +10,7 @@ internal fun polyglueRead_{{ optional.c_name }}(words: kotlin.LongArray, offset:
     return when (words[offset]) {
         0L -> null
         1L -> {{ profile.decode(payload, "words", "offset + 1", "bytes") }}
-        else -> throw PolyGlueRuntimeError(2)
+        else -> throw PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor)
     }
 }
 

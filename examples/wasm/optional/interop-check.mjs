@@ -84,34 +84,34 @@ export async function verifyInterop(createModule, api) {
         check(native.select(null) === null && native.lookup(null) === null && native.lookup("") === "", "Absent and empty return values stay distinct");
         check(native.limit(null) === null && native.limit(0) === 0, "Optional scalar needs no byte values allocation");
         check(native.lookup("é\0💡") === "é\0💡", "Present UTF-8 survives");
-        rejects(() => native.lookup("fail"), (error) => error.status === 13);
-        rejects(() => native.lookup(), (error) => error instanceof TypeError || error.status === 1);
+        rejects(() => native.lookup("fail"), (error) => error.status === "providerFailed");
+        rejects(() => native.lookup(), (error) => error instanceof TypeError || error.status === "invalidArgument");
         rejects(() => native.limit(undefined), (error) => error instanceof TypeError);
         rejects(() => new api.Selection("", { enabled: undefined }), (error) => error instanceof TypeError);
         rejects(() => new api.Selection("", undefined), (error) => error instanceof TypeError);
         rejects(() => new api.Selection("", { accountId: null }), (error) => error instanceof TypeError);
         rejects(() => new api.Selection("", { accountId: undefined }), (error) => error instanceof TypeError);
-        rejects(() => new api.Selection(), (error) => error instanceof api.PolyGlueError && error.status === 1);
-        rejects(() => new api.Selection("", { switches: new Uint8Array([2]) }), (error) => error.status === 1);
-        rejects(() => new api.Selection("", { samples: new Float64Array(1) }), (error) => error.status === 1);
-        rejects(() => native.wide([1n]), (error) => error.status === 1);
-        rejects(() => native.sequence(wide), (error) => error.status === 1);
-        rejects(() => native.sequence([1]), (error) => error.status === 1);
-        rejects(() => native.sequence([-1n]), (error) => error.status === 1);
-        rejects(() => native.sequence(new Array(1)), (error) => error.status === 1);
-        rejects(() => native.sequence(new Array(8_388_609)), (error) => error.status === 10);
-        rejects(() => new api.Selection("", { decisions: [1] }), (error) => error.status === 1);
-        rejects(() => new api.Selection("", { rates: [Number.MAX_VALUE] }), (error) => error.status === 1);
-        rejects(() => native.texts(["\ud800"]), (error) => error.status === 1);
-        rejects(() => native.texts(new Array(4_194_305)), (error) => error.status === 10);
+        rejects(() => new api.Selection(), (error) => error instanceof api.PolyGlueError && error.status === "invalidArgument");
+        rejects(() => new api.Selection("", { switches: new Uint8Array([2]) }), (error) => error.status === "invalidArgument");
+        rejects(() => new api.Selection("", { samples: new Float64Array(1) }), (error) => error.status === "invalidArgument");
+        rejects(() => native.wide([1n]), (error) => error.status === "invalidArgument");
+        rejects(() => native.sequence(wide), (error) => error.status === "invalidArgument");
+        rejects(() => native.sequence([1]), (error) => error.status === "invalidArgument");
+        rejects(() => native.sequence([-1n]), (error) => error.status === "invalidArgument");
+        rejects(() => native.sequence(new Array(1)), (error) => error.status === "invalidArgument");
+        rejects(() => native.sequence(new Array(8_388_609)), (error) => error.status === "resourceExhausted");
+        rejects(() => new api.Selection("", { decisions: [1] }), (error) => error.status === "invalidArgument");
+        rejects(() => new api.Selection("", { rates: [Number.MAX_VALUE] }), (error) => error.status === "invalidArgument");
+        rejects(() => native.texts(["\ud800"]), (error) => error.status === "invalidArgument");
+        rejects(() => native.texts(new Array(4_194_305)), (error) => error.status === "resourceExhausted");
         const largeText = "x".repeat(32 * 1024 * 1024);
-        rejects(() => native.texts([largeText, largeText]), (error) => error.status === 10);
-        rejects(() => native.binary([[0]]), (error) => error.status === 1);
+        rejects(() => native.texts([largeText, largeText]), (error) => error.status === "resourceExhausted");
+        rejects(() => native.binary([[0]]), (error) => error.status === "invalidArgument");
         const detached = new BigUint64Array(1);
         structuredClone(detached, { transfer: [detached.buffer] });
-        rejects(() => native.wide(detached), (error) => error.status === 1);
+        rejects(() => native.wide(detached), (error) => error.status === "invalidArgument");
         if (typeof SharedArrayBuffer === "function") {
-            rejects(() => native.wide(new BigUint64Array(new SharedArrayBuffer(8))), (error) => error.status === 1);
+            rejects(() => native.wide(new BigUint64Array(new SharedArrayBuffer(8))), (error) => error.status === "invalidArgument");
         }
 
         nativeOwner.withNativeOwner((owner) => {

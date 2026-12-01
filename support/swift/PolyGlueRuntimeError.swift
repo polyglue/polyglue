@@ -1,21 +1,20 @@
-import PolyGlueNativeABI
-
 public struct PolyGlueRuntimeError: Swift.Error, Swift.CustomStringConvertible {
-    public let status: Swift.UInt32
+    public let status: PolyGlueStatus
 
-    public init(status: Swift.UInt32) {
+    public init(_ status: PolyGlueStatus) {
         self.status = status
     }
 
-    public var name: Swift.String {
-        guard let name = polyglue_status_name(status) else {
-            return "UNKNOWN_STATUS"
-        }
+    // A code from the C ABI keeps its status, and a code outside the ABI range is an internal error, because the ABI gives it no other meaning.
+    public init(code: Swift.UInt32) {
+        self.status = PolyGlueStatus(rawValue: code) ?? .internalError
+    }
 
-        return Swift.String(cString: name)
+    public var code: Swift.UInt32 {
+        status.rawValue
     }
 
     public var description: Swift.String {
-        "PolyGlue status \(name) (\(status))"
+        "PolyGlue status \(status) (\(code))"
     }
 }

@@ -35,7 +35,7 @@ public final class PolyGlueProvider {
 
     func borrow() throws -> polyglue_token {
         guard let owner else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_STALE_HANDLE)
+            throw PolyGlueRuntimeError(.staleHandle)
         }
 
         return owner
@@ -43,7 +43,7 @@ public final class PolyGlueProvider {
 
     static func check(_ status: polyglue_status) throws {
         if status != POLYGLUE_OK {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 }

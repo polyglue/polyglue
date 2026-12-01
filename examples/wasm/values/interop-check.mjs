@@ -42,19 +42,19 @@ export async function verifyInterop(createModule, api) {
         direct[0] = 0;
         check(packet.payload[0] === 255 && returned.payload[0] === 255, "Binary results are independent");
 
-        rejects(1, () => native.text("\ud800"));
-        rejects(1, () => native.binary(new Int8Array(1)));
+        rejects("invalidArgument", () => native.text("\ud800"));
+        rejects("invalidArgument", () => native.binary(new Int8Array(1)));
         const detached = new Uint8Array(1);
         structuredClone(detached.buffer, { transfer: [detached.buffer] });
-        rejects(1, () => native.binary(detached));
+        rejects("invalidArgument", () => native.binary(detached));
         const resizable = new ArrayBuffer(4, { maxByteLength: 8 });
         const view = new Uint8Array(resizable, 2, 2);
         resizable.resize(1);
-        rejects(1, () => native.binary(view));
+        rejects("invalidArgument", () => native.binary(view));
         if (typeof SharedArrayBuffer !== "undefined") {
-            rejects(1, () => native.binary(new Uint8Array(new SharedArrayBuffer(1))));
+            rejects("invalidArgument", () => native.binary(new Uint8Array(new SharedArrayBuffer(1))));
         }
-        rejects(2, () => native.text("bad result"));
+        rejects("invalidDescriptor", () => native.text("bad result"));
 
         nativeOwner.withNativeOwner((owner) => {
             const scratch = wasm._malloc(24) >>> 0;
@@ -88,7 +88,7 @@ export async function verifyInterop(createModule, api) {
             },
             text(input) {
                 if (input === "provider error") {
-                    throw new api.PolyGlueError(13);
+                    throw new api.PolyGlueError("providerFailed");
                 }
 
                 return input === "invalid JS result" ? "\ud800" : input;
@@ -100,7 +100,7 @@ export async function verifyInterop(createModule, api) {
         check(managedOwner.withNativeOwner((address) => wasm._polyglue_fixture_check_host(address)) === 0, "C++ invokes the JS provider with direct and nested values");
         check(grew, "A reentrant provider call survives WebAssembly memory growth");
         managed = bindings.connectStore(managedOwner);
-        rejects(2, () => managed.text("invalid JS result"));
+        rejects("invalidDescriptor", () => managed.text("invalid JS result"));
     } finally {
         managed?.close();
         managedOwner?.close();

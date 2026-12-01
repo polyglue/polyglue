@@ -24,9 +24,9 @@ class PreferencesProvider final : public Preferences::Provider {
     }
 
     void lookup(std::optional<std::string> query, polyglue::Completion<std::optional<std::string>> completion) override {
-        const auto status = query == "fail" ? completion.fail(POLYGLUE_PROVIDER_FAILED) : completion.complete(query);
+        const auto status = query == "fail" ? completion.fail(polyglue::Status::ProviderFailed) : completion.complete(query);
 
-        if (status != POLYGLUE_OK) {
+        if (status != polyglue::Status::Ok) {
             std::abort();
         }
     }
@@ -74,11 +74,11 @@ extern "C" polyglue_status polyglue_optional_fixture_verify(polyglue_token owner
         try {
             (void)service->lookup("fail").get();
         } catch (const polyglue::RuntimeError& error) {
-            return error.status() == POLYGLUE_PROVIDER_FAILED ? POLYGLUE_OK : error.status();
+            return error.status() == polyglue::Status::ProviderFailed ? POLYGLUE_OK : polyglue::StatusCode::code(error.status());
         }
 
         return POLYGLUE_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     }
 }

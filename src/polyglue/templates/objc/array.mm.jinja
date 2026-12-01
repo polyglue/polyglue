@@ -22,7 +22,7 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
     try {
         return [self initWithNativeView:{values, count}];
     } catch (const polyglue::RuntimeError& failure) {
-        polyglue::ObjcBridge::check(failure.status(), error);
+        polyglue::ObjcBridge::check(::polyglue::StatusCode::code(failure.status()), error);
     } catch (const std::bad_alloc&) {
         polyglue::ObjcBridge::check(POLYGLUE_RESOURCE_EXHAUSTED, error);
     }
@@ -34,7 +34,7 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
     self = [super init];
 
     if (self == nil) {
-        throw polyglue::RuntimeError(POLYGLUE_RESOURCE_EXHAUSTED);
+        throw polyglue::RuntimeError(polyglue::Status::ResourceExhausted);
     }
 
     storedValues = polyglue::ScalarArray::copy<{{ element.cpp_name }}>(view);
@@ -106,7 +106,7 @@ namespace polyglue {
     try {
         return [[{{ name }} alloc] initWithNativeView:view];
     } catch (const RuntimeError& failure) {
-        throw RuntimeError(failure.status() == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : failure.status());
+        throw RuntimeError(::polyglue::StatusCode::from(failure.status() == ::polyglue::Status::InvalidArgument ? POLYGLUE_INVALID_DESCRIPTOR : ::polyglue::StatusCode::code(failure.status())));
     }
 }
 

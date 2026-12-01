@@ -16,7 +16,7 @@ final class SwiftMediaPlayer: MediaPlayer, Sendable {
 
     func load(url: String) throws {
         guard let source = URL(string: url) else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_ARGUMENT)
+            throw PolyGlueRuntimeError(.invalidArgument)
         }
 
         // The player is created inside the lock, so it never leaves the state it belongs to.
@@ -24,7 +24,7 @@ final class SwiftMediaPlayer: MediaPlayer, Sendable {
             let player = try AVAudioPlayer(contentsOf: source)
 
             guard player.prepareToPlay() else {
-                throw PolyGlueRuntimeError(status: POLYGLUE_PROVIDER_FAILED)
+                throw PolyGlueRuntimeError(.providerFailed)
             }
 
             current.ticker?.cancel()
@@ -46,7 +46,7 @@ final class SwiftMediaPlayer: MediaPlayer, Sendable {
         }
 
         guard started else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_STATE)
+            throw PolyGlueRuntimeError(.invalidState)
         }
 
         try ServiceRegistry.notify(MediaPlayer.self)

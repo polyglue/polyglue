@@ -49,7 +49,7 @@ enum ArrayCheck {
         precondition(wide == [UInt64.max, 9_007_199_254_740_993] && readings == [0.5, -8])
 
         guard case .success(let samples) = inspected, samples.first?.bitPattern == 0x80000000, case .failure([true, false]) = rejected else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+            throw PolyGlueRuntimeError(.invalidDescriptor)
         }
     }
 
@@ -68,7 +68,7 @@ enum ArrayCheck {
 
     private static func check(_ status: polyglue_status) throws {
         guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 }

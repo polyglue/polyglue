@@ -29,7 +29,7 @@ class NativeOptions final : public objc_options::OptionsStore {
 
     std::optional<std::string> text(std::optional<std::string> value) override {
         if (value == "fail") {
-            throw polyglue::RuntimeError(POLYGLUE_PROVIDER_FAILED);
+            throw polyglue::RuntimeError(polyglue::Status::ProviderFailed);
         }
 
         return value;
@@ -97,8 +97,8 @@ extern "C" polyglue_status polyglue_fixture_verify_options(polyglue_token owner)
             (void)client->boxes({42});
             return POLYGLUE_INVALID_DESCRIPTOR;
         } catch (const polyglue::RuntimeError& error) {
-            if (error.status() != POLYGLUE_INVALID_DESCRIPTOR) {
-                return error.status();
+            if (error.status() != polyglue::Status::InvalidDescriptor) {
+                return polyglue::StatusCode::code(error.status());
             }
         }
 
@@ -106,16 +106,16 @@ extern "C" polyglue_status polyglue_fixture_verify_options(polyglue_token owner)
             (void)client->texts({"reject"});
             return POLYGLUE_INVALID_DESCRIPTOR;
         } catch (const polyglue::RuntimeError& error) {
-            if (error.status() != POLYGLUE_INVALID_DESCRIPTOR) {
-                return error.status();
+            if (error.status() != polyglue::Status::InvalidDescriptor) {
+                return polyglue::StatusCode::code(error.status());
             }
         }
 
         try {
             (void)client->exact({42});
         } catch (const polyglue::RuntimeError& error) {
-            if (error.status() != POLYGLUE_INVALID_DESCRIPTOR) {
-                return error.status();
+            if (error.status() != polyglue::Status::InvalidDescriptor) {
+                return polyglue::StatusCode::code(error.status());
             }
 
             rejected = true;
@@ -128,12 +128,12 @@ extern "C" polyglue_status polyglue_fixture_verify_options(polyglue_token owner)
         try {
             (void)client->wide(42);
         } catch (const polyglue::RuntimeError& error) {
-            return error.status() == POLYGLUE_INVALID_DESCRIPTOR ? POLYGLUE_OK : error.status();
+            return error.status() == polyglue::Status::InvalidDescriptor ? POLYGLUE_OK : polyglue::StatusCode::code(error.status());
         }
 
         return POLYGLUE_INVALID_DESCRIPTOR;
     } catch (const polyglue::RuntimeError& error) {
-        return error.status();
+        return polyglue::StatusCode::code(error.status());
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }

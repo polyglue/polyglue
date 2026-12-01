@@ -41,14 +41,14 @@ enum ResultCheck {
         let invalid = try client.validate(email: "")
 
         guard case .success(let session) = accepted, session.userId.utf8.elementsEqual(email.utf8), case .failure(.InvalidCredentials) = rejected, case .success = loggedOut, case .success(42) = valid, case .failure(42) = invalid else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+            throw PolyGlueRuntimeError(.invalidDescriptor)
         }
 
         do {
             _ = try await client.login(email: "", password: "test")
             preconditionFailure("Expected a runtime error")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == POLYGLUE_PROVIDER_FAILED)
+            precondition(error.status == .providerFailed)
         }
     }
 
@@ -67,7 +67,7 @@ enum ResultCheck {
 
     private static func check(_ status: polyglue_status) throws {
         guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 }

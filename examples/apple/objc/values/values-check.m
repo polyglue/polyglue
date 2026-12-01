@@ -40,11 +40,11 @@ static void verifyCppProvider(polyglue_token context) {
     REQUIRE([[api binary:[NSData data] error:&error] isEqualToData:[NSData data]]);
     uint64_t length = 0;
     REQUIRE([api length:text result:&length error:&error] && length == 11);
-    REQUIRE([api text:@"bad result" error:&error] == nil && error.code == POLYGLUE_INVALID_DESCRIPTOR);
+    REQUIRE([api text:@"bad result" error:&error] == nil && error.code == PolyGlueStatusInvalidDescriptor);
 
     const unichar surrogate = 0xd800;
     NSString *invalid = [NSString stringWithCharacters:&surrogate length:1];
-    REQUIRE([api text:invalid error:&error] == nil && error.code == POLYGLUE_INVALID_ARGUMENT);
+    REQUIRE([api text:invalid error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
 
     PolyGlueMessagesHeader *composed = [[PolyGlueMessagesHeader alloc] initWithText:@"é" active:YES];
     PolyGlueMessagesHeader *decomposed = [[PolyGlueMessagesHeader alloc] initWithText:@"é" active:YES];
@@ -61,7 +61,7 @@ static void verifyObjcProvider(polyglue_token context) {
 
     id<PolyGlueMessagesStore> api = PolyGlueMessagesStoreConnect(owner, &error);
     REQUIRE(api != nil && [owner closeWithError:&error]);
-    REQUIRE([api text:@"invalid Objective-C result" error:&error] == nil && error.code == POLYGLUE_INVALID_DESCRIPTOR);
+    REQUIRE([api text:@"invalid Objective-C result" error:&error] == nil && error.code == PolyGlueStatusInvalidDescriptor);
 }
 
 int main(void) {

@@ -13,7 +13,7 @@ struct Conversion<{{ record.type.c_name }}> {
             break;
     {% endfor %}
         default:
-            throw ::polyglue::RuntimeError(POLYGLUE_INVALID_ARGUMENT);
+            throw ::polyglue::RuntimeError(::polyglue::Status::InvalidArgument);
         }
 
         return result;
@@ -27,7 +27,7 @@ struct Conversion<{{ record.type.c_name }}> {
             return {{ qualified(record.type) }}{ {{ qualified(record.type) }}::{{ case.cpp_name }}{ {% if case.type.c_name != "void" %}{{ from_c(case.type, "value.payload." ~ case.c_member, owned=owned) }}{% endif %} } };
     {% endfor %}
         default:
-            throw ::polyglue::RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
+            throw ::polyglue::RuntimeError(::polyglue::Status::InvalidDescriptor);
         }
     }
     {% if not loop.last %}

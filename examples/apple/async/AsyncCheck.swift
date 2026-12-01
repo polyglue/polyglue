@@ -31,7 +31,7 @@ enum AsyncCheck {
             _ = try connect(Sensor.self, using: owner, in: alternate)
             preconditionFailure("Expected invalid origin")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == POLYGLUE_INVALID_ORIGIN)
+            precondition(error.status == .invalidOrigin)
         }
         try check(polyglue_context_close(alternate))
 
@@ -63,7 +63,7 @@ enum AsyncCheck {
             _ = try await service.text(input: "reject")
             preconditionFailure("Expected native failure")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == POLYGLUE_PROVIDER_FAILED)
+            precondition(error.status == .providerFailed)
         }
 
         let deferred = Task { try await service.echo(input: message) }
@@ -104,7 +104,7 @@ enum AsyncCheck {
 
         while polyglue_async_fixture_echo_pending() == 0 {
             guard clock.now < deadline else {
-                throw PolyGlueRuntimeError(status: POLYGLUE_NOT_READY)
+                throw PolyGlueRuntimeError(.notReady)
             }
             try await clock.sleep(for: .milliseconds(1))
         }
@@ -130,12 +130,12 @@ enum AsyncCheck {
             try await clock.sleep(for: .milliseconds(1))
         }
 
-        throw PolyGlueRuntimeError(status: POLYGLUE_DRAIN_PENDING)
+        throw PolyGlueRuntimeError(.drainPending)
     }
 
     private static func check(_ status: polyglue_status) throws {
         guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 }

@@ -45,7 +45,7 @@ Future<void> main(List<String> args) async {
             await login.login('', 'test');
             throw StateError('Expected an invocation failure');
           } on PolyGlueError catch (error) {
-            check(error.status == 13, 'Unexpected invocation status');
+            check(error.status == PolyGlueStatus.providerFailed, 'Unexpected invocation status');
           }
         })
         .timeout(const Duration(seconds: 10));

@@ -17,7 +17,7 @@ void check(bool condition, String message) {
   }
 }
 
-void rejects(int status, void Function() operation) {
+void rejects(PolyGlueStatus status, void Function() operation) {
   try {
     operation();
   } on PolyGlueError catch (error) {
@@ -55,8 +55,8 @@ Future<void> main(List<String> args) async {
         final direct = store.binary(packet.payload);
         direct[0] = 0;
         check(packet.payload[0] == 0xff, 'Binary results are independent');
-        rejects(1, () => store.text(String.fromCharCode(0xd800)));
-        rejects(2, () => store.text('bad result'));
+        rejects(PolyGlueStatus.invalidArgument, () => store.text(String.fromCharCode(0xd800)));
+        rejects(PolyGlueStatus.invalidDescriptor, () => store.text('bad result'));
       });
     } finally {
       cpp.close();
@@ -66,7 +66,7 @@ Future<void> main(List<String> args) async {
 
     try {
       check(dart.withNativeOwner(verifyNative) == 0, 'C++ can call a Dart provider with direct and nested values');
-      bindings.connectStore(dart, (store) => rejects(2, () => store.text('invalid Dart result')));
+      bindings.connectStore(dart, (store) => rejects(PolyGlueStatus.invalidDescriptor, () => store.text('invalid Dart result')));
     } finally {
       dart.close();
       await bindings.drainCallbacks();

@@ -30,7 +30,7 @@ class Provider final : public Downloader::Provider {
         ++entries;
 
         if (size > 0) {
-            CHECK(completion.complete(size) == POLYGLUE_OK);
+            CHECK(completion.complete(size) == polyglue::Status::Ok);
             return;
         }
 
@@ -82,14 +82,14 @@ int main() {
         CHECK(provider->token && !provider->token->requested());
         source.cancel();
         CHECK(provider->token->requested() && token.requested());
-        CHECK(Failures::of([&] { (void)pending.get(); }).status() == POLYGLUE_CANCELLED);
+        CHECK(Failures::of([&] { (void)pending.get(); }).status() == polyglue::Status::Cancelled);
         (void)provider->pending->complete(1);
         provider->pending.reset();
         provider->token.reset();
 
         const auto entries = provider->entries;
-        CHECK(Failures::of([&] { (void)client->probe(5, token); }).status() == POLYGLUE_CANCELLED);
-        CHECK(Failures::of([&] { (void)client->download(5, token).get(); }).status() == POLYGLUE_CANCELLED);
+        CHECK(Failures::of([&] { (void)client->probe(5, token); }).status() == polyglue::Status::Cancelled);
+        CHECK(Failures::of([&] { (void)client->download(5, token).get(); }).status() == polyglue::Status::Cancelled);
         CHECK(provider->entries == entries);
 
         polyglue::CancellationSource released(context);

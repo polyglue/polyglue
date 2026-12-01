@@ -52,7 +52,7 @@ enum ValueListCheck {
         let success = try store.check(input: [])
         let failure = try store.check(input: blobs)
         guard case .success(["ok"]) = success, case .failure(let rejected) = failure, rejected == blobs else {
-            throw PolyGlueRuntimeError(status: POLYGLUE_INVALID_DESCRIPTOR)
+            throw PolyGlueRuntimeError(.invalidDescriptor)
         }
 
         let text = String(repeating: "x", count: 32 * 1024 * 1024)
@@ -60,7 +60,7 @@ enum ValueListCheck {
             _ = try await store.later(label: "x", values: [text, text])
             preconditionFailure("Expected the list payload limit to reject the call")
         } catch let error as PolyGlueRuntimeError {
-            precondition(error.status == POLYGLUE_RESOURCE_EXHAUSTED)
+            precondition(error.status == .resourceExhausted)
         }
     }
 
@@ -78,7 +78,7 @@ enum ValueListCheck {
 
     private static func check(_ status: polyglue_status) throws {
         guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(status: status)
+            throw PolyGlueRuntimeError(code: status)
         }
     }
 }
