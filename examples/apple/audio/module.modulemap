@@ -1,4 +1,0 @@
-module AudioFixture {
-    header "audio-fixture.h"
-    export *
-}

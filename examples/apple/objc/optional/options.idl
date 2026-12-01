@@ -58,3 +58,9 @@ interface OptionsStore {
     bits(input: list<bool>): list<bool>;
     numbers(input: NumericLists): NumericLists;
 }
+
+/// Test fixture for the Swift importer check. C++ implements it, and Swift calls it through Objective-C.
+interface OptionsFixture +cpp {
+    /// Sets the C++ options store as the options store service.
+    static install(): void;
+}

@@ -1,0 +1,8 @@
+/// Test fixture for the Apple checks. C++ implements it, and Swift and Objective-C call it directly.
+interface ServicesCore +cpp {
+    /// Starts the C++ core, which sets the C++ translator service.
+    static start(): void;
+
+    /// Gets the media player another layer set, then plays and pauses the URL from C++.
+    static playMedia(url: string): void;
+}

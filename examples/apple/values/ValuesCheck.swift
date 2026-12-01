@@ -1,7 +1,5 @@
 import Foundation
 import MessagesBindings
-import PolyGlueNativeABI
-import PolyGlueValuesFixture
 
 @main
 struct ValuesCheck {
@@ -12,7 +10,7 @@ struct ValuesCheck {
     }
 
     static func verifyCppProvider() throws {
-        try check(set_cpp_value_store_service())
+        try StoreFixture.install()
         let api = try ServiceRegistry.get(Store.self)
 
         let text = "\u{FEFF}e\u{0301}\u{0000}\u{1F4A1}"
@@ -42,13 +40,7 @@ struct ValuesCheck {
 
     static func verifySwiftProvider() throws {
         try ServiceRegistry.set(Store.self, SwiftValueStore())
-        try check(verify_value_store_service())
+        try StoreFixture.verify()
         try ServiceRegistry.clear(Store.self)
-    }
-
-    static func check(_ status: polyglue_status) throws {
-        guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(code: status)
-        }
     }
 }

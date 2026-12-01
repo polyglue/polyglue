@@ -1,0 +1,6 @@
+module:
+  name: services
+sources: [services.idl, apple/*.idl]
+targets:
+  swift: {}
+  cpp: {}

@@ -1,6 +1,4 @@
 import CalculatorBindings
-import PolyGlueAppleFixture
-import PolyGlueNativeABI
 
 @main
 struct CalculatorCheck {
@@ -11,7 +9,7 @@ struct CalculatorCheck {
     }
 
     static func verifyNativeProvider() throws {
-        try check(set_cpp_calculator_service())
+        try CalculatorFixture.install()
 
         let calculator = try ServiceRegistry.get(Calculator.self)
         let answer = try calculator.sum(input: Operands(leftValue: Int32.max, rightValue: 23))
@@ -48,15 +46,9 @@ struct CalculatorCheck {
 
         precondition(observed != nil)
 
-        try check(verify_calculator_service())
+        try CalculatorFixture.verify()
         precondition(observed != nil)
         try ServiceRegistry.clear(Calculator.self)
         precondition(observed == nil)
-    }
-
-    static func check(_ status: polyglue_status) throws {
-        guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(code: status)
-        }
     }
 }

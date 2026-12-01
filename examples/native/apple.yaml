@@ -1,0 +1,9 @@
+module:
+  name: calculator
+sources: [idl/**/*.idl, apple/*.idl]
+targets:
+  swift: {}
+  cpp: {}
+  objc:
+    module: AppCalculator
+    prefix: Calc

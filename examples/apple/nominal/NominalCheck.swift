@@ -1,6 +1,4 @@
 import ModeBindings
-import PolyGlueNativeABI
-import PolyGlueNominalFixture
 
 @main
 struct NominalCheck {
@@ -11,7 +9,7 @@ struct NominalCheck {
     }
 
     static func verifyCppProvider() throws {
-        try check(set_cpp_configuration_service())
+        try ConfigurationFixture.install()
         let api = try ServiceRegistry.get(Configuration.self)
         let response = try api.configure(input: Envelope(settings: Settings(mode: .Default, access: [.Read, .Remote])))
         precondition(response.settings.mode.rawValue == Int32.min && response.settings.access == .All)
@@ -44,13 +42,7 @@ struct NominalCheck {
             precondition(error.status == .invalidDescriptor)
         }
 
-        try check(verify_configuration_service())
+        try ConfigurationFixture.verify()
         try ServiceRegistry.clear(Configuration.self)
-    }
-
-    static func check(_ status: polyglue_status) throws {
-        guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(code: status)
-        }
     }
 }

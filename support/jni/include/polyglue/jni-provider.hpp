@@ -5,6 +5,7 @@
 #include <bit>
 #include <new>
 #include <polyglue/jni-byte-arrays.hpp>
+#include <polyglue/jni-global-references.hpp>
 #include <polyglue/jni-thread.hpp>
 #include <polyglue/jni-values.hpp>
 
@@ -32,7 +33,7 @@ class Provider {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
-        const auto root = env->NewGlobalRef(callback);
+        const auto root = GlobalReferences::create(env, callback);
 
         if (root == nullptr) {
             return POLYGLUE_RESOURCE_EXHAUSTED;
@@ -41,7 +42,7 @@ class Provider {
         result = new (std::nothrow) Provider(vm, root, invoke);
 
         if (result == nullptr) {
-            env->DeleteGlobalRef(root);
+            GlobalReferences::release(env, root);
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
@@ -115,7 +116,7 @@ class Provider {
     }
 
     static void dispose(JNIEnv* env, Provider* provider) noexcept {
-        env->DeleteGlobalRef(provider->storedCallback);
+        GlobalReferences::release(env, provider->storedCallback);
         delete provider;
     }
 

@@ -1,15 +1,13 @@
 import Dispatch
 import Foundation
-import PolyGlueNativeABI
 import ServicesBindings
-import ServicesCore
 
 /// C++ sets a translator that Swift uses, and Swift sets a media player that C++ and Swift use and observe.
 @main
 enum RegistryCheck {
     @MainActor
     static func main() async throws {
-        try check(services_start())
+        try ServicesCore.start()
 
         try useCppTranslator()
         try await shareSwiftPlayer()
@@ -45,7 +43,7 @@ enum RegistryCheck {
         precondition(missing && present && announced != nil)
 
         let url = source.absoluteString
-        try check(await onWorker { url.withCString { services_play_media($0) } })
+        try await onWorker { try ServicesCore.playMedia(url: url) }
 
         let fromSlot = try ServiceRegistry.get(MediaPlayer.self)
         try await fromSlot.play(url: url)
@@ -54,21 +52,21 @@ enum RegistryCheck {
         try ServiceRegistry.clear(MediaPlayer.self)
         let cleared: Void? = await signals.next()
         let removed = try !ServiceRegistry.contains(MediaPlayer.self)
-        let unavailable = await onWorker { url.withCString { services_play_media($0) } }
-        precondition(cleared != nil && removed && unavailable == POLYGLUE_MISSING_SERVICE)
-    }
+        precondition(cleared != nil && removed)
 
-    private static func check(_ status: polyglue_status) throws {
-        guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(code: status)
+        do {
+            try await onWorker { try ServicesCore.playMedia(url: url) }
+            preconditionFailure("An empty media player slot must fail")
+        } catch let error as PolyGlueRuntimeError {
+            precondition(error.status == .missingService)
         }
     }
 
     // C++ waits for the Swift player, which runs on the main actor, so the native call runs on a worker thread.
-    private static func onWorker(_ invoke: @escaping @Sendable () -> polyglue_status) async -> polyglue_status {
-        await withCheckedContinuation { continuation in
+    private static func onWorker(_ invoke: @escaping @Sendable () throws -> Void) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: invoke())
+                continuation.resume(with: Result { try invoke() })
             }
         }
     }

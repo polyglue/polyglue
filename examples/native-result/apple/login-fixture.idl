@@ -1,0 +1,8 @@
+/// Test fixture for the Apple checks. C++ implements it, and Swift and Objective-C call it directly.
+interface LoginFixture +cpp {
+    /// Sets the C++ login service.
+    static install(): void;
+
+    /// Calls the current login service from C++.
+    static verify(): void;
+}

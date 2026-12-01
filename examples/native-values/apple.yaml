@@ -1,0 +1,7 @@
+module:
+  name: messages
+sources: [messages.idl, apple/*.idl]
+targets:
+  swift: {}
+  cpp: {}
+  objc: {}

@@ -1,4 +1,0 @@
-module OptionalFixture {
-    header "../../native-optional/managed-fixture.h"
-    export *
-}

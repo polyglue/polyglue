@@ -1,0 +1,7 @@
+module:
+  name: modes
+sources: [modes.idl, apple/*.idl]
+targets:
+  swift: {}
+  cpp: {}
+  objc: {}

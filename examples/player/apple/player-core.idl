@@ -1,0 +1,11 @@
+/// Test fixture for the Apple checks. C++ implements it, and Swift and Objective-C call it directly.
+interface PlayerCore +cpp {
+    /// Starts the C++ core with its silent player.
+    static start(): void;
+
+    /// Loads and plays the URL on the current media player from C++.
+    static play(url: string): void;
+
+    /// Reads the current media player's position from C++.
+    static position(): float64;
+}

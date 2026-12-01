@@ -12,6 +12,12 @@ target_include_directories(player-core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${P
 target_compile_options(player-core PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(player-core PUBLIC PolyGlue::cpp)
 
+# The Apple checks reach the C++ core through the static operations of apple.yaml.
+option(POLYGLUE_APPLE_FIXTURE "Build the static fixture operations the Apple checks call" OFF)
+if(POLYGLUE_APPLE_FIXTURE)
+    target_sources(player-core PRIVATE ../apple/player-core.cpp "${POLYGLUE_CPP_BUNDLE}/polyglue-native.cpp")
+endif()
+
 add_executable(player-cpp player-cpp.cpp)
 set_target_properties(player-cpp PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_compile_options(player-cpp PRIVATE -Wall -Wextra -Werror)

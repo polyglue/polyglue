@@ -1,4 +1,0 @@
-module ServicesCore {
-    header "../../registry/native/services-core.h"
-    export *
-}

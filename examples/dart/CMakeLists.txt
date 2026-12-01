@@ -48,6 +48,16 @@ else()
     set(fixture arithmetic-dart)
     set(fixture_sources arithmetic-fixture.cpp ../native/arithmetic-providers.cpp)
     set(fixture_include ../native)
+
+    # The bridge must reject a library built for another ABI: one reports an older version and the other a different token size.
+    foreach(mismatch IN ITEMS "version;3;32" "token;4;24")
+        list(GET mismatch 0 mismatch_name)
+        list(GET mismatch 1 mismatch_abi)
+        list(GET mismatch 2 mismatch_token_size)
+        add_library(abi-${mismatch_name}-mismatch SHARED abi/mismatch-library.c)
+        target_compile_definitions(abi-${mismatch_name}-mismatch PRIVATE REPORTED_ABI=${mismatch_abi} REPORTED_TOKEN_SIZE=${mismatch_token_size})
+        set_target_properties(abi-${mismatch_name}-mismatch PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF C_VISIBILITY_PRESET hidden)
+    endforeach()
 endif()
 
 add_library(${fixture} SHARED ${fixture_sources} "${POLYGLUE_DART_BUNDLE}/polyglue-dart.cpp")

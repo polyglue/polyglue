@@ -1,4 +1,0 @@
-module ArrayFixture {
-    header "../../native-arrays/array-provider.h"
-    export *
-}

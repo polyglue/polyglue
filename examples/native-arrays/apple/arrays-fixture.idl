@@ -1,0 +1,8 @@
+/// Test fixture for the Apple checks. C++ implements it, and Swift and Objective-C call it directly.
+interface ArraysFixture +cpp {
+    /// Sets the C++ array store as the store service.
+    static install(): void;
+
+    /// Calls the current store service from C++ and returns whether every check passed.
+    static verify(): bool;
+}

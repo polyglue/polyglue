@@ -51,9 +51,9 @@ run_fixture() {
     fi
 }
 
-run_fixture async examples/native-async/module.yaml AsyncBindings
-run_fixture result examples/native-result/module.yaml ResultBindings
-run_fixture optional examples/native-optional/module.yaml OptionalBindings
-run_fixture arrays examples/native-arrays/module.yaml ArrayBindings
-run_fixture lists examples/native-lists/scalar-lists.yaml ListBindings
-run_fixture value-lists examples/native-lists/module.yaml ValueListBindings
+run_fixture async examples/native-async/apple.yaml AsyncBindings
+run_fixture result examples/native-result/apple.yaml ResultBindings
+run_fixture optional examples/native-optional/apple.yaml OptionalBindings
+run_fixture arrays examples/native-arrays/apple.yaml ArrayBindings
+run_fixture lists examples/native-lists/apple-scalar-lists.yaml ListBindings
+run_fixture value-lists examples/native-lists/apple.yaml ValueListBindings

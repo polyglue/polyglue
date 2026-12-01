@@ -1,13 +1,12 @@
-import PolyGlueNativeABI
-
-@_cdecl("polyglue_flutter_audio_set")
-public func setFlutterAudio() -> polyglue_status {
+// Dart calls this C entry point once, so the Swift host sets its player in the shared slot. It returns the C ABI status code.
+@_cdecl("flutter_audio_set")
+public func setFlutterAudio() -> UInt32 {
     do {
         try ServiceRegistry.set(AudioPlayer.self, FlutterAudioPlayer())
-        return POLYGLUE_OK
+        return PolyGlueStatus.ok.rawValue
     } catch let error as PolyGlueRuntimeError {
         return error.code
     } catch {
-        return POLYGLUE_PROVIDER_FAILED
+        return PolyGlueStatus.providerFailed.rawValue
     }
 }

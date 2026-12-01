@@ -1,8 +1,6 @@
 import Dispatch
 import Foundation
-import PolyGlueNativeABI
 import ValueListBindings
-import ValueListFixture
 
 @main
 enum ValueListCheck {
@@ -13,7 +11,7 @@ enum ValueListCheck {
     }
 
     private static func verifyNativeProvider() async throws {
-        try check(polyglue_fixture_set_value_list_store())
+        try ValueListFixture.install()
         let store = try ServiceRegistry.get(Store.self)
 
         let names = ["é", "a\0b", "", "é"]
@@ -47,18 +45,12 @@ enum ValueListCheck {
 
     private static func verifySwiftProvider() async throws {
         try ServiceRegistry.set(Store.self, SwiftValueListStore())
-        let passed = await withCheckedContinuation { continuation in
+        let passed = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, any Error>) in
             DispatchQueue.global().async {
-                continuation.resume(returning: polyglue_fixture_check_value_list_store() == 1)
+                continuation.resume(with: Result { try ValueListFixture.verify() })
             }
         }
         precondition(passed)
         try ServiceRegistry.clear(Store.self)
-    }
-
-    private static func check(_ status: polyglue_status) throws {
-        guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(code: status)
-        }
     }
 }

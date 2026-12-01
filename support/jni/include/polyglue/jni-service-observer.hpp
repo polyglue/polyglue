@@ -5,6 +5,7 @@
 #include <polyglue/notification.h>
 
 #include <new>
+#include <polyglue/jni-global-references.hpp>
 #include <polyglue/jni-thread.hpp>
 
 namespace polyglue::jni {
@@ -33,7 +34,7 @@ class ServiceObserver {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
-        const auto root = env->NewGlobalRef(observer);
+        const auto root = GlobalReferences::create(env, observer);
 
         if (root == nullptr) {
             return POLYGLUE_RESOURCE_EXHAUSTED;
@@ -42,7 +43,7 @@ class ServiceObserver {
         auto* created = new (std::nothrow) ServiceObserver(vm, root, signal);
 
         if (created == nullptr) {
-            env->DeleteGlobalRef(root);
+            GlobalReferences::release(env, root);
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
 
@@ -79,7 +80,7 @@ class ServiceObserver {
         auto* env = thread.environment();
 
         if (env != nullptr) {
-            env->DeleteGlobalRef(observer->storedRoot);
+            GlobalReferences::release(env, observer->storedRoot);
         }
 
         delete observer;

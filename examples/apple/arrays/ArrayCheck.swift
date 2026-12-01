@@ -1,7 +1,5 @@
 import ArrayBindings
-import ArrayFixture
 import Dispatch
-import PolyGlueNativeABI
 
 @main
 enum ArrayCheck {
@@ -12,7 +10,7 @@ enum ArrayCheck {
     }
 
     private static func verifyNativeProvider() async throws {
-        try check(polyglue_fixture_array_set_service())
+        try ArraysFixture.install()
         let store = try ServiceRegistry.get(Store.self)
 
         let received = try store.echo(input: Packet(label: "x"))
@@ -36,19 +34,13 @@ enum ArrayCheck {
 
     private static func verifySwiftProvider() async throws {
         try ServiceRegistry.set(Store.self, SwiftArrayStore())
-        let passed = await withCheckedContinuation { continuation in
+        let passed = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, any Error>) in
             DispatchQueue.global().async {
-                continuation.resume(returning: polyglue_fixture_array_check_service() == 1)
+                continuation.resume(with: Result { try ArraysFixture.verify() })
             }
         }
 
         precondition(passed)
         try ServiceRegistry.clear(Store.self)
-    }
-
-    private static func check(_ status: polyglue_status) throws {
-        guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(code: status)
-        }
     }
 }

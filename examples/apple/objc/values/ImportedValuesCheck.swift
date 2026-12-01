@@ -1,12 +1,11 @@
 import Foundation
 import Messages
-import PolyGlueValuesFixture
 
 @main
 struct ImportedValuesCheck {
     static func main() throws {
         try autoreleasepool {
-            precondition(set_cpp_value_store_service() == POLYGLUE_OK)
+            try StoreFixture.install()
             let api = try StoreService.get()
 
             let text = "\u{FEFF}e\u{0301}\u{0000}\u{1F4A1}"

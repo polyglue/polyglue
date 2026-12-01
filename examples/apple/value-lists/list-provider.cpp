@@ -1,8 +1,5 @@
-#include "list-provider.h"
-
 #include <cstdlib>
 #include <memory>
-#include <new>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
 
@@ -38,40 +35,29 @@ class ValueListStore final : public lists::Store::Provider {
 
 using lists::fixture::ValueListStore;
 
-extern "C" polyglue_status polyglue_fixture_set_value_list_store(void) {
-    try {
-        polyglue::ServiceRegistry::set<lists::Store>(std::make_shared<ValueListStore>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (const std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
-    }
+void lists::ValueListFixture::install() {
+    polyglue::ServiceRegistry::set<lists::Store>(std::make_shared<ValueListStore>());
 }
 
-extern "C" int polyglue_fixture_check_value_list_store(void) {
-    try {
-        const auto store = polyglue::ServiceRegistry::get<lists::Store>();
-        const ValueListStore::Names names{"é", std::string("a\0b", 3), "", "é"};
-        const ValueListStore::Blobs blobs{{0xff, 0}, {}, {0xff, 0}};
-        const auto echoed = store->echo(lists::Envelope{lists::Batch{"x", names, blobs}});
-        const auto success = store->check({});
-        const auto failure = store->check(blobs);
+bool lists::ValueListFixture::verify() {
+    const auto store = polyglue::ServiceRegistry::get<lists::Store>();
+    const ValueListStore::Names names{"é", std::string("a\0b", 3), "", "é"};
+    const ValueListStore::Blobs blobs{{0xff, 0}, {}, {0xff, 0}};
+    const auto echoed = store->echo(lists::Envelope{lists::Batch{"x", names, blobs}});
+    const auto success = store->check({});
+    const auto failure = store->check(blobs);
 
-        if (!echoed.payload || echoed.payload->names != names || echoed.payload->blobs != blobs || store->names(names) != names ||
-            store->later("x", names).get() != names || !success.isSuccess() || success.value() != ValueListStore::Names{"ok"} ||
-            failure.isSuccess() || failure.error() != blobs) {
-            return 0;
-        }
-
-        try {
-            (void)store->later("limit", {}).get();
-        } catch (const polyglue::RuntimeError& error) {
-            return error.status() == polyglue::Status::ResourceExhausted;
-        }
-    } catch (...) {
-        return 0;
+    if (!echoed.payload || echoed.payload->names != names || echoed.payload->blobs != blobs || store->names(names) != names ||
+        store->later("x", names).get() != names || !success.isSuccess() || success.value() != ValueListStore::Names{"ok"} ||
+        failure.isSuccess() || failure.error() != blobs) {
+        return false;
     }
 
-    return 0;
+    try {
+        (void)store->later("limit", {}).get();
+    } catch (const polyglue::RuntimeError& error) {
+        return error.status() == polyglue::Status::ResourceExhausted;
+    }
+
+    return false;
 }

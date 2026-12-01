@@ -14,7 +14,7 @@ final class AudioSession {
 
   factory AudioSession.open() {
     final library = DynamicLibrary.open(Platform.isAndroid ? 'libplayback.so' : '@rpath/playback.framework/playback');
-    final setPlayer = library.lookupFunction<_SetNative, _SetDart>('polyglue_flutter_audio_set');
+    final setPlayer = library.lookupFunction<_SetNative, _SetDart>('flutter_audio_set');
     final bindings = NativeBindings.attach(library);
     try {
       final status = setPlayer();

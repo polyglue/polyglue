@@ -1,12 +1,11 @@
 import Foundation
 import Modes
-import PolyGlueNominalFixture
 
 @main
 struct ImportedNominalCheck {
     static func main() throws {
         try autoreleasepool {
-            precondition(set_cpp_configuration_service() == POLYGLUE_OK)
+            try ConfigurationFixture.install()
             let api = try ConfigurationService.get()
 
             let flags: Access = [.Read, .Remote]

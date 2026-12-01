@@ -2,6 +2,7 @@
 
 #include <new>
 #include <polyglue/jni-async-consumer.hpp>
+#include <polyglue/jni-global-references.hpp>
 #include <polyglue/jni-thread.hpp>
 
 namespace polyglue::jni {
@@ -32,7 +33,7 @@ polyglue_status AsyncConsumer::create(JNIEnv* env, jobject consumer, Deliver del
         return POLYGLUE_INCOMPATIBLE_CONTRACT;
     }
 
-    const auto root = env->NewGlobalRef(consumer);
+    const auto root = GlobalReferences::create(env, consumer);
 
     if (root == nullptr) {
         env->ExceptionClear();
@@ -42,7 +43,7 @@ polyglue_status AsyncConsumer::create(JNIEnv* env, jobject consumer, Deliver del
     result = new (std::nothrow) AsyncConsumer(vm, root, materialize, complete, deliver);
 
     if (result == nullptr) {
-        env->DeleteGlobalRef(root);
+        GlobalReferences::release(env, root);
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
@@ -63,7 +64,7 @@ polyglue_status AsyncConsumer::watch(JNIEnv* env, AsyncConsumer* consumer, polyg
 }
 
 void AsyncConsumer::discard(JNIEnv* env, AsyncConsumer* consumer) noexcept {
-    env->DeleteGlobalRef(consumer->storedRoot);
+    GlobalReferences::release(env, consumer->storedRoot);
     delete consumer;
 }
 

@@ -1,4 +1,0 @@
-module AsyncFixture {
-    header "../../native-async/managed-fixture.h"
-    export *
-}

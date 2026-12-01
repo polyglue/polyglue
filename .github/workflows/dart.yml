@@ -65,6 +65,7 @@ jobs:
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
           dart run bin/interop_check.dart "../native/$NATIVE_LIBRARY"
+          dart run bin/abi_mismatch_check.dart "../native/${NATIVE_LIBRARY/arithmetic-dart/abi-version-mismatch}" "../native/${NATIVE_LIBRARY/arithmetic-dart/abi-token-mismatch}"
           dart compile exe bin/interop_check.dart -o interop-check.exe
           ./interop-check.exe "../native/$NATIVE_LIBRARY"
       - name: Media player service

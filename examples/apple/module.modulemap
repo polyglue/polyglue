@@ -1,4 +1,0 @@
-module PolyGlueAppleFixture {
-    header "../native/calculator-interop.h"
-    export *
-}

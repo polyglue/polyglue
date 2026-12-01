@@ -4,7 +4,7 @@ project(PolyGlueSwiftLists LANGUAGES C CXX)
 set(POLYGLUE_CPP_BUNDLE "" CACHE PATH "Generated C++ list bundle")
 add_subdirectory("${POLYGLUE_CPP_BUNDLE}/support" support)
 
-add_library(swift-lists-fixture STATIC list-provider.cpp)
+add_library(swift-lists-fixture STATIC list-provider.cpp "${POLYGLUE_CPP_BUNDLE}/polyglue-native.cpp")
 target_include_directories(swift-lists-fixture PRIVATE "${POLYGLUE_CPP_BUNDLE}")
 target_link_libraries(swift-lists-fixture PRIVATE PolyGlue::cpp)
 target_compile_options(swift-lists-fixture PRIVATE -Wall -Wextra -Werror)

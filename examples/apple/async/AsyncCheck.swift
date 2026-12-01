@@ -1,8 +1,6 @@
 import AsyncBindings
-import AsyncFixture
 import Dispatch
 import Foundation
-import PolyGlueNativeABI
 
 @main
 enum AsyncCheck {
@@ -13,7 +11,7 @@ enum AsyncCheck {
     }
 
     private static func verifySensor() async throws {
-        try check(polyglue_async_fixture_set_sensor())
+        try OperationsFixture.installSensor()
         let sensor = try ServiceRegistry.get(Sensor.self)
 
         let reading = try await sensor.calibrate(reading: Reading(sensor: UInt64.max, value: -5), offset: 19)
@@ -32,7 +30,7 @@ enum AsyncCheck {
     }
 
     private static func verifyMessages() async throws {
-        try check(polyglue_async_fixture_set_messages())
+        try OperationsFixture.installMessages()
         let service = try ServiceRegistry.get(Messages.self)
 
         let text = "line\0é🙂"
@@ -50,7 +48,7 @@ enum AsyncCheck {
 
         let deferred = Task { try await service.echo(input: message) }
         try await waitForEcho()
-        try check(await finishFromWorker())
+        try await finishFromWorker()
         let output = try await deferred.value
         precondition(output.text.value == text && output.data == bytes)
 
@@ -61,8 +59,12 @@ enum AsyncCheck {
             _ = try await cancelled.value
             preconditionFailure("Expected task cancellation")
         } catch is CancellationError {
-            let late = await finishFromWorker()
-            precondition(late == POLYGLUE_CANCELLED)
+            do {
+                try await finishFromWorker()
+                preconditionFailure("Expected the late completion to be cancelled")
+            } catch let error as PolyGlueRuntimeError {
+                precondition(error.status == .cancelled)
+            }
         }
 
         let beforeEntry = Task {
@@ -76,7 +78,8 @@ enum AsyncCheck {
             _ = try await beforeEntry.value
             preconditionFailure("Expected cancellation before entry")
         } catch is CancellationError {
-            precondition(polyglue_async_fixture_echo_pending() == 0)
+            let pending = try OperationsFixture.echoPending()
+            precondition(!pending)
         }
     }
 
@@ -84,7 +87,7 @@ enum AsyncCheck {
         let clock = ContinuousClock()
         let deadline = clock.now + .seconds(5)
 
-        while polyglue_async_fixture_echo_pending() == 0 {
+        while try !OperationsFixture.echoPending() {
             guard clock.now < deadline else {
                 throw PolyGlueRuntimeError(.notReady)
             }
@@ -92,17 +95,11 @@ enum AsyncCheck {
         }
     }
 
-    private static func finishFromWorker() async -> polyglue_status {
-        await withCheckedContinuation { continuation in
+    private static func finishFromWorker() async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             DispatchQueue.global().async {
-                continuation.resume(returning: polyglue_async_fixture_finish_echo())
+                continuation.resume(with: Result { try OperationsFixture.finishEcho() })
             }
-        }
-    }
-
-    private static func check(_ status: polyglue_status) throws {
-        guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(code: status)
         }
     }
 }

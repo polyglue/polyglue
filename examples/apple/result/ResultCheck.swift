@@ -1,7 +1,5 @@
 import Dispatch
-import PolyGlueNativeABI
 import ResultBindings
-import ResultFixture
 
 @main
 enum ResultCheck {
@@ -12,7 +10,7 @@ enum ResultCheck {
     }
 
     private static func verifyNativeProvider() async throws {
-        try check(polyglue_result_fixture_set_service())
+        try LoginFixture.install()
         let client = try ServiceRegistry.get(LoginService.self)
         let email = "name\0é🌐@example.org"
         let accepted = try await client.login(email: email, password: "test")
@@ -35,19 +33,12 @@ enum ResultCheck {
 
     private static func verifySwiftProvider() async throws {
         try ServiceRegistry.set(LoginService.self, SwiftLogin())
-        let status = await withCheckedContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             DispatchQueue.global().async {
-                continuation.resume(returning: polyglue_result_fixture_verify_service())
+                continuation.resume(with: Result { try LoginFixture.verify() })
             }
         }
 
-        try check(status)
         try ServiceRegistry.clear(LoginService.self)
-    }
-
-    private static func check(_ status: polyglue_status) throws {
-        guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(code: status)
-        }
     }
 }

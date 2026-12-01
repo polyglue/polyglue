@@ -1,8 +1,6 @@
-import AudioFixture
 import Dispatch
 import Foundation
 import PlaybackBindings
-import PolyGlueNativeABI
 
 @main
 enum AudioCheck {
@@ -15,31 +13,25 @@ enum AudioCheck {
         try ServiceRegistry.set(AudioPlayer.self, player)
 
         let url = source.absoluteString
-        let status = await onWorker {
-            url.withCString { polyglue_audio_play($0) }
-        }
-        try check(status)
-        try check(await onWorker { polyglue_audio_pause() })
+        try await onWorker { try PlaybackFixture.play(url: url) }
+        try await onWorker { try PlaybackFixture.pause() }
 
-        let invalid = await onWorker {
-            "".withCString { polyglue_audio_play($0) }
+        do {
+            try await onWorker { try PlaybackFixture.play(url: "") }
+            preconditionFailure("Expected an empty URL to fail")
+        } catch let error as PolyGlueRuntimeError {
+            precondition(error.status == .invalidArgument)
         }
-        precondition(invalid == POLYGLUE_INVALID_ARGUMENT)
 
         try ServiceRegistry.clear(AudioPlayer.self)
         print("Swift async playback passed")
     }
 
-    private static func check(_ status: polyglue_status) throws {
-        guard status == POLYGLUE_OK else {
-            throw PolyGlueRuntimeError(code: status)
-        }
-    }
-
-    private static func onWorker(_ invoke: @escaping @Sendable () -> polyglue_status) async -> polyglue_status {
-        await withCheckedContinuation { continuation in
+    // C++ waits for the Swift player, which runs on the main actor, so the C++ call runs on a worker thread.
+    private static func onWorker(_ invoke: @escaping @Sendable () throws -> Void) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: invoke())
+                continuation.resume(with: Result { try invoke() })
             }
         }
     }

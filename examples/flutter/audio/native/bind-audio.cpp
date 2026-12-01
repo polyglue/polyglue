@@ -56,7 +56,7 @@ extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM* javaVm, void*) {
     }
 }
 
-extern "C" JNIEXPORT polyglue_status POLYGLUE_CALL polyglue_flutter_audio_set(void) {
+extern "C" JNIEXPORT polyglue_status POLYGLUE_CALL flutter_audio_set(void) {
     if (PlaybackHost::vm == nullptr) {
         return POLYGLUE_INVALID_STATE;
     }

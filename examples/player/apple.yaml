@@ -1,0 +1,10 @@
+module:
+  name: player
+sources: [player.idl, apple/*.idl]
+targets:
+  swift: {}
+  cpp:
+    namespace: player
+  objc:
+    module: PlayerKit
+    prefix: PK

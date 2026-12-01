@@ -1,12 +1,11 @@
 import Foundation
-import OptionalFixture
 import OptionsBindings
 
 @main
 struct ImportedOptionalCheck {
     static func main() throws {
         try autoreleasepool {
-            precondition(polyglue_fixture_set_options() == POLYGLUE_OK)
+            try OptionsFixture.install()
             let api = try OptionsStoreService.get()
 
             var text: NSString?

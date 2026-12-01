@@ -1,0 +1,8 @@
+/// Test fixture for the Apple checks. C++ implements it, and Swift and Objective-C call it directly.
+interface PlaybackFixture +cpp {
+    /// Plays the URL on the current audio player service from C++.
+    static play(url: string): void;
+
+    /// Pauses the current audio player service from C++.
+    static pause(): void;
+}
