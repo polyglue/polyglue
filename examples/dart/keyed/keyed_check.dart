@@ -63,15 +63,7 @@ Future<void> main(List<String> args) async {
       final evens = {BigInt.two, BigInt.parse('-9223372036854775808')};
       final none = <BigInt>{};
       final grouped = {'even': evens, 'none': none};
-      final shelf = Shelf(
-        {'apple', 'pear', ''},
-        {'apple': 2, 'pear': -1},
-        {BigInt.zero, BigInt.parse('18446744073709551615')},
-        {Color.Green, Color.Red},
-        {7: first, -7: second},
-        grouped,
-        [first, second],
-      );
+      final shelf = Shelf({'apple', 'pear', ''}, {'apple': 2, 'pear': -1}, {BigInt.zero, BigInt.parse('18446744073709551615')}, {Color.Green, Color.Red}, {7: first, -7: second}, grouped, [first, second]);
       final echoed = keeper.echo(shelf);
       check(echoed == shelf, 'A record with sets, maps, nested sets and samples round-trips exactly');
       check(echoed.samples[7]!.values[2] == 2147483647 && echoed.samples[-7]!.weights[0] == 1e300, 'Arrays after an odd-length string keep their values');
