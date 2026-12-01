@@ -34,14 +34,14 @@ jobs:
           uv run --locked polyglue generate --config examples/native/module.yaml --target cpp --output build/generated-native
           cmake -S examples/native -B build/consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-native" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/consumer --parallel
-          ctest --test-dir build/consumer --output-on-failure
+          ctest --test-dir build/consumer --output-on-failure --output-junit junit.xml
 
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target cpp --output build/generated-async
           cmake -S examples/native-async -B build/async-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/async-consumer --parallel
-          ctest --test-dir build/async-consumer --output-on-failure
+          ctest --test-dir build/async-consumer --output-on-failure --output-junit junit.xml
 
       - name: Interface references
         run: |
@@ -49,7 +49,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-interfaces/module.yaml --target cpp --output build/generated-interfaces
           cmake -S examples/native-interfaces -B build/interface-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-interfaces" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/interface-consumer --parallel
-          ctest --test-dir build/interface-consumer --output-on-failure
+          ctest --test-dir build/interface-consumer --output-on-failure --output-junit junit.xml
 
       - name: Modules
         run: |
@@ -57,7 +57,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-modules/repository/module.yaml --target cpp --output build/generated-repository
           cmake -S examples/native-modules -B build/module-consumer -DPOLYGLUE_DOMAIN_DIR="$PWD/build/generated-domain" -DPOLYGLUE_REPOSITORY_DIR="$PWD/build/generated-repository" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/module-consumer --parallel
-          ctest --test-dir build/module-consumer --output-on-failure
+          ctest --test-dir build/module-consumer --output-on-failure --output-junit junit.xml
 
       - name: Umbrella header
         run: |
@@ -71,7 +71,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-streams/module.yaml --target cpp --output build/generated-streams
           cmake -S examples/native-streams -B build/stream-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-streams" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/stream-consumer --parallel
-          ctest --test-dir build/stream-consumer --output-on-failure
+          ctest --test-dir build/stream-consumer --output-on-failure --output-junit junit.xml
 
       - name: Async streams
         run: |
@@ -79,7 +79,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-async-streams/module.yaml --target cpp --output build/generated-async-streams
           cmake -S examples/native-async-streams -B build/async-stream-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async-streams" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/async-stream-consumer --parallel
-          ctest --test-dir build/async-stream-consumer --output-on-failure
+          ctest --test-dir build/async-stream-consumer --output-on-failure --output-junit junit.xml
 
       - name: Async references
         run: |
@@ -87,7 +87,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-async-references/module.yaml --target cpp --output build/generated-async-references
           cmake -S examples/native-async-references -B build/async-reference-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async-references" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/async-reference-consumer --parallel
-          ctest --test-dir build/async-reference-consumer --output-on-failure
+          ctest --test-dir build/async-reference-consumer --output-on-failure --output-junit junit.xml
 
       - name: Stream values
         run: |
@@ -95,7 +95,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-stream-values/module.yaml --target cpp --output build/generated-stream-values
           cmake -S examples/native-stream-values -B build/stream-value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-stream-values" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/stream-value-consumer --parallel
-          ctest --test-dir build/stream-value-consumer --output-on-failure
+          ctest --test-dir build/stream-value-consumer --output-on-failure --output-junit junit.xml
 
       - name: Sets and maps
         run: |
@@ -103,7 +103,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-keyed/module.yaml --target cpp --output build/generated-keyed
           cmake -S examples/native-keyed -B build/keyed-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-keyed" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/keyed-consumer --parallel
-          ctest --test-dir build/keyed-consumer --output-on-failure
+          ctest --test-dir build/keyed-consumer --output-on-failure --output-junit junit.xml
 
       - name: Nested collections
         run: |
@@ -111,7 +111,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-nested/module.yaml --target cpp --output build/generated-nested
           cmake -S examples/native-nested -B build/nested-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-nested" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/nested-consumer --parallel
-          ctest --test-dir build/nested-consumer --output-on-failure
+          ctest --test-dir build/nested-consumer --output-on-failure --output-junit junit.xml
 
       - name: Data values
         run: |
@@ -119,7 +119,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-data-values/module.yaml --target cpp --output build/generated-data-values
           cmake -S examples/native-data-values -B build/data-value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-data-values" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/data-value-consumer --parallel
-          ctest --test-dir build/data-value-consumer --output-on-failure
+          ctest --test-dir build/data-value-consumer --output-on-failure --output-junit junit.xml
 
       - name: Reference values
         run: |
@@ -127,7 +127,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-reference-values/module.yaml --target cpp --output build/generated-reference-values
           cmake -S examples/native-reference-values -B build/reference-value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-reference-values" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/reference-value-consumer --parallel
-          ctest --test-dir build/reference-value-consumer --output-on-failure
+          ctest --test-dir build/reference-value-consumer --output-on-failure --output-junit junit.xml
 
       - name: Cancellation
         run: |
@@ -135,7 +135,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-cancellation/module.yaml --target cpp --output build/generated-cancellation
           cmake -S examples/native-cancellation -B build/cancellation-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-cancellation" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/cancellation-consumer --parallel
-          ctest --test-dir build/cancellation-consumer --output-on-failure
+          ctest --test-dir build/cancellation-consumer --output-on-failure --output-junit junit.xml
 
       - name: Overloads
         run: |
@@ -143,7 +143,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-overloads/module.yaml --target cpp --output build/generated-overloads
           cmake -S examples/native-overloads -B build/overload-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-overloads" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/overload-consumer --parallel
-          ctest --test-dir build/overload-consumer --output-on-failure
+          ctest --test-dir build/overload-consumer --output-on-failure --output-junit junit.xml
 
       - name: Names
         run: |
@@ -151,7 +151,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-names/module.yaml --target cpp --output build/generated-names
           cmake -S examples/native-names -B build/name-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-names" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/name-consumer --parallel
-          ctest --test-dir build/name-consumer --output-on-failure
+          ctest --test-dir build/name-consumer --output-on-failure --output-junit junit.xml
 
       - name: Generics
         run: |
@@ -159,7 +159,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-generics/module.yaml --target cpp --output build/generated-generics
           cmake -S examples/native-generics -B build/generic-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-generics" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/generic-consumer --parallel
-          ctest --test-dir build/generic-consumer --output-on-failure
+          ctest --test-dir build/generic-consumer --output-on-failure --output-junit junit.xml
 
       - name: Inheritance
         run: |
@@ -167,7 +167,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-inheritance/module.yaml --target cpp --output build/generated-inheritance
           cmake -S examples/native-inheritance -B build/inheritance-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-inheritance" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/inheritance-consumer --parallel
-          ctest --test-dir build/inheritance-consumer --output-on-failure
+          ctest --test-dir build/inheritance-consumer --output-on-failure --output-junit junit.xml
 
       - name: Constants
         run: |
@@ -175,7 +175,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-constants/module.yaml --target cpp --output build/generated-constants
           cmake -S examples/native-constants -B build/constant-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-constants" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/constant-consumer --parallel
-          ctest --test-dir build/constant-consumer --output-on-failure
+          ctest --test-dir build/constant-consumer --output-on-failure --output-junit junit.xml
 
       - name: Time
         run: |
@@ -183,7 +183,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-time/module.yaml --target cpp --output build/generated-time
           cmake -S examples/native-time -B build/time-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-time" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/time-consumer --parallel
-          ctest --test-dir build/time-consumer --output-on-failure
+          ctest --test-dir build/time-consumer --output-on-failure --output-junit junit.xml
 
       - name: Variants
         run: |
@@ -191,7 +191,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-variants/module.yaml --target cpp --output build/generated-variants
           cmake -S examples/native-variants -B build/variant-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-variants" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/variant-consumer --parallel
-          ctest --test-dir build/variant-consumer --output-on-failure
+          ctest --test-dir build/variant-consumer --output-on-failure --output-junit junit.xml
 
       - name: Record lists
         run: |
@@ -199,7 +199,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-record-lists/module.yaml --target cpp --output build/generated-record-lists
           cmake -S examples/native-record-lists -B build/record-list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-record-lists" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/record-list-consumer --parallel
-          ctest --test-dir build/record-list-consumer --output-on-failure
+          ctest --test-dir build/record-list-consumer --output-on-failure --output-junit junit.xml
 
       - name: Buffers
         run: |
@@ -207,7 +207,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-buffers/module.yaml --target cpp --output build/generated-buffers
           cmake -S examples/native-buffers -B build/buffer-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-buffers" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/buffer-consumer --parallel
-          ctest --test-dir build/buffer-consumer --output-on-failure
+          ctest --test-dir build/buffer-consumer --output-on-failure --output-junit junit.xml
 
       - name: Callbacks
         run: |
@@ -215,28 +215,28 @@ jobs:
           uv run --locked polyglue generate --config examples/native-callbacks/module.yaml --target cpp --output build/generated-callbacks
           cmake -S examples/native-callbacks -B build/callback-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-callbacks" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/callback-consumer --parallel
-          ctest --test-dir build/callback-consumer --output-on-failure
+          ctest --test-dir build/callback-consumer --output-on-failure --output-junit junit.xml
 
       - name: Values
         run: |
           uv run --locked polyglue generate --config examples/native-values/module.yaml --target cpp --output build/generated-values
           cmake -S examples/native-values -B build/value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-values" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/value-consumer --parallel
-          ctest --test-dir build/value-consumer --output-on-failure
+          ctest --test-dir build/value-consumer --output-on-failure --output-junit junit.xml
 
       - name: Results
         run: |
           uv run --locked polyglue generate --config examples/native-result/module.yaml --target cpp --output build/generated-result
           cmake -S examples/native-result -B build/result-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-result" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/result-consumer --parallel
-          ctest --test-dir build/result-consumer --output-on-failure
+          ctest --test-dir build/result-consumer --output-on-failure --output-junit junit.xml
 
       - name: Optionals
         run: |
           uv run --locked polyglue generate --config examples/native-optional/record-defaults.yaml --target cpp --output build/generated-optional
           cmake -S examples/native-optional -B build/optional-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-optional" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/optional-consumer --parallel
-          ctest --test-dir build/optional-consumer --output-on-failure
+          ctest --test-dir build/optional-consumer --output-on-failure --output-junit junit.xml
           c++ -std=c++20 -Wall -Wextra -Werror -I build/generated-optional -I build/generated-optional/support/c/include -I build/generated-optional/support/cpp/include examples/native-optional/record-defaults.cpp build/optional-consumer/support/libpolyglue-runtime.a -pthread -o build/record-defaults
           build/record-defaults
 
@@ -245,18 +245,18 @@ jobs:
           uv run --locked polyglue generate --config examples/native-arrays/module.yaml --target cpp --output build/generated-arrays
           cmake -S examples/native-arrays -B build/array-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-arrays" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/array-consumer --parallel
-          ctest --test-dir build/array-consumer --output-on-failure
+          ctest --test-dir build/array-consumer --output-on-failure --output-junit junit.xml
 
       - name: Lists
         run: |
           uv run --locked polyglue generate --config examples/native-lists/module.yaml --target cpp --output build/generated-lists
           cmake -S examples/native-lists -B build/list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-lists" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/list-consumer --parallel
-          ctest --test-dir build/list-consumer --output-on-failure
+          ctest --test-dir build/list-consumer --output-on-failure --output-junit junit.xml
           uv run --locked polyglue generate --config examples/native-lists/nominal/module.yaml --target cpp --output build/generated-nominal-lists
           cmake -S examples/native-lists/nominal -B build/nominal-list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-nominal-lists" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/nominal-list-consumer --parallel
-          ctest --test-dir build/nominal-list-consumer --output-on-failure
+          ctest --test-dir build/nominal-list-consumer --output-on-failure --output-junit junit.xml
 
       - name: Service registry
         run: |
@@ -264,7 +264,7 @@ jobs:
           uv run --locked polyglue generate --config examples/native-registry/module.yaml --target cpp --output build/generated-registry
           cmake -S examples/native-registry -B build/registry-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-registry" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/registry-consumer --parallel
-          ctest --test-dir build/registry-consumer --output-on-failure
+          ctest --test-dir build/registry-consumer --output-on-failure --output-junit junit.xml
 
       - name: Media player service
         run: |
@@ -272,4 +272,16 @@ jobs:
           uv run --locked polyglue generate --config examples/player/module.yaml --target cpp --output build/generated-player
           cmake -S examples/player/native -B build/player-consumer -DPOLYGLUE_CPP_BUNDLE="$PWD/build/generated-player" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/player-consumer --parallel
-          ctest --test-dir build/player-consumer --output-on-failure
+          ctest --test-dir build/player-consumer --output-on-failure --output-junit junit.xml
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "c++=c++ --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error

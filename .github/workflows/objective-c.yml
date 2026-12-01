@@ -36,7 +36,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/native/module.yaml --output "$work/cpp"
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
-          ctest --test-dir "$work/native" --output-on-failure
+          ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/objc/objc" -I examples/apple -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/*.swift "$work/native/libobjc-bindings.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
           "$work/imported"
       - name: Media player service
@@ -47,7 +47,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/player/module.yaml --output "$work/cpp"
           cmake -S examples/player/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
-          ctest --test-dir "$work/native" --output-on-failure -R player-objc
+          ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml -R player-objc
       - name: Values
         run: |
           work="$PWD/build/objc-values"
@@ -56,7 +56,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/native-values/module.yaml --output "$work/cpp"
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_VALUES_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
-          ctest --test-dir "$work/native" --output-on-failure
+          ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
           swiftc -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/objc/objc" -I examples/apple/values -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/values/ImportedValuesCheck.swift "$work/native/libobjc-bindings.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
           "$work/imported"
       - name: Enum and flags interop
@@ -67,7 +67,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/nominal/module.yaml --output "$work/cpp"
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_NOMINAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
-          ctest --test-dir "$work/native" --output-on-failure
+          ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
           swiftc -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/objc/objc" -I examples/apple/nominal -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/nominal/ImportedNominalCheck.swift "$work/native/libobjc-bindings.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
           "$work/imported"
       - name: Optionals
@@ -78,7 +78,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/apple/objc/optional/module.yaml --output "$work/cpp"
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_OPTIONAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
-          ctest --test-dir "$work/native" --output-on-failure
+          ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
           swiftc -parse-as-library -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/objc/objc" -I examples/apple/objc/optional -Xcc "-I$work/objc/support/objc/include" -Xcc "-I$work/objc/support/c/include" examples/apple/objc/optional/ImportedOptionalCheck.swift "$work/native/libobjc-bindings.a" "$work/native/libcpp-fixture.a" "$work/native/support/libpolyglue-runtime.a" -framework Foundation -lc++ -o "$work/imported"
           "$work/imported"
       - name: iOS
@@ -97,3 +97,15 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl spawn "$device" "$work/ios-native/objc-check.app/objc-check"
           xcrun simctl spawn "$device" "$work/imported-ios"
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --kind simulator --tool "cmake=cmake --version" --tool "clang=clang --version" --tool "xcode=xcodebuild -version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error

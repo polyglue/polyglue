@@ -57,6 +57,18 @@ jobs:
             adb -s emulator-5554 shell setprop debug.checkjni 1
             sh examples/flutter/audio/check.sh "$PWD/build/flutter-audio-android" android:emulator-5554
             sh examples/flutter/login/check.sh "$PWD/build/flutter-login-android" android:emulator-5554
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind emulator --tool "cmake=cmake --version" --tool "flutter=flutter --version" --tool "java=java -version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error
 
   apple:
     name: ${{ matrix.platform }}
@@ -98,3 +110,15 @@ jobs:
             sh examples/flutter/audio/check.sh
             sh examples/flutter/login/check.sh
           fi
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind ${{ matrix.platform == 'iOS' && 'simulator' || 'host' }} --tool "cmake=cmake --version" --tool "flutter=flutter --version" --tool "xcode=xcodebuild -version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error

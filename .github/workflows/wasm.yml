@@ -102,4 +102,16 @@ jobs:
           work="$PWD/build/wasm-arrays"
           emcmake cmake -S tests/native -B "$work" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work" --target array-buffer list-buffer --parallel
-          ctest --test-dir "$work" --output-on-failure -R '^(array|list)-buffer$'
+          ctest --test-dir "$work" --output-on-failure --output-junit junit.xml -R '^(array|list)-buffer$'
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --kind browser --tool "cmake=cmake --version" --tool "emcc=emcc --version" --tool "node=node --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error

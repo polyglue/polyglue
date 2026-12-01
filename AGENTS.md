@@ -40,6 +40,7 @@ The pipeline is: module YAML → source discovery → parsing → source analysi
 - docs/: user documentation in simple English. getting-started.md is the first walkthrough, idl-feature-guide.md covers every IDL construct with C++, Swift and Kotlin usage, cross-layer-calls.md covers the service registry, configuration.md is the module YAML and CLI reference, and languages/ holds one guide per language. Every page states only what is generated today, and its code comes from or is checked against code CI runs.
 - .github/workflows/: one independent workflow per target plus the Python tooling and support workflows.
 - tools/check-coverage.py: exact coverage verification.
+- tools/ci-evidence.py: the per-job CI evidence record that every workflow uploads.
 - conformance/ and tools/conformance.py: the conformance case inventory derived from the profile and the evidence harness. See PROJECT.md section 17.4.
 - extras/images/: logo, language and platform images and the README overview image.
 - build/ and dist/: ignored outputs.

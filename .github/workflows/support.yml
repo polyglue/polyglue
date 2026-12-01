@@ -25,7 +25,19 @@ jobs:
           persist-credentials: false
       - run: cmake -S tests/native -B build/native -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build/native --parallel
-      - run: ctest --test-dir build/native --output-on-failure
+      - run: ctest --test-dir build/native --output-on-failure --output-junit junit.xml
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "c++=c++ --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error
 
   sanitizers:
     name: ${{ matrix.label }}
@@ -53,7 +65,19 @@ jobs:
           flags="-fsanitize=$SANITIZERS -fno-omit-frame-pointer"
           cmake -S tests/native -B build/native -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
           cmake --build build/native --parallel
-          ctest --test-dir build/native --output-on-failure
+          ctest --test-dir build/native --output-on-failure --output-junit junit.xml
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "clang=clang --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error
 
   generated:
     name: ${{ matrix.label }} (Linux)
@@ -107,5 +131,17 @@ jobs:
             uv run --locked polyglue generate --config "examples/$fixture/module.yaml" --target cpp --output "build/generated-$name"
             cmake -S "examples/$fixture" -B "build/consumer-$name" -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-$name" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
             cmake --build "build/consumer-$name" --parallel
-            ctest --test-dir "build/consumer-$name" --output-on-failure
+            ctest --test-dir "build/consumer-$name" --output-on-failure --output-junit junit.xml
           done
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "c++=c++ --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error

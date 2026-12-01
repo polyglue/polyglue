@@ -128,3 +128,15 @@ jobs:
           xcrun simctl spawn "$device" "$work/ios-registry"
           xcrun simctl spawn "$device" "$work/ios-player"
           sh examples/apple/async/check.sh "$PWD/build/swift-async-ios" "$device"
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --kind simulator --tool "cmake=cmake --version" --tool "swift=swift --version" --tool "xcode=xcodebuild -version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error

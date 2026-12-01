@@ -4185,6 +4185,8 @@ Pull requests and main run all deterministic generator, target and conformance c
 
 Collect JUnit or CTest reports, sanitizer output, coverage, copy counts, the platform and case matrix, logs and benchmark data. Evidence records compiler and SDK versions, architecture, runner OS, revision, generated manifest fingerprints, case IDs, sanitizer status and known unsupported capabilities. Device, simulator or emulator, browser and build-only results are reported separately. A queued run or a successful compile is never a pass. Inspect failures, fix root causes and rerun.
 
+Status: every job of every workflow runs `tools/ci-evidence.py`, which writes `build/evidence/evidence.json` with the revision, workflow, job, runner OS and architecture, the job's evidence kinds (host, build-only, simulator, emulator, browser or device), toolchain versions, the SHA-256 of each generated manifest and the JUnit reports CTest wrote. The job uploads that file with the reports and manifests even when an earlier step failed. Recording case IDs, sanitizer status and copy counts is planned.
+
 ### 18.4 Caching
 
 | Cache | Scope and invalidation |

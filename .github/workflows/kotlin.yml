@@ -85,3 +85,15 @@ jobs:
             adb install examples/android/build/outputs/apk/debug/polyglue-calculator-debug.apk
             adb install examples/android/build/outputs/apk/androidTest/debug/polyglue-calculator-debug-androidTest.apk
             result=$(adb shell am instrument -w -r polyglue.example.test/polyglue.example.CalculatorInstrumentation) && printf '%s\n' "$result" && printf '%s\n' "$result" | grep -Fq 'Android calculator interop passed' && printf '%s\n' "$result" | grep -Fq 'Android enum and flags interop passed' && printf '%s\n' "$result" | grep -Fq 'Android text and bytes interop passed' && printf '%s\n' "$result" | grep -Fq 'Android async playback passed' && printf '%s\n' "$result" | grep -Fq 'Android async consumer passed' && printf '%s\n' "$result" | grep -Fq 'Android business results passed' && printf '%s\n' "$result" | grep -Fq 'Android optional values passed' && printf '%s\n' "$result" | grep -Fq 'Android scalar arrays passed' && printf '%s\n' "$result" | grep -Fq 'Android scalar lists passed' && printf '%s\n' "$result" | grep -Fq 'Android service slots passed' && printf '%s\n' "$result" | grep -Fq 'Android media player passed' && printf '%s\n' "$result" | grep -Fq 'INSTRUMENTATION_CODE: -1'
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind emulator --tool "cmake=cmake --version" --tool "java=java -version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error

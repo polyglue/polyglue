@@ -34,13 +34,13 @@ jobs:
           uv run --locked polyglue generate --config examples/native/module.yaml --target c --output build/generated-native
           cmake -S examples/native -B build/consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-native" -DPOLYGLUE_CPP_SAMPLE=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build build/consumer --parallel
-          ctest --test-dir build/consumer --output-on-failure
+          ctest --test-dir build/consumer --output-on-failure --output-junit junit.xml
 
       - name: Shared runtime exports
         run: |
           cmake -S examples/native -B build/shared-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-native" -DPOLYGLUE_SHARED=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/shared-consumer --parallel
-          ctest --test-dir build/shared-consumer --output-on-failure
+          ctest --test-dir build/shared-consumer --output-on-failure --output-junit junit.xml
           nm -D --defined-only build/shared-consumer/support/libpolyglue-runtime.so | awk '{print $3}' > build/exports.txt
           grep -rhoE 'POLYGLUE_API [^(]+ POLYGLUE_CALL polyglue_[a-z0-9_]+' build/generated-native/support/c/include | awk '{print $NF}' | sort -u > build/declared.txt
           grep '^polyglue_' build/exports.txt | sort -u | diff build/declared.txt -
@@ -52,130 +52,142 @@ jobs:
           uv run --locked polyglue generate --config examples/native-modules/repository/module.yaml --target c --output build/generated-repository
           cmake -S examples/native-modules -B build/module-consumer -DPOLYGLUE_DOMAIN_DIR="$PWD/build/generated-domain" -DPOLYGLUE_REPOSITORY_DIR="$PWD/build/generated-repository" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/module-consumer --parallel
-          ctest --test-dir build/module-consumer --output-on-failure
+          ctest --test-dir build/module-consumer --output-on-failure --output-junit junit.xml
 
       - name: Constants
         run: |
           uv run --locked polyglue generate --config examples/native-constants/module.yaml --target c --output build/generated-constants
           cmake -S examples/native-constants -B build/constant-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-constants" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/constant-consumer --parallel
-          ctest --test-dir build/constant-consumer --output-on-failure
+          ctest --test-dir build/constant-consumer --output-on-failure --output-junit junit.xml
 
       - name: Inheritance
         run: |
           uv run --locked polyglue generate --config examples/native-inheritance/module.yaml --target c --output build/generated-inheritance
           cmake -S examples/native-inheritance -B build/inheritance-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-inheritance" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/inheritance-consumer --parallel
-          ctest --test-dir build/inheritance-consumer --output-on-failure
+          ctest --test-dir build/inheritance-consumer --output-on-failure --output-junit junit.xml
 
       - name: Generics
         run: |
           uv run --locked polyglue generate --config examples/native-generics/module.yaml --target c --output build/generated-generics
           cmake -S examples/native-generics -B build/generic-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-generics" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/generic-consumer --parallel
-          ctest --test-dir build/generic-consumer --output-on-failure
+          ctest --test-dir build/generic-consumer --output-on-failure --output-junit junit.xml
 
       - name: Names
         run: |
           uv run --locked polyglue generate --config examples/native-names/module.yaml --target c --output build/generated-names
           cmake -S examples/native-names -B build/name-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-names" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/name-consumer --parallel
-          ctest --test-dir build/name-consumer --output-on-failure
+          ctest --test-dir build/name-consumer --output-on-failure --output-junit junit.xml
 
       - name: Overloads
         run: |
           uv run --locked polyglue generate --config examples/native-overloads/module.yaml --target c --output build/generated-overloads
           cmake -S examples/native-overloads -B build/overload-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-overloads" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/overload-consumer --parallel
-          ctest --test-dir build/overload-consumer --output-on-failure
+          ctest --test-dir build/overload-consumer --output-on-failure --output-junit junit.xml
 
       - name: Cancellation
         run: |
           uv run --locked polyglue generate --config examples/native-cancellation/module.yaml --target c --output build/generated-cancellation
           cmake -S examples/native-cancellation -B build/cancellation-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-cancellation" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/cancellation-consumer --parallel
-          ctest --test-dir build/cancellation-consumer --output-on-failure
+          ctest --test-dir build/cancellation-consumer --output-on-failure --output-junit junit.xml
 
       - name: Reference values
         run: |
           uv run --locked polyglue generate --config examples/native-reference-values/module.yaml --target c --output build/generated-reference-values
           cmake -S examples/native-reference-values -B build/reference-value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-reference-values" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/reference-value-consumer --parallel
-          ctest --test-dir build/reference-value-consumer --output-on-failure
+          ctest --test-dir build/reference-value-consumer --output-on-failure --output-junit junit.xml
 
       - name: Data values
         run: |
           uv run --locked polyglue generate --config examples/native-data-values/module.yaml --target c --output build/generated-data-values
           cmake -S examples/native-data-values -B build/data-value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-data-values" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/data-value-consumer --parallel
-          ctest --test-dir build/data-value-consumer --output-on-failure
+          ctest --test-dir build/data-value-consumer --output-on-failure --output-junit junit.xml
 
       - name: Sets and maps
         run: |
           uv run --locked polyglue generate --config examples/native-keyed/module.yaml --target c --output build/generated-keyed
           cmake -S examples/native-keyed -B build/keyed-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-keyed" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/keyed-consumer --parallel
-          ctest --test-dir build/keyed-consumer --output-on-failure
+          ctest --test-dir build/keyed-consumer --output-on-failure --output-junit junit.xml
 
       - name: Async references
         run: |
           uv run --locked polyglue generate --config examples/native-async-references/module.yaml --target c --output build/generated-async-references
           cmake -S examples/native-async-references -B build/async-reference-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async-references" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/async-reference-consumer --parallel
-          ctest --test-dir build/async-reference-consumer --output-on-failure
+          ctest --test-dir build/async-reference-consumer --output-on-failure --output-junit junit.xml
 
       - name: Async streams
         run: |
           uv run --locked polyglue generate --config examples/native-async-streams/module.yaml --target c --output build/generated-async-streams
           cmake -S examples/native-async-streams -B build/async-stream-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async-streams" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/async-stream-consumer --parallel
-          ctest --test-dir build/async-stream-consumer --output-on-failure
+          ctest --test-dir build/async-stream-consumer --output-on-failure --output-junit junit.xml
 
       - name: Generate and execute native async operations
         run: |
           uv run --locked polyglue generate --config examples/native-async/module.yaml --target c --output build/generated-async
           cmake -S examples/native-async -B build/async-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async" -DPOLYGLUE_CPP_SAMPLE=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build build/async-consumer --parallel
-          ctest --test-dir build/async-consumer --output-on-failure
+          ctest --test-dir build/async-consumer --output-on-failure --output-junit junit.xml
 
       - name: Values
         run: |
           uv run --locked polyglue generate --config examples/native-values/module.yaml --target c --output build/generated-values
           cmake -S examples/native-values -B build/value-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-values" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/value-consumer --parallel
-          ctest --test-dir build/value-consumer --output-on-failure
+          ctest --test-dir build/value-consumer --output-on-failure --output-junit junit.xml
 
       - name: Results
         run: |
           uv run --locked polyglue generate --config examples/native-result/module.yaml --target c --output build/generated-result
           cmake -S examples/native-result -B build/result-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-result" -DPOLYGLUE_CPP_SAMPLE=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build build/result-consumer --parallel
-          ctest --test-dir build/result-consumer --output-on-failure
+          ctest --test-dir build/result-consumer --output-on-failure --output-junit junit.xml
 
       - name: Optionals
         run: |
           uv run --locked polyglue generate --config examples/native-optional/module.yaml --target c --output build/generated-optional
           cmake -S examples/native-optional -B build/optional-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-optional" -DPOLYGLUE_CPP_SAMPLE=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build build/optional-consumer --parallel
-          ctest --test-dir build/optional-consumer --output-on-failure
+          ctest --test-dir build/optional-consumer --output-on-failure --output-junit junit.xml
 
       - name: Arrays
         run: |
           uv run --locked polyglue generate --config examples/native-arrays/module.yaml --target c --output build/generated-arrays
           cmake -S examples/native-arrays -B build/array-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-arrays" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/array-consumer --parallel
-          ctest --test-dir build/array-consumer --output-on-failure
+          ctest --test-dir build/array-consumer --output-on-failure --output-junit junit.xml
 
       - name: Lists
         run: |
           uv run --locked polyglue generate --config examples/native-lists/module.yaml --target c --output build/generated-lists
           cmake -S examples/native-lists -B build/list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-lists" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/list-consumer --parallel
-          ctest --test-dir build/list-consumer --output-on-failure
+          ctest --test-dir build/list-consumer --output-on-failure --output-junit junit.xml
           uv run --locked polyglue generate --config examples/native-lists/nominal/module.yaml --target c --output build/generated-nominal-lists
           cmake -S examples/native-lists/nominal -B build/nominal-list-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-nominal-lists" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/nominal-list-consumer --parallel
-          ctest --test-dir build/nominal-list-consumer --output-on-failure
+          ctest --test-dir build/nominal-list-consumer --output-on-failure --output-junit junit.xml
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "cc=cc --version" --tool "c++=c++ --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error
 
   windows:
     name: C (Windows DLL)
@@ -201,3 +213,15 @@ jobs:
           cmake --build build/consumer --config Release --parallel
           test -f build/bin/Release/polyglue-runtime.dll
           ctest --test-dir build/consumer --build-config Release --output-on-failure
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error
