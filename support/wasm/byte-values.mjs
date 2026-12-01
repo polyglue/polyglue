@@ -53,7 +53,7 @@ function textSize(value, invalid, limit = maxValueBytes) {
 }
 
 export function requireText(value) {
-    textSize(value, 1);
+    textSize(value, PolyGlueStatus.InvalidArgument);
     return value;
 }
 
@@ -151,7 +151,7 @@ function prepareValueList(value, text, invalid) {
 }
 
 export function snapshotValueList(value, text) {
-    return prepareValueList(value, text, 1).items;
+    return prepareValueList(value, text, PolyGlueStatus.InvalidArgument).items;
 }
 
 function decodeText(view) {
@@ -283,7 +283,7 @@ export class ByteValues {
         const bytes = new Uint8Array(result.buffer);
         bytes.set(view);
         convertByteOrder(bytes, width);
-        checkBooleanBytes(result, kind, 2);
+        checkBooleanBytes(result, kind, PolyGlueStatus.InvalidDescriptor);
         return result;
     }
 
