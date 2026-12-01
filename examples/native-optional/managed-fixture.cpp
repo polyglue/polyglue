@@ -9,11 +9,12 @@
 
 #include "polyglue-native.hpp"
 
-namespace {
-
 using preferences::Preferences;
 using preferences::Search;
 using preferences::Selection;
+
+namespace preferences::fixture {
+
 using ProbeResult = polyglue::Result<std::optional<std::int32_t>, std::optional<std::string>>;
 
 class PreferencesProvider final : public Preferences::Provider {
@@ -39,7 +40,9 @@ class PreferencesProvider final : public Preferences::Provider {
     }
 };
 
-}
+}  // namespace preferences::fixture
+
+using preferences::fixture::PreferencesProvider;
 
 extern "C" polyglue_status polyglue_optional_fixture_bind(polyglue_token context, polyglue_token* owner) {
     std::unique_ptr<Preferences::Provider> provider = std::make_unique<PreferencesProvider>();

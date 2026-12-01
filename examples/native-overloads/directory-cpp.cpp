@@ -14,7 +14,7 @@
         }                                                                                \
     } while (0)
 
-namespace {
+namespace overloads::check {
 
 class Directory final : public overloads::Directory {
    public:
@@ -27,7 +27,9 @@ class Directory final : public overloads::Directory {
     std::string tag(int64_t value) override { return "int64:" + std::to_string(value); }
 };
 
-}  // namespace
+}  // namespace overloads::check
+
+using overloads::check::Directory;
 
 // C++ keeps real overloads, and each call reaches the provider overload with the same signature.
 int main() {

@@ -10,7 +10,7 @@ using nominal_lists::Choices;
 using nominal_lists::Mode;
 using nominal_lists::Selection;
 
-namespace {
+namespace nominal_lists::check {
 
 using Outcome = polyglue::Result<std::vector<Mode>, std::vector<Access>>;
 
@@ -31,32 +31,39 @@ class CppChoices final : public Choices::Provider {
     }
 };
 
-void checkCppChoices(polyglue_token context, polyglue_token owner) {
-    const auto client = Choices::connect(owner);
-    const std::vector<Access> bits{Access::Remote | Access::Write, Access{}};
-    const auto defaults = client->echo(Selection{});
-    const auto echo = client->echo(Selection{expected, bits});
-    const auto success = client->report({});
-    const auto failure = client->report(bits);
-    auto pending = client->confirm(expected);
-    finish_c_choices();
+// The C++ client reads the C provider's nominal lists.
+class ChoicesClient {
+   public:
+    static void verify(polyglue_token context, polyglue_token owner) {
+        const auto client = Choices::connect(owner);
+        const std::vector<Access> bits{Access::Remote | Access::Write, Access{}};
+        const auto defaults = client->echo(Selection{});
+        const auto echo = client->echo(Selection{expected, bits});
+        const auto success = client->report({});
+        const auto failure = client->report(bits);
+        auto pending = client->confirm(expected);
+        finish_c_choices();
 
-    if (defaults.modes != expected || defaults.grants || echo.modes != expected || echo.grants != bits ||
-        !success.isSuccess() || success.value() != expected || failure.isSuccess() || failure.error() != bits || pending.get() != expected) {
-        std::abort();
-    }
-
-    try {
-        (void)client->echo(Selection{{static_cast<Mode>(0)}});
-        std::abort();
-    } catch (const polyglue::RuntimeError& error) {
-        if (error.status() != POLYGLUE_INVALID_ARGUMENT) {
+        if (defaults.modes != expected || defaults.grants || echo.modes != expected || echo.grants != bits ||
+            !success.isSuccess() || success.value() != expected || failure.isSuccess() || failure.error() != bits || pending.get() != expected) {
             std::abort();
         }
-    }
-}
 
-}  // namespace
+        try {
+            (void)client->echo(Selection{{static_cast<Mode>(0)}});
+            std::abort();
+        } catch (const polyglue::RuntimeError& error) {
+            if (error.status() != POLYGLUE_INVALID_ARGUMENT) {
+                std::abort();
+            }
+        }
+    }
+};
+
+}  // namespace nominal_lists::check
+
+using nominal_lists::check::CppChoices;
+using nominal_lists::check::ChoicesClient;
 
 int main() {
     polyglue_token context{};
@@ -68,7 +75,7 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    checkCppChoices(context, cOwner);
+    ChoicesClient::verify(context, cOwner);
     check_c_choices(context, cppOwner, nullptr);
     return polyglue_provider_release(cOwner) == POLYGLUE_OK && polyglue_provider_release(cppOwner) == POLYGLUE_OK && polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -5,9 +5,12 @@
 
 namespace polyglue {
 
-inline bool validAsyncOutcome(polyglue_status status) noexcept {
-    return status <= POLYGLUE_STATUS_LAST && status != POLYGLUE_NOT_READY && status != POLYGLUE_DRAIN_PENDING;
-}
+class AsyncStatus {
+   public:
+    static bool validOutcome(polyglue_status status) noexcept {
+        return status <= POLYGLUE_STATUS_LAST && status != POLYGLUE_NOT_READY && status != POLYGLUE_DRAIN_PENDING;
+    }
+};
 
 }  // namespace polyglue
 

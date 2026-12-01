@@ -1,3 +1,4 @@
+#import <polyglue/objc-bridge-private.h>
 #import <polyglue/objc-provider-private.h>
 #import <polyglue/objc-service-observation-private.h>
 
@@ -61,7 +62,7 @@ __attribute__((objc_subclassing_restricted))
 + (instancetype)observeService:(polyglue_service_key)key queue:(dispatch_queue_t)queue handler:(void (^)(void))handler error:(NSError **)error {
     polyglue_token context{};
 
-    if (!PolyGlueObjcCheck(polyglue_runtime_context(&context), error)) {
+    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
         return nil;
     }
 
@@ -70,7 +71,7 @@ __attribute__((objc_subclassing_restricted))
     polyglue_notification notification{cookie, [](void *data) { [PolyGlueObjcServiceSignal dispatch:data]; }, [](void *data) { [PolyGlueObjcServiceSignal destroy:data]; }};
     polyglue_token token{};
 
-    if (!PolyGlueObjcCheck(polyglue_service_observe(context, key, &notification, &token), error)) {
+    if (!polyglue::ObjcBridge::check(polyglue_service_observe(context, key, &notification, &token), error)) {
         [PolyGlueObjcServiceSignal destroy:cookie];
         return nil;
     }

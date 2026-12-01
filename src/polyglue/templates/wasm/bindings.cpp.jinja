@@ -27,8 +27,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_check_contract(std
     return supplied == expected ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_CONTRACT;
 }
 
-namespace {
+namespace {{ plan.namespace }}::detail {
 
+// The WASM glue of this module: the codecs between C values and linear memory words and the provider entry of every operation.
+class WordBridge {
+   public:
+{% filter indent(4, first=true) %}
 {% for layout in plan.value_layouts %}
 {{ codec(layout, profile, jni=false, packed_lists=plan.lists) | trim }}
 
@@ -37,27 +41,32 @@ namespace {
 {% for operation in interface.operations %}
 {{ provide(operation, loop.index0, profile, "polyglue_wasm", packed_lists=plan.lists) -}}
 {% endfor %}
-const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_table = {
+static inline const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
 {% for operation in interface.operations %}
-    provide_{{ operation.function }},
+    {{ ("provide_" ~ operation.function) | camel }},
 {% endfor %}
 };
 
 {% endfor %}
-}
+{% endfilter %}
+};
+
+}  // namespace {{ plan.namespace }}::detail
+
+using ::{{ plan.namespace }}::detail::WordBridge;
 
 {% for interface in plan.interfaces %}
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_bind_{{ interface.c_name }}(std::uint32_t context, std::uint32_t key, std::uint32_t owner) {
-    return polyglue_wasm::bind(context, key, owner, {{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind);
+    return polyglue_wasm::Provider::bind(context, key, owner, WordBridge::{{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind);
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_retain_{{ interface.c_name }}(std::uint32_t owner, std::uint32_t retained) {
-    return polyglue_wasm::retain(owner, retained, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+    return polyglue_wasm::Provider::retain(owner, retained, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_set_{{ interface.c_name }}(std::uint32_t key) {
-    return polyglue_wasm::Services::set(key, {{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
+    return polyglue_wasm::Services::set(key, WordBridge::{{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_get_{{ interface.c_name }}(std::uint32_t owner) {
@@ -98,7 +107,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_invoke_{{ operatio
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    if (!polyglue_wasm::valid(result, output.size() * sizeof(std::uint64_t)) || !polyglue_wasm::readToken(owner, token) || !polyglue_wasm::read(arguments, input)) {
+    if (!polyglue_wasm::Values::valid(result, output.size() * sizeof(std::uint64_t)) || !polyglue_wasm::Values::readToken(owner, token) || !polyglue_wasm::Values::read(arguments, input)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 {% if output_width %}
@@ -119,7 +128,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_invoke_{{ operatio
 {% if output_width %}
 {{ write_value(operation.result, "value", "output.data()", 0, "outputValues", owned=true, jni=false) | trim | indent(4, first=true) }}
 {% endif %}
-    polyglue_wasm::write(result, output);
+    polyglue_wasm::Values::write(result, output);
     return POLYGLUE_OK;
 }
 

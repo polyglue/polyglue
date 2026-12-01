@@ -96,6 +96,11 @@ class Runtime {
     polyglue_status closeObservation(polyglue_token observation);
 
    private:
+    static constexpr auto ticketKindBits = 5;
+    static constexpr auto ticketKindMask = (std::uint64_t{1} << ticketKindBits) - 1;
+
+    static std::array<std::uint64_t, 2> newOrigin();
+
     Runtime();
 
     polyglue_status check(polyglue_token token, TicketKind kind) const;

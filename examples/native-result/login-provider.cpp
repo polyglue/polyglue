@@ -3,13 +3,14 @@
 #include <string>
 #include <utility>
 
-#include "polyglue-native.hpp"
-
-namespace {
+#include "login-provider.hpp"
 
 using auth::LoginError;
 using auth::LoginService;
 using auth::Session;
+
+namespace auth::sample {
+
 using LoginResult = polyglue::Result<Session, LoginError>;
 using LogoutResult = polyglue::Result<void, std::string>;
 using ValidationResult = polyglue::Result<std::int32_t, std::int32_t>;
@@ -46,9 +47,9 @@ class Login final : public LoginService::Provider {
     }
 };
 
-}  // namespace
-
-polyglue_status bindLoginProvider(polyglue_token context, polyglue_token* owner) {
-    std::unique_ptr<auth::LoginService::Provider> provider = std::make_unique<Login>();
-    return auth::LoginService::bind(context, provider, owner);
+polyglue_status LoginProviders::bind(polyglue_token context, polyglue_token* owner) {
+    std::unique_ptr<LoginService::Provider> provider = std::make_unique<Login>();
+    return LoginService::bind(context, provider, owner);
 }
+
+}  // namespace auth::sample

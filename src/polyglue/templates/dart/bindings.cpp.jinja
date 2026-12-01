@@ -23,8 +23,12 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_chec
     return supplied == expected ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_CONTRACT;
 }
 
-namespace {
+namespace {{ plan.namespace }}::detail {
 
+// The Dart glue of this module: the codecs between C values and Dart words and the provider entry of every operation.
+class WordBridge {
+   public:
+{% filter indent(4, first=true) %}
 {% for layout in plan.value_layouts + plan.results %}
 {{ codec(layout, profile, jni=false, packed_lists=plan.lists) | trim }}
 
@@ -33,30 +37,35 @@ namespace {
 {% for operation in interface.operations %}
 {{ provide(operation, loop.index0, profile, "polyglue_dart", packed_lists=plan.lists) -}}
 {% endfor %}
-const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
+static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
 {% for operation in interface.operations %}
-    provide_{{ operation.function }},
+    {{ ("provide_" ~ operation.function) | camel }},
 {% endfor %}
 };
 
 {% endfor %}
-}
+{% endfilter %}
+};
+
+}  // namespace {{ plan.namespace }}::detail
+
+using ::{{ plan.namespace }}::detail::WordBridge;
 
 {% for interface in plan.interfaces %}
 {% if not interface.has_async %}
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, const polyglue_token* control, std::uint32_t key, polyglue_token* owner) {
-    return polyglue_dart::bind(attachment, control, key, owner, {{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind);
+    return polyglue_dart::Provider::bind(attachment, control, key, owner, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind);
 }
 
 {% endif %}
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_retain_{{ interface.c_name }}(const polyglue_token* owner, polyglue_token* retained) {
-    return polyglue_dart::retain(owner, retained, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+    return polyglue_dart::Provider::retain(owner, retained, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
 }
 
 {% if not interface.has_async %}
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_set_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key) {
-    return polyglue_dart::Services::set(attachment, key, {{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
+    return polyglue_dart::Services::set(attachment, key, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
 
 {% endif %}

@@ -1,15 +1,15 @@
 #include <polyglue/service.h>
 
-#include "abi-helpers.hpp"
+#include "abi-boundary.hpp"
 #include "service-key-reader.hpp"
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_runtime_context(polyglue_token* context) {
-    if (!polyglue::abi::aligned(context)) {
+    if (!polyglue::AbiBoundary::aligned(context)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
     *context = {};
-    return polyglue::abi::callRuntime(&polyglue::Runtime::processContext, *context);
+    return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::processContext, *context);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_set(polyglue_service_key key, polyglue_token provider) {
@@ -20,7 +20,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_set(polyglue_service_k
         return status;
     }
 
-    return polyglue::abi::callRuntime(&polyglue::Runtime::setService, service, provider);
+    return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::setService, service, provider);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_clear(polyglue_service_key key) {
@@ -31,11 +31,11 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_clear(polyglue_service
         return status;
     }
 
-    return polyglue::abi::callRuntime(&polyglue::Runtime::clearService, service);
+    return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::clearService, service);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_get(polyglue_service_key key, polyglue_token* owner) {
-    if (!polyglue::abi::aligned(owner)) {
+    if (!polyglue::AbiBoundary::aligned(owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -47,11 +47,11 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_get(polyglue_service_k
         return status;
     }
 
-    return polyglue::abi::callRuntime(&polyglue::Runtime::getService, service, *owner);
+    return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::getService, service, *owner);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_contains(polyglue_service_key key, uint8_t* present) {
-    if (!polyglue::abi::aligned(present)) {
+    if (!polyglue::AbiBoundary::aligned(present)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -63,7 +63,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_contains(polyglue_serv
         return status;
     }
 
-    return polyglue::abi::callRuntime(&polyglue::Runtime::containsService, service, *present);
+    return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::containsService, service, *present);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_notify(polyglue_service_key key) {
@@ -74,15 +74,15 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_notify(polyglue_servic
         return status;
     }
 
-    return polyglue::abi::callRuntime(&polyglue::Runtime::notifyService, service);
+    return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::notifyService, service);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_observe(polyglue_token scope, polyglue_service_key key, polyglue_notification* notification, polyglue_token* observation) {
-    if (!polyglue::abi::aligned(observation) || polyglue::abi::overlaps(observation, sizeof(*observation), notification, sizeof(*notification)) || !polyglue::abi::emptyTokenOutput(observation)) {
+    if (!polyglue::AbiBoundary::aligned(observation) || polyglue::AbiBoundary::overlaps(observation, sizeof(*observation), notification, sizeof(*notification)) || !polyglue::AbiBoundary::emptyTokenOutput(observation)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    if (!polyglue::abi::validNotification(notification)) {
+    if (!polyglue::AbiBoundary::validNotification(notification)) {
         return POLYGLUE_INVALID_DESCRIPTOR;
     }
 
@@ -93,9 +93,9 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_observe(polyglue_token
         return status;
     }
 
-    return polyglue::abi::callRuntime(&polyglue::Runtime::observeService, scope, service, *notification, *observation);
+    return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::observeService, scope, service, *notification, *observation);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_observation_close(polyglue_token observation) {
-    return polyglue::abi::callRuntime(&polyglue::Runtime::closeObservation, observation);
+    return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::closeObservation, observation);
 }

@@ -27,59 +27,59 @@ class Provider {
         return storedAttachment->invoke(storedKey, operation, input.data(), inputValues, output.data(), outputValues);
     }
 
+    template <typename Table, typename Bind>
+    static polyglue_status bind(Attachment* attachment, const polyglue_token* control, std::uint32_t key, polyglue_token* output, const Table& table, Bind bindNative) noexcept {
+        if (attachment == nullptr || control == nullptr || key == 0 || output == nullptr) {
+            return POLYGLUE_INVALID_ARGUMENT;
+        }
+
+        if (!attachment->onOwnerThread()) {
+            return POLYGLUE_INVALID_STATE;
+        }
+
+        auto* provider = new (std::nothrow) Provider(attachment, key);
+
+        if (provider == nullptr) {
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+        attachment->addPending();
+        const auto status = bindNative(*control, &table, provider, Provider::destroy, output);
+
+        if (status != POLYGLUE_OK) {
+            delete provider;
+            attachment->discardPending();
+            return status;
+        }
+
+        return POLYGLUE_OK;
+    }
+
+    static polyglue_status retain(const polyglue_token* owner, polyglue_token* output, polyglue_contract_id contract, std::uint32_t tableSize) noexcept {
+        if (owner == nullptr || output == nullptr) {
+            return POLYGLUE_INVALID_ARGUMENT;
+        }
+
+        polyglue_provider_call call{};
+        const auto entered = polyglue_provider_enter(*owner, contract, tableSize, &call);
+
+        if (entered != POLYGLUE_OK) {
+            return entered;
+        }
+
+        const auto left = polyglue_provider_leave(call.pin);
+
+        if (left != POLYGLUE_OK) {
+            return left;
+        }
+
+        return polyglue_provider_retain(*owner, output);
+    }
+
    private:
     Attachment* storedAttachment;
     std::uint32_t storedKey;
 };
-
-template <typename Table, typename Bind>
-polyglue_status bind(Attachment* attachment, const polyglue_token* control, std::uint32_t key, polyglue_token* output, const Table& table, Bind bindNative) noexcept {
-    if (attachment == nullptr || control == nullptr || key == 0 || output == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
-    if (!attachment->onOwnerThread()) {
-        return POLYGLUE_INVALID_STATE;
-    }
-
-    auto* provider = new (std::nothrow) Provider(attachment, key);
-
-    if (provider == nullptr) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
-    }
-
-    attachment->addPending();
-    const auto status = bindNative(*control, &table, provider, Provider::destroy, output);
-
-    if (status != POLYGLUE_OK) {
-        delete provider;
-        attachment->discardPending();
-        return status;
-    }
-
-    return POLYGLUE_OK;
-}
-
-inline polyglue_status retain(const polyglue_token* owner, polyglue_token* output, polyglue_contract_id contract, std::uint32_t tableSize) noexcept {
-    if (owner == nullptr || output == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
-    polyglue_provider_call call{};
-    const auto entered = polyglue_provider_enter(*owner, contract, tableSize, &call);
-
-    if (entered != POLYGLUE_OK) {
-        return entered;
-    }
-
-    const auto left = polyglue_provider_leave(call.pin);
-
-    if (left != POLYGLUE_OK) {
-        return left;
-    }
-
-    return polyglue_provider_retain(*owner, output);
-}
 
 }  // namespace polyglue::dart
 

@@ -15,9 +15,9 @@
         }                                                                                \
     } while (0)
 
-namespace {
-
 using downloads::Downloader;
+
+namespace downloads::check {
 
 class Provider final : public Downloader::Provider {
    public:
@@ -43,18 +43,24 @@ class Provider final : public Downloader::Provider {
     std::optional<polyglue::Completion<int32_t>> pending;
 };
 
-polyglue::RuntimeError failure(auto&& action) {
-    try {
-        action();
-    } catch (const polyglue::RuntimeError& error) {
-        return error;
+class Failures {
+   public:
+    static polyglue::RuntimeError of(auto&& action) {
+        try {
+            action();
+        } catch (const polyglue::RuntimeError& error) {
+            return error;
+        }
+
+        std::fprintf(stderr, "Expected a runtime error\n");
+        std::abort();
     }
+};
 
-    std::fprintf(stderr, "Expected a runtime error\n");
-    std::abort();
-}
+}  // namespace downloads::check
 
-}  // namespace
+using downloads::check::Provider;
+using downloads::check::Failures;
 
 // A declared token reaches the provider without cancel authority, a cancelled token prevents entry, and the async start observes it.
 int main() {
@@ -76,14 +82,14 @@ int main() {
         CHECK(provider->token && !provider->token->requested());
         source.cancel();
         CHECK(provider->token->requested() && token.requested());
-        CHECK(failure([&] { (void)pending.get(); }).status() == POLYGLUE_CANCELLED);
+        CHECK(Failures::of([&] { (void)pending.get(); }).status() == POLYGLUE_CANCELLED);
         (void)provider->pending->complete(1);
         provider->pending.reset();
         provider->token.reset();
 
         const auto entries = provider->entries;
-        CHECK(failure([&] { (void)client->probe(5, token); }).status() == POLYGLUE_CANCELLED);
-        CHECK(failure([&] { (void)client->download(5, token).get(); }).status() == POLYGLUE_CANCELLED);
+        CHECK(Failures::of([&] { (void)client->probe(5, token); }).status() == POLYGLUE_CANCELLED);
+        CHECK(Failures::of([&] { (void)client->download(5, token).get(); }).status() == POLYGLUE_CANCELLED);
         CHECK(provider->entries == entries);
 
         polyglue::CancellationSource released(context);

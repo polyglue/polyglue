@@ -16,7 +16,7 @@
         }                                                                                \
     } while (0)
 
-namespace {
+namespace telemetry::check {
 
 std::atomic<bool> producerCancelled{false};
 
@@ -35,7 +35,7 @@ class Sensor final : public telemetry::Sensor {
     }
 
     Readings readings(int32_t count) override {
-        auto [producer, source] = polyglue::makeStream<Readings>(storedContext, 2);
+        auto [producer, source] = Readings::create(storedContext, 2);
 
         workers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
@@ -54,13 +54,13 @@ class Sensor final : public telemetry::Sensor {
     }
 
     Ticks ticks() override {
-        auto [producer, source] = polyglue::makeStream<Ticks>(storedContext);
+        auto [producer, source] = Ticks::create(storedContext);
         CHECK(producer.end() == POLYGLUE_OK);
         return std::move(source);
     }
 
     Units broken() override {
-        auto [producer, source] = polyglue::makeStream<Units>(storedContext);
+        auto [producer, source] = Units::create(storedContext);
         CHECK(producer.end(POLYGLUE_PROVIDER_FAILED) == POLYGLUE_OK);
         return std::move(source);
     }
@@ -70,7 +70,10 @@ class Sensor final : public telemetry::Sensor {
     std::vector<std::thread> workers;
 };
 
-}  // namespace
+}  // namespace telemetry::check
+
+using telemetry::check::Sensor;
+using telemetry::check::producerCancelled;
 
 int main() {
     polyglue_token context{};

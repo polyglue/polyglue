@@ -104,7 +104,7 @@ class ObjcScalarLists {
 
     template <typename Element>
     static auto floatBits(NSNumber *number) noexcept {
-        return comparableFloat(static_cast<Element>(number.doubleValue));
+        return FloatWord::comparable(static_cast<Element>(number.doubleValue));
     }
 };
 

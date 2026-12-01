@@ -21,10 +21,10 @@ static inline polyglue_status polyglue_private_check_{{ record.type.c_name }}({{
     (void)total;
 {% endif %}
 {% for field in record.fields if field.type.owned_name or field.type.boolean or field.type.c_name in checked_types %}
-    const polyglue_status status_{{ loop.index }} = {{ check(field.type, "value." ~ field.c_name, "total") }};
+    const polyglue_status status{{ loop.index }} = {{ check(field.type, "value." ~ field.c_name, "total") }};
 
-    if (status_{{ loop.index }} != POLYGLUE_OK) {
-        return status_{{ loop.index }};
+    if (status{{ loop.index }} != POLYGLUE_OK) {
+        return status{{ loop.index }};
     }
 
 {% endfor %}
@@ -47,10 +47,10 @@ static inline polyglue_status polyglue_private_copy_{{ record.type.owned_name }}
 {% endif %}
 {% for field in record.fields %}
 {% if field.type.owned_name %}
-    const polyglue_status status_{{ loop.index }} = {{ copy(field.type, "scope", "value." ~ field.c_name, "result->" ~ field.c_name) }};
+    const polyglue_status status{{ loop.index }} = {{ copy(field.type, "scope", "value." ~ field.c_name, "result->" ~ field.c_name) }};
 
-    if (status_{{ loop.index }} != POLYGLUE_OK) {
-        return status_{{ loop.index }};
+    if (status{{ loop.index }} != POLYGLUE_OK) {
+        return status{{ loop.index }};
     }
 
 {% else %}

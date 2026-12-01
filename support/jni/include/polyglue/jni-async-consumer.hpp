@@ -37,7 +37,7 @@ class AsyncConsumer {
             status = copy(output);
 
             if (status == POLYGLUE_OK) {
-                if (write(env, values, words)) {
+                if (Values::write(env, values, words)) {
                     status = static_cast<polyglue_status>(env->CallIntMethod(storedRoot, storedMaterialize, values, bytes));
                 } else {
                     status = POLYGLUE_RESOURCE_EXHAUSTED;

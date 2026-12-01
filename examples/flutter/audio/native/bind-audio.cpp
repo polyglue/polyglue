@@ -1,16 +1,22 @@
 #include <polyglue/jni-thread.hpp>
 #include <polyglue/jni-values.hpp>
 
-namespace {
+namespace playback::flutter {
 
-JavaVM* vm = nullptr;
-jclass host = nullptr;
-jmethodID bindAudio = nullptr;
+// The Java host that binds the Kotlin player, resolved once when the library loads.
+class PlaybackHost {
+   public:
+    static inline JavaVM* vm = nullptr;
+    static inline jclass host = nullptr;
+    static inline jmethodID bindAudio = nullptr;
+};
 
-}  // namespace
+}  // namespace playback::flutter
 
-extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* java_vm, void*) {
-    const polyglue::jni::Thread thread(java_vm);
+using playback::flutter::PlaybackHost;
+
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* javaVm, void*) {
+    const polyglue::jni::Thread thread(javaVm);
     auto* env = thread.environment();
 
     if (env == nullptr) {
@@ -35,17 +41,17 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* java_vm, void*) {
         return JNI_ERR;
     }
 
-    vm = java_vm;
-    host = retained;
-    bindAudio = method;
+    PlaybackHost::vm = javaVm;
+    PlaybackHost::host = retained;
+    PlaybackHost::bindAudio = method;
     return JNI_VERSION_1_6;
 }
 
-extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM* java_vm, void*) {
-    const polyglue::jni::Thread thread(java_vm);
+extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM* javaVm, void*) {
+    const polyglue::jni::Thread thread(javaVm);
 
     if (auto* env = thread.environment()) {
-        env->DeleteGlobalRef(host);
+        env->DeleteGlobalRef(PlaybackHost::host);
     }
 }
 
@@ -54,11 +60,11 @@ extern "C" JNIEXPORT polyglue_status POLYGLUE_CALL polyglue_flutter_audio_bind(c
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    if (vm == nullptr) {
+    if (PlaybackHost::vm == nullptr) {
         return POLYGLUE_INVALID_STATE;
     }
 
-    const polyglue::jni::Thread thread(vm);
+    const polyglue::jni::Thread thread(PlaybackHost::vm);
     auto* env = thread.environment();
 
     if (env == nullptr) {
@@ -73,13 +79,13 @@ extern "C" JNIEXPORT polyglue_status POLYGLUE_CALL polyglue_flutter_audio_bind(c
     polyglue_status status = POLYGLUE_RESOURCE_EXHAUSTED;
     const auto control = env->NewLongArray(4);
 
-    if (control != nullptr && polyglue::jni::writeToken(env, control, *context)) {
+    if (control != nullptr && polyglue::jni::Values::writeToken(env, control, *context)) {
         const auto owner = env->NewLongArray(4);
 
         if (owner != nullptr) {
-            status = static_cast<polyglue_status>(env->CallStaticIntMethod(host, bindAudio, control, owner));
+            status = static_cast<polyglue_status>(env->CallStaticIntMethod(PlaybackHost::host, PlaybackHost::bindAudio, control, owner));
 
-            if (env->ExceptionCheck() || (status == POLYGLUE_OK && !polyglue::jni::readToken(env, owner, *output))) {
+            if (env->ExceptionCheck() || (status == POLYGLUE_OK && !polyglue::jni::Values::readToken(env, owner, *output))) {
                 status = POLYGLUE_PROVIDER_FAILED;
             }
         }

@@ -4,12 +4,11 @@
 
 #include <memory>
 
-namespace {
+namespace auth::login {
 
-using LoginResult = polyglue::Result<auth::Session, auth::LoginError>;
-constexpr std::size_t maxFieldSize = 1024;
+using LoginResult = polyglue::Result<Session, LoginError>;
 
-std::size_t writeResponse(char* data, std::size_t unit, std::size_t count, void* cookie) noexcept {
+std::size_t HttpLoginWorker::writeResponse(char* data, std::size_t unit, std::size_t count, void* cookie) noexcept {
     auto& response = *static_cast<std::string*>(cookie);
 
     if (unit != 1 || count > maxFieldSize - response.size()) {
@@ -24,7 +23,7 @@ std::size_t writeResponse(char* data, std::size_t unit, std::size_t count, void*
     }
 }
 
-void authenticate(const std::string& endpoint, const LoginRequest& request) {
+void HttpLoginWorker::authenticate(const std::string& endpoint, const LoginRequest& request) {
     const std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
 
     if (!curl) {
@@ -68,20 +67,19 @@ void authenticate(const std::string& endpoint, const LoginRequest& request) {
                 return;
             }
 
-            (void)request.completion.complete(LoginResult::success(auth::Session{std::move(response)}));
+            (void)request.completion.complete(LoginResult::success(Session{std::move(response)}));
             return;
         case 401:
-            (void)request.completion.complete(LoginResult::failure(auth::LoginError::InvalidCredentials));
+            (void)request.completion.complete(LoginResult::failure(LoginError::InvalidCredentials));
             return;
         case 503:
-            (void)request.completion.complete(LoginResult::failure(auth::LoginError::Unavailable));
+            (void)request.completion.complete(LoginResult::failure(LoginError::Unavailable));
             return;
         default:
             (void)request.completion.fail(POLYGLUE_PROVIDER_FAILED);
     }
 }
 
-}  // namespace
 
 HttpLoginWorker::HttpLoginWorker(std::uint16_t port) : storedEndpoint("http://127.0.0.1:" + std::to_string(port) + "/login"), storedWorker(&HttpLoginWorker::run, this) {}
 
@@ -152,3 +150,5 @@ void HttpLoginWorker::run() noexcept {
         }
     }
 }
+
+}  // namespace auth::login

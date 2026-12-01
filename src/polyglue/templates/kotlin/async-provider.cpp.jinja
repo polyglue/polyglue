@@ -1,4 +1,4 @@
-polyglue_status POLYGLUE_CALL provide_{{ operation.function }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
+static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, 0> output{};
     const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] polyglue_jni::ByteArrays& references) noexcept -> polyglue_status {
@@ -9,7 +9,7 @@ polyglue_status POLYGLUE_CALL provide_{{ operation.function }}(void* cookie, pol
     return provider->call({{ operation_index }}, input, output, {{ input_refs }}, 0, send, receive, &completion, &execution);
 }
 
-void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, polyglue_token completion, polyglue_status status, jlongArray result, jobjectArray resultBytes) noexcept {
+static void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, polyglue_token completion, polyglue_status status, jlongArray result, jobjectArray resultBytes) noexcept {
     if (status != POLYGLUE_OK) {
         const auto terminal = status <= POLYGLUE_STATUS_LAST && status != POLYGLUE_DRAIN_PENDING && status != POLYGLUE_NOT_READY ? status : POLYGLUE_PROVIDER_FAILED;
         (void){{ operation.async_prefix }}_fail(completion, terminal);
@@ -22,7 +22,7 @@ void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, polyglue_toke
     {{ operation.result.c_name }} value{};
 {% endif %}
     const auto validate = [&]() noexcept -> polyglue_status {
-        if (!polyglue_jni::read(env, result, output) || !polyglue_jni::ByteArrays::matches(env, resultBytes, {{ output_refs }})) {
+        if (!polyglue_jni::Values::read(env, result, output) || !polyglue_jni::ByteArrays::matches(env, resultBytes, {{ output_refs }})) {
             return POLYGLUE_INVALID_DESCRIPTOR;
         }
 {% if output_width %}

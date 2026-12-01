@@ -18,22 +18,27 @@
         }                                                                                \
     } while (0)
 
-namespace {
-
 using archive::Failure;
 
-// Owners of the same storage read the same bytes in place.
-const std::uint8_t* storage(const polyglue::DataRef& data) {
-    const std::uint8_t* pointer = nullptr;
-    data.read([&pointer](std::span<const std::uint8_t> view) { pointer = view.data(); });
-    return pointer;
-}
+namespace archive::check {
 
-uint64_t copies() {
-    uint64_t count = 0;
-    polyglue_data_copy_count(&count, nullptr);
-    return count;
-}
+class DataInspection {
+   public:
+    // Owners of the same storage read the same bytes in place.
+    static const std::uint8_t* storage(const polyglue::DataRef& data) {
+        const std::uint8_t* pointer = nullptr;
+        // clang-format off
+        data.read([&pointer](std::span<const std::uint8_t> view) { pointer = view.data(); });
+        // clang-format on
+        return pointer;
+    }
+
+    static uint64_t copies() {
+        uint64_t count = 0;
+        polyglue_data_copy_count(&count, nullptr);
+        return count;
+    }
+};
 
 class Archive final : public archive::Archive {
    public:
@@ -96,7 +101,11 @@ class Loader final : public archive::Loader::Provider {
     polyglue_token storedContext;
 };
 
-}  // namespace
+}  // namespace archive::check
+
+using archive::check::Archive;
+using archive::check::DataInspection;
+using archive::check::Loader;
 
 // Optional, Result and list owners share the stored bytes, so no position copies a buffer.
 int main() {
@@ -110,23 +119,23 @@ int main() {
 
     {
         const auto client = archive::Archive::connect(owner);
-        const auto before = copies();
+        const auto before = DataInspection::copies();
         const auto found = client->find("cover");
-        const auto shared = storage(stored);
-        CHECK(found && storage(*found) == shared && !client->find("other"));
+        const auto shared = DataInspection::storage(stored);
+        CHECK(found && DataInspection::storage(*found) == shared && !client->find("other"));
 
         const auto loaded = client->load("cover");
-        CHECK(loaded.isSuccess() && storage(loaded.value()) == shared);
+        CHECK(loaded.isSuccess() && DataInspection::storage(loaded.value()) == shared);
         CHECK(!client->load("other").isSuccess() && client->load("other").error() == Failure::Missing);
 
         const auto all = client->all();
-        CHECK(all.size() == 2 && storage(all[1]) == shared);
+        CHECK(all.size() == 2 && DataInspection::storage(all[1]) == shared);
         CHECK(client->total({stored, stored, stored}) == 12);
 
         const auto page = client->echo(archive::Page{stored, {stored}});
-        CHECK(page && page->cover && storage(*page->cover) == shared && page->chunks.size() == 1 && storage(page->chunks[0]) == shared);
+        CHECK(page && page->cover && DataInspection::storage(*page->cover) == shared && page->chunks.size() == 1 && DataInspection::storage(page->chunks[0]) == shared);
         CHECK(!client->echo(std::nullopt) && !client->echo(archive::Page{std::nullopt, {}})->cover);
-        CHECK(copies() == before);
+        CHECK(DataInspection::copies() == before);
     }
 
     polyglue_token loaderOwner{};

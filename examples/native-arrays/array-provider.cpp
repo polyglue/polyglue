@@ -10,6 +10,8 @@
 
 #include "polyglue-native.hpp"
 
+namespace arrays::fixture {
+
 class ArrayProvider final : public arrays::Store::Provider {
    public:
     arrays::Packet echo(arrays::Packet input) override { return input; }
@@ -27,6 +29,10 @@ class ArrayProvider final : public arrays::Store::Provider {
         }
     }
 };
+
+}  // namespace arrays::fixture
+
+using arrays::fixture::ArrayProvider;
 
 extern "C" polyglue_status polyglue_fixture_array_bind_cpp(polyglue_token context, polyglue_token* owner) {
     try {

@@ -450,9 +450,9 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     assert "::polyglue::ListValue::copy<::std::vector<::std::uint8_t>>" in cpp
     assert "::polyglue::ScalarArray::copy<bool, true>" in cpp
     assert "::std::vector<bool> choices;" in cpp
-    assert "to_native_polyglue_lists_optional_array_float32" in cpp
-    assert "to_native_polyglue_lists_optional_list_float32" in cpp
-    assert "toNative((*value), listValues)" in cpp
+    assert "Conversion<polyglue_lists_optional_array_float32>::toNative" in cpp
+    assert "Conversion<polyglue_lists_optional_list_float32>::toNative" in cpp
+    assert "Conversion<polyglue_lists_value_batch>::toNative((*value), listValues)" in cpp
 
     swift_output = tmp_path / "swift"
     compiler.generate("swift", swift_output)
@@ -1133,7 +1133,7 @@ def test_importing_modules_include_dependency_headers_and_namespaces(tmp_path):
     assert "#include <app/domain/domain.h>\n" in header and "dom_value_user owner;" in header
     assert "typedef struct dom_value_user" not in header and "polyglue_private_check_dom_value_user(value.owner, total)" in header
     assert "#include <app/domain/domain.hpp>\n" in cpp and "::app::domain::User owner;" in cpp
-    assert "::app::domain::detail::toNative(value.owner)" in cpp and "::app::domain::detail::import_dom_interface_clock(" in cpp
+    assert "::app::domain::detail::Conversion<dom_value_user>::toNative(value.owner)" in cpp and "::app::domain::detail::Bridge<dom_interface_clock_table>::fromOwner(" in cpp
 
     (root / "domain/module.yaml").write_text("module: {name: domain}\nsources: [main.idl]\ntargets:\n  c: {prefix: identity, include_prefix: core/identity}\n  cpp: {namespace: core::identity, include_prefix: core/identity}\n", encoding="utf-8")
     compiler.generate("cpp", tmp_path / "moved", module=("repository",))
@@ -1334,7 +1334,7 @@ def test_interface_inheritance_orders_bases_and_advertises_views(tmp_path):
     cpp = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
     assert "{ polyglue_demo_interface_named_contract(), table ? &table->base.base.header : NULL }," in header and "destroy, 0u, NULL," in header
     assert "class Dog : public Animal {" in cpp and "static ::std::shared_ptr<Dog> cast(const ::std::shared_ptr<Named>& value);" in cpp
-    assert "if (call.table == &polyglue_demo_interface_dog_bridge_table().base.base.header) {" in cpp
+    assert "if (call.table == &Bridge<polyglue_demo_interface_dog_table>::table().base.base.header) {" in cpp
 
 
 @pytest.mark.parametrize(

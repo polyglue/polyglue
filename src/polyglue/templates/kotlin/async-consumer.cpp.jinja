@@ -1,5 +1,5 @@
 
-polyglue_status deliver_{{ operation.function }}(polyglue_jni::AsyncConsumer& consumer, JNIEnv* env, polyglue_token operation) noexcept {
+static polyglue_status deliver_{{ operation.function }}(polyglue_jni::AsyncConsumer& consumer, JNIEnv* env, polyglue_token operation) noexcept {
     struct Materializer {
         polyglue_jni::AsyncConsumer& consumer;
         JNIEnv* env;
@@ -20,10 +20,10 @@ polyglue_status deliver_{{ operation.function }}(polyglue_jni::AsyncConsumer& co
     return polyglue_private_{{ operation.async_prefix }}_deliver(operation, decode, &materializer);
 }
 
-polyglue_status start_{{ operation.function }}(JNIEnv* env, polyglue_token context, polyglue_token owner, polyglue_token cancellation, jlongArray arguments, jobjectArray argumentBytes, jobject callback) noexcept {
+static polyglue_status start_{{ operation.function }}(JNIEnv* env, polyglue_token context, polyglue_token owner, polyglue_token cancellation, jlongArray arguments, jobjectArray argumentBytes, jobject callback) noexcept {
     std::array<jlong, {{ input_width }}> input{};
 
-    if (!polyglue_jni::read(env, arguments, input) || !polyglue_jni::ByteArrays::matches(env, argumentBytes, {{ input_refs }})) {
+    if (!polyglue_jni::Values::read(env, arguments, input) || !polyglue_jni::ByteArrays::matches(env, argumentBytes, {{ input_refs }})) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 

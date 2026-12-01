@@ -6,7 +6,10 @@
 
 namespace polyglue {
 
-bool validUtf8(std::span<const std::uint8_t> input) noexcept;
+class Utf8 {
+   public:
+    static bool valid(std::span<const std::uint8_t> input) noexcept;
+};
 
 }  // namespace polyglue
 

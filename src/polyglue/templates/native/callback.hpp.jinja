@@ -31,7 +31,7 @@ extern "C" inline void POLYGLUE_CALL {{ callback.c_name }}_destroy(void* cookie)
     const ::std::unique_ptr<{{ callback.c_name }}_holder> owner(static_cast<{{ callback.c_name }}_holder*>(cookie));
 }
 
-inline const {{ callback.c_name }}_table& {{ callback.c_name }}_bridge_table() noexcept {
+inline const {{ callback.c_name }}_table& Bridge<{{ callback.c_name }}_table>::table() noexcept {
     static const {{ callback.c_name }}_table table = {
         {POLYGLUE_ABI_VERSION, sizeof({{ callback.c_name }}_table)},
         polyglue_bridge_{{ invoke.function }},
@@ -39,49 +39,49 @@ inline const {{ callback.c_name }}_table& {{ callback.c_name }}_bridge_table() n
     return table;
 }
 
-inline {{ qualified(invoke.result) }} call_{{ callback.c_name }}(polyglue_token owner{% for arg in invoke.arguments %}, {{ qualified(arg.type) }} polyglue_arg{{ loop.index }}{% endfor %}) {
+inline {{ qualified(invoke.result) }} Bridge<{{ callback.c_name }}_table>::call(polyglue_token owner{% for arg in invoke.arguments %}, {{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% endfor %}) {
 {% if invoke.result.c_name != "void" %}
-    {{ invoke.result.owned_name or invoke.result.c_name }} polyglue_result{};
+    {{ invoke.result.owned_name or invoke.result.c_name }} polyglueResult{};
 {% endif %}
 {% if invoke.arguments | selectattr("type.captures_list") | list %}
     ::polyglue::ListValue listValues;
 {% endif %}
-    const auto polyglue_status_code = {{ invoke.function }}(owner{% for arg in invoke.arguments %}, {{ to_c(arg.type, "polyglue_arg" ~ loop.index) }}{% endfor %}{% if invoke.result.c_name != "void" %}, &polyglue_result{% endif %});
+    const auto polyglueStatus = {{ invoke.function }}(owner{% for arg in invoke.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if invoke.result.c_name != "void" %}, &polyglueResult{% endif %});
 
-    if (polyglue_status_code != POLYGLUE_OK) {
-        throw ::polyglue::RuntimeError(polyglue_status_code);
+    if (polyglueStatus != POLYGLUE_OK) {
+        throw ::polyglue::RuntimeError(polyglueStatus);
     }
 {% if invoke.result.c_name != "void" %}
 
 {% if invoke.result.owned_name %}
-    const ::std::unique_ptr<{{ invoke.result.owned_name }}, decltype(&{{ release(invoke.result) }})> owned(&polyglue_result, {{ release(invoke.result) }});
+    const ::std::unique_ptr<{{ invoke.result.owned_name }}, decltype(&{{ release(invoke.result) }})> owned(&polyglueResult, {{ release(invoke.result) }});
 {% endif %}
-    return {{ from_c(invoke.result, "polyglue_result", owned=true) }};
+    return {{ from_c(invoke.result, "polyglueResult", owned=true) }};
 {% endif %}
 }
 
 // A scoped or one-shot callback keeps only the lease it received, so a copy never extends its scope.
-inline ::{{ plan.namespace }}::{{ callback.cpp_name }} import_{{ callback.c_name }}(polyglue_token owner, bool retained) {
+inline ::{{ plan.namespace }}::{{ callback.cpp_name }} Bridge<{{ callback.c_name }}_table>::fromOwner(polyglue_token owner, bool retained) {
     if (!retained) {
         // clang-format off
-        return [owner]({% for arg in invoke.arguments %}{{ qualified(arg.type) }} polyglue_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) { return call_{{ callback.c_name }}(owner{% for arg in invoke.arguments %}, ::std::move(polyglue_arg{{ loop.index }}){% endfor %}); };
+        return [owner]({% for arg in invoke.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) { return call(owner{% for arg in invoke.arguments %}, ::std::move(polyglueArg{{ loop.index }}){% endfor %}); };
         // clang-format on
     }
 
     auto reference = ::std::make_shared<::polyglue::ProviderReference>(owner);
     // clang-format off
-    return [reference]({% for arg in invoke.arguments %}{{ qualified(arg.type) }} polyglue_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) { return call_{{ callback.c_name }}(reference->token(){% for arg in invoke.arguments %}, ::std::move(polyglue_arg{{ loop.index }}){% endfor %}); };
+    return [reference]({% for arg in invoke.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) { return call(reference->token(){% for arg in invoke.arguments %}, ::std::move(polyglueArg{{ loop.index }}){% endfor %}); };
     // clang-format on
 }
 
-inline polyglue_token export_{{ callback.c_name }}(::polyglue::ProviderScope& providers, const ::{{ plan.namespace }}::{{ callback.cpp_name }}& value) {
+inline polyglue_token Bridge<{{ callback.c_name }}_table>::toOwner(::polyglue::ProviderScope& providers, const ::{{ plan.namespace }}::{{ callback.cpp_name }}& value) {
     if (!value) {
         throw ::polyglue::RuntimeError(POLYGLUE_INVALID_ARGUMENT);
     }
 
     auto holder = ::std::make_unique<{{ callback.c_name }}_holder>(value);
     polyglue_token owner{};
-    const auto status = {{ callback.c_name }}_bind(providers.reference(), &{{ callback.c_name }}_bridge_table(), holder.get(), {{ callback.c_name }}_destroy, &owner);
+    const auto status = {{ callback.c_name }}_bind(providers.reference(), &table(), holder.get(), {{ callback.c_name }}_destroy, &owner);
 
     if (status != POLYGLUE_OK) {
         throw ::polyglue::RuntimeError(status);

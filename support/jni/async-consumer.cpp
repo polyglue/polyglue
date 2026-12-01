@@ -88,7 +88,7 @@ void AsyncConsumer::finish(JNIEnv* env) noexcept {
     if (notified) {
         const auto status = storedDeliver(*this, env, storedOperation);
         const auto released = polyglue_async_operation_release(storedOperation);
-        env->CallVoidMethod(storedRoot, storedComplete, statusWord(released == POLYGLUE_OK ? status : released));
+        env->CallVoidMethod(storedRoot, storedComplete, Values::statusWord(released == POLYGLUE_OK ? status : released));
 
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
@@ -136,7 +136,7 @@ namespace polyglue_jni = polyglue::jni;
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_AsyncConsumer_nativeCancellation(JNIEnv* env, jclass, jlongArray context, jlongArray sourceWords, jlongArray tokenWords) {
     polyglue_token control{};
 
-    if (!polyglue_jni::readToken(env, context, control) || !polyglue_jni::matches<4>(env, sourceWords) || !polyglue_jni::matches<4>(env, tokenWords)) {
+    if (!polyglue_jni::Values::readToken(env, context, control) || !polyglue_jni::Values::matches<4>(env, sourceWords) || !polyglue_jni::Values::matches<4>(env, tokenWords)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -144,7 +144,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_AsyncConsumer_nativeCanc
     const auto created = polyglue_cancel_source_create(control, &source);
 
     if (created != POLYGLUE_OK) {
-        return polyglue_jni::statusWord(created);
+        return polyglue_jni::Values::statusWord(created);
     }
 
     polyglue_token token{};
@@ -152,10 +152,10 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_AsyncConsumer_nativeCanc
 
     if (retained != POLYGLUE_OK) {
         polyglue_cancel_source_release(source);
-        return polyglue_jni::statusWord(retained);
+        return polyglue_jni::Values::statusWord(retained);
     }
 
-    if (!polyglue_jni::writeToken(env, sourceWords, source) || !polyglue_jni::writeToken(env, tokenWords, token)) {
+    if (!polyglue_jni::Values::writeToken(env, sourceWords, source) || !polyglue_jni::Values::writeToken(env, tokenWords, token)) {
         polyglue_cancel_token_release(token);
         polyglue_cancel_source_release(source);
         return POLYGLUE_INVALID_ARGUMENT;
@@ -167,7 +167,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_AsyncConsumer_nativeCanc
 extern "C" JNIEXPORT void JNICALL Java_polyglue_support_AsyncConsumer_nativeReleaseSource(JNIEnv* env, jclass, jlongArray words, jboolean cancel) {
     polyglue_token source{};
 
-    if (!polyglue_jni::readToken(env, words, source)) {
+    if (!polyglue_jni::Values::readToken(env, words, source)) {
         return;
     }
 
@@ -181,7 +181,7 @@ extern "C" JNIEXPORT void JNICALL Java_polyglue_support_AsyncConsumer_nativeRele
 extern "C" JNIEXPORT void JNICALL Java_polyglue_support_AsyncConsumer_nativeReleaseToken(JNIEnv* env, jclass, jlongArray words) {
     polyglue_token token{};
 
-    if (polyglue_jni::readToken(env, words, token)) {
+    if (polyglue_jni::Values::readToken(env, words, token)) {
         polyglue_cancel_token_release(token);
     }
 }

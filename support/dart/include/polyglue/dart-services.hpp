@@ -42,7 +42,7 @@ class Services {
 
         const auto scope = attachment->scope();
         polyglue_token owner{};
-        const auto bound = bind(attachment, &scope, key, &owner, table, bindNative);
+        const auto bound = Provider::bind(attachment, &scope, key, &owner, table, bindNative);
 
         if (bound != POLYGLUE_OK) {
             return bound;

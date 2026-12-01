@@ -18,9 +18,9 @@
         }                                                                                \
     } while (0)
 
-namespace {
-
 using inventory::Category;
+
+namespace inventory::check {
 
 class Inventory final : public inventory::Inventory {
    public:
@@ -48,7 +48,9 @@ class Inventory final : public inventory::Inventory {
     }
 };
 
-}  // namespace
+}  // namespace inventory::check
+
+using inventory::check::Inventory;
 
 // Sets and maps cross as distinct keys, and text keys compare by exact bytes without normalization.
 int main() {

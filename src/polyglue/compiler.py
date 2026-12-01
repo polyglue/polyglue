@@ -12,7 +12,7 @@ from polyglue.native_constants import c_scalar, c_string, cpp_scalar
 from polyglue.native_defaults import cpp_default, swift_default
 from polyglue.native_dependency import NativeDependency
 from polyglue.native_lowering import lower_native
-from polyglue.native_names import valid_cpp_namespace
+from polyglue.native_names import camel_from_snake, valid_cpp_namespace
 from polyglue.native_plan import NativePlan
 from polyglue.objc_profile import ObjcProfile
 from polyglue.semantic_error import SemanticError
@@ -143,6 +143,7 @@ class Compiler:
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False) -> tuple[str, ...]:
         plan, span, profile, manifest, dependencies = self.prepare(target, module)
         environment = Environment(loader=PackageLoader("polyglue", "templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
+        environment.filters["camel"] = camel_from_snake
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
         checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))
         external = {native_type.identity: dependency.namespace for dependency in dependencies for item in plan.imports if item.module == dependency.plan.module for native_type in item.types}

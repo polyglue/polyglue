@@ -1,14 +1,13 @@
 #include "managed-fixture.h"
 
+#include "login-provider.hpp"
 #include "polyglue-native.hpp"
 
-polyglue_status bindLoginProvider(polyglue_token context, polyglue_token* owner);
-
-polyglue_status polyglue_result_fixture_bind(polyglue_token context, polyglue_token* owner) {
-    return bindLoginProvider(context, owner);
+extern "C" polyglue_status polyglue_result_fixture_bind(polyglue_token context, polyglue_token* owner) {
+    return auth::sample::LoginProviders::bind(context, owner);
 }
 
-polyglue_status polyglue_result_fixture_verify(polyglue_token owner) {
+extern "C" polyglue_status polyglue_result_fixture_verify(polyglue_token owner) {
     try {
         const auto client = auth::LoginService::connect(owner);
         const auto accepted = client->login("user@example.org", "test").get();

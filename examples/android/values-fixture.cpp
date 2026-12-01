@@ -12,19 +12,19 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_generated_messages_StoreBinding_
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ValueChecks_bindCpp(JNIEnv* env, jobject, jlongArray input, jlongArray output) {
     polyglue_token context{};
 
-    if (!polyglue_jni::readToken(env, input, context)) {
+    if (!polyglue_jni::Values::readToken(env, input, context)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
     polyglue_token owner{};
     const auto status = bind_cpp_value_store(context, &owner);
-    return polyglue_jni::statusWord(status == POLYGLUE_OK ? polyglue_jni::publishOwner(env, output, owner) : status);
+    return polyglue_jni::Values::statusWord(status == POLYGLUE_OK ? polyglue_jni::Values::publishOwner(env, output, owner) : status);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ValueChecks_verifyKotlin(JNIEnv* env, jobject, jlongArray input) {
     polyglue_token owner{};
 
-    if (!polyglue_jni::readToken(env, input, owner)) {
+    if (!polyglue_jni::Values::readToken(env, input, owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -37,12 +37,12 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ValueChecks_verifyKotlin
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
-    return polyglue_jni::statusWord(status);
+    return polyglue_jni::Values::statusWord(status);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ValueChecks_release(JNIEnv* env, jobject, jlongArray input) {
     polyglue_token owner{};
-    return polyglue_jni::readToken(env, input, owner) ? polyglue_jni::statusWord(polyglue_provider_release(owner)) : POLYGLUE_INVALID_ARGUMENT;
+    return polyglue_jni::Values::readToken(env, input, owner) ? polyglue_jni::Values::statusWord(polyglue_provider_release(owner)) : POLYGLUE_INVALID_ARGUMENT;
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ValueChecks_invokeText(JNIEnv* env, jobject, jlongArray owner, jobjectArray inputBytes) {

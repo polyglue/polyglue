@@ -9,7 +9,7 @@
 
 namespace example = app::async_example;
 
-namespace {
+namespace app::async_example::fixture {
 
 class Messages final : public example::Messages::Provider {
    public:
@@ -79,7 +79,11 @@ class Sensor final : public example::Sensor::Provider {
 
 Messages* provider = nullptr;
 
-}
+}  // namespace app::async_example::fixture
+
+using app::async_example::fixture::Messages;
+using app::async_example::fixture::Sensor;
+using app::async_example::fixture::provider;
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind(const polyglue_token* context, polyglue_token* owner) {
     auto messages = std::make_unique<Messages>();

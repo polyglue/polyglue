@@ -59,7 +59,7 @@ class Services {
     }
 
     static polyglue_status get(polyglue_service_key service, std::uint32_t output) noexcept {
-        if (!valid(output, sizeof(polyglue_token))) {
+        if (!Values::valid(output, sizeof(polyglue_token))) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
@@ -67,14 +67,14 @@ class Services {
         const auto status = polyglue_service_get(service, &owner);
 
         if (status == POLYGLUE_OK) {
-            writeToken(output, owner);
+            Values::writeToken(output, owner);
         }
 
         return status;
     }
 
     static polyglue_status contains(polyglue_service_key service, std::uint32_t output) noexcept {
-        if (!valid(output, sizeof(std::uint8_t))) {
+        if (!Values::valid(output, sizeof(std::uint8_t))) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
@@ -84,7 +84,7 @@ class Services {
     static polyglue_status observe(std::uint32_t key, polyglue_service_key service, std::uint32_t output) noexcept {
         polyglue_token context{};
 
-        if (key == 0 || !valid(output, sizeof(polyglue_token))) {
+        if (key == 0 || !Values::valid(output, sizeof(polyglue_token))) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
@@ -109,7 +109,7 @@ class Services {
             return status;
         }
 
-        writeToken(output, observation);
+        Values::writeToken(output, observation);
         return POLYGLUE_OK;
     }
 };

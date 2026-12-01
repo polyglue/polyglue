@@ -3,22 +3,22 @@
 
 #include <polyglue/wasm-values.hpp>
 
-#include "arithmetic-providers.h"
+#include "arithmetic-providers.hpp"
 
 namespace wasm = polyglue::wasm;
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_bind(std::uint32_t input, std::uint32_t output) {
     polyglue_token control{};
 
-    if (!wasm::valid(output, sizeof(polyglue_token)) || !wasm::readToken(input, control)) {
+    if (!wasm::Values::valid(output, sizeof(polyglue_token)) || !wasm::Values::readToken(input, control)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
     polyglue_token owner{};
-    const auto status = bind_arithmetic_provider(control, &owner);
+    const auto status = arithmetic::ArithmeticProviders::bind(control, &owner);
 
     if (status == POLYGLUE_OK) {
-        wasm::writeToken(output, owner);
+        wasm::Values::writeToken(output, owner);
     }
 
     return status;
@@ -27,11 +27,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_bind(std::uint3
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_check_host(std::uint32_t input) {
     polyglue_token owner{};
 
-    if (!wasm::readToken(input, owner)) {
+    if (!wasm::Values::readToken(input, owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return verify_arithmetic_provider(owner);
+    return arithmetic::ArithmeticProviders::verify(owner);
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE int polyglue_fixture_grow() {
@@ -45,7 +45,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_service_set_nat
     auto status = polyglue_runtime_context(&context);
 
     if (status == POLYGLUE_OK) {
-        status = bind_arithmetic_provider(context, &owner);
+        status = arithmetic::ArithmeticProviders::bind(context, &owner);
     }
 
     if (status != POLYGLUE_OK) {
@@ -66,7 +66,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_service_verify(
         return found;
     }
 
-    const auto status = verify_arithmetic_provider(service);
+    const auto status = arithmetic::ArithmeticProviders::verify(service);
     const auto released = polyglue_provider_release(service);
     return status != POLYGLUE_OK ? status : released;
 }

@@ -1,7 +1,7 @@
 {% macro read_value(type, value, words, offset, references, buffers, invalid, jni=true, packed_lists=false) -%}
 {% if type.record or type.result_arguments or type.optional_payload %}
 {
-    const auto decoded = read_{{ type.c_name }}({{ words }}, {{ offset }}, {{ references }}, {% if jni %}{{ buffers }}, {% elif packed_lists %}lists, {% endif %}{{ invalid }}, {{ value }});
+    const auto decoded = {{ "JniBridge" if jni else "WordBridge" }}::{{ ("read_" ~ type.c_name) | camel }}({{ words }}, {{ offset }}, {{ references }}, {% if jni %}{{ buffers }}, {% elif packed_lists %}lists, {% endif %}{{ invalid }}, {{ value }});
 
     if (decoded != POLYGLUE_OK) {
         return decoded;
@@ -63,16 +63,16 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 
 {% endif %}
 {% if type.float_width %}
-{{ value }} = polyglue::decodeFloat<{{ type.c_name }}>({% if jni %}polyglue_jni::decode<std::uint64_t>({{ words }}[{{ offset }}]){% else %}{{ words }}[{{ offset }}]{% endif %});
+{{ value }} = polyglue::FloatWord::decode<{{ type.c_name }}>({% if jni %}polyglue_jni::Values::decode<std::uint64_t>({{ words }}[{{ offset }}]){% else %}{{ words }}[{{ offset }}]{% endif %});
 {% else %}
-{{ value }} = {{ "polyglue_jni::decode" if jni else "static_cast" }}<{{ type.c_name }}>({{ words }}[{{ offset }}]);
+{{ value }} = {{ "polyglue_jni::Values::decode" if jni else "static_cast" }}<{{ type.c_name }}>({{ words }}[{{ offset }}]);
 {% endif %}
 {% endif %}
 {%- endmacro %}
 {% macro write_value(type, value, words, offset, references, owned=false, jni=true) -%}
 {% if type.record or type.result_arguments or type.optional_payload %}
 {
-    const auto encoded = write_{{ type.c_name }}({{ value }}, {{ words }}, {{ offset }}, {{ references }});
+    const auto encoded = {{ "JniBridge" if jni else "WordBridge" }}::{{ ("write_" ~ type.c_name) | camel }}({{ value }}, {{ words }}, {{ offset }}, {{ references }});
 
     if (encoded != POLYGLUE_OK) {
         return encoded;
@@ -103,11 +103,11 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
     }
 }
 {% elif type.float_width %}
-{{ words }}[{{ offset }}] = {{ "polyglue_jni::encode" if jni else "static_cast<std::uint64_t>" }}(polyglue::encodeFloat({{ value }}));
+{{ words }}[{{ offset }}] = {{ "polyglue_jni::Values::encode" if jni else "static_cast<std::uint64_t>" }}(polyglue::FloatWord::encode({{ value }}));
 {% elif type.nominal %}
-{{ words }}[{{ offset }}] = {{ "polyglue_jni::encode" if jni else "static_cast<std::uint64_t>" }}(static_cast<std::uint32_t>({{ value }}));
+{{ words }}[{{ offset }}] = {{ "polyglue_jni::Values::encode" if jni else "static_cast<std::uint64_t>" }}(static_cast<std::uint32_t>({{ value }}));
 {% else %}
-{{ words }}[{{ offset }}] = {{ "polyglue_jni::encode" if jni else "static_cast<std::uint64_t>" }}({{ value }});
+{{ words }}[{{ offset }}] = {{ "polyglue_jni::Values::encode" if jni else "static_cast<std::uint64_t>" }}({{ value }});
 {% endif %}
 {%- endmacro %}
 {% macro codec(layout, profile, jni=true, packed_lists=false) %}
@@ -119,7 +119,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {% elif optional %}
 {% set branches = (("", none), ("value", optional)) %}
 {% endif %}
-[[maybe_unused]] polyglue_status read_{{ type.c_name }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}polyglue_jni::ByteArrays& references, [[maybe_unused]] polyglue_jni::ByteArrays::Snapshot* buffers,{% else %}const polyglue::ByteValues* references,{% if packed_lists %} [[maybe_unused]] polyglue::ListViews& lists,{% endif %}{% endif %} [[maybe_unused]] polyglue_status invalid, {{ type.c_name }}& value) noexcept {
+static polyglue_status {{ ("read_" ~ type.c_name) | camel }}([[maybe_unused]] const {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {% if jni %}polyglue_jni::ByteArrays& references, [[maybe_unused]] polyglue_jni::ByteArrays::Snapshot* buffers,{% else %}const polyglue::ByteValues* references,{% if packed_lists %} [[maybe_unused]] polyglue::ListViews& lists,{% endif %}{% endif %} [[maybe_unused]] polyglue_status invalid, {{ type.c_name }}& value) noexcept {
 {% if optional or result %}
     switch (words[offset]) {
 {% for field, payload in branches %}
@@ -148,7 +148,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 }
 
 {% for owned in (false, true) if not owned or type.owned_name %}
-[[maybe_unused]] polyglue_status write_{{ type.c_name }}(const {{ type.owned_name if owned else type.c_name }}& value, [[maybe_unused]] {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {{ "polyglue_jni::ByteArrays&" if jni else "polyglue::ByteValues*" }} references) noexcept {
+static polyglue_status {{ ("write_" ~ type.c_name) | camel }}(const {{ type.owned_name if owned else type.c_name }}& value, [[maybe_unused]] {{ "jlong" if jni else "std::uint64_t" }}* words, [[maybe_unused]] {{ "std::size_t" if jni else "std::uint32_t" }} offset, [[maybe_unused]] {{ "polyglue_jni::ByteArrays&" if jni else "polyglue::ByteValues*" }} references) noexcept {
 {% if optional or result %}
 {% if optional and owned or result %}
     if (value.initialized != 1) {

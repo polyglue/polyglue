@@ -3,27 +3,27 @@
 #include <string>
 #include <type_traits>
 
+#include "login-provider.hpp"
 #include "polyglue-native.hpp"
-
-polyglue_status bindLoginProvider(polyglue_token context, polyglue_token* owner);
-
-namespace {
 
 using auth::LoginError;
 using auth::LoginService;
+
+namespace auth::check {
+
 using LoginResult = polyglue::Result<auth::Session, LoginError>;
 using LogoutResult = polyglue::Result<void, std::string>;
 
 static_assert(!std::is_default_constructible_v<LoginResult>);
 static_assert(!std::is_default_constructible_v<LogoutResult>);
 
-}  // namespace
+}  // namespace auth::check
 
 int main() {
     polyglue_token context{};
     polyglue_token owner{};
 
-    if (polyglue_context_open(&context) != POLYGLUE_OK || bindLoginProvider(context, &owner) != POLYGLUE_OK) {
+    if (polyglue_context_open(&context) != POLYGLUE_OK || auth::sample::LoginProviders::bind(context, &owner) != POLYGLUE_OK) {
         return EXIT_FAILURE;
     }
 

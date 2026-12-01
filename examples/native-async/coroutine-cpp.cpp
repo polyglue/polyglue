@@ -20,7 +20,7 @@
 
 using app::async_example::Messages;
 
-namespace {
+namespace app::async_example::check {
 
 // A minimal eager coroutine that records its result and the thread that finished it.
 struct Task {
@@ -72,12 +72,18 @@ class Echo final : public Messages::Provider {
     std::string value;
 };
 
-Task relay(Messages& client, std::string text) {
-    auto first = co_await client.text(std::move(text));
-    co_return first + "!";
-}
+class Relay {
+   public:
+    static Task run(Messages& client, std::string text) {
+        auto first = co_await client.text(std::move(text));
+        co_return first + "!";
+    }
+};
 
-}  // namespace
+}  // namespace app::async_example::check
+
+using app::async_example::check::Echo;
+using app::async_example::check::Relay;
 
 int main() {
     polyglue_token context{};
@@ -88,10 +94,10 @@ int main() {
     CHECK(polyglue_context_open(&context) == POLYGLUE_OK && Messages::bind(context, provider, &owner) == POLYGLUE_OK);
     auto client = Messages::connect(owner);
 
-    auto ready = relay(*client, "inline");
+    auto ready = Relay::run(*client, "inline");
     CHECK(ready.handle.done() && ready.handle.promise().value == "inline!" && ready.handle.promise().finished == std::this_thread::get_id());
 
-    auto delayed = relay(*client, "later");
+    auto delayed = Relay::run(*client, "later");
     CHECK(!delayed.handle.done() && echo->pending);
     std::thread providerThread([echo] { CHECK(echo->pending->complete(echo->value) == POLYGLUE_OK); });
     const auto providerId = providerThread.get_id();

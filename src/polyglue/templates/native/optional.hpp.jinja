@@ -1,19 +1,24 @@
 {% set payload = optional.optional_payload %}
-inline {{ optional.c_name }} to_native_{{ optional.c_name }}(const {{ qualified(optional) }}& value{% if optional.captures_list %}, ::polyglue::ListValue& listValues{% endif %}{% if optional.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
-    if (!value) {
-        return {{ optional.c_name }}_none();
+template <>
+struct Conversion<{{ optional.c_name }}> {
+    static {{ optional.c_name }} toNative(const {{ qualified(optional) }}& value{% if optional.captures_list %}, ::polyglue::ListValue& listValues{% endif %}{% if optional.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
+        if (!value) {
+            return {{ optional.c_name }}_none();
+        }
+
+        return {{ optional.c_name }}_some({{ to_c(payload, "(*value)") }});
     }
 
-    return {{ optional.c_name }}_some({{ to_c(payload, "(*value)") }});
-}
+    {% for owned in (false, true) %}
+    static {{ qualified(optional) }} {{ "fromOwned" if owned else "fromNative" }}(const {{ optional.owned_name if owned else optional.c_name }}& value) {
+        if (value.present == 0) {
+            return ::std::nullopt;
+        }
 
-{% for owned in (false, true) %}
-inline {{ qualified(optional) }} {{ "fromOwned" if owned else "fromNative" }}(const {{ optional.owned_name if owned else optional.c_name }}& value) {
-    if (value.present == 0) {
-        return ::std::nullopt;
+        return {{ from_c(payload, "value.value", owned=owned) }};
     }
+    {% if not loop.last %}
 
-    return {{ from_c(payload, "value.value", owned=owned) }};
-}
-
-{% endfor %}
+    {% endif %}
+    {% endfor %}
+};

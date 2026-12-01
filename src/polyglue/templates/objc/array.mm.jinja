@@ -1,4 +1,5 @@
 #import "records-private.h"
+#import <polyglue/objc-bridge-private.h>
 #import <polyglue/objc-provider-private.h>
 
 #include <polyglue/float-word.hpp>
@@ -21,9 +22,9 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
     try {
         return [self initWithNativeView:{values, count}];
     } catch (const polyglue::RuntimeError& failure) {
-        PolyGlueObjcCheck(failure.status(), error);
+        polyglue::ObjcBridge::check(failure.status(), error);
     } catch (const std::bad_alloc&) {
-        PolyGlueObjcCheck(POLYGLUE_RESOURCE_EXHAUSTED, error);
+        polyglue::ObjcBridge::check(POLYGLUE_RESOURCE_EXHAUSTED, error);
     }
 
     return nil;
@@ -77,7 +78,7 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
     }
 
     for (NSUInteger index = 0; index < storedValues.size(); ++index) {
-        if (polyglue::comparableFloat(storedValues[index]) != polyglue::comparableFloat(other->storedValues[index])) {
+        if (polyglue::FloatWord::comparable(storedValues[index]) != polyglue::FloatWord::comparable(other->storedValues[index])) {
             return NO;
         }
     }
@@ -92,34 +93,34 @@ using Storage = polyglue::ScalarArray::Value<{{ element.cpp_name }}>;
     NSUInteger value = 0;
 
     for (NSUInteger index = 0; index < storedValues.size(); ++index) {
-        value = value * 31 + static_cast<NSUInteger>({% if element.float_width %}polyglue::comparableFloat(storedValues[index]){% else %}storedValues[index]{% endif %});
+        value = value * 31 + static_cast<NSUInteger>({% if element.float_width %}polyglue::FloatWord::comparable(storedValues[index]){% else %}storedValues[index]{% endif %});
     }
 
     return value;
 }
 @end
 
-namespace {
+namespace polyglue {
 
-{{ name }} *materialize(polyglue_array_view view) {
+{{ name }} *ObjcConversion<{{ array.c_name }}>::materialize(polyglue_array_view view) {
     try {
         return [[{{ name }} alloc] initWithNativeView:view];
-    } catch (const polyglue::RuntimeError& failure) {
-        throw polyglue::RuntimeError(failure.status() == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : failure.status());
+    } catch (const RuntimeError& failure) {
+        throw RuntimeError(failure.status() == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : failure.status());
     }
 }
 
-}
-
-{{ name }} *polyglue_to_objc_{{ array.c_name }}({{ array.c_name }} value) {
+{{ name }} *ObjcConversion<{{ array.c_name }}>::toObjc({{ array.c_name }} value) {
     return materialize(polyglue_private_view_{{ array.c_name }}(value));
 }
 
-{{ name }} *polyglue_to_objc_{{ array.c_name }}(polyglue_token owner) {
-    return polyglue::ObjcValues::readArray<{{ name }}, materialize>(owner, {{ array.value_kind }});
+{{ name }} *ObjcConversion<{{ array.c_name }}>::toObjc(polyglue_token owner) {
+    return ObjcValues::readArray<{{ name }}, materialize>(owner, {{ array.value_kind }});
 }
 
-{{ array.c_name }} polyglue_from_objc_{{ array.c_name }}({{ name }} *value, polyglue::ObjcValues& capture) {
+{{ array.c_name }} ObjcConversion<{{ array.c_name }}>::fromObjc({{ name }} *value, ObjcValues& capture) {
     capture.requireExactObject(value, [{{ name }} class]);
     return polyglue_private_array_{{ array.c_name }}(capture.keepArray(value, [value nativeView], sizeof({{ element.c_name }})));
 }
+
+}  // namespace polyglue

@@ -156,7 +156,7 @@ class Provider {
             return sent;
         }
 
-        if (!write(env, arguments, input)) {
+        if (!Values::write(env, arguments, input)) {
             env->ExceptionClear();
             return POLYGLUE_RESOURCE_EXHAUSTED;
         }
@@ -171,7 +171,7 @@ class Provider {
                 executionWords = env->NewLongArray(4);
             }
 
-            if (executionWords == nullptr || !writeToken(env, completionWords, *completion) || !writeToken(env, executionWords, *execution)) {
+            if (executionWords == nullptr || !Values::writeToken(env, completionWords, *completion) || !Values::writeToken(env, executionWords, *execution)) {
                 env->ExceptionClear();
                 return POLYGLUE_RESOURCE_EXHAUSTED;
             }
@@ -188,7 +188,7 @@ class Provider {
             return status;
         }
 
-        if (!read(env, result, output)) {
+        if (!Values::read(env, result, output)) {
             env->ExceptionClear();
             return POLYGLUE_PROVIDER_FAILED;
         }

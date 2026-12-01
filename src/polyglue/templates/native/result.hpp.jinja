@@ -1,21 +1,26 @@
 {% set success, failure = result.result_arguments %}
 {% set type = qualified(result) %}
 {% set has_success = success.c_name != "void" %}
-inline {{ result.c_name }} to_native_{{ result.c_name }}(const {{ type }}& value{% if result.captures_list %}, ::polyglue::ListValue& listValues{% endif %}{% if result.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
-    if (value.isSuccess()) {
-        return {{ result.c_name }}_success({% if has_success %}{{ to_c(success, "value.value()") }}{% endif %});
+template <>
+struct Conversion<{{ result.c_name }}> {
+    static {{ result.c_name }} toNative(const {{ type }}& value{% if result.captures_list %}, ::polyglue::ListValue& listValues{% endif %}{% if result.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
+        if (value.isSuccess()) {
+            return {{ result.c_name }}_success({% if has_success %}{{ to_c(success, "value.value()") }}{% endif %});
+        }
+
+        return {{ result.c_name }}_failure({{ to_c(failure, "value.error()") }});
     }
 
-    return {{ result.c_name }}_failure({{ to_c(failure, "value.error()") }});
-}
+    {% for owned in (false, true) %}
+    static {{ type }} {{ "fromOwned" if owned else "fromNative" }}(const {{ result.owned_name if owned else result.c_name }}& value) {
+        if (value.tag == 0) {
+            return {{ type }}::success({% if has_success %}{{ from_c(success, "value.payload.success", owned=owned) }}{% endif %});
+        }
 
-{% for owned in (false, true) %}
-inline {{ type }} {{ "fromOwned" if owned else "fromNative" }}(const {{ result.owned_name if owned else result.c_name }}& value) {
-    if (value.tag == 0) {
-        return {{ type }}::success({% if has_success %}{{ from_c(success, "value.payload.success", owned=owned) }}{% endif %});
+        return {{ type }}::failure({{ from_c(failure, "value.payload.failure", owned=owned) }});
     }
+    {% if not loop.last %}
 
-    return {{ type }}::failure({{ from_c(failure, "value.payload.failure", owned=owned) }});
-}
-
-{% endfor %}
+    {% endif %}
+    {% endfor %}
+};

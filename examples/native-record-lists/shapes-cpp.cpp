@@ -15,7 +15,7 @@
         }                                                                                \
     } while (0)
 
-namespace {
+namespace drawing::check {
 
 class Canvas final : public drawing::Canvas {
    public:
@@ -51,7 +51,9 @@ class Canvas final : public drawing::Canvas {
     drawing::Shape echo(drawing::Shape shape) override { return shape; }
 };
 
-}  // namespace
+}  // namespace drawing::check
+
+using drawing::check::Canvas;
 
 // Lists of records cross the C ABI in both directions, and a failed element copy releases what was copied.
 int main() {

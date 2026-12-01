@@ -18,7 +18,7 @@
         }                                                                                \
     } while (0)
 
-namespace {
+namespace feed::check {
 
 using Titles = decltype(std::declval<feed::Feed&>().titles());
 using Posts = decltype(std::declval<feed::Feed&>().posts(0));
@@ -36,7 +36,7 @@ class Feed final : public feed::Feed {
     }
 
     Titles titles() override {
-        auto [producer, source] = polyglue::makeStream<Titles>(storedContext, 4);
+        auto [producer, source] = Titles::create(storedContext, 4);
 
         workers.emplace_back([producer = std::move(producer)]() mutable {
             for (const auto* title : {"first", "", "\xc3\xa9t\xc3\xa9"}) {
@@ -51,7 +51,7 @@ class Feed final : public feed::Feed {
     }
 
     Posts posts(int32_t count) override {
-        auto [producer, source] = polyglue::makeStream<Posts>(storedContext, 2);
+        auto [producer, source] = Posts::create(storedContext, 2);
 
         workers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
@@ -66,7 +66,7 @@ class Feed final : public feed::Feed {
     }
 
     Batches batches() override {
-        auto [producer, source] = polyglue::makeStream<Batches>(storedContext, 2);
+        auto [producer, source] = Batches::create(storedContext, 2);
 
         workers.emplace_back([producer = std::move(producer)]() mutable {
             CHECK(producer.send({1, 2, 3}) == POLYGLUE_OK && producer.send({}) == POLYGLUE_OK && producer.end() == POLYGLUE_OK);
@@ -77,7 +77,7 @@ class Feed final : public feed::Feed {
 
     // Items still queued when the consumer releases the stream are dropped and released by the stream.
     Posts pending() override {
-        auto [producer, source] = polyglue::makeStream<Posts>(storedContext, 4);
+        auto [producer, source] = Posts::create(storedContext, 4);
 
         workers.emplace_back([producer = std::move(producer)]() mutable {
             CHECK(producer.send(feed::Post{"kept", {"one", "two"}, 7}) == POLYGLUE_OK);
@@ -93,7 +93,9 @@ class Feed final : public feed::Feed {
     std::vector<std::thread> workers;
 };
 
-}  // namespace
+}  // namespace feed::check
+
+using feed::check::Feed;
 
 // Owned stream elements are copied into items that the consumer releases after reading, and items left in a stream are released with it.
 int main() {

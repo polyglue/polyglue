@@ -1,4 +1,4 @@
-    {{ result_type(operation) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} polyglue_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
+    {{ result_type(operation) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
 {% set captures_lists = operation.arguments | selectattr("type.captures_list") | list %}
 {% set captures_providers = operation.arguments | selectattr("type.captures_providers") | list %}
         const auto start = [&](polyglue_token* operation){% if not captures_lists and not captures_providers %} noexcept{% endif %} {
@@ -8,7 +8,7 @@
 {% if captures_providers %}
             ::polyglue::ProviderScope providers(storedContext.token());
 {% endif %}
-            return {{ operation.function }}(storedContext.token(), storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglue_arg" ~ loop.index) }}{% endfor %}, operation);
+            return {{ operation.function }}(storedContext.token(), storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}, operation);
         };
         const auto take = [](polyglue_token operation, {% if operation.result.c_name == "void" %}void*{% else %}::std::optional<{{ qualified(operation.result) }}>* output{% endif %}) noexcept {
 {% if operation.result.c_name == "void" %}

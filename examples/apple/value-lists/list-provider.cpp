@@ -5,6 +5,8 @@
 
 #include "polyglue-native.hpp"
 
+namespace lists::fixture {
+
 class ValueListStore final : public lists::Store::Provider {
    public:
     using Names = std::vector<std::string>;
@@ -28,6 +30,10 @@ class ValueListStore final : public lists::Store::Provider {
         }
     }
 };
+
+}  // namespace lists::fixture
+
+using lists::fixture::ValueListStore;
 
 extern "C" polyglue_status polyglue_fixture_bind_value_list_store(polyglue_token context, polyglue_token* owner) {
     try {

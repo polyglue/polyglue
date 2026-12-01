@@ -13,7 +13,7 @@
         }                                                                                \
     } while (0)
 
-namespace {
+namespace names::check {
 
 class Store final : public names::AccountStore {
    public:
@@ -21,7 +21,9 @@ class Store final : public names::AccountStore {
     names::Mode mode() override { return names::Mode::Enabled; }
 };
 
-}  // namespace
+}  // namespace names::check
+
+using names::check::Store;
 
 static_assert(names::kLimit == 4);
 

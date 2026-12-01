@@ -10,96 +10,101 @@
 #include <string>
 #include <string_view>
 
-namespace {
+namespace polyglue::test {
 
-thread_local int allocationsBeforeFailure = -1;
+class ErrorDetailsTest {
+   public:
+    static inline thread_local int allocationsBeforeFailure = -1;
 
 #define CHECK(condition)                                                                 \
-    do {                                                                                 \
-        if (!(condition)) {                                                              \
-            std::fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); \
-            std::abort();                                                                \
-        }                                                                                \
-    } while (0)
+        do {                                                                                 \
+            if (!(condition)) {                                                              \
+                std::fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); \
+                std::abort();                                                                \
+            }                                                                                \
+        } while (0)
 
-polyglue_bytes_view view(std::string_view text) {
-    return polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
-}
-
-bool equal(polyglue_bytes_view actual, std::string_view expected) {
-    return actual.size == expected.size() && (expected.empty() || std::memcmp(actual.data, expected.data(), expected.size()) == 0);
-}
-
-void testEveryStatusHasOneSymbolicName() {
-    std::set<std::string> names;
-
-    for (polyglue_status status = POLYGLUE_OK; status <= POLYGLUE_STATUS_LAST; ++status) {
-        const char* name = polyglue_status_name(status);
-        CHECK(name != nullptr && names.insert(name).second);
+    static polyglue_bytes_view view(std::string_view text) {
+        return polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
     }
 
-    CHECK(std::strcmp(polyglue_status_name(POLYGLUE_NOT_READY), "NOT_READY") == 0);
-    CHECK(std::strcmp(polyglue_status_name(POLYGLUE_DEADLINE_EXCEEDED), "DEADLINE_EXCEEDED") == 0);
-    CHECK(polyglue_status_name(POLYGLUE_STATUS_LAST + 1) == nullptr);
-}
+    static bool equal(polyglue_bytes_view actual, std::string_view expected) {
+        return actual.size == expected.size() && (expected.empty() || std::memcmp(actual.data, expected.data(), expected.size()) == 0);
+    }
 
-void testDetailsCopyCodeOperationPhaseAndMessage() {
-    const std::string message(128, 'm');
-    polyglue_error_details* details = nullptr;
-    CHECK(polyglue_error_details_create(POLYGLUE_CONVERSION_FAILED, view("demo.Store.save"), view("argument"), view(message), &details) == POLYGLUE_OK);
-    CHECK(details != nullptr && polyglue_error_details_code(details) == POLYGLUE_CONVERSION_FAILED);
-    CHECK(equal(polyglue_error_details_operation(details), "demo.Store.save") && equal(polyglue_error_details_phase(details), "argument") && equal(polyglue_error_details_message(details), message));
-    polyglue_error_details_destroy(details);
-    polyglue_error_details_destroy(nullptr);
-}
+    static void testEveryStatusHasOneSymbolicName() {
+        std::set<std::string> names;
 
-void testDetailsRejectInvalidInputWithoutOutput() {
-    const std::string longText(POLYGLUE_MAX_ERROR_DETAIL_BYTES + 1, 'x');
-    const std::uint8_t invalidUtf8[] = {0xC0, 0x80};
-    const polyglue_bytes_view invalid{invalidUtf8, sizeof(invalidUtf8)};
-    const polyglue_bytes_view missing{nullptr, 1};
-    polyglue_error_details* details = nullptr;
+        for (polyglue_status status = POLYGLUE_OK; status <= POLYGLUE_STATUS_LAST; ++status) {
+            const char* name = polyglue_status_name(status);
+            CHECK(name != nullptr && names.insert(name).second);
+        }
 
-    CHECK(polyglue_error_details_create(POLYGLUE_OK, view("op"), view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_error_details_create(POLYGLUE_STATUS_LAST + 1, view("op"), view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, invalid, view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), missing, view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), view("phase"), view(longText), &details) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), view("phase"), view("message"), nullptr) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(details == nullptr);
+        CHECK(std::strcmp(polyglue_status_name(POLYGLUE_NOT_READY), "NOT_READY") == 0);
+        CHECK(std::strcmp(polyglue_status_name(POLYGLUE_DEADLINE_EXCEEDED), "DEADLINE_EXCEEDED") == 0);
+        CHECK(polyglue_status_name(POLYGLUE_STATUS_LAST + 1) == nullptr);
+    }
 
-    CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view(""), view(""), view(""), &details) == POLYGLUE_OK);
-    polyglue_error_details* occupied = details;
-    CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT && details == occupied);
-    polyglue_error_details_destroy(details);
-}
-
-void testAllocationFailureKeepsTheStatusAndAllocatesNoDetails() {
-    const std::string message(256, 'm');
-    polyglue_status created = POLYGLUE_RESOURCE_EXHAUSTED;
-
-    for (int failure = 0; created == POLYGLUE_RESOURCE_EXHAUSTED; ++failure) {
+    static void testDetailsCopyCodeOperationPhaseAndMessage() {
+        const std::string message(128, 'm');
         polyglue_error_details* details = nullptr;
-        allocationsBeforeFailure = failure;
-        created = polyglue_error_details_create(POLYGLUE_PROVIDER_FAILED, view(message), view(message), view(message), &details);
-        const char* name = polyglue_status_name(POLYGLUE_RESOURCE_EXHAUSTED);
-        allocationsBeforeFailure = -1;
+        CHECK(polyglue_error_details_create(POLYGLUE_CONVERSION_FAILED, view("demo.Store.save"), view("argument"), view(message), &details) == POLYGLUE_OK);
+        CHECK(details != nullptr && polyglue_error_details_code(details) == POLYGLUE_CONVERSION_FAILED);
+        CHECK(equal(polyglue_error_details_operation(details), "demo.Store.save") && equal(polyglue_error_details_phase(details), "argument") && equal(polyglue_error_details_message(details), message));
+        polyglue_error_details_destroy(details);
+        polyglue_error_details_destroy(nullptr);
+    }
 
-        CHECK(std::strcmp(name, "RESOURCE_EXHAUSTED") == 0);
-        CHECK(created == POLYGLUE_OK || (created == POLYGLUE_RESOURCE_EXHAUSTED && details == nullptr));
+    static void testDetailsRejectInvalidInputWithoutOutput() {
+        const std::string longText(POLYGLUE_MAX_ERROR_DETAIL_BYTES + 1, 'x');
+        const std::uint8_t invalidUtf8[] = {0xC0, 0x80};
+        const polyglue_bytes_view invalid{invalidUtf8, sizeof(invalidUtf8)};
+        const polyglue_bytes_view missing{nullptr, 1};
+        polyglue_error_details* details = nullptr;
+
+        CHECK(polyglue_error_details_create(POLYGLUE_OK, view("op"), view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(polyglue_error_details_create(POLYGLUE_STATUS_LAST + 1, view("op"), view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, invalid, view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), missing, view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), view("phase"), view(longText), &details) == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), view("phase"), view("message"), nullptr) == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(details == nullptr);
+
+        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view(""), view(""), view(""), &details) == POLYGLUE_OK);
+        polyglue_error_details* occupied = details;
+        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT && details == occupied);
         polyglue_error_details_destroy(details);
     }
-}
 
-}  // namespace
+    static void testAllocationFailureKeepsTheStatusAndAllocatesNoDetails() {
+        const std::string message(256, 'm');
+        polyglue_status created = POLYGLUE_RESOURCE_EXHAUSTED;
+
+        for (int failure = 0; created == POLYGLUE_RESOURCE_EXHAUSTED; ++failure) {
+            polyglue_error_details* details = nullptr;
+            allocationsBeforeFailure = failure;
+            created = polyglue_error_details_create(POLYGLUE_PROVIDER_FAILED, view(message), view(message), view(message), &details);
+            const char* name = polyglue_status_name(POLYGLUE_RESOURCE_EXHAUSTED);
+            allocationsBeforeFailure = -1;
+
+            CHECK(std::strcmp(name, "RESOURCE_EXHAUSTED") == 0);
+            CHECK(created == POLYGLUE_OK || (created == POLYGLUE_RESOURCE_EXHAUSTED && details == nullptr));
+            polyglue_error_details_destroy(details);
+        }
+    }
+};
+
+}  // namespace polyglue::test
+
+using polyglue::test::ErrorDetailsTest;
 
 void* operator new(std::size_t size) {
-    if (allocationsBeforeFailure == 0) {
+    if (ErrorDetailsTest::allocationsBeforeFailure == 0) {
         throw std::bad_alloc();
     }
 
-    if (allocationsBeforeFailure > 0) {
-        --allocationsBeforeFailure;
+    if (ErrorDetailsTest::allocationsBeforeFailure > 0) {
+        --ErrorDetailsTest::allocationsBeforeFailure;
     }
 
     auto* memory = std::malloc(size == 0 ? 1 : size);
@@ -120,8 +125,8 @@ void operator delete(void* memory, std::size_t) noexcept {
 }
 
 int main() {
-    testEveryStatusHasOneSymbolicName();
-    testDetailsCopyCodeOperationPhaseAndMessage();
-    testDetailsRejectInvalidInputWithoutOutput();
-    testAllocationFailureKeepsTheStatusAndAllocatesNoDetails();
+    ErrorDetailsTest::testEveryStatusHasOneSymbolicName();
+    ErrorDetailsTest::testDetailsCopyCodeOperationPhaseAndMessage();
+    ErrorDetailsTest::testDetailsRejectInvalidInputWithoutOutput();
+    ErrorDetailsTest::testAllocationFailureKeepsTheStatusAndAllocatesNoDetails();
 }

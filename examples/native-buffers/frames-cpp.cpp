@@ -16,7 +16,7 @@
         }                                                                                \
     } while (0)
 
-namespace {
+namespace imaging::check {
 
 class Processor final : public imaging::Processor {
    public:
@@ -45,13 +45,19 @@ class Processor final : public imaging::Processor {
     polyglue::DataRef storedKept;
 };
 
-uint64_t copies() {
-    uint64_t count = 0;
-    polyglue_data_copy_count(&count, nullptr);
-    return count;
-}
+class DataCopies {
+   public:
+    static uint64_t count() {
+        uint64_t count = 0;
+        polyglue_data_copy_count(&count, nullptr);
+        return count;
+    }
+};
 
-}  // namespace
+}  // namespace imaging::check
+
+using imaging::check::DataCopies;
+using imaging::check::Processor;
 
 // Buffers cross the C ABI as borrowed views or shared references, and only the explicit copy copies bytes.
 int main() {
@@ -68,9 +74,9 @@ int main() {
         processor->invert(pixels);
         CHECK(pixels[0] == 254 && pixels[5] == 249);
 
-        const auto before = copies();
+        const auto before = DataCopies::count();
         auto data = polyglue::DataRef::copy(context, pixels);
-        CHECK(copies() == before + 1);
+        CHECK(DataCopies::count() == before + 1);
         processor->keep(data.slice(0, 4));
         const auto kept = processor->kept();
         CHECK(kept.size() == 4 && kept.bytes() == std::vector<std::uint8_t>({254, 253, 252, 251}));
@@ -78,7 +84,7 @@ int main() {
         const auto frame = processor->frame(2, data);
         CHECK(frame.width == 2 && frame.pixels.size() == 6);
         CHECK(processor->area(frame) == 3);
-        CHECK(copies() == before + 1);
+        CHECK(DataCopies::count() == before + 1);
 
         auto writable = polyglue::DataRef::allocate(context, 3);
         writable.write([](std::span<std::uint8_t> bytes) { bytes[1] = 9; });

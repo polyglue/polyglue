@@ -5,9 +5,12 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <thread>
 
 #include "login-request.hpp"
+
+namespace auth::login {
 
 class HttpLoginWorker {
    public:
@@ -18,6 +21,11 @@ class HttpLoginWorker {
     void drain();
 
    private:
+    static constexpr std::size_t maxFieldSize = 1024;
+
+    static std::size_t writeResponse(char* data, std::size_t unit, std::size_t count, void* cookie) noexcept;
+    static void authenticate(const std::string& endpoint, const LoginRequest& request);
+
     void run() noexcept;
 
     std::string storedEndpoint;
@@ -27,5 +35,7 @@ class HttpLoginWorker {
     std::optional<LoginRequest> pending;
     std::thread storedWorker;
 };
+
+}  // namespace auth::login
 
 #endif

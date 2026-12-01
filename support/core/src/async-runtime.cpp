@@ -168,7 +168,7 @@ polyglue_status Runtime::start(polyglue_token prepared, const polyglue_token* to
 
     if (launched != POLYGLUE_OK) {
         polyglue_async_payload empty{};
-        const auto failure = validAsyncOutcome(launched) ? launched : POLYGLUE_PROVIDER_FAILED;
+        const auto failure = AsyncStatus::validOutcome(launched) ? launched : POLYGLUE_PROVIDER_FAILED;
         complete(invocation.completion, state->contract, failure, empty);
         executionEnd(invocation.execution);
         asyncRelease(invocation.execution, TicketKind::execution);

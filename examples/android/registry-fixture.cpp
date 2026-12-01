@@ -6,7 +6,7 @@
 #include "services-core.h"
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_RegistryChecks_nativeStart(JNIEnv*, jobject) {
-    return polyglue::jni::statusWord(services_start());
+    return polyglue::jni::Values::statusWord(services_start());
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_RegistryChecks_nativePlayMedia(JNIEnv* env, jobject, jbyteArray urlBytes) {
@@ -21,5 +21,5 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_RegistryChecks_nativePla
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return polyglue::jni::statusWord(services_play_media(url.c_str()));
+    return polyglue::jni::Values::statusWord(services_play_media(url.c_str()));
 }

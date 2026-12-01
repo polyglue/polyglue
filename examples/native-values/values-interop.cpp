@@ -8,7 +8,7 @@
 
 #include "polyglue-native.hpp"
 
-namespace {
+namespace messages::interop {
 
 class StoreProvider final : public messages::Store {
    public:
@@ -33,7 +33,9 @@ class StoreProvider final : public messages::Store {
     }
 };
 
-}  // namespace
+}  // namespace messages::interop
+
+using messages::interop::StoreProvider;
 
 extern "C" polyglue_status bind_cpp_value_store(polyglue_token context, polyglue_token* owner) {
     try {

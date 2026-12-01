@@ -3,6 +3,7 @@
 
 #include <emscripten/heap.h>
 #include <polyglue/abi.h>
+#include <polyglue/value.h>
 
 #include <array>
 #include <bit>
@@ -15,43 +16,52 @@ namespace polyglue::wasm {
 static_assert(sizeof(void*) == 4 && std::endian::native == std::endian::little);
 static_assert(sizeof(polyglue_token) == 32 && offsetof(polyglue_token, context) == 16 && offsetof(polyglue_token, ticket) == 24);
 
-inline bool valid(std::uint32_t offset, std::size_t size) noexcept {
-    const auto memory = emscripten_get_heap_size();
-    return offset != 0 && offset % alignof(std::uint64_t) == 0 && offset <= memory && size <= memory - offset;
-}
-
-inline bool readToken(std::uint32_t offset, polyglue_token& result) noexcept {
-    if (!valid(offset, sizeof(result))) {
-        return false;
+// Linear memory offsets come from JavaScript, so every read and write checks its bounds against the current heap first.
+class Values {
+   public:
+    static bool valid(std::uint32_t offset, std::size_t size) noexcept {
+        const auto memory = emscripten_get_heap_size();
+        return offset != 0 && offset % alignof(std::uint64_t) == 0 && offset <= memory && size <= memory - offset;
     }
 
-    std::memcpy(&result, reinterpret_cast<const void*>(offset), sizeof(result));
-    return true;
-}
+    static bool readToken(std::uint32_t offset, polyglue_token& result) noexcept {
+        if (!valid(offset, sizeof(result))) {
+            return false;
+        }
 
-inline void writeToken(std::uint32_t offset, const polyglue_token& value) noexcept {
-    std::memcpy(reinterpret_cast<void*>(offset), &value, sizeof(value));
-}
-
-template <std::size_t Size>
-bool read(std::uint32_t offset, std::array<std::uint64_t, Size>& words) noexcept {
-    if (!valid(offset, Size * sizeof(std::uint64_t))) {
-        return false;
+        std::memcpy(&result, reinterpret_cast<const void*>(offset), sizeof(result));
+        return true;
     }
 
-    if constexpr (Size != 0) {
-        std::memcpy(words.data(), reinterpret_cast<const void*>(offset), Size * sizeof(std::uint64_t));
+    static void writeToken(std::uint32_t offset, const polyglue_token& value) noexcept {
+        std::memcpy(reinterpret_cast<void*>(offset), &value, sizeof(value));
     }
 
-    return true;
-}
+    template <std::size_t Size>
+    static bool read(std::uint32_t offset, std::array<std::uint64_t, Size>& words) noexcept {
+        if (!valid(offset, Size * sizeof(std::uint64_t))) {
+            return false;
+        }
 
-template <std::size_t Size>
-void write(std::uint32_t offset, const std::array<std::uint64_t, Size>& words) noexcept {
-    if constexpr (Size != 0) {
-        std::memcpy(reinterpret_cast<void*>(offset), words.data(), Size * sizeof(std::uint64_t));
+        if constexpr (Size != 0) {
+            std::memcpy(words.data(), reinterpret_cast<const void*>(offset), Size * sizeof(std::uint64_t));
+        }
+
+        return true;
     }
-}
+
+    template <std::size_t Size>
+    static void write(std::uint32_t offset, const std::array<std::uint64_t, Size>& words) noexcept {
+        if constexpr (Size != 0) {
+            std::memcpy(reinterpret_cast<void*>(offset), words.data(), Size * sizeof(std::uint64_t));
+        }
+    }
+
+    static void writeView(std::uint32_t output, polyglue_bytes_view view) noexcept {
+        const std::uint32_t descriptor[] = {static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(view.data)), static_cast<std::uint32_t>(view.size)};
+        std::memcpy(reinterpret_cast<void*>(output), descriptor, sizeof(descriptor));
+    }
+};
 
 }  // namespace polyglue::wasm
 

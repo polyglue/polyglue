@@ -8,6 +8,8 @@
 using app::async_example::Message;
 using app::async_example::Messages;
 
+namespace app::async_example::check {
+
 class Repository final : public Messages::Provider {
    public:
     void echo(Message input, polyglue::Completion<Message> completion) override {
@@ -32,6 +34,10 @@ class Repository final : public Messages::Provider {
         }
     }
 };
+
+}  // namespace app::async_example::check
+
+using app::async_example::check::Repository;
 
 int main() {
     polyglue_token context{};

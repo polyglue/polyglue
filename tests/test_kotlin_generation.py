@@ -208,9 +208,9 @@ def test_kotlin_business_results_export_typed_branches_in_both_directions(tmp_pa
     assert "PolyGlueResult<Item, Rejection>" in interface
     assert "PolyGlueResult<kotlin.Unit, kotlin.String>" in interface
     assert "PolyGlueResult.Success(kotlin.Unit)" in results
-    assert "read_polyglue_demo_result_10_value_item_enum_rejection(output.data(), 0, references, buffers.data(), POLYGLUE_INVALID_DESCRIPTOR, value)" in bridge
-    assert "write_polyglue_demo_result_10_value_item_enum_rejection(value, words.data(), 0, bytes)" in bridge
-    assert "write_polyglue_demo_result_5_int32_int32(nativeResult, output.data(), 0, outputValues)" in bridge
+    assert "readPolyglueDemoResult10ValueItemEnumRejection(output.data(), 0, references, buffers.data(), POLYGLUE_INVALID_DESCRIPTOR, value)" in bridge
+    assert "writePolyglueDemoResult10ValueItemEnumRejection(value, words.data(), 0, bytes)" in bridge
+    assert "writePolyglueDemoResult5Int32Int32(nativeResult, output.data(), 0, outputValues)" in bridge
     assert (kotlin / "support/kotlin/PolyGlueResult.kt").is_file()
 
 

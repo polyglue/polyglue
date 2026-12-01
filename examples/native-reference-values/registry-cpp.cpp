@@ -16,9 +16,9 @@
         }                                                                                \
     } while (0)
 
-namespace {
-
 using registry::Failure;
+
+namespace registry::check {
 
 class Greeter final : public registry::Greeter {
    public:
@@ -66,7 +66,10 @@ class Registry final : public registry::Registry {
     std::vector<std::shared_ptr<registry::Greeter>> received;
 };
 
-}  // namespace
+}  // namespace registry::check
+
+using registry::check::Greeter;
+using registry::check::Registry;
 
 // Optional, Result and record-field references keep the provider, so a local object comes back as itself.
 int main() {

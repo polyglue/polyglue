@@ -8,18 +8,12 @@
 #include <utility>
 
 namespace polyglue {
-namespace {
 
-constexpr auto ticketKindBits = 5;
-constexpr auto ticketKindMask = (std::uint64_t{1} << ticketKindBits) - 1;
-
-std::array<std::uint64_t, 2> newOrigin() {
+std::array<std::uint64_t, 2> Runtime::newOrigin() {
     std::random_device source;
     std::uniform_int_distribution<std::uint64_t> draw;
     return {draw(source), draw(source)};
 }
-
-}  // namespace
 
 Runtime::Runtime() : storedOrigin(newOrigin()) {}
 

@@ -1,11 +1,13 @@
-#include "arithmetic-providers.h"
+#include "arithmetic-providers.hpp"
 
 #include <cmath>
 #include <limits>
 
-namespace {
+namespace arithmetic {
 
-polyglue_status POLYGLUE_CALL echo(void*, polyglue_arithmetic_value_sample input, polyglue_arithmetic_value_sample* output) {
+const polyglue_arithmetic_interface_probe_table ArithmeticProviders::nativeTable = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_arithmetic_interface_probe_table)}, echo, select, reset};
+
+polyglue_status POLYGLUE_CALL ArithmeticProviders::echo(void*, polyglue_arithmetic_value_sample input, polyglue_arithmetic_value_sample* output) {
     if (input.index < 0) {
         return POLYGLUE_PROVIDER_FAILED;
     }
@@ -14,26 +16,22 @@ polyglue_status POLYGLUE_CALL echo(void*, polyglue_arithmetic_value_sample input
     return POLYGLUE_OK;
 }
 
-polyglue_status POLYGLUE_CALL select(void*, uint64_t input, uint64_t* output) {
+polyglue_status POLYGLUE_CALL ArithmeticProviders::select(void*, uint64_t input, uint64_t* output) {
     *output = input ^ (UINT64_C(1) << 63);
     return POLYGLUE_OK;
 }
 
-polyglue_status POLYGLUE_CALL reset(void*) {
+polyglue_status POLYGLUE_CALL ArithmeticProviders::reset(void*) {
     return POLYGLUE_OK;
 }
 
-void POLYGLUE_CALL destroy(void*) {}
+void POLYGLUE_CALL ArithmeticProviders::destroy(void*) {}
 
-const polyglue_arithmetic_interface_probe_table nativeTable = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_arithmetic_interface_probe_table)}, echo, select, reset};
-
-}  // namespace
-
-polyglue_status bind_arithmetic_provider(polyglue_token context, polyglue_token* owner) {
+polyglue_status ArithmeticProviders::bind(polyglue_token context, polyglue_token* owner) {
     return polyglue_arithmetic_interface_probe_bind(context, &nativeTable, nullptr, destroy, owner);
 }
 
-polyglue_status verify_arithmetic_provider(polyglue_token owner) {
+polyglue_status ArithmeticProviders::verify(polyglue_token owner) {
     const polyglue_arithmetic_value_sample sample{{INT64_MIN, UINT64_MAX}, -17, 1, -0.0f, std::numeric_limits<double>::infinity()};
     polyglue_arithmetic_value_sample result{};
     const auto echoed = polyglue_arithmetic_call_probe_echo(owner, sample, &result);
@@ -55,3 +53,5 @@ polyglue_status verify_arithmetic_provider(polyglue_token owner) {
 
     return polyglue_arithmetic_call_probe_reset(owner);
 }
+
+}  // namespace arithmetic

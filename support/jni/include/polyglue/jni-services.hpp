@@ -14,7 +14,7 @@ namespace polyglue::jni {
 class Services {
    public:
     static polyglue_status context(JNIEnv* env, jlongArray output) noexcept {
-        if (!matches<4>(env, output)) {
+        if (!Values::matches<4>(env, output)) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
@@ -25,22 +25,22 @@ class Services {
             return status;
         }
 
-        return writeToken(env, output, token) ? POLYGLUE_OK : POLYGLUE_INVALID_ARGUMENT;
+        return Values::writeToken(env, output, token) ? POLYGLUE_OK : POLYGLUE_INVALID_ARGUMENT;
     }
 
     static polyglue_status set(JNIEnv* env, polyglue_service_key key, jlongArray owner) noexcept {
         polyglue_token provider{};
-        return readToken(env, owner, provider) ? polyglue_service_set(key, provider) : POLYGLUE_INVALID_ARGUMENT;
+        return Values::readToken(env, owner, provider) ? polyglue_service_set(key, provider) : POLYGLUE_INVALID_ARGUMENT;
     }
 
     static polyglue_status get(JNIEnv* env, polyglue_service_key key, jlongArray owner) noexcept {
-        if (!matches<4>(env, owner)) {
+        if (!Values::matches<4>(env, owner)) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
         polyglue_token token{};
         const auto status = polyglue_service_get(key, &token);
-        return status == POLYGLUE_OK ? publishOwner(env, owner, token) : status;
+        return status == POLYGLUE_OK ? Values::publishOwner(env, owner, token) : status;
     }
 
     static polyglue_status contains(JNIEnv* env, polyglue_service_key key, jintArray present) noexcept {
@@ -63,7 +63,7 @@ class Services {
     static polyglue_status observe(JNIEnv* env, polyglue_service_key key, jobject observer, jlongArray observation) noexcept {
         polyglue_token scope{};
 
-        if (!matches<4>(env, observation)) {
+        if (!Values::matches<4>(env, observation)) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
@@ -88,7 +88,7 @@ class Services {
             return status;
         }
 
-        if (!writeToken(env, observation, token)) {
+        if (!Values::writeToken(env, observation, token)) {
             (void)polyglue_service_observation_close(token);
             return POLYGLUE_INVALID_ARGUMENT;
         }

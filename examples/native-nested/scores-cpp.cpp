@@ -16,7 +16,7 @@
         }                                                                                \
     } while (0)
 
-namespace {
+namespace league::check {
 
 class League final : public league::League {
    public:
@@ -49,7 +49,9 @@ class League final : public league::League {
     std::vector<std::optional<std::string>> labels(bool valid) override { return {std::string("ok"), std::nullopt, valid ? std::string("fine") : std::string("\xff")}; }
 };
 
-}  // namespace
+}  // namespace league::check
+
+using league::check::League;
 
 // Absent elements, inner lists and lists of record lists keep their shape in both directions.
 int main() {

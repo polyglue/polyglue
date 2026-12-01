@@ -13,7 +13,7 @@
         }                                                                                \
     } while (0)
 
-namespace {
+namespace repository::check {
 
 class Clock final : public app::domain::Clock {
    public:
@@ -32,7 +32,7 @@ class Users final : public repository::Users {
 
     // A stream of another module's record type ends at once.
     Updates updates() override {
-        auto [producer, source] = polyglue::makeStream<Updates>(storedContext);
+        auto [producer, source] = Updates::create(storedContext);
         CHECK(producer.end() == POLYGLUE_OK);
         return std::move(source);
     }
@@ -42,7 +42,9 @@ class Users final : public repository::Users {
     std::shared_ptr<app::domain::Clock> storedClock = std::make_shared<Clock>();
 };
 
-}  // namespace
+}  // namespace repository::check
+
+using repository::check::Users;
 
 // A C++ caller of the repository module receives the domain module's own C++ types.
 int main() {

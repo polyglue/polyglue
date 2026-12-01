@@ -5,6 +5,8 @@
 
 #include "polyglue-native.hpp"
 
+namespace app::async_example::check {
+
 class ToggleProvider final : public app::async_example::Toggle::Provider {
    public:
     bool accepts(int32_t count, bool enabled) override { return count == 55 && enabled; }
@@ -23,6 +25,10 @@ class ToggleProvider final : public app::async_example::Toggle::Provider {
         }
     }
 };
+
+}  // namespace app::async_example::check
+
+using app::async_example::check::ToggleProvider;
 
 int main() {
     polyglue_token context{};

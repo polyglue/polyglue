@@ -9,18 +9,10 @@
 #include <utility>
 
 namespace polyglue::wasm {
-namespace {
+std::unordered_map<std::uint32_t, ByteValueScope::Entry> ByteValueScope::slots;
+std::uint64_t ByteValueScope::nextHandle = 1;
 
-struct Entry {
-    const ByteValues* readable;
-    ByteValues* writable;
-    std::shared_ptr<ByteValues> owned;
-};
-
-std::unordered_map<std::uint32_t, Entry> slots;
-std::uint64_t nextHandle = 1;
-
-std::uint32_t publish(Entry entry) noexcept {
+std::uint32_t ByteValueScope::publish(Entry entry) noexcept {
     if (nextHandle > std::numeric_limits<std::uint32_t>::max()) {
         return 0;
     }
@@ -35,16 +27,9 @@ std::uint32_t publish(Entry entry) noexcept {
     }
 }
 
-std::uint32_t lend(const ByteValues* data, ByteValues* writable) noexcept {
+std::uint32_t ByteValueScope::lend(const ByteValues* data, ByteValues* writable) noexcept {
     return data == nullptr ? 0 : publish({data, writable, nullptr});
 }
-
-void writeView(std::uint32_t output, polyglue_bytes_view view) noexcept {
-    const std::uint32_t descriptor[] = {static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(view.data)), static_cast<std::uint32_t>(view.size)};
-    std::memcpy(reinterpret_cast<void*>(output), descriptor, sizeof(descriptor));
-}
-
-}  // namespace
 
 ByteValueScope::ByteValueScope(const ByteValues* input, ByteValues* output) noexcept
     : storedInput(lend(input, nullptr)), storedOutput(lend(output, output)), storedReady((input == nullptr || storedInput != 0) && (output == nullptr || storedOutput != 0)) {}
@@ -105,7 +90,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_release(std
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_allocate(std::uint32_t handle, std::uint32_t index, std::uint32_t size, std::uint32_t output) {
     auto* values = wasm::ByteValueScope::writable(handle);
 
-    if (values == nullptr || !wasm::valid(output, 8)) {
+    if (values == nullptr || !wasm::Values::valid(output, 8)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -113,7 +98,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_allocate(st
     const auto status = values->allocate(index, size, view);
 
     if (status == POLYGLUE_OK) {
-        wasm::writeView(output, view);
+        wasm::Values::writeView(output, view);
     }
 
     return status;
@@ -122,10 +107,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_allocate(st
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_read(std::uint32_t handle, std::uint32_t index, std::uint32_t output) {
     const auto* values = wasm::ByteValueScope::readable(handle);
 
-    if (values == nullptr || !values->has(index) || !wasm::valid(output, 8)) {
+    if (values == nullptr || !values->has(index) || !wasm::Values::valid(output, 8)) {
         return POLYGLUE_INVALID_DESCRIPTOR;
     }
 
-    wasm::writeView(output, values->view(index));
+    wasm::Values::writeView(output, values->view(index));
     return POLYGLUE_OK;
 }

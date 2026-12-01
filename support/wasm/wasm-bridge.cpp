@@ -16,7 +16,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE std::uint32_t polyglue_wasm_abi() {
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_context_open(std::uint32_t output) {
-    if (!wasm::valid(output, sizeof(polyglue_token))) {
+    if (!wasm::Values::valid(output, sizeof(polyglue_token))) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -24,7 +24,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_context_open(std::
     const auto status = polyglue_context_open(&control);
 
     if (status == POLYGLUE_OK) {
-        wasm::writeToken(output, control);
+        wasm::Values::writeToken(output, control);
     }
 
     return status;

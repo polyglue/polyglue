@@ -5,8 +5,11 @@
 
 namespace polyglue {
 
-polyglue_status validateValuePayload(polyglue_value_kind kind, polyglue_bytes_view view) noexcept;
+class ValueValidation {
+   public:
+    static polyglue_status validatePayload(polyglue_value_kind kind, polyglue_bytes_view view) noexcept;
+};
 
-}
+}  // namespace polyglue
 
 #endif

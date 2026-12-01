@@ -18,7 +18,7 @@
         }                                                                                \
     } while (0)
 
-namespace {
+namespace ticker::check {
 
 using Quotes = decltype(std::declval<ticker::Ticker&>().quotes(0).get());
 
@@ -34,7 +34,7 @@ class Ticker final : public ticker::Ticker::Provider {
     }
 
     void quotes(int32_t count, polyglue::Completion<Quotes> completion) override {
-        auto [producer, source] = polyglue::makeStream<Quotes>(storedContext, 2);
+        auto [producer, source] = Quotes::create(storedContext, 2);
 
         storedWorkers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
@@ -71,7 +71,7 @@ class Exchange final : public ticker::Exchange {
     explicit Exchange(polyglue_token context) : storedContext(context) {}
 
     Snapshots snapshots() override {
-        auto [producer, source] = polyglue::makeStream<Snapshots>(storedContext, 2);
+        auto [producer, source] = Snapshots::create(storedContext, 2);
         const std::vector<std::uint8_t> bytes{1, 2, 3};
         auto data = polyglue::DataRef::copy(storedContext, bytes);
         data.read([this](std::span<const std::uint8_t> view) { storage = view.data(); });
@@ -84,7 +84,7 @@ class Exchange final : public ticker::Exchange {
     }
 
     Brokers brokers() override {
-        auto [producer, source] = polyglue::makeStream<Brokers>(storedContext, 2);
+        auto [producer, source] = Brokers::create(storedContext, 2);
         broker = std::make_shared<Broker>();
         sentBrokers = std::thread([producer = std::move(producer), item = broker]() mutable {
             CHECK(producer.send(item) == POLYGLUE_OK);
@@ -108,7 +108,10 @@ class Exchange final : public ticker::Exchange {
     std::thread sentBrokers;
 };
 
-}  // namespace
+}  // namespace ticker::check
+
+using ticker::check::Ticker;
+using ticker::check::Exchange;
 
 // An async operation returns a stream source that moves to the caller once, and an unclaimed source is released.
 int main() {

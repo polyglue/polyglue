@@ -127,10 +127,10 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_valu
     return POLYGLUE_OK;
 }
 
-namespace {
+namespace polyglue::dart {
 
 struct AsyncNotification {
-    dart::Attachment* attachment;
+    Attachment* attachment;
     std::uint32_t key;
 
     static void POLYGLUE_CALL notify(void*) noexcept {}
@@ -145,7 +145,7 @@ struct AsyncNotification {
     }
 };
 
-}  // namespace
+}  // namespace polyglue::dart
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_async_watch(dart::Attachment* attachment, const polyglue_token* operation, std::uint32_t key) {
     if (attachment == nullptr || operation == nullptr || key == 0) {
@@ -156,14 +156,14 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_asyn
         return POLYGLUE_INVALID_STATE;
     }
 
-    auto* watch = new (std::nothrow) AsyncNotification{attachment, key};
+    auto* watch = new (std::nothrow) dart::AsyncNotification{attachment, key};
 
     if (watch == nullptr) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
     attachment->addPending();
-    polyglue_notification notification{watch, AsyncNotification::notify, AsyncNotification::destroy};
+    polyglue_notification notification{watch, dart::AsyncNotification::notify, dart::AsyncNotification::destroy};
     const auto status = polyglue_async_watch(*operation, &notification);
 
     if (status != POLYGLUE_OK) {

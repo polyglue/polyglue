@@ -4513,7 +4513,7 @@ The owner found the current `docs/` confusing: it mixes setup, internals and pla
 - **Type:** refactor
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** Mapping the free functions in the support library, examples and native tests, starting with the core support sources.
+- **Progress:** Every C++ and Objective-C++ function in the support library, the generated code, the examples and the native tests now belongs to a class in a named namespace, and the generated glue's last snake_case locals, parameters and members are camelCase. Locally, Python passes with exact 100% coverage, the CXX and C workflow steps pass under ASan and UBSan, the Objective-C and Swift steps pass with iOS, and the Android APKs build from scratch. The hosted CI run is next.
 
 #### Description
 

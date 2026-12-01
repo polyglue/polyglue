@@ -10,7 +10,7 @@
 
 #include "polyglue-native.hpp"
 
-namespace {
+namespace objc_options::fixture {
 
 class NativeOptions final : public objc_options::OptionsStore {
    public:
@@ -36,7 +36,9 @@ class NativeOptions final : public objc_options::OptionsStore {
     }
 };
 
-}  // namespace
+}  // namespace objc_options::fixture
+
+using objc_options::fixture::NativeOptions;
 
 extern "C" polyglue_status polyglue_fixture_bind_options(polyglue_token context, polyglue_token* owner) {
     std::unique_ptr<objc_options::OptionsStore> provider = std::make_unique<NativeOptions>();

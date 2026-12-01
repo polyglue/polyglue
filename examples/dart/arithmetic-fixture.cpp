@@ -2,17 +2,17 @@
 #include <polyglue/dart-entry.hpp>
 #include <thread>
 
-#include "arithmetic-providers.h"
+#include "arithmetic-providers.hpp"
 
 namespace dart = polyglue::dart;
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind(const polyglue_token* context, polyglue_token* owner) {
-    return bind_arithmetic_provider(*context, owner);
+    return arithmetic::ArithmeticProviders::bind(*context, owner);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify(dart::Attachment* attachment, const polyglue_token* owner) {
     const dart::Entry entry(attachment);
-    return verify_arithmetic_provider(*owner);
+    return arithmetic::ArithmeticProviders::verify(*owner);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_foreign_call(dart::Attachment*, const polyglue_token* owner) {
@@ -58,7 +58,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_s
     auto status = polyglue_runtime_context(&context);
 
     if (status == POLYGLUE_OK) {
-        status = bind_arithmetic_provider(context, &owner);
+        status = arithmetic::ArithmeticProviders::bind(context, &owner);
     }
 
     if (status != POLYGLUE_OK) {
@@ -80,7 +80,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_s
         return found;
     }
 
-    const auto status = verify_arithmetic_provider(service);
+    const auto status = arithmetic::ArithmeticProviders::verify(service);
     const auto released = polyglue_provider_release(service);
     return status != POLYGLUE_OK ? status : released;
 }

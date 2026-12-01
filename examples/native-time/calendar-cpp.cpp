@@ -15,9 +15,9 @@
         }                                                                                \
     } while (0)
 
-namespace {
-
 using namespace std::chrono;
+
+namespace agenda::check {
 
 class Calendar final : public agenda::Calendar {
    public:
@@ -26,7 +26,9 @@ class Calendar final : public agenda::Calendar {
     agenda::Event echo(agenda::Event event) override { return event; }
 };
 
-}  // namespace
+}  // namespace agenda::check
+
+using agenda::check::Calendar;
 
 // Dates cross as epoch days, timestamps as UTC microseconds and durations as nanoseconds, with checked ranges.
 int main() {

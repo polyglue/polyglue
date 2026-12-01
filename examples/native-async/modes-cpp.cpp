@@ -3,6 +3,8 @@
 
 #include "polyglue-native.hpp"
 
+namespace app::async_example::check {
+
 class Selector final : public app::async_example::ModeSelector::Provider {
    public:
     app::async_example::Selection choose(int16_t count, app::async_example::Selection selection) override {
@@ -19,6 +21,10 @@ class Selector final : public app::async_example::ModeSelector::Provider {
         }
     }
 };
+
+}  // namespace app::async_example::check
+
+using app::async_example::check::Selector;
 
 int main() {
     using app::async_example::Access;

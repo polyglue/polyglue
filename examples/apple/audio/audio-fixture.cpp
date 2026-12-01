@@ -2,31 +2,36 @@
 
 #include "polyglue-native.hpp"
 
-namespace {
+namespace playback::fixture {
 
-template <typename Invoke>
-polyglue_status playbackCall(polyglue_token owner, Invoke invoke) noexcept {
-    try {
-        const auto player = playback::AudioPlayer::connect(owner);
-        invoke(*player).get();
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return error.status();
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
+class PlaybackCalls {
+   public:
+    template <typename Invoke>
+    static polyglue_status run(polyglue_token owner, Invoke invoke) noexcept {
+        try {
+            const auto player = AudioPlayer::connect(owner);
+            invoke(*player).get();
+            return POLYGLUE_OK;
+        } catch (const polyglue::RuntimeError& error) {
+            return error.status();
+        } catch (...) {
+            return POLYGLUE_INTERNAL_ERROR;
+        }
     }
-}
+};
 
-}  // namespace
+}  // namespace playback::fixture
+
+using playback::fixture::PlaybackCalls;
 
 extern "C" polyglue_status polyglue_audio_play(polyglue_token owner, const char* url) {
     if (url == nullptr) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return playbackCall(owner, [url](auto& player) { return player.play(url); });
+    return PlaybackCalls::run(owner, [url](auto& player) { return player.play(url); });
 }
 
 extern "C" polyglue_status polyglue_audio_pause(polyglue_token owner) {
-    return playbackCall(owner, [](auto& player) { return player.pause(); });
+    return PlaybackCalls::run(owner, [](auto& player) { return player.pause(); });
 }

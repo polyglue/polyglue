@@ -13,6 +13,8 @@
         }                                                                                           \
     } while (0)
 
+namespace lists::check {
+
 class ListStore final : public lists::Store::Provider {
    public:
     using Names = std::vector<std::string>;
@@ -38,6 +40,10 @@ class ListStore final : public lists::Store::Provider {
         CHECK(completion.complete(values) == POLYGLUE_OK);
     }
 };
+
+}  // namespace lists::check
+
+using lists::check::ListStore;
 
 int main() {
     polyglue_token context{};

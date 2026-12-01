@@ -9,6 +9,8 @@
 
 #include "polyglue-native.hpp"
 
+namespace scalar_lists::fixture {
+
 class ListStore final : public scalar_lists::Store::Provider {
    public:
     scalar_lists::Sample echo(scalar_lists::Sample input) override { return input; }
@@ -24,6 +26,10 @@ class ListStore final : public scalar_lists::Store::Provider {
         }
     }
 };
+
+}  // namespace scalar_lists::fixture
+
+using scalar_lists::fixture::ListStore;
 
 extern "C" polyglue_status polyglue_fixture_bind_list_store(polyglue_token context, polyglue_token* owner) {
     try {

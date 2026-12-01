@@ -16,12 +16,12 @@
         }                                                                                \
     } while (0)
 
-namespace {
-
 using directory::Page;
 using directory::Pair;
 using directory::Status;
 using directory::User;
+
+namespace directory::check {
 
 // The alias names the same instance, so no second record exists.
 static_assert(std::is_same_v<directory::UserPage, Page<User>>);
@@ -34,7 +34,9 @@ class Directory final : public directory::Directory {
     directory::Report report(directory::Report input) override { return input; }
 };
 
-}  // namespace
+}  // namespace directory::check
+
+using directory::check::Directory;
 
 // Concrete instances use C++ template specializations, so Page<User> and Page<Page<int32_t>> are native types.
 int main() {

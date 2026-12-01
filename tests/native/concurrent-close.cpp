@@ -7,81 +7,86 @@
 #include <polyglue/provider-pin.hpp>
 #include <thread>
 
-namespace {
+namespace polyglue::test {
 
-struct ProviderState {
-    std::latch destroyStarted{1};
-    std::latch destroyAllowed{1};
-    std::atomic<unsigned> destructions{0};
-};
+class ConcurrentCloseTest {
+   public:
+    struct ProviderState {
+        std::latch destroyStarted{1};
+        std::latch destroyAllowed{1};
+        std::atomic<unsigned> destructions{0};
+    };
 
-struct NumberProvider {
-    polyglue_abi_header header;
-    polyglue_status(POLYGLUE_CALL* read)(void*, std::uint32_t*);
-};
+    struct NumberProvider {
+        polyglue_abi_header header;
+        polyglue_status(POLYGLUE_CALL* read)(void*, std::uint32_t*);
+    };
 
-void require(bool condition) {
-    if (!condition) {
-        std::abort();
+    static void require(bool condition) {
+        if (!condition) {
+            std::abort();
+        }
     }
-}
 
-extern "C" polyglue_status POLYGLUE_CALL read(void* cookie, std::uint32_t* result) {
-    const auto& state = *static_cast<ProviderState*>(cookie);
-    *result = state.destructions.load(std::memory_order_relaxed);
-    return POLYGLUE_OK;
-}
+    static polyglue_status POLYGLUE_CALL read(void* cookie, std::uint32_t* result) {
+        const auto& state = *static_cast<ProviderState*>(cookie);
+        *result = state.destructions.load(std::memory_order_relaxed);
+        return POLYGLUE_OK;
+    }
 
-extern "C" void POLYGLUE_CALL destroy(void* cookie) {
-    auto& state = *static_cast<ProviderState*>(cookie);
-    state.destroyStarted.count_down();
-    state.destroyAllowed.wait();
-    state.destructions.fetch_add(1, std::memory_order_relaxed);
-}
+    static void POLYGLUE_CALL destroy(void* cookie) {
+        auto& state = *static_cast<ProviderState*>(cookie);
+        state.destroyStarted.count_down();
+        state.destroyAllowed.wait();
+        state.destructions.fetch_add(1, std::memory_order_relaxed);
+    }
+};
 
-}  // namespace
+}  // namespace polyglue::test
+
+using polyglue::test::ConcurrentCloseTest;
 
 int main() {
-    ProviderState state;
+    ConcurrentCloseTest::ProviderState state;
     polyglue_token context{};
     polyglue_token owner{};
-    const NumberProvider table{{POLYGLUE_ABI_VERSION, sizeof(NumberProvider)}, read};
+    const ConcurrentCloseTest::NumberProvider table{{POLYGLUE_ABI_VERSION, sizeof(ConcurrentCloseTest::NumberProvider)}, ConcurrentCloseTest::read};
     const polyglue_contract_id contract{{11}};
-    const polyglue_provider_descriptor descriptor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table.header, &state, destroy};
+    const polyglue_provider_descriptor descriptor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table.header, &state, ConcurrentCloseTest::destroy};
 
-    require(polyglue_context_open(&context) == POLYGLUE_OK);
-    require(polyglue_provider_create(context, &descriptor, &owner) == POLYGLUE_OK);
+    ConcurrentCloseTest::require(polyglue_context_open(&context) == POLYGLUE_OK);
+    ConcurrentCloseTest::require(polyglue_provider_create(context, &descriptor, &owner) == POLYGLUE_OK);
 
     std::latch entered{1};
     std::latch leaveAllowed{1};
 
     // clang-format off
     std::jthread caller([&] {
-        polyglue::ProviderPin<NumberProvider> call(owner, contract);
-        require(call.status() == POLYGLUE_OK);
+        polyglue::ProviderPin<ConcurrentCloseTest::NumberProvider> call(owner, contract);
+        ConcurrentCloseTest::require(call.status() == POLYGLUE_OK);
         entered.count_down();
         leaveAllowed.wait();
         std::uint32_t result = 1;
-        require(call.table()->read(call.cookie(), &result) == POLYGLUE_OK && result == 0);
+        ConcurrentCloseTest::require(call.table()->read(call.cookie(), &result) == POLYGLUE_OK && result == 0);
     });
     // clang-format on
 
     entered.wait();
-    require(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-    const polyglue::ProviderPin<NumberProvider> rejected(owner, contract);
-    require(rejected.status() == POLYGLUE_CLOSED_CONTEXT && rejected.table() == nullptr);
+    ConcurrentCloseTest::require(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
+    const polyglue::ProviderPin<ConcurrentCloseTest::NumberProvider> rejected(owner, contract);
+    ConcurrentCloseTest::require(rejected.status() == POLYGLUE_CLOSED_CONTEXT && rejected.table() == nullptr);
     polyglue_token unused{};
-    require(polyglue_provider_retain(owner, &unused) == POLYGLUE_CLOSED_CONTEXT);
-    require(polyglue_provider_create(context, &descriptor, &unused) == POLYGLUE_CLOSED_CONTEXT);
-    require(polyglue_provider_release(owner) == POLYGLUE_OK);
+    ConcurrentCloseTest::require(polyglue_provider_retain(owner, &unused) == POLYGLUE_CLOSED_CONTEXT);
+    ConcurrentCloseTest::require(polyglue_provider_create(context, &descriptor, &unused) == POLYGLUE_CLOSED_CONTEXT);
+    ConcurrentCloseTest::require(polyglue_provider_release(owner) == POLYGLUE_OK);
 
     leaveAllowed.count_down();
     state.destroyStarted.wait();
-    require(polyglue_context_release(context) == POLYGLUE_DRAIN_PENDING);
+    ConcurrentCloseTest::require(polyglue_context_release(context) == POLYGLUE_DRAIN_PENDING);
     state.destroyAllowed.count_down();
     caller.join();
 
-    require(state.destructions.load(std::memory_order_relaxed) == 1);
-    require(polyglue_context_close(context) == POLYGLUE_OK);
-    require(polyglue_context_release(context) == POLYGLUE_OK);
+    ConcurrentCloseTest::require(state.destructions.load(std::memory_order_relaxed) == 1);
+    ConcurrentCloseTest::require(polyglue_context_close(context) == POLYGLUE_OK);
+    ConcurrentCloseTest::require(polyglue_context_release(context) == POLYGLUE_OK);
 }

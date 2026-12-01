@@ -15,10 +15,10 @@
         }                                                                                \
     } while (0)
 
-namespace {
-
 using replies::Flag;
 using replies::Response;
+
+namespace replies::check {
 
 class Service final : public replies::Service {
    public:
@@ -50,7 +50,9 @@ class Service final : public replies::Service {
     }
 };
 
-}  // namespace
+}  // namespace replies::check
+
+using replies::check::Service;
 
 // Variant cases cross by tag, so repeated payload types and several payload-free cases stay distinct.
 int main() {

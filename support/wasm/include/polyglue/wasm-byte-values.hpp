@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <unordered_map>
 #include <polyglue/byte-values.hpp>
 
 namespace polyglue::wasm {
@@ -26,6 +27,18 @@ class ByteValueScope {
     static ByteValues* writable(std::uint32_t handle) noexcept;
 
    private:
+    struct Entry {
+        const ByteValues* readable;
+        ByteValues* writable;
+        std::shared_ptr<ByteValues> owned;
+    };
+
+    static std::unordered_map<std::uint32_t, Entry> slots;
+    static std::uint64_t nextHandle;
+
+    static std::uint32_t publish(Entry entry) noexcept;
+    static std::uint32_t lend(const ByteValues* data, ByteValues* writable) noexcept;
+
     std::uint32_t storedInput;
     std::uint32_t storedOutput;
     bool storedReady;

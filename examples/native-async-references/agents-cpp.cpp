@@ -15,7 +15,7 @@
         }                                                                                \
     } while (0)
 
-namespace {
+namespace agents::check {
 
 class Agent final : public agents::Agent {
    public:
@@ -46,7 +46,10 @@ class Broker final : public agents::Broker::Provider {
     std::optional<polyglue::Completion<std::string>> pending;
 };
 
-}  // namespace
+}  // namespace agents::check
+
+using agents::check::Agent;
+using agents::check::Broker;
 
 // References cross async calls in both directions, are retained until execution ends and keep their identity.
 int main() {

@@ -65,7 +65,7 @@ polyglue_status Runtime::captureValue(polyglue_token scope, polyglue_value_kind 
         return captured;
     }
 
-    const auto validated = validateValuePayload(kind, value->view());
+    const auto validated = ValueValidation::validatePayload(kind, value->view());
 
     if (validated != POLYGLUE_OK) {
         return validated;

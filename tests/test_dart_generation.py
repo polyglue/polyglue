@@ -173,7 +173,7 @@ def test_dart_result_preserves_native_tags_for_both_binding_directions(tmp_path)
     assert "outputValues.writeBytes(1, value.value)" in adapter
     assert "output[0] = 1" in adapter
     assert "switch (output[0])" in adapter
-    assert "write_polyglue_demo_value_session(value.payload.success, words, offset + 1, references)" in bridge
+    assert "writePolyglueDemoValueSession(value.payload.success, words, offset + 1, references)" in bridge
     assert "references->copy(offset + 1, POLYGLUE_VALUE_BYTES, value.payload.success)" in bridge
 
 

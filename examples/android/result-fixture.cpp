@@ -7,31 +7,31 @@ namespace polyglue_jni = polyglue::jni;
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ResultChecks_nativeBind(JNIEnv* env, jobject, jlongArray input, jlongArray output) {
     polyglue_token context{};
 
-    if (!polyglue_jni::readToken(env, input, context)) {
+    if (!polyglue_jni::Values::readToken(env, input, context)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
     polyglue_token owner{};
     const auto status = polyglue_result_fixture_bind(context, &owner);
-    return polyglue_jni::statusWord(status == POLYGLUE_OK ? polyglue_jni::publishOwner(env, output, owner) : status);
+    return polyglue_jni::Values::statusWord(status == POLYGLUE_OK ? polyglue_jni::Values::publishOwner(env, output, owner) : status);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ResultChecks_nativeRelease(JNIEnv* env, jobject, jlongArray input) {
     polyglue_token owner{};
 
-    if (!polyglue_jni::readToken(env, input, owner)) {
+    if (!polyglue_jni::Values::readToken(env, input, owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return polyglue_jni::statusWord(polyglue_provider_release(owner));
+    return polyglue_jni::Values::statusWord(polyglue_provider_release(owner));
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ResultChecks_nativeVerify(JNIEnv* env, jobject, jlongArray input) {
     polyglue_token owner{};
 
-    if (!polyglue_jni::readToken(env, input, owner)) {
+    if (!polyglue_jni::Values::readToken(env, input, owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return polyglue_jni::statusWord(polyglue_result_fixture_verify(owner));
+    return polyglue_jni::Values::statusWord(polyglue_result_fixture_verify(owner));
 }

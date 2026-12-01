@@ -14,7 +14,7 @@
         }                                                                                \
     } while (0)
 
-namespace {
+namespace zoo::check {
 
 class Dog final : public zoo::Dog {
    public:
@@ -45,15 +45,23 @@ class Keeper final : public zoo::Keeper {
     std::shared_ptr<zoo::Animal> adopted;
 };
 
-template <typename Interface, typename Implementation>
-polyglue_token bind(polyglue_token context, std::unique_ptr<Implementation> implementation) {
-    polyglue_token owner{};
-    auto provider = std::unique_ptr<Interface>(std::move(implementation));
-    CHECK(Interface::bind(context, provider, &owner) == POLYGLUE_OK);
-    return owner;
-}
+class Providers {
+   public:
+    template <typename Interface, typename Implementation>
+    static polyglue_token bind(polyglue_token context, std::unique_ptr<Implementation> implementation) {
+        polyglue_token owner{};
+        auto provider = std::unique_ptr<Interface>(std::move(implementation));
+        CHECK(Interface::bind(context, provider, &owner) == POLYGLUE_OK);
+        return owner;
+    }
+};
 
-}  // namespace
+}  // namespace zoo::check
+
+using zoo::check::Dog;
+using zoo::check::Cat;
+using zoo::check::Keeper;
+using zoo::check::Providers;
 
 // A derived provider is reached through every inherited interface without a second registration, and a downcast succeeds only for an advertised view.
 int main() {
@@ -63,9 +71,9 @@ int main() {
     const auto* original = dogImplementation.get();
     auto keeperImplementation = std::make_unique<Keeper>();
     const auto* keeperState = keeperImplementation.get();
-    const auto dog = bind<zoo::Dog>(context, std::move(dogImplementation));
-    const auto cat = bind<zoo::Animal>(context, std::make_unique<Cat>());
-    const auto keeperOwner = bind<zoo::Keeper>(context, std::move(keeperImplementation));
+    const auto dog = Providers::bind<zoo::Dog>(context, std::move(dogImplementation));
+    const auto cat = Providers::bind<zoo::Animal>(context, std::make_unique<Cat>());
+    const auto keeperOwner = Providers::bind<zoo::Keeper>(context, std::move(keeperImplementation));
 
     {
         const std::shared_ptr<zoo::Dog> rex = zoo::Dog::connect(dog);

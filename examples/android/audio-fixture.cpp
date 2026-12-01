@@ -6,7 +6,7 @@
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayback(JNIEnv* env, jobject, jlongArray ownerWords, jbyteArray pathBytes) {
     polyglue_token owner{};
 
-    if (!polyglue::jni::readToken(env, ownerWords, owner) || pathBytes == nullptr) {
+    if (!polyglue::jni::Values::readToken(env, ownerWords, owner) || pathBytes == nullptr) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -35,7 +35,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayba
             });
         }
 
-        return polyglue::jni::statusWord(status);
+        return polyglue::jni::Values::statusWord(status);
     } catch (...) {
         return POLYGLUE_INTERNAL_ERROR;
     }
@@ -44,9 +44,9 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayba
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_releaseNative(JNIEnv* env, jobject, jlongArray ownerWords) {
     polyglue_token owner{};
 
-    if (!polyglue::jni::readToken(env, ownerWords, owner)) {
+    if (!polyglue::jni::Values::readToken(env, ownerWords, owner)) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return polyglue::jni::statusWord(polyglue_provider_release(owner));
+    return polyglue::jni::Values::statusWord(polyglue_provider_release(owner));
 }

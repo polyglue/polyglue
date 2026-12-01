@@ -5,8 +5,8 @@
 {% macro provider_role(interface) -%}{% if interface.cpp_name == "Provider" %}Implementation{% else %}Provider{% endif %}{%- endmacro %}
 {% macro implementation(interface) -%}{{ interface.cpp_name }}{% if interface.has_async %}::{{ provider_role(interface) }}{% endif %}{%- endmacro %}
 {% macro parameters(operation) -%}{% for arg in operation.arguments %}{{ qualified(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
-{% macro from_c(type, value, owned=false) -%}{% if type.cancellation %}::polyglue::CancellationToken::retain({{ value }}){% elif type.temporal == "date" %}::polyglue::dateFromDays({{ value }}){% elif type.temporal == "timestamp" %}::polyglue::Timestamp(::std::chrono::microseconds({{ value }})){% elif type.temporal %}::std::chrono::nanoseconds({{ value }}){% elif type.buffer == "reference" %}::polyglue::DataRef::retain({{ value }}){% elif type.buffer %}{{ type.cpp_name }}({{ value }}.data, static_cast<::std::size_t>({{ value }}.size)){% elif type.stream %}{{ qualified(type) }}::adopt(&{{ value }}){% elif type.callback %}{{ detail(type) }}import_{{ type.interface }}({{ value }}, {{ "true" if type.lifetime == "retained" else "false" }}){% elif type.interface %}{{ detail(type) }}import_{{ type.interface }}({{ value }}){% elif type.record or type.result_arguments or type.optional_payload or type.record_element or type.set_key %}{{ detail(type) }}{% if owned and type.owned_name %}fromOwned{% else %}fromNative{% endif %}({{ value }}){% elif type.array_element and type.array_element.nominal %}::polyglue::ListValue::copyNominal<{{ type.array_element.c_name }}, {{ qualified(type.array_element) }}, decode_{{ type.c_name }}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}, {{ type.value_kind }}){% elif type.array_element %}::polyglue::ScalarArray::copy<{{ type.array_element.cpp_name }}{% if type.identity[0] == "list" %}, true{% endif %}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.list_element %}::polyglue::ListValue::copy<{{ type.list_element.cpp_name }}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.value_kind %}::polyglue::Value::{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.nominal == "flags" %}{{ qualified(type) }}::fromBits({{ value }}){% elif type.nominal %}static_cast<{{ qualified(type) }}>({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
-{% macro to_c(type, value) -%}{% if type.cancellation %}({{ value }}).token(){% elif type.temporal == "date" %}::polyglue::daysFromDate({{ value }}){% elif type.temporal == "timestamp" %}({{ value }}).time_since_epoch().count(){% elif type.temporal %}({{ value }}).count(){% elif type.buffer == "reference" %}({{ value }}).token(){% elif type.buffer %}{{ type.c_name }}{ {{ value }}.data(), {{ value }}.size() }{% elif type.stream %}({{ value }}).release(){% elif type.interface %}{{ detail(type) }}export_{{ type.interface }}(providers, {{ value }}){% elif type.record or type.result_arguments or type.optional_payload or type.record_element or type.set_key %}{{ detail(type) }}{% if type.record %}toNative{% else %}to_native_{{ type.c_name }}{% endif %}({{ value }}{% if type.captures_list %}, listValues{% endif %}{% if type.captures_providers %}, providers{% endif %}){% elif type.array_element and type.array_element.nominal %}polyglue_private_array_{{ type.c_name }}(listValues.viewNominal<{{ type.array_element.c_name }}>({{ value }}, encode_{{ type.c_name }})){% elif type.array_element %}polyglue_private_array_{{ type.c_name }}({{ "listValues.view" if type.captures_list else "::polyglue::ScalarArray::view" }}({{ value }})){% elif type.list_element %}polyglue_private_list_{{ type.c_name }}(listValues.view({{ value }})){% elif type.value_kind %}::polyglue::Value::view({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro from_c(type, value, owned=false) -%}{% if type.cancellation %}::polyglue::CancellationToken::retain({{ value }}){% elif type.temporal == "date" %}::polyglue::Time::dateFromDays({{ value }}){% elif type.temporal == "timestamp" %}::polyglue::Timestamp(::std::chrono::microseconds({{ value }})){% elif type.temporal %}::std::chrono::nanoseconds({{ value }}){% elif type.buffer == "reference" %}::polyglue::DataRef::retain({{ value }}){% elif type.buffer %}{{ type.cpp_name }}({{ value }}.data, static_cast<::std::size_t>({{ value }}.size)){% elif type.stream %}{{ qualified(type) }}::adopt(&{{ value }}){% elif type.callback %}{{ detail(type) }}Bridge<{{ type.interface }}_table>::fromOwner({{ value }}, {{ "true" if type.lifetime == "retained" else "false" }}){% elif type.interface %}{{ detail(type) }}Bridge<{{ type.interface }}_table>::fromOwner({{ value }}){% elif type.record or type.result_arguments or type.optional_payload or type.record_element or type.set_key %}{{ detail(type) }}Conversion<{{ type.c_name }}>::{% if owned and type.owned_name %}fromOwned{% else %}fromNative{% endif %}({{ value }}){% elif type.array_element and type.array_element.nominal %}::polyglue::ListValue::copyNominal<{{ type.array_element.c_name }}, {{ qualified(type.array_element) }}, {{ detail(type) }}Conversion<{{ type.c_name }}>::decode>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}, {{ type.value_kind }}){% elif type.array_element %}::polyglue::ScalarArray::copy<{{ type.array_element.cpp_name }}{% if type.identity[0] == "list" %}, true{% endif %}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.list_element %}::polyglue::ListValue::copy<{{ type.list_element.cpp_name }}>({% if owned %}{{ value }}{% else %}polyglue_private_view_{{ type.c_name }}({{ value }}){% endif %}){% elif type.value_kind %}::polyglue::Value::{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.nominal == "flags" %}{{ qualified(type) }}::fromBits({{ value }}){% elif type.nominal %}static_cast<{{ qualified(type) }}>({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}{%- endmacro %}
+{% macro to_c(type, value) -%}{% if type.cancellation %}({{ value }}).token(){% elif type.temporal == "date" %}::polyglue::Time::daysFromDate({{ value }}){% elif type.temporal == "timestamp" %}({{ value }}).time_since_epoch().count(){% elif type.temporal %}({{ value }}).count(){% elif type.buffer == "reference" %}({{ value }}).token(){% elif type.buffer %}{{ type.c_name }}{ {{ value }}.data(), {{ value }}.size() }{% elif type.stream %}({{ value }}).release(){% elif type.interface %}{{ detail(type) }}Bridge<{{ type.interface }}_table>::toOwner(providers, {{ value }}){% elif type.record or type.result_arguments or type.optional_payload or type.record_element or type.set_key %}{{ detail(type) }}Conversion<{{ type.c_name }}>::toNative({{ value }}{% if type.captures_list %}, listValues{% endif %}{% if type.captures_providers %}, providers{% endif %}){% elif type.array_element and type.array_element.nominal %}polyglue_private_array_{{ type.c_name }}(listValues.viewNominal<{{ type.array_element.c_name }}>({{ value }}, {{ detail(type) }}Conversion<{{ type.c_name }}>::encode)){% elif type.array_element %}polyglue_private_array_{{ type.c_name }}({{ "listValues.view" if type.captures_list else "::polyglue::ScalarArray::view" }}({{ value }})){% elif type.list_element %}polyglue_private_list_{{ type.c_name }}(listValues.view({{ value }})){% elif type.value_kind %}::polyglue::Value::view({{ value }}){% elif type.nominal == "flags" %}({{ value }}).bits(){% elif type.nominal %}static_cast<{{ type.c_name }}>({{ value }}){% else %}{{ value }}{% endif %}{%- endmacro %}
 {% from "native/owned-values.h.jinja" import release %}
 {% macro view_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ view_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}polyglue_bridge_{{ owner.c_name }}_{{ operation.function }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% macro bridge(interface, operation, name) %}
@@ -43,9 +43,9 @@ extern "C" inline polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for ar
 }
 {% endmacro %}
 {% macro proxy_method(operation) %}
-    {{ qualified(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} polyglue_arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
+    {{ qualified(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
 {% if operation.result.c_name != "void" %}
-        {{ operation.result.owned_name or operation.result.c_name }} polyglue_result{};
+        {{ operation.result.owned_name or operation.result.c_name }} polyglueResult{};
 {% endif %}
 {% if operation.arguments | selectattr("type.captures_list") | list %}
         ::polyglue::ListValue listValues;
@@ -53,17 +53,17 @@ extern "C" inline polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for ar
 {% if operation.arguments | selectattr("type.captures_providers") | list %}
         ::polyglue::ProviderScope providers(storedContext.token());
 {% endif %}
-        const auto polyglue_status_code = {{ operation.function }}(storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglue_arg" ~ loop.index) }}{% endfor %}{% if operation.result.c_name != "void" %}, &polyglue_result{% endif %});
+        const auto polyglueStatus = {{ operation.function }}(storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if operation.result.c_name != "void" %}, &polyglueResult{% endif %});
 
-        if (polyglue_status_code != POLYGLUE_OK) {
-            throw ::polyglue::RuntimeError(polyglue_status_code);
+        if (polyglueStatus != POLYGLUE_OK) {
+            throw ::polyglue::RuntimeError(polyglueStatus);
         }
 {% if operation.result.c_name != "void" %}
 
 {% if operation.result.owned_name %}
-        const ::std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release(operation.result) }})> owned(&polyglue_result, {{ release(operation.result) }});
+        const ::std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release(operation.result) }})> owned(&polyglueResult, {{ release(operation.result) }});
 {% endif %}
-        return {{ from_c(operation.result, "polyglue_result", owned=true) }};
+        return {{ from_c(operation.result, "polyglueResult", owned=true) }};
 {% endif %}
     }
 {% endmacro %}
@@ -145,21 +145,34 @@ class {{ interface.cpp_name }};
 {% endfor %}
 
 {% include "native/enums.hpp.jinja" %}
+namespace detail {
+
+// Each C value layout converts through the specialization for its C type, and each interface or callback table through its bridge.
+template <typename CType>
+struct Conversion;
+
+template <typename Table>
+struct Bridge;
+
 {% for array in plan.arrays if array.array_element.nominal %}
 {% set element = array.array_element %}
-inline {{ element.cpp_name }} decode_{{ array.c_name }}({{ element.c_name }} value) {
-    if (!polyglue_private_valid_{{ element.c_name }}(value)) {
-        throw ::polyglue::RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
+template <>
+struct Conversion<{{ array.c_name }}> {
+    static ::{{ plan.namespace }}::{{ element.cpp_name }} decode({{ element.c_name }} value) {
+        if (!polyglue_private_valid_{{ element.c_name }}(value)) {
+            throw ::polyglue::RuntimeError(POLYGLUE_INVALID_DESCRIPTOR);
+        }
+
+        return {% if element.nominal == "flags" %}::{{ plan.namespace }}::{{ element.cpp_name }}::fromBits(value){% else %}static_cast<::{{ plan.namespace }}::{{ element.cpp_name }}>(value){% endif %};
     }
 
-    return {% if element.nominal == "flags" %}{{ element.cpp_name }}::fromBits(value){% else %}static_cast<{{ element.cpp_name }}>(value){% endif %};
-}
-
-inline {{ element.c_name }} encode_{{ array.c_name }}({{ element.cpp_name }} value) noexcept {
-    return {% if element.nominal == "flags" %}value.bits(){% else %}static_cast<{{ element.c_name }}>(value){% endif %};
-}
+    static {{ element.c_name }} encode(::{{ plan.namespace }}::{{ element.cpp_name }} value) noexcept {
+        return {% if element.nominal == "flags" %}value.bits(){% else %}static_cast<{{ element.c_name }}>(value){% endif %};
+    }
+};
 
 {% endfor %}
+}  // namespace detail
 
 {% if plan.constants %}
 {% include "native/constants.hpp.jinja" %}
@@ -269,11 +282,14 @@ struct {{ interface.c_name }}_holder {
     ::std::shared_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}> provider;
 };
 
-inline const {{ interface.c_name }}_table& {{ interface.c_name }}_bridge_table() noexcept;
+template <>
+struct Bridge<{{ interface.c_name }}_table> {
+    static const {{ interface.c_name }}_table& table() noexcept;
 {% if not interface.has_async %}
-inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> import_{{ interface.c_name }}(polyglue_token owner);
-inline polyglue_token export_{{ interface.c_name }}(::polyglue::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}>& value);
+    static ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> fromOwner(polyglue_token owner);
+    static polyglue_token toOwner(::polyglue::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}>& value);
 {% endif %}
+};
 
 {% endfor %}
 {% for callback in plan.interfaces if callback.callback %}
@@ -283,8 +299,14 @@ struct {{ callback.c_name }}_holder {
     ::{{ plan.namespace }}::{{ callback.cpp_name }} function;
 };
 
-inline ::{{ plan.namespace }}::{{ callback.cpp_name }} import_{{ callback.c_name }}(polyglue_token owner, bool retained);
-inline polyglue_token export_{{ callback.c_name }}(::polyglue::ProviderScope& providers, const ::{{ plan.namespace }}::{{ callback.cpp_name }}& value);
+{% set invoke = callback.operations[0] %}
+template <>
+struct Bridge<{{ callback.c_name }}_table> {
+    static const {{ callback.c_name }}_table& table() noexcept;
+    static {{ qualified(invoke.result) }} call(polyglue_token owner{% for arg in invoke.arguments %}, {{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% endfor %});
+    static ::{{ plan.namespace }}::{{ callback.cpp_name }} fromOwner(polyglue_token owner, bool retained);
+    static polyglue_token toOwner(::polyglue::ProviderScope& providers, const ::{{ plan.namespace }}::{{ callback.cpp_name }}& value);
+};
 
 {% endfor %}
 {% for layout in plan.value_layouts %}
@@ -304,20 +326,23 @@ inline polyglue_token export_{{ callback.c_name }}(::polyglue::ProviderScope& pr
 {% if record.type.variant %}
 {% include "native/variant.hpp.jinja" %}
 {% else %}
-inline {{ record.type.c_name }} toNative(const {{ qualified(record.type) }}& value{% if record.type.captures_list %}, ::polyglue::ListValue& listValues{% endif %}{% if record.type.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
-    return { {% for field in record.fields %}{{ to_c(field.type, "value." ~ field.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
-}
+template <>
+struct Conversion<{{ record.type.c_name }}> {
+    static {{ record.type.c_name }} toNative(const {{ qualified(record.type) }}& value{% if record.type.captures_list %}, ::polyglue::ListValue& listValues{% endif %}{% if record.type.captures_providers %}, ::polyglue::ProviderScope& providers{% endif %}) {
+        return { {% for field in record.fields %}{{ to_c(field.type, "value." ~ field.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
+    }
 
-inline {{ qualified(record.type) }} fromNative(const {{ record.type.c_name }}& value){% if not record.type.owned_name %} noexcept{% endif %} {
-    return {{ qualified(record.type) }}{ {% for field in record.cpp_constructor_fields %}{{ from_c(field.type, "value." ~ field.c_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
-}
-
+    static {{ qualified(record.type) }} fromNative(const {{ record.type.c_name }}& value){% if not record.type.owned_name %} noexcept{% endif %} {
+        return {{ qualified(record.type) }}{ {% for field in record.cpp_constructor_fields %}{{ from_c(field.type, "value." ~ field.c_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
+    }
 {% if record.type.owned_name %}
-inline {{ qualified(record.type) }} fromOwned(const {{ record.type.owned_name }}& value) {
-    return {{ qualified(record.type) }}{ {% for field in record.cpp_constructor_fields %}{{ from_c(field.type, "value." ~ field.c_name, owned=true) }}{% if not loop.last %}, {% endif %}{% endfor %} };
-}
 
+    static {{ qualified(record.type) }} fromOwned(const {{ record.type.owned_name }}& value) {
+        return {{ qualified(record.type) }}{ {% for field in record.cpp_constructor_fields %}{{ from_c(field.type, "value." ~ field.c_name, owned=true) }}{% if not loop.last %}, {% endif %}{% endfor %} };
+    }
 {% endif %}
+};
+
 {% endif %}
 {% endif %}
 {% endfor %}
@@ -399,7 +424,7 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
 };
 
 {% if interface.has_async %}
-inline const {{ interface.c_name }}_table& {{ interface.c_name }}_bridge_table() noexcept {
+inline const {{ interface.c_name }}_table& Bridge<{{ interface.c_name }}_table>::table() noexcept {
     static const {{ interface.c_name }}_table table = {
         {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
 {% for operation in interface.operations %}
@@ -410,7 +435,7 @@ inline const {{ interface.c_name }}_table& {{ interface.c_name }}_bridge_table()
 }
 
 {% else %}
-inline const {{ interface.c_name }}_table& {{ interface.c_name }}_bridge_table() noexcept {
+inline const {{ interface.c_name }}_table& Bridge<{{ interface.c_name }}_table>::table() noexcept {
     static const {{ interface.c_name }}_table table = {
         {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
 {% if interface.ancestors %}
@@ -423,7 +448,7 @@ inline const {{ interface.c_name }}_table& {{ interface.c_name }}_bridge_table()
     return table;
 }
 
-inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> import_{{ interface.c_name }}(polyglue_token owner) {
+inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> Bridge<{{ interface.c_name }}_table>::fromOwner(polyglue_token owner) {
     polyglue_provider_call call{};
     const auto entered = polyglue_provider_enter(owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
 
@@ -433,14 +458,14 @@ inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> impor
 
     ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> local;
 
-    if (call.table == &{{ interface.c_name }}_bridge_table().header) {
+    if (call.table == &table().header) {
         local = static_cast<const {{ interface.c_name }}_holder*>(call.cookie)->provider;
     }
 {% for derived in plan.interfaces %}
 {% for ancestor in derived.ancestors %}
 {% if ancestor.c_name == interface.c_name %}
 
-    if (call.table == &{{ derived.c_name }}_bridge_table().{{ "base." * loop.index }}header) {
+    if (call.table == &Bridge<{{ derived.c_name }}_table>::table().{{ "base." * loop.index }}header) {
         local = static_cast<const {{ derived.c_name }}_holder*>(call.cookie)->provider;
     }
 {% endif %}
@@ -460,7 +485,7 @@ inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> impor
     return ::std::make_shared<{{ interface.cpp_name }}Proxy>(owner);
 }
 
-inline polyglue_token export_{{ interface.c_name }}(::polyglue::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}>& value) {
+inline polyglue_token Bridge<{{ interface.c_name }}_table>::toOwner(::polyglue::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}>& value) {
     if (!value) {
         throw ::polyglue::RuntimeError(POLYGLUE_INVALID_ARGUMENT);
     }
@@ -471,7 +496,7 @@ inline polyglue_token export_{{ interface.c_name }}(::polyglue::ProviderScope& p
 
     auto holder = ::std::make_unique<{{ interface.c_name }}_holder>(providers.reference(), value);
     polyglue_token owner{};
-    const auto status = {{ interface.c_name }}_bind(providers.reference(), &{{ interface.c_name }}_bridge_table(), holder.get(), {{ interface.c_name }}_destroy, &owner);
+    const auto status = {{ interface.c_name }}_bind(providers.reference(), &table(), holder.get(), {{ interface.c_name }}_destroy, &owner);
 
     if (status != POLYGLUE_OK) {
         throw ::polyglue::RuntimeError(status);
@@ -504,7 +529,7 @@ inline polyglue_status {{ interface.cpp_name }}::bind(polyglue_token context, ::
         auto box = ::std::make_shared<::polyglue::ProviderBox<{{ implementation(interface) }}>>();
         auto holder = ::std::make_unique<detail::{{ interface.c_name }}_holder>(context, ::std::shared_ptr<{{ implementation(interface) }}>(box, provider.get()));
         box->value = ::std::move(provider);
-        const auto status = {{ interface.c_name }}_bind(context, &detail::{{ interface.c_name }}_bridge_table(), holder.get(), detail::{{ interface.c_name }}_destroy, owner);
+        const auto status = {{ interface.c_name }}_bind(context, &detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), detail::{{ interface.c_name }}_destroy, owner);
 
         if (status != POLYGLUE_OK) {
             provider = ::std::move(box->value);
@@ -595,7 +620,7 @@ struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
 {% endif %}
 
         auto holder = ::std::make_unique<::{{ plan.namespace }}::detail::{{ interface.c_name }}_holder>(scope, implementation);
-        const auto status = {{ interface.c_name }}_bind(scope, &::{{ plan.namespace }}::detail::{{ interface.c_name }}_bridge_table(), holder.get(), ::{{ plan.namespace }}::detail::{{ interface.c_name }}_destroy, &owner);
+        const auto status = {{ interface.c_name }}_bind(scope, &::{{ plan.namespace }}::detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), ::{{ plan.namespace }}::detail::{{ interface.c_name }}_destroy, &owner);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(status);

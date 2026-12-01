@@ -5,7 +5,7 @@
 #include <array>
 
 {% macro materialize(record, c_type) %}
-{{ profile.type(record.type) }}polyglue_to_objc_{{ record.type.c_name }}({{ c_type }} value) {
+{{ profile.type(record.type) }}polyglue::ObjcConversion<{{ record.type.c_name }}>::toObjc({{ c_type }} value) {
     return [[{{ profile.prefix }}{{ record.type.cpp_name }} alloc] {% for field in record.fields %}{% if loop.first %}initWith{{ field.cpp_name[0] | upper }}{{ field.cpp_name[1:] }}{% else %} {{ field.cpp_name }}{% endif %}:{{ to_objc(field.type, "value." ~ field.c_name, profile) }}{% endfor %}];
 }
 {%- endmacro %}
@@ -71,14 +71,14 @@
     }
 
     {{ profile.type(record.type) }}other = object;
-    return {% for field in record.fields %}{% set payload = field.type.optional_payload or field.type %}{% if profile.is_scalar_list(payload) and payload.array_element.float_width %}polyglue::ObjcScalarLists::equalFloats<{{ payload.array_element.c_name }}>(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}, other.{{ field.cpp_name }}){% elif field.type.optional_payload %}(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} == other.{{ field.cpp_name }} || {% if field.type.optional_payload.float_width %}(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} != nil && other.{{ field.cpp_name }} != nil && polyglue::comparableFloat(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}.{{ "floatValue" if field.type.optional_payload.float_width == 32 else "doubleValue" }}) == polyglue::comparableFloat(other.{{ field.cpp_name }}.{{ "floatValue" if field.type.optional_payload.float_width == 32 else "doubleValue" }})){% else %}[stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} isEqual:other.{{ field.cpp_name }}]{% endif %}){% elif profile.is_object(field.type) %}[stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} isEqual:other.{{ field.cpp_name }}]{% elif field.type.float_width %}polyglue::comparableFloat(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}) == polyglue::comparableFloat(other.{{ field.cpp_name }}){% else %}stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} == other.{{ field.cpp_name }}{% endif %}{% if not loop.last %} && {% endif %}{% endfor %};
+    return {% for field in record.fields %}{% set payload = field.type.optional_payload or field.type %}{% if profile.is_scalar_list(payload) and payload.array_element.float_width %}polyglue::ObjcScalarLists::equalFloats<{{ payload.array_element.c_name }}>(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}, other.{{ field.cpp_name }}){% elif field.type.optional_payload %}(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} == other.{{ field.cpp_name }} || {% if field.type.optional_payload.float_width %}(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} != nil && other.{{ field.cpp_name }} != nil && polyglue::FloatWord::comparable(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}.{{ "floatValue" if field.type.optional_payload.float_width == 32 else "doubleValue" }}) == polyglue::FloatWord::comparable(other.{{ field.cpp_name }}.{{ "floatValue" if field.type.optional_payload.float_width == 32 else "doubleValue" }})){% else %}[stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} isEqual:other.{{ field.cpp_name }}]{% endif %}){% elif profile.is_object(field.type) %}[stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} isEqual:other.{{ field.cpp_name }}]{% elif field.type.float_width %}polyglue::FloatWord::comparable(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}) == polyglue::FloatWord::comparable(other.{{ field.cpp_name }}){% else %}stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} == other.{{ field.cpp_name }}{% endif %}{% if not loop.last %} && {% endif %}{% endfor %};
 }
 
 - (NSUInteger)hash {
     NSUInteger value = 0;
 {% for field in record.fields %}
 {% set payload = field.type.optional_payload or field.type %}
-    value = value * 31 + {% if profile.is_scalar_list(payload) and payload.array_element.float_width %}polyglue::ObjcScalarLists::hashFloats<{{ payload.array_element.c_name }}>(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}){% elif field.type.optional_payload and field.type.optional_payload.float_width %}(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} == nil ? 0 : static_cast<NSUInteger>(polyglue::comparableFloat(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}.{{ "floatValue" if field.type.optional_payload.float_width == 32 else "doubleValue" }}))){% elif profile.is_object(field.type) %}stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}.hash{% elif field.type.float_width %}static_cast<NSUInteger>(polyglue::comparableFloat(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }})){% else %}static_cast<NSUInteger>(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}){% endif %};
+    value = value * 31 + {% if profile.is_scalar_list(payload) and payload.array_element.float_width %}polyglue::ObjcScalarLists::hashFloats<{{ payload.array_element.c_name }}>(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}){% elif field.type.optional_payload and field.type.optional_payload.float_width %}(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }} == nil ? 0 : static_cast<NSUInteger>(polyglue::FloatWord::comparable(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}.{{ "floatValue" if field.type.optional_payload.float_width == 32 else "doubleValue" }}))){% elif profile.is_object(field.type) %}stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}.hash{% elif field.type.float_width %}static_cast<NSUInteger>(polyglue::FloatWord::comparable(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }})){% else %}static_cast<NSUInteger>(stored{{ field.cpp_name[:1] | upper }}{{ field.cpp_name[1:] }}){% endif %};
 {% endfor %}
     return value;
 }
@@ -90,6 +90,6 @@
 {{ materialize(record, record.type.owned_name) }}
 {% endif %}
 
-{{ record.type.c_name }} polyglue_from_objc_{{ record.type.c_name }}({{ profile.type(record.type) }}value{% if record.type.owned_name %}, polyglue::ObjcValues& capture{% endif %}) {
+{{ record.type.c_name }} polyglue::ObjcConversion<{{ record.type.c_name }}>::fromObjc({{ profile.type(record.type) }}value{% if record.type.owned_name %}, polyglue::ObjcValues& capture{% endif %}) {
     return { {% for field in record.fields %}{{ from_objc(field.type, "value." ~ field.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 }

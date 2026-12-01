@@ -136,6 +136,9 @@ class StreamSubscription {
 };
 
 template <typename T, typename Traits>
+class StreamProducer;
+
+template <typename T, typename Traits>
 class StreamSource {
    public:
     using Value = T;
@@ -154,6 +157,8 @@ class StreamSource {
     ~StreamSource() { reset(); }
 
     static StreamSource adopt(polyglue_token* owner) noexcept { return StreamSource(std::exchange(*owner, {})); }
+
+    static std::pair<StreamProducer<T, Traits>, StreamSource> create(polyglue_token scope, std::uint32_t capacity = POLYGLUE_STREAM_DEFAULT_CAPACITY);
 
     [[nodiscard]] polyglue_token release() noexcept { return std::exchange(storedSource, {}); }
 
@@ -211,8 +216,8 @@ class StreamProducer {
     polyglue_token storedProducer{};
 };
 
-template <typename Source>
-std::pair<StreamProducer<typename Source::Value, typename Source::Codec>, Source> makeStream(polyglue_token scope, std::uint32_t capacity = POLYGLUE_STREAM_DEFAULT_CAPACITY) {
+template <typename T, typename Traits>
+std::pair<StreamProducer<T, Traits>, StreamSource<T, Traits>> StreamSource<T, Traits>::create(polyglue_token scope, std::uint32_t capacity) {
     polyglue_token producer{};
     polyglue_token source{};
     const auto status = polyglue_stream_create(scope, capacity, &producer, &source);
@@ -221,7 +226,7 @@ std::pair<StreamProducer<typename Source::Value, typename Source::Codec>, Source
         throw RuntimeError(status);
     }
 
-    return {StreamProducer<typename Source::Value, typename Source::Codec>(producer), Source(source)};
+    return {StreamProducer<T, Traits>(producer), StreamSource(source)};
 }
 
 }  // namespace polyglue

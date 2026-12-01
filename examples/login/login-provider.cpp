@@ -6,7 +6,7 @@
 
 #include "http-login-worker.hpp"
 
-namespace {
+namespace auth::login {
 
 class Login final : public auth::LoginService::Provider {
    public:
@@ -25,7 +25,10 @@ class Login final : public auth::LoginService::Provider {
     HttpLoginWorker& storedWorker;
 };
 
-}
+}  // namespace auth::login
+
+using auth::login::HttpLoginWorker;
+using auth::login::Login;
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_login_start_worker(std::uint16_t port, HttpLoginWorker** result) noexcept {
     if (port == 0 || result == nullptr || *result != nullptr) {

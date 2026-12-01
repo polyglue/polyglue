@@ -9,14 +9,16 @@
 #include "managed-fixture.h"
 #include "polyglue-native.hpp"
 
-namespace {
+namespace preferences::fixture {
 
 class SettingsEcho final : public preferences::ProfileSettingsStore {
    public:
     preferences::ProfileSettings echo(preferences::ProfileSettings input) override { return input; }
 };
 
-}
+}  // namespace preferences::fixture
+
+using preferences::fixture::SettingsEcho;
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_bind_preferences(const polyglue_token* context, polyglue_token* owner) {
     return polyglue_optional_fixture_bind(*context, owner);

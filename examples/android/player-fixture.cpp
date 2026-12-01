@@ -6,7 +6,7 @@
 #include "player-core.h"
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_PlayerChecks_nativeStart(JNIEnv*, jobject) {
-    return polyglue::jni::statusWord(player_core_start());
+    return polyglue::jni::Values::statusWord(player_core_start());
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_PlayerChecks_nativePlay(JNIEnv* env, jobject, jbyteArray urlBytes) {
@@ -21,7 +21,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_PlayerChecks_nativePlay(
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return polyglue::jni::statusWord(player_core_play(url.c_str()));
+    return polyglue::jni::Values::statusWord(player_core_play(url.c_str()));
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_PlayerChecks_nativePosition(JNIEnv* env, jobject, jdoubleArray output) {
@@ -37,5 +37,5 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_PlayerChecks_nativePosit
         env->SetDoubleArrayRegion(output, 0, 1, &value);
     }
 
-    return polyglue::jni::statusWord(status);
+    return polyglue::jni::Values::statusWord(status);
 }

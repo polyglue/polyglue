@@ -29,7 +29,7 @@ def test_objc_emits_importable_record_headers_and_uses_the_c_abi(tmp_path):
     assert "NS_SWIFT_NAME(init(count:item:))" in model
     implementation = (objc / "objc/polyglue-device-tools-value-box.mm").read_text(encoding="utf-8")
     assert "if (field2 == nil)" in implementation
-    assert "polyglue_from_objc_polyglue_device_tools_value_item(value.item)" in implementation
+    assert "polyglue::ObjcConversion<polyglue_device_tools_value_item>::fromObjc(value.item)" in implementation
     interface = (objc / "objc/polyglue-device-tools-interface-reader.h").read_text(encoding="utf-8")
     assert "- (nullable PolyGlueDeviceToolsBox *)load:(PolyGlueDeviceToolsBox *)arg1 error:" in interface
     assert "- (BOOL)offsetWithResult:(int64_t *)result error:" in interface
@@ -165,7 +165,7 @@ def test_objc_optionals_use_nullable_objects_and_distinct_status_outputs(tmp_pat
     assert "capture.captureNumber<uint64_t>(value)" in codecs
     assert "polyglue_demo_optional_string_none()" in codecs
     bridge = (objc / "polyglue-demo-interface-store.mm").read_text(encoding="utf-8")
-    assert "*result = polyglue_to_objc_polyglue_demo_optional_string(nativeResult);" in bridge
+    assert "*result = polyglue::ObjcConversion<polyglue_demo_optional_string>::toObjc(nativeResult);" in bridge
 
 
 def test_objc_arrays_use_immutable_typed_owners_and_the_same_c_abi(tmp_path):
@@ -187,7 +187,7 @@ def test_objc_arrays_use_immutable_typed_owners_and_the_same_c_abi(tmp_path):
     assert "- (uint64_t)valueAtIndex:" in header
     assert "- (BOOL)valueAtIndex:" in (objc / "polyglue-demo-array-bool.h").read_text(encoding="utf-8")
     float_impl = (objc / "polyglue-demo-array-float32.mm").read_text(encoding="utf-8")
-    assert "polyglue::comparableFloat(storedValues[index])" in float_impl
+    assert "polyglue::FloatWord::comparable(storedValues[index])" in float_impl
     assert "readArray<PolyGlueDemoFloat32Array, materialize>(owner, POLYGLUE_SCALAR_F32)" in float_impl
     record = (objc / "polyglue-demo-value-values.mm").read_text(encoding="utf-8")
     assert "std::array<uint8_t, 0>{}.data(), 0" in record
