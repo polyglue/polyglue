@@ -2,6 +2,7 @@
 #define POLYGLUE_STREAM_PRODUCER_HPP
 
 #include <polyglue/stream.h>
+#include <polyglue/status-code.hpp>
 
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/stream-signal.hpp>
@@ -20,7 +21,7 @@ class StreamProducer {
 
     ~StreamProducer() {
         if (!polyglue_provider_is_empty(storedProducer)) {
-            (void)polyglue_stream_release(storedProducer);
+            (void)StatusCode::from(polyglue_stream_release(storedProducer));
         }
     }
 

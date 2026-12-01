@@ -31,7 +31,7 @@ add_library(polyglue-runtime ${POLYGLUE_RUNTIME_TYPE}
     core/src/value-runtime.cpp
 )
 add_library(PolyGlue::runtime ALIAS polyglue-runtime)
-target_include_directories(polyglue-runtime PUBLIC c/include)
+target_include_directories(polyglue-runtime PUBLIC c/include PRIVATE cpp/include)
 target_compile_features(polyglue-runtime PUBLIC c_std_11 PRIVATE cxx_std_20)
 set_target_properties(polyglue-runtime PROPERTIES
     CXX_STANDARD 20

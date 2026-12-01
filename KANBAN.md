@@ -4843,7 +4843,7 @@ The Kotlin service slots hold JNI global references for each Kotlin implementati
 - **Type:** refactor
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** Every language reports failures through its own typed status, and Swift, Objective-C, JS/TS, Kotlin and Dart reach implementations only through service slots, all green in hosted CI. The public C++ API now has no `polyglue_` or `POLYGLUE_` name: `bind`, `connect` and `ServiceRegistry::context()` are gone, cancellation, streams and `DataRef` use the process runtime, the C boundary lives in `polyglue::detail`, and a clang AST scan of 39 C++ bundles finds no public C name. Local checks pass, and hosted CI for it is next. Inside the C++ support libraries and the generated glue, about 1,170 uses of C types in 82 files remain, mostly in `support/core/src`, and converting them needs a small C++ handle class design.
+- **Progress:** Every language reports failures through its own typed status, the managed targets reach implementations only through service slots, and the public C++ API has no C name. Inside the support libraries, the core runtime and the C++ headers now use `polyglue::Status`, and the core runtime uses a `polyglue::detail::Token` class, with C types kept at the `extern "C"` edge. Locally the native tests, the CXX, Objective-C and Support workflows and the Dart and WASM native syntax checks pass. Tokens and views in the C++ headers and the JNI, Dart, WASM and Objective-C support code and the C++ glue templates still use C types, and they wait until [KB-529](#kb-529) lands, because it changes the same files.
 
 #### Description
 

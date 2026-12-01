@@ -2,6 +2,7 @@
 #define POLYGLUE_SERVICE_OBSERVATION_HPP
 
 #include <polyglue/service.h>
+#include <polyglue/status-code.hpp>
 
 #include <exception>
 #include <utility>
@@ -35,9 +36,9 @@ class ServiceObservation {
             return;
         }
 
-        const auto status = polyglue_service_observation_close(std::exchange(storedHandle, polyglue_token{}));
+        const auto status = StatusCode::from(polyglue_service_observation_close(std::exchange(storedHandle, polyglue_token{})));
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             std::terminate();
         }
     }

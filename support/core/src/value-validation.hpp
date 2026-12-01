@@ -2,12 +2,13 @@
 #define POLYGLUE_VALUE_VALIDATION_HPP
 
 #include <polyglue/value.h>
+#include <polyglue/status.hpp>
 
 namespace polyglue {
 
 class ValueValidation {
    public:
-    static polyglue_status validatePayload(polyglue_value_kind kind, polyglue_bytes_view view) noexcept;
+    static Status validatePayload(polyglue_value_kind kind, polyglue_bytes_view view) noexcept;
 };
 
 }  // namespace polyglue

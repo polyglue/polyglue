@@ -51,7 +51,7 @@ class Completion {
 
     [[nodiscard]] bool cancelled() const noexcept {
         std::uint8_t cancelled = 0;
-        return valid() && polyglue_async_execution_cancelled(storedExecution, &cancelled) == POLYGLUE_OK && cancelled != 0;
+        return valid() && StatusCode::from(polyglue_async_execution_cancelled(storedExecution, &cancelled)) == Status::Ok && cancelled != 0;
     }
 
    private:
@@ -65,9 +65,9 @@ class Completion {
 
     void finish() noexcept {
         if (valid()) {
-            polyglue_async_execution_end(storedExecution);
-            polyglue_async_execution_release(storedExecution);
-            polyglue_async_completion_release(storedCompletion);
+            StatusCode::from(polyglue_async_execution_end(storedExecution));
+            StatusCode::from(polyglue_async_execution_release(storedExecution));
+            StatusCode::from(polyglue_async_completion_release(storedCompletion));
         }
     }
 

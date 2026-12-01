@@ -3,6 +3,8 @@
 
 #include <polyglue/async.h>
 #include <polyglue/value.h>
+#include <polyglue/status.hpp>
+#include <polyglue/token.hpp>
 
 #include <array>
 #include <cstdint>
@@ -24,6 +26,7 @@
 #include "stream.hpp"
 #include "ticket-kind.hpp"
 #include "ticket.hpp"
+#include "token-output.hpp"
 #include "value-capture.hpp"
 #include "value-ticket.hpp"
 
@@ -33,67 +36,67 @@ class Runtime {
    public:
     static Runtime& instance();
 
-    polyglue_status open(polyglue_token& control);
-    polyglue_status close(polyglue_token control);
-    polyglue_status releaseContext(polyglue_token control);
-    polyglue_status create(polyglue_token scope, const polyglue_provider_descriptor& descriptor, polyglue_token& owner);
-    polyglue_status referenceContext(polyglue_token ticket, polyglue_token& reference);
-    polyglue_status releaseReference(polyglue_token reference);
-    polyglue_status createStream(polyglue_token scope, std::uint32_t capacity, polyglue_token& producer, polyglue_token& source);
-    polyglue_status subscribeStream(polyglue_token source, polyglue_token& subscription);
-    polyglue_status findStream(polyglue_token token, TicketKind kind, std::shared_ptr<Stream>& stream);
-    polyglue_status releaseStream(polyglue_token ticket);
-    polyglue_status createData(polyglue_token scope, std::shared_ptr<DataStorage> storage, polyglue_token& owner);
-    polyglue_status deriveData(polyglue_token owner, std::uint64_t offset, std::uint64_t length, bool whole, polyglue_token& derived);
-    polyglue_status findData(polyglue_token owner, DataTicket& ticket);
-    polyglue_status beginDataAccess(polyglue_token owner, bool write, DataTicket& ticket);
+    Status open(detail::Token& control);
+    Status close(detail::Token control);
+    Status releaseContext(detail::Token control);
+    Status create(detail::Token scope, const polyglue_provider_descriptor& descriptor, detail::Token& owner);
+    Status referenceContext(detail::Token ticket, detail::Token& reference);
+    Status releaseReference(detail::Token reference);
+    Status createStream(detail::Token scope, std::uint32_t capacity, detail::Token& producer, detail::Token& source);
+    Status subscribeStream(detail::Token source, detail::Token& subscription);
+    Status findStream(detail::Token token, TicketKind kind, std::shared_ptr<Stream>& stream);
+    Status releaseStream(detail::Token ticket);
+    Status createData(detail::Token scope, std::shared_ptr<DataStorage> storage, detail::Token& owner);
+    Status deriveData(detail::Token owner, std::uint64_t offset, std::uint64_t length, bool whole, detail::Token& derived);
+    Status findData(detail::Token owner, DataTicket& ticket);
+    Status beginDataAccess(detail::Token owner, bool write, DataTicket& ticket);
     void endDataAccess(const DataTicket& ticket, bool write);
-    polyglue_status releaseData(polyglue_token owner);
-    polyglue_status admitData(polyglue_token scope, std::shared_ptr<Context>& context);
-    polyglue_status attach(polyglue_token scope, const polyglue_executor& owner, polyglue_token& attachment);
-    polyglue_status bindExecutor(polyglue_token attachment, const std::string& name, const polyglue_executor& executor);
-    polyglue_status resolveExecutor(polyglue_token attachment, const std::string& name, std::shared_ptr<ExecutorBinding>& executor);
-    polyglue_status closeAttachment(polyglue_token attachment);
-    polyglue_status awaitAttachment(polyglue_token attachment, std::uint64_t timeoutMilliseconds);
-    polyglue_status releaseAttachment(polyglue_token attachment);
-    polyglue_status awaitContext(polyglue_token control, std::uint64_t timeoutMilliseconds);
-    polyglue_status retain(polyglue_token owner, polyglue_token& retained);
-    polyglue_status lease(polyglue_token owner, std::uint32_t flags, polyglue_token& lease);
-    polyglue_status enter(polyglue_token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call);
-    polyglue_status supports(polyglue_token owner, polyglue_contract_id contract, std::uint32_t tableSize);
-    polyglue_status retire(polyglue_token ticket, TicketKind kind);
+    Status releaseData(detail::Token owner);
+    Status admitData(detail::Token scope, std::shared_ptr<Context>& context);
+    Status attach(detail::Token scope, const polyglue_executor& owner, detail::Token& attachment);
+    Status bindExecutor(detail::Token attachment, const std::string& name, const polyglue_executor& executor);
+    Status resolveExecutor(detail::Token attachment, const std::string& name, std::shared_ptr<ExecutorBinding>& executor);
+    Status closeAttachment(detail::Token attachment);
+    Status awaitAttachment(detail::Token attachment, std::uint64_t timeoutMilliseconds);
+    Status releaseAttachment(detail::Token attachment);
+    Status awaitContext(detail::Token control, std::uint64_t timeoutMilliseconds);
+    Status retain(detail::Token owner, detail::Token& retained);
+    Status lease(detail::Token owner, std::uint32_t flags, detail::Token& lease);
+    Status enter(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call);
+    Status supports(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize);
+    Status retire(detail::Token ticket, TicketKind kind);
 
-    polyglue_status validateAsyncBinding(polyglue_token control, polyglue_token provider, polyglue_contract_id contract, std::uint32_t tableSize);
-    polyglue_status prepare(polyglue_token control, polyglue_token provider, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_contract_id operationContract, polyglue_async_entry entry, polyglue_async_payload& arguments, polyglue_token& prepared);
-    polyglue_status start(polyglue_token prepared, const polyglue_token* cancellation, polyglue_token& operation);
-    polyglue_status asyncRelease(polyglue_token token, TicketKind kind);
-    polyglue_status cancel(polyglue_token operation);
-    polyglue_status observe(polyglue_token operation, polyglue_status& terminal);
-    polyglue_status watch(polyglue_token operation, polyglue_notification& notification);
-    polyglue_status complete(polyglue_token completion, polyglue_contract_id operationContract, polyglue_status status, polyglue_async_payload& payload);
-    polyglue_status retainCompletion(polyglue_token completion, polyglue_token& retained);
-    polyglue_status executionCancelled(polyglue_token execution, std::uint8_t& cancelled);
-    polyglue_status executionEnd(polyglue_token execution);
-    polyglue_status claimDelivery(polyglue_token operation, polyglue_contract_id operationContract, polyglue_async_delivery& delivery);
-    polyglue_status commitDelivery(polyglue_token delivery, polyglue_status materialized);
-    polyglue_status createCancellation(polyglue_token control, polyglue_token& source);
-    polyglue_status retainCancellation(polyglue_token owner, TicketKind kind, polyglue_token& token);
-    polyglue_status requestCancellation(polyglue_token source);
-    polyglue_status cancellationRequested(polyglue_token token, std::uint8_t& requested);
-    polyglue_status subscribeCancellation(polyglue_token token, polyglue_notification& notification, polyglue_token& observer);
-    polyglue_status releaseCancellation(polyglue_token token, TicketKind kind);
-    polyglue_status captureValue(polyglue_token scope, polyglue_value_kind kind, std::uint64_t size, ValueCapture capture, const void* input, polyglue_token& owner);
-    polyglue_status readValue(polyglue_token owner, polyglue_value_kind kind, polyglue_value_reader reader, void* cookie);
-    polyglue_status releaseValue(polyglue_token owner);
+    Status validateAsyncBinding(detail::Token control, detail::Token provider, polyglue_contract_id contract, std::uint32_t tableSize);
+    Status prepare(detail::Token control, detail::Token provider, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_contract_id operationContract, polyglue_async_entry entry, polyglue_async_payload& arguments, detail::Token& prepared);
+    Status start(detail::Token prepared, const detail::Token* cancellation, TokenOutput operation);
+    Status asyncRelease(detail::Token token, TicketKind kind);
+    Status cancel(detail::Token operation);
+    Status observe(detail::Token operation, Status& terminal);
+    Status watch(detail::Token operation, polyglue_notification& notification);
+    Status complete(detail::Token completion, polyglue_contract_id operationContract, Status status, polyglue_async_payload& payload);
+    Status retainCompletion(detail::Token completion, detail::Token& retained);
+    Status executionCancelled(detail::Token execution, std::uint8_t& cancelled);
+    Status executionEnd(detail::Token execution);
+    Status claimDelivery(detail::Token operation, polyglue_contract_id operationContract, polyglue_async_delivery& delivery);
+    Status commitDelivery(detail::Token delivery, Status materialized);
+    Status createCancellation(detail::Token control, detail::Token& source);
+    Status retainCancellation(detail::Token owner, TicketKind kind, detail::Token& token);
+    Status requestCancellation(detail::Token source);
+    Status cancellationRequested(detail::Token token, std::uint8_t& requested);
+    Status subscribeCancellation(detail::Token token, polyglue_notification& notification, detail::Token& observer);
+    Status releaseCancellation(detail::Token token, TicketKind kind);
+    Status captureValue(detail::Token scope, polyglue_value_kind kind, std::uint64_t size, ValueCapture capture, const void* input, detail::Token& owner);
+    Status readValue(detail::Token owner, polyglue_value_kind kind, polyglue_value_reader reader, void* cookie);
+    Status releaseValue(detail::Token owner);
 
-    polyglue_status processContext(polyglue_token& context);
-    polyglue_status setService(const ServiceKey& key, polyglue_token provider);
-    polyglue_status clearService(const ServiceKey& key);
-    polyglue_status getService(const ServiceKey& key, polyglue_token& owner);
-    polyglue_status containsService(const ServiceKey& key, std::uint8_t& present);
-    polyglue_status notifyService(const ServiceKey& key);
-    polyglue_status observeService(polyglue_token scope, const ServiceKey& key, polyglue_notification& notification, polyglue_token& observation);
-    polyglue_status closeObservation(polyglue_token observation);
+    Status processContext(detail::Token& context);
+    Status setService(const ServiceKey& key, detail::Token provider);
+    Status clearService(const ServiceKey& key);
+    Status getService(const ServiceKey& key, detail::Token& owner);
+    Status containsService(const ServiceKey& key, std::uint8_t& present);
+    Status notifyService(const ServiceKey& key);
+    Status observeService(detail::Token scope, const ServiceKey& key, polyglue_notification& notification, detail::Token& observation);
+    Status closeObservation(detail::Token observation);
 
    private:
     static constexpr auto ticketKindBits = 5;
@@ -103,29 +106,29 @@ class Runtime {
 
     Runtime();
 
-    polyglue_status check(polyglue_token token, TicketKind kind) const;
-    polyglue_status findContext(polyglue_token control, std::shared_ptr<Context>& context) const;
-    polyglue_status findAdmission(polyglue_token scope, std::shared_ptr<Context>& context) const;
-    polyglue_status findAttachment(polyglue_token token, std::shared_ptr<Attachment>& attachment) const;
-    polyglue_status findStreamLocked(polyglue_token token, TicketKind kind, std::shared_ptr<Stream>& stream) const;
-    polyglue_status findDataLocked(polyglue_token owner, DataTicket& ticket) const;
-    polyglue_status findProvider(polyglue_token token, TicketKind kind, std::shared_ptr<Provider>& provider) const;
-    polyglue_status findCallable(polyglue_token token, std::shared_ptr<Provider>& provider) const;
-    polyglue_status findScope(polyglue_token scope, std::shared_ptr<Context>& context, std::shared_ptr<Attachment>& attachment) const;
-    polyglue_status findService(polyglue_token token, ServiceTicket& ticket) const;
-    polyglue_status openProcessContext();
+    Status check(detail::Token token, TicketKind kind) const;
+    Status findContext(detail::Token control, std::shared_ptr<Context>& context) const;
+    Status findAdmission(detail::Token scope, std::shared_ptr<Context>& context) const;
+    Status findAttachment(detail::Token token, std::shared_ptr<Attachment>& attachment) const;
+    Status findStreamLocked(detail::Token token, TicketKind kind, std::shared_ptr<Stream>& stream) const;
+    Status findDataLocked(detail::Token owner, DataTicket& ticket) const;
+    Status findProvider(detail::Token token, TicketKind kind, std::shared_ptr<Provider>& provider) const;
+    Status findCallable(detail::Token token, std::shared_ptr<Provider>& provider) const;
+    Status findScope(detail::Token scope, std::shared_ptr<Context>& context, std::shared_ptr<Attachment>& attachment) const;
+    Status findService(detail::Token token, ServiceTicket& ticket) const;
+    Status openProcessContext();
     bool isProcessContext(std::uint64_t context) const noexcept;
     void signal(std::vector<std::shared_ptr<ServiceObserver>>& observers);
-    polyglue_status admit(polyglue_token owner, const std::shared_ptr<Provider>& provider, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call);
-    polyglue_status findAsync(polyglue_token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const;
-    polyglue_status findCancellation(polyglue_token token, TicketKind kind, const CancellationTicket*& ticket) const;
-    polyglue_status findValue(polyglue_token owner, std::shared_ptr<ValueBuffer>& value) const;
+    Status admit(detail::Token owner, const std::shared_ptr<Provider>& provider, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call);
+    Status findAsync(detail::Token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const;
+    Status findCancellation(detail::Token token, TicketKind kind, const CancellationTicket*& ticket) const;
+    Status findValue(detail::Token owner, std::shared_ptr<ValueBuffer>& value) const;
     void dispatchCancellation(CancellationObserver& observer);
-    polyglue_status findAsyncBinding(polyglue_token control, polyglue_token owner, polyglue_contract_id contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const;
-    static polyglue_status validateContract(const Provider& provider, polyglue_contract_id contract, std::uint32_t tableSize);
-    static polyglue_status selectView(const Provider& provider, polyglue_contract_id contract, std::uint32_t tableSize, const polyglue_abi_header*& table);
+    Status findAsyncBinding(detail::Token control, detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const;
+    static Status validateContract(const Provider& provider, polyglue_contract_id contract, std::uint32_t tableSize);
+    static Status selectView(const Provider& provider, polyglue_contract_id contract, std::uint32_t tableSize, const polyglue_abi_header*& table);
     void discardUnclaimed(AsyncOperation& operation, AsyncPayload& discarded);
-    polyglue_token issue(std::uint64_t context, TicketKind kind);
+    detail::Token issue(std::uint64_t context, TicketKind kind);
 
     const std::array<std::uint64_t, 2> storedOrigin;
     std::mutex storedMutex;
@@ -142,7 +145,7 @@ class Runtime {
     std::unordered_map<std::uint64_t, ServiceTicket> serviceTickets;
     std::unordered_map<std::uint64_t, std::shared_ptr<ServiceObserver>> observationTickets;
     ServiceSlots services;
-    polyglue_token processControl{};
+    detail::Token processControl{};
 };
 
 }  // namespace polyglue

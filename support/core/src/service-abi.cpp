@@ -16,8 +16,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_set(polyglue_service_k
     polyglue::ServiceKey service;
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
-    if (status != POLYGLUE_OK) {
-        return status;
+    if (status != polyglue::Status::Ok) {
+        return polyglue::StatusCode::code(status);
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::setService, service, provider);
@@ -27,8 +27,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_clear(polyglue_service
     polyglue::ServiceKey service;
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
-    if (status != POLYGLUE_OK) {
-        return status;
+    if (status != polyglue::Status::Ok) {
+        return polyglue::StatusCode::code(status);
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::clearService, service);
@@ -43,8 +43,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_get(polyglue_service_k
     polyglue::ServiceKey service;
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
-    if (status != POLYGLUE_OK) {
-        return status;
+    if (status != polyglue::Status::Ok) {
+        return polyglue::StatusCode::code(status);
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::getService, service, *owner);
@@ -59,8 +59,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_contains(polyglue_serv
     polyglue::ServiceKey service;
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
-    if (status != POLYGLUE_OK) {
-        return status;
+    if (status != polyglue::Status::Ok) {
+        return polyglue::StatusCode::code(status);
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::containsService, service, *present);
@@ -70,8 +70,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_notify(polyglue_servic
     polyglue::ServiceKey service;
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
-    if (status != POLYGLUE_OK) {
-        return status;
+    if (status != polyglue::Status::Ok) {
+        return polyglue::StatusCode::code(status);
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::notifyService, service);
@@ -89,8 +89,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_observe(polyglue_token
     polyglue::ServiceKey service;
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
-    if (status != POLYGLUE_OK) {
-        return status;
+    if (status != polyglue::Status::Ok) {
+        return polyglue::StatusCode::code(status);
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::observeService, scope, service, *notification, *observation);

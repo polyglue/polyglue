@@ -4,6 +4,7 @@
 #include <polyglue/array.h>
 #include <polyglue/list-capture.h>
 #include <polyglue/value-capture.h>
+#include <polyglue/status-code.hpp>
 
 #include <cstdint>
 #include <cstdlib>
@@ -81,10 +82,10 @@ class ListValue {
 
     template <typename Storage, typename Element, auto Decode>
     static std::vector<Element> copyNominal(polyglue_array_view view, polyglue_scalar_kind kind) {
-        const auto status = polyglue_array_validate(kind, view);
+        const auto status = StatusCode::from(polyglue_array_validate(kind, view));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         return materializeNominal<Storage, Element, Decode>(view);
@@ -96,19 +97,19 @@ class ListValue {
         const auto reader = [](void* cookie, polyglue_array_view view) noexcept -> polyglue_status {
             try {
                 *static_cast<std::vector<Element>*>(cookie) = materializeNominal<Storage, Element, Decode>(view);
-                return POLYGLUE_OK;
+                return StatusCode::code(Status::Ok);
             } catch (const RuntimeError& error) {
                 return StatusCode::code(error.status());
             } catch (const std::bad_alloc&) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return StatusCode::code(Status::ResourceExhausted);
             } catch (...) {
-                return POLYGLUE_INTERNAL_ERROR;
+                return StatusCode::code(Status::InternalError);
             }
         };
-        const auto status = polyglue_array_read(owner, kind, reader, &result);
+        const auto status = StatusCode::from(polyglue_array_read(owner, kind, reader, &result));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         return result;
@@ -116,10 +117,10 @@ class ListValue {
 
     template <typename Element>
     static std::vector<Element> copy(polyglue_list_view view) {
-        const auto status = polyglue_list_validate(kind<Element>(), view);
+        const auto status = StatusCode::from(polyglue_list_validate(kind<Element>(), view));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         std::vector<Element> result;
@@ -143,26 +144,26 @@ class ListValue {
 
                 for (std::uint64_t index = 0; index < count; ++index) {
                     polyglue_bytes_view item{};
-                    const auto status = polyglue_list_get(access, index, &item);
+                    const auto status = StatusCode::from(polyglue_list_get(access, index, &item));
 
-                    if (status != POLYGLUE_OK) {
-                        return status;
+                    if (status != Status::Ok) {
+                        return StatusCode::code(status);
                     }
 
                     output.push_back(element<Element>(item));
                 }
 
-                return POLYGLUE_OK;
+                return StatusCode::code(Status::Ok);
             } catch (const std::bad_alloc&) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return StatusCode::code(Status::ResourceExhausted);
             } catch (...) {
-                return POLYGLUE_INVALID_DESCRIPTOR;
+                return StatusCode::code(Status::InvalidDescriptor);
             }
         };
-        const auto status = polyglue_list_read(owner, kind<Element>(), read, &result);
+        const auto status = StatusCode::from(polyglue_list_read(owner, kind<Element>(), read, &result));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         return result;

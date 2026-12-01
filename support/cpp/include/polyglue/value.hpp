@@ -3,6 +3,7 @@
 
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/value.h>
+#include <polyglue/status-code.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -45,17 +46,17 @@ class Value {
         const auto reader = [](void* cookie, polyglue_bytes_view source) noexcept -> polyglue_status {
             try {
                 *static_cast<Type*>(cookie) = Copy{}(source);
-                return POLYGLUE_OK;
+                return StatusCode::code(Status::Ok);
             } catch (const std::bad_alloc&) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return StatusCode::code(Status::ResourceExhausted);
             } catch (...) {
-                return POLYGLUE_INVALID_DESCRIPTOR;
+                return StatusCode::code(Status::InvalidDescriptor);
             }
         };
-        const auto status = polyglue_value_read(owner, Kind, reader, &result);
+        const auto status = StatusCode::from(polyglue_value_read(owner, Kind, reader, &result));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         return result;

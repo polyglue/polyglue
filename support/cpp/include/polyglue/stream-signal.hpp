@@ -2,6 +2,7 @@
 #define POLYGLUE_STREAM_SIGNAL_HPP
 
 #include <polyglue/stream.h>
+#include <polyglue/status-code.hpp>
 
 #include <condition_variable>
 #include <memory>
@@ -19,10 +20,10 @@ class StreamSignal {
         auto signal = std::make_shared<StreamSignal>();
         auto owned = std::make_unique<std::shared_ptr<StreamSignal>>(signal);
         polyglue_notification notification{owned.get(), wake, destroy};
-        const auto status = watch(ticket, &notification);
+        const auto status = StatusCode::from(watch(ticket, &notification));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         (void)owned.release();

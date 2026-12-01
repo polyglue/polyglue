@@ -86,12 +86,12 @@ class ValueAbi {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
-        const auto capture = [](const void* input, std::span<std::uint8_t> output) noexcept -> polyglue_status {
+        const auto capture = [](const void* input, std::span<std::uint8_t> output) noexcept -> polyglue::Status {
             if (!output.empty()) {
                 std::memcpy(output.data(), input, output.size());
             }
 
-            return POLYGLUE_OK;
+            return polyglue::Status::Ok;
         };
         return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::captureValue, scope, kind, view.size, capture, view.data, *owner);
     }
@@ -101,20 +101,20 @@ class ValueAbi {
 
 using polyglue::ValueAbi;
 
-polyglue_status polyglue::ValueValidation::validatePayload(polyglue_value_kind kind, polyglue_bytes_view view) noexcept {
+polyglue::Status polyglue::ValueValidation::validatePayload(polyglue_value_kind kind, polyglue_bytes_view view) noexcept {
     if (view.size == 0) {
-        return POLYGLUE_OK;
+        return polyglue::Status::Ok;
     }
 
     if (kind == POLYGLUE_VALUE_UTF8) {
-        return Utf8::valid({view.data, static_cast<std::size_t>(view.size)}) ? POLYGLUE_OK : POLYGLUE_INVALID_ARGUMENT;
+        return Utf8::valid({view.data, static_cast<std::size_t>(view.size)}) ? polyglue::Status::Ok : polyglue::Status::InvalidArgument;
     }
 
     if ((kind == POLYGLUE_SCALAR_BOOL || kind == POLYGLUE_LIST_BOOL) && !std::all_of(view.data, view.data + view.size, [](std::uint8_t value) { return value <= 1; })) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_value_validate(polyglue_value_kind kind, polyglue_bytes_view view) {
@@ -123,7 +123,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_value_validate(polyglue_value_
     }
 
     const auto status = ValueAbi::validateShape(view);
-    return status == POLYGLUE_OK ? polyglue::ValueValidation::validatePayload(kind, view) : status;
+    return status == POLYGLUE_OK ? polyglue::StatusCode::code(polyglue::ValueValidation::validatePayload(kind, view)) : status;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_value_copy(polyglue_token scope, polyglue_value_kind kind, polyglue_bytes_view view, polyglue_token* owner) {
@@ -150,7 +150,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_value_release(polyglue_token o
 extern "C" polyglue_status POLYGLUE_CALL polyglue_array_validate(polyglue_scalar_kind kind, polyglue_array_view view) {
     polyglue_bytes_view bytes{};
     const auto status = ValueAbi::arrayBytes(kind, view, bytes);
-    return status == POLYGLUE_OK ? polyglue::ValueValidation::validatePayload(kind, bytes) : status;
+    return status == POLYGLUE_OK ? polyglue::StatusCode::code(polyglue::ValueValidation::validatePayload(kind, bytes)) : status;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_array_copy(polyglue_token scope, polyglue_scalar_kind kind, polyglue_array_view view, polyglue_token* owner) {

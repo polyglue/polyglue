@@ -2,6 +2,7 @@
 #define POLYGLUE_ASYNC_FUTURE_HPP
 
 #include <polyglue/async.h>
+#include <polyglue/status-code.hpp>
 
 #include <atomic>
 #include <coroutine>
@@ -52,8 +53,8 @@ class Future {
             return Status::InvalidState;
         }
 
-        const auto status = polyglue_async_cancel(operation);
-        return status == POLYGLUE_STALE_HANDLE ? Status::InvalidState : StatusCode::from(status);
+        const auto status = StatusCode::from(polyglue_async_cancel(operation));
+        return status == Status::StaleHandle ? Status::InvalidState : status;
     }
 
     void wait() const {
@@ -80,10 +81,10 @@ class Future {
         wait();
 
         if constexpr (std::is_void_v<T>) {
-            finish(storedTake(operation, nullptr));
+            finish(StatusCode::from(storedTake(operation, nullptr)));
         } else {
             Output result;
-            finish(storedTake(operation, &result));
+            finish(StatusCode::from(storedTake(operation, &result)));
 
             if (!result) {
                 throw RuntimeError(Status::InvalidDescriptor);
@@ -103,21 +104,21 @@ class Future {
         auto signal = std::make_shared<Signal>();
         auto watched = std::make_unique<std::shared_ptr<Signal>>(signal);
         Future future(signal, take);
-        const auto started = start(&future.operation);
+        const auto started = StatusCode::from(start(&future.operation));
 
-        if (started != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(started));
+        if (started != Status::Ok) {
+            throw RuntimeError(started);
         }
 
         future.storedOwned = true;
         polyglue_notification watch{watched.release(), wake, destroy};
-        const auto registered = polyglue_async_watch(future.operation, &watch);
+        const auto registered = StatusCode::from(polyglue_async_watch(future.operation, &watch));
 
-        if (registered != POLYGLUE_OK) {
+        if (registered != Status::Ok) {
             watched.reset(static_cast<std::shared_ptr<Signal>*>(watch.data));
 
-            if (registered != POLYGLUE_CLOSED_CONTEXT) {
-                throw RuntimeError(StatusCode::from(registered));
+            if (registered != Status::ClosedContext) {
+                throw RuntimeError(registered);
             }
 
             signal->notify();
@@ -182,17 +183,17 @@ class Future {
 
     void reset() noexcept {
         if (storedOwned.exchange(false)) {
-            polyglue_async_operation_release(operation);
+            StatusCode::from(polyglue_async_operation_release(operation));
         }
 
         storedReady = {};
     }
 
-    void finish(polyglue_status status) {
+    void finish(Status status) {
         reset();
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
     }
 

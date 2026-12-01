@@ -99,7 +99,7 @@ class ListAbi {
                 return POLYGLUE_RESOURCE_EXHAUSTED;
             }
 
-            if (kind == POLYGLUE_VALUE_UTF8 && polyglue::ValueValidation::validatePayload(kind, item) != POLYGLUE_OK) {
+            if (kind == POLYGLUE_VALUE_UTF8 && polyglue::ValueValidation::validatePayload(kind, item) != polyglue::Status::Ok) {
                 return POLYGLUE_INVALID_ARGUMENT;
             }
 
@@ -127,8 +127,8 @@ class ListAbi {
                 std::memcpy(data, item.data, static_cast<std::size_t>(item.size));
                 const auto status = polyglue::ValueValidation::validatePayload(element, {data, item.size});
 
-                if (status != POLYGLUE_OK) {
-                    return status;
+                if (status != polyglue::Status::Ok) {
+                    return polyglue::StatusCode::code(status);
                 }
             }
 
@@ -185,9 +185,9 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_copy(polyglue_token scope
     };
 
     const Input input{view, element};
-    const auto capture = [](const void* opaque, std::span<std::uint8_t> output) noexcept -> polyglue_status {
+    const auto capture = [](const void* opaque, std::span<std::uint8_t> output) noexcept -> polyglue::Status {
         const auto& [view, element] = *static_cast<const Input*>(opaque);
-        return ListAbi::pack(view, element, output);
+        return polyglue::StatusCode::from(ListAbi::pack(view, element, output));
     };
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::captureValue, scope, kind, size, capture, &input, *owner);
@@ -270,7 +270,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_unpack(polyglue_list_kind
     for (std::uint64_t index = 0; index < count; ++index) {
         const auto end = ListAbi::readWord(bytes.data + (index + 1) * ListAbi::word);
 
-        if (end < start || end > payloadSize || polyglue::ValueValidation::validatePayload(element, {bytes.data + tableSize + start, end - start}) != POLYGLUE_OK) {
+        if (end < start || end > payloadSize || polyglue::ValueValidation::validatePayload(element, {bytes.data + tableSize + start, end - start}) != polyglue::Status::Ok) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 

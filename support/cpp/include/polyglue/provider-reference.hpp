@@ -2,6 +2,7 @@
 #define POLYGLUE_PROVIDER_REFERENCE_HPP
 
 #include <polyglue/abi.h>
+#include <polyglue/status-code.hpp>
 
 #include <exception>
 #include <polyglue/runtime-error.hpp>
@@ -11,15 +12,15 @@ namespace polyglue::detail {
 class ProviderReference {
    public:
     explicit ProviderReference(polyglue_token owner) {
-        const auto status = polyglue_provider_retain(owner, &storedOwned);
+        const auto status = StatusCode::from(polyglue_provider_retain(owner, &storedOwned));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
     }
 
     ~ProviderReference() {
-        if (polyglue_provider_release(storedOwned) != POLYGLUE_OK) {
+        if (StatusCode::from(polyglue_provider_release(storedOwned)) != Status::Ok) {
             std::terminate();
         }
     }

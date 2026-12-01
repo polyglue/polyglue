@@ -23,167 +23,167 @@ Runtime& Runtime::instance() {
     return *runtime;
 }
 
-polyglue_status Runtime::open(polyglue_token& control) {
+Status Runtime::open(detail::Token& control) {
     const std::lock_guard lock(storedMutex);
     auto token = issue(0, TicketKind::context);
 
     if (token.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     token.context = token.ticket;
     contexts.emplace(token.context, std::make_shared<Context>());
     control = token;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::releaseContext(polyglue_token control) {
+Status Runtime::releaseContext(detail::Token control) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     const auto status = findContext(control, context);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     if (!context->closing) {
-        return POLYGLUE_INVALID_STATE;
+        return Status::InvalidState;
     }
 
     if (!context->drained()) {
-        return POLYGLUE_DRAIN_PENDING;
+        return Status::DrainPending;
     }
 
     contexts.erase(control.context);
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::create(polyglue_token scope, const polyglue_provider_descriptor& descriptor, polyglue_token& owner) {
+Status Runtime::create(detail::Token scope, const polyglue_provider_descriptor& descriptor, detail::Token& owner) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     std::shared_ptr<Attachment> attachment;
-    auto status = check(scope, TicketKind::attachment) == POLYGLUE_OK ? findAttachment(scope, attachment) : findAdmission(scope, context);
+    auto status = check(scope, TicketKind::attachment) == Status::Ok ? findAttachment(scope, attachment) : findAdmission(scope, context);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     if (attachment) {
         if (attachment->closing) {
-            return POLYGLUE_CLOSED_ATTACHMENT;
+            return Status::ClosedAttachment;
         }
 
         context = attachment->context;
     }
 
     if (context->closing) {
-        return POLYGLUE_CLOSED_CONTEXT;
+        return Status::ClosedContext;
     }
 
     const auto token = issue(scope.context, TicketKind::provider);
 
     if (token.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     auto provider = std::make_shared<Provider>(context, attachment, descriptor);
     storedTickets.emplace(token.ticket, Ticket{token.context, provider});
     provider->accept();
     owner = token;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::referenceContext(polyglue_token ticket, polyglue_token& reference) {
+Status Runtime::referenceContext(detail::Token ticket, detail::Token& reference) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     std::shared_ptr<Provider> provider;
     std::shared_ptr<Attachment> attachment;
     auto status = findAdmission(ticket, context);
 
-    if (status == POLYGLUE_WRONG_HANDLE_KIND && check(ticket, TicketKind::attachment) == POLYGLUE_OK) {
+    if (status == Status::WrongHandleKind && check(ticket, TicketKind::attachment) == Status::Ok) {
         status = findAttachment(ticket, attachment);
 
-        if (status == POLYGLUE_OK && attachment->closing) {
-            return POLYGLUE_CLOSED_ATTACHMENT;
+        if (status == Status::Ok && attachment->closing) {
+            return Status::ClosedAttachment;
         }
 
-        context = status == POLYGLUE_OK ? attachment->context : nullptr;
-    } else if (status == POLYGLUE_WRONG_HANDLE_KIND && check(ticket, TicketKind::streamProducer) == POLYGLUE_OK) {
+        context = status == Status::Ok ? attachment->context : nullptr;
+    } else if (status == Status::WrongHandleKind && check(ticket, TicketKind::streamProducer) == Status::Ok) {
         // A producer offering references exports them in the stream's context.
         std::shared_ptr<Stream> stream;
         status = findStreamLocked(ticket, TicketKind::streamProducer, stream);
-        context = status == POLYGLUE_OK ? stream->context() : nullptr;
-    } else if (status == POLYGLUE_WRONG_HANDLE_KIND && check(ticket, TicketKind::completion) == POLYGLUE_OK) {
+        context = status == Status::Ok ? stream->context() : nullptr;
+    } else if (status == Status::WrongHandleKind && check(ticket, TicketKind::completion) == Status::Ok) {
         // A provider completing an async operation can export references for its result in the operation's context.
         std::shared_ptr<AsyncOperation> operation;
         status = findAsync(ticket, TicketKind::completion, operation);
-        context = status == POLYGLUE_OK ? operation->context : nullptr;
-    } else if (status == POLYGLUE_WRONG_HANDLE_KIND && check(ticket, TicketKind::service) == POLYGLUE_OK) {
+        context = status == Status::Ok ? operation->context : nullptr;
+    } else if (status == Status::WrongHandleKind && check(ticket, TicketKind::service) == Status::Ok) {
         ServiceTicket service;
         status = findService(ticket, service);
-        context = status == POLYGLUE_OK ? contexts.at(ticket.context) : nullptr;
-    } else if (status == POLYGLUE_WRONG_HANDLE_KIND) {
+        context = status == Status::Ok ? contexts.at(ticket.context) : nullptr;
+    } else if (status == Status::WrongHandleKind) {
         status = findProvider(ticket, TicketKind::provider, provider);
-        context = status == POLYGLUE_OK ? contexts.at(ticket.context) : nullptr;
+        context = status == Status::Ok ? contexts.at(ticket.context) : nullptr;
     }
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     if (context->closing) {
-        return POLYGLUE_CLOSED_CONTEXT;
+        return Status::ClosedContext;
     }
 
     const auto token = issue(ticket.context, TicketKind::contextReference);
 
     if (token.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     storedReferences.emplace(token.ticket, context);
     context->liveReferences.fetch_add(1, std::memory_order_relaxed);
     reference = token;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::releaseReference(polyglue_token reference) {
+Status Runtime::releaseReference(detail::Token reference) {
     const std::lock_guard lock(storedMutex);
     const auto status = check(reference, TicketKind::contextReference);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     const auto entry = storedReferences.find(reference.ticket);
 
     if (entry == storedReferences.end() || contexts.find(reference.context) == contexts.end() || contexts.at(reference.context) != entry->second) {
-        return POLYGLUE_STALE_HANDLE;
+        return Status::StaleHandle;
     }
 
     const auto context = entry->second;
     storedReferences.erase(entry);
     context->retire(context->liveReferences);
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::attach(polyglue_token scope, const polyglue_executor& owner, polyglue_token& attachment) {
+Status Runtime::attach(detail::Token scope, const polyglue_executor& owner, detail::Token& attachment) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     const auto status = findAdmission(scope, context);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     if (context->closing) {
-        return POLYGLUE_CLOSED_CONTEXT;
+        return Status::ClosedContext;
     }
 
     const auto token = issue(scope.context, TicketKind::attachment);
 
     if (token.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     // Allocation and insertion finish before the counter, the executor ownership and the output change, so a failure publishes nothing.
@@ -192,61 +192,61 @@ polyglue_status Runtime::attach(polyglue_token scope, const polyglue_executor& o
     binding->accept();
     context->liveAttachments.fetch_add(1, std::memory_order_relaxed);
     attachment = token;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::bindExecutor(polyglue_token token, const std::string& name, const polyglue_executor& executor) {
+Status Runtime::bindExecutor(detail::Token token, const std::string& name, const polyglue_executor& executor) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Attachment> attachment;
     const auto status = findAttachment(token, attachment);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     if (attachment->closing) {
-        return POLYGLUE_CLOSED_ATTACHMENT;
+        return Status::ClosedAttachment;
     }
 
     if (name == "owner" || attachment->named.contains(name)) {
-        return POLYGLUE_INVALID_STATE;
+        return Status::InvalidState;
     }
 
     auto binding = std::make_shared<ExecutorBinding>(executor);
     attachment->named.emplace(name, binding);
     binding->accept();
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::resolveExecutor(polyglue_token token, const std::string& name, std::shared_ptr<ExecutorBinding>& executor) {
+Status Runtime::resolveExecutor(detail::Token token, const std::string& name, std::shared_ptr<ExecutorBinding>& executor) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Attachment> attachment;
     const auto status = findAttachment(token, attachment);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     if (attachment->closing) {
-        return POLYGLUE_CLOSED_ATTACHMENT;
+        return Status::ClosedAttachment;
     }
 
     if (name == "owner") {
         executor = attachment->owner;
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     const auto entry = attachment->named.find(name);
 
     if (entry == attachment->named.end()) {
-        return name == "main" ? POLYGLUE_UNAVAILABLE_PLATFORM : POLYGLUE_INVALID_ARGUMENT;
+        return name == "main" ? Status::UnavailablePlatform : Status::InvalidArgument;
     }
 
     executor = entry->second;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::closeAttachment(polyglue_token token) {
+Status Runtime::closeAttachment(detail::Token token) {
     std::shared_ptr<Attachment> attachment;
     std::vector<std::shared_ptr<Provider>> displaced;
     std::vector<std::shared_ptr<ServiceObserver>> signaled;
@@ -256,7 +256,7 @@ polyglue_status Runtime::closeAttachment(polyglue_token token) {
         const std::lock_guard lock(storedMutex);
         const auto status = findAttachment(token, attachment);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
@@ -268,46 +268,46 @@ polyglue_status Runtime::closeAttachment(polyglue_token token) {
     displaced.clear();
     released.clear();
     signal(signaled);
-    return attachment->drained() ? POLYGLUE_OK : POLYGLUE_DRAIN_PENDING;
+    return attachment->drained() ? Status::Ok : Status::DrainPending;
 }
 
-polyglue_status Runtime::awaitAttachment(polyglue_token token, std::uint64_t timeoutMilliseconds) {
+Status Runtime::awaitAttachment(detail::Token token, std::uint64_t timeoutMilliseconds) {
     std::shared_ptr<Attachment> attachment;
 
     {
         const std::lock_guard lock(storedMutex);
         const auto status = findAttachment(token, attachment);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         if (!attachment->closing) {
-            return POLYGLUE_INVALID_STATE;
+            return Status::InvalidState;
         }
     }
 
     const auto drained = attachment->context->await([&attachment] { return attachment->drained(); }, std::chrono::milliseconds(timeoutMilliseconds));
-    return drained ? POLYGLUE_OK : POLYGLUE_DRAIN_PENDING;
+    return drained ? Status::Ok : Status::DrainPending;
 }
 
-polyglue_status Runtime::releaseAttachment(polyglue_token token) {
+Status Runtime::releaseAttachment(detail::Token token) {
     std::shared_ptr<Attachment> attachment;
 
     {
         const std::lock_guard lock(storedMutex);
         const auto status = findAttachment(token, attachment);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         if (!attachment->closing) {
-            return POLYGLUE_INVALID_STATE;
+            return Status::InvalidState;
         }
 
         if (!attachment->drained()) {
-            return POLYGLUE_DRAIN_PENDING;
+            return Status::DrainPending;
         }
 
         attachments.erase(token.ticket);
@@ -316,99 +316,99 @@ polyglue_status Runtime::releaseAttachment(polyglue_token token) {
     const auto context = attachment->context;
     attachment.reset();
     context->retire(context->liveAttachments);
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::awaitContext(polyglue_token control, std::uint64_t timeoutMilliseconds) {
+Status Runtime::awaitContext(detail::Token control, std::uint64_t timeoutMilliseconds) {
     std::shared_ptr<Context> context;
 
     {
         const std::lock_guard lock(storedMutex);
         const auto status = findContext(control, context);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         if (!context->closing) {
-            return POLYGLUE_INVALID_STATE;
+            return Status::InvalidState;
         }
     }
 
     const auto drained = context->await([&context] { return context->drained(); }, std::chrono::milliseconds(timeoutMilliseconds));
-    return drained ? POLYGLUE_OK : POLYGLUE_DRAIN_PENDING;
+    return drained ? Status::Ok : Status::DrainPending;
 }
 
-polyglue_status Runtime::lease(polyglue_token owner, std::uint32_t flags, polyglue_token& lease) {
+Status Runtime::lease(detail::Token owner, std::uint32_t flags, detail::Token& lease) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Provider> provider;
-    const auto dynamic = check(owner, TicketKind::service) == POLYGLUE_OK;
+    const auto dynamic = check(owner, TicketKind::service) == Status::Ok;
     const auto status = dynamic ? findCallable(owner, provider) : findProvider(owner, TicketKind::provider, provider);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     if (contexts.at(owner.context)->closing) {
-        return POLYGLUE_CLOSED_CONTEXT;
+        return Status::ClosedContext;
     }
 
     const auto token = issue(owner.context, TicketKind::lease);
 
     if (token.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     storedTickets.emplace(token.ticket, Ticket{token.context, provider, flags == POLYGLUE_LEASE_ONE_SHOT});
     lease = token;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::retain(polyglue_token owner, polyglue_token& retained) {
+Status Runtime::retain(detail::Token owner, detail::Token& retained) {
     const std::lock_guard lock(storedMutex);
 
-    if (check(owner, TicketKind::service) == POLYGLUE_OK) {
+    if (check(owner, TicketKind::service) == Status::Ok) {
         ServiceTicket service;
         const auto status = findService(owner, service);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         const auto token = issue(owner.context, TicketKind::service);
 
         if (token.ticket == 0) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         serviceTickets.emplace(token.ticket, std::move(service));
         retained = token;
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     std::shared_ptr<Provider> provider;
     const auto status = findProvider(owner, TicketKind::provider, provider);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     if (contexts.at(owner.context)->closing) {
-        return POLYGLUE_CLOSED_CONTEXT;
+        return Status::ClosedContext;
     }
 
     const auto token = issue(owner.context, TicketKind::provider);
 
     if (token.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     storedTickets.emplace(token.ticket, Ticket{token.context, provider});
     retained = token;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::enter(polyglue_token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call) {
+Status Runtime::enter(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call) {
     for (;;) {
         std::shared_ptr<Provider> candidate;
 
@@ -416,7 +416,7 @@ polyglue_status Runtime::enter(polyglue_token owner, polyglue_contract_id contra
             const std::lock_guard lock(storedMutex);
             const auto status = findCallable(owner, candidate);
 
-            if (status != POLYGLUE_OK) {
+            if (status != Status::Ok) {
                 return status;
             }
         }
@@ -425,14 +425,14 @@ polyglue_status Runtime::enter(polyglue_token owner, polyglue_contract_id contra
         const auto* member = candidate->attachment();
 
         if (member != nullptr && !member->owner->isCurrent()) {
-            return POLYGLUE_WRONG_EXECUTOR;
+            return Status::WrongExecutor;
         }
 
         const std::lock_guard lock(storedMutex);
         std::shared_ptr<Provider> provider;
         const auto status = findCallable(owner, provider);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
@@ -443,9 +443,9 @@ polyglue_status Runtime::enter(polyglue_token owner, polyglue_contract_id contra
     }
 }
 
-polyglue_status Runtime::admit(polyglue_token owner, const std::shared_ptr<Provider>& provider, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call) {
+Status Runtime::admit(detail::Token owner, const std::shared_ptr<Provider>& provider, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call) {
     if (contexts.at(owner.context)->closing) {
-        return POLYGLUE_CLOSED_CONTEXT;
+        return Status::ClosedContext;
     }
 
     // A dynamic reference has no stored ticket. The entry is held by reference because a rehash keeps references valid.
@@ -454,27 +454,27 @@ polyglue_status Runtime::admit(polyglue_token owner, const std::shared_ptr<Provi
     const auto oneShot = entry != nullptr && entry->oneShot;
 
     if (oneShot && entry->consumed) {
-        return POLYGLUE_INVALID_STATE;
+        return Status::InvalidState;
     }
 
     auto* attachment = provider->attachment();
 
     if (attachment != nullptr && attachment->closing) {
-        return POLYGLUE_CLOSED_ATTACHMENT;
+        return Status::ClosedAttachment;
     }
 
     const auto& descriptor = provider->descriptor();
     const polyglue_abi_header* table = nullptr;
     const auto compatible = selectView(*provider, contract, tableSize, table);
 
-    if (compatible != POLYGLUE_OK) {
+    if (compatible != Status::Ok) {
         return compatible;
     }
 
     const auto pin = issue(owner.context, TicketKind::invocation);
 
     if (pin.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     storedTickets.emplace(pin.ticket, Ticket{pin.context, provider});
@@ -487,17 +487,17 @@ polyglue_status Runtime::admit(polyglue_token owner, const std::shared_ptr<Provi
         attachment->executions.fetch_add(1, std::memory_order_relaxed);
     }
 
-    call = {pin, table, descriptor.cookie};
-    return POLYGLUE_OK;
+    call = {pin.abi(), table, descriptor.cookie};
+    return Status::Ok;
 }
 
 // A support check never enters the provider, so it needs no executor and consumes no one-shot lease.
-polyglue_status Runtime::supports(polyglue_token owner, polyglue_contract_id contract, std::uint32_t tableSize) {
+Status Runtime::supports(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Provider> provider;
     const auto status = findCallable(owner, provider);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
@@ -505,10 +505,10 @@ polyglue_status Runtime::supports(polyglue_token owner, polyglue_contract_id con
     return selectView(*provider, contract, tableSize, table);
 }
 
-polyglue_status Runtime::selectView(const Provider& provider, polyglue_contract_id contract, std::uint32_t tableSize, const polyglue_abi_header*& table) {
+Status Runtime::selectView(const Provider& provider, polyglue_contract_id contract, std::uint32_t tableSize, const polyglue_abi_header*& table) {
     const auto primary = validateContract(provider, contract, tableSize);
 
-    if (primary != POLYGLUE_INCOMPATIBLE_CONTRACT) {
+    if (primary != Status::IncompatibleContract) {
         table = provider.descriptor().table;
         return primary;
     }
@@ -516,38 +516,38 @@ polyglue_status Runtime::selectView(const Provider& provider, polyglue_contract_
     for (const auto& view : provider.views()) {
         if (std::equal(std::begin(contract.digest), std::end(contract.digest), std::begin(view.contract.digest))) {
             table = view.table;
-            return view.table->structSize == tableSize ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_ABI;
+            return view.table->structSize == tableSize ? Status::Ok : Status::IncompatibleAbi;
         }
     }
 
-    return POLYGLUE_INCOMPATIBLE_CONTRACT;
+    return Status::IncompatibleContract;
 }
 
-polyglue_status Runtime::validateContract(const Provider& provider, polyglue_contract_id contract, std::uint32_t tableSize) {
+Status Runtime::validateContract(const Provider& provider, polyglue_contract_id contract, std::uint32_t tableSize) {
     const auto& descriptor = provider.descriptor();
 
     if (!std::equal(std::begin(contract.digest), std::end(contract.digest), std::begin(descriptor.contract.digest))) {
-        return POLYGLUE_INCOMPATIBLE_CONTRACT;
+        return Status::IncompatibleContract;
     }
 
     if (descriptor.table->structSize != tableSize) {
-        return POLYGLUE_INCOMPATIBLE_ABI;
+        return Status::IncompatibleAbi;
     }
 
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::retire(polyglue_token token, TicketKind kind) {
+Status Runtime::retire(detail::Token token, TicketKind kind) {
     std::shared_ptr<Provider> provider;
 
     {
         const std::lock_guard lock(storedMutex);
 
-        if (kind == TicketKind::provider && check(token, TicketKind::service) == POLYGLUE_OK) {
+        if (kind == TicketKind::provider && check(token, TicketKind::service) == Status::Ok) {
             ServiceTicket service;
             const auto status = findService(token, service);
 
-            if (status == POLYGLUE_OK) {
+            if (status == Status::Ok) {
                 serviceTickets.erase(token.ticket);
             }
 
@@ -556,7 +556,7 @@ polyglue_status Runtime::retire(polyglue_token token, TicketKind kind) {
 
         const auto status = findProvider(token, kind, provider);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
@@ -569,92 +569,92 @@ polyglue_status Runtime::retire(polyglue_token token, TicketKind kind) {
         attachment->context->retire(attachment->executions);
     }
 
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::check(polyglue_token token, TicketKind kind) const {
+Status Runtime::check(detail::Token token, TicketKind kind) const {
     if (token.ticket == 0) {
-        return POLYGLUE_STALE_HANDLE;
+        return Status::StaleHandle;
     }
 
     if (token.origin[0] != storedOrigin[0] || token.origin[1] != storedOrigin[1]) {
-        return POLYGLUE_INVALID_ORIGIN;
+        return Status::InvalidOrigin;
     }
 
     if ((token.ticket & ticketKindMask) != static_cast<std::uint64_t>(kind)) {
-        return POLYGLUE_WRONG_HANDLE_KIND;
+        return Status::WrongHandleKind;
     }
 
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::findContext(polyglue_token control, std::shared_ptr<Context>& context) const {
+Status Runtime::findContext(detail::Token control, std::shared_ptr<Context>& context) const {
     const auto status = check(control, TicketKind::context);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     const auto entry = contexts.find(control.context);
 
     if (control.ticket != control.context || entry == contexts.end()) {
-        return POLYGLUE_STALE_HANDLE;
+        return Status::StaleHandle;
     }
 
     context = entry->second;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::findAttachment(polyglue_token token, std::shared_ptr<Attachment>& attachment) const {
+Status Runtime::findAttachment(detail::Token token, std::shared_ptr<Attachment>& attachment) const {
     const auto status = check(token, TicketKind::attachment);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     const auto entry = attachments.find(token.ticket);
 
     if (entry == attachments.end() || contexts.find(token.context) == contexts.end() || contexts.at(token.context) != entry->second->context) {
-        return POLYGLUE_STALE_HANDLE;
+        return Status::StaleHandle;
     }
 
     attachment = entry->second;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::findAdmission(polyglue_token scope, std::shared_ptr<Context>& context) const {
-    if (check(scope, TicketKind::contextReference) != POLYGLUE_OK) {
+Status Runtime::findAdmission(detail::Token scope, std::shared_ptr<Context>& context) const {
+    if (check(scope, TicketKind::contextReference) != Status::Ok) {
         return findContext(scope, context);
     }
 
     const auto entry = storedReferences.find(scope.ticket);
 
     if (entry == storedReferences.end() || contexts.find(scope.context) == contexts.end() || contexts.at(scope.context) != entry->second) {
-        return POLYGLUE_STALE_HANDLE;
+        return Status::StaleHandle;
     }
 
     context = entry->second;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::findProvider(polyglue_token token, TicketKind kind, std::shared_ptr<Provider>& provider) const {
+Status Runtime::findProvider(detail::Token token, TicketKind kind, std::shared_ptr<Provider>& provider) const {
     const auto status = check(token, kind);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     const auto entry = storedTickets.find(token.ticket);
 
     if (entry == storedTickets.end() || entry->second.context != token.context) {
-        return POLYGLUE_STALE_HANDLE;
+        return Status::StaleHandle;
     }
 
     provider = entry->second.provider;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_token Runtime::issue(std::uint64_t context, TicketKind kind) {
+detail::Token Runtime::issue(std::uint64_t context, TicketKind kind) {
     if (serial == std::numeric_limits<std::uint64_t>::max() >> ticketKindBits) {
         return {};
     }

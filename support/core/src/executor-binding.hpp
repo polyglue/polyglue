@@ -2,6 +2,7 @@
 #define POLYGLUE_EXECUTOR_BINDING_HPP
 
 #include <polyglue/executor.h>
+#include <polyglue/status-code.hpp>
 
 namespace polyglue {
 
@@ -21,7 +22,7 @@ class ExecutorBinding {
 
     void accept() noexcept { storedAccepted = true; }
     bool isCurrent() const noexcept { return storedDescriptor.isCurrent(storedDescriptor.cookie) != 0; }
-    polyglue_status submit(polyglue_task task) const noexcept { return storedDescriptor.submit(storedDescriptor.cookie, task); }
+    Status submit(polyglue_task task) const noexcept { return StatusCode::from(storedDescriptor.submit(storedDescriptor.cookie, task)); }
 
    private:
     polyglue_executor storedDescriptor;

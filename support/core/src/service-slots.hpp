@@ -2,6 +2,7 @@
 #define POLYGLUE_SERVICE_SLOTS_HPP
 
 #include <polyglue/abi.h>
+#include <polyglue/status.hpp>
 
 #include <list>
 #include <memory>
@@ -21,9 +22,9 @@ namespace polyglue {
 // The runtime lock guards every call. Released providers and notifications are handed back so they are destroyed after the lock, and observers to signal are returned already marked as running.
 class ServiceSlots {
    public:
-    polyglue_status claim(const ServiceKey& key, ServiceSlot*& slot);
-    polyglue_status find(const ServiceKey& key, ServiceSlot*& slot);
-    polyglue_status resolve(const ServiceKey& key, std::shared_ptr<Provider>& provider) const;
+    Status claim(const ServiceKey& key, ServiceSlot*& slot);
+    Status find(const ServiceKey& key, ServiceSlot*& slot);
+    Status resolve(const ServiceKey& key, std::shared_ptr<Provider>& provider) const;
     void install(ServiceSlot& slot, std::shared_ptr<Provider> provider, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled);
     void clear(ServiceSlot& slot, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled);
     void signal(const ServiceSlot& slot, std::vector<std::shared_ptr<ServiceObserver>>& signaled);
@@ -31,7 +32,7 @@ class ServiceSlots {
     void removeHost(const Attachment& host, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled, std::list<Notification>& released);
 
    private:
-    static polyglue_status compatible(const ServiceSlot& slot, const ServiceKey& key);
+    static Status compatible(const ServiceSlot& slot, const ServiceKey& key);
 
     std::unordered_map<std::string, ServiceSlot> slots;
 };

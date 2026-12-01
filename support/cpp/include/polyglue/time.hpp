@@ -3,6 +3,7 @@
 
 #include <polyglue/abi.h>
 #include <polyglue/time.h>
+#include <polyglue/status-code.hpp>
 
 #include <chrono>
 #include <polyglue/runtime-error.hpp>

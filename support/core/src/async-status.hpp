@@ -2,13 +2,14 @@
 #define POLYGLUE_ASYNC_STATUS_HPP
 
 #include <polyglue/abi.h>
+#include <polyglue/status-code.hpp>
 
 namespace polyglue {
 
 class AsyncStatus {
    public:
-    static bool validOutcome(polyglue_status status) noexcept {
-        return status <= POLYGLUE_STATUS_LAST && status != POLYGLUE_NOT_READY && status != POLYGLUE_DRAIN_PENDING;
+    static bool validOutcome(std::uint32_t code) noexcept {
+        return code <= StatusCode::code(Status::DeadlineExceeded) && code != StatusCode::code(Status::NotReady) && code != StatusCode::code(Status::DrainPending);
     }
 };
 

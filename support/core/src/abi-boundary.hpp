@@ -4,12 +4,14 @@
 #include <polyglue/async.h>
 #include <polyglue/executor.h>
 #include <polyglue/notification.h>
+#include <polyglue/status-code.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <new>
 #include <string>
 
+#include "abi-argument.hpp"
 #include "runtime.hpp"
 
 namespace polyglue {
@@ -85,7 +87,7 @@ class AbiBoundary {
     template <typename Action, typename... Args>
     static polyglue_status callRuntime(Action action, Args&&... args) noexcept {
         try {
-            return (Runtime::instance().*action)(static_cast<Args&&>(args)...);
+            return StatusCode::code((Runtime::instance().*action)(AbiArgument::forward(static_cast<Args&&>(args))...));
         } catch (const std::bad_alloc&) {
             return POLYGLUE_RESOURCE_EXHAUSTED;
         } catch (...) {
@@ -103,7 +105,7 @@ class AbiBoundary {
         }
 
         try {
-            return operation(*stream);
+            return StatusCode::code(operation(*stream));
         } catch (const std::bad_alloc&) {
             return POLYGLUE_RESOURCE_EXHAUSTED;
         } catch (...) {

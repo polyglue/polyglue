@@ -4,11 +4,11 @@
 
 namespace polyglue {
 
-polyglue_status Runtime::captureValue(polyglue_token scope, polyglue_value_kind kind, std::uint64_t size, ValueCapture capture, const void* input, polyglue_token& owner) {
+Status Runtime::captureValue(detail::Token scope, polyglue_value_kind kind, std::uint64_t size, ValueCapture capture, const void* input, detail::Token& owner) {
     std::shared_ptr<Provider> invocation;
     std::shared_ptr<AsyncOperation> delivery;
     std::shared_ptr<ValueBuffer> value;
-    polyglue_token token{};
+    detail::Token token{};
 
     {
         const std::lock_guard lock(storedMutex);
@@ -17,33 +17,33 @@ polyglue_status Runtime::captureValue(polyglue_token scope, polyglue_value_kind 
         if (scope.ticket == scope.context) {
             const auto status = findContext(scope, context);
 
-            if (status != POLYGLUE_OK) {
+            if (status != Status::Ok) {
                 return status;
             }
 
             if (context->closing) {
-                return POLYGLUE_CLOSED_CONTEXT;
+                return Status::ClosedContext;
             }
-        } else if (check(scope, TicketKind::delivery) == POLYGLUE_OK) {
+        } else if (check(scope, TicketKind::delivery) == Status::Ok) {
             const auto status = findAsync(scope, TicketKind::delivery, delivery);
 
-            if (status != POLYGLUE_OK) {
+            if (status != Status::Ok) {
                 return status;
             }
 
             if (delivery->stop_requested()) {
-                return POLYGLUE_CANCELLED;
+                return Status::Cancelled;
             }
 
-            if (delivery->terminal || delivery->canonical != POLYGLUE_OK) {
-                return POLYGLUE_INVALID_STATE;
+            if (delivery->terminal || delivery->canonical != Status::Ok) {
+                return Status::InvalidState;
             }
 
             context = delivery->context;
         } else {
             const auto status = findProvider(scope, TicketKind::invocation, invocation);
 
-            if (status != POLYGLUE_OK) {
+            if (status != Status::Ok) {
                 return status;
             }
 
@@ -53,7 +53,7 @@ polyglue_status Runtime::captureValue(polyglue_token scope, polyglue_value_kind 
         token = issue(scope.context, TicketKind::value);
 
         if (token.ticket == 0) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         value = std::make_shared<ValueBuffer>(context, kind);
@@ -61,13 +61,13 @@ polyglue_status Runtime::captureValue(polyglue_token scope, polyglue_value_kind 
 
     const auto captured = capture(input, value->allocate(size));
 
-    if (captured != POLYGLUE_OK) {
+    if (captured != Status::Ok) {
         return captured;
     }
 
     const auto validated = ValueValidation::validatePayload(kind, value->view());
 
-    if (validated != POLYGLUE_OK) {
+    if (validated != Status::Ok) {
         return validated;
     }
 
@@ -77,60 +77,60 @@ polyglue_status Runtime::captureValue(polyglue_token scope, polyglue_value_kind 
     }
 
     owner = token;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::readValue(polyglue_token owner, polyglue_value_kind kind, polyglue_value_reader reader, void* cookie) {
+Status Runtime::readValue(detail::Token owner, polyglue_value_kind kind, polyglue_value_reader reader, void* cookie) {
     std::shared_ptr<ValueBuffer> value;
 
     {
         const std::lock_guard lock(storedMutex);
         const auto status = findValue(owner, value);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
     }
 
     if (value->kind() != kind) {
-        return POLYGLUE_INVALID_DESCRIPTOR;
+        return Status::InvalidDescriptor;
     }
 
-    return reader(cookie, value->view());
+    return StatusCode::from(reader(cookie, value->view()));
 }
 
-polyglue_status Runtime::releaseValue(polyglue_token owner) {
+Status Runtime::releaseValue(detail::Token owner) {
     std::shared_ptr<ValueBuffer> value;
 
     {
         const std::lock_guard lock(storedMutex);
         const auto status = findValue(owner, value);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         valueTickets.erase(owner.ticket);
     }
 
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::findValue(polyglue_token owner, std::shared_ptr<ValueBuffer>& value) const {
+Status Runtime::findValue(detail::Token owner, std::shared_ptr<ValueBuffer>& value) const {
     const auto status = check(owner, TicketKind::value);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     const auto entry = valueTickets.find(owner.ticket);
 
     if (entry == valueTickets.end() || entry->second.context != owner.context) {
-        return POLYGLUE_STALE_HANDLE;
+        return Status::StaleHandle;
     }
 
     value = entry->second.value;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
 }  // namespace polyglue

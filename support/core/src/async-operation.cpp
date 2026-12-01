@@ -41,7 +41,7 @@ void AsyncOperation::untrack() noexcept {
     storedNext = nullptr;
 }
 
-void AsyncOperation::settle(polyglue_status status) noexcept {
+void AsyncOperation::settle(Status status) noexcept {
     terminal = status;
     untrack();
 
@@ -53,7 +53,7 @@ void AsyncOperation::settle(polyglue_status status) noexcept {
 }
 
 bool AsyncOperation::stop_requested() const noexcept {
-    return terminal == POLYGLUE_CANCELLED || context->closing || (cancellation && cancellation->requested);
+    return terminal == Status::Cancelled || context->closing || (cancellation && cancellation->requested);
 }
 
 }  // namespace polyglue

@@ -2,6 +2,7 @@
 #define POLYGLUE_SCALAR_ARRAY_HPP
 
 #include <polyglue/array.h>
+#include <polyglue/status-code.hpp>
 
 #include <cstdint>
 #include <new>
@@ -26,10 +27,10 @@ class ScalarArray {
 
     template <typename Element, bool List = false>
     static Value<Element, List> copy(polyglue_array_view source) {
-        const auto status = polyglue_array_validate(sequenceKind<Element, List>(), source);
+        const auto status = StatusCode::from(polyglue_array_validate(sequenceKind<Element, List>(), source));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         return materialize<Element, List>(source);
@@ -41,17 +42,17 @@ class ScalarArray {
         const auto reader = [](void* cookie, polyglue_array_view source) noexcept -> polyglue_status {
             try {
                 *static_cast<Value<Element, List>*>(cookie) = materialize<Element, List>(source);
-                return POLYGLUE_OK;
+                return StatusCode::code(Status::Ok);
             } catch (const std::bad_alloc&) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return StatusCode::code(Status::ResourceExhausted);
             } catch (...) {
-                return POLYGLUE_INVALID_DESCRIPTOR;
+                return StatusCode::code(Status::InvalidDescriptor);
             }
         };
-        const auto status = polyglue_array_read(owner, sequenceKind<Element, List>(), reader, &result);
+        const auto status = StatusCode::from(polyglue_array_read(owner, sequenceKind<Element, List>(), reader, &result));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         return result;

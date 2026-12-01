@@ -2,6 +2,7 @@
 #define POLYGLUE_PROVIDER_SCOPE_HPP
 
 #include <polyglue/abi.h>
+#include <polyglue/status-code.hpp>
 
 #include <exception>
 #include <vector>
@@ -15,7 +16,7 @@ class ProviderScope {
 
     ~ProviderScope() {
         for (const auto owner : owners) {
-            if (polyglue_provider_release(owner) != POLYGLUE_OK) {
+            if (StatusCode::from(polyglue_provider_release(owner)) != Status::Ok) {
                 std::terminate();
             }
         }
@@ -30,7 +31,7 @@ class ProviderScope {
         try {
             owners.push_back(owner);
         } catch (...) {
-            (void)polyglue_provider_release(owner);
+            (void)StatusCode::from(polyglue_provider_release(owner));
             throw;
         }
 

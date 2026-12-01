@@ -2,6 +2,7 @@
 #define POLYGLUE_CONTEXT_REFERENCE_HPP
 
 #include <polyglue/abi.h>
+#include <polyglue/status-code.hpp>
 
 #include <exception>
 #include <polyglue/runtime-error.hpp>
@@ -11,15 +12,15 @@ namespace polyglue::detail {
 class ContextReference {
    public:
     explicit ContextReference(polyglue_token ticket) {
-        const auto status = polyglue_context_reference(ticket, &storedOwned);
+        const auto status = StatusCode::from(polyglue_context_reference(ticket, &storedOwned));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
     }
 
     ~ContextReference() {
-        if (polyglue_context_reference_release(storedOwned) != POLYGLUE_OK) {
+        if (StatusCode::from(polyglue_context_reference_release(storedOwned)) != Status::Ok) {
             std::terminate();
         }
     }

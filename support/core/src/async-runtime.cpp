@@ -7,53 +7,53 @@
 
 namespace polyglue {
 
-polyglue_status Runtime::validateAsyncBinding(polyglue_token control, polyglue_token owner, polyglue_contract_id contract, std::uint32_t tableSize) {
+Status Runtime::validateAsyncBinding(detail::Token control, detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     std::shared_ptr<Provider> provider;
     return findAsyncBinding(control, owner, contract, tableSize, context, provider);
 }
 
-polyglue_status Runtime::findAsyncBinding(polyglue_token control, polyglue_token owner, polyglue_contract_id contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const {
+Status Runtime::findAsyncBinding(detail::Token control, detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const {
     const auto foundContext = findAdmission(control, context);
 
-    if (foundContext != POLYGLUE_OK) {
+    if (foundContext != Status::Ok) {
         return foundContext;
     }
 
-    const auto dynamic = check(owner, TicketKind::service) == POLYGLUE_OK;
+    const auto dynamic = check(owner, TicketKind::service) == Status::Ok;
     const auto foundProvider = dynamic ? findCallable(owner, provider) : findProvider(owner, TicketKind::provider, provider);
 
-    if (foundProvider != POLYGLUE_OK) {
+    if (foundProvider != Status::Ok) {
         return foundProvider;
     }
 
     if (control.context != owner.context) {
-        return POLYGLUE_INVALID_ORIGIN;
+        return Status::InvalidOrigin;
     }
 
     if (context->closing) {
-        return POLYGLUE_CLOSED_CONTEXT;
+        return Status::ClosedContext;
     }
 
     return validateContract(*provider, contract, tableSize);
 }
 
-polyglue_status Runtime::prepare(polyglue_token control, polyglue_token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_contract_id operationContract, polyglue_async_entry entry, polyglue_async_payload& arguments, polyglue_token& prepared) {
+Status Runtime::prepare(detail::Token control, detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_contract_id operationContract, polyglue_async_entry entry, polyglue_async_payload& arguments, detail::Token& prepared) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<Provider> provider;
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     const auto compatible = findAsyncBinding(control, owner, contract, tableSize, context, provider);
 
-    if (compatible != POLYGLUE_OK) {
+    if (compatible != Status::Ok) {
         return compatible;
     }
 
     const auto token = issue(control.context, TicketKind::prepared);
 
     if (token.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     state = std::make_shared<AsyncOperation>(context, operationContract);
@@ -62,10 +62,10 @@ polyglue_status Runtime::prepare(polyglue_token control, polyglue_token owner, p
     state->work->arguments.accept(arguments);
     state->track();
     prepared = token;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::start(polyglue_token prepared, const polyglue_token* token, polyglue_token& operation) {
+Status Runtime::start(detail::Token prepared, const detail::Token* token, TokenOutput operation) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
     polyglue_async_invocation invocation{};
@@ -74,17 +74,17 @@ polyglue_status Runtime::start(polyglue_token prepared, const polyglue_token* to
         const std::lock_guard lock(storedMutex);
         const auto found = findAsync(prepared, TicketKind::prepared, state);
 
-        if (found != POLYGLUE_OK) {
+        if (found != Status::Ok) {
             return found;
         }
 
         if (state->phase == AsyncPhase::revoked) {
             state->phase = AsyncPhase::used;
-            return POLYGLUE_CLOSED_CONTEXT;
+            return Status::ClosedContext;
         }
 
         if (state->phase != AsyncPhase::prepared) {
-            return POLYGLUE_INVALID_STATE;
+            return Status::InvalidState;
         }
 
         state->phase = AsyncPhase::used;
@@ -92,7 +92,7 @@ polyglue_status Runtime::start(polyglue_token prepared, const polyglue_token* to
         work = std::move(state->work);
 
         if (state->context->closing) {
-            return POLYGLUE_CLOSED_CONTEXT;
+            return Status::ClosedContext;
         }
 
         std::shared_ptr<CancellationState> cancellation;
@@ -101,29 +101,29 @@ polyglue_status Runtime::start(polyglue_token prepared, const polyglue_token* to
             const CancellationTicket* ticket = nullptr;
             const auto foundToken = findCancellation(*token, TicketKind::cancelToken, ticket);
 
-            if (foundToken != POLYGLUE_OK) {
+            if (foundToken != Status::Ok) {
                 return foundToken;
             }
 
             if (token->context != prepared.context) {
-                return POLYGLUE_INVALID_ORIGIN;
+                return Status::InvalidOrigin;
             }
 
             cancellation = ticket->state;
 
             if (cancellation->requested) {
-                return POLYGLUE_CANCELLED;
+                return Status::Cancelled;
             }
         }
 
         constexpr std::array kinds{TicketKind::operation, TicketKind::completion, TicketKind::execution, TicketKind::delivery};
-        std::array<polyglue_token, kinds.size()> owners{};
+        std::array<detail::Token, kinds.size()> owners{};
 
         for (std::size_t index = 0; index < kinds.size(); ++index) {
             owners[index] = issue(prepared.context, kinds[index]);
 
             if (owners[index].ticket == 0) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return Status::ResourceExhausted;
             }
         }
 
@@ -154,44 +154,46 @@ polyglue_status Runtime::start(polyglue_token prepared, const polyglue_token* to
         state->delivery = owners[3];
         state->track();
         const auto& binding = work->provider->descriptor();
-        invocation = {owners[1], owners[2], binding.table, binding.cookie, work->arguments.data()};
-        operation = owners[0];
+        invocation = {owners[1].abi(), owners[2].abi(), binding.table, binding.cookie, work->arguments.data()};
+        operation.publish(owners[0]);
     }
 
-    polyglue_status launched = POLYGLUE_PROVIDER_FAILED;
+    Status launched = Status::ProviderFailed;
 
     try {
-        launched = work->entry(&invocation);
+        launched = StatusCode::from(work->entry(&invocation));
     } catch (...) {
-        launched = POLYGLUE_PROVIDER_FAILED;
+        launched = Status::ProviderFailed;
     }
 
-    if (launched != POLYGLUE_OK) {
+    if (launched != Status::Ok) {
         polyglue_async_payload empty{};
-        const auto failure = AsyncStatus::validOutcome(launched) ? launched : POLYGLUE_PROVIDER_FAILED;
-        complete(invocation.completion, state->contract, failure, empty);
-        executionEnd(invocation.execution);
-        asyncRelease(invocation.execution, TicketKind::execution);
-        asyncRelease(invocation.completion, TicketKind::completion);
+        const auto failure = AsyncStatus::validOutcome(StatusCode::code(launched)) ? launched : Status::ProviderFailed;
+        const detail::Token completion(invocation.completion);
+        const detail::Token execution(invocation.execution);
+        complete(completion, state->contract, failure, empty);
+        executionEnd(execution);
+        asyncRelease(execution, TicketKind::execution);
+        asyncRelease(completion, TicketKind::completion);
     }
 
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::close(polyglue_token control) {
+Status Runtime::close(detail::Token control) {
     std::shared_ptr<Context> context;
 
     {
         const std::lock_guard lock(storedMutex);
         const auto status = findContext(control, context);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         // The process runtime lives until the process ends.
         if (isProcessContext(control.context)) {
-            return POLYGLUE_INVALID_STATE;
+            return Status::InvalidState;
         }
 
         context->closing = true;
@@ -213,7 +215,7 @@ polyglue_status Runtime::close(polyglue_token control) {
             const std::lock_guard lock(storedMutex);
 
             if (context->pendingOperations == nullptr) {
-                return context->drained() ? POLYGLUE_OK : POLYGLUE_DRAIN_PENDING;
+                return context->drained() ? Status::Ok : Status::DrainPending;
             }
 
             state = context->pendingOperations->shared_from_this();
@@ -223,7 +225,7 @@ polyglue_status Runtime::close(polyglue_token control) {
                 state->phase = AsyncPhase::revoked;
                 work = std::move(state->work);
             } else {
-                state->settle(POLYGLUE_CANCELLED);
+                state->settle(Status::Cancelled);
                 discardUnclaimed(*state, discarded);
                 state->notification.swap(ready);
             }
@@ -233,7 +235,7 @@ polyglue_status Runtime::close(polyglue_token control) {
     }
 }
 
-polyglue_status Runtime::asyncRelease(polyglue_token token, TicketKind kind) {
+Status Runtime::asyncRelease(detail::Token token, TicketKind kind) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
     AsyncPayload discarded;
@@ -241,7 +243,7 @@ polyglue_status Runtime::asyncRelease(polyglue_token token, TicketKind kind) {
     const std::lock_guard lock(storedMutex);
     const auto found = findAsync(token, kind, state);
 
-    if (found != POLYGLUE_OK) {
+    if (found != Status::Ok) {
         return found;
     }
 
@@ -256,18 +258,18 @@ polyglue_status Runtime::asyncRelease(polyglue_token token, TicketKind kind) {
             state->notification.swap(revoked);
 
             if (!state->terminal) {
-                state->settle(state->stop_requested() ? POLYGLUE_CANCELLED : POLYGLUE_HOST_LOST);
+                state->settle(state->stop_requested() ? Status::Cancelled : Status::HostLost);
                 discardUnclaimed(*state, discarded);
             }
             break;
         case TicketKind::execution:
             if (!state->executionEnded) {
-                return POLYGLUE_INVALID_STATE;
+                return Status::InvalidState;
             }
             break;
         case TicketKind::delivery:
             if (!state->terminal) {
-                state->settle(state->stop_requested() ? POLYGLUE_CANCELLED : POLYGLUE_HOST_LOST);
+                state->settle(state->stop_requested() ? Status::Cancelled : Status::HostLost);
             }
             state->payload.swap(discarded);
             state->delivery = {};
@@ -277,64 +279,64 @@ polyglue_status Runtime::asyncRelease(polyglue_token token, TicketKind kind) {
     }
 
     asyncTickets.erase(token.ticket);
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::cancel(polyglue_token operation) {
+Status Runtime::cancel(detail::Token operation) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload discarded;
     Notification ready;
     std::unique_lock lock(storedMutex);
     const auto found = findAsync(operation, TicketKind::operation, state);
 
-    if (found != POLYGLUE_OK) {
+    if (found != Status::Ok) {
         return found;
     }
 
     if (!state->terminal) {
-        state->settle(POLYGLUE_CANCELLED);
+        state->settle(Status::Cancelled);
         discardUnclaimed(*state, discarded);
         state->notification.swap(ready);
     }
 
     lock.unlock();
     ready.dispatch();
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::observe(polyglue_token operation, polyglue_status& terminal) {
+Status Runtime::observe(detail::Token operation, Status& terminal) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<AsyncOperation> state;
     const auto found = findAsync(operation, TicketKind::operation, state);
 
-    if (found != POLYGLUE_OK) {
+    if (found != Status::Ok) {
         return found;
     }
 
     if (!state->terminal && !state->stop_requested()) {
-        return POLYGLUE_NOT_READY;
+        return Status::NotReady;
     }
 
-    terminal = state->terminal.value_or(POLYGLUE_CANCELLED);
-    return POLYGLUE_OK;
+    terminal = state->terminal.value_or(Status::Cancelled);
+    return Status::Ok;
 }
 
-polyglue_status Runtime::watch(polyglue_token operation, polyglue_notification& notification) {
+Status Runtime::watch(detail::Token operation, polyglue_notification& notification) {
     std::shared_ptr<AsyncOperation> state;
     Notification ready;
     std::unique_lock lock(storedMutex);
     const auto found = findAsync(operation, TicketKind::operation, state);
 
-    if (found != POLYGLUE_OK) {
+    if (found != Status::Ok) {
         return found;
     }
 
     if (state->context->closing) {
-        return POLYGLUE_CLOSED_CONTEXT;
+        return Status::ClosedContext;
     }
 
     if (state->watched || state->claimed) {
-        return POLYGLUE_INVALID_STATE;
+        return Status::InvalidState;
     }
 
     state->watched = true;
@@ -346,36 +348,36 @@ polyglue_status Runtime::watch(polyglue_token operation, polyglue_notification& 
 
     lock.unlock();
     ready.dispatch();
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::complete(polyglue_token completion, polyglue_contract_id operationContract, polyglue_status status, polyglue_async_payload& payload) {
+Status Runtime::complete(detail::Token completion, polyglue_contract_id operationContract, Status status, polyglue_async_payload& payload) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload incoming;
     Notification ready;
     std::unique_lock lock(storedMutex);
     const auto found = findAsync(completion, TicketKind::completion, state);
 
-    if (found != POLYGLUE_OK) {
+    if (found != Status::Ok) {
         return found;
     }
 
     if (std::memcmp(operationContract.digest, state->contract.digest, sizeof(operationContract.digest)) != 0) {
-        return POLYGLUE_INCOMPATIBLE_CONTRACT;
+        return Status::IncompatibleContract;
     }
 
     incoming.accept(payload);
 
-    if (state->terminal == POLYGLUE_CANCELLED || (!state->terminal && state->stop_requested())) {
-        return POLYGLUE_CANCELLED;
+    if (state->terminal == Status::Cancelled || (!state->terminal && state->stop_requested())) {
+        return Status::Cancelled;
     }
 
-    if (state->terminal == POLYGLUE_HOST_LOST) {
-        return POLYGLUE_HOST_LOST;
+    if (state->terminal == Status::HostLost) {
+        return Status::HostLost;
     }
 
     if (state->canonical) {
-        return POLYGLUE_INVALID_STATE;
+        return Status::InvalidState;
     }
 
     state->canonical = status;
@@ -383,50 +385,50 @@ polyglue_status Runtime::complete(polyglue_token completion, polyglue_contract_i
     state->notification.swap(ready);
     lock.unlock();
     ready.dispatch();
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::retainCompletion(polyglue_token completion, polyglue_token& retained) {
+Status Runtime::retainCompletion(detail::Token completion, detail::Token& retained) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<AsyncOperation> state;
     const auto found = findAsync(completion, TicketKind::completion, state);
 
-    if (found != POLYGLUE_OK) {
+    if (found != Status::Ok) {
         return found;
     }
 
     const auto token = issue(completion.context, TicketKind::completion);
 
     if (token.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     asyncTickets.emplace(token.ticket, AsyncTicket{token.context, state});
     retained = token;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::executionCancelled(polyglue_token execution, std::uint8_t& cancelled) {
+Status Runtime::executionCancelled(detail::Token execution, std::uint8_t& cancelled) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<AsyncOperation> state;
     const auto found = findAsync(execution, TicketKind::execution, state);
 
-    if (found != POLYGLUE_OK) {
+    if (found != Status::Ok) {
         return found;
     }
 
     cancelled = state->stop_requested();
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::executionEnd(polyglue_token execution) {
+Status Runtime::executionEnd(detail::Token execution) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
     Notification ready;
     std::unique_lock lock(storedMutex);
     const auto found = findAsync(execution, TicketKind::execution, state);
 
-    if (found != POLYGLUE_OK) {
+    if (found != Status::Ok) {
         return found;
     }
 
@@ -434,83 +436,83 @@ polyglue_status Runtime::executionEnd(polyglue_token execution) {
     work = std::move(state->work);
 
     if (!state->canonical && !state->terminal) {
-        state->canonical = POLYGLUE_PROVIDER_FAILED;
+        state->canonical = Status::ProviderFailed;
         state->notification.swap(ready);
     }
 
     lock.unlock();
     ready.dispatch();
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::claimDelivery(polyglue_token operation, polyglue_contract_id operationContract, polyglue_async_delivery& delivery) {
+Status Runtime::claimDelivery(detail::Token operation, polyglue_contract_id operationContract, polyglue_async_delivery& delivery) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<AsyncOperation> state;
     const auto found = findAsync(operation, TicketKind::operation, state);
 
-    if (found != POLYGLUE_OK) {
+    if (found != Status::Ok) {
         return found;
     }
 
     if (std::memcmp(operationContract.digest, state->contract.digest, sizeof(operationContract.digest)) != 0) {
-        return POLYGLUE_INCOMPATIBLE_CONTRACT;
+        return Status::IncompatibleContract;
     }
 
     if (state->terminal || state->claimed) {
-        return state->terminal == POLYGLUE_CANCELLED ? POLYGLUE_CANCELLED : POLYGLUE_INVALID_STATE;
+        return state->terminal == Status::Cancelled ? Status::Cancelled : Status::InvalidState;
     }
 
     if (state->stop_requested()) {
-        return POLYGLUE_CANCELLED;
+        return Status::Cancelled;
     }
 
     if (!state->canonical) {
-        return POLYGLUE_NOT_READY;
+        return Status::NotReady;
     }
 
     auto& ticket = asyncTickets.at(state->delivery.ticket);
     ticket.reserved = false;
     state->claimed = true;
-    delivery = {state->delivery, *state->canonical, state->payload.data()};
-    return POLYGLUE_OK;
+    delivery = {state->delivery.abi(), StatusCode::code(*state->canonical), state->payload.data()};
+    return Status::Ok;
 }
 
-polyglue_status Runtime::commitDelivery(polyglue_token delivery, polyglue_status materialized) {
+Status Runtime::commitDelivery(detail::Token delivery, Status materialized) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<AsyncOperation> state;
     const auto found = findAsync(delivery, TicketKind::delivery, state);
 
-    if (found != POLYGLUE_OK) {
+    if (found != Status::Ok) {
         return found;
     }
 
     if (state->terminal) {
-        return state->terminal == POLYGLUE_CANCELLED || state->terminal == POLYGLUE_HOST_LOST ? *state->terminal : POLYGLUE_INVALID_STATE;
+        return state->terminal == Status::Cancelled || state->terminal == Status::HostLost ? *state->terminal : Status::InvalidState;
     }
 
     if (state->stop_requested()) {
-        return POLYGLUE_CANCELLED;
+        return Status::Cancelled;
     }
 
-    state->settle(materialized == POLYGLUE_OK ? *state->canonical : materialized);
-    return POLYGLUE_OK;
+    state->settle(materialized == Status::Ok ? *state->canonical : materialized);
+    return Status::Ok;
 }
 
-polyglue_status Runtime::findAsync(polyglue_token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const {
+Status Runtime::findAsync(detail::Token token, TicketKind kind, std::shared_ptr<AsyncOperation>& operation) const {
     const auto status = check(token, kind);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     const auto entry = asyncTickets.find(token.ticket);
 
     if (entry == asyncTickets.end() || entry->second.context != token.context || entry->second.reserved) {
-        return POLYGLUE_STALE_HANDLE;
+        return Status::StaleHandle;
     }
 
     operation = entry->second.operation;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
 void Runtime::discardUnclaimed(AsyncOperation& operation, AsyncPayload& discarded) {

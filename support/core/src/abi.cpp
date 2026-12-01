@@ -125,7 +125,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_attachment_submit(polyglue_tok
     }
 
     // A rejected task stays with the caller, so any scheduler failure maps to one rejection status.
-    return executor->submit(task) == POLYGLUE_OK ? POLYGLUE_OK : POLYGLUE_SCHEDULER_REJECTED;
+    return executor->submit(task) == polyglue::Status::Ok ? POLYGLUE_OK : POLYGLUE_SCHEDULER_REJECTED;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_attachment_close(polyglue_token attachment) {
@@ -291,7 +291,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_end(polyglue_token prod
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return AbiBoundary::withStream(producer, TicketKind::streamProducer, [status](polyglue::Stream& stream) { return stream.end(status); });
+    return AbiBoundary::withStream(producer, TicketKind::streamProducer, [status](polyglue::Stream& stream) { return stream.end(polyglue::StatusCode::from(status)); });
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_release(polyglue_token ticket) {

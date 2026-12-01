@@ -5,7 +5,7 @@
 
 namespace polyglue {
 
-polyglue_status ServiceSlots::claim(const ServiceKey& key, ServiceSlot*& slot) {
+Status ServiceSlots::claim(const ServiceKey& key, ServiceSlot*& slot) {
     const auto found = slots.find(key.identity);
 
     if (found != slots.end()) {
@@ -14,30 +14,30 @@ polyglue_status ServiceSlots::claim(const ServiceKey& key, ServiceSlot*& slot) {
     }
 
     slot = &slots.emplace(key.identity, ServiceSlot{key, nullptr, {}}).first->second;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status ServiceSlots::find(const ServiceKey& key, ServiceSlot*& slot) {
+Status ServiceSlots::find(const ServiceKey& key, ServiceSlot*& slot) {
     const auto found = slots.find(key.identity);
 
     if (found == slots.end()) {
         slot = nullptr;
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     slot = &found->second;
     return compatible(found->second, key);
 }
 
-polyglue_status ServiceSlots::resolve(const ServiceKey& key, std::shared_ptr<Provider>& provider) const {
+Status ServiceSlots::resolve(const ServiceKey& key, std::shared_ptr<Provider>& provider) const {
     const auto found = slots.find(key.identity);
 
     if (found == slots.end() || !found->second.provider) {
-        return POLYGLUE_MISSING_SERVICE;
+        return Status::MissingService;
     }
 
     provider = found->second.provider;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
 void ServiceSlots::install(ServiceSlot& slot, std::shared_ptr<Provider> provider, std::vector<std::shared_ptr<Provider>>& displaced, std::vector<std::shared_ptr<ServiceObserver>>& signaled) {
@@ -93,12 +93,12 @@ void ServiceSlots::removeHost(const Attachment& host, std::vector<std::shared_pt
 }
 
 // One identity names one contract, so a different contract under the same name is an error and never a second service.
-polyglue_status ServiceSlots::compatible(const ServiceSlot& slot, const ServiceKey& key) {
+Status ServiceSlots::compatible(const ServiceSlot& slot, const ServiceKey& key) {
     if (!slot.key.sameContract(key)) {
-        return POLYGLUE_INCOMPATIBLE_CONTRACT;
+        return Status::IncompatibleContract;
     }
 
-    return slot.key.tableSize == key.tableSize ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_ABI;
+    return slot.key.tableSize == key.tableSize ? Status::Ok : Status::IncompatibleAbi;
 }
 
 }  // namespace polyglue

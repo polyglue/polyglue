@@ -2,88 +2,88 @@
 
 namespace polyglue {
 
-polyglue_status Runtime::createCancellation(polyglue_token control, polyglue_token& source) {
+Status Runtime::createCancellation(detail::Token control, detail::Token& source) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     const auto status = findAdmission(control, context);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     if (context->closing) {
-        return POLYGLUE_CLOSED_CONTEXT;
+        return Status::ClosedContext;
     }
 
     const auto ticket = issue(control.context, TicketKind::cancelSource);
 
     if (ticket.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     auto state = std::make_shared<CancellationState>(context);
     cancellationTickets.emplace(ticket.ticket, CancellationTicket{ticket.context, std::move(state), nullptr});
     source = ticket;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::retainCancellation(polyglue_token owner, TicketKind kind, polyglue_token& token) {
+Status Runtime::retainCancellation(detail::Token owner, TicketKind kind, detail::Token& token) {
     const std::lock_guard lock(storedMutex);
     const CancellationTicket* entry = nullptr;
     const auto status = findCancellation(owner, kind, entry);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     if (entry->state->context->closing) {
-        return POLYGLUE_CLOSED_CONTEXT;
+        return Status::ClosedContext;
     }
 
     const auto ticket = issue(owner.context, TicketKind::cancelToken);
 
     if (ticket.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     cancellationTickets.emplace(ticket.ticket, CancellationTicket{ticket.context, entry->state, nullptr});
     token = ticket;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::cancellationRequested(polyglue_token token, std::uint8_t& requested) {
+Status Runtime::cancellationRequested(detail::Token token, std::uint8_t& requested) {
     const std::lock_guard lock(storedMutex);
     const CancellationTicket* entry = nullptr;
     const auto status = findCancellation(token, TicketKind::cancelToken, entry);
 
-    if (status == POLYGLUE_OK) {
+    if (status == Status::Ok) {
         requested = entry->state->requested;
     }
 
     return status;
 }
 
-polyglue_status Runtime::subscribeCancellation(polyglue_token token, polyglue_notification& notification, polyglue_token& observer) {
+Status Runtime::subscribeCancellation(detail::Token token, polyglue_notification& notification, detail::Token& observer) {
     std::shared_ptr<CancellationState> state;
     std::shared_ptr<CancellationObserver> registered;
     std::unique_lock lock(storedMutex);
     const CancellationTicket* entry = nullptr;
     const auto status = findCancellation(token, TicketKind::cancelToken, entry);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     state = entry->state;
 
     if (state->context->closing) {
-        return POLYGLUE_CLOSED_CONTEXT;
+        return Status::ClosedContext;
     }
 
     const auto ticket = issue(token.context, TicketKind::cancelObserver);
 
     if (ticket.ticket == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 
     registered = std::make_shared<CancellationObserver>();
@@ -113,10 +113,10 @@ polyglue_status Runtime::subscribeCancellation(polyglue_token token, polyglue_no
         dispatchCancellation(*registered);
     }
 
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::requestCancellation(polyglue_token source) {
+Status Runtime::requestCancellation(detail::Token source) {
     std::shared_ptr<CancellationState> state;
 
     {
@@ -124,18 +124,18 @@ polyglue_status Runtime::requestCancellation(polyglue_token source) {
         const CancellationTicket* entry = nullptr;
         const auto status = findCancellation(source, TicketKind::cancelSource, entry);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         state = entry->state;
 
         if (state->context->closing) {
-            return POLYGLUE_CLOSED_CONTEXT;
+            return Status::ClosedContext;
         }
 
         if (state->requested) {
-            return POLYGLUE_OK;
+            return Status::Ok;
         }
 
         state->requested = true;
@@ -151,7 +151,7 @@ polyglue_status Runtime::requestCancellation(polyglue_token source) {
             const std::lock_guard lock(storedMutex);
 
             if (state->context->closing || state->pending.empty()) {
-                return POLYGLUE_OK;
+                return Status::Ok;
             }
 
             observer = std::move(state->pending.front());
@@ -160,7 +160,7 @@ polyglue_status Runtime::requestCancellation(polyglue_token source) {
             operation = observer->operation.lock();
 
             if (operation) {
-                operation->settle(POLYGLUE_CANCELLED);
+                operation->settle(Status::Cancelled);
                 discardUnclaimed(*operation, discarded);
                 operation->notification.swap(ready);
             } else {
@@ -184,14 +184,14 @@ void Runtime::dispatchCancellation(CancellationObserver& observer) {
     observer.dispatching = false;
 }
 
-polyglue_status Runtime::releaseCancellation(polyglue_token token, TicketKind kind) {
+Status Runtime::releaseCancellation(detail::Token token, TicketKind kind) {
     std::shared_ptr<CancellationState> state;
     Notification discarded;
     const std::lock_guard lock(storedMutex);
     const CancellationTicket* entry = nullptr;
     const auto status = findCancellation(token, kind, entry);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
@@ -201,7 +201,7 @@ polyglue_status Runtime::releaseCancellation(polyglue_token token, TicketKind ki
         auto& observer = *entry->observer;
 
         if (observer.dispatching) {
-            return POLYGLUE_DRAIN_PENDING;
+            return Status::DrainPending;
         }
 
         if (observer.queued) {
@@ -212,24 +212,24 @@ polyglue_status Runtime::releaseCancellation(polyglue_token token, TicketKind ki
     }
 
     cancellationTickets.erase(token.ticket);
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status Runtime::findCancellation(polyglue_token token, TicketKind kind, const CancellationTicket*& ticket) const {
+Status Runtime::findCancellation(detail::Token token, TicketKind kind, const CancellationTicket*& ticket) const {
     const auto status = check(token, kind);
 
-    if (status != POLYGLUE_OK) {
+    if (status != Status::Ok) {
         return status;
     }
 
     const auto entry = cancellationTickets.find(token.ticket);
 
     if (entry == cancellationTickets.end() || entry->second.context != token.context) {
-        return POLYGLUE_STALE_HANDLE;
+        return Status::StaleHandle;
     }
 
     ticket = &entry->second;
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
 }  // namespace polyglue

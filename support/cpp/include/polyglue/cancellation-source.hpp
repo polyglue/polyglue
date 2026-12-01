@@ -2,6 +2,7 @@
 #define POLYGLUE_CANCELLATION_SOURCE_HPP
 
 #include <polyglue/cancellation.h>
+#include <polyglue/status-code.hpp>
 
 #include <polyglue/cancellation-abi.hpp>
 #include <polyglue/cancellation-token.hpp>
@@ -14,34 +15,34 @@ namespace polyglue {
 class CancellationSource {
    public:
     CancellationSource() {
-        const auto status = polyglue_cancel_source_create(detail::Runtime::context(), &storedSource);
+        const auto status = StatusCode::from(polyglue_cancel_source_create(detail::Runtime::context(), &storedSource));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
     }
 
     CancellationSource(const CancellationSource&) = delete;
     CancellationSource& operator=(const CancellationSource&) = delete;
 
-    ~CancellationSource() { (void)polyglue_cancel_source_release(storedSource); }
+    ~CancellationSource() { (void)StatusCode::from(polyglue_cancel_source_release(storedSource)); }
 
     CancellationToken token() const {
         polyglue_token token{};
-        const auto status = polyglue_cancel_source_token(storedSource, &token);
+        const auto status = StatusCode::from(polyglue_cancel_source_token(storedSource, &token));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         return detail::CancellationAbi::adopt(token);
     }
 
     void cancel() {
-        const auto status = polyglue_cancel_source_request(storedSource);
+        const auto status = StatusCode::from(polyglue_cancel_source_request(storedSource));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
     }
 

@@ -36,7 +36,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_start_observing(polyglue
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return AbiBoundary::callRuntime(&Runtime::start, prepared, &cancellation, *operation);
+    const polyglue::detail::Token token(cancellation);
+    return AbiBoundary::callRuntime(&Runtime::start, prepared, &token, *operation);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_async_prepared_release(polyglue_token prepared) {
@@ -53,7 +54,10 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_observe(polyglue_token o
     }
 
     *terminal = 0;
-    return AbiBoundary::callRuntime(&Runtime::observe, operation, *terminal);
+    auto observed = polyglue::Status::Ok;
+    const auto status = AbiBoundary::callRuntime(&Runtime::observe, operation, observed);
+    *terminal = polyglue::StatusCode::code(observed);
+    return status;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_async_watch(polyglue_token operation, polyglue_notification* notification) {
@@ -77,7 +81,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_complete(polyglue_token 
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return AbiBoundary::callRuntime(&Runtime::complete, completion, operationContract, status, *payload);
+    return AbiBoundary::callRuntime(&Runtime::complete, completion, operationContract, polyglue::StatusCode::from(status), *payload);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_async_completion_retain(polyglue_token completion, polyglue_token* retained) {
@@ -123,7 +127,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_delivery_commit(polyglue
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    return AbiBoundary::callRuntime(&Runtime::commitDelivery, delivery, materialized);
+    return AbiBoundary::callRuntime(&Runtime::commitDelivery, delivery, polyglue::StatusCode::from(materialized));
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_async_delivery_release(polyglue_token delivery) {

@@ -2,6 +2,7 @@
 #define POLYGLUE_DATA_REF_HPP
 
 #include <polyglue/data.h>
+#include <polyglue/status-code.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -35,13 +36,13 @@ class DataRef {
     // New storage belongs to the process runtime, like every service.
     static DataRef allocate(std::uint64_t size) {
         polyglue_token owner{};
-        check(polyglue_data_allocate(detail::Runtime::context(), size, &owner));
+        check(StatusCode::from(polyglue_data_allocate(detail::Runtime::context(), size, &owner)));
         return DataRef(owner);
     }
 
     static DataRef copy(std::span<const std::uint8_t> bytes) {
         polyglue_token owner{};
-        check(polyglue_data_copy(detail::Runtime::context(), polyglue_bytes_view{bytes.data(), bytes.size()}, &owner));
+        check(StatusCode::from(polyglue_data_copy(detail::Runtime::context(), polyglue_bytes_view{bytes.data(), bytes.size()}, &owner)));
         return DataRef(owner);
     }
 
@@ -49,26 +50,26 @@ class DataRef {
 
     std::uint64_t size() const {
         std::uint64_t size = 0;
-        check(polyglue_data_size(storedToken, &size));
+        check(StatusCode::from(polyglue_data_size(storedToken, &size)));
         return size;
     }
 
     DataRef slice(std::uint64_t offset, std::uint64_t length) const {
         polyglue_token slice{};
-        check(polyglue_data_slice(storedToken, offset, length, &slice));
+        check(StatusCode::from(polyglue_data_slice(storedToken, offset, length, &slice)));
         return DataRef(slice);
     }
 
     template <typename Reader>
     void read(Reader&& reader) const {
         Call<Reader, std::span<const std::uint8_t>> call{reader, nullptr};
-        finish(polyglue_data_read(storedToken, Call<Reader, std::span<const std::uint8_t>>::template run<polyglue_bytes_view>, &call), call.error);
+        finish(StatusCode::from(polyglue_data_read(storedToken, Call<Reader, std::span<const std::uint8_t>>::template run<polyglue_bytes_view>, &call)), call.error);
     }
 
     template <typename Writer>
     void write(Writer&& writer) {
         Call<Writer, std::span<std::uint8_t>> call{writer, nullptr};
-        finish(polyglue_data_write(storedToken, Call<Writer, std::span<std::uint8_t>>::template run<polyglue_mutable_bytes_view>, &call), call.error);
+        finish(StatusCode::from(polyglue_data_write(storedToken, Call<Writer, std::span<std::uint8_t>>::template run<polyglue_mutable_bytes_view>, &call)), call.error);
     }
 
     // An explicit copy of the bytes into an independent vector.
@@ -96,27 +97,27 @@ class DataRef {
 
             try {
                 call.function(View(view.data, static_cast<std::size_t>(view.size)));
-                return POLYGLUE_OK;
+                return StatusCode::code(Status::Ok);
             } catch (...) {
                 call.error = std::current_exception();
-                return POLYGLUE_PROVIDER_FAILED;
+                return StatusCode::code(Status::ProviderFailed);
             }
         }
     };
 
     static DataRef create(polyglue_status (*derive)(polyglue_token, polyglue_token*), polyglue_token owner) {
         polyglue_token derived{};
-        check(derive(owner, &derived));
+        check(StatusCode::from(derive(owner, &derived)));
         return DataRef(derived);
     }
 
-    static void check(polyglue_status status) {
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+    static void check(Status status) {
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
     }
 
-    static void finish(polyglue_status status, const std::exception_ptr& error) {
+    static void finish(Status status, const std::exception_ptr& error) {
         if (error) {
             std::rethrow_exception(error);
         }

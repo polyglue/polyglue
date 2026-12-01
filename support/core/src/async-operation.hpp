@@ -1,6 +1,9 @@
 #ifndef POLYGLUE_ASYNC_OPERATION_HPP
 #define POLYGLUE_ASYNC_OPERATION_HPP
 
+#include <polyglue/status.hpp>
+#include <polyglue/token.hpp>
+
 #include <memory>
 #include <optional>
 
@@ -22,7 +25,7 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
 
     void track() noexcept;
     void untrack() noexcept;
-    void settle(polyglue_status status) noexcept;
+    void settle(Status status) noexcept;
     bool stop_requested() const noexcept;
 
     const std::shared_ptr<Context> context;
@@ -33,9 +36,9 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     AsyncPayload payload;
     Notification notification;
     AsyncPhase phase = AsyncPhase::prepared;
-    std::optional<polyglue_status> canonical;
-    std::optional<polyglue_status> terminal;
-    polyglue_token delivery{};
+    std::optional<Status> canonical;
+    std::optional<Status> terminal;
+    detail::Token delivery{};
     bool executionEnded = false;
     bool claimed = false;
     bool watched = false;

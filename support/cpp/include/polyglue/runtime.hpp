@@ -2,6 +2,7 @@
 #define POLYGLUE_RUNTIME_HPP
 
 #include <polyglue/service.h>
+#include <polyglue/status-code.hpp>
 
 #include <polyglue/runtime-error.hpp>
 
@@ -14,10 +15,10 @@ class Runtime {
 
     static polyglue_token context() {
         polyglue_token token{};
-        const auto status = polyglue_runtime_context(&token);
+        const auto status = StatusCode::from(polyglue_runtime_context(&token));
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         return token;
