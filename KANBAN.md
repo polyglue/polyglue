@@ -2,9 +2,9 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (119 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (79 tasks, 30 days) |
+| TODO (118 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (1 task) | DONE (79 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-525 · Use camelCase for every C, C++ and Objective-C++ variable, parameter and member](#kb-525)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 | **[KB-525 · Use camelCase for every C, C++ and Objective-C++ variable, parameter and member](#kb-525)**<br>🔴 critical · `refactor` · 7/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-524 · Implement and use the media player service in every language](#kb-524)**<br>🟠 high · `docs` · 7/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-523 · Generate the service slot API for JS/TS on WASM](#kb-523)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 | — | — | — | — | **[KB-522 · Generate the service slot API for Dart](#kb-522)**<br>🟠 high · `feature` · 7/10 |
@@ -122,7 +122,6 @@
 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | — |
 | **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 | — | — | — | — | — |
 | **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 | — | — | — | — | — |
-| **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | — |
 
 <!-- KANBAN:BOARD:END -->
 
@@ -4561,10 +4560,11 @@ Expose the section 14 service slots in Objective-C with generated class methods 
 ### KB-517
 
 - **Title:** Remove repeated `@class` and `#import` lines from generated Objective-C headers
-- **Status:** todo
+- **Status:** testing
 - **Type:** bug
 - **Priority:** low
 - **Complexity:** 2
+- **Progress:** The interface header now takes its imports and forward class declarations from sorted, de-duplicated lists in the Objective-C profile. Headers generated from every Objective-C example have no repeated `@class`, `#import` or `#include` line, and the Objective-C generation tests pass. Waiting for the hosted Objective-C and Swift workflows to compile them.
 
 #### Description
 
@@ -4848,6 +4848,7 @@ The owner wants each support library to follow its own language's naming. The C 
 
 - [ ] No public C++, Swift, Objective-C, Kotlin, Dart or JS/TS declaration, generated or in the support libraries, names a `polyglue_` type or a `POLYGLUE_` constant.
 - [ ] Each language reports failures through its own status enum, and the docs and examples use it.
+- [ ] Inside the C++ support libraries and generated C++ glue, C types such as `polyglue_status` and `polyglue_token` appear only in the C headers, the `extern "C"` signatures and the conversion at that boundary. Classes use `polyglue::Status` and C++ types for tokens and views.
 - [ ] Every target workflow passes.
 
 #### Attachments

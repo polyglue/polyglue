@@ -3,6 +3,7 @@ import re
 from jinja2 import Environment
 
 from polyglue.native_defaults import objc_default
+from polyglue.native_interface import NativeInterface
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
@@ -138,6 +139,17 @@ class ObjcProfile:
 
     def parameter_type(self, native_type: NativeType) -> str:
         return self.type(native_type) + (" _Nullable" if native_type.optional_payload is not None else "")
+
+    @staticmethod
+    def interface_imports(interface: NativeInterface) -> list[str]:
+        types = [native_type for operation in interface.operations for native_type in (*(argument.type for argument in operation.arguments), operation.result)]
+        arrays = {ObjcProfile.stem((native_type.optional_payload or native_type).c_name) for native_type in types if ObjcProfile.is_array(native_type.optional_payload or native_type)}
+        nominals = {ObjcProfile.stem(native_type.c_name) for native_type in types if native_type.nominal}
+        return sorted(arrays | nominals)
+
+    def interface_classes(self, interface: NativeInterface) -> list[str]:
+        types = [native_type for operation in interface.operations for native_type in (*(argument.type for argument in operation.arguments), operation.result)]
+        return sorted({f"{self.prefix}{(native_type.optional_payload or native_type).cpp_name}" for native_type in types if (native_type.optional_payload or native_type).record})
 
     @staticmethod
     def stem(c_name: str) -> str:
