@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (119 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (78 tasks, 30 days) |
+| TODO (120 tasks) | DOING (1 task) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (78 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-515 · Give every C++ function an owning class and namespace](#kb-515)**<br>🟠 high · `refactor` · 5/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-525 · Use camelCase for every C, C++ and Objective-C++ variable, parameter and member](#kb-525)**<br>🔴 critical · `refactor` · 7/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-524 · Implement and use the media player service in every language](#kb-524)**<br>🟠 high · `docs` · 7/10 |
@@ -60,28 +60,29 @@
 | **[KB-510 · Generate sets, maps and uuid keys on the managed targets](#kb-510)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-353 · Take module identity from the YAML manifest](#kb-353)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-512 · Pass references to interfaces with async operations in C and C++](#kb-512)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-352 · P0 · Compile and run the first generated native and mobile bindings](#kb-352)**<br>🔴 critical · `feature` · 8/10 |
 | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-351 · P0 · Resolve specialization aliases in source type identity](#kb-351)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
-| **[KB-366 · Generate static operations in C and C++](#kb-366)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
-| **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-405 · Implement `targets.dart.integer_profile`](#kb-405)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-408 · Publish a machine-readable configuration schema with setting origins](#kb-408)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-411 · Configure the Swift argument label policy](#kb-411)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-412 · Implement the `targets.objc.swift_names` flags](#kb-412)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-414 · Name Dart entry files from the module and stop hardcoding the pubspec version](#kb-414)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-417 · Resolve acronyms and digits in generated names](#kb-417)**<br>🟡 medium · `fix` · 3/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-418 · Escape reserved words and report name collisions with both spans](#kb-418)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-419 · Configure formatting keys](#kb-419)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-420 · Emit generated-file headers](#kb-420)**<br>🟡 medium · `feature` · 2/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
-| **[KB-424 · Allocate private helper names without reserving user identifiers](#kb-424)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | — | — | — | — | **[KB-350 · P0 · Validate interface instance capability at source analysis](#kb-350)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-349 · P0 · Analyze YAML-selected IDL sources from the installed CLI](#kb-349)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-366 · Generate static operations in C and C++](#kb-366)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-348 · P0 · Bootstrap the locked Python package and test workflow](#kb-348)**<br>🔴 critical · `build` · 4/10 |
+| **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-347 · P0 · Validate local source overload signatures](#kb-347)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 | — | — | — | — | **[KB-346 · P0 · Reject direct recursive source value layouts](#kb-346)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-345 · P0 · Reject cyclic source interface inheritance](#kb-345)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-344 · P0 · Materialize source scalar values and resolved collection keys](#kb-344)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-343 · P0 · Validate resolved source value-reference types](#kb-343)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-342 · P0 · Bind constant and enum member references and detect cycles](#kb-342)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-341 · P0 · Validate exact floating literals and direct collection keys](#kb-341)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-340 · P0 · Validate direct scalar and collection literals](#kb-340)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-339 · P0 · Validate declaration members and enum/flags values](#kb-339)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-405 · Implement `targets.dart.integer_profile`](#kb-405)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-338 · P0 · Validate direct and nested source value positions](#kb-338)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-408 · Publish a machine-readable configuration schema with setting origins](#kb-408)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-337 · P0 · Validate source type references and generic arity](#kb-337)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-411 · Configure the Swift argument label policy](#kb-411)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-336 · P0 · Preserve complete typed IDL declaration syntax](#kb-336)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-412 · Implement the `targets.objc.swift_names` flags](#kb-412)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-335 · P0 · Integrate selected source-module analysis](#kb-335)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-414 · Name Dart entry files from the module and stop hardcoding the pubspec version](#kb-414)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-334 · P0 · Discover module-relative IDL sources and exclusions](#kb-334)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-333 · P0 · Load bounded UTF-8 source files across modules](#kb-333)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-417 · Resolve acronyms and digits in generated names](#kb-417)**<br>🟡 medium · `fix` · 3/10 | — | — | — | — | **[KB-332 · P0 · Resolve dependency closure and bind source scopes](#kb-332)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-418 · Escape reserved words and report name collisions with both spans](#kb-418)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-331 · P0 · Bind source imports and resolve top-level names](#kb-331)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-419 · Configure formatting keys](#kb-419)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-011 · Predeclare source symbols](#kb-011)**<br>🔴 critical · `feature` · 4/10 |
+| **[KB-420 · Emit generated-file headers](#kb-420)**<br>🟡 medium · `feature` · 2/10 | — | — | — | — | **[KB-009 · Normalize typed module headers and imports](#kb-009)**<br>🔴 critical · `feature` · 3/10 |
+| **[KB-424 · Allocate private helper names without reserving user identifiers](#kb-424)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | — |
 | **[KB-427 · Apply `@swift.name` and `@swift.label`](#kb-427)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-428 · Apply `@objc.selector`](#kb-428)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | — |
 | **[KB-430 · Apply `@platform.apple` and enforce availability](#kb-430)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | — |
@@ -4827,6 +4828,28 @@ The Kotlin service slots hold JNI global references for each Kotlin implementati
 
 - None
 
+### KB-528
+
+- **Title:** Keep C ABI names out of every non-C public API
+- **Status:** todo
+- **Type:** refactor
+- **Priority:** high
+- **Complexity:** 7
+
+#### Description
+
+The owner wants each support library to follow its own language's naming. The C ABI keeps `polyglue_` types and functions and `POLYGLUE_` constants, because C has no namespaces, but those names leak into the other public APIs today. C++ throws `RuntimeError(polyglue_status)`, callers compare its `status()` with `POLYGLUE_OK` and `POLYGLUE_MISSING_SERVICE`, and the C++ headers expose `polyglue_token`, `polyglue_bytes_view`, `polyglue_array_view` and `polyglue_notification`. Give C++ a PascalCase `polyglue::Status` enum class, make `RuntimeError` carry it, hide tokens behind RAII classes and use `std::span` and `std::string_view` for views. Give Swift, Kotlin, Dart, JS/TS and Objective-C the same status as an idiomatic enum, such as `PolyGlueError.missingService` in Swift and a `PolyGlueStatus` `NS_ENUM` in Objective-C. Only the C API and the boundary code inside the support libraries and generated glue use the C names. Swift's raw tokens are tracked by [KB-422](#kb-422).
+
+#### Acceptance criteria
+
+- [ ] No public C++, Swift, Objective-C, Kotlin, Dart or JS/TS declaration, generated or in the support libraries, names a `polyglue_` type or a `POLYGLUE_` constant.
+- [ ] Each language reports failures through its own status enum, and the docs and examples use it.
+- [ ] Every target workflow passes.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -4849,7 +4872,7 @@ The Kotlin service slots hold JNI global references for each Kotlin implementati
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-528. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-529. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
