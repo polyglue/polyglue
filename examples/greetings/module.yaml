@@ -4,7 +4,8 @@ sources: [greetings.idl]
 targets:
   cpp:
     namespace: app::greetings
-  swift: {}
+  swift:
+    module: GreetingsBindings
   objc: {}
   kotlin:
     package: polyglue.example.greetings

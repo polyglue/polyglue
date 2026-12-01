@@ -1,12 +1,14 @@
 #!/bin/sh
 # Compiles one generated Swift bundle into a static Swift module, after the PolyGlue support module it shares with every other bundle.
-# Usage: swift-module.sh <bundle> <module name> <modules directory> [extra swiftc arguments...]
+# The module name comes from the bundle, whose C header is native-abi/<module>.h, so it always matches targets.swift.module.
+# Usage: swift-module.sh <bundle> <modules directory> [extra swiftc arguments...]
 set -eu
 
 bundle="$1"
-module="$2"
-modules="$3"
-shift 3
+modules="$2"
+shift 2
+header=$(ls "$bundle"/native-abi/*.h)
+module=$(basename "$header" .h)
 mkdir -p "$modules"
 common="-swift-version 6 -warnings-as-errors -package-name PolyGlue -module-cache-path $modules/cache -I $modules -I $bundle/native-abi -Xcc -I$bundle/support/c/include"
 

@@ -1,4 +1,4 @@
-import 'package:polyglue_generated_player/polyglue.dart';
+import 'package:polyglue_generated_player/polyglue_generated_player.dart';
 
 /// Keeps time like a real player. A Flutter app would wrap an audio plugin the same way. Dart implementations run on their isolate, so no lock is needed.
 final class DartMediaPlayer implements MediaPlayer {

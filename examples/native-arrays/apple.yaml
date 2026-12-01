@@ -2,5 +2,6 @@ module:
   name: arrays
 sources: [arrays.idl, apple/*.idl]
 targets:
-  swift: {}
+  swift:
+    module: ArrayBindings
   cpp: {}

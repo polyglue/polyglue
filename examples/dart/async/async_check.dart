@@ -2,7 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:polyglue_generated_async_example/polyglue.dart';
+import 'package:polyglue_generated_async_example/polyglue_generated_async_example.dart';
 
 void check(bool condition, String message) {
   if (!condition) {

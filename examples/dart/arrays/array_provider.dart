@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:polyglue_generated_arrays/polyglue.dart';
+import 'package:polyglue_generated_arrays/polyglue_generated_arrays.dart';
 
 final class ArrayProvider implements SyncStore {
   @override

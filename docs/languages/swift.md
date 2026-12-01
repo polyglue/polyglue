@@ -13,14 +13,54 @@ polyglue generate --config module.yaml --target cpp --output generated/cpp
 
 The Swift folder contains:
 
+- `Package.swift`: a Swift package with one library product, named after the Swift module.
 - `polyglue-native.swift`: the generated Swift API.
 - `native-abi/`: the module's C header and a Clang module map. The header and the module are named after the Swift module, such as `Demo.h` and `DemoNativeABI`.
-- `support/swift/`: the PolyGlue Swift support, such as `ServiceRegistry` and `PolyGlueRuntimeError`. It is compiled once, as a module named `PolyGlue`, and shared by every generated module.
+- `support/swift/`: the PolyGlue Swift support, such as `ServiceRegistry` and `PolyGlueRuntimeError`. It is compiled as a module named `PolyGlue`.
 - `support/c/include/`: the C headers. They hold their own Clang module, `polyglue`, so every generated module shares the same C types.
+- `support/core/`: the PolyGlue runtime, which the package compiles.
 
-The Swift module name is `targets.swift.module`, by default the module name in PascalCase. Use it as `-module-name`, because a module that imports this one writes `import` with it.
+The Swift module name is `targets.swift.module`, by default the module name in PascalCase. Set it in `module.yaml`, because the package, the header and every `import` use it.
 
-Build the C++ core and the PolyGlue runtime with CMake, as the [C++ guide](cpp.md#generate-and-build) shows. Then compile the Swift support module once and the generated Swift into its own module. Both use the same `-package-name`, so the generated code reaches the support helpers while your code sees only the public API. With `swiftc`:
+```yaml
+targets:
+  swift:
+    module: Demo
+```
+
+### Swift package
+
+Add the generated folder to your package as a local dependency and import the module. The package compiles the generated Swift, the PolyGlue support and the PolyGlue runtime, so your app links only its own C++ implementation, built with CMake as the [C++ guide](cpp.md#generate-and-build) shows. [examples/greetings/swift/Package.swift](../../examples/greetings/swift/Package.swift) is a complete consumer.
+
+```swift
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "App",
+    platforms: [.macOS(.v15)],
+    dependencies: [
+        .package(path: "generated/swift"),
+    ],
+    targets: [
+        .executableTarget(
+            name: "App",
+            dependencies: [.product(name: "Demo", package: "swift")],
+            linkerSettings: [.unsafeFlags(["-Lbuild/core", "-ldemo-core", "-lc++"])]
+        ),
+    ]
+)
+```
+
+```swift
+import Demo
+```
+
+Your app imports only the generated module. It names `ServiceRegistry`, `PolyGlueRuntimeError` and the other public support types through it. Generated packages need macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2 or Mac Catalyst 18. Build your C++ core with a matching deployment target. Do not run `swift build` inside the generated folder, because the files it writes there would stop the next generation.
+
+### Without SwiftPM
+
+With `swiftc`, compile the Swift support module once and the generated Swift into its own module. Both use the same `-package-name`, so the generated code reaches the support helpers while your code sees only the public API. Link the C++ core and the PolyGlue runtime library that CMake builds.
 
 ```bash
 common="-swift-version 6 -package-name PolyGlue -I modules -I generated/swift/native-abi -Xcc -Igenerated/swift/support/c/include"
@@ -30,23 +70,15 @@ swiftc $common -parse-as-library -module-name Demo -emit-module -emit-module-pat
     -emit-library -static generated/swift/polyglue-native.swift -o modules/libDemo.a
 ```
 
-[examples/apple/swift-module.sh](../../examples/apple/swift-module.sh) runs these two steps. In Xcode or a Swift package, make `PolyGlue` one target and each generated module another target that depends on it, in the same package, add `native-abi` and `support/c/include` to the import and header search paths, and link the C++ library and the runtime library.
-
-Your app imports only the generated module. It names `ServiceRegistry`, `PolyGlueRuntimeError` and the other public support types through it:
-
-```swift
-import Demo
-```
-
-The full working build is in [.github/workflows/swift.yml](../../.github/workflows/swift.yml).
+[examples/apple/swift-module.sh](../../examples/apple/swift-module.sh) runs these two steps and reads the module name from the bundle. The full working builds are in [.github/workflows/swift.yml](../../.github/workflows/swift.yml).
 
 ### Several modules
 
-A module that imports another module's declarations imports its Swift module and names its types through it, such as `AppDomain.User`. Compile the imported module first, then the importing one with the imported module's `native-abi` on the import path. This comes from [examples/apple/modules](../../examples/apple/modules).
+A module that imports another module's declarations imports its Swift module and names its types through it, such as `AppDomain.User`. Compile the imported module first, then the importing one with the imported module's `native-abi` on the import path. A module that imports another one gets no `Package.swift` yet, because the two modules must share one `PolyGlue` support module, so build them with `swiftc`. This comes from [examples/apple/modules](../../examples/apple/modules).
 
 ```bash
-sh examples/apple/swift-module.sh generated/domain-swift AppDomain modules
-sh examples/apple/swift-module.sh generated/repository-swift AppRepository modules -I generated/domain-swift/native-abi
+sh examples/apple/swift-module.sh generated/domain-swift modules
+sh examples/apple/swift-module.sh generated/repository-swift modules -I generated/domain-swift/native-abi
 ```
 
 ```swift

@@ -1,5 +1,6 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
+from importlib.metadata import version as metadata_version
 
 from jinja2 import Environment
 
@@ -120,7 +121,7 @@ RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "externa
 
 
 class DartProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: Mapping[tuple[str, ...], DartProfile] | None = None, header: str = '"polyglue-native.h"', dependencies: Mapping[str, str] | None = None, support: str = "../dart-support") -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: Mapping[tuple[str, ...], DartProfile] | None = None, header: str = '"polyglue-native.h"', dependencies: Mapping[str, str] | None = None, support: str = "../dart-support", version: str | None = None) -> None:
         # Dart has no generic records, so each concrete instance is named after its C name, such as BoxInt32 for Box<int32>.
         plan = InstanceNaming.plan(plan)
         self.package = package or "polyglue_generated_" + plan.namespace.replace("::", "_")
@@ -128,6 +129,7 @@ class DartProfile:
         self.header = header
         self.dependencies = dict(sorted((dependencies or {}).items()))
         self.support = support
+        self.version = version
         self.owns_support = not plan.imports
         self.contract_entry = f"polyglue_dart_check_contract_{'_'.join(plan.module)}"
         self.glue = DartProfile.merge(plan, self.imports)
@@ -210,12 +212,12 @@ class DartProfile:
         plan = InstanceNaming.plan(plan)
         environment.filters["dart_default"] = dart_default
         members = plan.enum_member_names
-        paths = {"bindings.cpp": "polyglue-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": "dart/lib/polyglue.dart", "bindings.dart": "dart/lib/src/native_bindings.dart"}
+        paths = {"bindings.cpp": "polyglue-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": f"dart/lib/{self.package}.dart", "bindings.dart": "dart/lib/src/native_bindings.dart"}
         files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan).encode("utf-8") for template, path in paths.items()}
 
         # A module without Dart dependencies publishes the support package, and the modules that import it use that same package.
         if self.owns_support:
-            files["dart-support/pubspec.yaml"] = environment.get_template("dart/support-pubspec.yaml.jinja").render().encode("utf-8")
+            files["dart-support/pubspec.yaml"] = environment.get_template("dart/support-pubspec.yaml.jinja").render(version=metadata_version("polyglue")).encode("utf-8")
         record_template = environment.get_template("dart/record.dart.jinja")
         variant_template = environment.get_template("dart/variant.dart.jinja")
         interface_template = environment.get_template("dart/interface.dart.jinja")

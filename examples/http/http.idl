@@ -1,0 +1,26 @@
+/// One HTTP header field. Repeated fields, such as Set-Cookie, stay separate entries in arrival order.
+record HttpHeader {
+    name: string;
+    value: string;
+}
+
+/// The request line and headers. A request without a body uses `request`, and a request with a body, even an empty one, uses `send`, so an absent body stays different from an empty one.
+record HttpRequest {
+    url: string;
+    method: string;
+    headers: list<HttpHeader>;
+}
+
+/// A finished response. A non-success HTTP status is still a response, and the body is always present, even when empty.
+interface HttpExchange +cpp {
+    status(): int32;
+    headers(): list<HttpHeader>;
+    body(): DataRef;
+}
+
+/// An HTTP client implemented in C++ over nonblocking sockets. The deadline covers connect, send and the whole response.
+interface HttpClient +cpp {
+    static create(deadline: duration): HttpClient;
+    async request(input: HttpRequest): HttpExchange;
+    async send(input: HttpRequest, body: DataRef): HttpExchange;
+}

@@ -258,6 +258,22 @@ jobs:
           cmake --build build/async-interface-consumer --parallel
           ctest --test-dir build/async-interface-consumer --output-on-failure --output-junit junit.xml
 
+      - name: HTTP client
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/http/module.yaml --target cpp --output build/generated-http
+          cmake -S examples/http -B build/http-client -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-http" -DPython3_EXECUTABLE="$(uv run --locked python -c 'import sys; print(sys.executable)')" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/http-client --parallel
+          ctest --test-dir build/http-client --output-on-failure --output-junit junit.xml
+
+      - name: Camera grayscale fixtures
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/camera/module.yaml --target cpp --output build/generated-camera
+          cmake -S examples/camera -B build/camera-check -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-camera" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/camera-check --parallel
+          ctest --test-dir build/camera-check --output-on-failure --output-junit junit.xml
+
       - name: Weak references
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

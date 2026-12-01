@@ -1,4 +1,4 @@
-import 'package:polyglue_generated_limits/polyglue.dart';
+import 'package:polyglue_generated_limits/polyglue_generated_limits.dart';
 
 // Reads every public constant of examples/native-constants and proves that shared collections cannot change.
 void main() {

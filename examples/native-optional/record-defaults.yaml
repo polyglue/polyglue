@@ -1,3 +1,6 @@
 module:
   name: preferences
 sources: [preferences.idl, record-defaults.idl]
+targets:
+  swift:
+    module: DefaultsBindings

@@ -2,5 +2,6 @@ module:
   name: lists
 sources: [lists.idl, apple/lists-fixture.idl]
 targets:
-  swift: {}
+  swift:
+    module: ValueListBindings
   cpp: {}

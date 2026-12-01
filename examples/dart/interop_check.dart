@@ -2,7 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:polyglue_generated_arithmetic/polyglue.dart';
+import 'package:polyglue_generated_arithmetic/polyglue_generated_arithmetic.dart';
 
 import 'checking_provider.dart';
 

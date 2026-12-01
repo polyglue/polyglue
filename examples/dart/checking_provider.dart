@@ -1,4 +1,4 @@
-import 'package:polyglue_generated_arithmetic/polyglue.dart';
+import 'package:polyglue_generated_arithmetic/polyglue_generated_arithmetic.dart';
 
 final class CheckingProvider implements Probe {
   CheckingProvider(this.signedMin, this.signedMax, this.unsignedMax, this.highBit);

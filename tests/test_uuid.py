@@ -49,7 +49,7 @@ def test_managed_bridges_carry_a_uuid_as_two_words(tmp_path):
     assert "PolyGlueUuid echo(PolyGlueUuid id);" in dart_sources
     assert "PolyGlueUuid.decode(output[0], output[0 + 1])" in dart_sources
     assert "import 'package:polyglue_support/polyglue_uuid.dart';" in dart_sources
-    assert "export 'package:polyglue_support/polyglue_uuid.dart';" in read(dart / "dart/lib/polyglue.dart")
+    assert "export 'package:polyglue_support/polyglue_uuid.dart';" in read(dart / "dart/lib/polyglue_generated_ledger.dart")
     assert "decodeUuid, encodeFloat, encodeUuid" in js and ", requireUuid }" in js
     assert "{ const polyglueUuid = encodeUuid(polyglueArg1); input[0] = polyglueUuid[0]; input[0 + 1] = polyglueUuid[1]; }" in js
     assert "echo(id: string): string;" in types

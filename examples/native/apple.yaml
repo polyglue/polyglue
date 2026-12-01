@@ -2,7 +2,8 @@ module:
   name: calculator
 sources: [idl/**/*.idl, apple/*.idl]
 targets:
-  swift: {}
+  swift:
+    module: CalculatorBindings
   cpp: {}
   objc:
     module: AppCalculator

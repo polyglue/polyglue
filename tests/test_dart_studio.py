@@ -19,7 +19,7 @@ def project(path: Path, source: str) -> Path:
 def test_dart_variants_are_sealed_classes_with_one_final_class_per_case(tmp_path):
     Compiler.from_file(EXAMPLES / "dart/studio/module.yaml").generate("dart", tmp_path / "dart")
     variant = (tmp_path / "dart/dart/lib/src/polyglue_studio_variant_shape.dart").read_text(encoding="utf-8")
-    barrel = (tmp_path / "dart/dart/lib/polyglue.dart").read_text(encoding="utf-8")
+    barrel = (tmp_path / "dart/dart/lib/polyglue_generated_studio.dart").read_text(encoding="utf-8")
 
     assert "sealed class Shape {\n    const Shape();\n}" in variant
     assert "final class ShapeCircle extends Shape {\n    const ShapeCircle(this.value);" in variant
@@ -61,7 +61,7 @@ def test_dart_imports_only_the_codecs_nested_values_need(tmp_path):
     src = tmp_path / "nested-dart/dart/lib/src"
     store = (src / "polyglue_demo_interface_store_adapter.dart").read_text(encoding="utf-8")
     clock = (src / "polyglue_demo_interface_clock.dart").read_text(encoding="utf-8")
-    barrel = (tmp_path / "nested-dart/dart/lib/polyglue.dart").read_text(encoding="utf-8")
+    barrel = (tmp_path / "nested-dart/dart/lib/polyglue_generated_demo.dart").read_text(encoding="utf-8")
 
     assert "import 'polyglue_demo_value_item.dart';\n" in store
     assert "import 'package:polyglue_support/record_list_codec.dart';\n" in store

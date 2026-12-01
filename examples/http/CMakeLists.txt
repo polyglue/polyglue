@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueHttpClient LANGUAGES C CXX)
+
+enable_testing()
+set(POLYGLUE_GENERATED_DIR "" CACHE PATH "Directory containing the generated C++ bindings of the http module")
+add_subdirectory("${POLYGLUE_GENERATED_DIR}/support" support)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+find_package(Threads REQUIRED)
+
+# The C consumer and the C++ provider link into one program. They meet only through the generated C ABI.
+add_executable(http-check c/http-check.c cpp/http-client.cpp cpp/socket-loop-state.cpp "${POLYGLUE_GENERATED_DIR}/polyglue-native.cpp")
+set_target_properties(http-check PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_include_directories(http-check PRIVATE "${POLYGLUE_GENERATED_DIR}" cpp)
+target_compile_options(http-check PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(http-check PRIVATE PolyGlue::cpp Threads::Threads)
+add_test(NAME http-check COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/run-check.py" "$<TARGET_FILE:http-check>")
+
+# The live smoke reaches a public service. It never runs in the routine tests, which only use the local fixture server.
+add_executable(http-live c/http-live.c cpp/http-client.cpp cpp/socket-loop-state.cpp "${POLYGLUE_GENERATED_DIR}/polyglue-native.cpp")
+set_target_properties(http-live PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_include_directories(http-live PRIVATE "${POLYGLUE_GENERATED_DIR}" cpp)
+target_compile_options(http-live PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(http-live PRIVATE PolyGlue::cpp Threads::Threads)

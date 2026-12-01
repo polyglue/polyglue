@@ -1,0 +1,7 @@
+module:
+  name: camera
+sources: [camera.idl]
+targets:
+  c: {}
+  cpp:
+    namespace: sample::camera

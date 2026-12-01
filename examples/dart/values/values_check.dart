@@ -2,7 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:polyglue_generated_messages/polyglue.dart';
+import 'package:polyglue_generated_messages/polyglue_generated_messages.dart';
 
 import 'checking_store.dart';
 

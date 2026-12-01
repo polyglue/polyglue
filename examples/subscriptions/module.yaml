@@ -4,7 +4,8 @@ sources: [subscriptions.idl]
 targets:
   cpp:
     namespace: app::subscriptions
-  swift: {}
+  swift:
+    module: SubscriptionsBindings
   objc: {}
   kotlin:
     package: polyglue.example.subscriptions

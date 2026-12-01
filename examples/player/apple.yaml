@@ -2,7 +2,8 @@ module:
   name: player
 sources: [player.idl, apple/*.idl]
 targets:
-  swift: {}
+  swift:
+    module: PlayerBindings
   cpp:
     namespace: player
   objc:

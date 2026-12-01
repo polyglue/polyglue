@@ -22,7 +22,7 @@ from polyglue.native_names import camel_from_snake, valid_cpp_namespace
 from polyglue.native_plan import NativePlan
 from polyglue.note_renderer import NoteRenderer
 from polyglue.objc_profile import ObjcProfile
-from polyglue.output_inventory import OutputInventory
+from polyglue.output_inventory import MANIFEST, OutputInventory
 from polyglue.planning_environment import PlanningEnvironment
 from polyglue.public_api import PublicApi
 from polyglue.python_profile import PythonProfile
@@ -189,7 +189,7 @@ class Compiler:
             folder = (output if output is not None else manifest.path.parent.joinpath(*manifest.output(target).split("/"))).resolve()
             located = {packages[item.module].package: Path(relpath(folders[item.module] / "dart", folder / "dart")).as_posix() for item in plan.imports}
             support = "../dart-support" if not plan.imports else Path(relpath(Compiler.single_support({support_folder(item.module) for item in plan.imports}, span), folder / "dart")).as_posix()
-            profile = DartProfile(plan, span, package=manifest.dart_package, imports=packages, header=self.c_include(manifest, target), dependencies=located, support=support)
+            profile = DartProfile(plan, span, package=manifest.dart_package, imports=packages, header=self.c_include(manifest, target), dependencies=located, support=support, version=manifest.version)
 
         if target == "kotlin":
             imports: dict[tuple[str, ...], KotlinProfile] = {}
@@ -381,6 +381,12 @@ class Compiler:
             )
             files["native-abi/module.modulemap"] = environment.get_template("swift/module.modulemap.jinja").render(swift_module=swift_module).encode("utf-8")
 
+            # A module without Swift dependencies is one SwiftPM package, so a consumer depends on its folder and imports the module. Only the generated Swift source belongs to the module target.
+            if not dependencies:
+                entries = {PurePosixPath(name).parts[0] for name in files} | {"support", MANIFEST}
+                excluded = sorted(entries - {"polyglue-native.swift"})
+                files["Package.swift"] = environment.get_template("swift/package.swift.jinja").render(swift_module=swift_module, excluded=excluded).encode("utf-8")
+
         if profile is not None:
             files.update(profile.render(environment, plan))
 
@@ -392,6 +398,11 @@ class Compiler:
             folders = sorted({Compiler.include_folder(PurePosixPath(name)) for name in files if name.endswith(".h")} | {""})
             module = "_".join(manifest.name).replace("-", "_")
             files["polyglue-integration.cmake"] = environment.get_template("native/integration.cmake.jinja").render(module=module, components=components, sources=sources, include_dirs=folders, arc=target == "objc").encode("utf-8")
+
+        # A Kotlin bundle also carries a Gradle snippet that adds its sources, so a consumer applies one file instead of listing source folders. Bundles from one generator share one support copy.
+        if target == "kotlin":
+            module = "_".join(manifest.name).replace("-", "_")
+            files["polyglue-integration.gradle"] = environment.get_template("kotlin/integration.gradle.jinja").render(module=module, identity=f"polyglue {version('polyglue')}").encode("utf-8")
 
         return files
 

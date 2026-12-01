@@ -1,8 +1,8 @@
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:app_library/polyglue.dart';
-import 'package:app_shelf/polyglue.dart' as shelf;
+import 'package:app_library/app_library.dart';
+import 'package:app_shelf/app_shelf.dart' as shelf;
 
 void check(bool condition, String message) {
   if (!condition) {

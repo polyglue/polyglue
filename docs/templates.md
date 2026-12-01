@@ -169,6 +169,7 @@ Every template can also use these helpers:
 | `kotlin/bindings.cpp.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/enum.kt.jinja` | `kotlin` | One file per enum or flags type | `definition`, `profile` |
 | `kotlin/flags.kt.jinja` | `kotlin` | One file per enum or flags type | `definition`, `profile` |
+| `kotlin/integration.gradle.jinja` | `kotlin` | One Gradle snippet per bundle | `identity`, `module` |
 | `kotlin/interface.kt.jinja` | `kotlin` | One file per interface | `interface`, `profile` |
 | `kotlin/keyed.kt.jinja` | `kotlin` | One file per module with sets or maps | `plan`, `profile` |
 | `kotlin/operation-codecs.cpp.jinja` | `kotlin` | Partial | The including template's variables |
@@ -263,6 +264,7 @@ Every template can also use these helpers:
 | `swift/lists.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/module.modulemap.jinja` | `swift` | One file per module | `swift_module` |
 | `swift/optional.swift.jinja` | `swift` | Partial | The including template's variables |
+| `swift/package.swift.jinja` | `swift` | One file per module without Swift dependencies | `excluded`, `swift_module` |
 | `swift/record-lists.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/results.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/variant.swift.jinja` | `swift` | Partial | The including template's variables |

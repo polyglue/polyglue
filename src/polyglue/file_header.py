@@ -2,7 +2,30 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 # Comment syntax by generated file extension. JSON has no comments, so a JSON file never gets a header.
-LINE_COMMENTS = {".h": "//", ".hpp": "//", ".c": "//", ".cpp": "//", ".m": "//", ".mm": "//", ".swift": "//", ".java": "//", ".kt": "//", ".dart": "//", ".mjs": "//", ".js": "//", ".mts": "//", ".ts": "//", ".modulemap": "//", ".yaml": "#", ".yml": "#", ".cmake": "#", ".py": "#", ".pyi": "#", ".cs": "//"}
+LINE_COMMENTS = {
+    ".h": "//",
+    ".hpp": "//",
+    ".c": "//",
+    ".cpp": "//",
+    ".m": "//",
+    ".mm": "//",
+    ".swift": "//",
+    ".java": "//",
+    ".kt": "//",
+    ".dart": "//",
+    ".mjs": "//",
+    ".js": "//",
+    ".mts": "//",
+    ".ts": "//",
+    ".modulemap": "//",
+    ".yaml": "#",
+    ".yml": "#",
+    ".cmake": "#",
+    ".py": "#",
+    ".pyi": "#",
+    ".cs": "//",
+    ".gradle": "//",
+}
 KEYS = ("generated_warning", "copyright", "license", "include_generator_version", "include_source_path")
 
 
@@ -43,4 +66,10 @@ class FileHeader:
             return contents
 
         header = "".join(f"{marker} {line}\n" for line in lines) + "\n"
+
+        # SwiftPM reads the tools version from the first line of a manifest, so the header follows that line.
+        if PurePosixPath(name).name == "Package.swift":
+            first, _, rest = contents.partition(b"\n")
+            return first + b"\n" + header.encode("utf-8") + rest
+
         return header.encode("utf-8") + contents

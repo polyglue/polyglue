@@ -68,7 +68,7 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `module.name` | The folder name of `module.yaml`, with `-` replaced by `_` | The module name used by imports and default names. Dotted names such as `app.domain` are allowed. |
-| `module.version` | No version | A `MAJOR.MINOR.PATCH` version that dependent modules can require. |
+| `module.version` | No version | A `MAJOR.MINOR.PATCH` version that dependent modules can require. It is also the version of the generated Dart package. |
 | `sources` | `[idl/**/*.idl]` | IDL files or patterns, relative to `module.yaml`. |
 | `excludes` | `[]` | Files or patterns removed from `sources`. |
 | `dependencies.<alias>.path` | None | The `module.yaml` of a module whose types you import. |

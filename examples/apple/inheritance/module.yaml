@@ -4,4 +4,5 @@ sources: [zoo.idl]
 targets:
   cpp:
     namespace: app::zoo
-  swift: {}
+  swift:
+    module: ZooBindings

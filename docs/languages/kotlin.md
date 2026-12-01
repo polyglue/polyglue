@@ -24,20 +24,20 @@ The Kotlin folder contains:
 - `support/kotlin/` and `support/kotlin-async/`: PolyGlue Kotlin helpers such as `ServiceRegistry` and `PolyGlueRuntimeError`.
 - `support/jni/`: the JNI support library.
 - `support/CMakeLists.txt`: the PolyGlue runtime.
+- `polyglue-integration.gradle`: a Gradle snippet that adds the Kotlin sources.
 
-Add the Kotlin sources, `support/kotlin` and `support/kotlin-async` to your Gradle module, with the `kotlinx-coroutines-core` dependency. Service observation uses Kotlin flows, so every module needs coroutines.
+Apply `polyglue-integration.gradle` from your Gradle module, after the `android` block, and add the `kotlinx-coroutines-core` dependency. Service observation uses Kotlin flows, so every module needs coroutines. The snippet adds the module's Kotlin sources to the main source set, and the PolyGlue Kotlin support once per build, so you can apply the snippets of several modules. Snippets from different PolyGlue versions stop the build with an error.
 
 ```kotlin
 android {
-    sourceSets.named("main") {
-        kotlin.directories.addAll(listOf("generated/kotlin/kotlin", "generated/kotlin/support/kotlin", "generated/kotlin/support/kotlin-async"))
-    }
     externalNativeBuild {
         cmake {
             path = file("CMakeLists.txt")
         }
     }
 }
+
+apply(from = "generated/kotlin/polyglue-integration.gradle")
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
@@ -63,7 +63,7 @@ System.loadLibrary("app-native")
 
 The complete working project is [examples/android](../../examples/android). It runs on the Android emulator in CI with CheckJNI turned on.
 
-The same sources run on a desktop JVM. Outside Android, `jni-target.cmake` finds the JDK's JNI headers with CMake's `FindJNI`, and you load the library by its path with `System.load`. [examples/jvm](../../examples/jvm) builds the JNI library with CMake and runs the Kotlin checks with Gradle on Linux and Windows in CI, with `-Xcheck:jni`.
+The same sources run on a desktop JVM. Outside Android, `jni-target.cmake` finds the JDK's JNI headers with CMake's `FindJNI`, and you load the library by its path with `System.load`. The same snippet works in a Kotlin JVM Gradle module. [examples/jvm](../../examples/jvm) builds the JNI library with CMake and runs the Kotlin checks with Gradle on Linux and Windows in CI, with `-Xcheck:jni`.
 
 ## Create and call C++ objects
 

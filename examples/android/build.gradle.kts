@@ -85,11 +85,10 @@ android {
         }
     }
 
-    sourceSets.named("main") {
-        kotlin.directories.addAll(listOf(kotlinBundle.resolve("kotlin").absolutePath, kotlinBundle.resolve("support/kotlin").absolutePath, nominalKotlinBundle.resolve("kotlin").absolutePath, valuesKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("kotlin").absolutePath, audioKotlinBundle.resolve("support/kotlin-async").absolutePath, asyncKotlinBundle.resolve("kotlin").absolutePath, resultKotlinBundle.resolve("kotlin").absolutePath, optionalKotlinBundle.resolve("kotlin").absolutePath, arrayKotlinBundle.resolve("kotlin").absolutePath, registryKotlinBundle.resolve("kotlin").absolutePath, playerKotlinBundle.resolve("kotlin").absolutePath, templatesKotlinBundle.resolve("kotlin").absolutePath, greetingsKotlinBundle.resolve("kotlin").absolutePath, subscriptionsKotlinBundle.resolve("kotlin").absolutePath, collectionsKotlinBundle.resolve("kotlin").absolutePath, scheduleKotlinBundle.resolve("kotlin").absolutePath, inventoryKotlinBundle.resolve("kotlin").absolutePath, pantryKotlinBundle.resolve("kotlin").absolutePath, kitchenKotlinBundle.resolve("kotlin").absolutePath, meterKotlinBundle.resolve("kotlin").absolutePath, shelterKotlinBundle.resolve("kotlin").absolutePath))
-    }
-
     sourceSets.named("androidTest") {
         kotlin.directories.addAll(listOf("../audio/android", "../registry/android", "../player/android", "../templates/android", "../greetings/android", "../subscriptions/android", "../collections/android", "../schedule/android", "../inventory/android", "../linked-modules/android", "../meter/android", "../shelter/android"))
     }
 }
+
+// Each generated Kotlin bundle adds its sources, and the first one adds the PolyGlue Kotlin support, through its generated Gradle snippet.
+listOf(kotlinBundle, nominalKotlinBundle, valuesKotlinBundle, audioKotlinBundle, asyncKotlinBundle, resultKotlinBundle, optionalKotlinBundle, arrayKotlinBundle, registryKotlinBundle, playerKotlinBundle, templatesKotlinBundle, greetingsKotlinBundle, subscriptionsKotlinBundle, collectionsKotlinBundle, scheduleKotlinBundle, inventoryKotlinBundle, pantryKotlinBundle, kitchenKotlinBundle, meterKotlinBundle, shelterKotlinBundle).forEach { bundle -> apply(from = bundle.resolve("polyglue-integration.gradle")) }

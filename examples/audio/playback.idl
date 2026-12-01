@@ -2,3 +2,8 @@ interface AudioPlayer {
     async play(url: string): void;
     async pause(): void;
 }
+
+/// Names the layer whose implementation currently serves playback, so the Flutter sample can show which of the C++, platform and Dart layers a caller reaches.
+interface PlaybackOwner {
+    owner(): string;
+}

@@ -22,7 +22,7 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
 
     assert (result / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
     kotlin = result / "kotlin/polyglue/generated/demo_tools"
-    assert set(paths) == {"polyglue-native.h", "polyglue-abi.json", "polyglue-kotlin.cpp", "polyglue-integration.cmake", *(f"kotlin/polyglue/generated/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry"))}
+    assert set(paths) == {"polyglue-native.h", "polyglue-abi.json", "polyglue-kotlin.cpp", "polyglue-integration.cmake", "polyglue-integration.gradle", *(f"kotlin/polyglue/generated/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry"))}
     assert "val `id`: kotlin.ULong" in (kotlin / "Part.kt").read_text(encoding="utf-8")
     assert "val `object`: kotlin.Short" in (kotlin / "Box.kt").read_text(encoding="utf-8")
     assert "fun `roundTrip`(`item`: Box, `count`: kotlin.UInt): Box" in (kotlin / "Store.kt").read_text(encoding="utf-8")

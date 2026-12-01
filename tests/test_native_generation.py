@@ -346,7 +346,7 @@ interface Store { load(input: Settings): Settings; }
     assert "this.mode = Mode.Ready" in dart
     assert "Rights? rights = Rights.High" in dart
     assert "Uint8List? attachment = null" in dart
-    assert "show FieldValue" in (tmp_path / "dart/dart/lib/polyglue.dart").read_text(encoding="utf-8")
+    assert "show FieldValue" in (tmp_path / "dart/dart/lib/polyglue_generated_demo.dart").read_text(encoding="utf-8")
 
     objc = (tmp_path / "objc/objc/polyglue-demo-value-settings.mm").read_text(encoding="utf-8")
     assert 'initWithBytes:"\\x00\\xf0\\x9f\\x92\\xa1\\x22\\x24" length:7' in objc

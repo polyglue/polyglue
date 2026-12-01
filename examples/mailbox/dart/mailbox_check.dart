@@ -1,7 +1,7 @@
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:polyglue_generated_mailbox/polyglue.dart';
+import 'package:polyglue_generated_mailbox/polyglue_generated_mailbox.dart';
 
 void check(bool condition, String message) {
   if (!condition) {

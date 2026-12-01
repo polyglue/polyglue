@@ -2,5 +2,6 @@ module:
   name: services
 sources: [services.idl, apple/*.idl]
 targets:
-  swift: {}
+  swift:
+    module: ServicesBindings
   cpp: {}

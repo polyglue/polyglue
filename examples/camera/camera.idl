@@ -1,0 +1,29 @@
+/// The pixel layouts a frame may use. Every other layout is converted in the capture adapter before it crosses.
+enum PixelFormat {
+    RGBA8 = 1,
+    BGRA8 = 2,
+    RGB8 = 3,
+}
+
+/// The geometry of a frame. The stride is the byte distance between rows and may include padding after the last pixel.
+record FrameLayout {
+    width: int32;
+    height: int32;
+    stride: int32;
+    format: PixelFormat;
+}
+
+/// A captured frame that owns its pixels.
+record CameraFrame {
+    layout: FrameLayout;
+    capturedAt: timestamp;
+    data: DataRef;
+}
+
+/// Converts frames to grayscale in C++. Each pixel becomes (77 * red + 150 * green + 29 * blue + 128) >> 8, alpha and row padding stay as they are.
+interface ImageProcessor +cpp {
+    static create(): ImageProcessor;
+    process(layout: FrameLayout, data: DataView): DataRef;
+    processInPlace(layout: FrameLayout, data: MutableDataView): void;
+    grayscale(frame: CameraFrame): CameraFrame;
+}

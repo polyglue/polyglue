@@ -39,7 +39,7 @@ def test_dart_enum_and_flags_lists_convert_every_element_through_the_declared_ty
 def test_dart_constants_are_compile_time_values_or_frozen_finals(tmp_path):
     Compiler.from_file(EXAMPLES / "native-constants/module.yaml").generate("dart", tmp_path / "dart")
     constants = (tmp_path / "dart/dart/lib/src/constants.dart").read_text(encoding="utf-8")
-    barrel = (tmp_path / "dart/dart/lib/polyglue.dart").read_text(encoding="utf-8")
+    barrel = (tmp_path / "dart/dart/lib/polyglue_generated_limits.dart").read_text(encoding="utf-8")
 
     assert "export 'src/constants.dart';" in barrel
     assert body(constants).startswith("import 'dart:typed_data';\n\nimport 'polyglue_limits_enum_level.dart';\nimport 'polyglue_limits_flags_access.dart';\n\n")

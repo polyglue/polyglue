@@ -2,7 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:polyglue_generated_preferences/polyglue.dart';
+import 'package:polyglue_generated_preferences/polyglue_generated_preferences.dart';
 
 import 'profile_settings_provider.dart';
 import 'selection_provider.dart';

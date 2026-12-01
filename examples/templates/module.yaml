@@ -11,6 +11,7 @@ targets:
       overrides:
         native/bindings.hpp.jinja: templates/header.jinja
   swift:
+    module: StampsBindings
     templates:
       overrides:
         swift/bindings.swift.jinja: templates/swift-bindings.jinja

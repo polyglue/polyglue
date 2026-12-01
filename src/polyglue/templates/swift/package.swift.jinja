@@ -1,0 +1,18 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+// The PolyGlueRuntime target compiles the PolyGlue runtime and publishes the C ABI headers, as the polyglue Clang module, to every target that depends on it, so a consumer links only its own C++ implementation.
+let package = Package(
+    name: "{{ swift_module }}",
+    platforms: [.macOS(.v15), .iOS(.v18), .tvOS(.v18), .watchOS(.v11), .visionOS(.v2), .macCatalyst(.v18)],
+    products: [
+        .library(name: "{{ swift_module }}", targets: ["{{ swift_module }}"]),
+    ],
+    targets: [
+        .target(name: "PolyGlueRuntime", path: "support", sources: ["core/src"], publicHeadersPath: "c/include", cxxSettings: [.headerSearchPath("cpp/include")]),
+        .systemLibrary(name: "{{ swift_module }}NativeABI", path: "native-abi"),
+        .target(name: "PolyGlue", dependencies: ["PolyGlueRuntime"], path: "support/swift"),
+        .target(name: "{{ swift_module }}", dependencies: ["PolyGlue", "PolyGlueRuntime", "{{ swift_module }}NativeABI"], path: ".", exclude: [{% for entry in excluded %}"{{ entry }}"{% if not loop.last %}, {% endif %}{% endfor %}], sources: ["polyglue-native.swift"]),
+    ],
+    cxxLanguageStandard: .cxx20
+)

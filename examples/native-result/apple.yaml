@@ -2,5 +2,6 @@ module:
   name: auth
 sources: [login.idl, apple/*.idl]
 targets:
-  swift: {}
+  swift:
+    module: ResultBindings
   cpp: {}

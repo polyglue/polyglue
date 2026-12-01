@@ -7,14 +7,14 @@ packages:
       path: "../library/generated/dart/dart"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.0.0"
   app_shelf:
     dependency: "direct main"
     description:
       path: "../shelf/generated/dart/dart"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.0.0"
   polyglue_support:
     dependency: transitive
     description:

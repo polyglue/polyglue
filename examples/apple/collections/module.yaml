@@ -4,4 +4,5 @@ sources: [collections.idl]
 targets:
   cpp:
     namespace: app::collections
-  swift: {}
+  swift:
+    module: CollectionsBindings

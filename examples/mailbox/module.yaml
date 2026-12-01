@@ -4,6 +4,7 @@ sources: [mailbox.idl]
 targets:
   cpp:
     namespace: app::mailbox
-  swift: {}
+  swift:
+    module: MailboxBindings
   dart:
     package: polyglue_generated_mailbox

@@ -2014,6 +2014,8 @@ generated/dart/
 
 Status: each current profile writes a fixed set of files with a `polyglue-manifest.json` into the target output directory, for example `polyglue-native.h` for C.
 
+Status: a Swift bundle of a module without Swift dependencies is one Swift package. Its `Package.swift` declares a library product named after `targets.swift.module` and compiles the generated Swift, the `PolyGlue` support module and the PolyGlue runtime, which publishes the C headers as the `polyglue` Clang module, so a clean consumer depends on the folder, imports the module and links only its own C++ implementation, as `examples/greetings/swift` does in CI. A module that imports another Swift module gets no package yet, because both modules must share one `PolyGlue` support module. A Kotlin bundle carries `polyglue-integration.gradle`, a Gradle snippet that adds its Kotlin sources and, once per build, the Kotlin support sources of the same generator version, and the Android and desktop JVM examples apply it. A Dart package names its entry file after the package and takes its pubspec version from `module.version`, with no version for an unversioned module, while the `polyglue_support` package takes the generator version. The `javascript` and `typescript` target IDs with `package.json` metadata are planned.
+
 ### 9.4 Module public entry points
 
 Each module has one public entry point per target. It exposes the module's public declarations without requiring the consumer to know the IDL directory layout. Module names stay in manifests, the dependency graph, logical IDs and internal paths.

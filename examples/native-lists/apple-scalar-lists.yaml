@@ -2,5 +2,6 @@ module:
   name: scalar_lists
 sources: [scalar-lists.idl, apple/scalar-lists-fixture.idl]
 targets:
-  swift: {}
+  swift:
+    module: ListBindings
   cpp: {}

@@ -7,7 +7,7 @@ packages:
       path: "../bundle/dart"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.0.0"
   polyglue_support:
     dependency: "direct main"
     description:

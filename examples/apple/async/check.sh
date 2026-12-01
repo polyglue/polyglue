@@ -41,7 +41,7 @@ run_fixture() {
     fi
     bundle="$work/swift"
     library="$work/modules/lib$module.a"
-    sh examples/apple/swift-module.sh "$bundle" "$module" "$work/modules" "$@"
+    sh examples/apple/swift-module.sh "$bundle" "$work/modules" "$@"
     swiftc "$@" -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I "$example" -Xcc "-I$bundle/support/c/include" -parse-as-library "$example/"*.swift "$library" "$work/modules/libPolyGlue.a" "$work/native/libswift-$fixture-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/check"
 
     if [ -n "$device" ]; then

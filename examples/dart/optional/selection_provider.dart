@@ -1,4 +1,4 @@
-import 'package:polyglue_generated_preferences/polyglue.dart';
+import 'package:polyglue_generated_preferences/polyglue_generated_preferences.dart';
 
 final class SelectionProvider implements OptionalSelection {
   @override

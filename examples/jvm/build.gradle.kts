@@ -18,9 +18,12 @@ dependencyLocking {
 kotlin {
     jvmToolchain(17)
     sourceSets.named("main") {
-        kotlin.srcDirs(shelterKotlinBundle.resolve("kotlin"), shelterKotlinBundle.resolve("support/kotlin"), shelterKotlinBundle.resolve("support/kotlin-async"), greetingsKotlinBundle.resolve("kotlin"), "../shelter/android", "../greetings/android")
+        kotlin.srcDirs("../shelter/android", "../greetings/android")
     }
 }
+
+// Each generated Kotlin bundle adds its sources, and the first one adds the PolyGlue Kotlin support, through its generated Gradle snippet.
+listOf(shelterKotlinBundle, greetingsKotlinBundle).forEach { bundle -> apply(from = bundle.resolve("polyglue-integration.gradle")) }
 
 application {
     mainClass = "polyglue.example.JvmChecksKt"

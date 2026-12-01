@@ -1,4 +1,4 @@
 module polyglue {
-    umbrella "."
+    umbrella "polyglue"
     export *
 }

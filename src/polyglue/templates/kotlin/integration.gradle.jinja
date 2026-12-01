@@ -1,0 +1,24 @@
+// Apply this file from a Gradle build with apply(from = ...). It adds the generated Kotlin sources of the {{ module }} module to the main source set, and the PolyGlue Kotlin support sources once per build.
+def bundle = buildscript.sourceFile.parentFile
+def generated = [new File(bundle, "kotlin")]
+def support = [new File(bundle, "support/kotlin"), new File(bundle, "support/kotlin-async")]
+def identity = "{{ identity }}"
+def extra = project.extensions.extraProperties
+
+// One build compiles one copy of the support. A bundle from the same generator reuses it, and a bundle from another generator is a conflict.
+def known = extra.has("polyglueKotlinSupport") ? extra.get("polyglueKotlinSupport") : null
+
+if (known != null && known != identity) {
+    throw new GradleException("PolyGlue Kotlin support ${identity} from ${bundle} conflicts with ${known} already applied")
+}
+
+def directories = known == null ? generated + support : generated
+extra.set("polyglueKotlinSupport", identity)
+
+def android = project.extensions.findByName("android")
+
+if (android != null) {
+    android.sourceSets.named("main") { it.kotlin.directories.addAll(directories*.absolutePath) }
+} else {
+    project.extensions.getByName("kotlin").sourceSets.named("main") { it.kotlin.srcDirs(directories) }
+}

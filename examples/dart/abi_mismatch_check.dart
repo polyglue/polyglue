@@ -1,6 +1,6 @@
 import 'dart:ffi';
 
-import 'package:polyglue_generated_arithmetic/polyglue.dart';
+import 'package:polyglue_generated_arithmetic/polyglue_generated_arithmetic.dart';
 
 // Each library reports an ABI version or token size the bridge does not support, so attaching fails before any call reaches it.
 void main(List<String> arguments) {

@@ -4,12 +4,36 @@
 
 namespace playback::flutter {
 
-// The Java host that sets the Kotlin player as the audio service, resolved once when the library loads.
+// The Java host that sets the Kotlin player as the audio service and the Kotlin layer as the playback owner, resolved once when the library loads.
 class PlaybackHost {
    public:
     static inline JavaVM* vm = nullptr;
     static inline jclass host = nullptr;
     static inline jmethodID setAudio = nullptr;
+    static inline jmethodID setOwner = nullptr;
+
+    // Calls one of the host's static setters, which return the C ABI status code.
+    static polyglue_status call(jmethodID method) noexcept {
+        if (vm == nullptr) {
+            return POLYGLUE_INVALID_STATE;
+        }
+
+        const polyglue::jni::Thread thread(vm);
+        auto* env = thread.environment();
+
+        if (env == nullptr) {
+            return POLYGLUE_PROVIDER_FAILED;
+        }
+
+        auto status = static_cast<polyglue_status>(env->CallStaticIntMethod(host, method));
+
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            status = POLYGLUE_PROVIDER_FAILED;
+        }
+
+        return status;
+    }
 };
 
 }  // namespace playback::flutter
@@ -31,8 +55,9 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* javaVm, void*) {
     }
 
     const auto method = env->GetStaticMethodID(type, "set", "()I");
+    const auto owner = env->GetStaticMethodID(type, "setOwner", "()I");
 
-    if (method == nullptr) {
+    if (method == nullptr || owner == nullptr) {
         return JNI_ERR;
     }
 
@@ -45,6 +70,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* javaVm, void*) {
     PlaybackHost::vm = javaVm;
     PlaybackHost::host = retained;
     PlaybackHost::setAudio = method;
+    PlaybackHost::setOwner = owner;
     return JNI_VERSION_1_6;
 }
 
@@ -57,23 +83,9 @@ extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM* javaVm, void*) {
 }
 
 extern "C" JNIEXPORT polyglue_status POLYGLUE_CALL flutter_audio_set(void) {
-    if (PlaybackHost::vm == nullptr) {
-        return POLYGLUE_INVALID_STATE;
-    }
+    return PlaybackHost::call(PlaybackHost::setAudio);
+}
 
-    const polyglue::jni::Thread thread(PlaybackHost::vm);
-    auto* env = thread.environment();
-
-    if (env == nullptr) {
-        return POLYGLUE_PROVIDER_FAILED;
-    }
-
-    auto status = static_cast<polyglue_status>(env->CallStaticIntMethod(PlaybackHost::host, PlaybackHost::setAudio));
-
-    if (env->ExceptionCheck()) {
-        env->ExceptionClear();
-        status = POLYGLUE_PROVIDER_FAILED;
-    }
-
-    return status;
+extern "C" JNIEXPORT polyglue_status POLYGLUE_CALL flutter_owner_set_platform(void) {
+    return PlaybackHost::call(PlaybackHost::setOwner);
 }

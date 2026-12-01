@@ -19,8 +19,8 @@ The Dart bundle contains:
 
 | Path | What it is |
 | --- | --- |
-| `dart/` | The Dart package. Import `package:polyglue_generated_messages/polyglue.dart`. |
-| `dart-support/` | The `polyglue_support` package with the Dart runtime. The generated package depends on it with a path dependency. |
+| `dart/` | The Dart package. Its entry file is named after the package, so import `package:polyglue_generated_messages/polyglue_generated_messages.dart`. Its pubspec version is `module.version`, and an unversioned module has none. |
+| `dart-support/` | The `polyglue_support` package with the Dart runtime, versioned like the PolyGlue generator. The generated package depends on it with a path dependency. |
 | `polyglue-dart.cpp` | The FFI adapter. Compile it into your native library. |
 | `polyglue-native.h` | The shared C interface of the module. |
 | `support/` | The PolyGlue runtime as a CMake project. |
@@ -71,7 +71,7 @@ Open the library and attach the bindings. `NativeBindings.attach` checks that th
 ```dart
 import 'dart:ffi';
 
-import 'package:polyglue_generated_messages/polyglue.dart';
+import 'package:polyglue_generated_messages/polyglue_generated_messages.dart';
 
 final library = DynamicLibrary.open(path);
 final bindings = NativeBindings.attach(library);
@@ -550,8 +550,8 @@ Generate both modules, for example from a `polyglue.yaml` project file. The impo
 Build one native library with the support runtime once and the `polyglue-dart.cpp` of every module. Attach the bindings of the importing module. It also checks the contract of every module it imports. Both packages export a `NativeBindings` class, so import one of them with a prefix.
 
 ```dart
-import 'package:app_library/polyglue.dart';
-import 'package:app_shelf/polyglue.dart' as shelf;
+import 'package:app_library/app_library.dart';
+import 'package:app_shelf/app_shelf.dart' as shelf;
 
 final bindings = NativeBindings.attach(library);
 final desk = Desk.create();

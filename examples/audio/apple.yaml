@@ -2,5 +2,6 @@ module:
   name: playback
 sources: [playback.idl, apple/*.idl]
 targets:
-  swift: {}
+  swift:
+    module: PlaybackBindings
   cpp: {}

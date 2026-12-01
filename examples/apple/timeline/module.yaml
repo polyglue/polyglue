@@ -4,4 +4,5 @@ sources: [timeline.idl]
 targets:
   cpp:
     namespace: app::timeline
-  swift: {}
+  swift:
+    module: TimelineBindings

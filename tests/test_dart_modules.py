@@ -92,7 +92,7 @@ def test_dart_names_generic_instances_after_their_c_names_and_aliases_them(tmp_p
 
     Compiler.from_file(tmp_path / "kit/module.yaml").generate("dart", output)
 
-    barrel = read(output / "dart/lib/polyglue.dart")
+    barrel = read(output / "dart/lib/polyglue_generated_kit.dart")
     assert "export 'src/polyglue_kit_value_box_int32.dart' show BoxInt32;" in barrel
     assert "export 'src/polyglue_kit_value_text_box.dart';" in barrel
     assert body(read(output / "dart/lib/src/polyglue_kit_value_text_box.dart")) == "import 'polyglue_kit_value_box_string.dart';\n\n/// The `specialize` name of BoxString.\ntypedef TextBox = BoxString;\n"
