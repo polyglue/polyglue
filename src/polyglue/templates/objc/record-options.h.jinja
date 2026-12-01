@@ -4,7 +4,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-NS_SWIFT_NAME({{ record.type.cpp_name }}.Options)
+NS_SWIFT_NAME({{ profile.swift_type(record.type.cpp_name, record.type.identity[-1], "records") }}.Options)
 __attribute__((objc_subclassing_restricted))
 @interface {{ profile.prefix }}{{ record.type.cpp_name }}Options : NSObject
 {% for field in record.omittable_fields %}

@@ -11,4 +11,4 @@ typedef NS_CLOSED_ENUM(int32_t, {{ name }}) {
 {% for member in definition.members %}
 {{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    {{ name }}{{ member.cpp_name }} NS_SWIFT_NAME({{ member.cpp_name }}) = {{ member.value }}{{ "u" if definition.flags else "" }},
 {% endfor %}
-} NS_SWIFT_NAME({{ definition.type.cpp_name }});
+} NS_SWIFT_NAME({{ profile.swift_type(definition.type.cpp_name, definition.type.identity[-1], "flags" if definition.flags else "enums") }});

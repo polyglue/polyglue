@@ -20,14 +20,24 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
     {{ operation.result.owned_name or operation.result.c_name }} nativeResult{};
 {% endif %}
     polyglue_error_details* details = nullptr;
+{% set views = operation.arguments | selectattr("type.scoped_view") | list %}
+{% if views %}
+    // A view borrows the storage of the DataRef the Kotlin caller lent, under a scoped lease that ends when the call returns (section 12.4).
+    const auto status = {% for arg in views %}{{ "return " if not loop.first }}polyglue::detail::DataLease::{{ "write" if arg.type.buffer == "mutable" else "read" }}(argument{{ operation.arguments.index(arg) + 1 }}, [&]({{ arg.type.c_name }} view{{ operation.arguments.index(arg) + 1 }}) noexcept {
+{{ "    " * (loop.index + 1) }}{% endfor %}return {{ operation.function }}({% if receiver %}owner, {% endif %}{% for arg in operation.arguments %}{{ "view" if arg.type.scoped_view else "argument" }}{{ loop.index }}, {% endfor %}{% if output_width %}&nativeResult, {% endif %}&details);
+{% for arg in views %}
+{{ "    " * (views | length - loop.index0) }}});
+{% endfor %}
+{% else %}
     const auto status = {{ operation.function }}({% if receiver %}owner, {% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}{% if output_width %}&nativeResult, {% endif %}&details);
+{% endif %}
 
     if (status != POLYGLUE_OK) {
         polyglue_jni::Errors::raise(env, status, details);
         return status;
     }
 
-{% if operation.result.owned_name and not operation.result.interface and not operation.result.stream %}
+{% if operation.result.owned_name and not operation.result.interface and not operation.result.stream and not operation.result.data_ref %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&nativeResult, {{ release }});
 {% endif %}
@@ -41,7 +51,7 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
     }
 
     return JniBridge::{{ ("write_" ~ operation.result.c_name) | camel }}(nativeResult, outputValues, 0);
-{% elif operation.result.captures_providers and not operation.result.interface %}
+{% elif (operation.result.captures_providers or operation.result.captures_buffers) and not operation.result.interface and not operation.result.data_ref %}
     const auto encoded = JniBridge::{{ ("write_" ~ operation.result.c_name) | camel }}(nativeResult, output.data(), 0, outputValues);
 
     // The references retained before a failed write never reach Kotlin, so they are released here.
@@ -63,6 +73,14 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
     }
 
     return POLYGLUE_OK;
+{% elif operation.result.data_ref %}
+    // Kotlin adopts the returned DataRef, so it is released here only when the words cannot reach Kotlin.
+    if (!polyglue_jni::Values::write(env, result, output)) {
+        polyglue_data_release(nativeResult);
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    return POLYGLUE_OK;
 {% elif operation.result.stream %}
     // Kotlin owns the returned stream source and subscribes to it, so it is released here only when the words cannot reach Kotlin.
     if (!polyglue_jni::Values::write(env, result, output)) {
@@ -71,7 +89,7 @@ static polyglue_status consume_{{ operation.function }}(JNIEnv* env, {% if recei
     }
 
     return POLYGLUE_OK;
-{% elif operation.result.captures_providers %}
+{% elif operation.result.captures_providers or operation.result.captures_buffers %}
     // Kotlin adopts the references retained for it, so they are released here only when the words cannot reach Kotlin.
     if (!polyglue_jni::Values::write(env, result, output)) {
         JniBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(output.data(), 0);
@@ -150,6 +168,8 @@ static polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in operat
 #include <array>
 #include <memory>
 
+#include <polyglue/data-lease.hpp>
+#include <polyglue/data.h>
 #include <polyglue/float-word.hpp>
 #include <polyglue/uuid-abi.hpp>
 #include <polyglue/jni-provider.hpp>

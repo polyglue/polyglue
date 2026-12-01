@@ -1,0 +1,16 @@
+@platform.apple(ios: "18.0", macos: "15.0")
+record Frame {
+    width: int32;
+}
+
+interface Camera +swift {
+    /// Needs a system version no machine has yet, so C++ always gets unavailablePlatform without entering Swift.
+    @platform.apple(ios: "99.0", macos: "99.0")
+    capture(frame: Frame): Frame;
+
+    size(): int32;
+}
+
+interface Probe +cpp {
+    static check(camera: Camera): int32;
+}

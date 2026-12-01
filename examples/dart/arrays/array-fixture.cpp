@@ -4,6 +4,8 @@
 #include <new>
 #include <polyglue/dart-entry.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status-guard.hpp>
 #include <vector>
 
 #include "array-provider.h"
@@ -12,23 +14,17 @@
 
 namespace dart = polyglue::dart;
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_arrays() {
-    return polyglue_fixture_array_set_service();
-}
+namespace fixture {
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_lists() {
-    try {
+// The exported entry points as C++ code, so each export only converts the returned status at the C boundary.
+class Exports {
+   public:
+    static polyglue::Status fixtureSetLists() {
         polyglue::ServiceRegistry::set<arrays::ListStore>(std::make_shared<ListProvider>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (const std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return polyglue::Status::Ok;
     }
-}
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_arrays(dart::Attachment* attachment) {
-    try {
+    static polyglue::Status fixtureVerifyArrays(dart::Attachment* attachment) {
         const dart::Entry entry(attachment);
         const auto store = polyglue::ServiceRegistry::get<arrays::SyncStore>();
         const auto packet = store->echo(arrays::Packet{"x"});
@@ -42,25 +38,37 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_v
         const auto lists = store->lists(input);
 
         if (lists.blobs != blobs || lists.names != input.names || lists.selected != input.selected || lists.exact != values || lists.narrow != input.narrow || store->numbers({0, 255, 0}) != input.narrow) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         try {
             store->numbers({7});
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         } catch (const polyglue::RuntimeError& error) {
             if (error.status() != polyglue::Status::InvalidDescriptor) {
-                return polyglue::StatusCode::code(error.status());
+                return error.status();
             }
         }
 
         const bool matches = packet.label == "x" && packet.enabled == polyglue::BoolArray{true, false} && !packet.samples && store->wide(values) == values &&
                              success.isSuccess() && success.value() == std::vector<float>{1.5f} && !failure.isSuccess() && failure.error() == polyglue::BoolArray{true, false} &&
                              defaults.signedValues == std::vector<std::int64_t>{INT64_MIN, INT64_MAX} && defaults.unsignedValues == std::vector<std::uint64_t>{UINT64_MAX};
-        return matches ? POLYGLUE_OK : POLYGLUE_INVALID_DESCRIPTOR;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
+        return matches ? polyglue::Status::Ok : polyglue::Status::InvalidDescriptor;
     }
+};
+
+}  // namespace fixture
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_arrays() {
+    return polyglue_fixture_array_set_service();
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_lists() {
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(fixture::Exports::fixtureSetLists));
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_arrays(dart::Attachment* attachment) {
+    // clang-format off
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run([&] { return fixture::Exports::fixtureVerifyArrays(attachment); }));
+    // clang-format on
 }

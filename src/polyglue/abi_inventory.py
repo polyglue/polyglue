@@ -17,7 +17,7 @@ type Member = tuple[str, str, str]
 
 
 class AbiInventory:
-    def __init__(self, plan: NativePlan, imported: Iterable[AbiInventory] = ()) -> None:
+    def __init__(self, plan: NativePlan, imported: "Iterable[AbiInventory]" = ()) -> None:
         self.size_table: dict[str, dict[str, tuple[int, int]]] = {profile.name: {name: (size, size) for name, size in SCALARS.items()} for profile in PROFILES}
         types = []
 

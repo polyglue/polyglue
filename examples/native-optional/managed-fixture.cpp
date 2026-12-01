@@ -6,6 +6,8 @@
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status-guard.hpp>
 #include <string>
 #include <vector>
 
@@ -80,21 +82,25 @@ class PreferencesChecks {
     }
 };
 
+// The exported entry points as C++ code, so each export only converts the returned status at the C boundary.
+class Exports {
+   public:
+    static polyglue::Status optionalFixtureSetService() {
+        polyglue::ServiceRegistry::set<Preferences>(std::make_shared<PreferencesProvider>());
+        return polyglue::Status::Ok;
+    }
+
+    static polyglue::Status optionalFixtureVerifyService() {
+        return preferences::fixture::PreferencesChecks::verify(polyglue::ServiceRegistry::get<Preferences>());
+    }
+};
+
 }  // namespace preferences::fixture
 
 extern "C" polyglue_status polyglue_optional_fixture_set_service(void) {
-    try {
-        polyglue::ServiceRegistry::set<Preferences>(std::make_shared<PreferencesProvider>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    }
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(preferences::fixture::Exports::optionalFixtureSetService));
 }
 
 extern "C" polyglue_status polyglue_optional_fixture_verify_service(void) {
-    try {
-        return polyglue::StatusCode::code(preferences::fixture::PreferencesChecks::verify(polyglue::ServiceRegistry::get<Preferences>()));
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    }
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(preferences::fixture::Exports::optionalFixtureVerifyService));
 }

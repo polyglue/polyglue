@@ -22,7 +22,7 @@ from polyglue.variant_body import VariantBody
 class Binding:
     expression: TypeExpression
     scope: SourceScope
-    environment: Mapping[str, Binding]
+    environment: "Mapping[str, Binding]"
 
 
 @dataclass(slots=True)

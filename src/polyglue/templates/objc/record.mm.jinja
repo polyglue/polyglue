@@ -90,6 +90,7 @@
 {{ materialize(record, record.type.owned_name) }}
 {% endif %}
 
-{{ record.type.c_name }} polyglue::ObjcConversion<{{ record.type.c_name }}>::fromObjc({{ profile.type(record.type) }}value{% if record.type.owned_name %}, polyglue::ObjcValues& capture{% endif %}) {
+{# A DataRef field crosses as its own token, so a record whose only owned fields are DataRefs never captures. #}
+{{ record.type.c_name }} polyglue::ObjcConversion<{{ record.type.c_name }}>::fromObjc({{ profile.type(record.type) }}value{% if record.type.owned_name %}, polyglue::ObjcValues&{% if record.fields | map(attribute="type") | rejectattr("data_ref") | selectattr("owned_name") | list %} capture{% endif %}{% endif %}) {
     return { {% for field in record.fields %}{{ from_objc(field.type, "value." ~ field.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 }

@@ -5,3 +5,10 @@ targets:
   c: {}
   cpp:
     namespace: sample::camera
+  swift:
+    module: CameraBindings
+  objc:
+    module: CameraObjc
+    prefix: Cam
+  kotlin:
+    package: sample.camera

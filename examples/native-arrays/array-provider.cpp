@@ -6,6 +6,8 @@
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status-guard.hpp>
 #include <string>
 #include <vector>
 
@@ -52,17 +54,19 @@ class StoreChecks {
     }
 };
 
+// The exported entry points as C++ code, so each export only converts the returned status at the C boundary.
+class Exports {
+   public:
+    static polyglue::Status fixtureArraySetService() {
+        polyglue::ServiceRegistry::set<arrays::Store>(std::make_shared<ArrayProvider>());
+        return polyglue::Status::Ok;
+    }
+};
+
 }  // namespace arrays::fixture
 
 extern "C" polyglue_status polyglue_fixture_array_set_service(void) {
-    try {
-        polyglue::ServiceRegistry::set<arrays::Store>(std::make_shared<ArrayProvider>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
-    }
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(arrays::fixture::Exports::fixtureArraySetService));
 }
 
 extern "C" int polyglue_fixture_array_check_service(void) {

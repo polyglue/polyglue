@@ -112,6 +112,8 @@ Implement the interface in C++ with the generated C++ class and set it as the se
 ```cpp
 #include <polyglue/dart-attachment.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status-guard.hpp>
 
 #include "polyglue-native.hpp"
 
@@ -123,13 +125,15 @@ class StoreProvider final : public messages::Store {
     std::uint64_t length(std::string input) override { return input.size(); }
 };
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_native() {
-    try {
-        polyglue::ServiceRegistry::set<messages::Store>(std::make_shared<StoreProvider>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
+class StoreSetup {
+   public:
+    static polyglue::Status install() {
+        return polyglue::StatusGuard::run([] { polyglue::ServiceRegistry::set<messages::Store>(std::make_shared<StoreProvider>()); });
     }
+};
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_native() {
+    return polyglue::StatusCode::code(StoreSetup::install());
 }
 ```
 
@@ -180,17 +184,21 @@ The native function opens a `polyglue::dart::Entry` with the attachment and then
 ```cpp
 #include <polyglue/dart-entry.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status-guard.hpp>
 
 #include "polyglue-native.hpp"
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify(polyglue::dart::Attachment* attachment) {
-    const polyglue::dart::Entry entry(attachment);
-    try {
-        const auto store = polyglue::ServiceRegistry::get<messages::Store>();
-        return store->text("hello") == "hello" ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
+class StoreCheck {
+   public:
+    static polyglue::Status verify(polyglue::dart::Attachment* attachment) {
+        const polyglue::dart::Entry entry(attachment);
+        return polyglue::StatusGuard::run([] { return polyglue::ServiceRegistry::get<messages::Store>()->text("hello") == "hello" ? polyglue::Status::Ok : polyglue::Status::InternalError; });
     }
+};
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify(polyglue::dart::Attachment* attachment) {
+    return polyglue::StatusCode::code(StoreCheck::verify(attachment));
 }
 ```
 
@@ -228,7 +236,7 @@ final subscription = services.observe<Store>().listen((_) {
 });
 ```
 
-Other languages call a Dart implementation only while Dart is calling into native code through PolyGlue, because Dart runs it on its isolate. A call from another thread fails without entering Dart. Before the isolate ends, cancel your subscriptions and call `await services.close()`. It clears the slots Dart set, closes Dart's observations and releases Dart's service references. The full example is [interop_check.dart](../../examples/dart/interop_check.dart). [Share services between layers](../cross-layer-calls.md#dart) implements and uses a media player.
+Other languages call a Dart implementation only while Dart is calling into native code through PolyGlue, because Dart runs it on its isolate. A call from another thread fails without entering Dart. Before the isolate ends, cancel your subscriptions and call `await services.close()`. It clears the slots Dart set, closes Dart's observations and releases Dart's service references. The full example is [interop_check.dart](../../examples/dart/interop_check.dart). [Call code across languages](../cross-layer-calls.md#-service-slots) implements and uses a media player.
 
 ## Flutter
 
@@ -244,6 +252,38 @@ final library = DynamicLibrary.open(Platform.isAndroid ? 'liblogin-dart.so' : '@
 ```
 
 Run an example from the repository root with `sh examples/flutter/login/check.sh`. Each README lists the Flutter version and the iOS and Android options.
+
+## Dart Web
+
+Set `targets.dart.web: true` and the package also gets a Web implementation. It reaches the same WASM core as JavaScript through the generated JavaScript bundle, so Dart Web, JavaScript and C++ share one instance and one set of service slots. The package entry picks the native or the Web files through conditional exports, so a library that uses only the generated API compiles for both. `int64` and `uint64` stay `BigInt` and never pass through a JavaScript `Number`.
+
+```yaml
+targets:
+  cpp: {namespace: app::journal}
+  wasm: {}
+  dart: {package: polyglue_generated_journal, web: true}
+```
+
+Generate the `wasm` and `cpp` bundles too and build the WASM module as the [JavaScript guide](javascript.md) shows. The page loads the module, then publishes the host that `dartWebHost` builds from the generated module and its bindings, and only then starts the compiled Dart program.
+
+```js
+import * as module from "./wasm/polyglue-wasm.mjs";
+import createModule from "./journal-wasm.mjs";
+import { dartWebHost } from "./wasm/support/wasm/dart-web.mjs";
+
+const bindings = await module.loadBindings(createModule);
+globalThis.polyglueJournal = dartWebHost(module, bindings);
+```
+
+On the Web, `NativeBindings.attach` takes that host instead of a `DynamicLibrary`. Everything else is the same API as Dart Native.
+
+```dart
+final host = globalContext.getProperty<JSObject>('polyglueJournal'.toJS);
+final bindings = NativeBindings.attach(host);
+final journal = Journal.create('Ana');
+```
+
+The JavaScript names must match the Dart names, which the default naming does. A Dart implementation that throws a `PolyGlueError` keeps its status, and any other exception reaches the caller as `providerFailed`. [examples/dart/web](../../examples/dart/web) runs one library of checks compiled with `dart compile js` in Chromium. It covers records with 64-bit extremes, enums, flags, a static factory, a Dart listener that C++ calls, an async result and a service set from JavaScript and read from Dart, then set from Dart and read from JavaScript.
 
 ## Types
 
@@ -280,6 +320,18 @@ Run an example from the repository root with `sh examples/flutter/login/check.sh
 | `void` | `void` |
 
 A value outside the range of its IDL type throws a `RangeError`. A finite `double` too large for `float32` also throws a `RangeError`. Other values are rounded to the nearest `float32`.
+
+### Integer profile
+
+By default, `int64` and `uint64` are `BigInt`, so the API is the same on every platform, the web included. A package that only runs on native platforms can map `int64` to `int` instead:
+
+```yaml
+targets:
+  dart:
+    integer_profile: native
+```
+
+With `native`, `int64` fields, parameters, results and constants are `int`, `array<int64>` is an `Int64List` and `list<int64>` is a `List<int>`. `uint64` stays `BigInt`, because a Dart `int` cannot hold values above `9223372036854775807`. The `native` profile cannot be combined with `web: true`.
 
 ## Features
 
@@ -762,7 +814,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module. Every module a Dart module imports must reach the same `polyglue_support` package.
 - Retained and one-shot callbacks received by a Dart implementation.
-- Dart Web. Only Dart Native is generated.
+- In Dart Web: lists, arrays, sets, maps, variants, `Result`, dates and times, uuid values, callbacks, streams, buffers, cancellation tokens, weak references, generic records, specialize aliases, imports from other modules, interface references inside records, optional `bytes` and floating-point record fields, async operations implemented in Dart and static operations on an interface Dart implements. Each fails at generation time.
 
 ## Next steps
 

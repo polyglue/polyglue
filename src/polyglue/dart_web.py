@@ -1,0 +1,217 @@
+from collections.abc import Iterable
+
+from jinja2 import Environment
+
+from polyglue.dart_profile import TYPES, DartProfile
+from polyglue.native_field import NativeField
+from polyglue.native_interface import NativeInterface
+from polyglue.native_operation import NativeOperation
+from polyglue.native_plan import NativePlan
+from polyglue.native_record import NativeRecord
+from polyglue.native_type import NativeType
+from polyglue.semantic_error import SemanticError
+from polyglue.source_span import SourceSpan
+
+# The value kinds Dart Web does not carry yet, with the name its diagnostic uses.
+UNSUPPORTED = (
+    ("result_arguments", "Result"),
+    ("array_element", "arrays"),
+    ("list_element", "lists"),
+    ("record_element", "lists of records"),
+    ("set_key", "sets and maps"),
+    ("variant", "variants"),
+    ("temporal", "dates and times"),
+    ("uuid", "uuid values"),
+    ("callback", "callbacks"),
+    ("stream", "streams"),
+    ("buffer", "buffers"),
+    ("cancellation", "cancellation tokens"),
+    ("weak_target", "weak references"),
+)
+
+
+class DartWebProfile:
+    """Generates the Dart Web implementation, which reaches the same WASM core through the generated JavaScript bundle with the public API of the native package."""
+
+    def __init__(self, profile: DartProfile, plan: NativePlan, span: SourceSpan) -> None:
+        self.profile = profile
+        self.span = span
+        self.records = {record.type.c_name: record for record in plan.records}
+        self.interfaces = {interface.c_name: interface for interface in plan.interfaces}
+        self.check(plan)
+
+    def check(self, plan: NativePlan) -> None:
+        if plan.imports:
+            self.reject("imports from other modules")
+
+        if plan.aliases:
+            self.reject("specialize aliases")
+
+        for constant in plan.constants:
+            if not self.scalar(constant.type):
+                self.reject("constants that are not scalars or text")
+
+        for record in plan.records:
+            for field in record.fields:
+                payload = field.type.optional_payload or field.type
+
+                if payload.interface:
+                    self.reject("interface references inside records")
+
+                if field.type.optional_payload is not None and (payload.value_kind == "POLYGLUE_VALUE_BYTES" or payload.float_width):
+                    self.reject("optional bytes and optional floating-point record fields")
+
+                if self.profile.wraps_default(field):
+                    self.reject("record field defaults that are not compile-time constants")
+
+                self.value(field.type)
+
+        for interface in plan.interfaces:
+            if interface.callback:
+                self.reject("callbacks")
+
+            implementable = interface.implementable_in("dart")
+
+            if implementable and interface.statics:
+                self.reject("static operations on an interface Dart implements")
+
+            for operation in (*interface.operations, *interface.statics):
+                if implementable and operation.async_contract is not None:
+                    self.reject("async operations implemented in Dart")
+
+                for argument in operation.arguments:
+                    self.value(argument.type)
+
+                self.value(operation.result)
+
+    def value(self, native_type: NativeType) -> None:
+        payload = native_type.optional_payload or native_type
+
+        for attribute, name in UNSUPPORTED:
+            if getattr(payload, attribute):
+                self.reject(name)
+
+        if payload.generic:
+            self.reject("generic records")
+
+    def reject(self, name: str) -> None:
+        raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web does not support {name} yet", self.span)
+
+    @staticmethod
+    def scalar(native_type: NativeType) -> bool:
+        return native_type.boolean or bool(native_type.float_width) or native_type.c_name in TYPES or native_type.value_kind == "POLYGLUE_VALUE_UTF8" or bool(native_type.nominal)
+
+    def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        record_template = environment.get_template("dart/record.dart.jinja")
+        interface_template = environment.get_template("dart/web/interface.dart.jinja")
+        members = plan.enum_member_names
+        files = {"dart/lib/src/web/native_bindings.dart": environment.get_template("dart/web/bindings.dart.jinja").render(web=self, plan=plan).encode("utf-8")}
+
+        for record in plan.records:
+            files[f"dart/lib/src/web/{record.type.c_name}.dart"] = record_template.render(record=record, profile=self.profile, web=self, members=members).encode("utf-8")
+
+        for interface in plan.interfaces:
+            files[f"dart/lib/src/web/{interface.c_name}.dart"] = interface_template.render(interface=interface, profile=self.profile, web=self).encode("utf-8")
+
+        return files
+
+    # A web record or interface sits next to the other web declarations, while enums and flags are shared with the native package.
+    def source(self, name: str) -> str:
+        return f"{name}.dart" if name in self.records or name in self.interfaces else f"../{name}.dart"
+
+    # A web record imports the scalar helpers only when its class checks a range or compares floating-point values.
+    def checks_scalars(self, record: NativeRecord) -> bool:
+        payloads = [field.type.optional_payload or field.type for field in record.fields]
+        return any(payload.float_width or self.profile.validate(payload, "value") != "value" for payload in payloads)
+
+    @staticmethod
+    def services(plan: NativePlan) -> list[NativeInterface]:
+        return [interface for interface in plan.interfaces if not interface.pure_static]
+
+    def imports(self, types: Iterable[NativeType]) -> list[str]:
+        payloads = [native_type.optional_payload or native_type for native_type in types]
+        names = {payload.c_name for payload in payloads if payload.record or payload.nominal} | {payload.interface for payload in payloads if payload.interface}
+        return sorted(self.source(name) for name in names)
+
+    @staticmethod
+    def binary(types: Iterable[NativeType]) -> bool:
+        return any((native_type.optional_payload or native_type).value_kind == "POLYGLUE_VALUE_BYTES" for native_type in types)
+
+    @staticmethod
+    def operation_types(interface: NativeInterface) -> list[NativeType]:
+        return [native_type for operation in (*interface.operations, *interface.statics) for native_type in (operation.result, *(argument.type for argument in operation.arguments))]
+
+    def interface_imports(self, interface: NativeInterface) -> list[str]:
+        return [name for name in self.imports(DartWebProfile.operation_types(interface)) if name != f"{interface.c_name}.dart"]
+
+    # A pure-static interface whose statics take and return nothing never names a JavaScript type.
+    @staticmethod
+    def uses_js(interface: NativeInterface) -> bool:
+        return not interface.pure_static or any(operation.arguments or operation.result.c_name != "void" for operation in interface.statics)
+
+    @staticmethod
+    def static_function(interface: NativeInterface, operation: NativeOperation) -> str:
+        return f"polyglueWebStatic{interface.cpp_name}{operation.cpp_name[:1].upper()}{operation.cpp_name[1:]}"
+
+    # The JavaScript constructor takes the fields without a default in order, then one options object with the omittable ones.
+    @staticmethod
+    def positional(fields: Iterable[NativeField]) -> list[NativeField]:
+        return [field for field in fields if not field.omittable]
+
+    @staticmethod
+    def named(fields: Iterable[NativeField]) -> list[NativeField]:
+        return [field for field in fields if field.omittable]
+
+    def to_js(self, native_type: NativeType, value: str) -> str:
+        if native_type.optional_payload is not None:
+            return f"switch ({value}) {{ final present? => {self.to_js(native_type.optional_payload, 'present')}, null => null }}"
+
+        if native_type.record:
+            return f"polyglueWebWrite{native_type.cpp_name}(bridge, {value})"
+
+        if native_type.interface:
+            return f"polyglueWebLend{self.interfaces[native_type.interface].cpp_name}(bridge, {value})"
+
+        if native_type.nominal == "flags":
+            return f"{value}.bits.toJS"
+
+        if native_type.nominal:
+            return f"{value}.rawValue.toJS"
+
+        if self.profile.type(native_type) == "BigInt":
+            return f"bridge.bigint({value})"
+
+        return f"{value}.toJS"
+
+    def from_js(self, native_type: NativeType, value: str) -> str:
+        if native_type.optional_payload is not None:
+            return f"{value} == null ? null : {self.from_js(native_type.optional_payload, value)}"
+
+        if native_type.record:
+            return f"polyglueWebRead{native_type.cpp_name}(bridge, {value} as JSObject)"
+
+        if native_type.interface:
+            return f"polyglueWebAdopt{self.interfaces[native_type.interface].cpp_name}(bridge, {value} as JSObject)"
+
+        if native_type.nominal == "flags":
+            return f"{native_type.cpp_name}.fromBits(({value} as JSNumber).toDartInt)"
+
+        if native_type.nominal:
+            return f"{native_type.cpp_name}.fromRawValue(({value} as JSNumber).toDartInt)"
+
+        if native_type.boolean:
+            return f"({value} as JSBoolean).toDart"
+
+        if native_type.float_width:
+            return f"({value} as JSNumber).toDartDouble"
+
+        if native_type.value_kind == "POLYGLUE_VALUE_UTF8":
+            return f"({value} as JSString).toDart"
+
+        if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+            return f"Uint8List.fromList(({value} as JSUint8Array).toDart)"
+
+        if self.profile.type(native_type) == "BigInt":
+            return f"bridge.dartBigInt({value})"
+
+        return f"({value} as JSNumber).toDartInt"

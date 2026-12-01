@@ -18,6 +18,14 @@ extension PolyGlueSupport {
             }
         }
 
+        // A MutableDataView writes into the caller's Data in place for the call, so nothing is copied back afterwards.
+        package static func withMutableView<Result>(_ value: inout Foundation.Data, _ body: (polyglue_mutable_bytes_view) throws -> Result) rethrows -> Result {
+            try value.withUnsafeMutableBytes { (bytes: Swift.UnsafeMutableRawBufferPointer) in
+                let data = bytes.bindMemory(to: Swift.UInt8.self)
+                return try body(polyglue_mutable_bytes_view(data: data.baseAddress, size: Swift.UInt64(data.count)))
+            }
+        }
+
         package static func text(_ view: polyglue_bytes_view) throws -> Swift.String {
             let bytes = try checkedBuffer(view)
 

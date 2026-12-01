@@ -35,7 +35,8 @@ def expand_paths(root: Path, patterns: Iterable[str], span: SourceSpan, *, requi
                 glob_path = Path(pattern)
                 base = Path(glob_path.anchor) if glob_path.is_absolute() else root
                 relative = glob_path.relative_to(base) if glob_path.is_absolute() else glob_path
-                for candidate in base.glob(relative.as_posix(), case_sensitive=True, recurse_symlinks=False):
+                # A ** pattern never descends into a symlinked folder, which is the behavior of every supported Python version without extra arguments.
+                for candidate in base.glob(relative.as_posix(), case_sensitive=True):
                     if candidate.suffix == ".idl" and candidate.is_file():
                         result.add(candidate.resolve(strict=True))
                 continue

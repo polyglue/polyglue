@@ -10,6 +10,7 @@
 #include <new>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/python-gil.hpp>
+#include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
 #include <span>
@@ -29,7 +30,7 @@ class Provider {
     static void POLYGLUE_CALL destroy(void* cookie) noexcept {
         auto* provider = static_cast<Provider*>(cookie);
 
-        if (Py_IsInitialized() != 0 && Py_IsFinalizing() == 0) {
+        if (Interpreter::running()) {
             const Gil gil;
             Py_XDECREF(provider->storedDispatcher);
         }
@@ -40,7 +41,7 @@ class Provider {
     polyglue_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, polyglue_error_details** details, std::string_view operationName) const noexcept {
         const polyglue_bytes_view name{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()};
 
-        if (Py_IsInitialized() == 0 || Py_IsFinalizing() != 0) {
+        if (!Interpreter::running()) {
             polyglue_error_details_publish(details, POLYGLUE_INVALID_STATE, name, polyglue_error_text("entry"), polyglue_error_text("The Python interpreter is not running"));
             return POLYGLUE_INVALID_STATE;
         }

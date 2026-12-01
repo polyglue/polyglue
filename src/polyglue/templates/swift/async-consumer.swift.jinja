@@ -14,7 +14,7 @@
 
         return try await Swift.withTaskCancellationHandler {
             var operation = polyglue_token()
-{% if op.arguments | selectattr("type.owned_name") | list %}
+{% if op.arguments | selectattr("type.owned_name") | rejectattr("type.data_ref") | list %}
             let status = {% call with_views(op.arguments, "polyglueArg", 12) %}{{ op.async_prefix }}_observing(context, owner, cancellation.token{% for arg in op.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index, loop.index) }}{% endfor %}, &operation){% endcall +%}
             try PolyGlueSupport.AsyncNotification.check(status)
 {% else %}
@@ -28,7 +28,7 @@
                 var output: {{ op.result | swift_type }}?
                 let status = Swift.withUnsafeMutablePointer(to: &output) { output in
                     polyglue_private_{{ op.async_prefix }}_deliver(operation, { cookie, _, value in
-                        PolyGlueSupport.AsyncNotification.materialize(cookie) { {{ from_c(op.result, "value", retained=op.result.interface) }} }
+                        PolyGlueSupport.AsyncNotification.materialize(cookie) { {{ from_c(op.result, "value", retained=op.result.interface or op.result.data_ref) }} }
                     }, output)
                 }
                 try PolyGlueSupport.AsyncNotification.check(status)

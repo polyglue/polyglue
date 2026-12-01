@@ -4,9 +4,10 @@
 
 #include <cstdint>
 #include <memory>
-#include <new>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status-guard.hpp>
 #include <string>
 #include <vector>
 
@@ -37,51 +38,53 @@ class StoreProvider final : public messages::Store {
     }
 };
 
-}  // namespace messages::interop
-
-using messages::interop::StoreProvider;
-
-extern "C" polyglue_status set_cpp_value_store_service(void) {
-    try {
-        polyglue::ServiceRegistry::set<messages::Store>(std::make_shared<StoreProvider>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (const std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
-    } catch (...) {
-        return POLYGLUE_PROVIDER_FAILED;
+// Sets and checks the value store service, each reporting its outcome as a status.
+class StoreService {
+   public:
+    static polyglue::Status install() {
+        // clang-format off
+        return polyglue::StatusGuard::run([] {
+            polyglue::ServiceRegistry::set<messages::Store>(std::make_shared<StoreProvider>());
+        });
+        // clang-format on
     }
-}
 
-extern "C" polyglue_status verify_value_store_service(void) {
-    try {
+    static polyglue::Status verify() {
+        return polyglue::StatusGuard::run(StoreService::check);
+    }
+
+   private:
+    static polyglue::Status check() {
         const auto consumer = polyglue::ServiceRegistry::get<messages::Store>();
         const std::string text("\xef\xbb\xbf\x65\xcc\x81\x00\xf0\x9f\x92\xa1", 11);
         const std::vector<std::uint8_t> bytes{0xff, 0, 0x80};
         const auto response = consumer->echo({bytes, {text, true}});
 
         if (response.payload != bytes || response.header.text != text || !response.header.active || consumer->text(text) != text || consumer->binary(bytes) != bytes || consumer->length(text) != text.size()) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         if (!consumer->text({}).empty() || !consumer->binary({}).empty()) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         try {
             (void)consumer->text("provider error");
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         } catch (const polyglue::RuntimeError& error) {
-            return error.status() == polyglue::Status::ProviderFailed ? POLYGLUE_OK : polyglue::StatusCode::code(error.status());
+            return error.status() == polyglue::Status::ProviderFailed ? polyglue::Status::Ok : error.status();
         }
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (const std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
-    } catch (...) {
-        return POLYGLUE_PROVIDER_FAILED;
     }
+};
+
+}  // namespace messages::interop
+
+extern "C" polyglue_status set_cpp_value_store_service(void) {
+    return polyglue::StatusCode::code(messages::interop::StoreService::install());
+}
+
+extern "C" polyglue_status verify_value_store_service(void) {
+    return polyglue::StatusCode::code(messages::interop::StoreService::verify());
 }
 
 extern "C" polyglue_status get_value_store_service(polyglue_token* owner) {

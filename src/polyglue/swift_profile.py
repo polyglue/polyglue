@@ -78,7 +78,23 @@ KEYWORDS = frozenset(
 )
 
 # Only the public support API and the modules the generated code names collide with a user type. The helpers only generated code uses live in the PolyGlueSupport namespace, and standard library types are written as Swift.X.
-SUPPORT_TYPES = {"PolyGlueCancellationSource", "PolyGlueCancellationToken", "PolyGlueDate", "PolyGlueDuration", "PolyGlueErrorDetails", "PolyGlueResult", "PolyGlueRuntimeError", "PolyGlueStatus", "PolyGlueStream", "PolyGlueSupport", "PolyGlueTextKey", "PolyGlueTimestamp", "PolyGlueVoidResult", "ServiceRegistry"}
+SUPPORT_TYPES = {
+    "PolyGlueCancellationSource",
+    "PolyGlueCancellationToken",
+    "PolyGlueData",
+    "PolyGlueDate",
+    "PolyGlueDuration",
+    "PolyGlueErrorDetails",
+    "PolyGlueResult",
+    "PolyGlueRuntimeError",
+    "PolyGlueStatus",
+    "PolyGlueStream",
+    "PolyGlueSupport",
+    "PolyGlueTextKey",
+    "PolyGlueTimestamp",
+    "PolyGlueVoidResult",
+    "ServiceRegistry",
+}
 RESERVED_TYPES = SUPPORT_TYPES | {"Any", "Foundation", "PolyGlue", "Self", "Swift"}
 TEMPORAL_NAMES = {"date": "PolyGlueDate", "timestamp": "PolyGlueTimestamp", "duration": "PolyGlueDuration"}
 SCALAR_NAMES = {f"{prefix}{width}_t": f"{swift}{width}" for prefix, swift in (("int", "Int"), ("uint", "UInt")) for width in (8, 16, 32, 64)} | {"float": "Float", "double": "Double"}
@@ -102,6 +118,16 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
         if stream.stream_element is not None and (stream.stream_element.interface or stream.stream_element.buffer):
             raise SemanticError("NATIVE_UNSUPPORTED", "Swift streams of interface references or buffers are not implemented", span)
 
+    # Swift passes buffers to native code. Receiving a borrowed view in a Swift implementation or closure needs a revocable view, which is not implemented yet, and collections of owners are not either.
+    for interface in plan.interfaces:
+        if interface.implementable_in("swift") and any(swift_buffers(operation) for operation in interface.operations):
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Swift implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
+
+    nested = (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)
+
+    if any(value.captures_buffers for value in nested):
+        raise SemanticError("NATIVE_UNSUPPORTED", "Swift optionals, results and collections that hold a DataRef are not implemented", span)
+
     for interface in plan.interfaces:
         if interface.implementable_in("swift") and any(operation.async_contract and operation.result.stream for operation in interface.operations):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Swift implementations of async operations that return a stream are not implemented: {interface.cpp_name}", span)
@@ -110,6 +136,10 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
     for interface in plan.interfaces:
         if interface.ancestors and interface.implementable_in("swift") and not interface.ancestors[0].implementable_in("swift"):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Swift implements {interface.cpp_name} but only calls its base {interface.ancestors[0].cpp_name}, so it cannot inherit it", span)
+
+
+def swift_buffers(operation: NativeOperation) -> bool:
+    return any(item.buffer or item.captures_buffers for item in (operation.result, *(argument.type for argument in operation.arguments)))
 
 
 def swift_identifier(name: str) -> str:
@@ -160,6 +190,16 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
     # A stream is an owning sequence that is read once (section 13).
     if native_type.stream_element is not None:
         return f"PolyGlueStream<{swift_type(native_type.stream_element, call_only, callbacks, external)}>"
+
+    # A view borrows the caller's Data for the call, writing in place when it is mutable, and a DataRef owns shared native bytes (section 12.3).
+    if native_type.buffer == "view":
+        return "Foundation.Data"
+
+    if native_type.buffer == "mutable":
+        return "inout Foundation.Data"
+
+    if native_type.buffer == "reference":
+        return "PolyGlueData"
 
     # A token only observes cancellation, so it crosses as the wrapper that cannot cancel (section 13.3).
     if native_type.cancellation:

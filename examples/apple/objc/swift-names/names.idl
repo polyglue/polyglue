@@ -1,0 +1,22 @@
+record Order {
+    count: int32;
+    mode: Mode;
+}
+
+enum Mode {
+    Idle = 0,
+    Busy = 1,
+}
+
+@objc.name("CrateProtocol")
+interface Shelf {
+    first(): Order;
+}
+
+interface AuditProtocol {
+    last(): Order;
+}
+
+interface Store {
+    read(order: Order): Order;
+}

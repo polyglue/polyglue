@@ -1,0 +1,8 @@
+module:
+  name: availability
+sources: [availability.idl]
+targets:
+  cpp:
+    namespace: app::availability
+  swift:
+    module: AvailabilityBindings

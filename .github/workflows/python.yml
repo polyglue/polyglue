@@ -52,6 +52,41 @@ jobs:
             build/**/polyglue-manifest.json
           if-no-files-found: error
 
+  versions:
+    name: Generator (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-suffix: uv-0.13.10-python-${{ matrix.python }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      # The Generator job runs lint, coverage and the package on the development version in .python-version, and these entries run the same tests on every older supported version.
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - run: uv run --locked --python ${{ matrix.python }} pytest --no-cov
+      - name: Record evidence
+        if: ${{ !cancelled() }}
+        run: uv run --locked --python ${{ matrix.python }} python tools/ci-evidence.py --kind host --tool "uv=uv --version" --tool "python=uv run --locked --python ${{ matrix.python }} python --version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: evidence-${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+          path: |
+            build/evidence
+            build/**/junit.xml
+            build/**/polyglue-manifest.json
+          if-no-files-found: error
+
   package:
     name: Package
     runs-on: ubuntu-latest

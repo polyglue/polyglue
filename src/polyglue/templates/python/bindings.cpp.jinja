@@ -217,5 +217,12 @@ class Module {
 }  // namespace {{ plan.namespace }}::detail
 
 PyMODINIT_FUNC PyInit_{{ profile.extension }}() {
-    return PyModule_Create(&::{{ plan.namespace }}::detail::Module::definition);
+    auto* module = PyModule_Create(&::{{ plan.namespace }}::detail::Module::definition);
+
+    if (module == nullptr || !::polyglue::python::Interpreter::watch()) {
+        Py_XDECREF(module);
+        return nullptr;
+    }
+
+    return module;
 }

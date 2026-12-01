@@ -12,6 +12,8 @@ from polyglue.template_catalog import RENDER_MODEL_VERSIONS, builtin_template_id
 
 SOURCE = "enum Mode { Idle = 0, Busy = 1 } record Value { mode: Mode; count: uint32; } interface Store { read(): Value; }"
 
+DEPRECATED = '@deprecated("Use Value") record Old { count: uint32; } ' + SOURCE
+
 MODEL = "{# polyglue render-model 1 #}\n"
 
 
@@ -193,3 +195,37 @@ def test_the_template_guide_lists_every_built_in_template_and_family_version():
 
     assert listed == builtin_template_ids()
     assert {family: int(version) for family, version in families.items()} == RENDER_MODEL_VERSIONS
+
+
+def test_a_cycle_through_several_overrides_names_its_chain(tmp_path):
+    (tmp_path / "push.jinja").write_text(MODEL + "{% include 'native/deprecations-pop.jinja' %}", encoding="utf-8")
+    (tmp_path / "pop.jinja").write_text(MODEL + "{% include 'native/deprecations-push.jinja' %}", encoding="utf-8")
+    compiler = module(tmp_path, "{overrides: {native/deprecations-push.jinja: push.jinja, native/deprecations-pop.jinja: pop.jinja}}")
+    (tmp_path / "demo.idl").write_text(DEPRECATED, encoding="utf-8")
+    compiler = Compiler.from_file(tmp_path / "module.yaml")
+
+    error = failure(compiler, "cpp", tmp_path / "out")
+
+    assert error.code == "TEMPLATE_RECURSION"
+    assert "native/deprecations-pop.jinja -> native/deprecations-push.jinja -> native/deprecations-pop.jinja" in str(error)
+    assert not (tmp_path / "out").exists()
+
+
+def test_an_override_includes_or_extends_a_built_in_partial(tmp_path):
+    (tmp_path / "push.jinja").write_text(MODEL + "// Pushed by the module.\n{% include 'builtin/native/deprecations-push.jinja' %}", encoding="utf-8")
+    (tmp_path / "pop.jinja").write_text(MODEL + "{% extends 'builtin/native/deprecations-pop.jinja' %}", encoding="utf-8")
+    compiler = module(tmp_path, "{overrides: {native/deprecations-push.jinja: push.jinja, native/deprecations-pop.jinja: pop.jinja}}")
+    (tmp_path / "plain.yaml").write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
+    (tmp_path / "demo.idl").write_text(DEPRECATED, encoding="utf-8")
+    compiler = Compiler.from_file(tmp_path / "module.yaml")
+
+    compiler.generate("cpp", tmp_path / "custom")
+    Compiler.from_file(tmp_path / "plain.yaml").generate("cpp", tmp_path / "plain")
+
+    custom = (tmp_path / "custom/polyglue-native.hpp").read_text(encoding="utf-8")
+    plain = (tmp_path / "plain/polyglue-native.hpp").read_text(encoding="utf-8")
+    assert "// Pushed by the module.\n" in custom
+    assert body(custom).replace("// Pushed by the module.\n", "") == body(plain)
+    templates = json.loads((tmp_path / "custom/polyglue-manifest.json").read_text(encoding="utf-8"))["templates"]
+    assert templates["native/deprecations-pop.jinja"]["source"] == "pop.jinja"
+    assert templates["builtin/native/deprecations-pop.jinja"]["source"] == "builtin/native/deprecations-pop.jinja"

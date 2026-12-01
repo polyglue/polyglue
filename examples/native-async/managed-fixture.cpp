@@ -6,6 +6,8 @@
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status-guard.hpp>
 
 #include "polyglue-native.hpp"
 
@@ -73,32 +75,36 @@ class Sensor final : public example::Sensor::Provider {
     std::uint32_t count() override { return 7; }
 };
 
+// The exported entry points as C++ code, so each export only converts the returned status at the C boundary.
+class Exports {
+   public:
+    static polyglue::Status asyncFixtureSetSensor() {
+        polyglue::ServiceRegistry::set<example::Sensor>(std::make_shared<Sensor>());
+        return polyglue::Status::Ok;
+    }
+
+    static polyglue::Status asyncFixtureSetMessages() {
+        polyglue::ServiceRegistry::set<example::Messages>(std::make_shared<Messages>());
+        return polyglue::Status::Ok;
+    }
+};
+
 }  // namespace app::async_example::fixture
 
 using app::async_example::fixture::Echo;
 using app::async_example::fixture::Messages;
-using app::async_example::fixture::Sensor;
 using app::async_example::fixture::mutex;
 using app::async_example::fixture::pending;
+using app::async_example::fixture::Sensor;
 
 namespace example = app::async_example;
 
 extern "C" polyglue_status polyglue_async_fixture_set_sensor(void) {
-    try {
-        polyglue::ServiceRegistry::set<example::Sensor>(std::make_shared<Sensor>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    }
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(app::async_example::fixture::Exports::asyncFixtureSetSensor));
 }
 
 extern "C" polyglue_status polyglue_async_fixture_set_messages(void) {
-    try {
-        polyglue::ServiceRegistry::set<example::Messages>(std::make_shared<Messages>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    }
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(app::async_example::fixture::Exports::asyncFixtureSetMessages));
 }
 
 extern "C" std::uint8_t polyglue_async_fixture_echo_pending() {
@@ -113,7 +119,7 @@ extern "C" polyglue_status polyglue_async_fixture_finish_echo() {
         const std::lock_guard lock(mutex);
 
         if (!pending) {
-            return POLYGLUE_INVALID_STATE;
+            return polyglue::StatusCode::code(polyglue::Status::InvalidState);
         }
 
         finished.emplace(std::move(*pending));

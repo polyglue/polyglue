@@ -21,7 +21,7 @@ class SourceScope:
 
     # The compiler owns one immutable symbol index and dependency graph for all file scopes.
     @classmethod
-    def from_graph(cls, header: ModuleHeader, symbols: Mapping[tuple[str, ...], Declaration], graph: Mapping[tuple[str, ...], AbstractSet[tuple[str, ...]]]) -> SourceScope:
+    def from_graph(cls, header: ModuleHeader, symbols: Mapping[tuple[str, ...], Declaration], graph: Mapping[tuple[str, ...], AbstractSet[tuple[str, ...]]]) -> "SourceScope":
         reachable = dependency_closure(graph, header.name, header.span)
         modules = graph.keys()
         bindings = bind_imports(header, symbols, modules, reachable)

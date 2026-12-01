@@ -13,7 +13,7 @@ if(NOT POLYGLUE_PYTHON_BUNDLE OR NOT POLYGLUE_CPP_BUNDLE)
     message(FATAL_ERROR "Set POLYGLUE_PYTHON_BUNDLE and POLYGLUE_CPP_BUNDLE to the generated bundles")
 endif()
 
-find_package(Python3 3.14 REQUIRED COMPONENTS Interpreter Development.Module)
+find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
 include("${POLYGLUE_PYTHON_BUNDLE}/polyglue-integration.cmake")
 
 # The extension module holds the generated glue, the C++ implementation and the static factories, so all of them share one embedded core. It is built outside the generated bundle, so generating again never meets files it does not own.

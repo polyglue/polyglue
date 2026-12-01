@@ -1,0 +1,53 @@
+/// How loudly an entry is shown.
+enum Tone {
+    Plain = 0,
+    Loud = 1,
+}
+
+/// Marks a reader added to an entry.
+flags Marks {
+    Starred = 1,
+    Shared = 2,
+}
+
+/// One journal entry, with every 64-bit value kept exact on the Web.
+record Entry {
+    title: string;
+    count: int64;
+    total: uint64;
+    ratio: float64;
+    data: bytes;
+    note: optional<string>;
+    tone: Tone;
+    marks: Marks;
+}
+
+/// Hears about entries, implemented in Dart, JavaScript or C++.
+interface Listener +cpp +dart +js {
+    heard(entry: Entry): void;
+}
+
+/// A clock shared by every layer of the page through a service slot.
+interface Clock +cpp +dart +js {
+    now(): int64;
+}
+
+/// A journal implemented in C++ and created directly from Dart and JavaScript.
+interface Journal +cpp {
+    static create(owner: string): Journal;
+    owner(): string;
+    add(entry: Entry): int32;
+    last(): optional<Entry>;
+    tell(listener: Listener, title: string): int32;
+    stamp(): int64;
+}
+
+/// Counts entries asynchronously, reached through its service slot.
+interface Archive +cpp {
+    async total(): uint64;
+}
+
+/// Installs the C++ archive in its service slot.
+interface Setup +cpp {
+    static install(): void;
+}

@@ -220,6 +220,24 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/keys/swift/KeysCheck.swift "$work/modules/libKeysBindings.a" "$work/modules/libPolyGlue.a" "$work/keys-native/libkeys-core.a" "$work/keys-native/support/libpolyglue-runtime.a" -lc++ -o "$work/keys"
           "$work/keys" | grep -Fq "Swift keys passed"
 
+      - name: Buffers
+        run: |
+          work="$PWD/build/apple"
+          uv run --locked polyglue generate --target swift --config examples/camera/module.yaml --output "$work/camera-swift"
+          uv run --locked polyglue generate --target cpp --config examples/camera/module.yaml --output "$work/camera-cpp"
+          cmake -S examples/camera -B "$work/camera-native" -DPOLYGLUE_GENERATED_DIR="$work/camera-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/camera-native" --parallel --target camera-core
+          sh examples/apple/swift-module.sh "$work/camera-swift" "$work/modules"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/camera-swift/native-abi" -I "$work/modules" -Xcc "-I$work/camera-swift/support/c/include" examples/camera/swift/CameraCheck.swift "$work/modules/libCameraBindings.a" "$work/modules/libPolyGlue.a" "$work/camera-native/libcamera-core.a" "$work/camera-native/support/libpolyglue-runtime.a" -lc++ -o "$work/camera"
+          "$work/camera" | grep -Fq "Swift camera passed"
+          uv run --locked polyglue generate --target swift --config examples/http/module.yaml --output "$work/http-swift"
+          uv run --locked polyglue generate --target cpp --config examples/http/module.yaml --output "$work/http-cpp"
+          cmake -S examples/http -B "$work/http-native" -DPOLYGLUE_GENERATED_DIR="$work/http-cpp" -DPython3_EXECUTABLE="$(uv run --locked python -c 'import sys; print(sys.executable)')" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/http-native" --parallel --target http-core
+          sh examples/apple/swift-module.sh "$work/http-swift" "$work/modules"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/http-swift/native-abi" -I "$work/modules" -Xcc "-I$work/http-swift/support/c/include" examples/http/swift/HttpCheck.swift "$work/modules/libHttpBindings.a" "$work/modules/libPolyGlue.a" "$work/http-native/libhttp-core.a" "$work/http-native/support/libpolyglue-runtime.a" -lc++ -o "$work/http"
+          uv run --locked python examples/http/run-check.py "$work/http" | grep -Fq "Swift HTTP client passed"
+
       - name: Variants and time
         run: |
           work="$PWD/build/apple"
@@ -245,6 +263,18 @@ jobs:
 
       - name: Strict concurrency rejects a seeded race
         run: sh examples/apple/misuse/check.sh build/swift-misuse
+      - name: Apple availability
+        run: |
+          work="$PWD/build/swift-availability"
+          bundle="$work/swift"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target swift --config examples/apple/availability/module.yaml --output "$bundle"
+          uv run --locked polyglue generate --target cpp --config examples/apple/availability/module.yaml --output "$work/cpp"
+          cmake -S examples/apple/availability/cpp -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel --target availability-core
+          sh examples/apple/swift-module.sh "$bundle" "$work/modules"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/availability/swift/AvailabilityCheck.swift "$work/modules/libAvailabilityBindings.a" "$work/modules/libPolyGlue.a" "$work/native/libavailability-core.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/availability"
+          "$work/availability" | grep -Fq "Swift availability passed"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --kind simulator --tool "cmake=cmake --version" --tool "swift=swift --version" --tool "xcode=xcodebuild -version"

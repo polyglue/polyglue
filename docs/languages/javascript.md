@@ -170,13 +170,15 @@ class StoreProvider final : public messages::Store {
 JavaScript cannot create a C++ object by itself. Export one small C++ function that sets the provider as the store service. You choose its name.
 
 ```cpp
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status set_cpp_store() {
-    try {
-        polyglue::ServiceRegistry::set<messages::Store>(std::make_shared<StoreProvider>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
+class StoreSetup {
+   public:
+    static polyglue::Status install() {
+        return polyglue::StatusGuard::run([] { polyglue::ServiceRegistry::set<messages::Store>(std::make_shared<StoreProvider>()); });
     }
+};
+
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status set_cpp_store() {
+    return polyglue::StatusCode::code(StoreSetup::install());
 }
 ```
 
@@ -209,14 +211,15 @@ services.set(Store, {
 Export a second C++ function that gets the service and calls it.
 
 ```cpp
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status use_javascript_store() {
-    try {
-        const auto store = polyglue::ServiceRegistry::get<messages::Store>();
-        const std::string reply = store->text("hello");
-        return reply == "HELLO" ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
+class StoreCheck {
+   public:
+    static polyglue::Status verify() {
+        return polyglue::StatusGuard::run([] { return polyglue::ServiceRegistry::get<messages::Store>()->text("hello") == "HELLO" ? polyglue::Status::Ok : polyglue::Status::InternalError; });
     }
+};
+
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status use_javascript_store() {
+    return polyglue::StatusCode::code(StoreCheck::verify());
 }
 ```
 
@@ -262,7 +265,7 @@ const observation = services.observe(Store, () => console.log(services.contains(
 observation.close();
 ```
 
-In TypeScript, `set`, `get` and `observe` are typed by the token. The full example is [interop-check.mjs](../../examples/wasm/interop-check.mjs). [Share services between layers](../cross-layer-calls.md#javascript-and-typescript) implements a media player with the browser audio element, and C++ controls it.
+In TypeScript, `set`, `get` and `observe` are typed by the token. The full example is [interop-check.mjs](../../examples/wasm/interop-check.mjs). [Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements a media player with the browser audio element that C++ controls.
 
 ## Types
 

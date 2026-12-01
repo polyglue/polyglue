@@ -19,7 +19,7 @@ PolyGlue only writes source code. You compile it with your normal tools: CMake, 
 
 ## Step 1: install
 
-PolyGlue needs Python 3.15 and [uv](https://docs.astral.sh/uv/). Install the command from a clone of the repository.
+PolyGlue needs Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). Install the command from a clone of the repository.
 
 ```bash
 git clone https://github.com/polyglue/polyglue.git

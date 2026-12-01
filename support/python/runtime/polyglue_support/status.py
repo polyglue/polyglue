@@ -35,7 +35,7 @@ class PolyGlueStatus(IntEnum):
     DEADLINE_EXCEEDED = 29
 
     @classmethod
-    def of(cls, code: int) -> PolyGlueStatus:
+    def of(cls, code: int) -> "PolyGlueStatus":
         try:
             return cls(code)
         except ValueError:

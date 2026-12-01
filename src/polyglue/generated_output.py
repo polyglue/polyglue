@@ -105,7 +105,7 @@ def retire(root: Path, current: dict, files: dict[str, bytes], cleanup: bool) ->
     for name in sorted(set(owned) - set(files)):
         path = root / name
 
-        if not path.is_file(follow_symlinks=False):
+        if path.is_symlink() or not path.is_file():
             continue
 
         contents = path.read_bytes()
@@ -173,7 +173,7 @@ def read_manifest(manifest: Path) -> dict | None:
 def existing(root: Path, identity: dict, overwrite_owned: bool, *, replaced: set[str] | None = None) -> tuple[dict, bytes, bool]:
     manifest = root / MANIFEST
 
-    if root.is_symlink() or not manifest.is_file(follow_symlinks=False):
+    if root.is_symlink() or manifest.is_symlink() or not manifest.is_file():
         raise output_error("OUTPUT_UNOWNED", root, "Existing output has no PolyGlue ownership manifest")
 
     try:

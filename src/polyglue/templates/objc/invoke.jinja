@@ -3,7 +3,7 @@
 {% macro invoke(operation, profile, captured_args, receiver=true) %}
 {% set object_result = profile.returns_object(operation.result) %}
 {% set failure = "nil" if object_result else "NO" %}
-{% set object_arguments = (operation.arguments | map(attribute="type") | selectattr("record") | list) + (operation.arguments | map(attribute="type") | selectattr("interface") | list) + (operation.arguments | map(attribute="type") | selectattr("temporal") | list) + (operation.arguments | map(attribute="type") | selectattr("uuid") | list) + (operation.arguments | map(attribute="type") | selectattr("cancellation") | list) %}
+{% set object_arguments = (operation.arguments | map(attribute="type") | selectattr("record") | list) + (operation.arguments | map(attribute="type") | selectattr("interface") | list) + (operation.arguments | map(attribute="type") | selectattr("temporal") | list) + (operation.arguments | map(attribute="type") | selectattr("uuid") | list) + (operation.arguments | map(attribute="type") | selectattr("cancellation") | list) + (operation.arguments | map(attribute="type") | selectattr("buffer") | list) %}
 {% if object_arguments or captured_args or (not object_result and operation.result.c_name != "void") %}
 if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) and not arg.type.optional_payload %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}{{ "result == nullptr" if not object_result and operation.result.c_name != "void" else "false" }}) {
     polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
@@ -73,7 +73,9 @@ polyglue::ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
 {% set parts.items = parts.items + ["&details"] %}
 polyglue_error_details *details = nullptr;
 const auto invoked = {{ operation.function }}({{ parts.items | join(", ") }});
-{% if operation.result.interface %}
+{% if operation.result.data_ref %}
+return polyglue::ObjcBridge::check(invoked, details, error) ? polyglue::ObjcData::adopt(result) : nil;
+{% elif operation.result.interface %}
 return polyglue::ObjcBridge::check(invoked, details, error) ? polyglue::ObjcInterface<{{ operation.result.interface }}_table>::adopt(result) : nil;
 {% elif operation.result.owned_name %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
@@ -105,7 +107,7 @@ return polyglue::ObjcBridge::check(invoked, details, error);
 {% endif %}
 {% endmacro %}
 {% macro call_body(operation, profile, receiver) %}
-{% set captured_args = operation.arguments | rejectattr("type.interface") | selectattr("type.owned_name") | list %}
+{% set captured_args = operation.arguments | rejectattr("type.interface") | rejectattr("type.data_ref") | selectattr("type.owned_name") | list %}
 {% if captured_args or (operation.result.owned_name and not operation.result.interface) or operation.result.variant %}
     try {
         @try {

@@ -6,3 +6,6 @@ from dataclasses import dataclass
 class NativeNote:
     documentation: tuple[str, ...]
     deprecated: str | None = None
+    # The effective Apple minimum versions, such as (("ios", "17.0"),), and whether they are narrower than the containing interface's.
+    availability: tuple[tuple[str, str], ...] = ()
+    conditional: bool = False

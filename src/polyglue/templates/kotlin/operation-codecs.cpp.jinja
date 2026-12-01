@@ -9,7 +9,7 @@
     [[maybe_unused]] polyglue_jni::ByteArrays references(env, argumentBytes);
     [[maybe_unused]] std::array<polyglue_jni::ByteArrays::Snapshot, {{ width if slots else 0 }}> buffers{};
 {% for arg, offset in fields %}
-    {{ arg.type.c_name }} argument{{ loop.index }}{};
+    {{ "polyglue_token" if arg.type.scoped_view else arg.type.c_name }} argument{{ loop.index }}{};
 {{ read_value(arg.type, "argument" ~ loop.index, "input.data()", offset, "references", "buffers.data()", "POLYGLUE_INVALID_ARGUMENT") | trim | indent(4, first=true) }}
 {% endfor %}
 

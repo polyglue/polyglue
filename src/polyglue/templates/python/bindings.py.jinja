@@ -27,13 +27,13 @@ import dataclasses
 {% if plan.enums %}
 import enum
 {% endif %}
-{% if notes.deprecates %}
-import warnings
-{% endif %}
 {% if provides %}
 from collections.abc import Callable
 {% endif %}
 
+{% if notes.deprecates %}
+from polyglue_support import deprecation as polyglue_deprecation
+{% endif %}
 from polyglue_support import error as polyglue_error
 from polyglue_support import exchange as polyglue_exchange
 from polyglue_support import native_slot as polyglue_native_slot

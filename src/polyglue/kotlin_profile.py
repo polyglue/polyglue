@@ -29,7 +29,7 @@ class KotlinProfile:
     # The JVM language whose implementations the shared JNI glue binds.
     language = "kotlin"
 
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: Mapping[tuple[str, ...], KotlinProfile] | None = None, header: str = "polyglue-native") -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: "Mapping[tuple[str, ...], KotlinProfile] | None" = None, header: str = "polyglue-native") -> None:
         plan = InstanceNaming.plan(plan)
         self.package = package if package is not None else f"polyglue.generated.{plan.namespace.replace('::', '.')}"
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
@@ -79,9 +79,21 @@ class KotlinProfile:
             if interface.implementable_in("kotlin") and any(operation.async_contract and any(argument.type.cancellation for argument in operation.arguments) for operation in interface.operations):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin cannot implement the async operations of {interface.cpp_name} that take a CancellationToken, because a Kotlin implementation observes coroutine cancellation. Mark the interface with the language that implements it", span)
 
+            # Kotlin passes buffers to native code. Receiving a borrowed view in a Kotlin implementation needs a revocable view, which is not implemented yet.
+            buffered = any(item.buffer or item.captures_buffers for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments)))
+
+            if buffered and (interface.callback or interface.implementable_in("kotlin")):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
+
+            if any(operation.async_contract and any(item.buffer for item in (operation.result, *(argument.type for argument in operation.arguments))) for operation in interface.operations):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin async operations with buffers are not implemented: {interface.cpp_name}", span)
+
             # A Kotlin class that implements a derived interface also implements its bases, so a base Kotlin may only call cannot have a derived interface Kotlin implements.
             if interface.implementable_in("kotlin") and any(not ancestor.implementable_in("kotlin") for ancestor in interface.ancestors):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
+
+        if any(value.captures_buffers for value in (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)):
+            raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin optionals, results and collections that hold a DataRef are not implemented", span)
 
         self.bindings = self.allocate_bindings(plan, names)
         self.streams = [stream.stream for stream in plan.streams]
@@ -170,7 +182,7 @@ class KotlinProfile:
 
     # The bundle of an importing module carries its own codecs for the composite values of its dependencies, so its glue and private Kotlin helpers see the layouts of every dependency before its own.
     @staticmethod
-    def merge(plan: NativePlan, imports: Mapping[tuple[str, ...], KotlinProfile]) -> NativePlan:
+    def merge(plan: NativePlan, imports: "Mapping[tuple[str, ...], KotlinProfile]") -> NativePlan:
         if not imports:
             return plan
 
@@ -193,7 +205,7 @@ class KotlinProfile:
         return layout.type.c_name if isinstance(layout, NativeRecord) else layout.c_name
 
     # A declaration of a dependency keeps its own Kotlin package, so the importing module refers to it and to its codecs by qualified names.
-    def owner(self, native_type: NativeType) -> KotlinProfile | None:
+    def owner(self, native_type: NativeType) -> "KotlinProfile | None":
         module = native_type.identity[:-1]
         return None if module == self.module else self.imports.get(module)
 
@@ -456,6 +468,10 @@ class KotlinProfile:
         if native_type.cancellation:
             return "polyglue.support.CancellationToken"
 
+        # A view borrows the storage of a DataRef the caller owns for the call, and a DataRef owns shared native bytes (section 12.3).
+        if native_type.buffer:
+            return "polyglue.support.PolyGlueData"
+
         if native_type.stream_element is not None:
             return f"kotlinx.coroutines.flow.Flow<{self.type(native_type.stream_element)}>"
 
@@ -514,6 +530,10 @@ class KotlinProfile:
         # A token reaches a Kotlin implementation lent for the call, and the implementation retains it to observe longer.
         if native_type.cancellation:
             return f"polyglue.support.CancellationToken.lease({words}, {offset})"
+
+        # Kotlin only calls operations with buffers, so a DataRef it receives is an owner token native code transferred or retained for it.
+        if native_type.data_ref:
+            return f"polyglue.support.PolyGlueData.adopt({words}, {offset})"
 
         if native_type.temporal:
             return f"polyglue.support.decode{TEMPORAL_TYPES[native_type.temporal][1]}({words}[{offset}])"
@@ -592,8 +612,8 @@ class KotlinProfile:
         if native_type.interface:
             return f"{self.binding(native_type)}.write({value}, {exchange}).copyInto({words}, {offset})"
 
-        # A Kotlin caller lends its token for the call, and the runtime retains it when the operation keeps observing.
-        if native_type.cancellation:
+        # A Kotlin caller lends its token for the call, and the runtime retains it when the operation keeps observing. A DataRef or view is lent the same way, and native code retains a DataRef it keeps.
+        if native_type.cancellation or native_type.buffer:
             return f"{value}.borrow().copyInto({words}, {offset})"
 
         if native_type.temporal:

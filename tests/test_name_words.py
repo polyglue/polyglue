@@ -48,3 +48,11 @@ def test_the_acronym_dictionary_is_configurable_and_prefers_the_longest_match():
 
     assert words.split("IDEPlugin") == ["ide", "plugin"]
     assert NameWords(()).split("IPv6Address") == ["i", "pv", "6", "address"]
+
+
+def test_characters_that_are_not_letters_or_digits_separate_words():
+    words = NameWords()
+
+    assert words.split("Page<Visit>") == ["page", "visit"]
+    assert words.split("Map<String, Int32>") == ["map", "string", "int", "32"]
+    assert words.resolve("Page<Visit>", "PascalCase") == "PageVisit"

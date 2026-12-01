@@ -24,7 +24,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 {{ notes.doc(variant.type.c_name) }}/// Holds exactly one of its cases. Create it with the factory of a case and read the case it holds from tag.
-NS_SWIFT_NAME({{ variant.type.cpp_name }})
+NS_SWIFT_NAME({{ profile.swift_type(variant.type.cpp_name, variant.type.identity[-1], "interfaces") }})
 __attribute__((objc_subclassing_restricted))
 @interface {{ name }} : NSObject
 @property (nonatomic, readonly) {{ profile.variant_tag(variant.type) }} tag;

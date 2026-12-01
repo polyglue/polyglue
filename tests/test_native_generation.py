@@ -1200,8 +1200,8 @@ def test_buffers_lower_to_views_and_shared_references(tmp_path):
     [
         ("interface Processor { async keep(data: optional<DataRef>): void; }", "cpp", "Async operations pass DataRef only as a direct parameter or result"),
         ("record Frame { pixels: DataRef; } interface Processor { async load(): Frame; }", "cpp", "Async operations pass DataRef only as a direct parameter or result"),
-        ("interface Processor { keep(data: DataRef): void; }", "kotlin", "Buffers currently cross synchronous C and C\\+\\+ operations"),
-        ("record Frame { pixels: DataRef; }", "swift", "Buffers currently cross synchronous C and C\\+\\+ operations"),
+        ("interface Processor +cpp { keep(data: DataRef): void; }", "dart", "Buffers are not implemented for this target yet"),
+        ("record Frame { pixels: DataRef; }", "dart", "A DataRef inside a record is not implemented for this target yet"),
     ],
 )
 def test_buffers_reject_unsupported_positions_and_targets(tmp_path, source, target, message):

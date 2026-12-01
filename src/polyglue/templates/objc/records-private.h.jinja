@@ -7,6 +7,7 @@
 #import "{{ dependency.private_header() }}"
 {% endfor %}
 #include <polyglue/objc-conversion-private.h>
+#include <polyglue/objc-data-private.h>
 #include <polyglue/objc-interface-private.h>
 #include <polyglue/objc-provider-private.h>
 {% if plan.has_owned_values %}

@@ -2,8 +2,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from polyglue.config_document import ConfigDocument
+from polyglue.external_formatter import ExternalFormatter
 from polyglue.file_header import FileHeader
+from polyglue.formatting import Formatting
 from polyglue.naming_policy import NamingPolicy
+from polyglue.objc_swift_names import ObjcSwiftNames
 from polyglue.template_settings import TemplateSettings
 
 
@@ -37,6 +40,11 @@ class SourceManifest:
     java_package: str | None = None
     csharp_namespace: str | None = None
     csharp_library: str | None = None
+    dart_integer_profile: str = "portable"
+    objc_swift_names: ObjcSwiftNames = field(default_factory=ObjcSwiftNames)
+    formatting: dict[str, Formatting] = field(default_factory=dict)
+    formatters: dict[str, ExternalFormatter] = field(default_factory=dict)
+    dart_web: bool = False
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

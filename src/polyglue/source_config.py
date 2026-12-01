@@ -7,11 +7,15 @@ from pathlib import Path
 from polyglue.compiler_limits import LIMIT_KEYS, CompilerLimits
 from polyglue.config_document import ConfigDocument, ConfigValue
 from polyglue.config_yaml import config_error, read_config_yaml
+from polyglue.external_formatter import ExternalFormatter
 from polyglue.file_header import KEYS as HEADER_KEYS
 from polyglue.file_header import FileHeader
+from polyglue.formatting import INDENT_STYLES, LINE_ENDINGS, Formatting
+from polyglue.formatting import KEYS as FORMATTING_KEYS
 from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
 from polyglue.naming_rule import NamingRule
 from polyglue.native_names import reserved_c_prefix, valid_clang_module, valid_cpp_namespace
+from polyglue.objc_swift_names import ObjcSwiftNames
 from polyglue.parser import valid_identifier
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_frontend import analyze_sources
@@ -31,14 +35,17 @@ CSHARP_LIBRARY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
 DEFAULT_MIN_SDK = 26
 MIN_SDK_FLOOR = 21
+# Dart maps int64 to BigInt by default so the API is the same on every platform. The native profile is an explicit opt-in for native-only packages.
+DART_INTEGER_PROFILES = frozenset({"portable", "native"})
+
 TARGET_KEYS = {
     "c": {"file_header", "include_prefix", "prefix"},
     "cpp": {"file_header", "include_prefix", "namespace", "naming"},
     "swift": {"argument_labels", "file_header", "module", "naming"},
-    "objc": {"file_header", "include_prefix", "module", "naming", "prefix"},
+    "objc": {"file_header", "include_prefix", "module", "naming", "prefix", "swift_names"},
     "java": {"file_header", "naming", "package"},
     "kotlin": {"file_header", "include_prefix", "min_sdk", "naming", "package"},
-    "dart": {"file_header", "include_prefix", "naming", "package"},
+    "dart": {"file_header", "include_prefix", "integer_profile", "naming", "package", "web"},
     "wasm": {"file_header", "include_prefix", "module", "naming"},
     "python": {"file_header", "naming", "package"},
     "csharp": {"file_header", "library", "namespace", "naming"},
@@ -135,7 +142,7 @@ def load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceMa
 
 def read_module(document: ConfigDocument) -> SourceManifest:
     path = document.path
-    config = mapping(document, document.value, "module configuration", {"module", "sources", "excludes", "dependencies", "targets", "compiler", "naming", "file_header"})
+    config = mapping(document, document.value, "module configuration", {"module", "sources", "excludes", "dependencies", "targets", "compiler", "naming", "file_header", "formatting"})
     metadata = mapping(document, config.get("module", {}), "module", {"name", "version"})
     name = module_name(document, metadata)
     version = parse_version(document, metadata, "module")
@@ -152,17 +159,20 @@ def read_module(document: ConfigDocument) -> SourceManifest:
         edges.append((manifest_path(path.parent / relative_path), dependency_version))
 
     targets = mapping(document, config.get("targets", {}), "targets", set(TARGET_KEYS))
-    blocks = {target: mapping(document, entry, f"targets.{target}", TARGET_KEYS[target] | {"output", "templates"}) for target, entry in targets.items()}
+    blocks = {target: mapping(document, entry, f"targets.{target}", TARGET_KEYS[target] | {"output", "templates", "formatting", "formatter"}) for target, entry in targets.items()}
     outputs = tuple((target, parse_output(document, block["output"], target)) for target, block in blocks.items() if "output" in block)
     c_prefix = setting(document, blocks, "c", "prefix", valid_c_prefix)
     cpp_namespace = setting(document, blocks, "cpp", "namespace", valid_cpp_namespace)
     objc_module = setting(document, blocks, "objc", "module", valid_clang_module)
     swift_module = setting(document, blocks, "swift", "module", valid_clang_module)
     objc_prefix = parse_objc_prefix(document, blocks.get("objc", {}))
+    objc_swift_names = parse_swift_names(document, blocks.get("objc", {}))
     java_package = setting(document, blocks, "java", "package", valid_kotlin_package)
     kotlin_package = setting(document, blocks, "kotlin", "package", valid_kotlin_package)
     kotlin_min_sdk = parse_min_sdk(document, blocks.get("kotlin", {}))
     dart_package = setting(document, blocks, "dart", "package", valid_dart_package)
+    dart_integer_profile = setting(document, blocks, "dart", "integer_profile", DART_INTEGER_PROFILES.__contains__) or "portable"
+    dart_web = parse_dart_web(document, blocks.get("dart", {}), dart_integer_profile)
     wasm_module = setting(document, blocks, "wasm", "module", valid_esm_specifier)
     python_package = setting(document, blocks, "python", "package", valid_python_package)
     csharp_namespace = setting(document, blocks, "csharp", "namespace", valid_csharp_namespace)
@@ -174,6 +184,8 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     target_naming = {target: merged_naming(module_naming, naming_rules(document, blocks.get(target, {}), f"targets.{target}.naming"), TARGET_DEFAULTS.get(target, CPP_DEFAULTS)) for target in NAMED_TARGETS}
     target_naming["swift"] = replace(target_naming["swift"], labels=label_policy(document, blocks.get("swift", {})))
     module_header = header_settings(document, config, "file_header")
+    module_formatting = formatting_settings(document, config, "formatting")
+    formatting = {target: Formatting(**(module_formatting | formatting_settings(document, blocks.get(target, {}), f"targets.{target}.formatting"))) for target in TARGET_KEYS}
     file_headers = {target: FileHeader(**(module_header | header_settings(document, blocks.get(target, {}), f"targets.{target}.file_header"))) for target in TARGET_KEYS}
 
     return SourceManifest(
@@ -205,7 +217,25 @@ def read_module(document: ConfigDocument) -> SourceManifest:
         java_package=java_package,
         csharp_namespace=csharp_namespace,
         csharp_library=csharp_library,
+        dart_integer_profile=dart_integer_profile,
+        objc_swift_names=objc_swift_names,
+        formatting=formatting,
+        formatters={target: parse_formatter(document, block["formatter"], f"targets.{target}.formatter") for target, block in blocks.items() if "formatter" in block},
+        dart_web=dart_web,
     )
+
+
+# Dart Web has no 64-bit int, so a package that also runs on the Web keeps the portable BigInt mapping.
+def parse_dart_web(document: ConfigDocument, block: dict[str, ConfigValue], integer_profile: str) -> bool:
+    web = block.get("web", False)
+
+    if not isinstance(web, bool):
+        raise document.error("CONFIG_TYPE", "targets.dart.web must be true or false", "targets.dart.web")
+
+    if web and integer_profile != "portable":
+        raise document.error("CONFIG_VALUE", "targets.dart.web needs targets.dart.integer_profile portable, because a Dart Web int cannot hold 64-bit values", "targets.dart.web")
+
+    return web
 
 
 def naming_rules(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> dict[str, NamingRule]:
@@ -229,6 +259,46 @@ def naming_rules(document: ConfigDocument, block: dict[str, ConfigValue], label:
 
 
 # Header settings come from the module and from each target, which wins one key at a time.
+# A formatter is an explicit command line, never a shell string. Generated file paths are appended to its arguments, and it runs with a timeout.
+def parse_formatter(document: ConfigDocument, value: ConfigValue, label: str) -> ExternalFormatter:
+    settings = mapping(document, value, label, {"command", "timeout"})
+    command = settings.get("command")
+
+    if not isinstance(command, list) or not command or any(not isinstance(part, str) or not part or "\x00" in part for part in command):
+        raise document.error("CONFIG_VALUE", f"{label}.command must be a nonempty list of nonempty strings", f"{label}.command")
+
+    timeout = settings.get("timeout", 60)
+
+    if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 600:
+        raise document.error("CONFIG_VALUE", f"{label}.timeout must be an integer number of seconds from 1 to 600", f"{label}.timeout")
+
+    return ExternalFormatter(tuple(command), timeout)
+
+
+def formatting_settings(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> dict[str, int | str | bool]:
+    settings = mapping(document, block.get("formatting", {}), label, set(FORMATTING_KEYS))
+    parsed: dict[str, int | str | bool] = {}
+
+    for key, value in settings.items():
+        path = f"{label}.{key}"
+
+        if key == "indent" and (isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 8):
+            raise document.error("CONFIG_VALUE", f"{path} must be an integer from 1 to 8", path)
+
+        if key == "indent_style" and value not in INDENT_STYLES:
+            raise document.error("CONFIG_VALUE", f"{path} must be spaces or tabs", path)
+
+        if key == "line_endings" and value not in LINE_ENDINGS:
+            raise document.error("CONFIG_VALUE", f"{path} must be lf or crlf", path)
+
+        if key == "final_newline" and not isinstance(value, bool):
+            raise document.error("CONFIG_TYPE", f"{path} must be true or false", path)
+
+        parsed[key] = value
+
+    return parsed
+
+
 def header_settings(document: ConfigDocument, block: dict[str, ConfigValue], label: str) -> dict[str, bool | str]:
     settings = mapping(document, block.get("file_header", {}), label, set(HEADER_KEYS))
     parsed: dict[str, bool | str] = {}
@@ -317,6 +387,17 @@ def setting(document: ConfigDocument, blocks: dict[str, dict[str, ConfigValue]],
         raise document.error("CONFIG_VALUE", f"Invalid {label}: {value}", label)
 
     return value
+
+
+def parse_swift_names(document: ConfigDocument, block: dict[str, ConfigValue]) -> ObjcSwiftNames:
+    label = "targets.objc.swift_names"
+    flags = mapping(document, block.get("swift_names", {}), label, {"enabled", "remove_prefix", "remove_suffix"})
+
+    for key, value in flags.items():
+        if not isinstance(value, bool):
+            raise document.error("CONFIG_TYPE", f"{label}.{key} must be true or false", f"{label}.{key}")
+
+    return ObjcSwiftNames(**flags)
 
 
 def parse_objc_prefix(document: ConfigDocument, block: dict[str, ConfigValue]) -> str | None:

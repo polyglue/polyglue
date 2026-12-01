@@ -6,6 +6,9 @@
 {% if profile.uses_time(record.fields | map(attribute="type") | list) %}
 #import <polyglue/objc-time.h>
 {% endif %}
+{% if profile.uses_data(record.fields | map(attribute="type") | list) %}
+#import <polyglue/objc-data.h>
+{% endif %}
 {% for dependency in profile.dependencies %}
 #import "{{ dependency.module }}.h"
 {% endfor %}
@@ -24,7 +27,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-{{ notes.doc(record.type.c_name) }}NS_SWIFT_NAME({{ record.type.cpp_name }})
+{{ notes.doc(record.type.c_name) }}{{ notes.available(record.type.c_name) }}NS_SWIFT_NAME({{ profile.swift_type(record.type.cpp_name, record.type.identity[-1], "records") }})
 __attribute__((objc_subclassing_restricted))
 @interface {{ profile.prefix }}{{ record.type.cpp_name }} : NSObject
 {% for field in record.fields %}

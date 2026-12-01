@@ -7,6 +7,8 @@ from polyglue.native_note import NativeNote
 LINE_STYLES = frozenset({"c", "cpp", "swift", "objc", "dart"})
 HASH_STYLES = frozenset({"python"})
 BLOCK_STYLES = frozenset({"java", "kotlin", "typescript"})
+SWIFT_PLATFORMS = {"ios": "iOS", "macos": "macOS", "tvos": "tvOS", "watchos": "watchOS", "visionos": "visionOS", "catalyst": "macCatalyst"}
+OBJC_PLATFORMS = {"ios": "ios", "macos": "macos", "tvos": "tvos", "watchos": "watchos", "visionos": "visionos", "catalyst": "macCatalyst"}
 
 
 # Renders the documentation and deprecation of a declaration in one target's syntax. A note is keyed by the C names of its declaration and member.
@@ -49,6 +51,29 @@ class NoteRenderer:
         body = "".join(f"{indent} * {line.replace('*/', '*\\/')}".rstrip() + "\n" for line in lines)
         return f"{indent}/**\n{body}{indent} */\n"
 
+    # Swift names the platforms in its own spelling, and Objective-C uses the API_AVAILABLE macro.
+    def available(self, key: str, indent: str = "") -> str:
+        note = self.notes.get(key)
+
+        if note is None or not note.availability:
+            return ""
+
+        if self.style == "swift":
+            platforms = ", ".join(f"{SWIFT_PLATFORMS[platform]} {version}" for platform, version in note.availability)
+            return f"{indent}@available({platforms}, *)\n"
+
+        platforms = ", ".join(f"{OBJC_PLATFORMS[platform]}({version})" for platform, version in note.availability)
+        return f"{indent}API_AVAILABLE({platforms})\n"
+
+    # A member narrower than its interface checks the running system before it enters the implementation.
+    def guard(self, key: str) -> str:
+        note = self.notes.get(key)
+
+        if note is None or not note.conditional:
+            return ""
+
+        return ", ".join(f"{SWIFT_PLATFORMS[platform]} {version}" for platform, version in note.availability) + ", *"
+
     def deprecated(self, key: str, indent: str = "") -> str:
         note = self.notes.get(key)
 
@@ -77,8 +102,9 @@ class NoteRenderer:
             text = message.replace("\\", "\\\\").replace("'", "\\'").replace("$", "\\$")
             return f"{indent}@Deprecated('{text}')\n"
 
+        # warnings.deprecated only exists from Python 3.13, so the support runtime provides the decorator for every supported version.
         if self.style == "python":
-            return f'{indent}@warnings.deprecated("{escape(message)}")\n'
+            return f'{indent}@polyglue_deprecation.deprecated("{escape(message)}")\n'
 
         return ""
 

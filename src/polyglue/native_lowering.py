@@ -1,3 +1,4 @@
+import json
 import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
@@ -43,6 +44,10 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
+# Direct buffers cross on these targets. A DataRef nested in a record crosses on the targets in RECORD_BUFFER_TARGETS (section 12).
+BUFFER_TARGETS = {"c", "cpp", "kotlin", "objc", "swift"}
+ASYNC_REFERENCE_TARGETS = {"swift"}
+RECORD_BUFFER_TARGETS = {"c", "cpp", "kotlin", "objc", "swift"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
 CANCELLATION_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
@@ -204,8 +209,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
             types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_callback_{c_name}", captures_providers=True, callback=True)
 
-        # C and C++ reference interfaces with async operations through an async proxy. The managed targets reference only interfaces without them.
-        if isinstance(declaration.body, InterfaceBody) and (target in REFERENCE_TARGETS or not any(method.asynchronous for method in declaration.body.methods)):
+        # C and C++ reference interfaces with async operations through an async proxy. Swift references them when it only calls them, through the same call-only class that services return. The other managed targets reference only interfaces without them.
+        if isinstance(declaration.body, InterfaceBody) and (target in REFERENCE_TARGETS or not any(method.asynchronous for method in declaration.body.methods) or call_only_async_reference(declaration.body, target)):
             types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_interface_{c_name}", captures_providers=True)
 
         if isinstance(declaration.body, EnumBody):
@@ -300,8 +305,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             if weak_position(field.type, record_spans[identity]) and target not in REFERENCE_TARGETS:
                 raise unsupported("WeakRef currently crosses synchronous operations on the C or C++ target", entries[identity][0].span)
 
-            if field.type.captures_buffers and target not in REFERENCE_TARGETS:
-                raise unsupported("Buffers currently cross synchronous C and C++ operations", entries[identity][0].span)
+            if field.type.captures_buffers and target not in RECORD_BUFFER_TARGETS:
+                raise unsupported("A DataRef inside a record is not implemented for this target yet", entries[identity][0].span)
 
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)
@@ -422,11 +427,12 @@ def collect_notes(
 ) -> dict[str, NativeNote]:
     notes: dict[str, NativeNote] = {}
 
-    def add(key: str, metadata: SyntaxMetadata) -> None:
+    def add(key: str, metadata: SyntaxMetadata, availability: dict[str, str] | None = None, conditional: bool = False) -> None:
         deprecated = annotation_value(metadata, ("deprecated",))
+        effective = apple_availability(metadata) if availability is None else availability
 
-        if metadata.documentation or deprecated is not None:
-            notes[key] = NativeNote(metadata.documentation, deprecated)
+        if metadata.documentation or deprecated is not None or effective:
+            notes[key] = NativeNote(metadata.documentation, deprecated, tuple(sorted(effective.items())), conditional)
 
     for identity, record in records.items():
         if identity not in entries:
@@ -452,6 +458,7 @@ def collect_notes(
             add(interface.c_name, declaration.metadata)
             continue
 
+        container = apple_availability(declaration.metadata)
         add(interface.c_name, declaration.metadata)
         own = {operation.span for operation in analysis.operations[identity] if operation.declaring == identity}
         methods = [method for method in declaration.body.methods if method.metadata.span in own]
@@ -460,7 +467,8 @@ def collect_notes(
 
         for method in methods:
             operation = next(statics) if method.static else next(operations)
-            add(f"{interface.c_name}.{operation.c_name}", method.metadata)
+            effective = narrowed_availability(container, method.metadata)
+            add(f"{interface.c_name}.{operation.c_name}", method.metadata, effective, effective != container)
 
     for identity, constant in constants:
         add(constant.c_name, entries[identity][0].metadata)
@@ -791,8 +799,8 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         # An async operation retains direct DataRef arguments and results. Views and nested owners stay synchronous.
         nested = (item for item in (result, *(argument.type for argument in arguments)) if (item.buffer and item.buffer != "reference") or (item.captures_buffers and not item.buffer))
 
-        if target not in REFERENCE_TARGETS and any(item.buffer or item.captures_buffers for item in (result, *(argument.type for argument in arguments))):
-            raise unsupported("Buffers currently cross synchronous C and C++ operations", method.metadata.span)
+        if target not in BUFFER_TARGETS and any(item.buffer or item.captures_buffers for item in (result, *(argument.type for argument in arguments))):
+            raise unsupported("Buffers are not implemented for this target yet", method.metadata.span)
 
         if method.asynchronous and any(nested):
             raise unsupported("Async operations pass DataRef only as a direct parameter or result", method.metadata.span)
@@ -890,6 +898,11 @@ def cpp_key(native_type: NativeType) -> tuple[object, ...]:
         return ("map" if native_type.map_value is not None else "set", cpp_key(native_type.set_key), *(() if native_type.map_value is None else cpp_key(native_type.map_value)))
 
     return (re.sub(r"::std::(u?int[0-9]+_t)", r"\1", native_type.cpp_name),)
+
+
+def call_only_async_reference(body: InterfaceBody, target: str) -> bool:
+    markers = {marker.language for marker in body.implementations}
+    return target in ASYNC_REFERENCE_TARGETS and bool(markers) and target not in markers
 
 
 def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, *, parameters: bool = False, results: dict[str, NativeType] | None = None) -> tuple[NativeField, ...]:
@@ -1209,6 +1222,28 @@ def reserve(name: str, used: dict[str, SourceSpan | None], span: SourceSpan) -> 
 
 
 # An annotation for another target was validated against the catalog and is ignored here. Any other annotation must be one this position renders.
+def apple_availability(metadata: SyntaxMetadata) -> dict[str, str]:
+    annotation = next((item for item in metadata.annotations if item.name == ("platform", "apple")), None)
+    return {} if annotation is None else {argument.name: json.loads(argument.value.token) for argument in annotation.arguments}
+
+
+# A member is never available more widely than its interface. A platform it omits takes the interface's version, and a lower version than the interface's fails.
+def narrowed_availability(container: dict[str, str], metadata: SyntaxMetadata) -> dict[str, str]:
+    declared = apple_availability(metadata)
+    annotation = next((item for item in metadata.annotations if item.name == ("platform", "apple")), None)
+
+    for platform, version in declared.items():
+        if platform in container and version_key(version) < version_key(container[platform]):
+            assert annotation is not None
+            raise SemanticError("PLATFORM_AVAILABILITY", f"@platform.apple {platform} {version} is wider than its interface, which needs {platform} {container[platform]}", annotation.span)
+
+    return container | {platform: version for platform, version in declared.items() if platform not in container or version_key(version) > version_key(container[platform])}
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
 def annotation_value(metadata: SyntaxMetadata, name: tuple[str, ...]) -> str | None:
     return next((annotation_string(annotation) for annotation in metadata.annotations if annotation.name == name), None)
 

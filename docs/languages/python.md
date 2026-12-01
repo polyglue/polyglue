@@ -1,6 +1,6 @@
 # Python
 
-PolyGlue generates a Python package and one CPython extension module. Python code calls interfaces implemented in C++, and C++ calls interfaces implemented in Python, inside one process. The generated bindings need CPython 3.14 or newer and no third-party package.
+PolyGlue generates a Python package and one CPython extension module. Python code calls interfaces implemented in C++, and C++ calls interfaces implemented in Python, inside one process. The generated bindings need CPython 3.12 or newer and no third-party package.
 
 The code on this page comes from [examples/python](../../examples/python), which CI builds and runs on Linux and Windows.
 
@@ -38,7 +38,7 @@ The Python bundle contains:
 Build the extension module with CMake. It holds the generated glue, your C++ implementation and the static factories, so all of them share one PolyGlue core. `Python3_add_library` gives the module the file name CPython expects. Build it outside the generated bundle, so generating again never finds files it does not own.
 
 ```cmake
-find_package(Python3 3.14 REQUIRED COMPONENTS Interpreter Development.Module)
+find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
 include("${POLYGLUE_PYTHON_BUNDLE}/polyglue-integration.cmake")
 
 Python3_add_library(atelier_native MODULE WITH_SOABI cpp/studio.cpp "${POLYGLUE_CPP_BUNDLE}/polyglue-native.cpp")
@@ -142,5 +142,5 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 ## Next steps
 
 - [IDL feature guide](../idl-feature-guide.md) lists every IDL feature.
-- [Share services between layers](../cross-layer-calls.md) explains service slots in depth.
+- [Call code across languages](../cross-layer-calls.md) explains service slots in depth.
 - [Configuration](../configuration.md) lists every `module.yaml` setting.

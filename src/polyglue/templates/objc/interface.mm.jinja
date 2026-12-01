@@ -15,6 +15,9 @@
 {% if profile.uses_cancellation(interface) %}
 #import <polyglue/objc-cancellation-private.h>
 {% endif %}
+{% if profile.uses_data(profile.interface_types(interface)) %}
+#import <polyglue/objc-data-private.h>
+{% endif %}
 #import <polyglue/objc-provider-private.h>
 #import <polyglue/objc-service-observation-private.h>
 #import <polyglue/objc-table-private.h>

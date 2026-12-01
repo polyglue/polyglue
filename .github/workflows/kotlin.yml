@@ -170,13 +170,13 @@ jobs:
           root=$(pwd -W 2>/dev/null || pwd)
           work="$root/build/jvm"
           mkdir -p "$work"
-          for sample in shelter greetings; do
+          for sample in shelter greetings camera; do
             uv run --locked polyglue generate --target kotlin --config "examples/$sample/module.yaml" --output "$work/$sample-kotlin"
             uv run --locked polyglue generate --target cpp --config "examples/$sample/module.yaml" --output "$work/$sample-cpp"
           done
-          cmake -S examples/jvm -B "$work/native" -DPOLYGLUE_SHELTER_KOTLIN_BUNDLE="$work/shelter-kotlin" -DPOLYGLUE_SHELTER_CPP_BUNDLE="$work/shelter-cpp" -DPOLYGLUE_GREETINGS_KOTLIN_BUNDLE="$work/greetings-kotlin" -DPOLYGLUE_GREETINGS_CPP_BUNDLE="$work/greetings-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake -S examples/jvm -B "$work/native" -DPOLYGLUE_SHELTER_KOTLIN_BUNDLE="$work/shelter-kotlin" -DPOLYGLUE_SHELTER_CPP_BUNDLE="$work/shelter-cpp" -DPOLYGLUE_GREETINGS_KOTLIN_BUNDLE="$work/greetings-kotlin" -DPOLYGLUE_GREETINGS_CPP_BUNDLE="$work/greetings-cpp" -DPOLYGLUE_CAMERA_KOTLIN_BUNDLE="$work/camera-kotlin" -DPOLYGLUE_CAMERA_CPP_BUNDLE="$work/camera-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          result=$(examples/jvm/gradlew --no-daemon --project-dir examples/jvm -PpolyglueShelterKotlinBundle="$work/shelter-kotlin" -PpolyglueGreetingsKotlinBundle="$work/greetings-kotlin" -PpolyglueFixtureLibrary="$work/native/lib/${{ matrix.library }}" run)
+          result=$(examples/jvm/gradlew --no-daemon --project-dir examples/jvm -PpolyglueShelterKotlinBundle="$work/shelter-kotlin" -PpolyglueGreetingsKotlinBundle="$work/greetings-kotlin" -PpolyglueCameraKotlinBundle="$work/camera-kotlin" -PpolyglueFixtureLibrary="$work/native/lib/${{ matrix.library }}" run)
           printf '%s\n' "$result"
           printf '%s\n' "$result" | grep -Fq 'JVM direct calls, inheritance, generics, cancellation and streams passed'
       - name: Record evidence

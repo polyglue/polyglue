@@ -23,7 +23,7 @@ class FixtureServer:
                 return
 
             await route(writer, method, body)
-        except asyncio.IncompleteReadError, ConnectionError:
+        except (asyncio.IncompleteReadError, ConnectionError):
             return
         finally:
             writer.close()

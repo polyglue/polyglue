@@ -5,3 +5,5 @@ targets:
   c: {}
   cpp:
     namespace: sample::http
+  swift:
+    module: HttpBindings

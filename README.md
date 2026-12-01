@@ -80,7 +80,7 @@ See the [target matrix](PROJECT.md#2-supported-languages-and-platforms) for cove
 
 - [Getting started](docs/getting-started.md)
 - [IDL feature guide](docs/idl-feature-guide.md)
-- [Share services between layers](docs/cross-layer-calls.md)
+- [Call code across languages](docs/cross-layer-calls.md)
 - [Configuration and command line](docs/configuration.md)
 - [Diagnostics](docs/diagnostics.md)
 - [Security review of untrusted inputs](docs/security-review.md)

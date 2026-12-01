@@ -68,6 +68,8 @@ The `builtin/` prefix names the built-in template directly. Use it to add text a
 
 The `builtin/` prefix works only while `inherit_builtin` is `true`.
 
+The same works for partials: an override of a partial can `include`, `import` from or `extends` its built-in version. A template that reaches itself again through includes, imports or extends fails with `TEMPLATE_RECURSION`, and the message names every template in the cycle, such as `a.jinja -> b.jinja -> a.jinja`.
+
 [examples/templates](../examples/templates) wraps one template for each target this way. Each wrapper adds one constant that a small check program in that language reads, and CI compiles and runs every check.
 
 | Target | Template ID | Check |
@@ -147,10 +149,12 @@ Every template can also use these helpers:
 | `dart/flags.dart.jinja` | `dart` | One file per enum or flags type | `definition` |
 | `dart/interface.dart.jinja` | `dart` | One file per interface | `interface`, `profile` |
 | `dart/pubspec.yaml.jinja` | `dart` | One file per module | `plan`, `profile` |
-| `dart/record.dart.jinja` | `dart` | One file per record | `members`, `profile`, `record` |
+| `dart/record.dart.jinja` | `dart` | One file per record, and one more Web file per record with `targets.dart.web` | `members`, `profile`, `record`, and `web` for the Web file |
 | `dart/result.dart.jinja` | `dart` | Partial | The including template's variables |
 | `dart/support-pubspec.yaml.jinja` | `dart` | One file per module without Dart dependencies | None |
 | `dart/variant.dart.jinja` | `dart` | One file per variant | `members`, `profile`, `record` |
+| `dart/web/bindings.dart.jinja` | `dart` | One file per module with `targets.dart.web` | `plan`, `web` |
+| `dart/web/interface.dart.jinja` | `dart` | One file per interface with `targets.dart.web` | `interface`, `profile`, `web` |
 | `java/binding.java.jinja` | `java` | One file per interface | `interface`, `profile` |
 | `java/codecs.java.jinja` | `java` | One file per module with records or optionals | `plan`, `profile` |
 | `java/enum.java.jinja` | `java` | One file per enum | `definition`, `profile` |

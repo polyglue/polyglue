@@ -34,7 +34,7 @@ int main(int argc, char** argv) {
 
     polyglue_token context = {0};
     polyglue_token client = {0};
-    Outcome outcome = {PTHREAD_MUTEX_INITIALIZER, 0, POLYGLUE_OK, {0}};
+    Outcome outcome = {PTHREAD_MUTEX_INITIALIZER, 0, POLYGLUE_OK, {{0, 0}, 0, 0}};
     const polyglue_http_value_http_request request = {{(const uint8_t*)argv[1], strlen(argv[1])}, {(const uint8_t*)"GET", 3}, {NULL, 0}};
     const struct timespec tick = {0, 10000000};
 

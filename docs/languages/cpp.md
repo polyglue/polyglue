@@ -119,7 +119,7 @@ auto observation = polyglue::ServiceRegistry::observe<app::demo::Store>([store] 
 });
 ```
 
-[Share services between layers](../cross-layer-calls.md#c) implements and uses a media player in C++ and in every other language.
+[Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements and uses a media player in C++ and in every other language.
 
 ## Types
 
@@ -503,6 +503,6 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 
 - [Getting started](../getting-started.md)
 - [IDL feature guide](../idl-feature-guide.md)
-- [Share services between layers](../cross-layer-calls.md)
+- [Call code across languages](../cross-layer-calls.md)
 - [Configuration](../configuration.md)
 - Runnable examples: [examples/native-registry](../../examples/native-registry), [examples/native-async](../../examples/native-async), [examples/native-streams](../../examples/native-streams) and the other `examples/native-*` folders.

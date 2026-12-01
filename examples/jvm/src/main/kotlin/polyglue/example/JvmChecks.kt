@@ -9,6 +9,7 @@ fun main() {
     try {
         GreetingsChecks.verify()
         ShelterChecks.verify()
+        CameraChecks.verify()
     } finally {
         ServiceRegistry.drainDeferredReleases()
     }

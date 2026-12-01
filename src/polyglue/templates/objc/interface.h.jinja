@@ -9,6 +9,9 @@
 {% if profile.uses_cancellation(interface) %}
 #import <polyglue/objc-cancellation.h>
 {% endif %}
+{% if profile.uses_data(profile.interface_types(interface)) %}
+#import <polyglue/objc-data.h>
+{% endif %}
 
 {% for dependency in profile.dependencies %}
 #import "{{ dependency.module }}.h"
@@ -28,8 +31,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 {% set parent = interface.ancestors[0] if interface.ancestors else none %}
 {% if call_only %}
-{{ notes.doc(interface.c_name) }}/// Implemented in {{ interface.implementations | join(", ") }}. Objective-C calls it and cannot implement it.
-NS_SWIFT_NAME({{ interface.cpp_name }})
+{{ notes.doc(interface.c_name) }}{{ notes.available(interface.c_name) }}/// Implemented in {{ interface.implementations | join(", ") }}. Objective-C calls it and cannot implement it.
+NS_SWIFT_NAME({{ profile.swift_type(interface.cpp_name, interface.identity.split(".")[-1], "interfaces") }})
 {% if not profile.subclassed(interface) %}
 __attribute__((objc_subclassing_restricted))
 {% endif %}
@@ -60,7 +63,7 @@ __attribute__((objc_subclassing_restricted))
 {% endfor %}
 @end
 {% else %}
-{{ notes.doc(interface.c_name) }}NS_SWIFT_NAME({{ interface.cpp_name }})
+{{ notes.doc(interface.c_name) }}{{ notes.available(interface.c_name) }}NS_SWIFT_NAME({{ profile.swift_type(interface.cpp_name, interface.identity.split(".")[-1], "interfaces") }})
 @protocol {{ profile.prefix }}{{ interface.cpp_name }} <{{ profile.prefix ~ parent.cpp_name if parent else "NSObject" }}>
 {% for operation in interface.operations %}
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name) }}{% if operation.async_prefix %}
@@ -78,7 +81,7 @@ __attribute__((objc_subclassing_restricted))
 {% else %}
 /// The service slot of {{ interface.cpp_name }}. Any layer can set it, the last implementation set wins and every caller reaches it.
 {% endif %}
-NS_SWIFT_NAME({{ interface.cpp_name }}Service)
+NS_SWIFT_NAME({{ profile.swift_type(interface.cpp_name, interface.identity.split(".")[-1], "interfaces") }}Service)
 __attribute__((objc_subclassing_restricted))
 @interface {{ profile.prefix }}{{ interface.cpp_name }}Service : NSObject
 + (instancetype)new NS_UNAVAILABLE;

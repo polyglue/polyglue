@@ -7,5 +7,5 @@ from polyglue.source_span import SourceSpan
 class TypeExpression:
     name: tuple[str, ...]
     builtin: bool
-    arguments: tuple[TypeExpression, ...]
+    arguments: "tuple[TypeExpression, ...]"
     span: SourceSpan

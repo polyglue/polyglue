@@ -193,7 +193,7 @@ static polyglue_status expect_failure(const Client* client, const char* path) {
 }
 
 static Client client_of(polyglue_token context, const char* port, polyglue_duration deadline) {
-    Client client = {context, {0}, {0}};
+    Client client = {context, {{0, 0}, 0, 0}, {0}};
     snprintf(client.base, sizeof(client.base), "http://127.0.0.1:%s", port);
     CHECK(polyglue_http_static_http_client_create(deadline, &client.owner, NULL) == POLYGLUE_OK);
     return client;

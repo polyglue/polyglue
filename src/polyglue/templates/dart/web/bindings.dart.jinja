@@ -1,0 +1,116 @@
+{% set services = web.services(plan) %}
+import 'dart:async';
+import 'dart:js_interop';
+
+{% for interface in services %}
+import '{{ interface.c_name }}.dart';
+{% endfor %}
+import 'package:polyglue_support/web_bridge.dart';
+
+/// The Dart Web bindings of this module. They reach the same WASM instance as JavaScript through the host that `dartWebHost` builds from the generated JavaScript module and its loaded bindings.
+final class NativeBindings {
+    NativeBindings.attach(JSObject host) : _bridge = WebBridge(host) {
+        _bridge.activate();
+    }
+
+    final WebBridge _bridge;
+
+    /// The service slots of this module, shared with JavaScript and C++ through the same WASM instance.
+    late final ServiceRegistry services = ServiceRegistry._(_bridge);
+
+    /// JavaScript releases the Dart implementations it holds when each call returns, so there is nothing left to wait for.
+    Future<void> drainCallbacks() async {}
+
+    void close() => _bridge.deactivate();
+}
+
+/// Every interface has one service slot in the process runtime. Any layer can set it, the last implementation set wins and every caller reaches it.
+final class ServiceRegistry {
+    ServiceRegistry._(this._bridge);
+
+    final WebBridge _bridge;
+    final _set = <String>{};
+    final _references = <JSObject>[];
+
+    /// Sets the implementation every layer reaches, replacing the previous one.
+    void set<T extends Object>(T implementation) {
+{% for interface in services if interface.implementable_in("dart") %}
+        if (T == {{ interface.cpp_name }}) {
+            _bridge.call(_bridge.services, 'set', [_bridge.token('{{ interface.cpp_name }}'), polyglueWebLend{{ interface.cpp_name }}(_bridge, implementation as {{ interface.cpp_name }})]);
+            _set.add('{{ interface.cpp_name }}');
+            return;
+        }
+
+{% endfor %}
+        throw ArgumentError.value(T, 'T', 'Not a Dart-implementable service of this module');
+    }
+
+    /// The service reaches the current implementation at every call, so it can be obtained before any layer sets it.
+    T get<T extends Object>() {
+        final reference = _bridge.call(_bridge.services, 'get', [_token<T>()]) as JSObject;
+        _references.add(reference);
+        return _adopt<T>(reference) as T;
+    }
+
+    void clear<T extends Object>() {
+        _bridge.call(_bridge.services, 'clear', [_token<T>()]);
+    }
+
+    bool contains<T extends Object>() => (_bridge.call(_bridge.services, 'contains', [_token<T>()]) as JSBoolean).toDart;
+
+    /// Tells every observer that the service's data changed. Observers read the new values through its methods.
+    void notify<T extends Object>() {
+        _bridge.call(_bridge.services, 'notify', [_token<T>()]);
+    }
+
+    /// Emits after every set, clear and notify. Cancel the subscription to close the observation.
+    Stream<void> observe<T extends Object>() {
+        final token = _token<T>();
+        JSObject? observation;
+        final controller = StreamController<void>(onCancel: () => _closeObservation(observation));
+        observation = _bridge.call(_bridge.services, 'observe', [token, (() => controller.add(null)).toJS]) as JSObject;
+        return controller.stream;
+    }
+
+    /// Clears the services this page set from Dart and releases its service references.
+    Future<void> close() async {
+        for (final name in _set) {
+            _bridge.call(_bridge.services, 'clear', [_bridge.token(name)]);
+        }
+
+        for (final reference in _references) {
+            _bridge.call(reference, 'close', []);
+        }
+
+        _set.clear();
+        _references.clear();
+    }
+
+    void _closeObservation(JSObject? observation) {
+        if (observation != null) {
+            _bridge.call(observation, 'close', []);
+        }
+    }
+
+    JSObject _token<T>() => _bridge.token(_name<T>());
+
+    String _name<T>() {
+{% for interface in services %}
+        if (T == {{ interface.cpp_name }}) {
+            return '{{ interface.cpp_name }}';
+        }
+
+{% endfor %}
+        throw ArgumentError.value(T, 'T', 'Not a service of this module');
+    }
+
+    Object _adopt<T>(JSObject reference) {
+{% for interface in services %}
+        if (T == {{ interface.cpp_name }}) {
+            return polyglueWebAdopt{{ interface.cpp_name }}(_bridge, reference);
+        }
+
+{% endfor %}
+        throw ArgumentError.value(T, 'T', 'Not a service of this module');
+    }
+}

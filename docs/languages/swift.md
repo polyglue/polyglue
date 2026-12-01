@@ -163,7 +163,7 @@ for await _ in try ServiceRegistry.observe(Store.self) {
 }
 ```
 
-[Share services between layers](../cross-layer-calls.md#swift) implements a media player with `AVAudioPlayer` and a `Mutex`, and C++ controls it.
+[Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements a media player with `AVAudioPlayer` and a `Mutex` that C++ controls.
 
 ## Errors
 
@@ -567,6 +567,35 @@ func numbers(count: Int32) throws -> PolyGlueStream<Int64> {
 
 `@c.name` changes the shared C symbol and has no visible effect in Swift. `@swift.name` and `@swift.label` are accepted in IDL but not applied yet.
 
+### Apple availability
+
+`@platform.apple` sets the minimum Apple system versions of a type or an operation:
+
+```idl
+interface Camera +swift {
+    @platform.apple(ios: "99.0", macos: "99.0")
+    capture(frame: Frame): Frame;
+
+    size(): int32;
+}
+```
+
+The generated Swift carries `@available(iOS 99.0, macOS 99.0, *)`. An operation is never more widely available than its interface, so a platform it omits takes the interface's version and a lower version fails. When another language calls a Swift implementation of an operation that needs a newer system than the one running, the call fails with `.unavailablePlatform` before your Swift code runs. [examples/apple/availability](../../examples/apple/availability) proves this with a C++ caller.
+
+## Buffers
+
+Swift passes its own `Data` to a `DataView` parameter without copying it. Native code reads the bytes in place for the call. A `MutableDataView` parameter is `inout Data`, and native code writes into it in place. A `DataRef` is a `PolyGlueData`, which owns shared native bytes. Passing it or keeping it never copies the bytes.
+
+```swift
+let processor = try ImageProcessor.create()
+var pixels = Data(count: 12)
+try processor.processInPlace(layout: layout, data: &pixels)
+let gray = try processor.process(layout: layout, data: pixels)
+let copy = try gray.bytes()
+```
+
+`PolyGlueData.copy(_:)` makes a snapshot of your `Data`, and `bytes()` copies the native bytes back into new `Data`. `withUnsafeBytes` and `withUnsafeMutableBytes` read or write in place while a lease pins the bytes, so the pointer is only valid inside the closure. `PolyGlueData.copyCount()` reports the copies the runtime made, which [examples/camera](../../examples/camera) and [examples/http](../../examples/http) check exactly. A Swift caller can also hold an interface with async operations that Swift only calls, such as the HTTP client the C++ factory returns.
+
 ## Not available yet
 
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
@@ -574,12 +603,12 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 - Interfaces inside the values of async operations, and overloads across inheritance
 - Generic records owned by another module
 - Streams of interfaces or buffers, and Swift implementations of async methods that return a stream
-- `DataView`, `MutableDataView` and `DataRef`
+- Swift implementations and closures that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
 
 ## Next steps
 
 - [Getting started](../getting-started.md)
-- [Share services between layers](../cross-layer-calls.md)
+- [Call code across languages](../cross-layer-calls.md)
 - [IDL feature guide](../idl-feature-guide.md)
 - Runnable examples: [examples/apple/registry](../../examples/apple/registry), [examples/apple/async](../../examples/apple/async) and the other folders in [examples/apple](../../examples/apple).

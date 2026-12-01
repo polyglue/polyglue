@@ -3,6 +3,7 @@ import re
 from jinja2 import Environment
 
 from polyglue.instance_naming import InstanceNaming
+from polyglue.naming_policy import NamingPolicy
 from polyglue.native_constants import c_float, c_string, integer
 from polyglue.native_defaults import objc_default
 from polyglue.native_field import NativeField
@@ -10,6 +11,7 @@ from polyglue.native_interface import NativeInterface
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
+from polyglue.objc_swift_names import ObjcSwiftNames
 from polyglue.scalar_value import ScalarValue
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
@@ -20,7 +22,24 @@ OBJECT_PROPERTIES = {"class", "debugDescription", "description", "hash", "isProx
 IMPORT_TYPES = {"Any", "AnyObject", "Foundation", "NSObject", "ObjcStatus", "ObjectiveC", "Self", "Swift", "Type"}
 TIME_IMPORTS = {"ObjcDate", "ObjcDuration", "ObjcTimestamp"}
 CANCELLATION_IMPORTS = {"ObjcAsyncCall", "ObjcCancellationSource", "ObjcCancellationToken"}
-SUPPORT_CLASSES = {"NSData", "NSDictionary", "NSNumber", "NSObject", "NSSet", "NSString", "PolyGlueDate", "PolyGlueDuration", "PolyGlueObjcAsyncCall", "PolyGlueObjcCancellationSource", "PolyGlueObjcCancellationToken", "PolyGlueObjcProvider", "PolyGlueObjcServiceObservation", "PolyGlueStatus", "PolyGlueTimestamp"}
+SUPPORT_CLASSES = {
+    "NSData",
+    "NSDictionary",
+    "NSNumber",
+    "NSObject",
+    "NSSet",
+    "NSString",
+    "PolyGlueDate",
+    "PolyGlueDuration",
+    "PolyGlueObjcAsyncCall",
+    "PolyGlueObjcCancellationSource",
+    "PolyGlueObjcCancellationToken",
+    "PolyGlueObjcData",
+    "PolyGlueObjcProvider",
+    "PolyGlueObjcServiceObservation",
+    "PolyGlueStatus",
+    "PolyGlueTimestamp",
+}
 SYSTEM_MODULES = {"Combine", "Darwin", "Dispatch", "Foundation", "ObjectiveC", "Swift"}
 TIME_CLASSES = {"date": "PolyGlueDate", "timestamp": "PolyGlueTimestamp", "duration": "PolyGlueDuration"}
 VARIANT_MEMBERS = {"tag"}
@@ -28,15 +47,19 @@ VARIANT_MEMBERS = {"tag"}
 
 # A selector keyword is an Objective-C identifier.
 SELECTOR_PART = re.compile(r"[A-Za-z][A-Za-z0-9]*")
+# A Swift importer name either stands on its own line before a declaration or follows it on the same line, and its argument nests one level of parentheses.
+SWIFT_NAMES = re.compile(r"(?m)^NS_SWIFT_NAME\((?:[^()\n]|\([^()\n]*\))*\)\n| NS_SWIFT_(?:ASYNC_)?NAME\((?:[^()\n]|\([^()\n]*\))*\)")
 
 
 class ObjcProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, module: str | None, prefix: str | None, imports: dict[tuple[str, ...], ObjcProfile] | None = None, header: str = "polyglue-native") -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, module: str | None, prefix: str | None, imports: "dict[tuple[str, ...], ObjcProfile] | None" = None, header: str = "polyglue-native", swift_names: ObjcSwiftNames | None = None, naming: NamingPolicy | None = None) -> None:
         plan = InstanceNaming.plan(plan)
         default_scope = "".join(word.capitalize() for word in plan.namespace.replace("::", "_").split("_"))
         self.module = module if module is not None else default_scope
         self.prefix = prefix if prefix is not None else f"PolyGlue{default_scope}"
         self.header = header
+        self.swift_names = swift_names or ObjcSwiftNames()
+        self.naming = naming
         imports = imports or {}
         # A declaration of a dependency keeps the Objective-C name its own module gives it, and that module's Clang module and private header declare it.
         self.external = {native_type.identity: imports[item.module] for item in plan.imports for native_type in item.types}
@@ -53,7 +76,18 @@ class ObjcProfile:
         time_types = TIME_IMPORTS if self.uses_time(plan_types) else set()
         cancellation_types = CANCELLATION_IMPORTS if any(self.uses_cancellation(interface) for interface in self.interfaces) else set()
         service_types = {"ServiceObservation"} if any(not interface.pure_static for interface in self.interfaces) else set()
-        self.import_types = IMPORT_TYPES | time_types | cancellation_types | service_types
+        data_types = {"ObjcData"} if plan.uses_buffers else set()
+        self.import_types = IMPORT_TYPES | time_types | cancellation_types | service_types | data_types
+
+        # Objective-C passes buffers to native code. Receiving a borrowed view in an Objective-C implementation needs a revocable view, which is not implemented yet, and collections of owners are not either.
+        for interface in plan.interfaces:
+            buffered = any(item.buffer or item.captures_buffers for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments)))
+
+            if buffered and (interface.callback or interface.cpp_name not in self.call_only):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
+
+        if any(value.captures_buffers for value in (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)):
+            raise SemanticError("NATIVE_UNSUPPORTED", "Objective-C optionals, results and collections that hold a DataRef are not implemented", span)
 
         if self.module in SYSTEM_MODULES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
@@ -199,6 +233,10 @@ class ObjcProfile:
         if native_type.value_kind:
             return "NSString *" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "NSData *"
 
+        # A view borrows the caller's bytes for the call, writing in place when it is mutable, and a DataRef owns shared native bytes (section 12.3).
+        if native_type.buffer:
+            return {"view": "NSData *", "mutable": "NSMutableData *", "reference": "PolyGlueObjcData *"}[native_type.buffer]
+
         if native_type.temporal:
             return TIME_CLASSES[native_type.temporal] + " *"
 
@@ -253,7 +291,7 @@ class ObjcProfile:
     @staticmethod
     def is_object(native_type: NativeType) -> bool:
         boxed = native_type.optional_payload is not None or native_type.record_element is not None or native_type.set_key is not None or bool(native_type.result_arguments)
-        return boxed or native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.uuid or native_type.cancellation
+        return boxed or native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.uuid or native_type.cancellation or bool(native_type.buffer)
 
     # A result class is named after its success and failure types, such as ItemLoadErrorResult.
     @classmethod
@@ -324,6 +362,10 @@ class ObjcProfile:
         return sorted(imports), sorted(classes), sorted(protocols)
 
     # Dates, timestamps and durations are support classes, so a header that reaches one imports them.
+    @staticmethod
+    def uses_data(types: list[NativeType]) -> bool:
+        return any(native_type.buffer for native_type in types)
+
     def uses_time(self, types: list[NativeType]) -> bool:
         return any(inner.temporal for native_type in types for inner in self.nested_types(native_type))
 
@@ -506,6 +548,27 @@ class ObjcProfile:
     def private_header(self) -> str:
         return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", self.module).lower() + "-private.h"
 
+    # The Swift name of a type drops only the affixes Objective-C naming added: the class prefix, and the naming prefix and suffix when the name came from the naming policy rather than an explicit name.
+    def swift_type(self, name: str, logical: str, category: str) -> str:
+        rule = self.naming.rule(category) if self.naming is not None else None
+        policy = rule is not None and self.naming.apply(category, logical) == name
+        core = name
+
+        if policy and self.swift_names.remove_suffix and rule.suffix:
+            core = core.removesuffix(rule.suffix)
+
+        if policy and self.swift_names.remove_prefix and rule.prefix:
+            core = core.removeprefix(rule.prefix)
+
+        return core if self.swift_names.remove_prefix else self.prefix + core
+
+    # With swift_names.enabled false the headers carry no Swift importer names, so Swift imports every declaration under its Objective-C spelling.
+    def importer_metadata(self, files: dict[str, bytes]) -> dict[str, bytes]:
+        if self.swift_names.enabled:
+            return files
+
+        return {name: SWIFT_NAMES.sub("", contents.decode("utf-8")).encode("utf-8") if name.endswith(".h") else contents for name, contents in files.items()}
+
     @staticmethod
     def stem(c_name: str) -> str:
         return c_name.replace("_", "-")
@@ -563,4 +626,4 @@ class ObjcProfile:
                 contents = environment.get_template(f"objc/{template}.{extension}.jinja").render(interface=interface, profile=self)
                 files[f"objc/{self.stem(interface.c_name)}.{extension}"] = contents.encode("utf-8")
 
-        return files
+        return self.importer_metadata(files)

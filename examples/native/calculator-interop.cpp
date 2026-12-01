@@ -6,12 +6,16 @@
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status-guard.hpp>
 #include <stdexcept>
 #include <thread>
 
 #include "polyglue-native.hpp"
 
 namespace calculator {
+
+using polyglue::Status;
 
 class NativeCalculator final : public Calculator {
    public:
@@ -29,15 +33,14 @@ class NativeCalculator final : public Calculator {
     void reset() override {}
 };
 
-
 // Checks a calculator implemented in another language from a thread that language did not create.
 class CalculatorChecks {
    public:
-    static polyglue_status verifyOnOtherThread(const std::shared_ptr<Calculator>& calculator) {
-        polyglue_status result = POLYGLUE_INTERNAL_ERROR;
+    static Status verifyOnOtherThread(const std::shared_ptr<Calculator>& calculator) {
+        Status result = Status::InternalError;
         // clang-format off
         std::thread caller([&] {
-            result = verify(*calculator);
+            result = polyglue::StatusGuard::run([&] { return verify(*calculator); });
         });
         // clang-format on
         caller.join();
@@ -45,51 +48,52 @@ class CalculatorChecks {
     }
 
    private:
-    static polyglue_status verify(Calculator& calculator) {
-        try {
-            const auto response = calculator.sum({INT32_MAX, 23});
-            const auto special = calculator.sum({10, -1});
+    static Status verify(Calculator& calculator) {
+        const auto response = calculator.sum({INT32_MAX, 23});
+        const auto special = calculator.sum({10, -1});
 
-            if (response.value != INT64_C(2147483670) || !response.nonnegativeRight || !std::signbit(response.ratio) || response.precision != std::numeric_limits<double>::denorm_min() || special.nonnegativeRight || !std::isinf(special.ratio) || !std::isnan(special.precision)) {
-                return POLYGLUE_INTERNAL_ERROR;
-            }
-
-            calculator.reset();
-
-            try {
-                (void)calculator.sum({-1, 0});
-            } catch (const polyglue::RuntimeError& error) {
-                return error.status() == polyglue::Status::ProviderFailed ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
-            }
-
-            return POLYGLUE_INTERNAL_ERROR;
-        } catch (const polyglue::RuntimeError& error) {
-            return polyglue::StatusCode::code(error.status());
-        } catch (...) {
-            return POLYGLUE_INTERNAL_ERROR;
+        if (response.value != INT64_C(2147483670) || !response.nonnegativeRight || !std::signbit(response.ratio) || response.precision != std::numeric_limits<double>::denorm_min() || special.nonnegativeRight || !std::isinf(special.ratio) || !std::isnan(special.precision)) {
+            return Status::InternalError;
         }
+
+        calculator.reset();
+
+        try {
+            (void)calculator.sum({-1, 0});
+        } catch (const polyglue::RuntimeError& error) {
+            return error.status() == Status::ProviderFailed ? Status::Ok : Status::InternalError;
+        }
+
+        return Status::InternalError;
+    }
+};
+
+// Sets and checks the calculator service, each reporting its outcome as a status.
+class CalculatorService {
+   public:
+    static Status install() {
+        // clang-format off
+        return polyglue::StatusGuard::run([] {
+            polyglue::ServiceRegistry::set<Calculator>(std::make_shared<NativeCalculator>());
+        });
+        // clang-format on
+    }
+
+    static Status verify() {
+        // clang-format off
+        return polyglue::StatusGuard::run([] {
+            return CalculatorChecks::verifyOnOtherThread(polyglue::ServiceRegistry::get<Calculator>());
+        });
+        // clang-format on
     }
 };
 
 }  // namespace calculator
 
 extern "C" polyglue_status set_cpp_calculator_service(void) {
-    try {
-        polyglue::ServiceRegistry::set<calculator::Calculator>(std::make_shared<calculator::NativeCalculator>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
-    }
+    return polyglue::StatusCode::code(calculator::CalculatorService::install());
 }
 
 extern "C" polyglue_status verify_calculator_service(void) {
-    try {
-        return calculator::CalculatorChecks::verifyOnOtherThread(polyglue::ServiceRegistry::get<calculator::Calculator>());
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
-    }
+    return polyglue::StatusCode::code(calculator::CalculatorService::verify());
 }

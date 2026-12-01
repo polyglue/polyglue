@@ -7,6 +7,8 @@
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status-guard.hpp>
 #include <string>
 #include <vector>
 
@@ -38,34 +40,26 @@ class NativeOptions final : public objc_options::OptionsStore {
     }
 };
 
-}  // namespace objc_options::fixture
-
-using objc_options::fixture::NativeOptions;
-
-extern "C" polyglue_status polyglue_fixture_set_options(void) {
-    try {
+// The exported entry points as C++ code, so each export only converts the returned status at the C boundary.
+class Exports {
+   public:
+    static polyglue::Status fixtureSetOptions() {
         polyglue::ServiceRegistry::set<objc_options::OptionsStore>(std::make_shared<NativeOptions>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
+        return polyglue::Status::Ok;
     }
-}
 
-extern "C" polyglue_status polyglue_fixture_verify_options(void) {
-    try {
+    static polyglue::Status fixtureVerifyOptions() {
         const auto client = polyglue::ServiceRegistry::get<objc_options::OptionsStore>();
         const std::vector<std::uint8_t> bytes{0, 255};
         const auto present = client->select(objc_options::Options{std::string{}, bytes, false, 0, -0.0f, objc_options::Mode::Unknown});
 
         if (!present || present->label != "" || present->payload != bytes || present->enabled != false || present->limit != 0 || !present->ratio || !std::signbit(*present->ratio) || present->mode != objc_options::Mode::Unknown) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         const auto wide = std::numeric_limits<std::uint64_t>::max();
         if (client->select(std::nullopt) || client->missing() || client->wide(std::nullopt) || client->wide(wide) != wide || client->text(std::nullopt) || client->text("") != "") {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         const std::vector<std::uint64_t> exact{wide, UINT64_C(9007199254740993)};
@@ -77,7 +71,7 @@ extern "C" polyglue_status polyglue_fixture_verify_options(void) {
             received.accountId != 7 || received.switches != polyglue::BoolArray{true, false} ||
             received.maxima != std::vector<std::uint64_t>{wide} || !received.samples || received.samples->size() != 3 ||
             !std::signbit((*received.samples)[0]) || !std::isinf((*received.samples)[1]) || !std::isnan((*received.samples)[2])) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         bool rejected = false;
@@ -87,7 +81,7 @@ extern "C" polyglue_status polyglue_fixture_verify_options(void) {
         const auto batch = client->batch(objc_options::Batch{names, blobs});
 
         if (client->texts(names) != names || !client->texts({}).empty() || batch.names != names || batch.blobs != blobs) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         auto values = objc_options::NumericLists{};
@@ -98,24 +92,24 @@ extern "C" polyglue_status polyglue_fixture_verify_options(void) {
             returned.uint64Values != exact || returned.int64Values != std::vector<std::int64_t>{INT64_MIN, INT64_MAX} || !returned.samples ||
             returned.samples->size() != 3 || !std::signbit((*returned.samples)[0]) || !std::isinf((*returned.samples)[1]) || !std::isnan((*returned.samples)[2]) ||
             returned.measurements.size() != 2 || !std::signbit(returned.measurements[0]) || returned.measurements[1] != 1.5) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         try {
             (void)client->boxes({42});
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         } catch (const polyglue::RuntimeError& error) {
             if (error.status() != polyglue::Status::InvalidDescriptor) {
-                return polyglue::StatusCode::code(error.status());
+                return error.status();
             }
         }
 
         try {
             (void)client->texts({"reject"});
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         } catch (const polyglue::RuntimeError& error) {
             if (error.status() != polyglue::Status::InvalidDescriptor) {
-                return polyglue::StatusCode::code(error.status());
+                return error.status();
             }
         }
 
@@ -123,26 +117,34 @@ extern "C" polyglue_status polyglue_fixture_verify_options(void) {
             (void)client->exact({42});
         } catch (const polyglue::RuntimeError& error) {
             if (error.status() != polyglue::Status::InvalidDescriptor) {
-                return polyglue::StatusCode::code(error.status());
+                return error.status();
             }
 
             rejected = true;
         }
 
         if (!rejected) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         try {
             (void)client->wide(42);
         } catch (const polyglue::RuntimeError& error) {
-            return error.status() == polyglue::Status::InvalidDescriptor ? POLYGLUE_OK : polyglue::StatusCode::code(error.status());
+            return error.status() == polyglue::Status::InvalidDescriptor ? polyglue::Status::Ok : error.status();
         }
 
-        return POLYGLUE_INVALID_DESCRIPTOR;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
+        return polyglue::Status::InvalidDescriptor;
     }
+};
+
+}  // namespace objc_options::fixture
+
+using objc_options::fixture::NativeOptions;
+
+extern "C" polyglue_status polyglue_fixture_set_options(void) {
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(objc_options::fixture::Exports::fixtureSetOptions));
+}
+
+extern "C" polyglue_status polyglue_fixture_verify_options(void) {
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(objc_options::fixture::Exports::fixtureVerifyOptions));
 }

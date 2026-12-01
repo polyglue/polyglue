@@ -21,6 +21,6 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// A block that returns {{ "nil" if profile.returns_object(interface.operations[0].result) else "NO" }} and sets the error when the call fails. A parameter marked scoped is called only during the call it was passed to, one-shot once and retained as long as the callee keeps it.
-typedef {{ profile.callback_block(interface, profile.prefix ~ interface.cpp_name) }} NS_SWIFT_NAME({{ interface.cpp_name }});
+typedef {{ profile.callback_block(interface, profile.prefix ~ interface.cpp_name) }} NS_SWIFT_NAME({{ profile.swift_type(interface.cpp_name, interface.identity.split(".")[-1], "callbacks") }});
 
 NS_ASSUME_NONNULL_END

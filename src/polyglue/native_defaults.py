@@ -165,7 +165,7 @@ def wasm_default(field: NativeField) -> str:
     return str(payload).lower()
 
 
-def dart_default(field: NativeField, members: dict[tuple[str, int], str]) -> str:
+def dart_default(field: NativeField, members: dict[tuple[str, int], str], native_int64: bool = False) -> str:
     assert field.default is not None
     payload = field.default.payload
     native_type = field.type.optional_payload or field.type
@@ -176,12 +176,12 @@ def dart_default(field: NativeField, members: dict[tuple[str, int], str]) -> str
     if isinstance(field.default, CollectionValue):
         element = native_type.array_element or native_type.list_element
         assert element is not None
-        items = ", ".join(dart_default(replace(field, type=element, default=value), members) for value in payload)
+        items = ", ".join(dart_default(replace(field, type=element, default=value), members, native_int64) for value in payload)
 
         if native_type.identity[0] == "list":
             return f"[{items}]"
 
-        array_type = DART_ARRAY_TYPES[element.identity[0]]
+        array_type = "Int64List" if native_int64 and element.c_name == "int64_t" else DART_ARRAY_TYPES[element.identity[0]]
         return f"{array_type}.of([{items}])" if array_type.startswith("List<") else f"{array_type}.fromList([{items}])"
 
     if isinstance(payload, bytes):
@@ -192,6 +192,10 @@ def dart_default(field: NativeField, members: dict[tuple[str, int], str]) -> str
 
     if native_type.nominal:
         return f"{native_type.cpp_name}.{members[native_type.c_name, payload]}"
+
+    # Dart rejects the literal 9223372036854775808, so the smallest int64 is written as an expression that stays constant.
+    if native_int64 and native_type.c_name == "int64_t":
+        return "-9223372036854775807 - 1" if payload == -(2**63) else str(payload)
 
     if native_type.c_name in {"int64_t", "uint64_t"}:
         return f"BigInt.parse('{payload}')"

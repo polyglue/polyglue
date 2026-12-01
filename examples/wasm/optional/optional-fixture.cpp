@@ -5,6 +5,8 @@
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status-guard.hpp>
 #include <string>
 #include <vector>
 
@@ -47,23 +49,15 @@ class PreferencesProvider final : public web_preferences::Preferences {
     }
 };
 
-}  // namespace web_preferences::fixture
-
-using web_preferences::fixture::PreferencesProvider;
-
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_set_service() {
-    try {
+// The exported entry points as C++ code, so each export only converts the returned status at the C boundary.
+class Exports {
+   public:
+    static polyglue::Status fixtureSetService() {
         polyglue::ServiceRegistry::set<web_preferences::Preferences>(std::make_shared<PreferencesProvider>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
+        return polyglue::Status::Ok;
     }
-}
 
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_verify_service() {
-    try {
+    static polyglue::Status fixtureVerifyService() {
         const auto provider = polyglue::ServiceRegistry::get<web_preferences::Preferences>();
         const std::vector<std::uint8_t> bytes{0, 255};
         auto supplied = web_preferences::Selection{"", false, bytes, std::nullopt, 0};
@@ -73,26 +67,26 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_verify_service(
         const std::vector<std::uint64_t> wide{UINT64_MAX, UINT64_C(9007199254740993)};
 
         if (provider->select(std::nullopt) || provider->lookup(std::nullopt) || provider->lookup("") != "" || provider->limit(std::nullopt) || provider->limit(0) != 0 || provider->wide(wide) != wide) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         if (provider->sequence(wide) != wide || !provider->sequence({}).empty()) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         const std::string greeting{"New user\0💡", 13};
         const std::vector<std::string> names{greeting, "", greeting};
 
         if (provider->texts(names) != names || provider->binary(blobs) != blobs || !provider->binary({}).empty()) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
         try {
             provider->sequence({42});
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         } catch (const polyglue::RuntimeError& error) {
             if (error.status() != polyglue::Status::InvalidDescriptor) {
-                return polyglue::StatusCode::code(error.status());
+                return error.status();
             }
         }
 
@@ -101,8 +95,18 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_verify_service(
                              selection->switches == polyglue::BoolArray{true, false} && !selection->samples && selection->maxima == std::vector<std::uint64_t>{UINT64_MAX} &&
                              selection->digits == wide && selection->decisions == std::vector<bool>{true, false, true} && !selection->rates &&
                              selection->names == names && selection->blobs == blobs;
-        return correct ? POLYGLUE_OK : POLYGLUE_INVALID_DESCRIPTOR;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
+        return correct ? polyglue::Status::Ok : polyglue::Status::InvalidDescriptor;
     }
+};
+
+}  // namespace web_preferences::fixture
+
+using web_preferences::fixture::PreferencesProvider;
+
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_set_service() {
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(web_preferences::fixture::Exports::fixtureSetService));
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_verify_service() {
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(web_preferences::fixture::Exports::fixtureVerifyService));
 }

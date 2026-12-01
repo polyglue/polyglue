@@ -9,7 +9,9 @@ from jinja2 import Environment, StrictUndefined, TemplateError, TemplateNotFound
 from polyglue.abi_inventory import AbiInventory
 from polyglue.csharp_profile import CsharpProfile
 from polyglue.dart_profile import DartProfile
+from polyglue.dart_web import DartWebProfile
 from polyglue.file_header import FileHeader
+from polyglue.formatting import Formatting
 from polyglue.generated_output import publish_native, reusable_manifest
 from polyglue.generation_inputs import GenerationInputs
 from polyglue.java_profile import JavaProfile
@@ -45,7 +47,7 @@ class Compiler:
         self.config = config
 
     @classmethod
-    def from_file(cls, config: str | Path) -> Compiler:
+    def from_file(cls, config: str | Path) -> "Compiler":
         return cls(Path(config))
 
     def modules(self) -> tuple[tuple[str, ...], ...]:
@@ -184,12 +186,12 @@ class Compiler:
                 return folders[name] / "dart-support" if not roots else Compiler.single_support(roots, span)
 
             for name, item in cache.items():
-                packages[name] = DartProfile(item.plan, span, package=manifests[name].dart_package, imports=dict(packages), header=self.c_include(manifests[name], target))
+                packages[name] = DartProfile(item.plan, span, package=manifests[name].dart_package, imports=dict(packages), header=self.c_include(manifests[name], target), integer_profile=manifests[name].dart_integer_profile)
 
             folder = (output if output is not None else manifest.path.parent.joinpath(*manifest.output(target).split("/"))).resolve()
             located = {packages[item.module].package: Path(relpath(folders[item.module] / "dart", folder / "dart")).as_posix() for item in plan.imports}
             support = "../dart-support" if not plan.imports else Path(relpath(Compiler.single_support({support_folder(item.module) for item in plan.imports}, span), folder / "dart")).as_posix()
-            profile = DartProfile(plan, span, package=manifest.dart_package, imports=packages, header=self.c_include(manifest, target), dependencies=located, support=support, version=manifest.version)
+            profile = DartProfile(plan, span, package=manifest.dart_package, imports=packages, header=self.c_include(manifest, target), dependencies=located, support=support, version=manifest.version, integer_profile=manifest.dart_integer_profile, web=manifest.dart_web)
 
         if target == "kotlin":
             imports: dict[tuple[str, ...], KotlinProfile] = {}
@@ -208,9 +210,9 @@ class Compiler:
 
             # Every dependency is generated on its own, so its profile names the same Objective-C types and module its bundle declares. The cache holds a dependency before the modules that import it.
             for name, item in cache.items():
-                objc_imports[name] = ObjcProfile(item.plan, span, module=manifests[name].objc_module, prefix=manifests[name].objc_prefix, imports=dict(objc_imports), header=self.native_header(manifests[name], target))
+                objc_imports[name] = ObjcProfile(item.plan, span, module=manifests[name].objc_module, prefix=manifests[name].objc_prefix, imports=dict(objc_imports), header=self.native_header(manifests[name], target), swift_names=manifests[name].objc_swift_names, naming=manifests[name].naming["objc"])
 
-            profile = ObjcProfile(plan, span, module=manifest.objc_module, prefix=manifest.objc_prefix, imports=objc_imports, header=self.native_header(manifest, target))
+            profile = ObjcProfile(plan, span, module=manifest.objc_module, prefix=manifest.objc_prefix, imports=objc_imports, header=self.native_header(manifest, target), swift_names=manifest.objc_swift_names, naming=manifest.naming["objc"])
 
         if target == "csharp":
             profile = CsharpProfile(plan, span, namespace=manifest.csharp_namespace, library=manifest.csharp_library, header=self.c_include(manifest, target))
@@ -232,7 +234,8 @@ class Compiler:
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False, cleanup_retired: bool = False) -> tuple[str, ...]:
         plan, span, profile, manifest, dependencies, analysis = self.prepare(target, module, output)
         support = Compiler.support(target, span, profile)
-        inputs = GenerationInputs.collect(manifest, target, version("polyglue"), support, dependencies)
+        formatter = manifest.formatters.get(target)
+        inputs = GenerationInputs.collect(manifest, target, version("polyglue"), support, dependencies, formatter.identity(span) if formatter is not None else None)
         identity = {"format": 1, "module": list(plan.module), "target": target}
         current = reusable_manifest(output, identity)
 
@@ -252,12 +255,15 @@ class Compiler:
             raise SemanticError("TEMPLATE_SYNTAX", f"Template {error.name} line {error.lineno}: {error.message}", span) from error
         except TemplateError as error:
             raise SemanticError("TEMPLATE_RENDER", f"Template rendering failed: {error.message}", span) from error
-        except RecursionError as error:
-            raise SemanticError("TEMPLATE_RECURSION", "Template inclusion is recursive", span) from error
 
         header = manifest.file_headers.get(target, FileHeader())
         header_lines = header.lines(".".join(plan.module), inputs.generator_version, manifest.sources)
-        files = {name: header.apply(name, contents, header_lines) for name, contents in files.items()}
+        formatting = manifest.formatting.get(target, Formatting())
+        files = {name: formatting.apply(name, header.apply(name, contents, header_lines)) for name, contents in files.items()}
+
+        # An explicitly configured formatter runs on the staged files before publication, so its failure leaves the published output unchanged.
+        if formatter is not None:
+            files = formatter.format(target, files, span)
         templates = dict(sorted(loader.selected.items()))
         owners = {name: {"definition": ".".join(instance.definition), "owner": ".".join(instance.owner)} for name, instance in sorted(analysis.instances.items()) if instance.owner == plan.module}
         metadata = {
@@ -389,6 +395,10 @@ class Compiler:
 
         if profile is not None:
             files.update(profile.render(environment, plan))
+
+        # The Dart Web implementation is generated beside the native one, and the package entry picks one of them through conditional exports.
+        if isinstance(profile, DartProfile) and profile.web:
+            files.update(DartWebProfile(profile, plan, self.config_span()).render(environment, plan))
 
         components = INTEGRATION_COMPONENTS.get(target)
 

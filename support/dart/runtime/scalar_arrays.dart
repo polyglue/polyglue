@@ -36,6 +36,8 @@ final uint32Array = _typed<Uint32List>(4, Uint32List.sublistView, (value) => Uin
 final float32Array = _typed<Float32List>(4, Float32List.sublistView, (value) => Float32List.fromList(value).asUnmodifiableView());
 final float64Array = _typed<Float64List>(8, Float64List.sublistView, (value) => Float64List.fromList(value).asUnmodifiableView());
 final int64Array = _bigIntArray(true);
+// The native integer profile carries int64 as Dart int, which holds every int64 value on native platforms.
+final int64NativeArray = _typed<Int64List>(8, Int64List.sublistView, (value) => Int64List.fromList(value).asUnmodifiableView());
 final uint64Array = _bigIntArray(false);
 final boolArray = ScalarArray<List<bool>>(1, (value) => value.length, List<bool>.unmodifiable, (bytes) => List<bool>.unmodifiable(bytes.map(decodeBool)), (value, bytes, _) {
   for (var i = 0; i < bytes.length; ++i) {
@@ -51,6 +53,7 @@ final uint16List = _integerList(2, false, Uint16List.sublistView);
 final int32List = _integerList(4, true, Int32List.sublistView);
 final uint32List = _integerList(4, false, Uint32List.sublistView);
 final int64List = int64Array;
+final int64NativeList = _integerList(8, true, Int64List.sublistView);
 final uint64List = uint64Array;
 final float32List = _scalarList<double>(4, Float32List.sublistView, checkedFloat32);
 final float64List = _scalarList<double>(8, Float64List.sublistView, (value) => value);

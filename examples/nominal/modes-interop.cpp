@@ -5,6 +5,8 @@
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/status-code.hpp>
+#include <polyglue/status-guard.hpp>
 
 #include "polyglue-native.hpp"
 
@@ -56,27 +58,27 @@ class ConfigurationChecks {
     }
 };
 
+// The exported entry points as C++ code, so each export only converts the returned status at the C boundary.
+class Exports {
+   public:
+    static polyglue::Status setCppConfigurationService() {
+        polyglue::ServiceRegistry::set<modes::Configuration>(std::make_shared<modes::NativeConfiguration>());
+        return polyglue::Status::Ok;
+    }
+
+    static polyglue::Status verifyConfigurationService() {
+        return polyglue::StatusCode::from(modes::ConfigurationChecks::verify());
+    }
+};
+
 }  // namespace modes
 
 extern "C" polyglue_status set_cpp_configuration_service(void) {
-    try {
-        polyglue::ServiceRegistry::set<modes::Configuration>(std::make_shared<modes::NativeConfiguration>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
-    }
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(modes::Exports::setCppConfigurationService));
 }
 
 extern "C" polyglue_status verify_configuration_service(void) {
-    try {
-        return modes::ConfigurationChecks::verify();
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
-    }
+    return polyglue::StatusCode::code(polyglue::StatusGuard::run(modes::Exports::verifyConfigurationService));
 }
 
 extern "C" polyglue_status get_configuration_service(polyglue_token* owner) {

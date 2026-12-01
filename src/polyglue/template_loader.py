@@ -3,7 +3,7 @@ from collections.abc import Callable
 from hashlib import sha256
 from pathlib import Path
 
-from jinja2 import BaseLoader, Environment, PackageLoader, TemplateNotFound
+from jinja2 import BaseLoader, Environment, PackageLoader, TemplateNotFound, meta
 from jinja2.loaders import split_template_path
 
 from polyglue.semantic_error import SemanticError
@@ -21,8 +21,33 @@ class TemplateLoader(BaseLoader):
         self.span = span
         self.builtin = PackageLoader("polyglue", "templates")
         self.selected: dict[str, dict[str, str]] = {}
+        self.references: dict[str, tuple[str, ...]] = {}
 
     def get_source(self, environment: Environment, template: str) -> tuple[str, str, Callable[[], bool]]:
+        source = self.find_source(environment, template)
+        self.record_references(environment, template, source[0])
+        return source
+
+    # A template that reaches itself through includes, imports or extends fails with the chain, so the error names every template in the cycle.
+    def record_references(self, environment: Environment, template: str, text: str) -> None:
+        referenced = meta.find_referenced_templates(environment.parse(text, name=template))
+        self.references[template] = tuple(sorted({name for name in referenced if name is not None}))
+        chain = self.path(template, template, [template])
+
+        if chain is not None:
+            raise SemanticError("TEMPLATE_RECURSION", f"Template inclusion is recursive: {' -> '.join(chain)}", self.span)
+
+    # Every load is checked, so the recorded graph has no cycle that avoids the newest template, and a search from it always ends.
+    def path(self, start: str, goal: str, chain: list[str]) -> list[str] | None:
+        for name in self.references.get(start, ()):
+            found = [*chain, name] if name == goal else self.path(name, goal, [*chain, name])
+
+            if found is not None:
+                return found
+
+        return None
+
+    def find_source(self, environment: Environment, template: str) -> tuple[str, str, Callable[[], bool]]:
         if template.startswith(BUILTIN_NAMESPACE):
             return self.builtin_source(environment, template.removeprefix(BUILTIN_NAMESPACE), template)
 

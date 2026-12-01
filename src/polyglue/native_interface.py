@@ -12,7 +12,7 @@ class NativeInterface:
     has_async: bool
     callback: bool = False
     base: tuple[str, ...] | None = None
-    ancestors: tuple[NativeInterface, ...] = ()
+    ancestors: "tuple[NativeInterface, ...]" = ()
     identity: str = ""
     statics: tuple[NativeOperation, ...] = ()
     implementations: tuple[str, ...] = ()

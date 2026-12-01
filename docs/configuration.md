@@ -73,6 +73,10 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 | `excludes` | `[]` | Files or patterns removed from `sources`. |
 | `dependencies.<alias>.path` | None | The `module.yaml` of a module whose types you import. |
 | `dependencies.<alias>.version` | Any version | The exact version the dependency must declare. |
+| `formatting.indent` | The template's own step: four spaces, two for Dart | Spaces per indentation level in generated sources. Alignment below one level stays as it is, and JSON and YAML files keep their indentation. |
+| `formatting.indent_style` | `spaces` | `tabs` writes one tab per indentation level. |
+| `formatting.line_endings` | `lf` | `crlf` writes Windows line endings in every generated file. |
+| `formatting.final_newline` | `true` | `false` leaves the last line of every generated file without a line ending. |
 | `file_header.generated_warning` | `true` | Starts every generated source with a comment that says PolyGlue generated it. |
 | `file_header.copyright` | None | A copyright line added to the header. |
 | `file_header.license` | None | A license identifier, written as `SPDX-License-Identifier: <license>`. |
@@ -97,6 +101,10 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.objc.module` | The module name in PascalCase | Clang module name for Objective-C and Swift imports. |
 | `targets.swift.module` | The module name in PascalCase | Swift module name. Modules that import this one write `import` with it, so compile the generated Swift with the same `-module-name`. |
 | `targets.objc.prefix` | `PolyGlue` plus the module name in PascalCase | Objective-C class prefix. An empty string means no prefix. |
+| `targets.objc.swift_names` | All `true` | Swift importer names for the Objective-C headers. |
+| `targets.objc.swift_names.enabled` | `true` | Emit `NS_SWIFT_NAME` and `NS_SWIFT_ASYNC_NAME` for the Swift importer. `false` removes only this importer metadata, so Swift sees the Objective-C spellings. |
+| `targets.objc.swift_names.remove_prefix` | `true` | Drop the Objective-C class prefix and the naming prefix from the Swift type names. `false` keeps them. |
+| `targets.objc.swift_names.remove_suffix` | `true` | Drop the naming suffix, such as `Protocol` from `targets.objc.naming`, from the Swift type names. `false` keeps it. An explicit `@objc.name` is never shortened. |
 | `targets.java.package` | `polyglue.generated.<module>` | Java package. It cannot start with `java` or `kotlin`. |
 | `targets.kotlin.package` | `polyglue.generated.<module>`, or the Java package plus `.kotlin` when the module also declares Java | Kotlin package. It cannot start with `java` or `kotlin`. |
 | `targets.kotlin.min_sdk` | `26` | The lowest Android API level the generated Kotlin runs on, at least 21. Dates, timestamps and durations use `java.time`, which needs 26. |
@@ -105,17 +113,53 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.wasm.module` | The module name in kebab-case | The ESM specifier that importing modules write to import this module's JavaScript, a package name or a path relative to the importing bundle. |
 | `targets.objc.include_prefix` | None | Writes the C header of the Objective-C bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Objective-C. |
 | `targets.dart.package` | `polyglue_generated_<module>` | Dart package name in the generated `pubspec.yaml`. |
+| `targets.dart.integer_profile` | `portable` | `portable` maps `int64` and `uint64` to `BigInt` on every platform. `native` maps `int64` to `int` for a package that only runs on native platforms, while `uint64` stays `BigInt`. |
+| `targets.dart.web` | `false` | Also generates the Dart Web implementation, which reaches the same WASM core through the generated JavaScript bundle. The package then compiles for native and Web through conditional exports. See [Dart Web](languages/dart.md#dart-web). |
 | `targets.python.package` | The module name in snake_case | The Python package name. It must be snake_case and not a Python keyword. |
 | `targets.csharp.namespace` | The module name in PascalCase | C# namespace of the generated types. |
 | `targets.csharp.library` | `polyglue-` plus the module name in kebab-case | Name of the native library the generated C# loads with P/Invoke. Build the generated C# glue into a shared library with this name. |
 | `targets.dart.include_prefix` | None | Writes the C header of the Dart bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Dart. |
 | `targets.<target>.file_header` | The module `file_header` | Header settings for one target. |
+| `targets.<target>.formatter` | No formatter | An external formatter that runs on the generated sources before they are written. See [External formatter](#external-formatter). |
+| `targets.<target>.formatter.command` | None | The executable and its arguments as a list. PolyGlue appends the paths of the generated sources and never uses a shell. |
+| `targets.<target>.formatter.timeout` | `60` | Seconds the formatter may run before generation fails. |
+| `targets.<target>.formatting` | The module `formatting` | Formatting for one target. Each key wins over the module key. |
 | `targets.<target>.file_header.<header>` | The module `file_header` key | One header key for one target, which wins over the module key. |
 | `targets.<target>.templates.directory` | None | Folder searched for custom templates. See [Custom templates](templates.md). |
 | `targets.<target>.templates.overrides.<template>` | None | File that replaces one built-in template, keyed by its template ID. |
 | `targets.<target>.templates.inherit_builtin` | `true` | Whether templates without a custom file come from the built-in catalog. |
 
 Unknown keys and invalid values stop the command with the key path and the line of that key in the YAML file. Nothing is written.
+
+## Formatting
+
+Generated sources follow the conventions in their templates. Change the indentation, line endings and final newline under `formatting`, for the whole module or for one target:
+
+```yaml
+formatting:
+  indent: 2
+  line_endings: crlf
+targets:
+  swift:
+    formatting:
+      indent_style: tabs
+```
+
+Indentation is rescaled level by level, so alignment inside a level stays as it is. JSON and YAML files keep their indentation. Without `formatting`, the output is exactly the same as before.
+
+## External formatter
+
+A target can run a formatter you choose, such as clang-format or swift-format, on its generated sources before PolyGlue writes them:
+
+```yaml
+targets:
+  cpp:
+    formatter:
+      command: [clang-format, -i, --style=file]
+      timeout: 60
+```
+
+`command` is the executable and its arguments. PolyGlue appends the paths of the generated sources, runs it in a temporary folder with no shell and a small set of environment variables, and then writes the result. Support files and manifests are never formatted. If the formatter is missing, fails or runs longer than `timeout` seconds, generation fails and nothing is written. The executable, the version it reports with `--version` and its arguments are part of the input fingerprint, so changing the formatter makes the next `generate` render again.
 
 ## Naming
 
@@ -228,6 +272,6 @@ PolyGlue uses YAML 1.2. Only `true`, `false`, `null` and plain decimal numbers a
 
 - [Getting started](getting-started.md)
 - [IDL feature guide](idl-feature-guide.md)
-- [Share services between layers](cross-layer-calls.md)
+- [Call code across languages](cross-layer-calls.md)
 - [Custom templates](templates.md)
 - [Diagnostics](diagnostics.md)

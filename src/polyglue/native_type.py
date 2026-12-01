@@ -12,38 +12,47 @@ class NativeType:
     nominal: str = ""
     value_kind: str = ""
     owned_name: str = ""
-    result_arguments: tuple[NativeType, ...] = ()
-    optional_payload: NativeType | None = None
-    array_element: NativeType | None = None
-    list_element: NativeType | None = None
+    result_arguments: "tuple[NativeType, ...]" = ()
+    optional_payload: "NativeType | None" = None
+    array_element: "NativeType | None" = None
+    list_element: "NativeType | None" = None
     captures_list: bool = False
     interface: str = ""
     captures_providers: bool = False
     callback: bool = False
     lifetime: str = ""
     stream: str = ""
-    stream_element: NativeType | None = None
+    stream_element: "NativeType | None" = None
     buffer: str = ""
     captures_buffers: bool = False
-    record_element: NativeType | None = None
+    record_element: "NativeType | None" = None
     variant: bool = False
     temporal: str = ""
     uuid: bool = False
     generic: str = ""
     cancellation: bool = False
     # The interface a weak reference names. A weak reference never retains its provider.
-    weak_target: NativeType | None = None
-    set_key: NativeType | None = None
-    map_value: NativeType | None = None
+    weak_target: "NativeType | None" = None
+    set_key: "NativeType | None" = None
+    map_value: "NativeType | None" = None
     instance: str = ""
     # The concrete arguments of a generic instance, so a target without C++ templates can name the instance from them.
-    generic_arguments: tuple[NativeType, ...] = ()
+    generic_arguments: "tuple[NativeType, ...]" = ()
 
     # A stream codec is a private C++ type, named from the stream identity so that public stream types never show C names.
     @property
     def stream_codec(self) -> str:
         words = re.findall(r"[A-Za-z0-9]+", " ".join(self.identity))
         return "".join(word[:1].upper() + word[1:] for word in words) + "Codec"
+
+    # A DataView or MutableDataView borrows memory only for the synchronous call that receives it (section 12.1).
+    @property
+    def scoped_view(self) -> bool:
+        return self.buffer in {"view", "mutable"}
+
+    @property
+    def data_ref(self) -> bool:
+        return self.buffer == "reference"
 
     @property
     def record(self) -> bool:

@@ -16,6 +16,11 @@ class NameWords:
             index = 0
 
             while index < len(part):
+                # A character that is neither a letter nor a digit, such as the brackets of a generic name, separates words like an underscore.
+                if not part[index].isalnum():
+                    index += 1
+                    continue
+
                 end = self.acronym_end(part, index) or NameWords.word_end(part, index)
                 words.append(part[index:end].lower())
                 index = end

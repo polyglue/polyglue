@@ -17,6 +17,8 @@ The test starts [fixture-server.py](fixture-server.py) on a free local port and 
 
 The checks also prove that a cancelled request ends as `CANCELLED`, that a request past the client's deadline ends as `DEADLINE_EXCEEDED`, and that an `https://` URL or a header with a line break is rejected before anything is sent.
 
+A Swift caller in [swift/HttpCheck.swift](swift/HttpCheck.swift) awaits the same client. It sends a 64 KiB `PolyGlueData` body to `/echo`, and the runtime counts exactly one copy, the response body. The `Buffers` step of `swift.yml` runs it with `run-check.py`, which starts the fixture server.
+
 ## How it differs from the specification sketch
 
 - An async operation passes a `DataRef` only as a direct argument or result. So the response is an `HttpExchange` object with a `body()` method, and a request body is the second argument of `send`. A request without a body uses `request`, which keeps an absent body different from an empty one.

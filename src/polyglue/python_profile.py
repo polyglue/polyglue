@@ -155,10 +155,17 @@ class PythonProfile:
     def proxy(interface: NativeInterface) -> str:
         return f"{interface.cpp_name}Proxy" if interface.implementable_in("python") else interface.cpp_name
 
+    # A hint that names a generated class is a string, because Python 3.12 evaluates annotations when it defines a function or class, before a later or enclosing class exists.
     @staticmethod
     def type_hint(native_type: NativeType) -> str:
+        payload = native_type.optional_payload or native_type
+        hint = PythonProfile.bare_hint(native_type)
+        return f'"{hint}"' if payload.interface or payload.record or payload.nominal else hint
+
+    @staticmethod
+    def bare_hint(native_type: NativeType) -> str:
         if native_type.optional_payload is not None:
-            return f"{PythonProfile.type_hint(native_type.optional_payload)} | None"
+            return f"{PythonProfile.bare_hint(native_type.optional_payload)} | None"
 
         if native_type.c_name == "void":
             return "None"

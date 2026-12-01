@@ -1,915 +1,1581 @@
-# IDL feature guide
+# 📘 IDL feature guide
 
-This page lists everything you can write in a PolyGlue IDL file. Each section shows the IDL, the languages that generate it today, and how the generated code looks in C++, Swift and Kotlin. The other languages have their own pages: [C](languages/c.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md), [JavaScript](languages/javascript.md), [Python](languages/python.md) and [C#](languages/csharp.md).
+This page shows everything you can write in a PolyGlue IDL file, and the code you write for it in every supported language. Each feature shows the IDL, the implementation and the usage, language by language.
 
-## How to read the examples
+## 👋 How to read this page
 
-Every example belongs to a module named `demo`.
+Every code block starts with a label that names its language:
+
+| Label | Language |
+| --- | --- |
+| 📄 **IDL** | The PolyGlue interface definition |
+| ⚙️ **C** | C11 |
+| 🟦 **C++** | C++20 |
+| 🍎 **Swift** | Swift 6 |
+| 🅾️ **Objective-C** | Objective-C with ARC |
+| 🤖 **Kotlin** | Kotlin on Android or a desktop JVM |
+| ☕ **Java** | Java on a desktop JVM |
+| 🎯 **Dart** | Dart and Flutter |
+| 🟨 **JavaScript / TypeScript** | ESM with TypeScript declarations, over WebAssembly |
+| 🐍 **Python** | CPython |
+| 🟪 **C#** | .NET |
+
+When a language does not generate a feature yet, a 🚫 line says so in its place. A module that uses such a feature stops `polyglue generate` with `NATIVE_UNSUPPORTED` for that target and writes nothing.
+
+## 📋 Which language has what
+
+| Feature | C | C++ | Swift | Obj-C | Kotlin | Java | Dart | JS/TS | Python | C# |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Create and shared](#-create-and-shared) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Interfaces you implement](#-interfaces-you-implement) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Records, enums, flags, optionals](#-records-enums-flags-and-optionals) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Service slots](#-service-slots) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Async calls](#-async-an-http-request) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
+| [Async implementations](#-implementing-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
+| [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 |
+| [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
+| [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | ✅ |
+| [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | ✅ | 🚫 | 🚫 |
+| [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | ✅ | 🚫 | 🚫 |
+| [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 | 🚫 | ✅ | 🚫 | 🚫 |
+| [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
+| [Documentation and deprecation](#-documentation-and-deprecation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+## 🧱 The model in one minute
+
+PolyGlue follows the Djinni model. You describe values and interfaces once, and you say which languages implement each interface.
+
+- 🏷️ **Markers** after an interface name say who implements it: `+cpp`, `+c`, `+swift`, `+objc`, `+kotlin`, `+java`, `+dart`, `+js`, `+python` and `+csharp`.
+- 📞 **Call-only.** A language that a marker does not name only calls the interface. It never implements it.
+- 🏭 **Static operations** live on interfaces implemented in C or C++. Every language calls them directly, such as `Library.create(...)`, with no registration and no lookup.
+- 🆕 **`create`** returns a new instance on every call.
+- 🌍 **`shared`** returns one instance that the whole process shares. The C++ implementation is thread-safe.
+- 🔌 **Service slots** are the other way to share one instance, whichever language implements it. See [Service slots](#-service-slots) and [Share services between layers](cross-layer-calls.md).
+
+## 📁 The example module
+
+Every example on this page belongs to one module. Its `module.yaml` declares every target:
+
+📄 **module.yaml**
 
 ```yaml
 module:
-  name: demo
-sources: [demo.idl]
+  name: shop
+sources: [shop.idl]
 targets:
-  cpp: {}
-  swift: {}
-  kotlin: {}
+  c: {}
+  cpp:
+    namespace: shop
+  swift:
+    module: ShopBindings
+  objc: {}
+  kotlin:
+    package: com.example.shop
+  java:
+    package: com.example.shop.java
+  dart:
+    package: shop
+  wasm: {}
+  python:
+    package: shop
+  csharp:
+    namespace: Example.Shop
 ```
 
-The C++ code lives in `namespace demo` and the Kotlin code in the package `polyglue.generated.demo`. The examples call an interface named `Store`, implemented in C++ and created by a static factory, as [Getting started](getting-started.md) shows:
+📄 **IDL**
 
 ```idl
-interface Store +cpp {
-    static create(): Store;
+/// The kind of a book.
+enum Genre {
+    Novel = 0,
+    Poetry = 1,
 }
-```
 
-```cpp
-auto store = demo::Store::create();
-```
-
-```swift
-let store = try Store.create()
-```
-
-```kotlin
-val store = Store.create()
-```
-
-The examples leave out the factory and show only the operations that each section adds.
-
-## Which language has what
-
-| Feature | C | C++ | Swift | Kotlin | Objective-C | Dart | JavaScript |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [Numbers and booleans](#numbers-and-booleans) | yes | yes | yes | yes | yes | yes | yes |
-| [Text and bytes](#text-and-bytes) | yes | yes | yes | yes | yes | yes | yes |
-| [Records and default values](#records-and-default-values) | yes | yes | yes | yes | yes | yes | yes |
-| [Enums](#enums) | yes | yes | yes | yes | yes | yes | yes |
-| [Flags](#flags) | yes | yes | yes | yes | yes | yes | yes |
-| [Optional values](#optional-values) | yes | yes | yes | yes | yes | yes | yes |
-| [Arrays and lists](#arrays-and-lists) of numbers, text and bytes | yes | yes | yes | yes | yes | yes | yes |
-| [Interfaces](#interfaces) | yes | yes | yes | yes | yes | yes | yes |
-| [Implementation markers and static factories](#implementation-markers-and-static-factories) | yes | yes | yes | yes | yes | no | yes |
-| [Service slots](#service-slots) | yes | yes | yes | yes | yes | yes | yes |
-| [Async operations](#async-operations) | yes | yes | yes | yes | yes | yes | yes |
-| [Results](#results) | yes | yes | yes | yes | yes | yes | yes |
-| [Lists of records and enums](#lists-of-records-and-enums) | yes | yes | yes | yes | yes | yes | yes |
-| [Sets and maps](#sets-and-maps) | yes | yes | yes | yes | yes | yes | yes |
-| [Variants](#variants) | yes | yes | yes | yes | yes | yes | yes |
-| [Date and time](#date-and-time) | yes | yes | yes | yes | yes | yes | yes |
-| [Constants](#constants) | yes | yes | yes | yes | yes | yes | yes |
-| [Interfaces as values](#interfaces-as-values) | yes | yes | arguments and results | arguments and results | arguments and results | no | arguments and results |
-| [Inheritance](#inheritance) | yes | yes | yes | yes | yes | no | yes |
-| [Overloads](#overloads) | yes | yes | yes | yes | with `@objc.name` | yes | with `@javascript.name` |
-| [Generic records](#generic-records) | yes | yes | yes | yes | yes | yes | yes |
-| [Callbacks](#callbacks) | yes | yes | yes | yes | yes | yes | yes |
-| [Streams](#streams) | yes | yes | elements without references | synchronous results | no | no | scalars, enums, flags, uuids and records of them |
-| [Buffers](#buffers) | yes | yes | no | no | no | no | no |
-| [Cancellation](#cancellation) | yes | yes | yes | yes | yes | no | `AbortSignal` |
-| [Custom names](#custom-names) | yes | yes | yes | yes | yes | yes | yes |
-| [Imports](#files-modules-and-imports) | yes | yes | yes | yes | yes | yes | yes |
-
-Each "no" is planned work. If a module uses a feature that a declared target does not generate, `polyglue validate` and `polyglue generate` stop with `NATIVE_UNSUPPORTED` and write nothing.
-
-## Files, modules and imports
-
-An IDL file holds declarations. It has no module line, because `module.yaml` decides which module a file belongs to. All files of a module see each other's declarations.
-
-```idl
-// demo.idl
-record Point {
-    x: int32;
-    y: int32;
+/// Marks a book can carry at the same time.
+flags Badges {
+    Signed = 1,
+    Rare = 2,
 }
-```
 
-Another module imports a declaration by module name and declaration name. Its `module.yaml` must list `demo` under `dependencies`.
-
-```idl
-import demo.Point;
-import demo.{Point, Size};
-import demo.Point as Location;
-```
-
-In Swift the importing module writes `import` with the dependency's Swift module name, `targets.swift.module`, and names its types through it, such as `AppDomain.User`. See [the Swift guide](languages/swift.md#several-modules).
-
-In JavaScript the importing module imports the dependency's JavaScript module from `targets.wasm.module`, and both modules share one WebAssembly instance. See [the JavaScript guide](languages/javascript.md#modules).
-
-In Dart the importing package depends on the dependency's package and both share one `polyglue_support` package. See [the Dart guide](languages/dart.md#several-modules).
-
-Comments use `//` and `/* */`. A `///` comment documents the next declaration, see [Documentation and deprecation](#documentation-and-deprecation). See [Configuration](configuration.md#several-modules) for modules that depend on each other.
-
-## Numbers and booleans
-
-| IDL | C++ | Swift | Kotlin |
-| --- | --- | --- | --- |
-| `bool` | `bool` | `Bool` | `Boolean` |
-| `int8`, `int16`, `int32`, `int64` | `int8_t` to `int64_t` | `Int8` to `Int64` | `Byte`, `Short`, `Int`, `Long` |
-| `uint8`, `uint16`, `uint32`, `uint64` | `uint8_t` to `uint64_t` | `UInt8` to `UInt64` | `UByte`, `UShort`, `UInt`, `ULong` |
-| `float32` | `float` | `Float` | `Float` |
-| `float64` | `double` | `Double` | `Double` |
-| `void` (result only) | `void` | no value | `Unit` |
-
-```idl
-interface Store {
-    setLimit(value: uint32): void;
-    ratio(): float64;
+/// A plain value that every language copies.
+record Book {
+    title: string;
+    pages: int32;
+    genre: Genre;
+    badges: Badges;
+    note: optional<string>;
 }
-```
 
-```cpp
-store->setLimit(42);
-double ratio = store->ratio();
-```
-
-```swift
-try store.setLimit(value: 42)
-let ratio = try store.ratio()
-```
-
-```kotlin
-store.setLimit(42u)
-val ratio = store.ratio()
-```
-
-Every value keeps its exact width and sign in every language. Integers are never silently converted.
-
-## Text and bytes
-
-`string` is UTF-8 text. `bytes` is binary data.
-
-```idl
-interface Store {
-    rename(name: string): string;
-    checksum(data: bytes): bytes;
+/// A listener that each calling language implements and C++ calls back.
+interface Listener +cpp +c +swift +objc +kotlin +java +dart +js +python +csharp {
+    onAdded(book: Book): void;
 }
-```
 
-| IDL | C++ | Swift | Kotlin |
-| --- | --- | --- | --- |
-| `string` | `std::string` | `String` | `String` |
-| `bytes` | `std::vector<std::uint8_t>` | `Data` | `ByteArray` |
+/// A library implemented in C++.
+interface Library +cpp {
+    /// Returns a new library each time.
+    static create(name: string): Library;
 
-```cpp
-std::string name = store->rename("draft");
-```
+    /// Returns the one library the whole process shares.
+    static shared(): Library;
 
-```swift
-let name = try store.rename(name: "draft")
-let digest = try store.checksum(data: Data([1, 2, 3]))
-```
-
-```kotlin
-val name = store.rename("draft")
-val digest = store.checksum(byteArrayOf(1, 2, 3))
-```
-
-Each call copies the text or bytes, so the receiver owns its own value. Invalid UTF-8 is rejected with the invalid argument status, or the invalid descriptor status when a provider returns it.
-
-## Records and default values
-
-A record is a value with named fields. A field can have a default value.
-
-```idl
-record Settings {
-    retries: int32 = 3;
-    name: string = "main";
-    verbose: bool;
-}
-```
-
-```cpp
-demo::Settings settings(true);
-```
-
-```swift
-let settings = Settings(verbose: true)
-```
-
-```kotlin
-val settings = Settings(verbose = true)
-```
-
-A C++ record is a struct, a Swift record is a struct and a Kotlin record is a data class. Fields without a default come first in the C++ constructor, and you must always give them.
-
-## Enums
-
-An enum is a closed set of named integer values.
-
-```idl
-enum Mode {
-    Idle = 0,
-    Busy = 1,
-}
-```
-
-```cpp
-demo::Mode mode = demo::Mode::Busy;
-```
-
-```swift
-let mode = Mode.busy
-```
-
-```kotlin
-val mode = Mode.Busy
-val decoded = Mode.fromRawValue(1)
-```
-
-A value that is not in the enum is rejected when it crosses between languages.
-
-## Flags
-
-Flags are a set of bits that can be combined.
-
-```idl
-flags Access {
-    Read = 1,
-    Write = 2,
-}
-```
-
-```cpp
-auto access = demo::Access::Read | demo::Access::Write;
-```
-
-```swift
-let access: Access = [.read, .write]
-```
-
-```kotlin
-val access = Access.Read or Access.Write
-```
-
-Unknown bits are rejected. `fromBits` (C++, Kotlin) checks a raw mask before you use it.
-
-## Optional values
-
-`optional<T>` is a value that may be missing.
-
-```idl
-interface Store {
-    find(key: optional<string>): optional<int32>;
-}
-```
-
-```cpp
-std::optional<int32_t> count = store->find(std::nullopt);
-```
-
-```swift
-let count = try store.find(key: nil)
-```
-
-```kotlin
-val count = store.find(null)
-```
-
-A missing value and an empty value stay different: `nil` is not `""`.
-
-## Arrays and lists
-
-`array<T>` and `list<T>` are ordered sequences. Use `array` for numbers and booleans that you process in bulk, and `list` for everything else.
-
-```idl
-interface Store {
-    sum(values: array<int32>): int64;
-    tags(names: list<string>): list<string>;
-}
-```
-
-| IDL | C++ | Swift | Kotlin |
-| --- | --- | --- | --- |
-| `array<int32>` | `std::vector<int32_t>` | `ContiguousArray<Int32>` | `IntArray` |
-| `list<int32>` | `std::vector<int32_t>` | `[Int32]` | `List<Int>` |
-| `list<string>` | `std::vector<std::string>` | `[String]` | `List<String>` |
-| `list<bytes>` | `std::vector<std::vector<std::uint8_t>>` | `[Data]` | `List<ByteArray>` |
-
-```cpp
-auto total = store->sum({1, 2, 3});
-```
-
-```swift
-let total = try store.sum(values: [1, 2, 3])
-let tags = try store.tags(names: ["new", "sale"])
-```
-
-```kotlin
-val total = store.sum(intArrayOf(1, 2, 3))
-val tags = store.tags(listOf("new", "sale"))
-```
-
-## Interfaces
-
-An interface is a set of operations. One language implements it and other languages call it.
-
-```idl
-interface Store {
+    add(book: Book): int32;
     count(): int32;
-    reset(): void;
+    watch(listener: Listener): void;
 }
 ```
 
-Implement it in C++ by deriving from the generated class:
+## 🏭 Create and shared
+
+`Library` is implemented in C++. C++ defines both static operations: `create` builds a new library, and `shared` returns the same library every time.
+
+### 🔧 Implementation
+
+🟦 **C++**
 
 ```cpp
-class MemoryStore final : public demo::Store {
+#include "polyglue-native.hpp"
+
+#include <memory>
+#include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace app {
+
+class CppLibrary final : public shop::Library {
    public:
-    int32_t count() override { return 3; }
-    void reset() override {}
+    explicit CppLibrary(std::string name) : storedName(std::move(name)) {}
+
+    int32_t add(shop::Book book) override {
+        std::vector<std::shared_ptr<shop::Listener>> listeners;
+        int32_t count = 0;
+
+        {
+            std::lock_guard lock(storedMutex);
+            storedBooks.push_back(book);
+            listeners = storedListeners;
+            count = static_cast<int32_t>(storedBooks.size());
+        }
+
+        // Listeners run outside the lock, because foreign code never runs under an internal lock.
+        for (const auto& listener : listeners) {
+            listener->onAdded(book);
+        }
+
+        return count;
+    }
+
+    int32_t count() override {
+        std::lock_guard lock(storedMutex);
+        return static_cast<int32_t>(storedBooks.size());
+    }
+
+    void watch(std::shared_ptr<shop::Listener> listener) override {
+        std::lock_guard lock(storedMutex);
+        storedListeners.push_back(std::move(listener));
+    }
+
+   private:
+    std::string storedName;
+    std::mutex storedMutex;
+    std::vector<shop::Book> storedBooks;
+    std::vector<std::shared_ptr<shop::Listener>> storedListeners;
 };
-```
 
-Implement it in Swift by conforming to the generated protocol:
+}  // namespace app
 
-```swift
-final class MemoryStore: Store, Sendable {
-    func count() throws -> Int32 { 3 }
-    func reset() throws {}
+std::shared_ptr<shop::Library> shop::Library::create(std::string name) {
+    return std::make_shared<app::CppLibrary>(std::move(name));
+}
+
+std::shared_ptr<shop::Library> shop::Library::shared() {
+    // C++ initializes a function-local static once, even when several threads call at the same time.
+    static const std::shared_ptr<shop::Library> instance = std::make_shared<app::CppLibrary>("Shared");
+    return instance;
 }
 ```
 
-Implement it in Kotlin by implementing the generated interface:
+Compile the generated `polyglue-native.cpp` together with this file. It connects the static operations to every other language.
 
-```kotlin
-class MemoryStore : Store {
-    override fun count(): Int = 3
-    override fun reset() {}
+### 📞 Usage
+
+⚙️ **C**
+
+```c
+#include <string.h>
+
+#include "polyglue-native.h"
+
+static int add_one_book(void) {
+    const char* name = "Downtown";
+    polyglue_token library = {{0, 0}, 0, 0};
+    polyglue_error_details* details = NULL;
+
+    if (polyglue_shop_static_library_create((polyglue_bytes_view){(const uint8_t*)name, strlen(name)}, &library, &details) != POLYGLUE_OK) {
+        polyglue_error_details_destroy(details);
+        return -1;
+    }
+
+    const polyglue_shop_value_book book = {{(const uint8_t*)"Dune", 4}, 412, POLYGLUE_SHOP_ENUM_GENRE_NOVEL, POLYGLUE_SHOP_FLAGS_BADGES_SIGNED, {0, {NULL, 0}}};
+    int32_t count = 0;
+    const polyglue_status status = polyglue_shop_call_library_add(library, book, &count, &details);
+    polyglue_error_details_destroy(details);
+    polyglue_provider_release(library);
+    return status == POLYGLUE_OK ? count : -1;
 }
 ```
 
-Pass the implementation to another language as an ordinary [interface value](#interfaces-as-values), create it with a [static factory](#implementation-markers-and-static-factories) or share it through its [service slot](#service-slots). A Swift or Kotlin operation can throw `PolyGlueRuntimeError` with a status, and a C++ operation can throw `polyglue::RuntimeError`. The caller receives the same status.
+`polyglue_shop_static_library_shared(&library, &details)` returns the shared library the same way.
 
-## Implementation markers and static factories
-
-Markers after the interface name say which languages implement it, as in Djinni and pyDjinni: `+c`, `+cpp`, `+swift`, `+objc`, `+kotlin`, `+dart` and `+js`. A marked language can implement the interface. Every other language only calls it: Swift gets a final class, Kotlin a sealed interface, Dart an abstract final class, Objective-C a class whose class methods are the static operations and C++ a class that only the generated proxy can derive from. An interface without markers can be implemented in any language.
-
-```idl
-interface Greeter +cpp {
-    static create(prefix: string): Greeter;
-    greet(name: string): string;
-}
-
-interface Listener +cpp +kotlin +swift {
-    onGreeting(text: string): void;
-}
-```
-
-A `static` operation belongs to the interface and is allowed only on an interface marked `+cpp` or `+c`. C++ declares it in the generated class and you define it:
+🟦 **C++**
 
 ```cpp
-std::shared_ptr<demo::Greeter> demo::Greeter::create(std::string prefix) {
-    return std::make_shared<CppGreeter>(std::move(prefix));
-}
+auto library = shop::Library::create("Downtown");
+const auto count = library->add({"Dune", 412, shop::Genre::Novel, shop::Badges::Signed, std::nullopt});
+
+auto everyone = shop::Library::shared();
 ```
 
-Compile the generated `polyglue-native.cpp` with your C++ code. Every other language calls the type directly, with no registration:
+🍎 **Swift**
 
 ```swift
-let greeter = try Greeter.create(prefix: "Hello")
+import ShopBindings
+
+let library = try Library.create(name: "Downtown")
+let count = try library.add(book: Book(title: "Dune", pages: 412, genre: .novel, badges: .signed))
+
+let everyone = try Library.shared()
 ```
 
-```kotlin
-Greeter.create("Hello").use { greeter -> greeter.greet("Ana") }
-```
+🅾️ **Objective-C**
 
 ```objc
-PolyGlueDemoGreeter *greeter = [PolyGlueDemoGreeter create:@"Hello" error:&error];
+NSError *error = nil;
+PolyGlueShopLibrary *library = [PolyGlueShopLibrary create:@"Downtown" error:&error];
+PolyGlueShopBook *book = [[PolyGlueShopBook alloc] initWithTitle:@"Dune" pages:412 genre:PolyGlueShopGenreNovel badges:PolyGlueShopBadgesSigned note:nil];
+int32_t count = 0;
+[library add:book result:&count error:&error];
+
+PolyGlueShopLibrary *everyone = [PolyGlueShopLibrary sharedWithError:&error];
 ```
 
-```js
-const { Greeter } = await loadBindings(createModule);
-const greeter = Greeter.create("Hello");
+🤖 **Kotlin**
+
+```kotlin
+import com.example.shop.Badges
+import com.example.shop.Book
+import com.example.shop.Genre
+import com.example.shop.Library
+
+Library.create("Downtown").use { library ->
+    val count = library.add(Book("Dune", 412, Genre.Novel, Badges.Signed))
+}
+
+val everyone = Library.shared()
 ```
+
+☕ **Java**
+
+```java
+import com.example.shop.java.Badges;
+import com.example.shop.java.Book;
+import com.example.shop.java.Genre;
+import com.example.shop.java.Library;
+
+try (Library library = Library.create("Downtown")) {
+    int count = library.add(new Book("Dune", 412, Genre.Novel, Badges.Signed, null));
+}
+
+Library everyone = Library.shared();
+```
+
+🎯 **Dart**
 
 ```dart
-final greeter = Greeter.create('Hello');
-greeter.greet('Ana');
-greeter.close();
-```
+import 'dart:ffi';
 
-In Dart, a call-only interface is an `abstract final class`, and static operations use the bindings the isolate attached last.
+import 'package:shop/shop.dart';
 
-## Service slots
+final bindings = NativeBindings.attach(DynamicLibrary.open('libshop.so'));
+final library = Library.create('Downtown');
 
-Service slots are the other way to reach an implementation. A slot holds one instance for the whole app, shared by every platform. The language that implements the interface sets it, the last one set wins, and every language gets it from there. Service slots are not an IDL keyword: every interface has a slot. In Kotlin, Swift, Dart and C++, only a language that may implement the interface has `set`, while `get`, `observe`, `contains` and `clear` exist everywhere.
-
-```cpp
-polyglue::ServiceRegistry::set<demo::Store>(std::make_shared<MemoryStore>());
-```
-
-```swift
-try ServiceRegistry.set(Store.self, MemoryStore())
-```
-
-```kotlin
-ServiceRegistry.set(Store::class, MemoryStore())
-```
-
-Objective-C, Dart and JavaScript set and get services too, with `[PolyGlueDemoStoreService set:error:]`, `bindings.services.set<Store>(...)` and `bindings.services.set(Store, ...)`. Each language also has `clear`, `contains`, `notify` and `observe`. [Share services between layers](cross-layer-calls.md) implements and uses a media player service in every language.
-
-## Async operations
-
-An `async` operation returns later without blocking the caller.
-
-```idl
-interface Store {
-    async load(id: int32): string;
+try {
+  final count = library.add(Book('Dune', 412, Genre.Novel, Badges.Signed));
+} finally {
+  library.close();
 }
+
+final everyone = Library.shared();
 ```
 
-C++ callers get a `polyglue::Future`. Wait with `get()` or `co_await`.
-
-```cpp
-std::string text = store->load(7).get();
-```
-
-A C++ implementation derives from the nested `Provider` class and completes a `Completion` when the work is done, from any thread.
-
-```cpp
-class MemoryStore final : public demo::Store::Provider {
-   public:
-    void load(int32_t id, polyglue::Completion<std::string> completion) override {
-        completion.complete("item " + std::to_string(id));
-    }
-};
-```
-
-Swift uses `async throws` and Kotlin uses `suspend`.
-
-```swift
-let text = try await store.load(id: 7)
-```
-
-```kotlin
-val text = store.load(7)
-```
-
-Cancelling the Swift task or the Kotlin coroutine asks the other side to stop. The other side may still finish its work.
-
-In JavaScript an async operation returns a `Promise`, and a JavaScript implementation returns one. See [the JavaScript guide](languages/javascript.md#async-operations).
+🟨 **JavaScript / TypeScript**
 
 ```ts
-const value: bigint = await store.load(3n);
+import { Badges, Book, Genre, loadBindings } from "./shop/polyglue-wasm.mjs";
+import createModule from "./shop-wasm.mjs";
+
+const { Library } = await loadBindings(createModule);
+const library = Library.create("Downtown");
+const count = library.add(new Book("Dune", 412, Genre.Novel, Badges.Signed));
+library.close();
+
+const everyone = Library.shared();
 ```
 
-## Results
+🐍 **Python**
 
-`Result<T, E>` returns either a value or an expected business error, such as a wrong password. Unexpected failures still use runtime errors.
+```python
+from shop.api import Badges, Book, Genre, Library
 
-```idl
-enum LoadError {
-    Missing = 1,
+with Library.create("Downtown") as library:
+    count = library.add(Book("Dune", 412, Genre.NOVEL, Badges.SIGNED, None))
+
+everyone = Library.shared()
+```
+
+🟪 **C#**
+
+```csharp
+using Example.Shop;
+
+using (var library = Library.Create("Downtown"))
+{
+    var count = library.Add(new Book("Dune", 412, Genre.Novel, Badges.Signed, null));
 }
 
-interface Store {
-    load(id: int32): Result<string, LoadError>;
+var everyone = Library.Shared();
+```
+
+> 💡 A reference from `create` belongs to you, so close it when you are done (`use`, `try`, `with`, `using` or `close()`). The `shared` instance lives as long as the process.
+
+## 🎧 Interfaces you implement
+
+`Listener` is marked for every language, so each language can implement it. C++ calls it back every time `add` runs.
+
+### 🔧 Implementation and 📞 usage
+
+⚙️ **C**
+
+```c
+static polyglue_status POLYGLUE_CALL on_added(void* cookie, polyglue_shop_value_book book, polyglue_error_details** details) {
+    (void)cookie;
+    (void)details;
+    printf("Added %.*s\n", (int)book.title.size, (const char*)book.title.data);
+    return POLYGLUE_OK;
+}
+
+static const polyglue_shop_interface_listener_table listener_table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_shop_interface_listener_table)}, on_added};
+
+static void watch_library(polyglue_token library) {
+    polyglue_token context = {{0, 0}, 0, 0};
+    polyglue_token listener = {{0, 0}, 0, 0};
+    polyglue_runtime_context(&context);
+    polyglue_shop_interface_listener_bind(context, &listener_table, NULL, NULL, &listener);
+    polyglue_shop_call_library_watch(library, listener, NULL);
+    polyglue_provider_release(listener);
 }
 ```
+
+🟦 **C++**
 
 ```cpp
-auto outcome = store->load(7);
+class CppListener final : public shop::Listener {
+   public:
+    void onAdded(shop::Book book) override { std::cout << "Added " << book.title << '\n'; }
+};
 
-if (outcome.isSuccess()) {
-    std::puts(outcome.value().c_str());
-} else if (outcome.error() == demo::LoadError::Missing) {
-    std::puts("missing");
+library->watch(std::make_shared<CppListener>());
+```
+
+🍎 **Swift**
+
+```swift
+final class SwiftListener: Listener, Sendable {
+    func onAdded(book: Book) throws {
+        print("Added \(book.title)")
+    }
+}
+
+try library.watch(listener: SwiftListener())
+```
+
+🅾️ **Objective-C**
+
+```objc
+@interface ObjcListener : NSObject <PolyGlueShopListener>
+@end
+
+@implementation ObjcListener
+- (BOOL)onAdded:(PolyGlueShopBook *)book error:(NSError **)error {
+    NSLog(@"Added %@", book.title);
+    return YES;
+}
+@end
+
+[library watch:[[ObjcListener alloc] init] error:&error];
+```
+
+🤖 **Kotlin**
+
+```kotlin
+class KotlinListener : Listener {
+    override fun onAdded(book: Book) {
+        println("Added ${book.title}")
+    }
+}
+
+library.watch(KotlinListener())
+```
+
+☕ **Java**
+
+```java
+final class JavaListener implements Listener {
+    @Override
+    public void onAdded(Book book) {
+        System.out.println("Added " + book.title());
+    }
+}
+
+library.watch(new JavaListener());
+```
+
+🎯 **Dart**
+
+```dart
+final class DartListener implements Listener {
+  @override
+  void onAdded(Book book) => print('Added ${book.title}');
+}
+
+library.watch(DartListener());
+await bindings.drainCallbacks();
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+library.watch({ onAdded: (book) => console.log(`Added ${book.title}`) });
+```
+
+🐍 **Python**
+
+```python
+from shop.api import Book, Listener
+
+
+class PythonListener(Listener):
+    def on_added(self, book: Book) -> None:
+        print(f"Added {book.title}")
+
+
+library.watch(PythonListener())
+```
+
+🟪 **C#**
+
+```csharp
+sealed class CSharpListener : Listener
+{
+    public void OnAdded(Book book) => Console.WriteLine($"Added {book.Title}");
+}
+
+library.Watch(new CSharpListener());
+```
+
+> 💡 An interface Swift, Objective-C, Kotlin, Java, Dart, JS, Python or C# does not name in its markers is call-only in that language: you can call it, but the generated type cannot be implemented there.
+
+## 📦 Records, enums, flags and optionals
+
+A `record` is a plain value that every language copies. An `enum` is a closed set of named numbers, `flags` combine bits, and `optional<T>` may be absent.
+
+| IDL | ⚙️ C | 🟦 C++ | 🍎 Swift | 🅾️ Objective-C | 🤖 Kotlin | ☕ Java | 🎯 Dart | 🟨 JS/TS | 🐍 Python | 🟪 C# |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `record Book` | `polyglue_shop_value_book` | `shop::Book` | `struct Book` | `PolyGlueShopBook` | `data class Book` | `final class Book` | `final class Book` | `class Book` | frozen `@dataclass Book` | `sealed record Book` |
+| `enum Genre` | `polyglue_shop_enum_genre` | `enum class Genre` | `enum Genre` (`.novel`) | `PolyGlueShopGenre` | `enum class Genre` | `enum Genre` | `enum Genre` | `Genre.Novel` | `Genre.NOVEL` | `enum Genre` |
+| `flags Badges` | `polyglue_shop_flags_badges` | `Badges::Signed \| Badges::Rare` | `[.signed, .rare]` | `PolyGlueShopBadgesSigned \| …` | `Badges.Signed or Badges.Rare` | `Badges.Signed.or(Badges.Rare)` | `Badges.Signed \| Badges.Rare` | `Badges.combine(...)` | `Badges.SIGNED \| Badges.RARE` | `Badges.Signed \| Badges.Rare` |
+| `optional<string>` | `polyglue_shop_optional_string` | `std::optional<std::string>` | `String?` | `NSString * _Nullable` | `String?` | `String` or `null` | `String?` | `string \| null` | `str \| None` | `string?` |
+
+⚙️ **C**
+
+```c
+const polyglue_shop_value_book book = {{(const uint8_t*)"Odes", 4}, 90, POLYGLUE_SHOP_ENUM_GENRE_POETRY, POLYGLUE_SHOP_FLAGS_BADGES_SIGNED | POLYGLUE_SHOP_FLAGS_BADGES_RARE, {1, {(const uint8_t*)"first", 5}}};
+```
+
+🟦 **C++**
+
+```cpp
+const shop::Book book{"Odes", 90, shop::Genre::Poetry, shop::Badges::Signed | shop::Badges::Rare, "first"};
+```
+
+🍎 **Swift**
+
+```swift
+let book = Book(title: "Odes", pages: 90, genre: .poetry, badges: [.signed, .rare], note: "first")
+```
+
+🅾️ **Objective-C**
+
+```objc
+PolyGlueShopBook *book = [[PolyGlueShopBook alloc] initWithTitle:@"Odes" pages:90 genre:PolyGlueShopGenrePoetry badges:PolyGlueShopBadgesSigned | PolyGlueShopBadgesRare note:@"first"];
+```
+
+🤖 **Kotlin**
+
+```kotlin
+val book = Book("Odes", 90, Genre.Poetry, Badges.Signed or Badges.Rare, note = "first")
+```
+
+☕ **Java**
+
+```java
+Book book = new Book("Odes", 90, Genre.Poetry, Badges.Signed.or(Badges.Rare), "first");
+```
+
+🎯 **Dart**
+
+```dart
+final book = Book('Odes', 90, Genre.Poetry, Badges.Signed | Badges.Rare, note: 'first');
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+const book = new Book("Odes", 90, Genre.Poetry, Badges.combine(Badges.Signed, Badges.Rare), { note: "first" });
+```
+
+🐍 **Python**
+
+```python
+book = Book("Odes", 90, Genre.POETRY, Badges.SIGNED | Badges.RARE, "first")
+```
+
+🟪 **C#**
+
+```csharp
+var book = new Book("Odes", 90, Genre.Poetry, Badges.Signed | Badges.Rare, "first");
+```
+
+> 🛡️ Every language checks values at the boundary. An undeclared enum value or flag bit, an integer out of range or invalid UTF-8 fails the call with a typed error instead of crossing.
+
+## 🔌 Service slots
+
+Each interface has one process-wide service slot. The language that implements the interface sets it, and every other language gets it. This is the shared-instance alternative to `static shared()`, and it works for any implementing language. [Share services between layers](cross-layer-calls.md) covers it in depth.
+
+🟦 **C++** sets the slot:
+
+```cpp
+polyglue::ServiceRegistry::set<shop::Library>(shop::Library::shared());
+```
+
+⚙️ **C**
+
+```c
+polyglue_token library = {{0, 0}, 0, 0};
+polyglue_service_get(polyglue_shop_interface_library_service_key(), &library);
+```
+
+🟦 **C++**
+
+```cpp
+auto library = polyglue::ServiceRegistry::get<shop::Library>();
+```
+
+🍎 **Swift**
+
+```swift
+let library = try ServiceRegistry.get(Library.self)
+```
+
+🅾️ **Objective-C**
+
+```objc
+PolyGlueShopLibrary *library = [PolyGlueShopLibraryService getWithError:&error];
+```
+
+🤖 **Kotlin**
+
+```kotlin
+ServiceRegistry.get(Library::class).use { library -> library.count() }
+```
+
+☕ **Java**
+
+```java
+Library library = ServiceRegistry.get(Library.class);
+```
+
+🎯 **Dart**
+
+```dart
+final library = bindings.services.get<Library>();
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+const { services } = await loadBindings(createModule);
+const library = services.get(Library);
+```
+
+🐍 **Python**
+
+```python
+from polyglue_support.services import ServiceRegistry
+
+library = ServiceRegistry.get(Library)
+```
+
+🟪 **C#**
+
+```csharp
+using PolyGlue;
+
+using var library = ServiceRegistry.Get<Library>();
+```
+
+## ⏳ Async: an HTTP request
+
+Mark an operation `async` and every language gets its native async form: a C++ `Future`, Swift `async`, a Kotlin `suspend` function, a Java `CompletableFuture`, a Dart `Future`, a JS `Promise` and a C# `Task`.
+
+📄 **IDL**
+
+```idl
+/// The answer to an HTTP request.
+record HttpResponse {
+    status: int32;
+    body: string;
+}
+
+/// An HTTP client implemented in C++. C++ sets one instance in its service slot, and every language shares it.
+interface HttpClient +cpp {
+    async fetch(url: string): HttpResponse;
+}
+
+/// Only static operations: it puts the C++ HTTP client in its service slot.
+interface HttpSetup +cpp {
+    static install(): void;
 }
 ```
 
+> 🌍 `HttpClient` is shared through its service slot. A static operation that returns an interface with `async` operations, such as `static shared(): HttpClient`, works in C and C++ today and is planned for the other languages.
+
+### 🔧 Implementation
+
+🟦 **C++**
+
+```cpp
+#include "polyglue-native.hpp"
+
+#include <memory>
+#include <polyglue/service-registry.hpp>
+#include <string>
+
+namespace app {
+
+class CppHttpClient final : public web::HttpClient::Provider {
+   public:
+    void fetch(std::string url, polyglue::Completion<web::HttpResponse> completion) override {
+        // Placeholder: hand the request to your HTTP stack and complete when the response arrives, from any thread.
+        (void)completion.complete(web::HttpResponse{200, "Hello from " + url});
+    }
+};
+
+}  // namespace app
+
+void web::HttpSetup::install() {
+    polyglue::ServiceRegistry::set<web::HttpClient>(std::make_shared<app::CppHttpClient>());
+}
+```
+
+> 🧵 Async is not a thread. PolyGlue never starts a thread per call: your provider completes when its own I/O finishes, and it may complete on any thread.
+
+### 📞 Usage
+
+⚙️ **C**
+
+```c
+static void POLYGLUE_CALL on_fetched(void* user, polyglue_status status, polyglue_owned_polyglue_web_value_http_response* response) {
+    (void)user;
+
+    if (status == POLYGLUE_OK) {
+        printf("%d\n", response->status);
+        polyglue_owned_polyglue_web_value_http_response_clear(response);
+    }
+}
+
+static void fetch_page(void) {
+    const char* url = "https://example.com";
+    polyglue_token context = {{0, 0}, 0, 0};
+    polyglue_token client = {{0, 0}, 0, 0};
+    polyglue_web_static_http_setup_install(NULL);
+    polyglue_runtime_context(&context);
+    polyglue_service_get(polyglue_web_interface_http_client_service_key(), &client);
+    polyglue_web_async_http_client_fetch_start_completion(context, client, (polyglue_bytes_view){(const uint8_t*)url, strlen(url)}, on_fetched, NULL);
+    polyglue_provider_release(client);
+}
+```
+
+🟦 **C++**
+
+```cpp
+web::HttpSetup::install();
+auto client = polyglue::ServiceRegistry::get<web::HttpClient>();
+const auto response = client->fetch("https://example.com").get();
+```
+
+In a C++ coroutine, `co_await client->fetch(url)` waits without blocking the thread.
+
+🍎 **Swift**
+
 ```swift
-switch try store.load(id: 7) {
-case .success(let text):
-    print(text)
-case .failure(let error):
+try HttpSetup.install()
+let client = try ServiceRegistry.get(HttpClient.self)
+let response = try await client.fetch(url: "https://example.com")
+```
+
+🅾️ **Objective-C**
+
+```objc
+[PolyGlueWebHttpSetup installWithError:&error];
+PolyGlueWebHttpClient *client = [PolyGlueWebHttpClientService getWithError:&error];
+[client fetch:@"https://example.com" completion:^(PolyGlueWebHttpResponse *response, NSError *failure) {
+    NSLog(@"%d %@", response.status, response.body);
+}];
+```
+
+Swift imports the same method as `try await client.fetch("https://example.com")`.
+
+🤖 **Kotlin**
+
+```kotlin
+HttpSetup.install()
+
+ServiceRegistry.get(HttpClient::class).use { client ->
+    val response = client.fetch("https://example.com")
+}
+```
+
+`fetch` is a `suspend` function, so call it from a coroutine. Cancelling the coroutine cancels the request.
+
+☕ **Java**
+
+```java
+HttpSetup.install();
+HttpClient client = ServiceRegistry.get(HttpClient.class);
+client.fetch("https://example.com").thenAccept(response -> System.out.println(response.status()));
+```
+
+🎯 **Dart**
+
+```dart
+HttpSetup.install();
+final client = bindings.services.get<HttpClient>();
+final response = await client.fetch('https://example.com');
+client.close();
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+const { HttpSetup, services } = await loadBindings(createModule);
+HttpSetup.install();
+const client = services.get(HttpClient);
+const response = await client.fetch("https://example.com");
+client.close();
+```
+
+🐍 **Python**
+
+🚫 Python async operations are not generated yet.
+
+🟪 **C#**
+
+```csharp
+using PolyGlue;
+
+HttpSetup.Install();
+using var client = ServiceRegistry.Get<HttpClient>();
+var response = await client.FetchAsync("https://example.com");
+```
+
+`FetchAsync` takes an optional `CancellationToken`.
+
+## 🔁 Implementing an async operation
+
+Any language can implement an async operation too. Here an access token comes from whichever language sets the `TokenStore` slot.
+
+📄 **IDL**
+
+```idl
+/// A token store that each language can implement and set in its service slot.
+interface TokenStore +cpp +c +swift +objc +kotlin +java +dart +js {
+    async token(): string;
+}
+```
+
+⚙️ **C**
+
+```c
+static polyglue_status POLYGLUE_CALL token(void* cookie, polyglue_token completion, polyglue_token execution) {
+    (void)cookie;
+    polyglue_web_async_token_store_token_complete(completion, (polyglue_bytes_view){(const uint8_t*)"secret", 6});
+    polyglue_async_execution_end(execution);
+    polyglue_async_execution_release(execution);
+    polyglue_async_completion_release(completion);
+    return POLYGLUE_OK;
+}
+```
+
+🟦 **C++**
+
+```cpp
+class CppTokens final : public web::TokenStore::Provider {
+   public:
+    void token(polyglue::Completion<std::string> completion) override { (void)completion.complete(std::string("secret")); }
+};
+
+polyglue::ServiceRegistry::set<web::TokenStore>(std::make_shared<CppTokens>());
+```
+
+🍎 **Swift**
+
+```swift
+final class SwiftTokens: TokenStore {
+    func token() async throws -> String { "secret" }
+}
+
+try ServiceRegistry.set(TokenStore.self, SwiftTokens())
+```
+
+🅾️ **Objective-C**
+
+```objc
+@interface ObjcTokens : NSObject <PolyGlueWebTokenStore>
+@end
+
+@implementation ObjcTokens
+- (void)tokenWithCompletion:(void (^)(NSString *, NSError *))completion {
+    completion(@"secret", nil);
+}
+@end
+
+[PolyGlueWebTokenStoreService set:[[ObjcTokens alloc] init] error:&error];
+```
+
+🤖 **Kotlin**
+
+```kotlin
+class KotlinTokens : TokenStore {
+    override suspend fun token(): String = "secret"
+}
+
+ServiceRegistry.set(TokenStore::class, KotlinTokens())
+```
+
+☕ **Java**
+
+```java
+final class JavaTokens implements TokenStore {
+    @Override
+    public CompletableFuture<String> token() {
+        return CompletableFuture.completedFuture("secret");
+    }
+}
+
+ServiceRegistry.set(TokenStore.class, new JavaTokens());
+```
+
+🎯 **Dart**
+
+```dart
+final class DartTokens implements TokenStore {
+  @override
+  Future<String> token() async => 'secret';
+}
+
+bindings.services.set<TokenStore>(DartTokens());
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+services.set(TokenStore, { token: async () => "secret" });
+```
+
+🐍 **Python**
+
+🚫 Python async operations are not generated yet.
+
+🟪 **C#**
+
+🚫 C# implementations of async operations are not generated yet. C# can call them, as the HTTP example shows.
+
+## 🚨 Errors
+
+A failure in the other language arrives as the language's own error, with a typed status and a safe message.
+
+| Language | Error |
+| --- | --- |
+| ⚙️ C | `polyglue_status` return value plus optional `polyglue_error_details` |
+| 🟦 C++ | `polyglue::RuntimeError` with `status()` returning `polyglue::Status` |
+| 🍎 Swift | `PolyGlueRuntimeError` with `status` and `details` |
+| 🅾️ Objective-C | `NSError` in `PolyGlueObjcErrorDomain` with a `PolyGlueStatus` code |
+| 🤖 Kotlin | `PolyGlueRuntimeError` with `status` and `details` |
+| ☕ Java | `PolyGlueRuntimeError` with `status()` and `details()` |
+| 🎯 Dart | `PolyGlueError` with `status` |
+| 🟨 JS/TS | `PolyGlueError` with `status` and `details` |
+| 🐍 Python | `PolyGlueError` with `status` and `message` |
+| 🟪 C# | `PolyGlueException` with `Status` |
+
+🟦 **C++**
+
+```cpp
+try {
+    library->add(book);
+} catch (const polyglue::RuntimeError& error) {
+    if (error.status() == polyglue::Status::ProviderFailed) {
+        std::cerr << error.what() << '\n';
+    }
+}
+```
+
+🍎 **Swift**
+
+```swift
+do {
+    _ = try library.add(book: book)
+} catch let error as PolyGlueRuntimeError where error.status == .providerFailed {
     print(error)
 }
 ```
 
-```kotlin
-when (val outcome = store.load(7)) {
-    is PolyGlueResult.Success -> println(outcome.value)
-    is PolyGlueResult.Failure -> println(outcome.error)
-}
-```
-
-A synchronous operation in C and C++ can also take a `Result` as a parameter, such as `score(points: Result<int32, Fault>): int32`. Other languages and other positions, such as record fields, lists and optionals, stop with `NATIVE_UNSUPPORTED`.
-
-An implementation returns `polyglue::Result<std::string, demo::LoadError>::failure(demo::LoadError::Missing)` in C++, `.failure(.Missing)` in Swift and `PolyGlueResult.Failure(LoadError.Missing)` in Kotlin. In Swift an enum error becomes `Swift.Result`. Other error types use `PolyGlueResult`.
-
-## Lists of records and enums
-
-C, C++, Swift and Objective-C also accept lists of records, interface references, enums, flags, optional values and nested lists. Objective-C uses `NSArray`, with `NSNull` for an absent element. Dart accepts the same lists except lists of interface references and of records that hold them, as read-only `List` values with `null` for an absent element. JavaScript accepts the same lists as Dart, as read-only arrays with `null` for an absent element.
-
-```idl
-record Item {
-    id: int32;
-}
-
-interface Store {
-    items(): list<Item>;
-}
-```
-
-```cpp
-std::vector<demo::Item> items = store->items();
-```
-
-```swift
-let items: [Item] = try store.items()
-```
-
-## Sets and maps
-
-`set<K>` holds unique keys and `map<K, V>` maps keys to values. Keys are numbers, booleans and strings.
-
-```idl
-interface Store {
-    count(tags: set<string>): map<string, int32>;
-}
-```
-
-```cpp
-std::map<std::string, int32_t> counts = store->count({"new", "sale"});
-```
-
-```swift
-let counts = try store.count(tags: ["new", "sale"])
-```
+🤖 **Kotlin**
 
 ```kotlin
-val counts = store.count(setOf("new", "sale"))
+try {
+    library.add(book)
+} catch (error: PolyGlueRuntimeError) {
+    println(error.status)
+}
 ```
+
+🟨 **JavaScript / TypeScript**
 
 ```ts
-const counts: ReadonlyMap<string, number> = store.count(new Set(["new", "sale"]));
+try {
+    library.add(book);
+} catch (error) {
+    if (error instanceof PolyGlueError && error.status === PolyGlueStatus.ProviderFailed) {
+        console.error(error.message);
+    }
+}
 ```
 
-Swift compares strings by their meaning, so a `string` element or key is a `PolyGlueTextKey` that keeps the exact characters. You can write it as a string literal. JavaScript takes a real `Set` or `Map`, with `bigint` for 64-bit keys.
+The other languages follow the same shape with the error types in the table. Each language guide shows its own.
 
-## Variants
+## 📚 Lists and arrays
 
-A variant holds exactly one of several cases. A case can carry a value.
+📄 **IDL**
+
+```idl
+record Tag {
+    name: string;
+}
+
+interface Shelf +cpp {
+    static create(): Shelf;
+    tags(): list<Tag>;
+    names(): list<string>;
+    sizes(): array<int32>;
+}
+```
+
+🟦 **C++** implements `std::vector<Tag> tags()`, `std::vector<std::string> names()` and `std::vector<int32_t> sizes()`.
+
+| Language | `list<Tag>` | `array<int32>` |
+| --- | --- | --- |
+| ⚙️ C | `polyglue_lists_list_value_tag` | `polyglue_array_view` |
+| 🟦 C++ | `std::vector<Tag>` | `std::vector<int32_t>` |
+| 🍎 Swift | `[Tag]` | `[Int32]` |
+| 🅾️ Objective-C | `NSArray<PolyGlueListsTag *> *` | generated array object |
+| 🤖 Kotlin | `List<Tag>` | `IntArray` |
+| 🎯 Dart | `List<Tag>` | `Int32List` |
+| 🟨 JS/TS | `ReadonlyArray<Tag>` | `Int32Array` |
+
+🍎 **Swift**
+
+```swift
+let names = try shelf.tags().map(\.name)
+```
+
+🅾️ **Objective-C**
+
+```objc
+NSArray<PolyGlueListsTag *> *tags = [shelf tagsWithError:&error];
+```
+
+🤖 **Kotlin**
+
+```kotlin
+val names = shelf.tags().map { it.name }
+```
+
+🎯 **Dart**
+
+```dart
+final names = shelf.tags().map((tag) => tag.name).toList();
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+const names = shelf.tags().map((tag) => tag.name);
+```
+
+🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
+
+## 🔑 Sets and maps
+
+📄 **IDL**
+
+```idl
+interface Index +cpp {
+    static create(): Index;
+    words(): set<string>;
+    counts(): map<string, int32>;
+}
+```
+
+🟦 **C++** implements `std::set<std::string> words()` and `std::map<std::string, int32_t> counts()`.
+
+🍎 **Swift**
+
+```swift
+let counts: [PolyGlueTextKey: Int32] = try index.counts()
+```
+
+🅾️ **Objective-C**
+
+```objc
+NSDictionary<NSString *, NSNumber *> *counts = [index countsWithError:&error];
+```
+
+🤖 **Kotlin**
+
+```kotlin
+val counts: Map<String, Int> = index.counts()
+```
+
+🎯 **Dart**
+
+```dart
+final Map<String, int> counts = index.counts();
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+const counts: ReadonlyMap<string, number> = index.counts();
+```
+
+Swift keys text by its exact UTF-8 bytes with `PolyGlueTextKey`, so `é` and `e` plus a combining accent stay two keys.
+
+🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
+
+## 🎭 Variants
+
+📄 **IDL**
 
 ```idl
 variant Shape {
     Circle: float64;
-    Square: float64;
+    Label: string;
     Empty;
 }
+
+interface Painter +cpp {
+    static create(): Painter;
+    describe(shape: Shape): string;
+}
 ```
+
+🟦 **C++**
 
 ```cpp
-demo::Shape shape{demo::Shape::Circle{2.0}};
+std::string describe(Shape shape) override {
+    if (const auto* circle = std::get_if<Shape::Circle>(&shape.value)) {
+        return "circle " + std::to_string(circle->value);
+    }
 
-if (const auto* circle = std::get_if<demo::Shape::Circle>(&shape.value)) {
-    double radius = circle->value;
+    return "other";
 }
 ```
 
-## Date and time
+🍎 **Swift**
 
-`date` is a calendar day, `timestamp` is a point in time with microsecond precision and `duration` is a span of time with nanosecond precision.
+```swift
+let text = try painter.describe(shape: .circle(1.5))
+```
+
+🅾️ **Objective-C**
+
+```objc
+NSString *text = [painter describe:[PolyGlueVariantsShape circle:1.5] error:&error];
+```
+
+🤖 **Kotlin**
+
+```kotlin
+val text = painter.describe(Shape.Circle(1.5))
+```
+
+🎯 **Dart**
+
+```dart
+final text = painter.describe(const ShapeCircle(1.5));
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+const text = painter.describe(Shape.Circle(1.5));
+```
+
+🐍 **Python**
+
+```python
+text = painter.describe(ShapeCircle(1.5))
+```
+
+🚫 Not generated yet for ☕ Java and 🟪 C#.
+
+## ✅ Results
+
+A `Result<T, E>` returns a business failure as a value, separate from runtime errors.
+
+📄 **IDL**
 
 ```idl
-interface Store {
-    schedule(day: date, at: timestamp, wait: duration): timestamp;
+enum Fault {
+    NotFound = 0,
+    Denied = 1,
+}
+
+interface Vault +cpp {
+    static create(): Vault;
+    open(code: string): Result<int32, Fault>;
 }
 ```
 
-| IDL | C++ |
-| --- | --- |
-| `date` | `std::chrono::year_month_day` |
-| `timestamp` | `polyglue::Timestamp`, a `std::chrono::sys_time` in microseconds |
-| `duration` | `std::chrono::nanoseconds` |
-| `uuid` | `polyglue::Uuid`, 16 bytes in network order |
+🟦 **C++**
 
-In Swift a variant is an `enum` with associated values, such as `.circle(2.0)` and `.empty`, and a `date`, `timestamp` and `duration` are the exact wrappers `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration`, which convert to and from `Date` and `Duration` without rounding. In Kotlin a variant is a `sealed class` with one subclass per case, such as `Shape.Circle(2.0)` and `Shape.Empty`, and a `date`, `timestamp` and `duration` are `java.time.LocalDate`, `Instant` and `Duration`. In Objective-C a variant is an immutable class with one factory per case and a `tag`, such as `[PolyGlueDemoShape circle:2.0]`, and a `date`, `timestamp` and `duration` are the support classes `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration`, which Swift imports as `ObjcDate`, `ObjcTimestamp` and `ObjcDuration`. In Dart a variant is a `sealed class` with one `final class` per case, such as `ShapeCircle(2.0)` and `const ShapeEmpty()`, and a `date`, `timestamp` and `duration` are the exact wrappers `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration`, which convert to and from `DateTime` and `Duration` without rounding. In JavaScript a `date` is a `PolyGlueDate`, and a `timestamp` and a `duration` are exact `bigint` values. A variant is a frozen object tagged by its case, such as `{ tag: "Circle", value: 2 }`, built with `Shape.Circle(2)`.
+```cpp
+polyglue::Result<int32_t, Fault> open(std::string code) override {
+    return code == "1234" ? polyglue::Result<int32_t, Fault>::success(7) : polyglue::Result<int32_t, Fault>::failure(Fault::Denied);
+}
+```
 
-## Constants
+🍎 **Swift**
 
-A constant is a named value shared by every language.
+```swift
+switch try vault.open(code: "1234") {
+case .success(let room): print(room)
+case .failure(let fault): print(fault)
+}
+```
+
+🅾️ **Objective-C**
+
+```objc
+PolyGlueResultsInt32FaultResult *result = [vault open:@"1234" error:&error];
+```
+
+🤖 **Kotlin**
+
+```kotlin
+when (val result = vault.open("1234")) {
+    is PolyGlueResult.Success -> println(result.value)
+    is PolyGlueResult.Failure -> println(result.error)
+}
+```
+
+🎯 **Dart**
+
+```dart
+final result = vault.open('1234');
+print(result.isSuccess ? result.value : result.error);
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+const result = vault.open("1234");
+console.log(result.ok ? result.value : result.error);
+```
+
+🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
+
+## 📅 Date, time and uuid
+
+📄 **IDL**
 
 ```idl
-const MaxItems: int32 = 10;
+interface Planner +cpp {
+    static create(): Planner;
+    tomorrow(day: date): date;
+    later(at: timestamp, by: duration): timestamp;
+    id(): uuid;
+}
+```
+
+| Language | `date` | `timestamp` | `duration` | `uuid` |
+| --- | --- | --- | --- | --- |
+| 🟦 C++ | `polyglue::Date` | `polyglue::Timestamp` | `std::chrono::nanoseconds` | `polyglue::Uuid` |
+| 🍎 Swift | `PolyGlueDate` | `PolyGlueTimestamp` | `PolyGlueDuration` | `UUID` |
+| 🅾️ Objective-C | `PolyGlueDate` | `PolyGlueTimestamp` | `PolyGlueDuration` | `NSUUID` |
+| 🤖 Kotlin | `LocalDate` | `Instant` | `Duration` | `UUID` |
+| ☕ Java | `LocalDate` | `Instant` | `Duration` | `UUID` |
+| 🎯 Dart | `PolyGlueDate` | `PolyGlueTimestamp` | `PolyGlueDuration` | `PolyGlueUuid` |
+| 🟨 JS/TS | `PolyGlueDate` | `bigint` microseconds | `bigint` nanoseconds | canonical `string` |
+
+🤖 **Kotlin**
+
+```kotlin
+val next = planner.later(Instant.now(), Duration.ofMinutes(30))
+```
+
+☕ **Java**
+
+```java
+Instant next = planner.later(Instant.now(), Duration.ofMinutes(30));
+```
+
+🍎 **Swift**
+
+```swift
+let next = try planner.later(at: try PolyGlueTimestamp(Date()), by: PolyGlueDuration(nanoseconds: 1_800_000_000_000))
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+const next = planner.later(PolyGlueTimestamp.fromDate(new Date()), 1_800_000_000_000n);
+```
+
+Values never round silently: a time finer than a microsecond or out of range fails with a typed error.
+
+🚫 Not generated yet for 🐍 Python and 🟪 C#.
+
+## 🔢 Constants
+
+📄 **IDL**
+
+```idl
+const MaxItems: int32 = 100;
 const Greeting: string = "hello";
 ```
 
-```cpp
-static_assert(demo::MAX_ITEMS == 10);
+| Language | Name |
+| --- | --- |
+| ⚙️ C | `POLYGLUE_CONSTS_MAX_ITEMS` |
+| 🟦 C++ | `consts::MAX_ITEMS` |
+| 🍎 Swift | `maxItems` |
+| 🅾️ Objective-C | `PolyGlueConstsMaxItems` |
+| 🤖 Kotlin | `MAX_ITEMS` |
+| 🎯 Dart | `maxItems` |
+| 🟨 JS/TS | `MAX_ITEMS` |
+| 🟪 C# | `PolyGlueConstants.MaxItems` |
+
+🚫 Not generated yet for ☕ Java and 🐍 Python.
+
+## 🔁 Callbacks
+
+📄 **IDL**
+
+```idl
+callback Progress(done: int32, total: int32): bool;
+
+interface Downloader +cpp {
+    static create(): Downloader;
+    run(size: int32, progress: Progress): int32;
+}
 ```
 
-```swift
-precondition(maxItems == 10 && greeting == "hello")
+🟦 **C++**
+
+```cpp
+int32_t run(int32_t size, Progress progress) override {
+    for (int32_t done = 1; done <= size; ++done) {
+        if (!progress(done, size)) {
+            return done;
+        }
+    }
+
+    return size;
+}
 ```
+
+🍎 **Swift**
+
+```swift
+let sent = try downloader.run(size: 5) { done, total in done < 3 }
+```
+
+🅾️ **Objective-C**
+
+```objc
+int32_t sent = 0;
+[downloader run:5 progress:^BOOL(int32_t done, int32_t total, BOOL *keepGoing, NSError **failure) {
+    *keepGoing = done < 3;
+    return YES;
+} result:&sent error:&error];
+```
+
+🤖 **Kotlin**
+
+```kotlin
+val sent = downloader.run(5) { done, _ -> done < 3 }
+```
+
+🎯 **Dart**
 
 ```dart
-assert(maxItems == 10 && greeting == 'hello');
+final sent = downloader.run(5, (done, total) => done < 3);
 ```
 
-## Interfaces as values
+🟨 **JavaScript / TypeScript**
 
-An interface can be a parameter, a result or a record field. The receiver gets a reference to the same implementation, not a copy.
+```ts
+const sent = downloader.run(5, (done, total) => done < 3);
+```
+
+Add `@ownership("retained")` above a callback parameter when C++ may keep the callback after the call returns.
+
+🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
+
+## 🧬 Inheritance
+
+📄 **IDL**
 
 ```idl
-interface Item {
+interface Animal +cpp {
     name(): string;
 }
 
-interface Store {
-    find(id: int32): Item;
-    describe(item: Item): string;
-}
-```
-
-```cpp
-std::shared_ptr<demo::Item> item = store->find(7);
-std::string text = store->describe(item);
-```
-
-When C++ passes its own object and gets it back, it gets the original object.
-
-Swift, Kotlin and JavaScript pass and receive interfaces directly in the arguments and results of their calls, such as a listener that C++ calls back:
-
-```swift
-let count = try greeter.announce(listener: SwiftListener(), name: "Ana")
-```
-
-```kotlin
-val count = greeter.announce(KotlinListener(), "Ana")
-```
-
-```js
-const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.text) }, "Ana");
-```
-
-An implementation in any language can take and return interfaces, such as a listener that receives a C++ object. An interface can also sit inside a record or an optional in every language, and Kotlin, Swift and Dart pass interfaces directly to and from async operations. This comes from [subscriptions.idl](../examples/subscriptions/subscriptions.idl).
-
-```idl
-record Subscription {
-    topic: string;
-    listener: Listener;
-}
-
-interface Hub +cpp {
-    static create(): Hub;
-    subscribe(subscription: Subscription, fallback: optional<Listener>): int32;
-    latest(): optional<Listener>;
-}
-```
-
-```kotlin
-Hub.create().use { hub ->
-    hub.subscribe(Subscription("news", KotlinListener()), null)
-    hub.latest()?.heard("direct")
-}
-```
-
-Lists of interfaces and interfaces inside the values of async operations still need C or C++. Dart reads a record only when the interfaces inside it are ones Dart calls, because each reference it receives needs `close()`.
-
-An interface with only static operations has no instances. Every language calls its operations on the type, such as `Setup.install()`, and it has no service slot. When Swift can also implement an interface, Swift calls its static operations through an enum named after it, such as `ClockStatics.system()`, because a Swift protocol cannot hold them. This comes from [mailbox.idl](../examples/mailbox/mailbox.idl).
-
-## Inheritance
-
-An interface can extend one other interface.
-
-```idl
-interface Animal {
-    name(): string;
-}
-
-interface Dog : Animal {
+interface Dog : Animal +cpp {
+    static create(): Dog;
     bark(): string;
 }
 ```
 
-```cpp
-std::shared_ptr<demo::Animal> animal = dog;
-std::shared_ptr<demo::Dog> again = demo::Dog::cast(animal);
-```
-
-`cast` returns the same implementation when it is a `Dog`, and an empty pointer otherwise.
-
-In Swift a derived protocol refines its base protocol, a class C++ implements subclasses its base class, and a reference arrives as the most derived interface its implementation advertises, so `named as? Dog` works. See [the Swift guide](languages/swift.md#inheritance).
-
-In Objective-C the protocol inherits the base protocol, and a class C++ implements subclasses its base class. `[DogService cast:animal error:&error]`, or `[Square cast:shape error:&error]` for a class, returns the same implementation or `nil`. See [the Objective-C guide](languages/objective-c.md#inheritance).
-
-In JavaScript and TypeScript a derived interface extends its base, and `Dog.cast(named)` casts a reference down when its implementation advertises `Dog`. See [the JavaScript guide](languages/javascript.md#inheritance).
-
-## Overloads
-
-Operations can share a name when their parameter types differ. Dart, Objective-C and JavaScript have no overloads, so each overload needs its own `@dart.name`, `@objc.name` or `@javascript.name` there.
-
-```idl
-interface Store {
-    put(value: int32): void;
-    put(value: string): void;
-}
-```
-
-```cpp
-store->put(42);
-store->put(std::string("text"));
-```
+🍎 **Swift**
 
 ```swift
-try store.put(value: 42)
-try store.put(value: "text")
+let dog = try Dog.create()
+let animal: Animal = dog
+let again = animal as? Dog
 ```
+
+🤖 **Kotlin**
 
 ```kotlin
-store.put(42)
-store.put("text")
+val dog = Dog.create()
+val animal: Animal = dog
+val again: Dog? = Dog.cast(animal)
 ```
 
-## Generic records
+🅾️ **Objective-C**
 
-A record can take type parameters. `specialize` gives one combination a name.
+```objc
+PolyGlueInheritDog *again = [PolyGlueInheritDog cast:animal error:&error];
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+const again = Dog.cast(animal);
+```
+
+A cast returns the same implementation, or nothing when it does not offer the derived interface.
+
+🚫 Not generated yet for ☕ Java, 🎯 Dart, 🐍 Python and 🟪 C#.
+
+## 🧩 Generic records
+
+📄 **IDL**
 
 ```idl
 record Page<T> {
     items: list<T>;
-    next: optional<string>;
+    total: int32;
 }
 
-specialize Page<int32> as NumberPage;
+specialize Page<int32> as Numbers;
 ```
 
-```cpp
-demo::NumberPage page = store->first();
-```
+Each instance becomes its own type named from its arguments: `Page<int32_t>` in 🟦 C++, `PageInt32` in 🍎 Swift, 🤖 Kotlin, 🎯 Dart and 🟨 JS/TS, and `PolyGlueGenericsPageInt32` in 🅾️ Objective-C. `specialize` adds the alias `Numbers`.
 
-Objective-C has no generic classes, so each combination is its own class named after its types, such as `PageInt32` for `Page<int32>`.
+🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
 
-Dart has no generic records either, so each combination is its own class named the same way, and `specialize` gives it a `typedef`, such as `typedef NumberPage = PageInt32;`.
+## 🛑 Cancellation
 
-In Swift each concrete instance is its own struct named after its types, such as `PageUser` for `Page<User>`, and `specialize` adds a `typealias`. See [the Swift guide](languages/swift.md#generic-records).
-
-In JavaScript each concrete instance is its own class, such as `PageUser` for `Page<User>`, and a `specialize` alias exports the same class under its name. See [the JavaScript guide](languages/javascript.md#generic-records).
-
-## Callbacks
-
-A callback is a single function passed as a parameter.
+📄 **IDL**
 
 ```idl
-callback Progress(done: int64, total: int64): bool;
-
-interface Downloader {
-    run(size: int64, progress: Progress): int64;
-    keep(@ownership("retained") progress: Progress): void;
+interface Worker +cpp {
+    static create(): Worker;
+    slow(token: CancellationToken): int32;
 }
 ```
 
-```cpp
-downloader->run(100, [](int64_t done, int64_t total) { return done < total; });
-```
-
-By default the callee may only call the callback during the call. Mark the parameter `@ownership("retained")` to let the callee keep it, or `@ownership("one-shot")` to let it call the callback once later.
-
-In Swift a callback is a closure. A scoped or one-shot callback cannot escape the call, and a retained one is `@escaping @Sendable`, so you pass a trailing closure such as `downloader.run(size: 100) { done, total in done < total }`. See [the Swift guide](languages/swift.md#callbacks).
-
-In Kotlin a callback is a function type, so you pass a lambda such as `downloader.run(100) { done, total -> done < total }`, and an implementation that keeps a retained callback releases it by closing it as `AutoCloseable`.
-
-In JavaScript a callback is a function. A function C++ passes to a JavaScript implementation works only during the call, unless the parameter is retained or one-shot. See [the JavaScript guide](languages/javascript.md#callbacks).
-
-In Dart a callback is a function type, and other languages call a Dart function only while the isolate is calling into native code. A Dart implementation receives only scoped callbacks. See [the Dart guide](languages/dart.md#callbacks).
-
-```dart
-downloader.run(BigInt.from(100), (done, total) => done < total);
-```
-
-## Streams
-
-`Stream<T>` delivers many values over time. The consumer asks for values and the producer sends them.
-
-```idl
-interface Sensor {
-    readings(count: int32): Stream<float64>;
-}
-```
-
-```cpp
-auto subscription = sensor->readings(10).subscribe();
-
-while (auto reading = subscription.next()) {
-    std::printf("%f\n", *reading);
-}
-```
-
-An implementation creates the stream with `create` and sends values from any thread. See [examples/native-streams](../examples/native-streams).
-
-In Swift a stream is a `PolyGlueStream`, an `AsyncSequence` you read once with `for try await`, and cancelling the reading task cancels the stream. A Swift implementation returns `PolyGlueStream(sequence)`. See [the Swift guide](languages/swift.md#streams).
-
-In JavaScript a stream is an `AsyncIterable`, so `for await` reads it, and leaving the loop early cancels it. See [the JavaScript guide](languages/javascript.md#streams).
-
-## Buffers
-
-Buffers pass large binary data without copying it.
-
-- `DataView` is a read-only view that is valid only during the call.
-- `MutableDataView` is a writable view that is valid only during the call.
-- `DataRef` is a shared buffer that the receiver can keep.
-
-```idl
-interface Processor {
-    checksum(data: DataView): uint32;
-    invert(data: MutableDataView): void;
-    keep(data: DataRef): void;
-}
-```
-
-```cpp
-std::vector<std::uint8_t> pixels(1024);
-uint32_t sum = processor->checksum(pixels);
-processor->invert(pixels);
-```
-
-`DataView` and `MutableDataView` map to `std::span`. `DataRef` maps to `polyglue::DataRef`. See [examples/native-buffers](../examples/native-buffers).
-
-## Cancellation
-
-A `CancellationToken` parameter lets the caller stop async work.
-
-```idl
-interface Downloads {
-    async fetch(url: string, cancel: CancellationToken): bytes;
-}
-```
+🟦 **C++**
 
 ```cpp
 polyglue::CancellationSource source;
-auto download = downloads->fetch("file.bin", source.token());
-source.cancel();
+const auto value = worker->slow(source.token());
 ```
 
-The implementation checks `cancel.requested()`. One source can cancel many operations.
-
-In Swift the parameter is a `PolyGlueCancellationToken`, and a `PolyGlueCancellationSource` owns the right to cancel. `PolyGlueCancellationSource.withTaskCancellation` gives a token that the current task's cancellation cancels. Async methods are already cancelled with their task. See [the Swift guide](languages/swift.md#cancellation).
-
-In JavaScript and TypeScript the parameter is an `AbortSignal`, and aborting it requests cancellation. See [the JavaScript guide](languages/javascript.md#cancellation).
-
-In Objective-C the parameter is a `PolyGlueObjcCancellationToken`, and a `PolyGlueObjcCancellationSource` owns the right to cancel. A completion block has no cancel method, so every async method of a C++ object also has a `start` method, such as `startFetch:cancel:completion:`, that returns a `PolyGlueObjcAsyncCall` you can cancel. See [the Objective-C guide](languages/objective-c.md#cancellation).
-
-## Custom names
-
-`@c.name` changes the C symbol, and `@cpp.name` changes the C++ name. The IDL name stays the same for imports.
-
-```idl
-@cpp.name("AccountStore")
-interface Store {
-    @cpp.name("fetchAccount") find(id: uint64): string;
-}
-```
-
-```cpp
-auto account = store->fetchAccount(7);
-```
-
-Each language takes its own name annotation: `@swift.name`, `@objc.name`, `@kotlin.name`, `@dart.name`, and `@javascript.name` or `@typescript.name` for JavaScript and TypeScript, which must agree. The C names and the other languages do not change.
-
-```idl
-@kotlin.name("AccountStore") @swift.name("Accounts")
-interface Store {
-    @swift.name("account(for:)") @objc.selector("accountFor:error:") find(id: uint64): string;
-    move(@swift.label("_") id: uint64, @swift.label("to") folder: string): void;
-}
-```
+🍎 **Swift**
 
 ```swift
-let account = try accounts.account(for: 7)
-try accounts.move(7, to: "archive")
+let source = try PolyGlueCancellationSource()
+let value = try worker.slow(token: source.token)
 ```
 
-- A Swift name on an operation may list its argument labels, such as `account(for:)`, with one label per parameter. `_` omits a label. `@swift.label` names one label, and it must agree with the labels of `@swift.name`. `targets.swift.argument_labels.policy` sets the labels of everything else, see [Configuration](configuration.md#target-settings).
-- `@objc.selector` gives the whole Objective-C selector, one keyword for every parameter, including the result, `error:` and `completion:` parameters the method has.
+🤖 **Kotlin**
 
-## Documentation and deprecation
+```kotlin
+CancellationSource().use { source -> worker.slow(source.token()) }
+```
 
-A `///` comment documents the next declaration, field, enum member or operation. Every language gets it in its own format: Doxygen in C and C++, DocC in Swift, KDoc in Kotlin, dartdoc in Dart and JSDoc in TypeScript.
+🟨 **JavaScript / TypeScript**
 
-`@deprecated("message")` marks a record, variant, enum, flags, interface, callback or constant. C++ gets `[[deprecated]]`, Swift `@available(*, deprecated)`, Kotlin and Dart `@Deprecated` and TypeScript a `@deprecated` JSDoc tag, so your compiler warns where your code uses it. The generated C++, Kotlin and Dart code does not warn about its own uses. Swift has no way to silence one file, so the generated Swift module warns about its own uses too. If you build it with `-warnings-as-errors`, add `-Wwarning DeprecatedDeclaration` to keep those warnings. C and Objective-C keep the message as a `@deprecated` documentation tag, because every language's glue includes the C header.
+```ts
+const controller = new AbortController();
+const value = worker.slow(controller.signal);
+```
+
+A token only observes cancellation. Only its source can cancel.
+
+🚫 Not generated yet for ☕ Java, 🎯 Dart, 🐍 Python and 🟪 C#.
+
+## 🌊 Streams
+
+📄 **IDL**
 
 ```idl
-/// A customer account.
-@deprecated("Use Customer")
-record Account {
-    /// The display name.
-    name: string;
+interface Ticker +cpp {
+    static create(): Ticker;
+    ticks(count: int32): Stream<int32>;
 }
 ```
 
-## Not generated yet
+🍎 **Swift**
 
-These IDL forms are accepted by the parser but no language generates them yet. Using them stops generation with `NATIVE_UNSUPPORTED`.
+```swift
+for try await tick in try ticker.ticks(count: 3) {
+    print(tick)
+}
+```
 
-- Async `static` operations
-- `WeakRef<T>` on the managed targets, and in lists, sets, maps, results, streams and async operations on C and C++. C and C++ pass it as a parameter, result, record field or optional value. See the [C](languages/c.md#weak-references) and [C++](languages/cpp.md#weak-references) guides
-- `private` records, enums, variants and interfaces. A `private` constant already works as a field default.
+🤖 **Kotlin**
 
-## Next steps
+```kotlin
+ticker.ticks(3).collect { tick -> println(tick) }
+```
 
-- [Getting started](getting-started.md)
-- [Share services between layers](cross-layer-calls.md)
-- [Configuration](configuration.md)
-- Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Kotlin](languages/kotlin.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md) and [JavaScript](languages/javascript.md)
+🟨 **JavaScript / TypeScript**
+
+```ts
+for await (const tick of ticker.ticks(3)) {
+    console.log(tick);
+}
+```
+
+Items arrive in order, the consumer asks for more as it reads, and stopping early cancels the producer.
+
+🚫 Not generated yet for 🅾️ Objective-C, ☕ Java, 🎯 Dart, 🐍 Python and 🟪 C#.
+
+## 🔤 Custom names
+
+Each language annotation goes on its own line above the declaration:
+
+📄 **IDL**
+
+```idl
+/// A catalog implemented in C++.
+interface Catalog +cpp {
+    static create(): Catalog;
+
+    /// Returns the title at an index.
+    @swift.name("title(at:)")
+    @kotlin.name("titleAt")
+    @java.name("titleAt")
+    @objc.selector("titleAtIndex:error:")
+    @dart.name("titleAt")
+    @javascript.name("titleAt")
+    @typescript.name("titleAt")
+    @python.name("title_at")
+    title(index: int32): string;
+}
+```
+
+| Language | Generated name |
+| --- | --- |
+| 🍎 Swift | `catalog.title(at: 0)` |
+| 🅾️ Objective-C | `[catalog titleAtIndex:0 error:&error]` |
+| 🤖 Kotlin | `catalog.titleAt(0)` |
+| ☕ Java | `catalog.titleAt(0)` |
+| 🎯 Dart | `catalog.titleAt(0)` |
+| 🟨 JS/TS | `catalog.titleAt(0)` |
+| 🐍 Python | `catalog.title_at(0)` |
+
+🚫 `@csharp.name` is not generated yet. C# uses the default PascalCase name `Title`.
+
+## 📝 Documentation and deprecation
+
+`///` comments become each language's documentation: Doxygen, DocC, KDoc, Javadoc, dartdoc, JSDoc and Python docstrings. `@deprecated` marks a declaration in every language.
+
+📄 **IDL**
+
+```idl
+/// An old record kept for files saved by earlier versions.
+@deprecated("Use Catalog")
+record Shelf {
+    label: string;
+}
+```
+
+It becomes `[[deprecated]]` in C++, `@available(*, deprecated)` in Swift, `@Deprecated` in Kotlin, Java and Dart, and a `@deprecated` tag in C, Objective-C and TypeScript.
+
+## 📦 Files, modules and imports
+
+A module's `module.yaml` lists its IDL files. Another module imports its types by name:
+
+📄 **IDL**
+
+```idl
+import shop.Book;
+
+interface Reader +cpp {
+    static create(): Reader;
+    read(book: Book): int32;
+}
+```
+
+Each language refers to the imported types through the other module's own namespace, package or Swift module. See [Configuration](configuration.md) for the `dependencies` block.
+
+## 👉 Next steps
+
+- 🚀 [Getting started](getting-started.md) walks through a first module.
+- 🔌 [Share services between layers](cross-layer-calls.md) covers service slots.
+- ⚙️ [Configuration](configuration.md) lists every `module.yaml` setting.
+- 📚 Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Objective-C](languages/objective-c.md), [Kotlin](languages/kotlin.md), [Java](languages/java.md), [Dart](languages/dart.md), [JavaScript](languages/javascript.md), [Python](languages/python.md) and [C#](languages/csharp.md).

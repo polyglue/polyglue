@@ -1,0 +1,120 @@
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from polyglue.compiler import Compiler
+from polyglue.external_formatter import ExternalFormatter
+from polyglue.semantic_error import SemanticError
+from polyglue.source_span import SourceSpan
+
+SOURCE = "record Value { count: uint32; } interface Store { read(): Value; }"
+
+# The formatter marks every file it receives, so a test can see which files it formatted and with which arguments.
+FORMATTER = """
+import sys
+import time
+from pathlib import Path
+
+mode = sys.argv[1]
+if mode == "fail":
+    print("style violation in bindings", file=sys.stderr)
+    sys.exit(3)
+if mode == "slow":
+    time.sleep(5)
+for name in sys.argv[2:]:
+    path = Path(name)
+    path.write_text(path.read_text(encoding="utf-8") + f"// formatted {mode}\\n", encoding="utf-8")
+"""
+
+
+def module(path: Path, mode: str, timeout: int = 60) -> Path:
+    path.mkdir(exist_ok=True)
+    (path / "demo.idl").write_text(SOURCE, encoding="utf-8")
+    (path / "format.py").write_text(FORMATTER, encoding="utf-8")
+    command = json.dumps([sys.executable, str(path / "format.py"), mode])
+    (path / "module.yaml").write_text(f"module: {{name: demo}}\nsources: [demo.idl]\ntargets:\n  cpp:\n    formatter: {{command: {command}, timeout: {timeout}}}\n", encoding="utf-8")
+    return path / "module.yaml"
+
+
+def test_the_formatter_runs_on_staged_sources_only(tmp_path):
+    config = module(tmp_path / "project", "tidy")
+
+    Compiler.from_file(config).generate("cpp", tmp_path / "out")
+
+    assert (tmp_path / "out/polyglue-native.hpp").read_text(encoding="utf-8").endswith("// formatted tidy\n")
+    assert (tmp_path / "out/polyglue-native.h").read_text(encoding="utf-8").endswith("// formatted tidy\n")
+    assert "formatted" not in (tmp_path / "out/polyglue-abi.json").read_text(encoding="utf-8")
+    assert not any("formatted" in path.read_text(encoding="utf-8", errors="ignore") for path in (tmp_path / "out/support").rglob("*") if path.is_file())
+
+
+def test_the_formatter_identity_is_part_of_the_fingerprint(tmp_path):
+    config = module(tmp_path / "project", "tidy")
+    Compiler.from_file(config).generate("cpp", tmp_path / "out")
+    first = json.loads((tmp_path / "out/polyglue-manifest.json").read_text(encoding="utf-8"))["input_fingerprint"]
+
+    Compiler.from_file(config).generate("cpp", tmp_path / "out")
+    again = json.loads((tmp_path / "out/polyglue-manifest.json").read_text(encoding="utf-8"))["input_fingerprint"]
+    config = module(tmp_path / "project", "neat")
+    Compiler.from_file(config).generate("cpp", tmp_path / "out")
+    changed = json.loads((tmp_path / "out/polyglue-manifest.json").read_text(encoding="utf-8"))["input_fingerprint"]
+
+    assert again == first
+    assert changed != first
+    assert (tmp_path / "out/polyglue-native.hpp").read_text(encoding="utf-8").endswith("// formatted neat\n")
+
+
+@pytest.mark.parametrize(("mode", "timeout", "code", "message"), [("fail", 60, "FORMATTER_FAILED", "exited with 3: style violation in bindings"), ("slow", 1, "FORMATTER_FAILED", "did not finish within 1 seconds")])
+def test_a_failing_or_slow_formatter_publishes_nothing(tmp_path, mode, timeout, code, message):
+    config = module(tmp_path / "project", mode, timeout)
+
+    with pytest.raises(SemanticError) as raised:
+        Compiler.from_file(config).generate("cpp", tmp_path / "out")
+
+    assert raised.value.code == code
+    assert message in str(raised.value)
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_missing_formatter_fails_before_rendering(tmp_path):
+    config = module(tmp_path / "project", "tidy")
+    config.write_text(config.read_text(encoding="utf-8").replace(json.dumps(sys.executable), json.dumps(str(tmp_path / "missing-formatter"))), encoding="utf-8")
+
+    with pytest.raises(SemanticError) as raised:
+        Compiler.from_file(config).generate("cpp", tmp_path / "out")
+
+    assert raised.value.code == "FORMATTER_MISSING"
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize(
+    ("formatter", "message"),
+    [("{command: []}", "command must be a nonempty list of nonempty strings"), ("{command: 'clang-format -i'}", "command must be a nonempty list"), ("{command: [clang-format], timeout: 0}", "timeout must be an integer number of seconds from 1 to 600"), ("{command: [clang-format], shell: true}", "shell")],
+)
+def test_formatter_settings_are_validated(tmp_path, formatter, message):
+    path = tmp_path / "project"
+    path.mkdir()
+    (path / "demo.idl").write_text(SOURCE, encoding="utf-8")
+    (path / "module.yaml").write_text(f"module: {{name: demo}}\nsources: [demo.idl]\ntargets:\n  cpp:\n    formatter: {formatter}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError) as raised:
+        Compiler.from_file(path / "module.yaml").generate("cpp", tmp_path / "out")
+
+    assert message in str(raised.value)
+
+
+def test_a_formatter_that_cannot_start_or_has_no_sources_is_handled(tmp_path):
+    broken = tmp_path / "broken-formatter"
+    broken.write_bytes(b"\x00\x01 not a program")
+    broken.chmod(0o755)
+    span = SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0)
+    formatter = ExternalFormatter((str(broken),), 5)
+
+    assert formatter.format("cpp", {"polyglue-abi.json": b"{}"}, span) == {"polyglue-abi.json": b"{}"}
+
+    with pytest.raises(SemanticError) as raised:
+        formatter.format("cpp", {"polyglue-native.hpp": b"int x;\n"}, span)
+
+    assert raised.value.code == "FORMATTER_MISSING"
+    assert "could not start" in str(raised.value)

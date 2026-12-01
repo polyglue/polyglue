@@ -21,8 +21,16 @@ The checks use known-pixel fixtures in RGB8, RGBA8 and BGRA8, with tight and pad
 
 A stride narrower than a row, a buffer shorter than the frame, an empty frame and an unknown pixel format are rejected with `INVALID_ARGUMENT` before any byte changes.
 
+## Managed callers
+
+The same fixtures and copy counts run from three managed languages:
+
+- [swift/CameraCheck.swift](swift/CameraCheck.swift) passes `Data` and `inout Data` views and a `PolyGlueData` frame. The `Buffers` step of `swift.yml` builds it.
+- [../apple/objc/camera/camera-check.m](../apple/objc/camera/camera-check.m) passes `NSData`, `NSMutableData` and a `PolyGlueObjcData` frame. The `Buffers` step of `objective-c.yml` builds it.
+- [kotlin/CameraChecks.kt](kotlin/CameraChecks.kt) passes `PolyGlueData` owners that the JNI glue lends to C++ under a scoped lease. The desktop JVM job of `kotlin.yml` runs it with CheckJNI through [examples/jvm](../jvm).
+
 ## What is not covered
 
 - These fixtures are not camera evidence. Real capture on Android and Apple devices needs a device and is recorded separately.
 - `grayscale` is synchronous, because an async operation passes a DataRef only as a direct argument or result, not inside a frame record.
-- The managed targets do not generate DataView, MutableDataView or DataRef yet, so only C and C++ run this sample.
+- Dart, JS/TS, Java, Python and C# do not generate DataView, MutableDataView or DataRef yet. Swift, Objective-C and Kotlin only call these operations and cannot implement them.

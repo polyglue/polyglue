@@ -133,7 +133,7 @@ With the prefix `Calc`, Objective-C gets the classes `CalcOperands` and `CalcAns
 
 ### Call a C++ implementation from Objective-C
 
-The C++ side implements the generated `calculator::Calculator` class and sets it as the calculator service. A small C function lets Objective-C start it.
+The C++ side implements the generated `calculator::Calculator` class and sets it as the calculator service. C++ code works with `polyglue::Status`, and `polyglue::StatusGuard` turns a failure into a status. Only the one `extern "C"` line that Objective-C calls uses the C status type, converted with `polyglue::StatusCode`.
 
 ```cpp
 class NativeCalculator final : public calculator::Calculator {
@@ -146,13 +146,15 @@ class NativeCalculator final : public calculator::Calculator {
     void reset() override {}
 };
 
-extern "C" polyglue_status set_cpp_calculator_service(void) {
-    try {
-        polyglue::ServiceRegistry::set<calculator::Calculator>(std::make_shared<NativeCalculator>());
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
+class CalculatorService {
+   public:
+    static polyglue::Status install() {
+        return polyglue::StatusGuard::run([] { polyglue::ServiceRegistry::set<calculator::Calculator>(std::make_shared<NativeCalculator>()); });
     }
+};
+
+extern "C" polyglue_status set_cpp_calculator_service(void) {
+    return polyglue::StatusCode::code(CalculatorService::install());
 }
 ```
 
@@ -216,16 +218,18 @@ call_calculator();
 C++ gets the service and calls the Objective-C object like any C++ object.
 
 ```cpp
-extern "C" polyglue_status call_calculator(void) {
-    try {
-        const auto calculator = polyglue::ServiceRegistry::get<calculator::Calculator>();
-        const auto answer = calculator->sum({2, 3});
-        return answer.value == 5 ? POLYGLUE_OK : POLYGLUE_INTERNAL_ERROR;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
+class CalculatorCaller {
+   public:
+    static polyglue::Status call() {
+        return polyglue::StatusGuard::run([] {
+            const auto calculator = polyglue::ServiceRegistry::get<calculator::Calculator>();
+            return calculator->sum({2, 3}).value == 5 ? polyglue::Status::Ok : polyglue::Status::InternalError;
+        });
     }
+};
+
+extern "C" polyglue_status call_calculator(void) {
+    return polyglue::StatusCode::code(CalculatorCaller::call());
 }
 ```
 
@@ -264,6 +268,21 @@ try CalculatorService.set(SwiftCalculator())
 
 Your own C functions, such as `set_cpp_calculator_service`, need their own module map or bridging header so Swift can see them. PolyGlue also has a separate Swift target that does not go through Objective-C.
 
+### Control the Swift names
+
+The Swift names drop the class prefix and the affixes that `targets.objc.naming` adds, so with a `Protocol` suffix for interfaces `DEMStoreProtocol` is `Store` in Swift. An explicit `@objc.name` keeps its spelling. Change this under `targets.objc.swift_names`:
+
+```yaml
+targets:
+  objc:
+    prefix: DEM
+    swift_names:
+      remove_prefix: false
+      remove_suffix: false
+```
+
+`remove_prefix: false` keeps the class prefix on the Swift type names, and `remove_suffix: false` keeps the naming suffix. `enabled: false` removes the Swift importer names from the headers, so Swift sees every declaration under its Objective-C spelling. [examples/apple/objc/swift-names](../../examples/apple/objc/swift-names) type-checks both spellings in CI.
+
 ## Set and use services
 
 Every interface has one service slot for the whole app. Each interface gets a generated service class, `<Prefix><Name>Service`. With the prefix `Calc`, that is `CalcCalculatorService`. Set your implementation so other layers can use it, and get services that other layers set.
@@ -287,7 +306,7 @@ PolyGlueObjcServiceObservation *observation = [CalcCalculatorService observeOnQu
 } error:&error];
 ```
 
-Swift sees the class as `CalculatorService` with throwing methods, such as `try CalculatorService.get()` and `try CalculatorService.contains()`. The full example is [calculator-check.m](../../examples/apple/objc/calculator-check.m). [Share services between layers](../cross-layer-calls.md#objective-c) implements a media player with `AVAudioPlayer`, and C++ controls it.
+Swift sees the class as `CalculatorService` with throwing methods, such as `try CalculatorService.get()` and `try CalculatorService.contains()`. The full example is [calculator-check.m](../../examples/apple/objc/calculator-check.m). [Call code across languages](../cross-layer-calls.md#-service-slots) implements a media player with `AVAudioPlayer`, and C++ controls it.
 
 ## Types
 
@@ -772,6 +791,19 @@ int64_t length = 0;
 
 C++ keeps both overloads as `find`. A type can use a name such as `Error`, `FieldValue` or `PolyGlueValue`. Only names that would be ambiguous for Swift's importer fail with `OBJC_NAME_COLLISION`: Swift keywords such as `Self`, `Swift`, `Foundation`, `ObjectiveC`, `NSObject`, `ObjcStatus`, `ServiceObservation` when the module has a service, and `ObjcDate`, `ObjcTimestamp` and `ObjcDuration` when it uses dates or times.
 
+## Buffers
+
+A `DataView` parameter is `NSData *`, and native code reads its bytes in place for the call. A `MutableDataView` parameter is `NSMutableData *`, and native code writes into its bytes in place. A `DataRef` is a `PolyGlueObjcData *` (`ObjcData` in Swift), which owns shared native bytes, so passing it or keeping it never copies them.
+
+```objc
+NSMutableData *pixels = [NSMutableData dataWithLength:12];
+[processor processInPlace:layout data:pixels error:&error];
+PolyGlueObjcData *gray = [processor process:layout data:pixels error:&error];
+NSData *copy = [gray bytesWithError:&error];
+```
+
+`dataWithBytesOfData:error:` makes a snapshot of an `NSData`, and `bytesWithError:` copies the native bytes back. `readBytes:error:` and `writeBytes:error:` pass a pointer that is valid only inside the block, while a lease pins the bytes. `getCopies:bytes:` reports the copies the runtime made. [examples/camera](../../examples/camera) checks them exactly.
+
 ## Not available yet
 
 The `objc` target rejects these IDL features today.
@@ -784,7 +816,7 @@ The `objc` target rejects these IDL features today.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
 - Streams.
-- `DataView`, `MutableDataView` and `DataRef`.
+- Objective-C implementations and blocks that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`.
 - Async static operations.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.

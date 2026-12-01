@@ -1,0 +1,114 @@
+from pathlib import Path
+
+import pytest
+
+from polyglue.compiler import Compiler
+from polyglue.semantic_error import SemanticError
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+
+
+def project(path: Path, source: str, settings: str = "{package: demo_web, web: true}", extra: str = "") -> Path:
+    path.mkdir()
+    (path / "demo.idl").write_text(source, encoding="utf-8")
+    config = path / "module.yaml"
+    config.write_text(f"module: {{name: demo}}\nsources: [demo.idl]\n{extra}targets:\n  cpp: {{namespace: demo}}\n  dart: {settings}\n", encoding="utf-8")
+    return config
+
+
+def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_path):
+    Compiler.from_file(EXAMPLES / "dart/web/module.yaml").generate("dart", tmp_path / "dart")
+    lib = tmp_path / "dart/dart/lib"
+    barrel = (lib / "polyglue_generated_journal.dart").read_text(encoding="utf-8")
+    record = (lib / "src/web/polyglue_journal_value_entry.dart").read_text(encoding="utf-8")
+    journal = (lib / "src/web/polyglue_journal_interface_journal.dart").read_text(encoding="utf-8")
+    listener = (lib / "src/web/polyglue_journal_interface_listener.dart").read_text(encoding="utf-8")
+    setup = (lib / "src/web/polyglue_journal_interface_setup.dart").read_text(encoding="utf-8")
+    bindings = (lib / "src/web/native_bindings.dart").read_text(encoding="utf-8")
+
+    assert "export 'src/native_bindings.dart' if (dart.library.js_interop) 'src/web/native_bindings.dart';" in barrel
+    assert "export 'package:polyglue_support/dart_attachment.dart' if (dart.library.js_interop) 'package:polyglue_support/web_platform.dart';" in barrel
+    assert "export 'src/polyglue_journal_value_entry.dart' if (dart.library.js_interop) 'src/web/polyglue_journal_value_entry.dart' show Entry;" in barrel
+    assert "export 'src/polyglue_journal_enum_tone.dart';" in barrel
+    assert "dart:ffi" not in record + journal + listener + setup + bindings
+    assert "import '../polyglue_journal_enum_tone.dart';" in record
+    assert "bridge.construct('Entry', [value.title.toJS, bridge.bigint(value.count), bridge.bigint(value.total), value.ratio.toJS, value.data.toJS, value.tone.rawValue.toJS, value.marks.bits.toJS, bridge.options({ 'note': switch (value.note) { final present? => present.toJS, null => null } })]);" in record
+    assert "note: bridge.field(value, 'note') == null ? null : (bridge.field(value, 'note') as JSString).toDart" in record
+    assert "static Journal create(String owner) => polyglueWebStaticJournalCreate(owner);" in journal
+    assert "return result == null ? null : polyglueWebReadEntry(bridge, result as JSObject);" in journal
+    assert "'heard': ((JSAny? entry) {" in listener
+    assert "bridge.fail(error);" in listener
+    assert "import 'dart:js_interop';" not in setup
+    assert "_bridge.call(_bridge.services, 'set', [_bridge.token('Clock'), polyglueWebLendClock(_bridge, implementation as Clock)]);" in bindings
+    assert "if (T == Archive) {\n            return polyglueWebAdoptArchive(_bridge, reference);" in bindings
+
+
+def test_a_native_only_package_exports_only_its_native_files(tmp_path):
+    config = project(tmp_path / "module", "record Point { x: int32; }\n", "{package: demo_native}")
+    Compiler.from_file(config).generate("dart", tmp_path / "dart")
+    barrel = (tmp_path / "dart/dart/lib/demo_native.dart").read_text(encoding="utf-8")
+
+    assert "js_interop" not in barrel
+    assert not (tmp_path / "dart/dart/lib/src/web").exists()
+
+
+def test_web_values_convert_every_scalar_through_its_exact_javascript_form(tmp_path):
+    source = "const Limit: int32 = 3;\nrecord Sample { flag: bool; small: int16; wide: uint64; }\ninterface Probe +cpp { static make(): Probe; echo(sample: Sample, flag: bool, ratio: float32, wide: optional<int64>): Sample; }\ninterface Lamp +dart +js { lit(level: int32): bool; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    web = tmp_path / "dart/dart/lib/src/web"
+    record = (web / "polyglue_demo_value_sample.dart").read_text(encoding="utf-8")
+    probe = (web / "polyglue_demo_interface_probe.dart").read_text(encoding="utf-8")
+    lamp = (web / "polyglue_demo_interface_lamp.dart").read_text(encoding="utf-8")
+
+    assert "Sample((bridge.field(value, 'flag') as JSBoolean).toDart, (bridge.field(value, 'small') as JSNumber).toDartInt, bridge.dartBigInt(bridge.field(value, 'wide')))" in record
+    assert "import 'package:polyglue_support/scalar_values.dart';" in record
+    assert "[polyglueWebWriteSample(bridge, sample), flag.toJS, ratio.toJS, switch (wide) { final present? => bridge.bigint(present), null => null }]" in probe
+    assert "final result = value.lit((level as JSNumber).toDartInt);\n                return result.toJS;" in lamp
+    assert "export 'src/constants.dart';" in (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
+
+
+def test_a_record_without_checked_scalars_skips_the_scalar_helpers(tmp_path):
+    Compiler.from_file(project(tmp_path / "module", "record Label { text: string; on: bool; }\n")).generate("dart", tmp_path / "dart")
+    record = (tmp_path / "dart/dart/lib/src/web/polyglue_demo_value_label.dart").read_text(encoding="utf-8")
+
+    assert "scalar_values" not in record
+
+
+@pytest.mark.parametrize(
+    ("source", "extra", "message"),
+    [
+        ("record Bag { items: list<int32>; }\n", "", "arrays"),
+        ("record Bag { items: list<string>; }\n", "", "lists"),
+        ("record Box<T> { value: T; }\nrecord Holder { box: Box<int32>; }\n", "", "generic records"),
+        ("specialize Box<int32> as IntBox;\nrecord Box<T> { value: T; }\n", "", "specialize aliases"),
+        ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"),
+        ("interface Thing +cpp { size(): int32; }\nrecord Holder { thing: Thing; }\n", "", "interface references inside records"),
+        ("record Blob { data: optional<bytes>; }\n", "", "optional bytes and optional floating-point record fields"),
+        ("record Sizes { values: list<int32> = [1]; }\n", "", "record field defaults that are not compile-time constants"),
+        ("callback Done(value: int32): void;\ninterface Worker +cpp { run(done: Done): void; }\n", "", "callbacks"),
+        ("interface Thing +cpp +dart { static count(): int32; size(): int32; }\n", "", "static operations on an interface Dart implements"),
+        ("interface Waiter +dart { async wait(): int32; }\n", "", "async operations implemented in Dart"),
+    ],
+)
+def test_dart_web_rejects_what_it_does_not_carry_yet(tmp_path, source, extra, message):
+    with pytest.raises(SemanticError, match=f"Dart Web does not support {message} yet"):
+        Compiler.from_file(project(tmp_path / "module", source, extra=extra)).generate("dart", tmp_path / "dart")
+
+
+def test_dart_web_rejects_a_callback_interface_and_imports(tmp_path):
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (shared / "shared.idl").write_text("record Point { x: int32; }\n", encoding="utf-8")
+    (shared / "module.yaml").write_text("module: {name: shared}\nsources: [shared.idl]\ntargets:\n  cpp: {namespace: shared}\n  dart: {package: shared_points, include_prefix: shared}\n", encoding="utf-8")
+    config = project(tmp_path / "module", "import shared.Point;\nrecord Line { start: Point; }\n", extra="dependencies:\n  shared: {path: ../shared/module.yaml}\n")
+
+    with pytest.raises(SemanticError, match="Dart Web does not support imports from other modules yet"):
+        Compiler.from_file(config).generate("dart", tmp_path / "dart")
+
+
+@pytest.mark.parametrize(("settings", "code"), [("{web: 1}", "CONFIG_TYPE"), ("{web: true, integer_profile: native}", "CONFIG_VALUE")])
+def test_the_web_setting_needs_a_boolean_and_the_portable_integer_profile(tmp_path, settings, code):
+    with pytest.raises(SemanticError) as error:
+        Compiler.from_file(project(tmp_path / "module", "record Point { x: int32; }\n", settings)).generate("dart", tmp_path / "dart")
+
+    assert error.value.diagnostic.code == code

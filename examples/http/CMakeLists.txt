@@ -21,3 +21,10 @@ set_target_properties(http-live PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON 
 target_include_directories(http-live PRIVATE "${POLYGLUE_GENERATED_DIR}" cpp)
 target_compile_options(http-live PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(http-live PRIVATE PolyGlue::cpp Threads::Threads)
+
+# The same C++ client as a library, so the managed checks link it next to their generated bindings.
+add_library(http-core STATIC cpp/http-client.cpp cpp/socket-loop-state.cpp "${POLYGLUE_GENERATED_DIR}/polyglue-native.cpp")
+set_target_properties(http-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+target_include_directories(http-core PRIVATE "${POLYGLUE_GENERATED_DIR}" cpp)
+target_compile_options(http-core PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(http-core PUBLIC PolyGlue::cpp Threads::Threads)

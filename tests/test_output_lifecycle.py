@@ -6,6 +6,7 @@ import pytest
 
 from polyglue.cli import main
 from polyglue.compiler import Compiler
+from polyglue.output_inventory import OutputInventory
 from polyglue.semantic_error import SemanticError
 
 SOURCE = "record Box<T> { value: T; } specialize Box<int32> as IntBox; record Holder { box: IntBox; } interface Store { read(): Holder; async load(): Holder; }"
@@ -190,3 +191,8 @@ def test_an_inconsistent_retired_inventory_is_never_trusted(tmp_path):
             compiler.generate("cpp", root)
 
         assert raised.value.code == "OUTPUT_UNOWNED"
+
+
+def test_windows_reserved_names_include_device_names_with_any_extension_and_trailing_dots():
+    assert OutputInventory.reserved("COM1.h") and OutputInventory.reserved("nul") and OutputInventory.reserved("name.")
+    assert not OutputInventory.reserved("console.h") and not OutputInventory.reserved("COM10.h")

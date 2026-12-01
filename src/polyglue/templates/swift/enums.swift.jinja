@@ -1,7 +1,7 @@
 {% for definition in plan.enums %}
 {% set name = definition.type.cpp_name %}
 {% set native = definition.type.c_name %}
-{{ notes.doc(native) }}{{ notes.deprecated(native) }}{% if definition.flags %}
+{{ notes.doc(native) }}{{ notes.available(native) }}{{ notes.deprecated(native) }}{% if definition.flags %}
 public struct {{ name }}: Swift.OptionSet, Swift.Sendable {
     public let rawValue: Swift.UInt32
 

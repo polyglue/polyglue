@@ -25,6 +25,12 @@ jobs:
         include:
           - os: ubuntu-latest
             platform: Linux
+            python: "3.12"
+          - os: ubuntu-latest
+            platform: Linux
+            python: "3.13"
+          - os: ubuntu-latest
+            platform: Linux
             python: "3.14"
           - os: ubuntu-latest
             platform: Linux

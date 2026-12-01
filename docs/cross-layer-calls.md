@@ -1,295 +1,796 @@
-# Share services between layers with service slots
+# 🔌 Call code across languages
 
-An app often has a C++ core, a platform layer in Swift, Objective-C or Kotlin, and maybe a Dart or JavaScript layer on top. Each layer has code the other layers need. Service slots let one layer set an implementation of an interface and let every other layer get it by the interface type. No layer needs to know which language implements the service.
+An app often has a C++ core, a platform layer in Swift, Objective-C, Kotlin or Java, and maybe a Dart, JavaScript, Python or C# layer on top. PolyGlue lets every layer call code written in any other layer, as if it were written in its own language.
 
-PolyGlue has two ways to reach an implementation. A `static` factory creates objects implemented in C++, as in Djinni: every language calls `Greeter.create(...)` and passes objects as ordinary arguments and results. [Getting started](getting-started.md) shows it. A service slot, described on this page, holds one shared instance for the whole app, set by the language that implements it and reached from every platform. Use a slot when several layers must share the same object, whichever language implements it.
+This page shows the two ways to reach an implementation, with the implementation and the use in every language:
 
-This page builds one example from start to finish: a media player. A player has commands that change it, data that changes all the time and several layers that read that data. The page shows, for every language, how to implement the player, set it, get it, call it, read its status and observe its changes.
+- 🏭 **Direct calls.** C++ implements an interface, and every language calls its static functions, such as `Greeter.create()` for a new object or `Greeter.shared()` for the one object the whole app shares. This is the Djinni way, and it is the normal way to reach C++ code.
+- 📦 **Service slots.** One shared instance of an interface for the whole app. The language that implements it sets it, and every other language gets it. Use a slot when the implementation lives in another language, such as a logger written in Swift or Kotlin that C++ calls, or when several layers must share one object that any language may replace.
 
-The full code is in [examples/player](../examples/player) and runs in CI:
+## 🗺️ Contents
 
-| Language | Player | Where it runs |
+- [🧭 Which one do I use?](#-which-one-do-i-use)
+- [📄 The IDL on this page](#-the-idl-on-this-page)
+- [🏭 Direct calls: `create` and `shared`](#-direct-calls-create-and-shared)
+- [📦 Service slots](#-service-slots)
+- [🌐 Async: an HTTP client service](#-async-an-http-client-service)
+- [📝 A service any language implements: a logger](#-a-service-any-language-implements-a-logger)
+- [👀 Observe changes](#-observe-changes)
+- [✅ Check and ❌ clear a slot](#-check-and--clear-a-slot)
+- [📏 Rules worth knowing](#-rules-worth-knowing)
+- [🚨 Errors](#-errors)
+- [📚 Next steps](#-next-steps)
+
+## 🧭 Which one do I use?
+
+| You want to… | Use | Example |
 | --- | --- | --- |
-| C++ | Keeps time without sound | Linux, with ASan and UBSan |
-| C | Keeps time without sound | Linux, with ASan and UBSan |
-| Swift | `AVAudioPlayer` | macOS and the iOS simulator |
-| Objective-C | `AVAudioPlayer` | macOS |
-| Kotlin | Android `MediaPlayer` | The Android emulator |
-| Dart | Keeps time with a `Stopwatch` | Linux, macOS and Windows |
-| JavaScript and TypeScript | The browser audio element | Node and Chromium |
+| Create a new C++ object from any language | 🏭 `static create(...)` | `Greeter.create("Hi")` |
+| Reach one C++ object the whole app shares | 🏭 `static shared()` | `Greeter.shared()` |
+| Let any language implement something that C++ and the other layers call | 📦 Service slot | A `Logger` set by Swift, used by C++ |
+| Share one object between layers and replace it at run time | 📦 Service slot | An `HttpClient` set by C++, swapped in tests |
+| Pass an object for one call only | Interface argument | A listener passed to a method |
 
-Dart on the command line has no audio output, so the Dart player only keeps time. A Flutter app would wrap an audio plugin the same way.
+## 📄 The IDL on this page
 
-## The idea in one minute
+One small module covers every example: a `Greeter` that C++ implements, an async `HttpClient` that C++ shares as a service, and a `Logger` that any language can implement.
 
-- A service is an implementation of an IDL interface. There is no special keyword and no base class.
-- Every interface has one service slot for the whole app. `ServiceRegistry` is how you reach the slots.
-- `set` puts an implementation in the slot. If the slot already had one, the new one replaces it. The last set wins. When the interface names its languages with markers such as `+cpp` or `+kotlin`, only those languages have `set` in C++, Swift and Kotlin. `get`, `observe`, `contains` and `clear` exist in every language.
-- `get` returns the service as the interface type. Every call goes to the implementation that is in the slot at that moment, in whatever language it lives. You can call `get` before any layer sets the service.
-- `clear` empties the slot. It never brings back an earlier implementation.
-- `notify` tells observers that the service's data changed, and `observe` lets you hear about every change.
-- You never open or close anything. PolyGlue starts its runtime the first time you use it.
-
-## Describe the service in IDL
-
-The record says what the player is doing. The interface says what the player can do.
+📄 **IDL** (`network.idl`)
 
 ```idl
-/// What a media player is doing right now.
-record PlayerStatus {
-    url: optional<string>;
-    playing: bool;
-    position: float64;
-    length: float64;
-    volume: float32;
+/// The answer to an HTTP request.
+record HttpResponse {
+    status: int32;
+    body: string;
 }
 
-/// Plays audio or video. Any layer can implement it and set it as the service.
-interface MediaPlayer {
-    load(url: string): void;
-    play(): void;
-    pause(): void;
-    seek(position: float64): void;
-    setVolume(volume: float32): void;
-    status(): PlayerStatus;
+/// Builds greetings. C++ implements it, and every other language calls it.
+interface Greeter +cpp {
+    /// Creates a new greeter every time you call it.
+    static create(prefix: string): Greeter;
+
+    /// Returns the one greeter the whole app shares.
+    static shared(): Greeter;
+
+    greet(name: string): string;
+}
+
+/// Makes HTTP requests. One client is shared by the whole app as a service.
+interface HttpClient +cpp {
+    /// Sends a GET request and waits for the answer without blocking the caller.
+    async fetch(url: string): HttpResponse;
+}
+
+/// Writes log lines. Any language can implement it, and C++ calls it.
+interface Logger {
+    log(message: string): void;
 }
 ```
 
-`module.yaml` names the module and picks the names for some languages.
+- `+cpp` says C++ implements the interface. Every other language only calls it, and only C++ can set it as a service.
+- An interface without markers, like `Logger`, can be implemented in any language.
+- `static` operations exist only on interfaces C or C++ implements. The other languages call them directly.
+- When you add annotations, put each one on its own line above the declaration. Here each language gets its own name for one method:
+
+📄 **IDL**
+
+```idl
+interface Greeter +cpp {
+    @swift.name("greet(person:)")
+    @kotlin.name("greetPerson")
+    @objc.selector("greetPerson:error:")
+    greet(name: string): string;
+}
+```
+
+Swift then calls `greet(person:)`, Kotlin calls `greetPerson`, Objective-C calls `greetPerson:error:`, and every other language keeps `greet`.
+
+🛠️ **module.yaml**
 
 ```yaml
 module:
-  name: player
-sources: [player.idl]
+  name: network
+sources: [network.idl]
 targets:
+  c: {}
   cpp:
-    namespace: player
+    namespace: app::network
+  swift:
+    module: AppNetwork
   objc:
-    module: PlayerKit
-    prefix: PK
+    module: NetworkKit
+    prefix: NK
   kotlin:
-    package: polyglue.example.player
+    package: com.example.network
+  java:
+    package: com.example.network.java
+  dart:
+    package: network
+  wasm: {}
+  csharp:
+    namespace: Example.Network
 ```
 
-Generate C++ for the core and the language of each layer that uses the player.
+💻 **Shell**
 
 ```bash
-polyglue generate --config module.yaml --target cpp --output generated/cpp
-polyglue generate --config module.yaml --target swift --output generated/swift
-polyglue generate --config module.yaml --target kotlin --output generated/kotlin
+polyglue generate --config module.yaml
 ```
 
-Each folder also contains the PolyGlue support files. The [language guides](#next-steps) show how to add them to your build.
+> 🐍 **Python** cannot generate a module that has an `async` operation yet, so the Python snippets on this page come from the same IDL without `HttpClient`.
 
-## Data lives in the implementation
+## 🏭 Direct calls: `create` and `shared`
 
-The player's data, such as its position and volume, belongs to the implementation. Other layers read it with `status()` and change it with commands such as `setVolume`.
+### 🛠️ Implement it once, in C++
 
-Other languages call the implementation from their own threads. So each implementation protects its data with its own lock: `std::mutex` in C++, a pthread mutex in C, `Mutex` in Swift, `@synchronized` in Objective-C and `synchronized` in Kotlin. Dart and JavaScript need no lock, because their implementations always run on one thread.
+The generated C++ class `Greeter` declares `create` and `shared`. You write the class that does the work and define both functions.
 
-When the data changes, the implementation calls `notify`. Observers then read the new values through `status()`. Call `notify` after you release your lock.
+- `create` returns a new object every time.
+- `shared` returns one object for the whole app. C++ builds a function-local `static` once, even when many threads call `shared()` at the same time, so this is a thread-safe singleton with no extra code.
 
-## The C++ core starts with a silent player
-
-The C++ core sets its services in its own startup function, like any other initialization your app already does. There is no host to build and no context to open.
-
-```cpp
-polyglue_status PlayerCore::start() {
-    try {
-        polyglue::ServiceRegistry::set<MediaPlayer>(std::make_shared<SilentPlayer>(180));
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    }
-}
-
-extern "C" polyglue_status player_core_start(void) {
-    return player::example::PlayerCore::start();
-}
-```
-
-The app calls `player_core_start()` once. From then on every layer can get the player. When a platform layer sets a real player later, every caller reaches the real one from its next call on.
-
-The C++ core also offers two small functions that use whichever player is the service. The examples use them to show C++ controlling a player written in another language.
+🟦 **C++**
 
 ```cpp
-polyglue_status PlayerCore::play(const std::string& url) {
-    try {
-        const auto player = polyglue::ServiceRegistry::get<MediaPlayer>();
-        player->load(url);
-        player->play();
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    }
-}
+#include <memory>
+#include <string>
+#include <utility>
 
-polyglue_status PlayerCore::position(double& seconds) {
-    try {
-        seconds = polyglue::ServiceRegistry::get<MediaPlayer>()->status().position;
-        return POLYGLUE_OK;
-    } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
-    }
-}
-```
+#include "polyglue-native.hpp"
 
-## C++
+namespace app::network {
 
-### Implement it
-
-The implementation is an ordinary class that derives from the generated interface. This one keeps time like a real player without producing sound. The full class is [silent-player.hpp](../examples/player/native/silent-player.hpp).
-
-```cpp
-class SilentPlayer final : public MediaPlayer {
+class CppGreeter final : public Greeter {
    public:
-    explicit SilentPlayer(double mediaLength) : mediaLength(mediaLength) {}
+    explicit CppGreeter(std::string prefix) : storedPrefix(std::move(prefix)) {}
 
-    void play() override {
-        {
-            const std::lock_guard lock(mutex);
-
-            if (!loadedUrl) {
-                throw polyglue::RuntimeError(polyglue::Status::InvalidState);
-            }
-
-            playing = true;
-            startedAt = Clock::now();
-        }
-
-        changed();
-    }
-
-    void setVolume(float level) override {
-        {
-            const std::lock_guard lock(mutex);
-            volume = std::clamp(level, 0.0f, 1.0f);
-        }
-
-        changed();
-    }
-
-    PlayerStatus status() override {
-        const std::lock_guard lock(mutex);
-        return {loadedUrl, playing, currentPosition(), loadedUrl ? mediaLength : 0.0, volume};
+    std::string greet(std::string name) override {
+        return storedPrefix + ", " + name + "!";
     }
 
    private:
-    static void changed() { polyglue::ServiceRegistry::notify<MediaPlayer>(); }
-
-    // load, pause, seek, currentPosition and the fields follow the same pattern.
+    std::string storedPrefix;
 };
-```
 
-### Set it
-
-```cpp
-polyglue::ServiceRegistry::set<MediaPlayer>(std::make_shared<SilentPlayer>(180));
-```
-
-### Use it
-
-```cpp
-const auto player = polyglue::ServiceRegistry::get<MediaPlayer>();
-player->load("file:///music/song.mp3");
-player->setVolume(0.5f);
-player->play();
-player->seek(42);
-
-const auto status = player->status();
-std::printf("%s at %.1f of %.1f seconds\n", status.playing ? "playing" : "paused", status.position, status.length);
-```
-
-### Observe it
-
-The handler runs on the thread that made the change. It is never called twice at the same time, and it is not called when you start observing. Keep the returned observation alive while you want signals.
-
-```cpp
-auto observation = polyglue::ServiceRegistry::observe<MediaPlayer>([player] {
-    const auto status = player->status();
-    std::printf("position %.1f\n", status.position);
-});
-```
-
-Destroy the observation or call `observation.close()` to stop.
-
-## C (function tables)
-
-### Implement it
-
-C fills the generated function table with its own functions. A pthread mutex guards the player's fields. The full code is [player-c.c](../examples/player/native/player-c.c).
-
-```c
-typedef struct c_player {
-    pthread_mutex_t mutex;
-    char url[256];
-    uint8_t loaded;
-    uint8_t playing;
-    double position;
-    double length;
-    float volume;
-} c_player;
-
-static void announce_change(void) {
-    (void)polyglue_service_notify(polyglue_player_interface_media_player_service_key());
+std::shared_ptr<Greeter> Greeter::create(std::string prefix) {
+    return std::make_shared<CppGreeter>(std::move(prefix));
 }
 
-static polyglue_status POLYGLUE_CALL player_set_volume(void* cookie, float volume) {
-    c_player* player = (c_player*)cookie;
-    pthread_mutex_lock(&player->mutex);
-    player->volume = volume < 0 ? 0 : volume > 1 ? 1 : volume;
-    pthread_mutex_unlock(&player->mutex);
-    announce_change();
+std::shared_ptr<Greeter> Greeter::shared() {
+    // C++ builds a function-local static once, even when many threads call shared() at the same time.
+    static const auto instance = std::make_shared<CppGreeter>("Hello");
+    return instance;
+}
+
+}  // namespace app::network
+```
+
+Compile this file and the generated `polyglue-native.cpp` into your C++ core. Every language below calls these two functions.
+
+### 📞 Call it from every language
+
+⚙️ **C**
+
+```c
+static polyglue_status POLYGLUE_CALL print_text(void* cookie, polyglue_bytes_view text) {
+    (void)cookie;
+    printf("%.*s\n", (int)text.size, (const char*)text.data);
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL player_status(void* cookie, polyglue_submit_polyglue_player_call_media_player_status submit, void* resultCookie) {
-    c_player* player = (c_player*)cookie;
-    pthread_mutex_lock(&player->mutex);
-    const polyglue_player_value_player_status status = {{player->loaded, {(const uint8_t*)player->url, strlen(player->url)}}, player->playing, player->position, player->length, player->volume};
-    const polyglue_status submitted = submit(resultCookie, status);
-    pthread_mutex_unlock(&player->mutex);
-    return submitted;
+const polyglue_bytes_view hi = {(const uint8_t*)"Hi", 2};
+const polyglue_bytes_view ana = {(const uint8_t*)"Ana", 3};
+polyglue_token greeter = {{0, 0}, 0, 0};
+polyglue_token text = {{0, 0}, 0, 0};
+
+polyglue_network_static_greeter_create(hi, &greeter, NULL);
+polyglue_network_call_greeter_greet(greeter, ana, &text, NULL);
+polyglue_value_read(text, POLYGLUE_VALUE_UTF8, print_text, NULL);
+polyglue_value_clear(&text);
+polyglue_provider_release(greeter);
+
+polyglue_network_static_greeter_shared(&greeter, NULL);
+polyglue_provider_release(greeter);
+```
+
+Every C call returns a status. Check it in real code.
+
+🟦 **C++**
+
+```cpp
+const auto greeter = app::network::Greeter::create("Hi");
+std::printf("%s\n", greeter->greet("Ana").c_str());
+
+const auto shared = app::network::Greeter::shared();
+const bool same = shared == app::network::Greeter::shared();
+```
+
+🍎 **Swift**
+
+```swift
+import AppNetwork
+
+let greeter = try Greeter.create(prefix: "Hi")
+print(try greeter.greet(name: "Ana"))
+
+let shared = try Greeter.shared()
+print(try shared.greet(name: "Bia"))
+```
+
+🅾️ **Objective-C**
+
+```objc
+#import "NetworkKit.h"
+
+NSError *error = nil;
+NKGreeter *greeter = [NKGreeter create:@"Hi" error:&error];
+NSLog(@"%@", [greeter greet:@"Ana" error:&error]);
+
+NKGreeter *shared = [NKGreeter sharedWithError:&error];
+NSLog(@"%@", [shared greet:@"Bia" error:&error]);
+```
+
+🤖 **Kotlin**
+
+```kotlin
+import com.example.network.Greeter
+
+Greeter.create("Hi").use { greeter ->
+    println(greeter.greet("Ana"))
 }
 
-static const polyglue_player_interface_media_player_table player_table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_player_interface_media_player_table)}, player_load, player_play, player_pause, player_seek, player_set_volume, player_status};
+Greeter.shared().use { shared ->
+    println(shared.greet("Bia"))
+}
 ```
 
-### Set it
+`use` releases your reference. `shared` still returns the same C++ object on the next call.
 
-Bind the table in the app's runtime, set the owner as the service and release your owner.
+☕ **Java**
+
+```java
+import com.example.network.java.Greeter;
+
+try (Greeter greeter = Greeter.create("Hi")) {
+    System.out.println(greeter.greet("Ana"));
+}
+
+try (Greeter shared = Greeter.shared()) {
+    System.out.println(shared.greet("Bia"));
+}
+```
+
+🎯 **Dart**
+
+```dart
+import 'package:network/network.dart';
+
+final bindings = NativeBindings.attach(DynamicLibrary.open(path));
+
+final greeter = Greeter.create('Hi');
+print(greeter.greet('Ana'));
+greeter.close();
+
+final shared = Greeter.shared();
+print(shared.greet('Bia'));
+shared.close();
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+const { services, Greeter } = await loadBindings(createModule);
+
+const greeter = Greeter.create("Hi");
+console.log(greeter.greet("Ana"));
+greeter.close();
+
+const shared = Greeter.shared();
+console.log(shared.greet("Bia"));
+shared.close();
+```
+
+In JavaScript the static functions live on the object `loadBindings` returns.
+
+🐍 **Python**
+
+```python
+from network.api import Greeter
+
+with Greeter.create("Hi") as greeter:
+    print(greeter.greet("Ana"))
+
+with Greeter.shared() as shared:
+    print(shared.greet("Bia"))
+```
+
+🟪 **C#**
+
+```csharp
+using Example.Network;
+
+using (var greeter = Greeter.Create("Hi"))
+{
+    Console.WriteLine(greeter.Greet("Ana"));
+}
+
+using var shared = Greeter.Shared();
+Console.WriteLine(shared.Greet("Bia"));
+```
+
+> 💡 A static function can return any interface. On C, C++ and Swift it can also return an interface that has `async` operations. The other languages cannot receive an interface with `async` operations as a value yet, so on this page the async `HttpClient` is reached through a service slot.
+
+## 📦 Service slots
+
+### 💡 The idea in one minute
+
+- A service is an implementation of an IDL interface. There is no special keyword and no base class.
+- Every interface has one slot for the whole app. `ServiceRegistry` reaches the slots.
+- `set` puts an implementation in the slot. The last set wins. Only the languages that may implement the interface have `set`: the languages its markers name, or every language when it has no markers.
+- `get` returns the service as the interface type. Every call goes to the implementation that is in the slot at that moment, in whatever language it lives. You can call `get` before any layer sets the service.
+- `clear` empties the slot. It never brings back an earlier implementation.
+- `notify` tells observers that the service changed, and `observe` lets you hear about every change.
+- You never open or close anything. PolyGlue starts its runtime the first time you use it.
+
+### 🚀 Start the C++ core
+
+The C++ core sets its services in its own startup function, like any other initialization your app already does. A small `extern "C"` function lets the platform layers call it once. No exception crosses the C boundary.
+
+🟦 **C++**
+
+```cpp
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
+
+namespace app::network {
+
+class NetworkCore {
+   public:
+    static void start() {
+        polyglue::ServiceRegistry::set<HttpClient>(std::make_shared<CppHttpClient>());
+    }
+};
+
+}  // namespace app::network
+
+extern "C" bool network_core_start(void) {
+    try {
+        app::network::NetworkCore::start();
+        return true;
+    } catch (const polyglue::RuntimeError&) {
+        return false;
+    }
+}
+```
+
+`CppHttpClient` is the async implementation shown in the next section.
+
+## 🌐 Async: an HTTP client service
+
+Network calls are the most common async work in an app. Here C++ owns the HTTP client and every other language calls it without blocking its own thread. The network call itself is a placeholder: plug in your HTTP library where the comment says so.
+
+### 🛠️ Implement it in C++
+
+An async operation gets a `polyglue::Completion`. Complete it once, now or later, from any thread. PolyGlue never creates threads for you, so your HTTP library or your own thread does the waiting.
+
+🟦 **C++**
+
+```cpp
+#include <polyglue/service-registry.hpp>
+#include <thread>
+
+#include "polyglue-native.hpp"
+
+namespace app::network {
+
+class CppHttpClient final : public HttpClient::Provider {
+   public:
+    void fetch(std::string url, polyglue::Completion<HttpResponse> done) override {
+        // Replace this thread with your HTTP library. PolyGlue never creates threads for you.
+        std::thread([url = std::move(url), done = std::move(done)] {
+            const HttpResponse response{200, "Downloaded " + url};
+            done.complete(response);
+        }).detach();
+    }
+};
+
+}  // namespace app::network
+```
+
+To report a failure instead, call `done.fail(polyglue::Status::ProviderFailed)`.
+
+### 📞 Call it from every language
+
+⚙️ **C**
+
+C starts the operation and gets one call when it finishes, on the thread that completed it. The result is yours to clear.
 
 ```c
+static void POLYGLUE_CALL fetched(void* user, polyglue_status status, polyglue_owned_polyglue_network_value_http_response* response) {
+    (void)user;
+
+    if (status == POLYGLUE_OK) {
+        printf("%d ", response->status);
+        polyglue_value_read(response->body, POLYGLUE_VALUE_UTF8, print_text, NULL);
+        polyglue_owned_polyglue_network_value_http_response_clear(response);
+    }
+}
+
+const polyglue_bytes_view url = {(const uint8_t*)"https://example.com", 19};
 polyglue_token context = {{0, 0}, 0, 0};
-polyglue_token owner = {{0, 0}, 0, 0};
-const polyglue_service_key key = polyglue_player_interface_media_player_service_key();
+polyglue_token client = {{0, 0}, 0, 0};
 
 polyglue_runtime_context(&context);
-polyglue_player_interface_media_player_bind(context, &player_table, implementation, player_destroy, &owner);
-polyglue_service_set(key, owner);
-polyglue_provider_release(owner);
+polyglue_service_get(polyglue_network_interface_http_client_service_key(), &client);
+polyglue_network_async_http_client_fetch_start_completion(context, client, url, fetched, NULL);
+polyglue_provider_release(client);
 ```
 
-### Use it
+🟦 **C++**
+
+C++ callers get a `polyglue::Future`. Call `get()` to wait, or `co_await` it in a coroutine.
+
+```cpp
+const auto client = polyglue::ServiceRegistry::get<app::network::HttpClient>();
+const auto response = client->fetch("https://example.com").get();
+std::printf("%d %s\n", response.status, response.body.c_str());
+```
+
+🍎 **Swift**
+
+```swift
+let client = try ServiceRegistry.get(HttpClient.self)
+let response = try await client.fetch(url: "https://example.com")
+print(response.status, response.body)
+```
+
+🅾️ **Objective-C**
+
+The completion block runs once, with the response or an error.
+
+```objc
+NKHttpClient *client = [NKHttpClientService getWithError:&error];
+[client fetch:@"https://example.com" completion:^(NKHttpResponse *response, NSError *fetchError) {
+    if (response != nil) {
+        NSLog(@"%d %@", response.status, response.body);
+    }
+}];
+```
+
+Swift sees this method as `try await client.fetch("https://example.com")`.
+
+🤖 **Kotlin**
+
+`fetch` is a `suspend` function, so call it from a coroutine.
+
+```kotlin
+import com.example.network.HttpClient
+import com.example.network.get
+import polyglue.support.ServiceRegistry
+
+scope.launch {
+    ServiceRegistry.get(HttpClient::class).use { client ->
+        val response = client.fetch("https://example.com")
+        println("${response.status} ${response.body}")
+    }
+}
+```
+
+☕ **Java**
+
+```java
+import com.example.network.java.HttpClient;
+import com.example.network.java.HttpResponse;
+import polyglue.support.ServiceRegistry;
+
+try (HttpClient client = ServiceRegistry.get(HttpClient.class)) {
+    HttpResponse response = client.fetch("https://example.com").get();
+    System.out.println(response.status() + " " + response.body());
+}
+```
+
+`fetch` returns a `CompletableFuture`, so you can also chain it with `thenApply` or `thenAccept`, and keep the client open until it finishes. Cancelling the future cancels the native operation.
+
+🎯 **Dart**
+
+```dart
+final client = bindings.services.get<HttpClient>();
+final response = await client.fetch('https://example.com');
+print('${response.status} ${response.body}');
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+import { HttpClient } from "./generated/polyglue-wasm.mjs";
+
+const client = services.get(HttpClient);
+const response = await client.fetch("https://example.com");
+console.log(response.status, response.body);
+client.close();
+```
+
+🐍 **Python**
+
+Not available yet: Python cannot generate a module with `async` operations.
+
+🟪 **C#**
+
+Only genuinely async operations get the `Async` suffix. Each one takes an optional `CancellationToken`.
+
+```csharp
+using PolyGlue;
+
+using var client = ServiceRegistry.Get<HttpClient>();
+var response = await client.FetchAsync("https://example.com");
+Console.WriteLine($"{response.Status} {response.Body}");
+```
+
+## 📝 A service any language implements: a logger
+
+`Logger` has no markers, so any language can implement it and set it. C++ then calls whichever logger is in the slot. This is how a C++ core reaches platform code such as Android's `Log` or Apple's `os_log`.
+
+### 🟦 C++ calls whichever logger is set
+
+`report` belongs to the same `NetworkCore` class that starts the core.
+
+🟦 **C++**
+
+```cpp
+class NetworkCore {
+   public:
+    // C++ calls whichever Logger is in the slot, in whatever language it is written.
+    static void report(const std::string& message) {
+        polyglue::ServiceRegistry::get<Logger>()->log(message);
+    }
+};
+```
+
+### 🛠️ Implement and set it in every language
+
+⚙️ **C**
+
+C fills the generated function table with its own function, binds it in the app's runtime and sets it.
 
 ```c
-static const char url[] = "file:///music/song.mp3";
-polyglue_token player = {{0, 0}, 0, 0};
-polyglue_owned_polyglue_player_value_player_status status = {0};
+static polyglue_status POLYGLUE_CALL c_log(void* cookie, polyglue_bytes_view message, polyglue_error_details** details) {
+    (void)cookie;
+    (void)details;
+    printf("log: %.*s\n", (int)message.size, (const char*)message.data);
+    return POLYGLUE_OK;
+}
 
-polyglue_service_get(key, &player);
-polyglue_player_call_media_player_load(player, (polyglue_bytes_view){(const uint8_t*)url, sizeof(url) - 1});
-polyglue_player_call_media_player_play(player);
-polyglue_player_call_media_player_status(player, &status);
-printf("position %.1f\n", status.position);
-polyglue_owned_polyglue_player_value_player_status_clear(&status);
+static void POLYGLUE_CALL keep_logger(void* cookie) {
+    (void)cookie;
+}
+
+static const polyglue_network_interface_logger_table logger_table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_network_interface_logger_table)}, c_log};
+
+polyglue_token context = {{0, 0}, 0, 0};
+polyglue_token logger = {{0, 0}, 0, 0};
+
+polyglue_runtime_context(&context);
+polyglue_network_interface_logger_bind(context, &logger_table, NULL, keep_logger, &logger);
+polyglue_service_set(polyglue_network_interface_logger_service_key(), logger);
+polyglue_provider_release(logger);
 ```
 
-Release the player with `polyglue_provider_release(player)` when you are done. Every call returns a status. Check it in real code.
+🟦 **C++**
 
-### Observe it
+```cpp
+class ConsoleLogger final : public app::network::Logger {
+   public:
+    void log(std::string message) override {
+        std::printf("log: %s\n", message.c_str());
+    }
+};
 
-C passes a function pointer and a pointer to your data. `destroy` runs once after the observation closes and its last signal returns.
+polyglue::ServiceRegistry::set<app::network::Logger>(std::make_shared<ConsoleLogger>());
+```
+
+🍎 **Swift**
+
+The implementation must be `Sendable`, because other languages call it from their threads.
+
+```swift
+final class SwiftLogger: Logger, Sendable {
+    func log(message: String) throws {
+        print("log:", message)
+    }
+}
+
+try ServiceRegistry.set(Logger.self, SwiftLogger())
+```
+
+🅾️ **Objective-C**
+
+```objc
+@interface ObjcLogger : NSObject <NKLogger>
+@end
+
+@implementation ObjcLogger
+
+- (BOOL)log:(NSString *)message error:(NSError **)error {
+    (void)error;
+    NSLog(@"log: %@", message);
+    return YES;
+}
+
+@end
+
+[NKLoggerService set:[[ObjcLogger alloc] init] error:&error];
+```
+
+🤖 **Kotlin**
+
+The service functions are generated as extension functions in your package. Import them from there.
+
+```kotlin
+import com.example.network.Logger
+import com.example.network.set
+import polyglue.support.ServiceRegistry
+
+class KotlinLogger : Logger {
+    override fun log(message: String) {
+        println("log: $message")
+    }
+}
+
+ServiceRegistry.set(Logger::class, KotlinLogger())
+```
+
+☕ **Java**
+
+```java
+import com.example.network.java.Logger;
+import polyglue.support.ServiceRegistry;
+
+final class JavaLogger implements Logger {
+    @Override
+    public void log(String message) {
+        System.out.println("log: " + message);
+    }
+}
+
+ServiceRegistry.set(Logger.class, new JavaLogger());
+```
+
+🎯 **Dart**
+
+```dart
+final class DartLogger implements Logger {
+  @override
+  void log(String message) {
+    print('log: $message');
+  }
+}
+
+bindings.services.set<Logger>(DartLogger());
+```
+
+Dart runs its implementations only on its own isolate. Another language reaches a Dart logger only while Dart is calling into native code through PolyGlue. When C++ must call the logger from its own threads, implement it in Swift, Kotlin, Java or C++ instead.
+
+🟨 **JavaScript / TypeScript**
+
+Every interface has a runtime export with the same name. It is the token for its slot.
+
+```ts
+import { Logger } from "./generated/polyglue-wasm.mjs";
+
+class ConsoleLogger implements Logger {
+    log(message: string): void {
+        console.log("log:", message);
+    }
+}
+
+services.set(Logger, new ConsoleLogger());
+```
+
+🐍 **Python**
+
+```python
+from network.api import Logger
+from polyglue_support.services import ServiceRegistry
+
+
+class PythonLogger(Logger):
+    def log(self, message: str) -> None:
+        print("log:", message)
+
+
+ServiceRegistry.set(Logger, PythonLogger())
+```
+
+🟪 **C#**
+
+```csharp
+using Example.Network;
+using PolyGlue;
+
+sealed class ConsoleLogger : Logger
+{
+    public void Log(string message) => Console.WriteLine($"log: {message}");
+}
+
+ServiceRegistry.Set<Logger>(new ConsoleLogger());
+```
+
+### 📞 Get it from any language
+
+Any language can also get the logger back and call it, whoever set it.
+
+⚙️ **C**
+
+```c
+const polyglue_bytes_view message = {(const uint8_t*)"Started", 7};
+polyglue_service_get(polyglue_network_interface_logger_service_key(), &logger);
+polyglue_network_call_logger_log(logger, message, NULL);
+polyglue_provider_release(logger);
+```
+
+🟦 **C++**
+
+```cpp
+polyglue::ServiceRegistry::get<app::network::Logger>()->log("Started");
+```
+
+🍎 **Swift**
+
+```swift
+try ServiceRegistry.get(Logger.self).log(message: "Started")
+```
+
+🅾️ **Objective-C**
+
+```objc
+[[NKLoggerService getWithError:&error] log:@"Started" error:&error];
+```
+
+🤖 **Kotlin**
+
+```kotlin
+ServiceRegistry.get(Logger::class).use { logger -> logger.log("Started") }
+```
+
+☕ **Java**
+
+```java
+try (Logger logger = ServiceRegistry.get(Logger.class)) {
+    logger.log("Started");
+}
+```
+
+🎯 **Dart**
+
+```dart
+bindings.services.get<Logger>().log('Started');
+```
+
+🟨 **JavaScript / TypeScript**
+
+```ts
+const logger = services.get(Logger);
+logger.log("Started");
+logger.close();
+```
+
+🐍 **Python**
+
+```python
+with ServiceRegistry.get(Logger) as logger:
+    logger.log("Started")
+```
+
+🟪 **C#**
+
+```csharp
+ServiceRegistry.Get<Logger>().Log("Started");
+```
+
+## 👀 Observe changes
+
+`observe` tells you every time a layer sets, clears or notifies a service. Read the new state through the service's own methods.
+
+⚙️ **C**
 
 ```c
 static void POLYGLUE_CALL count_signal(void* data) {
@@ -299,440 +800,190 @@ static void POLYGLUE_CALL count_signal(void* data) {
 static void POLYGLUE_CALL keep_counter(void* data) {
     (void)data;
 }
-```
 
-```c
+/* context comes from polyglue_runtime_context, as in the async example. */
 int signals = 0;
 polyglue_notification notification = {&signals, count_signal, keep_counter};
 polyglue_token observation = {{0, 0}, 0, 0};
-polyglue_service_observe(context, key, &notification, &observation);
+polyglue_service_observe(context, polyglue_network_interface_http_client_service_key(), &notification, &observation);
 ```
 
 Close it with `polyglue_service_observation_close(observation)`.
 
-## Swift
+🟦 **C++**
 
-### Implement it
+The handler runs on the thread that made the change and never twice at the same time. Keep the observation alive while you want signals.
 
-The Swift player wraps `AVAudioPlayer`. A `Mutex` from the Synchronization module guards the player, and a task announces progress while it plays. The full class is [SwiftMediaPlayer.swift](../examples/player/apple/SwiftMediaPlayer.swift).
+```cpp
+auto observation = polyglue::ServiceRegistry::observe<app::network::HttpClient>([] {
+    std::printf("HttpClient changed\n");
+});
+```
+
+🍎 **Swift**
+
+`observe` returns an `AsyncStream`. It yields once at the start and again after every change.
 
 ```swift
-final class SwiftMediaPlayer: MediaPlayer, Sendable {
-    private struct State {
-        var url: String?
-        var player: AVAudioPlayer?
-        var ticker: Task<Void, Never>?
-    }
-
-    private let state = Mutex(State())
-
-    func setVolume(volume: Float) throws {
-        state.withLock { $0.player?.volume = volume }
-        try ServiceRegistry.notify(MediaPlayer.self)
-    }
-
-    func status() throws -> PlayerStatus {
-        state.withLock { current in
-            let player = current.player
-            return PlayerStatus(url: current.url, playing: player?.isPlaying ?? false, position: player?.currentTime ?? 0, length: player?.duration ?? 0, volume: player?.volume ?? 1)
-        }
-    }
-
-    // load, play, pause and seek follow the same pattern. play starts this ticker:
-    private static func tick() async {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(250))
-            try? ServiceRegistry.notify(MediaPlayer.self)
-        }
-    }
+for await _ in try ServiceRegistry.observe(HttpClient.self) {
+    print("HttpClient changed")
 }
 ```
 
-The implementation must be `Sendable`, because other languages call it from their threads.
-
-### Set it
-
-```swift
-try ServiceRegistry.set(MediaPlayer.self, SwiftMediaPlayer())
-```
-
-### Use it
-
-```swift
-let player = try ServiceRegistry.get(MediaPlayer.self)
-try player.load(url: "file:///music/song.mp3")
-try player.play()
-try player.setVolume(volume: 0.25)
-
-let status = try player.status()
-print(status.playing, status.position, status.length)
-```
-
-### Observe it
-
-`observe` returns an `AsyncStream`. It yields once at the start, so you can show the current status at once, and again after every change. Stop the loop to stop observing.
-
-```swift
-for await _ in try ServiceRegistry.observe(MediaPlayer.self) {
-    let status = try player.status()
-    print(status.position)
-}
-```
-
-## Objective-C
-
-### Implement it
-
-The Objective-C player also wraps `AVAudioPlayer`. Every method takes the player's lock with `@synchronized`. The full class is [ObjcMediaPlayer.m](../examples/player/apple/objc/ObjcMediaPlayer.m).
+🅾️ **Objective-C**
 
 ```objc
-@implementation ObjcMediaPlayer {
-    NSString *storedUrl;
-    AVAudioPlayer *storedPlayer;
-}
-
-- (BOOL)setVolume:(float)volume error:(NSError **)error {
-    @synchronized(self) {
-        storedPlayer.volume = volume;
-    }
-
-    return [PKMediaPlayerService notifyWithError:error];
-}
-
-- (PKPlayerStatus *)statusWithError:(NSError **)error {
-    (void)error;
-
-    @synchronized(self) {
-        return [[PKPlayerStatus alloc] initWithUrl:storedUrl playing:storedPlayer.playing position:storedPlayer.currentTime length:storedPlayer.duration volume:storedPlayer == nil ? 1 : storedPlayer.volume];
-    }
-}
-
-// load, play, pause and seek follow the same pattern.
-@end
-```
-
-### Set it
-
-Each interface has a generated service class, here `PKMediaPlayerService`.
-
-```objc
-NSError *error = nil;
-[PKMediaPlayerService set:[[ObjcMediaPlayer alloc] init] error:&error];
-```
-
-### Use it
-
-```objc
-id<PKMediaPlayer> player = [PKMediaPlayerService getWithError:&error];
-[player load:@"file:///music/song.mp3" error:&error];
-[player playWithError:&error];
-
-PKPlayerStatus *status = [player statusWithError:&error];
-NSLog(@"%d %f %f", status.playing, status.position, status.length);
-```
-
-### Observe it
-
-The block runs on the dispatch queue you choose after every change. Keep the observation while you want signals, and call `close` to stop.
-
-```objc
-dispatch_queue_t queue = dispatch_get_main_queue();
-PolyGlueObjcServiceObservation *observation = [PKMediaPlayerService observeOnQueue:queue handler:^{
-    NSError *readError = nil;
-    NSLog(@"position %f", [player statusWithError:&readError].position);
+PolyGlueObjcServiceObservation *observation = [NKHttpClientService observeOnQueue:dispatch_get_main_queue() handler:^{
+    NSLog(@"HttpClient changed");
 } error:&error];
 ```
 
-Swift sees the same class as `MediaPlayerService` with throwing methods, for example `try MediaPlayerService.get()`.
-
-## Kotlin
-
-### Implement it
-
-The Kotlin player wraps Android's `MediaPlayer`. Every method holds the player's lock with `synchronized`, and a main-thread ticker announces progress while it plays. The full class is [KotlinMediaPlayer.kt](../examples/player/android/KotlinMediaPlayer.kt).
+🤖 **Kotlin**
 
 ```kotlin
-internal class KotlinMediaPlayer : MediaPlayer {
-    private val lock = Any()
-    private var player: AndroidMediaPlayer? = null
-    private var url: String? = null
-    private var volume = 1f
+import com.example.network.observe
 
-    override fun setVolume(volume: Float) {
-        synchronized(lock) {
-            player?.setVolume(volume, volume)
-            this.volume = volume
-        }
-
-        ServiceRegistry.notify(MediaPlayer::class)
-    }
-
-    override fun status(): PlayerStatus = synchronized(lock) {
-        val current = player
-        PlayerStatus(url, current?.isPlaying ?: false, (current?.currentPosition ?: 0) / 1000.0, (current?.duration ?: 0) / 1000.0, volume)
-    }
-
-    // load, play, pause, seek and close follow the same pattern.
-}
-```
-
-### Set it
-
-The service functions are generated as extension functions in your package. Import them from there.
-
-```kotlin
-import polyglue.example.player.MediaPlayer
-import polyglue.example.player.set
-import polyglue.support.ServiceRegistry
-
-ServiceRegistry.set(MediaPlayer::class, KotlinMediaPlayer())
-```
-
-### Use it
-
-`get` returns an `AutoCloseable` reference. Close it when you are done, or use `use { }`.
-
-```kotlin
-ServiceRegistry.get(MediaPlayer::class).use { player ->
-    player.load("file:///music/song.mp3")
-    player.play()
-    player.setVolume(0.25f)
-
-    val status = player.status()
-    println("${status.position} of ${status.length}")
-}
-```
-
-### Observe it
-
-`observe` returns a `Flow<Unit>`. It emits once when you start collecting and again after every change. Changes that arrive while the collector is busy collapse into one. Cancel the coroutine to stop observing.
-
-```kotlin
 scope.launch {
-    ServiceRegistry.observe(MediaPlayer::class).collect {
-        val status = player.status()
-        progress.value = status.position
+    ServiceRegistry.observe(HttpClient::class).collect {
+        println("HttpClient changed")
     }
 }
 ```
 
-## Dart
+☕ **Java**
 
-### Implement it
+Not available yet: Java has no `observe`.
 
-The Dart player keeps time with a `Stopwatch`. Dart calls its implementation only on its own isolate, so it needs no lock. The full class is [dart_media_player.dart](../examples/dart/player/dart_media_player.dart).
-
-```dart
-final class DartMediaPlayer implements MediaPlayer {
-  DartMediaPlayer(this.services, this.mediaLength);
-
-  final ServiceRegistry services;
-  final double mediaLength;
-  final clock = Stopwatch();
-  String? url;
-  double offset = 0;
-  double volume = 1;
-
-  @override
-  void setVolume(double volume) {
-    this.volume = volume.clamp(0, 1).toDouble();
-    services.notify<MediaPlayer>();
-  }
-
-  @override
-  PlayerStatus status() {
-    final position = (offset + clock.elapsedMicroseconds / 1e6).clamp(0, mediaLength).toDouble();
-    return PlayerStatus(clock.isRunning, position, url == null ? 0 : mediaLength, volume, url: url);
-  }
-
-  // load, play, pause and seek follow the same pattern.
-}
-```
-
-### Set it
-
-The services of a module hang off its `NativeBindings`.
+🎯 **Dart**
 
 ```dart
-final bindings = NativeBindings.attach(library);
-final services = bindings.services;
-services.set<MediaPlayer>(DartMediaPlayer(services, 90));
-```
-
-Other languages can call a Dart implementation only while Dart is calling into native code through PolyGlue, because Dart runs it on its isolate. A call from another thread fails without entering Dart. So a Dart player suits a Dart app that controls it itself. When C++ must call the player from its own threads, implement it in Swift, Kotlin or C++ instead.
-
-### Use it
-
-```dart
-final player = services.get<MediaPlayer>();
-player.load('file:///music/song.mp3');
-player.play();
-player.seek(42);
-
-final status = player.status();
-print('${status.position} of ${status.length}');
-```
-
-### Observe it
-
-`observe` returns a `Stream<void>`. It emits once when you start listening and again after every change. Cancel the subscription to stop.
-
-```dart
-final subscription = services.observe<MediaPlayer>().listen((_) {
-  print(player.status().position);
+final subscription = bindings.services.observe<HttpClient>().listen((_) {
+  print('HttpClient changed');
 });
 ```
 
-Before the isolate ends, call `await services.close()`. It clears the slots Dart set, closes Dart's observations and releases Dart's service references. Then close the bindings.
+🟨 **JavaScript / TypeScript**
 
-```dart
-await subscription.cancel();
-await services.close();
-await bindings.drainCallbacks();
-bindings.close();
-```
-
-## JavaScript and TypeScript
-
-### Implement it
-
-The JavaScript player wraps the browser's audio element. JavaScript runs on one thread, so it needs no lock. The element's events announce every change, including progress. The full class is [browser-media-player.mjs](../examples/wasm/player/browser-media-player.mjs).
-
-```js
-export class BrowserMediaPlayer {
-    #audio = new Audio();
-    #url = null;
-    #PlayerStatus;
-
-    constructor(services, MediaPlayer, PlayerStatus) {
-        this.#PlayerStatus = PlayerStatus;
-        const changed = () => services.notify(MediaPlayer);
-
-        for (const event of ["loadedmetadata", "play", "pause", "timeupdate", "volumechange", "ended"]) {
-            this.#audio.addEventListener(event, changed);
-        }
-    }
-
-    load(url) {
-        this.#url = url;
-        this.#audio.src = url;
-        this.#audio.load();
-    }
-
-    setVolume(volume) {
-        this.#audio.volume = Math.min(Math.max(volume, 0), 1);
-    }
-
-    status() {
-        const length = Number.isFinite(this.#audio.duration) ? this.#audio.duration : 0;
-        return new this.#PlayerStatus(!this.#audio.paused, this.#audio.currentTime, length, Math.fround(this.#audio.volume), { url: this.#url });
-    }
-
-    // play, pause and seek call the audio element the same way.
-}
-```
-
-### Set it
-
-Every interface has a runtime export with the same name. It is the token for the service.
-
-```js
-import { MediaPlayer, PlayerStatus, loadBindings } from "./generated/polyglue-wasm.mjs";
-
-const { services } = await loadBindings(createModule);
-services.set(MediaPlayer, new BrowserMediaPlayer(services, MediaPlayer, PlayerStatus));
-```
-
-### Use it
-
-`get` returns a reference with a `close` method. Close it when you are done.
-
-```js
-const player = services.get(MediaPlayer);
-player.load("https://example.com/song.mp3");
-player.play();
-
-const status = player.status();
-console.log(status.position, status.length);
-```
-
-In TypeScript, `set`, `get` and `observe` are typed by the token, so `services.get(MediaPlayer)` returns a `MediaPlayer`.
-
-### Observe it
-
-The listener runs in a microtask after every change, never inside the call that made the change. It is not called when you start observing.
-
-```js
-const observation = services.observe(MediaPlayer, () => {
-    console.log(player.status().position);
+```ts
+const observation = services.observe(HttpClient, () => {
+    console.log("HttpClient changed");
 });
 ```
 
-Call `observation.close()` to stop.
+🐍 **Python**
 
-## The last set wins
+Not available yet: Python has no `observe`.
 
-The examples follow the same story in every language:
+🟪 **C#**
 
-1. The C++ core starts and sets its silent player.
-2. The layer under test gets the player, controls it and reads its status. The C++ player answers.
-3. The layer sets its own player. Every reference obtained earlier with `get` reaches the new player from its next call on, in every language.
-4. C++ calls `player_core_play` and `player_core_position`, and they reach the new player.
-5. A layer calls `clear`. Every later call fails with the missing service status until a layer sets a player again. The silent player never comes back.
+Not available yet: C# has no `observe`.
 
-A call that already started finishes on the player it started on. The old player is released after its last call returns.
+## ✅ Check and ❌ clear a slot
 
-When a layer leaves before the app ends, such as a Dart isolate that calls `services.close()`, PolyGlue clears the slots that layer set. A cleared slot stays empty until a layer sets it again.
+`contains` tells you whether the slot holds an implementation right now. `clear` empties it. A call made while the slot is empty fails with the missing service status.
 
-## Check before you call
+⚙️ **C**
 
-`contains` tells you whether the slot holds an implementation right now.
+```c
+uint8_t present = 0;
+polyglue_service_contains(polyglue_network_interface_logger_service_key(), &present);
+polyglue_service_clear(polyglue_network_interface_logger_service_key());
+```
+
+🟦 **C++**
 
 ```cpp
-const bool available = polyglue::ServiceRegistry::contains<MediaPlayer>();
+const bool present = polyglue::ServiceRegistry::contains<app::network::Logger>();
+polyglue::ServiceRegistry::clear<app::network::Logger>();
 ```
+
+🍎 **Swift**
 
 ```swift
-let available = try ServiceRegistry.contains(MediaPlayer.self)
+let present = try ServiceRegistry.contains(Logger.self)
+try ServiceRegistry.clear(Logger.self)
 ```
 
-```kotlin
-val available = ServiceRegistry.contains(MediaPlayer::class)
+🅾️ **Objective-C**
+
+```objc
+BOOL present = [NKLoggerService containsWithError:&error];
+[NKLoggerService clearWithError:&error];
 ```
+
+🤖 **Kotlin**
+
+```kotlin
+val present = ServiceRegistry.contains(Logger::class)
+ServiceRegistry.clear(Logger::class)
+```
+
+☕ **Java**
+
+```java
+boolean present = ServiceRegistry.contains(Logger.class);
+ServiceRegistry.clear(Logger.class);
+```
+
+🎯 **Dart**
 
 ```dart
-final available = services.contains<MediaPlayer>();
+final present = bindings.services.contains<Logger>();
+bindings.services.clear<Logger>();
 ```
 
-```js
-const available = services.contains(MediaPlayer);
+🟨 **JavaScript / TypeScript**
+
+```ts
+const present = services.contains(Logger);
+services.clear(Logger);
 ```
 
-The answer can change right after you read it, because another layer can set or clear the service at any time.
+🐍 **Python**
 
-## Async services
-
-A service can also have `async` operations, for example a player whose `play` waits until the platform player is ready. C++, Swift, Kotlin and Dart callers then wait without blocking. Kotlin needs a `CoroutineScope` when it sets an async service, and PolyGlue runs each call in that scope:
-
-```kotlin
-ServiceRegistry.set(MediaPlayer::class, AsyncKotlinPlayer(), scope)
+```python
+present = ServiceRegistry.contains(Logger)
+ServiceRegistry.clear(Logger)
 ```
 
-[examples/registry](../examples/registry) has a C++ `Translator` used from Swift and Kotlin, and an async `MediaPlayer` set by Swift or Kotlin and used from C++. Objective-C and JavaScript generate synchronous operations only, so their services use synchronous interfaces like the player above.
+🟪 **C#**
 
-## Errors
+```csharp
+var present = ServiceRegistry.Contains<Logger>();
+ServiceRegistry.Clear<Logger>();
+```
 
-| Status | C | C++ | Swift | Objective-C | Kotlin | Dart | JS/TS | Meaning |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Missing service | `POLYGLUE_MISSING_SERVICE` | `Status::MissingService` | `.missingService` | `PolyGlueStatusMissingService` | `PolyGlueStatus.MissingService` | `PolyGlueStatus.missingService` | `"missingService"` | The slot is empty when you call the service |
-| Incompatible contract | `POLYGLUE_INCOMPATIBLE_CONTRACT` | `Status::IncompatibleContract` | `.incompatibleContract` | `PolyGlueStatusIncompatibleContract` | `PolyGlueStatus.IncompatibleContract` | `PolyGlueStatus.incompatibleContract` | `"incompatibleContract"` | Another build set a different version of the interface with the same name |
-| Invalid origin | `POLYGLUE_INVALID_ORIGIN` | `Status::InvalidOrigin` | `.invalidOrigin` | `PolyGlueStatusInvalidOrigin` | `PolyGlueStatus.InvalidOrigin` | `PolyGlueStatus.invalidOrigin` | `"invalidOrigin"` | The implementation was bound in a context you opened yourself in C, not in the app's runtime |
+The answer of `contains` can change right after you read it, because another layer can set or clear the service at any time.
 
-C++ throws `polyglue::RuntimeError`, Swift and Kotlin throw `PolyGlueRuntimeError`, Objective-C returns an `NSError`, Dart and JavaScript throw `PolyGlueError`, and C returns the status. A failure of the implementation itself reaches the caller as is. PolyGlue never tries another implementation.
+## 📏 Rules worth knowing
 
-## Next steps
+- 🏆 **The last set wins.** Every reference obtained earlier with `get` reaches the new implementation from its next call on, in every language. A call that already started finishes on the implementation it started on.
+- 🧹 **Clear never restores.** After `clear`, the slot stays empty until a layer sets it again.
+- 🔒 **Protect your own data.** Other languages call your implementation from their own threads. Guard its state with your language's lock: `std::mutex` in C++, a pthread mutex in C, `Mutex` in Swift, `@synchronized` in Objective-C, `synchronized` in Kotlin and Java, `lock` in C# and `threading.Lock` in Python. Dart and JavaScript need no lock, because their implementations always run on one thread.
+- 🚪 **Leaving layers clean up.** When a layer leaves before the app ends, such as a Dart isolate that calls `await bindings.services.close()`, PolyGlue clears the slots that layer set.
+- 🎬 **A bigger example.** [examples/player](../examples/player) builds a media player with the same pattern: C++ sets a silent player, then Swift, Objective-C, Kotlin, Dart or JavaScript replaces it with a real one, and C++ controls whichever player is set.
 
-- [Getting started](getting-started.md) builds a first module from scratch.
-- [IDL feature guide](idl-feature-guide.md) lists everything you can write in an IDL file.
-- [Configuration](configuration.md) explains `module.yaml`.
-- Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Kotlin](languages/kotlin.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md), [JavaScript](languages/javascript.md), [Python](languages/python.md) and [C#](languages/csharp.md).
+## 🚨 Errors
+
+Each language reports a failure in its own way and with its own status names.
+
+| Status | ⚙️ C | 🟦 C++ | 🍎 Swift | 🅾️ Objective-C | 🤖 Kotlin | ☕ Java | 🎯 Dart | 🟨 JS/TS | 🐍 Python | 🟪 C# |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Missing service | `POLYGLUE_MISSING_SERVICE` | `polyglue::Status::MissingService` | `.missingService` | `PolyGlueStatusMissingService` | `PolyGlueStatus.MissingService` | `PolyGlueStatus.MissingService` | `PolyGlueStatus.missingService` | `PolyGlueStatus.MissingService` | `PolyGlueStatus.MISSING_SERVICE` | `PolyGlueStatus.MissingService` |
+| Incompatible contract | `POLYGLUE_INCOMPATIBLE_CONTRACT` | `polyglue::Status::IncompatibleContract` | `.incompatibleContract` | `PolyGlueStatusIncompatibleContract` | `PolyGlueStatus.IncompatibleContract` | `PolyGlueStatus.IncompatibleContract` | `PolyGlueStatus.incompatibleContract` | `PolyGlueStatus.IncompatibleContract` | `PolyGlueStatus.INCOMPATIBLE_CONTRACT` | `PolyGlueStatus.IncompatibleContract` |
+
+- 🟦 C++ throws `polyglue::RuntimeError`.
+- 🍎 Swift, 🤖 Kotlin and ☕ Java throw `PolyGlueRuntimeError`.
+- 🅾️ Objective-C returns an `NSError`.
+- 🎯 Dart, 🟨 JavaScript and 🐍 Python throw `PolyGlueError`.
+- 🟪 C# throws `PolyGlueException`.
+- ⚙️ C returns the status.
+
+A failure of the implementation itself reaches the caller with its status and message. PolyGlue never tries another implementation.
+
+## 📚 Next steps
+
+- 🚀 [Getting started](getting-started.md) builds a first module from scratch.
+- 📖 [IDL feature guide](idl-feature-guide.md) lists everything you can write in an IDL file.
+- ⚙️ [Configuration](configuration.md) explains `module.yaml`.
+- 🌍 Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Objective-C](languages/objective-c.md), [Kotlin](languages/kotlin.md), [Java](languages/java.md), [Dart](languages/dart.md), [JavaScript](languages/javascript.md), [Python](languages/python.md) and [C#](languages/csharp.md).

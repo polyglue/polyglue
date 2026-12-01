@@ -1,9 +1,9 @@
 import re
 from collections.abc import Iterable
-from ntpath import isreserved
 
 MANIFEST = "polyglue-manifest.json"
 OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
+RESERVED_DEVICE_NAMES = frozenset({"CON", "PRN", "AUX", "NUL", *(f"COM{digit}" for digit in range(1, 10)), *(f"LPT{digit}" for digit in range(1, 10))})
 
 
 class OutputInventory:
@@ -18,7 +18,7 @@ class OutputInventory:
             if invalid is not None:
                 return f"Output path {name} has the invalid component {invalid!r}"
 
-            reserved = next((part for part in name.split("/") if isreserved(part)), None)
+            reserved = next((part for part in name.split("/") if OutputInventory.reserved(part)), None)
 
             if reserved is not None:
                 return f"Output path {name} uses the reserved file name {reserved}"
@@ -31,3 +31,11 @@ class OutputInventory:
             seen[folded] = name
 
         return None
+
+    # Windows reserves its device names whatever the extension, and a name ending in a dot or space cannot be created. A component already holds only letters, digits, underscores, dots and hyphens.
+    @staticmethod
+    def reserved(component: str) -> bool:
+        if component.endswith((".", " ")):
+            return True
+
+        return component.partition(".")[0].upper() in RESERVED_DEVICE_NAMES

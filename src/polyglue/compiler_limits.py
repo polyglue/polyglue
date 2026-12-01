@@ -11,7 +11,7 @@ class CompilerLimits:
     max_specialization_depth: int = 128
 
     # Every manifest in an invocation may only tighten a limit, so the effective value is the smallest one declared.
-    def tighten(self, settings: dict[str, int]) -> CompilerLimits:
+    def tighten(self, settings: dict[str, int]) -> "CompilerLimits":
         return replace(self, **{name: min(getattr(self, name), value) for name, value in settings.items()})
 
 

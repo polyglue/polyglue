@@ -38,6 +38,8 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `DUPLICATE_SYMBOL` | error | A module declares the same name twice. | Rename one of the declarations. |
 | `EMPTY_INTERFACE` | error | An interface declares no operations and inherits none. | Add an operation or inherit from a base interface. |
 | `FLOAT_RANGE` | error | A floating point literal is outside the range of its type. | Use a value the target type can represent. |
+| `FORMATTER_FAILED` | error | The configured formatter failed or timed out on the staged output. | Fix the formatter options or raise targets.<target>.formatter.timeout. Nothing was published. |
+| `FORMATTER_MISSING` | error | The configured formatter cannot be found or started. | Install the formatter or fix targets.<target>.formatter.command. |
 | `GENERIC_OWNER` | error | A generic parameter is used outside the declaration that owns it. | Use the parameter only inside its generic record. |
 | `GENERIC_PARAMETER_CONFLICT` | error | A generic parameter name conflicts with another name. | Rename the generic parameter. |
 | `IDL_LITERAL_OR_LIMIT` | error | An IDL literal is malformed or the source exceeds a parser limit. | Fix the literal or reduce the nesting at the reported location. |
@@ -77,6 +79,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `OUTPUT_PATH` | error | The output path is unsafe or invalid. | Use a directory under an existing parent without symlinks or traversal. |
 | `OUTPUT_UNOWNED` | error | The output directory holds files PolyGlue did not generate. | Choose an empty or PolyGlue-owned output directory. |
 | `OUTPUT_WRITE` | error | Writing the generated output failed. | Check permissions and free space, then generate again. |
+| `PLATFORM_AVAILABILITY` | error | A member claims wider Apple availability than its interface. | Raise the member's minimum version or omit the platform to inherit the interface's. |
 | `PRIVATE_SIGNATURE_TYPE` | error | A public declaration exposes a private type. | Make the type public or keep the declaration private. |
 | `PRIVATE_SYMBOL` | error | An import names a private declaration of another module. | Make the declaration public or stop importing it. |
 | `PYTHON_NAME_COLLISION` | error | A generated Python name is a keyword or collides with another name. | Rename the declaration or give it an explicit @python.name. |
@@ -100,7 +103,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `TEMPLATE_CONTRACT` | error | A custom template does not declare the render-model version of its family. | Start the template with {# polyglue render-model N #} using the version in docs/templates.md, and update it for that model. |
 | `TEMPLATE_MISSING` | error | A required template was not found. | Provide the template or keep inherit_builtin enabled. |
 | `TEMPLATE_PATH` | error | A template file resolves outside its directory. | Keep template files inside the configured directory. |
-| `TEMPLATE_RECURSION` | error | A template includes itself. | Remove the recursive include. |
+| `TEMPLATE_RECURSION` | error | A template reaches itself through includes, imports or extends. | Break the cycle the message names. |
 | `TEMPLATE_RENDER` | error | A template failed while rendering. | Fix the template, usually an undefined variable. |
 | `TEMPLATE_SYNTAX` | error | A template is not valid Jinja2 or UTF-8. | Fix the template at the reported line. |
 | `TYPE_ARITY` | error | A type has the wrong number of type arguments. | Pass the number of type arguments the type declares. |

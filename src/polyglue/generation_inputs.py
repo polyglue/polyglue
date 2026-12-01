@@ -21,13 +21,14 @@ class GenerationInputs:
     sources: dict[str, str]
     dependencies: dict[str, dict[str, str]]
     support: str
+    formatter: dict[str, object] | None = None
 
     @classmethod
-    def collect(cls, manifest: SourceManifest, target: str, generator_version: str, support: dict[str, bytes], dependencies: tuple[NativeDependency, ...]) -> GenerationInputs:
+    def collect(cls, manifest: SourceManifest, target: str, generator_version: str, support: dict[str, bytes], dependencies: tuple[NativeDependency, ...], formatter: dict[str, object] | None = None) -> "GenerationInputs":
         root = manifest.path.parent
         sources = {path.relative_to(root).as_posix(): sha256(path.read_bytes()).hexdigest() for path in discover_sources(manifest.path, manifest.sources, excludes=manifest.excludes)}
         dependency_identities = {".".join(item.plan.module): {"header": item.header, "namespace": item.namespace, "public_api": PublicApi.digest(item.plan), "abi": sha256(item.inventory.document()).hexdigest()} for item in dependencies}
-        return cls(generator_version, target, manifest.targets, manifest.document.value, sources, dependency_identities, GenerationInputs.support_identity(support))
+        return cls(generator_version, target, manifest.targets, manifest.document.value, sources, dependency_identities, GenerationInputs.support_identity(support), formatter)
 
     @staticmethod
     def support_identity(support: dict[str, bytes]) -> str:
@@ -36,4 +37,8 @@ class GenerationInputs:
 
     def fingerprint(self, templates: dict[str, dict[str, str]]) -> str:
         document = {"format": FORMAT, "generator_version": self.generator_version, "target": self.target, "targets": list(self.targets), "settings": self.settings, "sources": self.sources, "dependencies": self.dependencies, "support": self.support, "templates": templates}
+
+        if self.formatter is not None:
+            document["formatter"] = self.formatter
+
         return sha256(json.dumps(document, sort_keys=True).encode("utf-8")).hexdigest()

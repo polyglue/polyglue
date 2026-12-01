@@ -38,6 +38,9 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26.10.0"
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        with:
+          sdk: "3.14.1"
       - name: Build the shared core and execute generated bindings
         run: |
           uv sync --locked
@@ -180,6 +183,22 @@ jobs:
           cp examples/templates/wasm/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
 
+      - name: Dart Web
+        run: |
+          work="$PWD/build/wasm-journal"
+          mkdir -p "$work/app"
+          uv run --locked polyglue generate --target wasm --config examples/dart/web/module.yaml --output "$work/wasm"
+          uv run --locked polyglue generate --target cpp --config examples/dart/web/module.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target dart --config examples/dart/web/module.yaml --output "$work/bundle"
+          emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/wasm" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_JOURNAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp -R examples/dart/web/app/. "$work/app/"
+          dart pub get --offline --enforce-lockfile --directory "$work/app"
+          dart analyze --fatal-infos "$work/app"
+          (cd "$work/app" && dart compile js -O2 -o "$work/main.dart.js" web/main.dart)
+          node examples/wasm/dart-web-check.mjs "$work/wasm/polyglue-wasm.mjs" "$work/native/journal-wasm.mjs" "$work/main.dart.js"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --kind browser --tool "cmake=cmake --version" --tool "emcc=emcc --version" --tool "node=node --version"

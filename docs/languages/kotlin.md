@@ -152,7 +152,7 @@ scope.launch {
 }
 ```
 
-[Share services between layers](../cross-layer-calls.md#kotlin) implements a media player with Android's `MediaPlayer` and `synchronized`, and C++ controls it.
+[Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements a media player with Android's `MediaPlayer` and `synchronized` that C++ controls.
 
 ## Errors
 
@@ -518,6 +518,19 @@ Async operations that return streams, streams of interface references and Kotlin
 
 Your types can reuse the names of PolyGlue support types, such as `ServiceRegistry` or `PolyGlueProvider`, because generated code names those by their full package. Only `PolyGlueConstants` and `PolyGlueRuntimeError` are taken in your package. When a type of yours already has the name of an internal helper, such as `StoreBinding`, the helper takes another name.
 
+## Buffers
+
+A `DataRef` is a `polyglue.support.PolyGlueData`, which owns shared native bytes. A `DataView` or `MutableDataView` parameter also takes a `PolyGlueData`. The JNI glue lends its storage to native code under a scoped lease for the call, so native code reads or writes the bytes in place and nothing is copied. A `ByteArray` lives on the movable JVM heap, so it enters only through `PolyGlueData.copyOf(bytes)` and leaves only through `toByteArray()`, and the runtime counts each copy.
+
+```kotlin
+PolyGlueData.copyOf(pixels).use { owner ->
+    processor.processInPlace(layout, owner)
+    val gray = owner.toByteArray()
+}
+```
+
+A mutable view needs the only reference to its storage, so a slice or a second reference makes the call fail with `InvalidState`. `PolyGlueData.copyCount()` reports the copies the runtime made, which [examples/camera](../../examples/camera) checks exactly on the desktop JVM with CheckJNI.
+
 ## Not available yet
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
@@ -528,7 +541,7 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module
 - Async streams, streams of interface references, streams a Kotlin implementation produces, async callbacks, callbacks with interface references and callbacks outside operation parameters
-- `DataView`, `MutableDataView` and `DataRef`
+- Kotlin implementations and callbacks that receive `DataView`, `MutableDataView` or `DataRef`, async operations with buffers, and optionals, results and collections that hold a `DataRef`
 - A `CancellationToken` in an async operation that Kotlin implements
 - Async `static` operations, `WeakRef` and `private` declarations
 
@@ -537,6 +550,6 @@ A desktop JVM build is planned.
 ## Next steps
 
 - [Getting started](../getting-started.md)
-- [Share services between layers](../cross-layer-calls.md)
+- [Call code across languages](../cross-layer-calls.md)
 - [IDL feature guide](../idl-feature-guide.md)
 - Runnable example: [examples/android](../../examples/android)

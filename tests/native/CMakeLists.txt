@@ -15,6 +15,11 @@ set_target_properties(concurrent-close PROPERTIES CXX_STANDARD 20 CXX_STANDARD_R
 target_link_libraries(concurrent-close PRIVATE PolyGlue::cpp Threads::Threads)
 add_test(NAME concurrent-close COMMAND concurrent-close)
 
+add_executable(status-guard status-guard.cpp)
+set_target_properties(status-guard PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(status-guard PRIVATE PolyGlue::cpp)
+add_test(NAME status-guard COMMAND status-guard)
+
 add_executable(async-inline async-inline.c)
 set_target_properties(async-inline PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_link_libraries(async-inline PRIVATE PolyGlue::runtime)

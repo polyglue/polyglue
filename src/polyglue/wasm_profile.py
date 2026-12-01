@@ -80,7 +80,7 @@ RESERVED_PARAMETERS = frozenset(
 
 
 class WasmProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, imports: Mapping[tuple[str, ...], WasmProfile] | None = None, header: str = '"polyglue-native.h"', specifier: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, imports: "Mapping[tuple[str, ...], WasmProfile] | None" = None, header: str = '"polyglue-native.h"', specifier: str | None = None) -> None:
         self.imports = dict(imports or {})
         self.header = header
         self.specifier = specifier or "-".join(plan.module).replace("_", "-")
@@ -120,7 +120,7 @@ class WasmProfile:
 
     # The glue of an importing module carries its own codecs for the composite values of its dependencies, so it sees the layouts of every dependency before its own. C names carry their module prefix, so only a dependency reached twice repeats a layout.
     @staticmethod
-    def merge(plan: NativePlan, imports: Mapping[tuple[str, ...], WasmProfile]) -> NativePlan:
+    def merge(plan: NativePlan, imports: "Mapping[tuple[str, ...], WasmProfile]") -> NativePlan:
         layouts: dict[str, NativeRecord | NativeType] = {}
         results: dict[str, NativeType] = {}
 

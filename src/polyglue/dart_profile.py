@@ -121,7 +121,20 @@ RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "externa
 
 
 class DartProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: Mapping[tuple[str, ...], DartProfile] | None = None, header: str = '"polyglue-native.h"', dependencies: Mapping[str, str] | None = None, support: str = "../dart-support", version: str | None = None) -> None:
+    def __init__(
+        self,
+        plan: NativePlan,
+        span: SourceSpan,
+        *,
+        package: str | None = None,
+        imports: "Mapping[tuple[str, ...], DartProfile] | None" = None,
+        header: str = '"polyglue-native.h"',
+        dependencies: Mapping[str, str] | None = None,
+        support: str = "../dart-support",
+        version: str | None = None,
+        integer_profile: str = "portable",
+        web: bool = False,
+    ) -> None:
         # Dart has no generic records, so each concrete instance is named after its C name, such as BoxInt32 for Box<int32>.
         plan = InstanceNaming.plan(plan)
         self.package = package or "polyglue_generated_" + plan.namespace.replace("::", "_")
@@ -130,6 +143,9 @@ class DartProfile:
         self.dependencies = dict(sorted((dependencies or {}).items()))
         self.support = support
         self.version = version
+        # The native profile maps signed int64 to int for a package that never runs on the web, where int has only 53 exact bits.
+        self.native_int64 = integer_profile == "native"
+        self.web = web
         self.owns_support = not plan.imports
         self.contract_entry = f"polyglue_dart_check_contract_{'_'.join(plan.module)}"
         self.glue = DartProfile.merge(plan, self.imports)
@@ -210,7 +226,7 @@ class DartProfile:
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         plan = InstanceNaming.plan(plan)
-        environment.filters["dart_default"] = dart_default
+        environment.filters["dart_default"] = self.default
         members = plan.enum_member_names
         paths = {"bindings.cpp": "polyglue-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": f"dart/lib/{self.package}.dart", "bindings.dart": "dart/lib/src/native_bindings.dart"}
         files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan).encode("utf-8") for template, path in paths.items()}
@@ -249,7 +265,7 @@ class DartProfile:
 
     # The glue of an importing module carries its own codecs for the composite values of its dependencies, so it sees the layouts of every dependency before its own. C names carry their module prefix, so only a dependency reached twice repeats a layout.
     @staticmethod
-    def merge(plan: NativePlan, imports: Mapping[tuple[str, ...], DartProfile]) -> NativePlan:
+    def merge(plan: NativePlan, imports: "Mapping[tuple[str, ...], DartProfile]") -> NativePlan:
         layouts: dict[str, NativeRecord | NativeType] = {}
         results: dict[str, NativeType] = {}
 
@@ -319,7 +335,7 @@ class DartProfile:
         slots = ", ".join(str(slot) for slot in self.layout.element_slots(element))
         write = self.encode(element, "polyglueItem", "polyglueWords", 0, "polyglueValues", invalid, exchange)
         read = self.decode(element, "polyglueWords", 0, "polyglueValues", exchange)
-        return f"RecordListCodec<{DartProfile.type(element)}>({self.layout.width(element)}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read})"
+        return f"RecordListCodec<{self.type(element)}>({self.layout.width(element)}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read})"
 
     # The packed codec of a set or a map: a set element is its key, and a map entry is its key followed by its value.
     def keyed_codec(self, native_type: NativeType, invalid: str, exchange: str) -> str:
@@ -332,13 +348,13 @@ class DartProfile:
         if value is None:
             write = self.encode(key, "polyglueItem", "polyglueWords", 0, "polyglueValues", invalid, exchange)
             read = self.decode(key, "polyglueWords", 0, "polyglueValues", exchange)
-            return f"RecordListCodec<{DartProfile.type(key)}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read})"
+            return f"RecordListCodec<{self.type(key)}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read})"
 
         offset = self.layout.width(key)
         write = " ".join((self.encode(key, "polyglueItem.key", "polyglueWords", 0, "polyglueValues", invalid, exchange), self.encode(value, "polyglueItem.value", "polyglueWords", offset, "polyglueValues", invalid, exchange)))
         read_key = self.decode(key, "polyglueWords", 0, "polyglueValues", exchange)
         read_value = self.decode(value, "polyglueWords", offset, "polyglueValues", exchange)
-        entry = f"MapEntry<{DartProfile.type(key)}, {DartProfile.type(value)}>"
+        entry = f"MapEntry<{self.type(key)}, {self.type(value)}>"
         return f"RecordListCodec<{entry}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {entry}({read_key}, {read_value}))"
 
     # Dart names constants in camelCase (section 7.2).
@@ -347,38 +363,41 @@ class DartProfile:
         return camel_from_snake(constant.cpp_name.lower())
 
     # A public constant is const when Dart can evaluate it at compile time. Otherwise it is final over an unmodifiable value, so shared storage cannot change.
-    @staticmethod
-    def constant(constant: NativeField, members: dict[tuple[str, int], str]) -> tuple[str, str]:
+    def constant(self, constant: NativeField, members: dict[tuple[str, int], str]) -> tuple[str, str]:
         native_type = constant.type
-        value = dart_default(constant, members)
+        value = self.default(constant, members)
         element = native_type.array_element or native_type.list_element
 
         if element is None:
-            return ("const" if DartProfile.compile_time(native_type) else "final", value)
+            return ("const" if self.compile_time(native_type) else "final", value)
 
-        element_type = DartProfile.type(element)
+        element_type = self.type(element)
 
         if native_type.identity[0] == "list":
-            if DartProfile.compile_time(element):
+            if self.compile_time(element):
                 return "const", value
 
             return "final", f"List<{element_type}>.unmodifiable({value})"
 
-        array_type = DartProfile.type(native_type)
+        array_type = self.type(native_type)
         items = value[value.index("(") + 1 : -1]
         return "final", f"List<{element_type}>.unmodifiable({items})" if array_type.startswith("List<") else f"{value}.asUnmodifiableView()"
 
     # Dart evaluates scalars, strings and enum and flags members at compile time, but not BigInt.
-    @staticmethod
-    def compile_time(native_type: NativeType) -> bool:
-        return native_type.c_name not in {"int64_t", "uint64_t"}
+    def compile_time(self, native_type: NativeType) -> bool:
+        return native_type.c_name not in {"int64_t", "uint64_t"} or self.native_int(native_type)
+
+    def default(self, field: NativeField, members: dict[tuple[str, int], str]) -> str:
+        return dart_default(field, members, self.native_int64)
+
+    def native_int(self, native_type: NativeType) -> bool:
+        return self.native_int64 and native_type.c_name == "int64_t"
 
     def constant_imports(self, plan: NativePlan) -> list[str]:
         return DartProfile.model_imports(constant.type for constant in plan.constants)
 
-    @staticmethod
-    def constants_use_typed_data(plan: NativePlan) -> bool:
-        return any(constant.type.array_element is not None and not DartProfile.type(constant.type).startswith("List<") for constant in plan.constants)
+    def constants_use_typed_data(self, plan: NativePlan) -> bool:
+        return any(constant.type.array_element is not None and not self.type(constant.type).startswith("List<") for constant in plan.constants)
 
     @staticmethod
     def operation_types(interface: NativeInterface) -> list[NativeType]:
@@ -468,10 +487,9 @@ class DartProfile:
 
         return False
 
-    @staticmethod
-    def uses_binary(types: Iterable[NativeType]) -> bool:
+    def uses_binary(self, types: Iterable[NativeType]) -> bool:
         payloads = (item for native_type in types for item in DartProfile.nested_types(native_type))
-        return any(payload.value_kind in {"POLYGLUE_VALUE_BYTES", "POLYGLUE_LIST_BYTES"} or (payload.array_element is not None and DartProfile.type(payload).endswith("List")) for payload in payloads)
+        return any(payload.value_kind in {"POLYGLUE_VALUE_BYTES", "POLYGLUE_LIST_BYTES"} or (payload.array_element is not None and self.type(payload).endswith("List")) for payload in payloads)
 
     @staticmethod
     def uses_value_lists(types: Iterable[NativeType]) -> bool:
@@ -486,8 +504,7 @@ class DartProfile:
         payloads = (native_type.optional_payload or native_type for native_type in types)
         return any(payload.array_element is not None or payload.list_element is not None or payload.record_element is not None or payload.set_key is not None or payload.value_kind == "POLYGLUE_VALUE_UTF8" or (payload.record and payload.owned_name) for payload in payloads)
 
-    @staticmethod
-    def array_codec(native_type: NativeType) -> str:
+    def array_codec(self, native_type: NativeType) -> str:
         payload = native_type.optional_payload or native_type
         element = payload.array_element
 
@@ -498,31 +515,30 @@ class DartProfile:
             return f"_polyglueArray.nominalList<{element.cpp_name}>({signed}, {element.cpp_name}.{decode}, (value) => value.{encode})"
 
         suffix = "List" if payload.identity[0] == "list" else "Array"
-        return f"_polyglueArray.{payload.identity[1]}{suffix}"
+        native = "Native" if element is not None and self.native_int(element) else ""
+        return f"_polyglueArray.{payload.identity[1]}{native}{suffix}"
 
     @staticmethod
     def list_codec(native_type: NativeType) -> str:
         name = "textList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "byteList"
         return f"_polyglueList.{name}"
 
-    @staticmethod
-    def wraps_default(field: NativeField) -> bool:
+    def wraps_default(self, field: NativeField) -> bool:
         native_type = field.type.optional_payload or field.type
-        return field.default is not None and field.default.payload is not None and (native_type.c_name in {"int64_t", "uint64_t"} or native_type.array_element is not None or native_type.list_element is not None)
+        return field.default is not None and field.default.payload is not None and (not self.compile_time(native_type) or native_type.array_element is not None or native_type.list_element is not None)
 
-    @staticmethod
-    def type(native_type: NativeType) -> str:
+    def type(self, native_type: NativeType) -> str:
         if native_type.optional_payload is not None:
-            return f"{DartProfile.type(native_type.optional_payload)}?"
+            return f"{self.type(native_type.optional_payload)}?"
 
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
-            error_type = DartProfile.type(failure)
+            error_type = self.type(failure)
 
             if success.c_name == "void":
                 return f"VoidResult<{error_type}>"
 
-            return f"Result<{DartProfile.type(success)}, {error_type}>"
+            return f"Result<{self.type(success)}, {error_type}>"
 
         if native_type.boolean:
             return "bool"
@@ -531,13 +547,13 @@ class DartProfile:
             return "double"
 
         if native_type.record_element is not None:
-            return f"List<{DartProfile.type(native_type.record_element)}>"
+            return f"List<{self.type(native_type.record_element)}>"
 
         if native_type.map_value is not None and native_type.set_key is not None:
-            return f"Map<{DartProfile.type(native_type.set_key)}, {DartProfile.type(native_type.map_value)}>"
+            return f"Map<{self.type(native_type.set_key)}, {self.type(native_type.map_value)}>"
 
         if native_type.set_key is not None:
-            return f"Set<{DartProfile.type(native_type.set_key)}>"
+            return f"Set<{self.type(native_type.set_key)}>"
 
         if native_type.temporal:
             return TEMPORAL_TYPES[native_type.temporal][0]
@@ -548,10 +564,10 @@ class DartProfile:
         if native_type.identity[0] == "list":
             element = native_type.array_element or native_type.list_element
             assert element is not None
-            return f"List<{DartProfile.type(element)}>"
+            return f"List<{self.type(element)}>"
 
         if native_type.array_element is not None:
-            return DART_ARRAY_TYPES[native_type.identity[1]]
+            return "Int64List" if self.native_int(native_type.array_element) else DART_ARRAY_TYPES[native_type.identity[1]]
 
         if native_type.value_kind:
             return "String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Uint8List"
@@ -562,25 +578,24 @@ class DartProfile:
         if native_type.c_name == "void":
             return "void"
 
-        return "BigInt" if TYPES[native_type.c_name][0] == 64 else "int"
+        return "BigInt" if TYPES[native_type.c_name][0] == 64 and not self.native_int(native_type) else "int"
 
-    @staticmethod
-    def validate(native_type: NativeType, value: str) -> str:
+    def validate(self, native_type: NativeType, value: str) -> str:
         if native_type.optional_payload is not None:
-            present = DartProfile.validate(native_type.optional_payload, value)
+            present = self.validate(native_type.optional_payload, value)
             return value if present == value else f"{value} == null ? null : {present}"
 
         if native_type.record or native_type.nominal or native_type.interface or native_type.temporal or native_type.uuid:
             return value
 
         if native_type.record_element is not None:
-            return f"List<{DartProfile.type(native_type.record_element)}>.unmodifiable({value})"
+            return f"List<{self.type(native_type.record_element)}>.unmodifiable({value})"
 
         if native_type.set_key is not None:
-            return f"{DartProfile.type(native_type)}.unmodifiable({value})"
+            return f"{self.type(native_type)}.unmodifiable({value})"
 
         if native_type.array_element is not None:
-            return f"{DartProfile.array_codec(native_type)}.snapshot({value})"
+            return f"{self.array_codec(native_type)}.snapshot({value})"
 
         if native_type.list_element is not None:
             return f"{DartProfile.list_codec(native_type)}.snapshot({value})"
@@ -590,6 +605,9 @@ class DartProfile:
 
         if native_type.float_width == 32:
             return f"checkedFloat32({value})"
+
+        if self.native_int(native_type):
+            return value
 
         width, signed = TYPES[native_type.c_name]
         return f"checkedBigInt({value}, {signed})" if width == 64 else f"checkedInt({value}, {width}, {signed})"
@@ -623,7 +641,7 @@ class DartProfile:
             return f"{value}.encode({words}, {offset})"
 
         if native_type.array_element is not None:
-            return f"{references}.writeArray({offset}, {DartProfile.array_codec(native_type)}, {value}, {invalid})"
+            return f"{references}.writeArray({offset}, {self.array_codec(native_type)}, {value}, {invalid})"
 
         if native_type.list_element is not None:
             return f"{references}.writeList({offset}, {DartProfile.list_codec(native_type)}, {value}, {invalid})"
@@ -648,7 +666,7 @@ class DartProfile:
             return f"{words}[{offset}] = {raw}"
 
         checked = self.validate(native_type, value)
-        carrier = f"{checked}.toSigned(64).toInt()" if TYPES[native_type.c_name][0] == 64 else checked
+        carrier = f"{checked}.toSigned(64).toInt()" if TYPES[native_type.c_name][0] == 64 and not self.native_int(native_type) else checked
         return f"{words}[{offset}] = {carrier}"
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
@@ -677,7 +695,7 @@ class DartProfile:
             return f"PolyGlueUuid.decode({words}[{offset}], {words}[{offset} + 1])"
 
         if native_type.array_element is not None:
-            return f"{references}.readArray({offset}, {DartProfile.array_codec(native_type)})"
+            return f"{references}.readArray({offset}, {self.array_codec(native_type)})"
 
         if native_type.list_element is not None:
             return f"{references}.readList({offset}, {DartProfile.list_codec(native_type)})"
@@ -699,6 +717,9 @@ class DartProfile:
             word = f"{words}[{offset}]"
             construction = f"fromBits({word})" if native_type.nominal == "flags" else f"fromRawValue({word}.toSigned(32))"
             return f"{native_type.cpp_name}.{construction}"
+
+        if self.native_int(native_type):
+            return f"{words}[{offset}]"
 
         width, signed = TYPES[native_type.c_name]
         return f"decodeBigInt({words}[{offset}], {signed})" if width == 64 else f"decodeInt({words}[{offset}], {width}, {signed})"
