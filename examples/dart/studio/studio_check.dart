@@ -63,9 +63,19 @@ Future<void> main(List<String> args) async {
       check(throws<UnsupportedError>(() => tags.add(Tag('four', 4))), 'A received list of records cannot change');
       check(studio.reverse([]).isEmpty, 'An empty list of records round-trips');
 
+      final low = PolyGlueUuid.parse('00000000-0000-4000-8000-0000000000ff');
+      final high = PolyGlueUuid.parse('FF000000-0000-4000-8000-000000000001');
+      final newest = studio.newest({low, high}, low);
+      check(newest == high && newest.bytes.first == 0xff && newest.bytes.last == 0x01, 'A uuid keeps its 16 network-order bytes');
+      check(newest.toString() == 'ff000000-0000-4000-8000-000000000001', 'A uuid prints its canonical lowercase form');
+      check(throws<FormatException>(() => PolyGlueUuid.parse('ff000000-0000-4000-8000-00000000000g')), 'An invalid uuid text is rejected before it crosses');
+
       final earliest = PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('-9223372036854775808'));
       final longest = PolyGlueDuration.fromNanoseconds(BigInt.parse('9223372036854775807'));
-      final groups = [[Tag('b', 2)], <Tag>[], [Tag('c', 3), Tag('d', 4)]];
+      final first = [Tag('b', 2)];
+      final third = [Tag('c', 3), Tag('d', 4)];
+      final empty = <Tag>[];
+      final groups = [first, empty, third];
       final event = Event(PolyGlueDate(2026, 12, 1), earliest, longest, ShapeLabel('note'), [Tag('a', 1)], groups, [Tag('e', 5), null]);
       check(studio.echo(event) == event, 'A record with dates, a variant and nested lists round-trips exactly');
 

@@ -35,16 +35,19 @@ internal fun decodeTimestamp(word: Long): Instant {
     return Instant.ofEpochSecond(seconds, micros * NanosPerMicro)
 }
 
+// An instant outside the microsecond range is rejected before its precision, because no rounding could make it fit.
 internal fun encodeTimestamp(value: Instant): Long {
+    val micros = try {
+        Math.addExact(Math.multiplyExact(value.epochSecond, MicrosPerSecond), value.nano / NanosPerMicro)
+    } catch (_: ArithmeticException) {
+        throw PolyGlueRuntimeError(PolyGlueStatus.InvalidArgument)
+    }
+
     if (value.nano % NanosPerMicro != 0L) {
         throw PolyGlueRuntimeError(PolyGlueStatus.PrecisionLoss)
     }
 
-    try {
-        return Math.addExact(Math.multiplyExact(value.epochSecond, MicrosPerSecond), value.nano / NanosPerMicro)
-    } catch (_: ArithmeticException) {
-        throw PolyGlueRuntimeError(PolyGlueStatus.InvalidArgument)
-    }
+    return micros
 }
 
 internal fun decodeDuration(word: Long): Duration = Duration.ofNanos(word)

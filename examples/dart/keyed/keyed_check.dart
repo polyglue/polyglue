@@ -60,13 +60,16 @@ Future<void> main(List<String> args) async {
     try {
       final first = sample('abc', [1, -2, 2147483647], [0.5, -0.0]);
       final second = sample('odd', [-2147483648], [1e300]);
+      final evens = {BigInt.two, BigInt.parse('-9223372036854775808')};
+      final none = <BigInt>{};
+      final grouped = {'even': evens, 'none': none};
       final shelf = Shelf(
         {'apple', 'pear', ''},
         {'apple': 2, 'pear': -1},
         {BigInt.zero, BigInt.parse('18446744073709551615')},
         {Color.Green, Color.Red},
         {7: first, -7: second},
-        {'even': {BigInt.two, BigInt.parse('-9223372036854775808')}, 'none': <BigInt>{}},
+        grouped,
         [first, second],
       );
       final echoed = keeper.echo(shelf);
