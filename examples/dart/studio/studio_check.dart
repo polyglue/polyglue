@@ -9,7 +9,7 @@ void check(bool condition, String message) {
   }
 }
 
-bool throws<E>(void Function() change) {
+bool throws<E extends Object>(void Function() change) {
   try {
     change();
     return false;
