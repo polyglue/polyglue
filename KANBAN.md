@@ -23,7 +23,7 @@
 | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 | — | — | — | **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 | — | — | — | **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 | **[KB-525 · Use camelCase for every C, C++ and Objective-C++ variable, parameter and member](#kb-525)**<br>🔴 critical · `refactor` · 7/10 |
 | **[KB-537 · Let a static return an interface with async operations on the managed targets](#kb-537)**<br>🟠 high · `feature` · 4/10 | — | — | — | **[KB-469 · Run the cross-language acceptance callers](#kb-469)**<br>🟠 high · `test` · 6/10 | **[KB-524 · Implement and use the media player service in every language](#kb-524)**<br>🟠 high · `docs` · 7/10 |
-| **[KB-540 · Load the native library and the WASM module inside the generated code](#kb-540)**<br>🟠 high · `feature` · 6/10 | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | **[KB-523 · Generate the service slot API for JS/TS on WASM](#kb-523)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-540 · Load the app binary inside the support library](#kb-540)**<br>🟠 high · `feature` · 6/10 | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | **[KB-523 · Generate the service slot API for JS/TS on WASM](#kb-523)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-541 · Register managed implementations from the IDL instead of hand-written install operations](#kb-541)**<br>🟠 high · `feature` · 7/10 | — | — | — | **[KB-480 · Add the C and C++ compiler matrix on Linux, Windows and macOS](#kb-480)**<br>🟠 high · `ci` · 4/10 | **[KB-522 · Generate the service slot API for Dart](#kb-522)**<br>🟠 high · `feature` · 7/10 |
 | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-481 · Add the Kotlin desktop JVM job](#kb-481)**<br>🟠 high · `ci` · 4/10 | **[KB-521 · Generate the service slot API for Kotlin](#kb-521)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-482 · Add the remaining Apple platforms](#kb-482)**<br>🟠 high · `ci` · 6/10 | **[KB-520 · Generate the service slot API for Swift](#kb-520)**<br>🟠 high · `feature` · 5/10 |
@@ -5264,7 +5264,7 @@ The owner decided on 2026-12-01 that a native reference held by a garbage-collec
 
 ### KB-540
 
-- **Title:** Load the native library and the WASM module inside the generated code
+- **Title:** Load the app binary inside the support library
 - **Status:** todo
 - **Type:** feature
 - **Priority:** high
@@ -5272,13 +5272,13 @@ The owner decided on 2026-12-01 that a native reference held by a garbage-collec
 
 #### Description
 
-The owner decided on 2026-12-01 that applications write no loading code. Dart now calls `NativeBindings.attach(DynamicLibrary.open(...))` and JS calls `await loadBindings(createModule)` before any other call.
+The owner decided on 2026-12-01 that applications write no per-module loading code, and on 2026-12-02 that the design follows how real applications ship native code: every module of an app compiles into one native library per platform and one WebAssembly module for the web, loaded once. Native platforms only need to open that binary, so the support library opens it on first use. The web always has an explicit moment where the app waits for the runtime and then starts, so JS/TS and Dart Web make one awaited call at startup. Dart now calls `NativeBindings.attach(DynamicLibrary.open(...))` and JS calls `await loadBindings(createModule)` for each module.
 
 #### Acceptance criteria
 
-- [ ] The native library name is a `module.yaml` setting that defaults to the module name.
-- [ ] The generated Dart package opens the right library for each platform on first use, and Dart Web loads the WASM module the same way.
-- [ ] The generated JS module loads its WASM module with top-level await, so an application only imports it.
+- [ ] The project YAML, or the module YAML of a single-module project, names the app binary once, and every module uses it.
+- [ ] On Android, desktop, Dart native, Python and C#, the support library opens the binary on first use, uses the process image on iOS and macOS, and a missing binary fails the first call with an error that names the file.
+- [ ] JS/TS and Dart Web call one `await PolyGlue.load()` at startup, which accepts the WebAssembly location, and a call before it fails with a not-loaded error.
 - [ ] `NativeBindings` and `loadBindings` are removed together with their callers, guides and examples.
 
 #### Attachments
