@@ -306,11 +306,11 @@ def swift_key(native_type: NativeType, external: dict[tuple[str, ...], str] | No
     return "PolyGlueTextKey" if native_type.value_kind else swift_type(native_type, external=external)
 
 
-# A list with structured elements builds its native elements in an arena, so the views of every element stay valid without one nested scope per element. Only the lists, owned records and optionals reachable from such an element need an arena conversion.
+# A list with structured elements builds its native elements in an arena, so the views of every element stay valid without one nested scope per element. Every owned record that can be a list element gets an arena conversion in its own module, because a module that imports the record may put it in its own lists, and Swift modules share one package, so the importer calls the owner's conversion instead of declaring a second one. A record that holds a DataRef is never a list element, so it gets none.
 def swift_arena_values(plan: NativePlan) -> list[NativeRecord | NativeType]:
     records = {record.type.c_name: record for record in plan.records}
     ordered: dict[str, NativeRecord | NativeType] = {}
-    pending = [*plan.record_lists, *plan.keyed]
+    pending = [*plan.record_lists, *plan.keyed, *(record.type for record in plan.records if record.type.owned_name and not record.type.captures_buffers)]
 
     while pending:
         native_type = pending.pop()
@@ -330,7 +330,7 @@ def swift_arena_values(plan: NativePlan) -> list[NativeRecord | NativeType]:
         elif native_type.optional_payload is not None and native_type.owned_name:
             ordered[native_type.c_name] = native_type
             pending.append(native_type.optional_payload)
-        elif native_type.record and native_type.owned_name:
+        elif native_type.record and native_type.owned_name and native_type.c_name in records:
             record = records[native_type.c_name]
             ordered[native_type.c_name] = record
             pending.extend(field.type for field in record.fields)

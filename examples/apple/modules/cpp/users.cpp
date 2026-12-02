@@ -15,6 +15,14 @@ app::domain::Role CppUsers::save(app::repository::Account account) {
     return account.owner.name.empty() ? app::domain::Role::Member : account.role;
 }
 
+std::vector<app::domain::User> CppUsers::rename(std::vector<app::domain::User> users, std::string suffix) {
+    for (auto &user : users) {
+        user.name += suffix;
+    }
+
+    return users;
+}
+
 std::shared_ptr<app::domain::Clock> CppUsers::clock() {
     return storedClock;
 }

@@ -5,6 +5,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace app::repository::example {
 
@@ -15,6 +17,7 @@ class CppUsers final : public app::repository::Users {
 
     app::domain::User find(uint64_t id) override;
     app::domain::Role save(app::repository::Account account) override;
+    std::vector<app::domain::User> rename(std::vector<app::domain::User> users, std::string suffix) override;
     std::shared_ptr<app::domain::Clock> clock() override;
     int64_t stamp() override;
 

@@ -12,9 +12,9 @@ def modules(root: Path, domain_swift: str = "{module: AppDomain}") -> Path:
     domain.mkdir(parents=True)
     repository.mkdir()
     (domain / "module.yaml").write_text(f"module: {{name: domain}}\nsources: [domain.idl]\ntargets:\n  swift: {domain_swift}\n", encoding="utf-8")
-    (domain / "domain.idl").write_text("record User { id: uint64; } enum Role { Admin = 1 } interface Clock +cpp +swift { now(): int64; }", encoding="utf-8")
+    (domain / "domain.idl").write_text("record User { id: uint64; name: string; } record Frame { name: string; data: DataRef; } enum Role { Admin = 1 } interface Clock +cpp +swift { now(): int64; }", encoding="utf-8")
     (repository / "module.yaml").write_text("module: {name: repository}\nsources: [repository.idl]\ndependencies:\n  domain: {path: ../domain/module.yaml}\ntargets:\n  swift: {}\n", encoding="utf-8")
-    (repository / "repository.idl").write_text("import domain.{User, Role, Clock}; record Account { owner: User; role: Role; } interface Users +cpp { static create(clock: Clock): Users; find(id: uint64): User; save(account: Account): Role; clock(): Clock; }", encoding="utf-8")
+    (repository / "repository.idl").write_text("import domain.{User, Role, Clock}; record Account { owner: User; role: Role; } interface Users +cpp { static create(clock: Clock): Users; find(id: uint64): User; save(account: Account): Role; rename(users: list<User>): list<User>; clock(): Clock; }", encoding="utf-8")
     return repository / "module.yaml"
 
 
@@ -30,6 +30,19 @@ def test_a_swift_module_imports_its_dependency_and_names_its_types_through_it(tm
     assert "public static func create(clock polyglueArg1: any AppDomain.Clock & Swift.Sendable) throws -> Users {" in source
     assert "public func clock() throws -> any AppDomain.Clock & Swift.Sendable {" in source
     assert "#include <AppDomainNativeABI.h>" in header
+
+
+def test_a_list_of_imported_records_converts_through_the_arena_conversion_of_the_owning_module(tmp_path):
+    repository = modules(tmp_path)
+    Compiler.from_file(tmp_path / "domain/module.yaml").generate("swift", tmp_path / "domain-out")
+    Compiler.from_file(repository).generate("swift", tmp_path / "out")
+    domain = (tmp_path / "domain-out/domain.swift").read_text(encoding="utf-8")
+    source = (tmp_path / "out/repository.swift").read_text(encoding="utf-8")
+
+    assert "package func polyglueToNative(_ value: User, in arena: PolyGlueSupport.Arena) throws -> domain_user {" in domain
+    assert "in arena: PolyGlueSupport.Arena) throws -> domain_user {" not in source
+    assert "throws -> domain_user in try polyglueToNative(item, in: arena) }" in source
+    assert "in arena: PolyGlueSupport.Arena) throws -> domain_frame {" not in domain
 
 
 def test_renaming_the_dependency_swift_module_updates_the_import(tmp_path):

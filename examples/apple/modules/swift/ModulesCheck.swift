@@ -22,6 +22,8 @@ struct ModulesCheck {
         expect(user.id == 7 && user.name == "user7", "A domain record crosses from C++ through the repository module")
         expect(try users.save(account: Account(owner: user, role: .admin)) == Role.admin, "A repository record carries a domain record and enum to C++")
         expect(try users.save(account: Account(owner: User(id: 1, name: ""), role: .admin)) == .member, "C++ reads the nested domain record")
+        let renamed = try users.rename(users: [user, User(id: 2, name: "ana")], suffix: "!")
+        expect(renamed.map(\.name) == ["user7!", "ana!"] && renamed.map(\.id) == [7, 2], "A list of domain records crosses the repository module in both directions")
         expect(try users.clock().now() == 41, "A domain interface implemented in Swift comes back through the repository module")
         expect(try users.stamp() == 42, "C++ calls the Swift clock it keeps")
         print("Swift modules passed")
