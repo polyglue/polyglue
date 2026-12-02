@@ -131,6 +131,34 @@ boolean present = ServiceRegistry.contains(Bank.class);
 
 `set` works only for interfaces Java may implement. A call on an empty slot fails with `PolyGlueStatus.MissingService`. Call `ServiceRegistry.drainDeferredReleases()` from a JVM thread to release Java implementations whose last native reference was dropped on a thread without a JVM.
 
+## Create a service on first use
+
+Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nothing in Java has to run first, so C++ can call it at startup.
+
+```idl
+@java.implementation("com.example.app.SystemClock")
+interface Clock +java {
+    now(): timestamp;
+}
+```
+
+```java
+package com.example.app;
+
+import java.time.Instant;
+
+public final class SystemClock implements Clock {
+    public SystemClock() {}
+
+    @Override
+    public Instant now() {
+        return Instant.now();
+    }
+}
+```
+
+The class is public and has a public constructor without arguments. The creation happens once, on the calling thread. A `set` before the first call wins, `get` and `contains` never create, and after `clear` the class is not created again. [examples/java](../../examples/java) names its clock this way, and C++ calls it before any Java code touches it. [Create an implementation on first use](../cross-layer-calls.md#-create-an-implementation-on-first-use) has the full rules.
+
 ## Async operations
 
 An async operation returns `java.util.concurrent.CompletableFuture`. A failure completes the future exceptionally with `PolyGlueRuntimeError`, and cancelling the future cancels the native operation.

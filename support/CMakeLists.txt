@@ -22,6 +22,7 @@ add_library(polyglue-runtime ${POLYGLUE_RUNTIME_TYPE}
     core/src/runtime.cpp
     core/src/service-abi.cpp
     core/src/service-runtime.cpp
+    core/src/service-declarations.cpp
     core/src/service-slots.cpp
     core/src/status.cpp
     core/src/stream-runtime.cpp

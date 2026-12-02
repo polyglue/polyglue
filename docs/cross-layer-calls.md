@@ -17,6 +17,7 @@ This page shows the two ways to reach an implementation, with the implementation
 - [📝 A service any language implements: a logger](#-a-service-any-language-implements-a-logger)
 - [👀 Observe changes](#-observe-changes)
 - [✅ Check and ❌ clear a slot](#-check-and--clear-a-slot)
+- [🪄 Create an implementation on first use](#-create-an-implementation-on-first-use)
 - [📏 Rules worth knowing](#-rules-worth-knowing)
 - [🚨 Errors](#-errors)
 - [📚 Next steps](#-next-steps)
@@ -938,6 +939,90 @@ ServiceRegistry.Clear<Logger>();
 ```
 
 The answer of `contains` can change right after you read it, because another layer can set or clear the service at any time.
+
+## 🪄 Create an implementation on first use
+
+Sometimes C++ needs a Kotlin or Java service before any Kotlin or Java code runs. Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nobody has to set it.
+
+📄 **IDL · Name the Kotlin Implementation**
+
+```text
+/// Keeps the sign-in token. Kotlin implements it on Android.
+@kotlin.implementation("com.example.app.AndroidTokenStore")
+interface TokenStore +kotlin {
+    token(): string;
+    async refresh(): string;
+}
+```
+
+🤖 **Kotlin · Implement the Token Store**
+
+```kotlin
+package com.example.app
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import shop.TokenStore
+
+class AndroidTokenStore : TokenStore, CoroutineScope {
+    override val coroutineContext = SupervisorJob() + Dispatchers.IO
+
+    @Volatile private var current = ""
+
+    override fun token(): String = current
+
+    override suspend fun refresh(): String {
+        current = "fresh-token"
+        return current
+    }
+}
+```
+
+The class needs a constructor without arguments. Because `TokenStore` has an async operation, a Kotlin implementation is also a `CoroutineScope`, and its async operations run there.
+
+A Java app names its class the same way: mark the interface `+java` and write `@java.implementation("com.example.app.JavaTokenStore")`. The class is public and has a public constructor without arguments.
+
+☕ **Java · Implement the Token Store**
+
+```java
+package com.example.app;
+
+import java.util.concurrent.CompletableFuture;
+import shop.TokenStore;
+
+public final class JavaTokenStore implements TokenStore {
+    private volatile String current = "";
+
+    public JavaTokenStore() {}
+
+    @Override
+    public String token() {
+        return current;
+    }
+
+    @Override
+    public CompletableFuture<String> refresh() {
+        current = "fresh-token";
+        return CompletableFuture.completedFuture(current);
+    }
+}
+```
+
+🟦 **C++ · Call the Token Store First**
+
+```cpp
+auto tokens = polyglue::ServiceRegistry::get<shop::TokenStore>();
+auto token = tokens->token();
+```
+
+The first call creates the Kotlin or Java class on the calling thread, once for the whole process. Every other language gets the service with its usual `get`.
+
+- ✋ **A set comes first.** If a layer sets the service before the first call, PolyGlue never creates the named class.
+- 👀 **Looking does not create.** `get`, `contains` and `observe` never create it. Only a call does.
+- 🧹 **Clear is final.** After `clear`, the class is not created again. Set the service yourself if you need it back.
+- 💥 **A failed creation is not retried.** If the constructor throws, the call that started it fails with `ProviderFailed`, and later calls fail with `MissingService`. The error details of both name the class and repeat the constructor's message, so you see exactly what went wrong.
+- 🧭 **Swift, Objective-C, Dart, JavaScript, Python and C#** cannot create a named implementation yet, and PolyGlue rejects their annotation. Set those services yourself for now.
 
 ## 📏 Rules worth knowing
 

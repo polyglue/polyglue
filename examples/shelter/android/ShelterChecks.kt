@@ -10,11 +10,15 @@ import kotlinx.coroutines.withTimeout
 import polyglue.example.shelter.Animal
 import polyglue.example.shelter.Clinic
 import polyglue.example.shelter.Dog
+import polyglue.example.shelter.Groomer
+import polyglue.example.shelter.Kennel
 import polyglue.example.shelter.PageString
 import polyglue.example.shelter.Setup
 import polyglue.example.shelter.Shelter
 import polyglue.example.shelter.VisitPage
 import polyglue.example.shelter.Watch
+import polyglue.example.shelter.clear
+import polyglue.example.shelter.contains
 import polyglue.example.shelter.get
 import polyglue.support.CancellationSource
 import polyglue.support.CancellationToken
@@ -48,6 +52,34 @@ internal object ShelterChecks {
         Setup.install()
         verifyCancellation(ServiceRegistry.get(Clinic::class))
         verifyFactories()
+        verifyGroomer()
+        verifyKennel()
+    }
+
+    // Nothing sets the groomer. The first C++ call through its slot creates the Kotlin class the IDL names, once, and a cleared slot stays empty.
+    private fun verifyGroomer() {
+        check(!ServiceRegistry.contains(Groomer::class) && KotlinGroomer.created.get() == 0)
+        check(Setup.verifyGroomer() == 1)
+        check(Setup.verifyGroomer() == 1 && KotlinGroomer.created.get() == 1)
+        ServiceRegistry.clear(Groomer::class)
+        check(status { Setup.verifyGroomer() } == PolyGlueStatus.MissingService && KotlinGroomer.created.get() == 1)
+    }
+
+    // A constructor that throws fails the first call with its message, and later calls say that a failed creation is not retried.
+    private fun verifyKennel() {
+        val kennel = ServiceRegistry.get(Kennel::class)
+        val failed = error { kennel.open() }
+        check(failed.status == PolyGlueStatus.ProviderFailed && failed.details?.operation == "shelter.Kennel" && failed.details?.phase == "create")
+        check(failed.details?.message?.contains("Creating polyglue.example.KotlinKennel for shelter.Kennel failed: java.lang.IllegalStateException: The kennel has no door") == true)
+        val later = error { kennel.open() }
+        check(later.status == PolyGlueStatus.MissingService && later.details?.message?.contains("A failed creation is not retried") == true)
+    }
+
+    private fun error(action: () -> Unit): PolyGlueRuntimeError = try {
+        action()
+        throw IllegalStateException("The call must fail")
+    } catch (failure: PolyGlueRuntimeError) {
+        failure
     }
 
     // create() opens a new C++ clinic each time, and shared() always returns the one shared clinic, whose async operations Kotlin awaits.

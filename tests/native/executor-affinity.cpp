@@ -102,11 +102,11 @@ class ExecutorAffinityTest {
 
         std::thread foreign([provider] {
             polyglue_provider_call rejected{};
-            CHECK(polyglue_provider_enter(provider, contract, sizeof(table), &rejected) == POLYGLUE_WRONG_EXECUTOR && rejected.pin.ticket == 0);
+            CHECK(polyglue_provider_enter(provider, contract, sizeof(table), &rejected, nullptr) == POLYGLUE_WRONG_EXECUTOR && rejected.pin.ticket == 0);
         });
         foreign.join();
 
-        CHECK(polyglue_provider_enter(provider, contract, sizeof(table), &call) == POLYGLUE_OK);
+        CHECK(polyglue_provider_enter(provider, contract, sizeof(table), &call, nullptr) == POLYGLUE_OK);
         CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
         CHECK(polyglue_provider_release(provider) == POLYGLUE_OK);
         CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);

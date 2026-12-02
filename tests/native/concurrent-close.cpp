@@ -62,7 +62,7 @@ int main() {
     // clang-format off
     std::jthread caller([&] {
         polyglue_provider_call call{};
-        ConcurrentCloseTest::require(polyglue_provider_enter(owner, contract, sizeof(ConcurrentCloseTest::NumberProvider), &call) == POLYGLUE_OK);
+        ConcurrentCloseTest::require(polyglue_provider_enter(owner, contract, sizeof(ConcurrentCloseTest::NumberProvider), &call, nullptr) == POLYGLUE_OK);
         entered.count_down();
         leaveAllowed.wait();
         std::uint32_t result = 1;
@@ -75,7 +75,7 @@ int main() {
     entered.wait();
     ConcurrentCloseTest::require(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
     polyglue_provider_call rejected{};
-    ConcurrentCloseTest::require(polyglue_provider_enter(owner, contract, sizeof(ConcurrentCloseTest::NumberProvider), &rejected) == POLYGLUE_CLOSED_CONTEXT && rejected.table == nullptr);
+    ConcurrentCloseTest::require(polyglue_provider_enter(owner, contract, sizeof(ConcurrentCloseTest::NumberProvider), &rejected, nullptr) == POLYGLUE_CLOSED_CONTEXT && rejected.table == nullptr);
     polyglue_token unused{};
     ConcurrentCloseTest::require(polyglue_provider_retain(owner, &unused) == POLYGLUE_CLOSED_CONTEXT);
     ConcurrentCloseTest::require(polyglue_provider_create(context, &descriptor, &unused) == POLYGLUE_CLOSED_CONTEXT);

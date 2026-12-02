@@ -111,6 +111,15 @@ internal object {{ profile.binding(interface) }} {
     internal fun set(implementation: {{ interface.cpp_name }}{% if interface.has_async %}, scope: kotlinx.coroutines.CoroutineScope{% endif %}) {
         polyglue.support.ServiceRegistry.setProvider({ context -> bind(implementation, context{% if interface.has_async %}, scope{% endif %}) }) { owner -> nativeSet(owner) }
     }
+{% if interface.implementation %}
+
+    // The first call through the empty service slot calls this from native code, so {{ interface.implementation }} is created once and never by the application.{% if interface.has_async %} It is its own coroutine scope, so its async operations run where it decides.{% endif +%}
+    @JvmStatic
+    fun createImplementation() {
+        val implementation = {{ interface.implementation }}()
+        set(implementation{% if interface.has_async %}, implementation{% endif %})
+    }
+{% endif %}
 {% endif %}
 {% if not interface.pure_static %}
 

@@ -61,11 +61,11 @@ class AttachmentLifecycleTest {
         CHECK(polyglue_context_reference(attachment, &late) == POLYGLUE_OK && late.context == context.context);
         CHECK(polyglue_context_reference_release(late) == POLYGLUE_OK);
         late = {};
-        CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call) == POLYGLUE_OK);
+        CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call, nullptr) == POLYGLUE_OK);
 
         CHECK(polyglue_attachment_close(attachment) == POLYGLUE_DRAIN_PENDING);
         CHECK(polyglue_attachment_close(attachment) == POLYGLUE_DRAIN_PENDING);
-        CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &rejected) == POLYGLUE_CLOSED_ATTACHMENT);
+        CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &rejected, nullptr) == POLYGLUE_CLOSED_ATTACHMENT);
         CHECK(bind(attachment, &late) == POLYGLUE_CLOSED_ATTACHMENT && empty(late));
         CHECK(polyglue_context_reference(attachment, &late) == POLYGLUE_CLOSED_ATTACHMENT && empty(late));
         CHECK(polyglue_attachment_await_closed(attachment, 0) == POLYGLUE_DRAIN_PENDING);

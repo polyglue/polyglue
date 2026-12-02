@@ -18,6 +18,7 @@ import polyglue.example.ledger.Member;
 import polyglue.example.ledger.Notifier;
 import polyglue.example.ledger.Receipt;
 import polyglue.example.ledger.Tier;
+import polyglue.example.ledger.Vault;
 import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
 import polyglue.support.ServiceRegistry;
@@ -112,9 +113,18 @@ public final class LedgerChecks {
 
         check(failure(bank.total(1, 1)) == PolyGlueStatus.MissingService, "A call on an empty slot fails with MissingService");
 
-        ServiceRegistry.set(Clock.class, new JavaClock());
-        check(Checks.verifyClock() == 1, "C++ calls the Java clock and waits for its async answer");
+        check(!ServiceRegistry.contains(Clock.class) && JavaClock.created() == 0, "Nothing creates the named clock before a call reaches its slot");
+        check(Checks.verifyClock() == 1, "The first C++ call creates the Java clock the IDL names and waits for its async answer");
+        check(Checks.verifyClock() == 1 && JavaClock.created() == 1, "Later calls reach the same clock, which was created once");
         ServiceRegistry.clear(Clock.class);
+        check(status(Checks::verifyClock) == PolyGlueStatus.MissingService && JavaClock.created() == 1, "A cleared slot is not filled again");
+
+        Vault vault = ServiceRegistry.get(Vault.class);
+        PolyGlueRuntimeError sealed = error(vault::open);
+        check(sealed.status() == PolyGlueStatus.ProviderFailed && "ledger.Vault".equals(sealed.details().operation()) && "create".equals(sealed.details().phase()), "A failed creation names the service and the create phase");
+        check(sealed.details().message().contains("Creating polyglue.example.ClosedVault for ledger.Vault failed: java.lang.IllegalStateException: The vault is sealed"), "A failed creation carries the constructor's message");
+        PolyGlueRuntimeError retried = error(vault::open);
+        check(retried.status() == PolyGlueStatus.MissingService && retried.details().message().contains("A failed creation is not retried"), "A later call explains that the creation is not retried");
     }
 
     // create() opens a new C++ bank each time, and shared() always returns the one shared bank, whose async operations Java awaits.
@@ -192,19 +202,6 @@ public final class LedgerChecks {
 
         String lastMessage() {
             return storedLastMessage;
-        }
-    }
-
-    // Answers later on another thread, so C++ waits for a Java future that another thread completes.
-    private static final class JavaClock implements Clock {
-        @Override
-        public Instant now() {
-            return NOW;
-        }
-
-        @Override
-        public CompletableFuture<Instant> later(Duration by) {
-            return CompletableFuture.supplyAsync(() -> NOW.plus(by));
         }
     }
 }

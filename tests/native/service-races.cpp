@@ -109,7 +109,7 @@ class ServiceRaces {
     void call() {
         while (!stopping.load(std::memory_order_acquire)) {
             polyglue_provider_call entered{};
-            const auto status = polyglue_provider_enter(reference, {{1}}, sizeof(Table), &entered);
+            const auto status = polyglue_provider_enter(reference, {{1}}, sizeof(Table), &entered, nullptr);
 
             if (status == POLYGLUE_MISSING_SERVICE) {
                 continue;

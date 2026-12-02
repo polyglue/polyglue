@@ -1,6 +1,11 @@
 #include <polyglue/service.h>
 
+#include <new>
+#include <string>
+#include <utility>
+
 #include "abi-boundary.hpp"
+#include "service-declarations.hpp"
 #include "service-key-reader.hpp"
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_runtime_context(polyglue_token* context) {
@@ -98,4 +103,34 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_observe(polyglue_token
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_observation_close(polyglue_token observation) {
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::closeObservation, observation);
+}
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_service_declare(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation) {
+    if (implementation.data == nullptr || implementation.size == 0 || implementation.size > POLYGLUE_MAX_SERVICE_IDENTITY_BYTES) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    polyglue::ServiceKey service;
+    const auto status = polyglue::ServiceKeyReader::read(key, service);
+
+    if (status != polyglue::Status::Ok) {
+        return polyglue::StatusCode::code(status);
+    }
+
+    try {
+        std::string name(reinterpret_cast<const char*>(implementation.data), static_cast<std::size_t>(implementation.size));
+        return polyglue::StatusCode::code(polyglue::ServiceDeclarations::instance().declare(service, language, std::move(name)));
+    } catch (const std::bad_alloc&) {
+        return POLYGLUE_RESOURCE_EXHAUSTED;
+    } catch (...) {
+        return POLYGLUE_INTERNAL_ERROR;
+    }
+}
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_service_bind_creator(uint32_t language, void* host, polyglue_service_creator create) {
+    try {
+        return polyglue::StatusCode::code(polyglue::ServiceDeclarations::instance().bind(language, host, create));
+    } catch (...) {
+        return POLYGLUE_INTERNAL_ERROR;
+    }
 }

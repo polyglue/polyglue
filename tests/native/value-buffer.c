@@ -112,7 +112,7 @@ static void verify_admitted_conversion(void) {
 
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_provider_create(context, &descriptor, &owner) == POLYGLUE_OK);
-    CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call) == POLYGLUE_OK);
+    CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call, NULL) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
     CHECK(polyglue_value_copy(context, POLYGLUE_VALUE_BYTES, (polyglue_bytes_view){NULL, 0}, &value) == POLYGLUE_CLOSED_CONTEXT);
     CHECK(polyglue_value_copy(owner, POLYGLUE_VALUE_BYTES, (polyglue_bytes_view){NULL, 0}, &value) == POLYGLUE_WRONG_HANDLE_KIND);

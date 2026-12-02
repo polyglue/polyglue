@@ -85,6 +85,11 @@ android {
         }
     }
 
+    // The app code holds the implementations the IDL names, because the generated bindings create them.
+    sourceSets.named("main") {
+        kotlin.directories.add("../shelter/app")
+    }
+
     sourceSets.named("androidTest") {
         kotlin.directories.addAll(listOf("../audio/android", "../registry/android", "../player/android", "../templates/android", "../greetings/android", "../subscriptions/android", "../collections/android", "../schedule/android", "../inventory/android", "../linked-modules/android", "../meter/android", "../shelter/android"))
     }

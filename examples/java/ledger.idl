@@ -68,10 +68,17 @@ interface Bank +cpp {
     async fail(): int32;
 }
 
-/// Java implements the clock and sets it in its service slot, so C++ reaches it there.
+/// Java implements the clock. The first call through its empty service slot creates the class named here, so C++ reaches it there without any setup.
+@java.implementation("polyglue.example.JavaClock")
 interface Clock +java {
     now(): timestamp;
     async later(by: duration): timestamp;
+}
+
+/// The vault names a Java class whose constructor fails, so its first call reports the failure with the constructor's message.
+@java.implementation("polyglue.example.ClosedVault")
+interface Vault +java {
+    open(): int32;
 }
 
 /// The checks only have static operations. They run on the C++ side.

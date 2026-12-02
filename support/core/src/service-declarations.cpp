@@ -1,0 +1,192 @@
+#include "service-declarations.hpp"
+
+#include <polyglue/status-code.hpp>
+#include <utility>
+
+namespace polyglue {
+
+ServiceDeclarations& ServiceDeclarations::instance() {
+    static ServiceDeclarations declarations;
+    return declarations;
+}
+
+Status ServiceDeclarations::declare(const ServiceKey& key, std::uint32_t language, std::string implementation) {
+    if (!knownLanguage(language) || implementation.empty()) {
+        return Status::InvalidArgument;
+    }
+
+    const std::lock_guard lock(storedMutex);
+    auto& service = services.try_emplace(key.identity, Service{key, {}, Phase::notStarted, false, {}, {}}).first->second;
+
+    if (!service.key.sameContract(key) || service.key.tableSize != key.tableSize) {
+        service.incompatible = true;
+        return service.key.sameContract(key) ? Status::IncompatibleAbi : Status::IncompatibleContract;
+    }
+
+    // Two copies of the same glue declare the same implementation, which is one declaration.
+    for (const auto& declaration : service.declarations) {
+        if (declaration.language == language && declaration.implementation == implementation) {
+            return Status::Ok;
+        }
+    }
+
+    service.declarations.push_back(Declaration{language, std::move(implementation)});
+    return Status::Ok;
+}
+
+Status ServiceDeclarations::bind(std::uint32_t language, void* host, polyglue_service_creator create) {
+    if (!knownLanguage(language) || create == nullptr) {
+        return Status::InvalidArgument;
+    }
+
+    const std::lock_guard lock(storedMutex);
+    creators.insert_or_assign(language, Creator{host, create});
+    return Status::Ok;
+}
+
+Status ServiceDeclarations::create(const ServiceKey& key, bool& created, std::string& message) {
+    created = false;
+    std::unique_lock lock(storedMutex);
+    const auto found = services.find(key.identity);
+
+    if (found == services.end() || found->second.declarations.empty()) {
+        return Status::Ok;
+    }
+
+    auto& service = found->second;
+    const auto& first = service.declarations.front();
+
+    if (service.incompatible || !service.key.sameContract(key)) {
+        message = "The implementation of " + key.identity + " was declared by bindings generated from another version of the IDL. Generate every binding of the app from the same IDL and rebuild the app binary";
+        return Status::IncompatibleContract;
+    }
+
+    if (service.phase == Phase::running && service.creator == std::this_thread::get_id()) {
+        message = "Creating " + describe(key.identity, first) + " called " + key.identity + " again before the creation finished. Do not call a service from the constructor of its own implementation";
+        return Status::ReentrantWait;
+    }
+
+    // Another thread is creating the service, so this call waits once for it, as a function-local static does.
+    if (service.phase == Phase::running) {
+        storedSettled.wait(lock, [&service] { return service.phase != Phase::running; });
+    }
+
+    if (service.phase == Phase::done) {
+        if (service.failure.empty()) {
+            return Status::Ok;
+        }
+
+        message = service.failure + ". A failed creation is not retried, so set the service in its slot, or fix the implementation and restart the app";
+        return Status::MissingService;
+    }
+
+    // Each binary links one implementation of a service. Two declaring languages mean the app linked glue it cannot choose between.
+    if (service.declarations.size() > 1) {
+        message = key.identity + " names its implementation in more than one language: " + describe(key.identity, first);
+
+        for (std::size_t index = 1; index < service.declarations.size(); ++index) {
+            message += " and " + languageName(service.declarations[index].language) + " class " + service.declarations[index].implementation;
+        }
+
+        message += ". The app can create only one, so keep one implementation annotation or link the bindings of only one of these languages";
+        return Status::InvalidState;
+    }
+
+    const auto declaration = first;
+    const auto creator = creators.find(declaration.language);
+
+    if (creator == creators.end()) {
+        message = "Nothing in this process can create " + describe(key.identity, declaration) + " yet. " + unboundAdvice(declaration.language);
+        return Status::NotReady;
+    }
+
+    const auto host = creator->second.host;
+    const auto create = creator->second.create;
+    service.phase = Phase::running;
+    service.creator = std::this_thread::get_id();
+    lock.unlock();
+
+    const polyglue_service_key abiKey{{reinterpret_cast<const std::uint8_t*>(key.identity.data()), key.identity.size()}, key.contract, key.tableSize};
+    const polyglue_bytes_view implementation{reinterpret_cast<const std::uint8_t*>(declaration.implementation.data()), declaration.implementation.size()};
+    polyglue_error_details* details = nullptr;
+    const auto reported = StatusCode::from(create(host, abiKey, implementation, &details));
+    std::string failure;
+
+    if (reported != Status::Ok) {
+        const auto text = details == nullptr ? polyglue_bytes_view{nullptr, 0} : polyglue_error_details_message(details);
+        failure = text.size == 0 ? "Creating " + describe(key.identity, declaration) + " failed with " + polyglue_status_name(StatusCode::code(reported)) : std::string(reinterpret_cast<const char*>(text.data), static_cast<std::size_t>(text.size));
+    }
+
+    polyglue_error_details_destroy(details);
+
+    // A failed creator is not retried, so later calls find the slot empty and fail with MissingService and the same explanation.
+    lock.lock();
+    service.phase = Phase::done;
+    service.creator = {};
+    service.failure = failure;
+    lock.unlock();
+    storedSettled.notify_all();
+
+    if (reported != Status::Ok) {
+        message = failure;
+        return reported == Status::MissingService || reported == Status::NotReady || reported == Status::ResourceExhausted ? reported : Status::ProviderFailed;
+    }
+
+    created = true;
+    return Status::Ok;
+}
+
+std::string ServiceDeclarations::implementation(const std::string& identity) {
+    const std::lock_guard lock(storedMutex);
+    const auto found = services.find(identity);
+    return found == services.end() || found->second.declarations.empty() ? std::string() : describe(identity, found->second.declarations.front());
+}
+
+void ServiceDeclarations::settle(const std::string& identity) {
+    const std::lock_guard lock(storedMutex);
+    const auto found = services.find(identity);
+
+    if (found != services.end() && found->second.phase == Phase::notStarted) {
+        found->second.phase = Phase::done;
+    }
+}
+
+bool ServiceDeclarations::knownLanguage(std::uint32_t language) noexcept {
+    return language >= POLYGLUE_SERVICE_LANGUAGE_KOTLIN && language <= POLYGLUE_SERVICE_LANGUAGE_CSHARP;
+}
+
+std::string ServiceDeclarations::languageName(std::uint32_t language) {
+    switch (language) {
+        case POLYGLUE_SERVICE_LANGUAGE_KOTLIN:
+            return "Kotlin";
+        case POLYGLUE_SERVICE_LANGUAGE_JAVA:
+            return "Java";
+        case POLYGLUE_SERVICE_LANGUAGE_SWIFT:
+            return "Swift";
+        case POLYGLUE_SERVICE_LANGUAGE_OBJC:
+            return "Objective-C";
+        case POLYGLUE_SERVICE_LANGUAGE_DART:
+            return "Dart";
+        case POLYGLUE_SERVICE_LANGUAGE_JAVASCRIPT:
+            return "JavaScript";
+        case POLYGLUE_SERVICE_LANGUAGE_PYTHON:
+            return "Python";
+        default:
+            return "C#";
+    }
+}
+
+// Each host binds its creator when it loads the app binary, so the advice names what that host must do first.
+std::string ServiceDeclarations::unboundAdvice(std::uint32_t language) {
+    if (language == POLYGLUE_SERVICE_LANGUAGE_KOTLIN || language == POLYGLUE_SERVICE_LANGUAGE_JAVA) {
+        return "The JVM binds the creator when it loads the app binary, so load it from the JVM with System.loadLibrary before the first call, or set the service in its slot";
+    }
+
+    return languageName(language) + " cannot create named implementations yet, so set the service in its slot";
+}
+
+std::string ServiceDeclarations::describe(const std::string& identity, const Declaration& declaration) {
+    return "the " + languageName(declaration.language) + " class " + declaration.implementation + " named for " + identity;
+}
+
+}  // namespace polyglue

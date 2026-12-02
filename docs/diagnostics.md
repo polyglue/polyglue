@@ -44,6 +44,8 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `GENERIC_PARAMETER_CONFLICT` | error | A generic parameter name conflicts with another name. | Rename the generic parameter. |
 | `IDL_LITERAL_OR_LIMIT` | error | An IDL literal is malformed or the source exceeds a parser limit. | Fix the literal or reduce the nesting at the reported location. |
 | `IDL_SYNTAX` | error | The IDL source does not follow the grammar. | Fix the syntax at the reported location. |
+| `IMPLEMENTATION_CONFLICT` | error | An interface names implementations in two languages that share one host. | Keep one of the two `@<language>.implementation` annotations. |
+| `IMPLEMENTATION_LANGUAGE` | error | An interface names an implementation in a language its markers exclude. | Add the language's marker to the interface or remove the annotation. |
 | `IMPORT_CONFLICT` | error | An import conflicts with a local declaration or another import. | Use an alias for the import. |
 | `INHERITANCE_CYCLE` | error | Interfaces inherit from each other in a cycle. | Remove one of the base declarations. |
 | `INHERITED_OPERATION_CONFLICT` | error | A derived interface redeclares an inherited operation differently. | Match the inherited signature or rename the operation. |

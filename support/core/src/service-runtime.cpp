@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "runtime.hpp"
+#include "service-declarations.hpp"
 
 namespace polyglue {
 
@@ -63,6 +64,7 @@ Status Runtime::setService(const ServiceKey& key, detail::Token provider) {
         }
 
         services.install(*slot, std::move(target), displaced, signaled);
+        ServiceDeclarations::instance().settle(key.identity);
     }
 
     // The replaced implementation is released after the lock, once its admitted calls let go of it.
@@ -240,6 +242,61 @@ Status Runtime::openProcessContext() {
 
 bool Runtime::isProcessContext(std::uint64_t context) const noexcept {
     return processControl.ticket != 0 && context == processControl.context;
+}
+
+// A call through the empty slot of a service the IDL names an implementation for creates that implementation first. Only a call creates it, never a get or a contains, and the creator runs without the runtime lock.
+Status Runtime::createService(detail::Token owner, polyglue_error_details** details) {
+    ServiceKey key;
+
+    {
+        const std::lock_guard lock(storedMutex);
+
+        if (check(owner, TicketKind::service) != Status::Ok) {
+            return Status::Ok;
+        }
+
+        ServiceTicket ticket;
+        std::shared_ptr<Provider> provider;
+
+        if (findService(owner, ticket) != Status::Ok || services.resolve(ticket.key, provider) == Status::Ok) {
+            return Status::Ok;
+        }
+
+        key = ticket.key;
+    }
+
+    bool created = false;
+    std::string message;
+    const auto status = ServiceDeclarations::instance().create(key, created, message);
+
+    if (status != Status::Ok) {
+        publishCreation(details, status, key.identity, message);
+        return status;
+    }
+
+    if (!created) {
+        return Status::Ok;
+    }
+
+    // A creator that returned Ok must have set the slot, so an empty slot here is a broken creator.
+    {
+        const std::lock_guard lock(storedMutex);
+        std::shared_ptr<Provider> provider;
+
+        if (services.resolve(key, provider) == Status::Ok) {
+            return Status::Ok;
+        }
+    }
+
+    publishCreation(details, Status::InternalError, key.identity, "Creating " + ServiceDeclarations::instance().implementation(key.identity) + " returned without setting the service. The generated creator must set it, so regenerate the bindings of " + key.identity);
+    return Status::InternalError;
+}
+
+void Runtime::publishCreation(polyglue_error_details** details, Status status, const std::string& identity, const std::string& message) {
+    const polyglue_bytes_view operation{reinterpret_cast<const std::uint8_t*>(identity.data()), identity.size()};
+    const polyglue_bytes_view phase{reinterpret_cast<const std::uint8_t*>("create"), 6};
+    const polyglue_bytes_view text{reinterpret_cast<const std::uint8_t*>(message.data()), message.size()};
+    polyglue_error_details_publish(details, StatusCode::code(status), operation, phase, text);
 }
 
 Status Runtime::findCallable(detail::Token token, std::shared_ptr<Provider>& provider) const {

@@ -144,6 +144,27 @@ val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 ServiceRegistry.set(Loader::class, DiskLoader(), scope)
 ```
 
+## Create a service on first use
+
+Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nothing in Kotlin has to run first, so C++ can call it at startup.
+
+```idl
+@kotlin.implementation("com.example.app.DiskLoader")
+interface Loader +kotlin {
+    async load(path: string): bytes;
+}
+```
+
+```kotlin
+class DiskLoader : Loader, CoroutineScope {
+    override val coroutineContext = SupervisorJob() + Dispatchers.IO
+
+    override suspend fun load(path: String): ByteArray = java.io.File(path).readBytes()
+}
+```
+
+The class needs a constructor without arguments. An interface with async operations needs a class that is also a `CoroutineScope`, and its async operations run there. The creation happens once, on the calling thread. A `set` before the first call wins, `get` and `contains` never create, and after `clear` the class is not created again. On Android, keep the class in the app's own code, because the generated binding creates it. [Create an implementation on first use](../cross-layer-calls.md#-create-an-implementation-on-first-use) has the full rules.
+
 ## Observe a service
 
 Read a service's data through its methods. The implementation owns that data and protects it with its own lock. After the data changes, tell the observers.

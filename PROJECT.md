@@ -140,7 +140,8 @@ Always write the product name as PolyGlue in documentation and user-facing text.
   - [14.5 Observation](#145-observation)
   - [14.6 Example: a media player](#146-example-a-media-player)
   - [14.7 Failure semantics](#147-failure-semantics)
-  - [14.8 Service tests](#148-service-tests)
+  - [14.8 Implementations created on first use](#148-implementations-created-on-first-use)
+  - [14.9 Service tests](#149-service-tests)
 - [15. Language backends](#15-language-backends)
   - [15.1 Common backend contract](#151-common-backend-contract)
   - [15.2 C](#152-c)
@@ -1876,6 +1877,7 @@ interface SpatialRenderer {
 - `@<target>.name("...")` takes one string on the public declaration kinds that target supports. The target namespaces are `c`, `cpp`, `java`, `kotlin`, `objc`, `swift`, `python`, `dart`, `csharp`, `javascript` and `typescript`. Flutter reuses Dart names. WASM identifiers are internal and derived. Swift callable names follow the grammar in section 7.8.
 - `@swift.label("...")` takes one string on a logical parameter.
 - `@objc.selector("...")` takes one complete selector, including the real synthetic error and completion parameters, validated against the lowering.
+- `@<language>.implementation("...")` names the class that implements an interface in one language. Section 14.8 states the contract.
 - `@swift.main_actor` is a zero-argument marker on a Swift-exposed interface or operation. It is valid only when the effective thread policy is `main`. It cannot turn another executor into the main executor or weaken an inherited restriction.
 - `@platform.apple` takes a nonempty subset of `ios`, `macos`, `tvos`, `watchos`, `visionos` and `catalyst` minimum-version strings. iPadOS shares `ios`. Unknown keys, duplicates and malformed versions fail. Omitting a platform does not make it unavailable. Effective availability is never wider than the containing type, inherited requirement or signature dependencies. An explicit wider claim fails, and omitted metadata takes the intersection. Availability constrains emission and admission, not canonical identity.
 
@@ -3560,14 +3562,38 @@ Swift on Apple platforms, Kotlin on Android or JS in the browser implements it o
 | Host of the current implementation detached | The slot is cleared, and later calls fail with `MISSING_SERVICE` |
 | Synchronous call into a thread-bound implementation from another thread | `UNSUPPORTED_SYNC` before entry |
 | The current implementation fails or is canceled | That outcome, with no other implementation tried |
+| The implementation named in the IDL fails while it is created | `PROVIDER_FAILED` for that call, then `MISSING_SERVICE` |
 
-### 14.8 Service tests
+### 14.8 Implementations created on first use
+
+An interface can name the class that implements it in one language. That language's generated code then creates it the first time a call reaches the empty slot, so no layer has to set it before another layer calls it.
+
+```text
+@kotlin.implementation("com.example.app.TokenStore")
+interface TokenStore +kotlin {
+    token(): string;
+    async refresh(): string;
+}
+```
+
+- `@<language>.implementation("Name")` exists for `kotlin`, `java`, `swift`, `objc`, `dart`, `javascript`, `python` and `csharp`, on interfaces only, each at most once. Kotlin, Java and C# take a dotted class name, Swift a type name with an optional module, Objective-C, Dart and JS a class name and Python a module path and class. Kotlin and Java names cannot use a Java keyword. A malformed name fails with `ANNOTATION_ARGUMENTS`, and an interface with only static operations or a callback fails with `ANNOTATION_PLACEMENT`.
+- The language must be allowed to implement the interface. Implementation markers that exclude it fail with `IMPLEMENTATION_LANGUAGE`. Swift and Objective-C share one host, and so do Kotlin and Java, so an interface that names both of a pair fails with `IMPLEMENTATION_CONFLICT`. C# and Python cannot name an implementation of an interface with async operations, which fails with `NATIVE_UNSUPPORTED`.
+- The creation happens at most once per process, on the first call admitted through the empty slot, in any language, on the calling thread. `get`, `contains` and `observe` never create. A `set` before that first call wins, and the named class is never created. `clear` empties the slot for good: a later call fails with `MISSING_SERVICE` and nothing is created again.
+- While the creation runs, other threads that call through the slot wait for it once, as a function-local static does. A call through the same slot from inside the creation fails with `REENTRANT_WAIT`. A creation that fails or throws gives `PROVIDER_FAILED` to the call that started it and is not retried. A creation that returns without setting the slot gives `INTERNAL_ERROR`. A language whose creator has not been bound in the process gives `NOT_READY` and leaves the service waiting for its first call, and two languages that declare one service give `INVALID_STATE`.
+- Every failed creation tells the caller what happened and what to do. Admission publishes owned error details through the `details` output of `polyglue_provider_enter`, which every generated synchronous call passes on, with the service identity as the operation and `create` as the phase. `NOT_READY` names the class and the step the host must take first, such as loading the app binary from the JVM. `PROVIDER_FAILED` carries the creator's own message, which on the JVM names the class and the exception it threw. A later call gets `MISSING_SERVICE` with the same explanation and the advice to set the service or fix the class. `INVALID_STATE` names every declaring language and class, `REENTRANT_WAIT` says the constructor called its own service, `INCOMPATIBLE_CONTRACT` says the bindings come from different versions of the IDL and `INTERNAL_ERROR` says the creator returned without setting the service. Adding this output changed the signature of `polyglue_provider_enter`, so `POLYGLUE_ABI_VERSION` is 2, and a table or descriptor built for version 1 fails with `INCOMPATIBLE_ABI`.
+- The generated glue declares each named implementation while the app binary loads, through `polyglue_service_declare(key, language, name)` in `polyglue/service.h`. Each language binds the creator that knows its classes through `polyglue_service_bind_creator(language, host, create)`. The declarations live outside the process runtime, so loading the binary never creates it. A declaration from glue built for another contract makes the first call fail with `INCOMPATIBLE_CONTRACT`.
+- On the JVM, the binding of the interface gets a static `createImplementation()` that constructs the class and sets it, so the compiler checks that the class exists and implements the interface. A Kotlin implementation of an interface with async operations must also be a `CoroutineScope`, which runs its async operations. `JNI_OnLoad` finds the bindings while the app's class loader is current and binds the creator. The creation runs on the calling thread, attached to the JVM for the call when needed, and a binding class that is missing from the app gives `MISSING_SERVICE`.
+
+Status: Kotlin and Java create their named implementations, as the Kotlin desktop JVM, the Android emulator and the Java workflows prove with C++ calling the service before any JVM code touches it. Swift, Objective-C, Dart, JS, Python and C# reject their annotation with `NATIVE_UNSUPPORTED` until their creators exist. A synchronous caller in C, C++, Kotlin and Java receives the message of a failed creation in its error details, while an async call that starts the creation receives only the status, because async operations carry no error details yet. Clearing the slots of a detached host does not yet reset its creations.
+
+### 14.9 Service tests
 
 - Set, get, contains and clear, a reference obtained before the first set and calls on an empty slot.
 - Replacement during admitted calls: the running call keeps its implementation, the next call reaches the new one and the old one is released once.
 - Observation after set, clear and notify, coalescing, closing from inside a handler and destroy after the last signal.
 - Host detach clearing only that host's slots and closing its observations. Isolate restart and a new WASM instance start empty.
 - Contract mismatch and implementations from another context.
+- A named implementation created once by concurrent first calls, never by `get` or `contains`, not after a `set` or `clear`, and failing, reentrant, empty, unbound and conflicting creations.
 - Concurrent set, clear, call, notify and observation close under the thread sanitizer, with every release outside locks.
 
 ## 15. Language backends

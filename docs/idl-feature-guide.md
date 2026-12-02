@@ -30,6 +30,7 @@ When a language does not generate a feature yet, a 🚫 line says so in its plac
 | [Interfaces you implement](#-interfaces-you-implement) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Records, enums, flags, optionals](#-records-enums-flags-and-optionals) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Service slots](#-service-slots) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Implementations created on first use](#-create-a-service-on-first-use) | 🚫 | 🚫 | 🚫 | 🚫 | ✅ | ✅ | 🚫 | 🚫 | 🚫 | 🚫 |
 | [Async calls](#-async-an-http-request) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | [Async implementations](#-implementing-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
@@ -625,6 +626,46 @@ using PolyGlue;
 
 var library = ServiceRegistry.Get<Library>();
 ```
+
+### 🪄 Create a Service on First Use
+
+An interface can name the Kotlin or Java class that implements it. PolyGlue creates that class the first time any language calls through the empty slot, so no layer has to set it first.
+
+📄 **IDL · Name the Kotlin Implementation**
+
+```text
+@kotlin.implementation("com.example.app.AndroidTokenStore")
+interface TokenStore +kotlin {
+    token(): string;
+}
+```
+
+🤖 **Kotlin · Implement the Token Store**
+
+```kotlin
+class AndroidTokenStore : TokenStore {
+    override fun token(): String = "token"
+}
+```
+
+☕ **Java · Implement the Token Store** (with `+java` and `@java.implementation("com.example.app.JavaTokenStore")`)
+
+```java
+public final class JavaTokenStore implements TokenStore {
+    @Override
+    public String token() {
+        return "token";
+    }
+}
+```
+
+🟦 **C++ · Call It Before Kotlin or Java Runs**
+
+```cpp
+auto token = polyglue::ServiceRegistry::get<shop::TokenStore>()->token();
+```
+
+Swift, Objective-C, Dart, JavaScript, Python and C# cannot name an implementation yet. [Create an implementation on first use](cross-layer-calls.md#-create-an-implementation-on-first-use) has the rules.
 
 ## ⏳ Async: an HTTP request
 

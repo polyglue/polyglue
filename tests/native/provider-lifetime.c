@@ -83,10 +83,10 @@ int main(void) {
     CHECK(polyglue_context_release(otherContext) == POLYGLUE_OK);
 
     polyglue_provider_call call = {0};
-    CHECK(polyglue_provider_enter(owner, wrongContract, sizeof(table), &call) == POLYGLUE_INCOMPATIBLE_CONTRACT);
+    CHECK(polyglue_provider_enter(owner, wrongContract, sizeof(table), &call, NULL) == POLYGLUE_INCOMPATIBLE_CONTRACT);
     CHECK(call.pin.ticket == 0 && call.table == NULL);
-    CHECK(polyglue_provider_enter(owner, contract, sizeof(polyglue_abi_header), &call) == POLYGLUE_INCOMPATIBLE_ABI);
-    CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call) == POLYGLUE_OK);
+    CHECK(polyglue_provider_enter(owner, contract, sizeof(polyglue_abi_header), &call, NULL) == POLYGLUE_INCOMPATIBLE_ABI);
+    CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call, NULL) == POLYGLUE_OK);
     const number_provider* typed = (const number_provider*)call.table;
     CHECK(typed->read(call.cookie, -1, &result) == POLYGLUE_PROVIDER_FAILED && result == 0);
     CHECK(polyglue_provider_release(call.pin) == POLYGLUE_WRONG_HANDLE_KIND);
@@ -97,7 +97,7 @@ int main(void) {
     CHECK(polyglue_provider_release(second) == POLYGLUE_OK);
     CHECK(state.destructions == 0);
     polyglue_provider_call rejected = {0};
-    CHECK(polyglue_provider_enter(second, contract, sizeof(table), &rejected) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_provider_enter(second, contract, sizeof(table), &rejected, NULL) == POLYGLUE_STALE_HANDLE);
     CHECK(typed->read(call.cookie, 17, &result) == POLYGLUE_OK && result == 17);
     CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
     CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_STALE_HANDLE);

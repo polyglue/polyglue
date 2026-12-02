@@ -62,12 +62,12 @@ int main(void) {
     }
 
     polyglue_provider_call call = {{{0, 0}, 0, 0}, NULL, NULL};
-    CHECK(polyglue_provider_enter(owner, base, sizeof(base_table), &call) == POLYGLUE_OK);
+    CHECK(polyglue_provider_enter(owner, base, sizeof(base_table), &call, NULL) == POLYGLUE_OK);
     CHECK(call.table == &table.base.header && call.cookie == &destroyed);
     CHECK(((const base_table*)call.table)->name(call.cookie, &value) == POLYGLUE_OK && value == 7);
     CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
 
-    CHECK(polyglue_provider_enter(owner, derived, sizeof(derived_table), &call) == POLYGLUE_OK);
+    CHECK(polyglue_provider_enter(owner, derived, sizeof(derived_table), &call, NULL) == POLYGLUE_OK);
     CHECK(call.table == &table.header && ((const derived_table*)call.table)->age(call.cookie, &value) == POLYGLUE_OK && value == 9);
     CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
 
@@ -75,7 +75,7 @@ int main(void) {
     CHECK(polyglue_provider_supports(owner, derived, sizeof(derived_table)) == POLYGLUE_OK);
     CHECK(polyglue_provider_supports(owner, unrelated, sizeof(base_table)) == POLYGLUE_INCOMPATIBLE_CONTRACT);
     CHECK(polyglue_provider_supports(owner, base, sizeof(derived_table)) == POLYGLUE_INCOMPATIBLE_ABI);
-    CHECK(polyglue_provider_enter(owner, base, sizeof(derived_table), &call) == POLYGLUE_INCOMPATIBLE_ABI);
+    CHECK(polyglue_provider_enter(owner, base, sizeof(derived_table), &call, NULL) == POLYGLUE_INCOMPATIBLE_ABI);
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK && destroyed == 1);
     CHECK(polyglue_provider_supports(owner, base, sizeof(base_table)) == POLYGLUE_STALE_HANDLE);
 

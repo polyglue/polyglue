@@ -1,0 +1,72 @@
+import pytest
+
+from polyglue.compiler import Compiler
+from polyglue.semantic_error import SemanticError
+
+SOURCE = """
+@kotlin.implementation("app.KotlinClock")
+@java.implementation("app.JavaLedger")
+interface Clock +kotlin +java +cpp {
+    now(): int64;
+    async later(by: int64): int64;
+}
+"""
+
+
+def generate(tmp_path, source: str, target: str):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: shop}\nsources: [shop.idl]\ntargets:\n  cpp: {}\n  kotlin: {package: app.shop}\n  java: {package: app.shop}\n  swift: {}\n", encoding="utf-8")
+    (tmp_path / "shop.idl").write_text(source, encoding="utf-8")
+    output = tmp_path / target
+    Compiler.from_file(config).generate(target, output)
+    return output
+
+
+def text(output, suffix: str) -> str:
+    return next(path for path in output.rglob(f"*{suffix}")).read_text(encoding="utf-8")
+
+
+def test_kotlin_and_java_bindings_create_the_named_class_and_declare_it_in_the_jni_glue(tmp_path):
+    source = SOURCE.replace('@java.implementation("app.JavaLedger")\n', "")
+    kotlin = generate(tmp_path / "kotlin", source, "kotlin")
+    binding = text(kotlin, "ClockBinding.kt")
+    glue = text(kotlin, "shop-kotlin.cpp")
+    assert "    @JvmStatic\n    fun createImplementation() {\n        val implementation = app.KotlinClock()\n        set(implementation, implementation)\n" in binding
+    assert 'const polyglue_jni::Creators::Declaration shopClockCreator{shop_clock_service_key(), POLYGLUE_SERVICE_LANGUAGE_KOTLIN, "app.KotlinClock", "app/shop/ClockBinding"};' in glue
+
+    source = SOURCE.replace('@kotlin.implementation("app.KotlinClock")\n', "").replace("    async later(by: int64): int64;\n", "")
+    java = generate(tmp_path / "java", source, "java")
+    assert "    static void createImplementation() {\n        new ClockBinding().set(new app.JavaLedger());\n" in text(java, "ClockBinding.java")
+    assert 'POLYGLUE_SERVICE_LANGUAGE_JAVA, "app.JavaLedger", "app/shop/ClockBinding"};' in text(java, "shop-java.cpp")
+
+    plain = generate(tmp_path / "plain", source.replace('@java.implementation("app.JavaLedger")\n', ""), "java")
+    assert "createImplementation" not in text(plain, "ClockBinding.java") and "Creators::Declaration" not in text(plain, "shop-java.cpp")
+
+
+def test_a_target_that_cannot_create_its_named_implementation_rejects_it(tmp_path):
+    with pytest.raises(SemanticError, match="Creating the implementation named by @swift.implementation is not implemented yet for the swift target") as raised:
+        generate(tmp_path, '@swift.implementation("ShopClock")\ninterface Clock { now(): int64; }\n', "swift")
+
+    assert raised.value.code == "NATIVE_UNSUPPORTED"
+
+
+@pytest.mark.parametrize(
+    ("source", "code", "message"),
+    [
+        ('@kotlin.implementation("app.Clock")\ninterface Clock +cpp { static count(): int32; }', "ANNOTATION_PLACEMENT", "only static operations"),
+        ('@kotlin.implementation("app.Clock")\ncallback Done(): void;', "ANNOTATION_PLACEMENT", "@kotlin.implementation is not allowed on a callback"),
+        ('@kotlin.implementation("app..Clock")\ninterface Clock { now(): int64; }', "ANNOTATION_ARGUMENTS", "expects a class name such as com.example.app.TokenStore, not app..Clock"),
+        ('@java.implementation("app.class.Clock")\ninterface Clock { now(): int64; }', "ANNOTATION_ARGUMENTS", "not app.class.Clock"),
+        ('@python.implementation("Clock")\ninterface Clock { now(): int64; }', "ANNOTATION_ARGUMENTS", "a module path and class"),
+        ('@kotlin.implementation("app.Clock")\ninterface Clock +cpp { now(): int64; }', "IMPLEMENTATION_LANGUAGE", "Clock is marked \\+cpp, so Kotlin cannot implement it. Add \\+kotlin or remove @kotlin.implementation"),
+        ('@csharp.implementation("App.Clock")\ninterface Clock { async now(): int64; }', "NATIVE_UNSUPPORTED", "C# implementations of interfaces with async operations"),
+        ('@swift.implementation("Clock")\n@objc.implementation("APPClock")\ninterface Clock { now(): int64; }', "IMPLEMENTATION_CONFLICT", "Clock names implementations in Swift and Objective-C"),
+        (SOURCE, "IMPLEMENTATION_CONFLICT", "Clock names implementations in Kotlin and Java"),
+    ],
+)
+def test_named_implementations_are_validated_against_their_language_and_interface(tmp_path, source, code, message):
+    with pytest.raises(SemanticError, match=message) as raised:
+        generate(tmp_path, source, "cpp")
+
+    assert raised.value.code == code

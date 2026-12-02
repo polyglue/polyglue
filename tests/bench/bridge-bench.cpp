@@ -146,7 +146,7 @@ class BridgeBench {
 
     static void callProvider() {
         polyglue_provider_call call{};
-        CHECK(polyglue_provider_enter(provider, contract, sizeof(Table), &call) == POLYGLUE_OK);
+        CHECK(polyglue_provider_enter(provider, contract, sizeof(Table), &call, nullptr) == POLYGLUE_OK);
         sink += reinterpret_cast<const Table*>(call.table)->call(call.cookie, 7);
         CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
     }

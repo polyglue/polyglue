@@ -1,5 +1,7 @@
 #include <polyglue/jni-load.h>
 
+#include <polyglue/jni-creators.hpp>
+
 extern "C" JNIEXPORT jint JNICALL polyglue_jni_on_load(JavaVM* vm) {
     JNIEnv* env = nullptr;
 
@@ -7,7 +9,7 @@ extern "C" JNIEXPORT jint JNICALL polyglue_jni_on_load(JavaVM* vm) {
         return JNI_ERR;
     }
 
-    return JNI_VERSION_1_6;
+    return polyglue::jni::Creators::load(vm, env);
 }
 
 #ifdef POLYGLUE_JNI_ON_LOAD

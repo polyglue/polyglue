@@ -19,7 +19,7 @@ dependencyLocking {
 kotlin {
     jvmToolchain(17)
     sourceSets.named("main") {
-        kotlin.srcDirs("../shelter/android", "../greetings/android", "../camera/kotlin")
+        kotlin.srcDirs("../shelter/app", "../shelter/android", "../greetings/android", "../camera/kotlin")
     }
 }
 

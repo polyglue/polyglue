@@ -45,6 +45,13 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
         throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.UnsupportedCapability);
 {% endif %}
     }
+{% if interface.implementation %}
+
+    // The first call through the empty service slot calls this from native code, so {{ interface.implementation }} is created once and never by the application.
+    static void createImplementation() {
+        new {{ profile.binding(interface) }}().set(new {{ interface.implementation }}());
+    }
+{% endif %}
 
     @Override
     public {{ interface.cpp_name }} get() {

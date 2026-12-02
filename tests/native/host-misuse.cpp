@@ -96,7 +96,7 @@ class HostMisuseTest {
         CHECK_STATUS(polyglue_provider_release(owner), POLYGLUE_OK);
         CHECK_STATUS(polyglue_provider_release(owner), POLYGLUE_STALE_HANDLE);
         polyglue_provider_call call{};
-        CHECK_STATUS(polyglue_provider_enter(owner, contract, sizeof(table), &call), POLYGLUE_STALE_HANDLE);
+        CHECK_STATUS(polyglue_provider_enter(owner, contract, sizeof(table), &call, nullptr), POLYGLUE_STALE_HANDLE);
         CHECK_STATUS(polyglue_value_release(bytesOwner), POLYGLUE_OK);
         CHECK_STATUS(polyglue_value_release(bytesOwner), POLYGLUE_STALE_HANDLE);
         CHECK_STATUS(polyglue_data_release(data), POLYGLUE_OK);

@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define POLYGLUE_ABI_VERSION 1u
+#define POLYGLUE_ABI_VERSION 2u
 #define POLYGLUE_OK 0u
 #define POLYGLUE_INVALID_ARGUMENT 1u
 #define POLYGLUE_INVALID_DESCRIPTOR 2u
@@ -146,7 +146,11 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_upgrade(polyglue_token 
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_retain(polyglue_token weak, polyglue_token* retained);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_release(polyglue_token weak);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_revoke(polyglue_token lease);
-POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_enter(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize, polyglue_provider_call* call);
+/* Owned details of a failed call. polyglue/error-details.h declares the functions that read and destroy them. */
+typedef struct polyglue_error_details polyglue_error_details;
+
+/* Admits a call and pins its implementation. When the call reaches the empty slot of a service whose implementation the IDL names, admission creates it first, and a failed creation publishes what happened and what to do into the optional details output. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_enter(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize, polyglue_provider_call* call, polyglue_error_details** details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_leave(polyglue_token pin);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_supports(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize);
 

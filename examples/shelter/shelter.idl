@@ -50,6 +50,19 @@ interface Clinic +cpp {
     ask(watch: Watch, cancellation: CancellationToken): bool;
 }
 
+/// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.
+@kotlin.implementation("polyglue.example.KotlinGroomer")
+interface Groomer +kotlin {
+    async groom(name: string): string;
+}
+
+/// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.
+@kotlin.implementation("polyglue.example.KotlinKennel")
+interface Kennel +kotlin {
+    open(): string;
+}
+
 interface Setup +cpp {
     static install(): void;
+    static verifyGroomer(): int32;
 }

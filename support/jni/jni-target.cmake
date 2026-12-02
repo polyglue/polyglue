@@ -1,7 +1,7 @@
 # The support defines JNI_OnLoad for the app binary. An app binary with its own JNI_OnLoad turns this off and returns polyglue_jni_on_load(vm) from it.
 option(POLYGLUE_JNI_ON_LOAD "Define JNI_OnLoad in the PolyGlue JNI support" ON)
 
-add_library(polyglue-jni OBJECT "${CMAKE_CURRENT_LIST_DIR}/load.cpp" "${CMAKE_CURRENT_LIST_DIR}/owner.cpp" "${CMAKE_CURRENT_LIST_DIR}/async-consumer.cpp" "${CMAKE_CURRENT_LIST_DIR}/services.cpp" "${CMAKE_CURRENT_LIST_DIR}/cancellation.cpp" "${CMAKE_CURRENT_LIST_DIR}/data.cpp" "${CMAKE_CURRENT_LIST_DIR}/stream.cpp")
+add_library(polyglue-jni OBJECT "${CMAKE_CURRENT_LIST_DIR}/load.cpp" "${CMAKE_CURRENT_LIST_DIR}/creators.cpp" "${CMAKE_CURRENT_LIST_DIR}/owner.cpp" "${CMAKE_CURRENT_LIST_DIR}/async-consumer.cpp" "${CMAKE_CURRENT_LIST_DIR}/services.cpp" "${CMAKE_CURRENT_LIST_DIR}/cancellation.cpp" "${CMAKE_CURRENT_LIST_DIR}/data.cpp" "${CMAKE_CURRENT_LIST_DIR}/stream.cpp")
 add_library(polyglue::jni ALIAS polyglue-jni)
 target_include_directories(polyglue-jni PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include")
 target_compile_features(polyglue-jni PUBLIC cxx_std_20)

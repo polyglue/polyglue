@@ -247,13 +247,13 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_revoke(polyglue_token
     return AbiBoundary::callRuntime(&Runtime::retire, lease, TicketKind::lease);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_enter(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize, polyglue_provider_call* call) {
-    if (!AbiBoundary::aligned(call)) {
+extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_enter(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize, polyglue_provider_call* call, polyglue_error_details** details) {
+    if (!AbiBoundary::aligned(call) || (details != nullptr && !AbiBoundary::aligned(details))) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
     *call = {};
-    return AbiBoundary::callRuntime(&Runtime::enter, owner, contract, tableSize, *call);
+    return AbiBoundary::callRuntime(&Runtime::enter, owner, contract, tableSize, *call, details);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_supports(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize) {

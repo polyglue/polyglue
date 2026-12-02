@@ -356,6 +356,12 @@ Status Runtime::awaitContext(detail::Token control, std::uint64_t timeoutMillise
 }
 
 Status Runtime::lease(detail::Token owner, std::uint32_t flags, detail::Token& lease) {
+    const auto created = createService(owner, nullptr);
+
+    if (created != Status::Ok) {
+        return created;
+    }
+
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Provider> provider;
     const auto dynamic = check(owner, TicketKind::service) == Status::Ok;
@@ -534,7 +540,13 @@ Status Runtime::forget(detail::Token weak) {
     return Status::Ok;
 }
 
-Status Runtime::enter(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call) {
+Status Runtime::enter(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call, polyglue_error_details** details) {
+    const auto created = createService(owner, details);
+
+    if (created != Status::Ok) {
+        return created;
+    }
+
     for (;;) {
         std::shared_ptr<Provider> candidate;
 
@@ -619,6 +631,12 @@ Status Runtime::admit(detail::Token owner, const std::shared_ptr<Provider>& prov
 
 // A support check never enters the provider, so it needs no executor and consumes no one-shot lease.
 Status Runtime::supports(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize) {
+    const auto created = createService(owner, nullptr);
+
+    if (created != Status::Ok) {
+        return created;
+    }
+
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Provider> provider;
     const auto status = findCallable(owner, provider);

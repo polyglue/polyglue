@@ -172,6 +172,7 @@ static polyglue_status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in operat
 #include <polyglue/data.h>
 #include <polyglue/float-word.hpp>
 #include <polyglue/uuid-abi.hpp>
+#include <polyglue/jni-creators.hpp>
 #include <polyglue/jni-provider.hpp>
 #include <polyglue/jni-services.hpp>
 #include <polyglue/word-references.hpp>
@@ -362,6 +363,14 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_jvm_tabl
 {% endfor %}
 {% endfilter %}
 };
+{% set created = plan.interfaces | selectattr("implementation") | list %}
+{% if created %}
+
+// The implementations the IDL names, declared while the app binary loads. The first call through an empty service slot creates one through its binding's createImplementation.
+{% for interface in created %}
+const polyglue_jni::Creators::Declaration {{ (interface.c_name ~ "_creator") | camel }}{ {{- interface.c_name }}_service_key(), POLYGLUE_SERVICE_LANGUAGE_{{ profile.language | upper }}, "{{ interface.implementation }}", "{{ profile.package.replace(".", "/") }}/{{ profile.binding(interface) }}"};
+{% endfor %}
+{% endif %}
 
 }  // namespace {{ plan.namespace }}::detail
 

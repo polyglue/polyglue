@@ -2,6 +2,7 @@
 #define POLYGLUE_RUNTIME_HPP
 
 #include <polyglue/async.h>
+#include <polyglue/error-details.h>
 #include <polyglue/value.h>
 #include <polyglue/status.hpp>
 #include <polyglue/token.hpp>
@@ -10,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -67,7 +69,7 @@ class Runtime {
     Status upgrade(detail::Token weak, detail::Token& owner, std::uint32_t& present);
     Status forget(detail::Token weak);
     Status copyWeak(detail::Token weak, detail::Token& copy);
-    Status enter(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call);
+    Status enter(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call, polyglue_error_details** details);
     Status supports(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize);
     Status retire(detail::Token ticket, TicketKind kind);
 
@@ -118,6 +120,8 @@ class Runtime {
     Status findStreamLocked(detail::Token token, TicketKind kind, std::shared_ptr<Stream>& stream) const;
     Status findDataLocked(detail::Token owner, DataTicket& ticket) const;
     Status findProvider(detail::Token token, TicketKind kind, std::shared_ptr<Provider>& provider) const;
+    Status createService(detail::Token owner, polyglue_error_details** details);
+    static void publishCreation(polyglue_error_details** details, Status status, const std::string& identity, const std::string& message);
     Status findCallable(detail::Token token, std::shared_ptr<Provider>& provider) const;
     Status findScope(detail::Token scope, std::shared_ptr<Context>& context, std::shared_ptr<Attachment>& attachment) const;
     Status findService(detail::Token token, ServiceTicket& ticket) const;

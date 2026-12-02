@@ -20,7 +20,7 @@ static inline polyglue_status polyglue_private_{{ operation.function }}_call(pol
 {% endif %}
 {% include "native/checked-arguments.h.jinja" %}
     polyglue_provider_call call = {{ plan.guard }}_ZERO;
-    polyglue_status status = polyglue_provider_enter(owner, {{ interface.c_name }}_contract(), (uint32_t)sizeof({{ interface.c_name }}_table), &call);
+    polyglue_status status = polyglue_provider_enter(owner, {{ interface.c_name }}_contract(), (uint32_t)sizeof({{ interface.c_name }}_table), &call, details);
 
     if (status != POLYGLUE_OK) {
         return status;

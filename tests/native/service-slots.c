@@ -91,7 +91,7 @@ static polyglue_token get(polyglue_service_key key) {
 
 static polyglue_status call(polyglue_token reference, int32_t* name) {
     polyglue_provider_call entered = {{{0, 0}, 0, 0}, NULL, NULL};
-    const polyglue_status status = polyglue_provider_enter(reference, (polyglue_contract_id){{1}}, sizeof(device_table), &entered);
+    const polyglue_status status = polyglue_provider_enter(reference, (polyglue_contract_id){{1}}, sizeof(device_table), &entered, NULL);
 
     if (status != POLYGLUE_OK) {
         return status;
@@ -179,7 +179,7 @@ static void test_replace_during_call(void) {
 
     const polyglue_token reference = get(key);
     polyglue_provider_call entered = {{{0, 0}, 0, 0}, NULL, NULL};
-    CHECK(polyglue_provider_enter(reference, (polyglue_contract_id){{1}}, sizeof(device_table), &entered) == POLYGLUE_OK);
+    CHECK(polyglue_provider_enter(reference, (polyglue_contract_id){{1}}, sizeof(device_table), &entered, NULL) == POLYGLUE_OK);
 
     set(key, context, &second);
     CHECK(first.destroyed == 0);

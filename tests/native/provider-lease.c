@@ -19,7 +19,7 @@ static void POLYGLUE_CALL destroy_provider(void* cookie) {
 
 static polyglue_status enter_and_leave(polyglue_token ticket) {
     polyglue_provider_call call = {0};
-    const polyglue_status status = polyglue_provider_enter(ticket, contract, sizeof(table), &call);
+    const polyglue_status status = polyglue_provider_enter(ticket, contract, sizeof(table), &call, NULL);
 
     if (status == POLYGLUE_OK) {
         CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);

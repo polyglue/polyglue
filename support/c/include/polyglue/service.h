@@ -1,6 +1,7 @@
 #ifndef POLYGLUE_SERVICE_H
 #define POLYGLUE_SERVICE_H
 
+#include <polyglue/error-details.h>
 #include <polyglue/notification.h>
 #include <polyglue/value.h>
 
@@ -34,6 +35,27 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_observe(polyglue_tok
 
 /* Closing never waits for a running signal. The notification's destroy runs once, after the last signal returns. */
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_observation_close(polyglue_token observation);
+
+/* The languages that create an implementation named in the IDL, such as @kotlin.implementation. */
+typedef enum polyglue_service_language {
+    POLYGLUE_SERVICE_LANGUAGE_KOTLIN = 1,
+    POLYGLUE_SERVICE_LANGUAGE_JAVA = 2,
+    POLYGLUE_SERVICE_LANGUAGE_SWIFT = 3,
+    POLYGLUE_SERVICE_LANGUAGE_OBJC = 4,
+    POLYGLUE_SERVICE_LANGUAGE_DART = 5,
+    POLYGLUE_SERVICE_LANGUAGE_JAVASCRIPT = 6,
+    POLYGLUE_SERVICE_LANGUAGE_PYTHON = 7,
+    POLYGLUE_SERVICE_LANGUAGE_CSHARP = 8
+} polyglue_service_language;
+
+/* A creator builds the implementation of one service and sets it in its slot through the ordinary set call. It runs outside every runtime lock, on the thread whose call found the slot empty. */
+typedef polyglue_status(POLYGLUE_CALL* polyglue_service_creator)(void* host, polyglue_service_key key, polyglue_bytes_view implementation, polyglue_error_details** details);
+
+/* The generated glue declares each implementation named in the IDL while the app binary loads. A declaration never creates the process runtime. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_declare(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation);
+
+/* A host binds the creator of its language once, so the first call through an empty slot of a declared service creates the implementation. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_bind_creator(uint32_t language, void* host, polyglue_service_creator create);
 
 #ifdef __cplusplus
 }

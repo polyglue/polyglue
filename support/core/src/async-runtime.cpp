@@ -8,6 +8,12 @@
 namespace polyglue {
 
 Status Runtime::validateAsyncBinding(detail::Token control, detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize) {
+    const auto created = createService(owner, nullptr);
+
+    if (created != Status::Ok) {
+        return created;
+    }
+
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     std::shared_ptr<Provider> provider;
@@ -40,6 +46,12 @@ Status Runtime::findAsyncBinding(detail::Token control, detail::Token owner, pol
 }
 
 Status Runtime::prepare(detail::Token control, detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_contract_id operationContract, polyglue_async_entry entry, polyglue_async_payload& arguments, detail::Token& prepared) {
+    const auto created = createService(owner, nullptr);
+
+    if (created != Status::Ok) {
+        return created;
+    }
+
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<Provider> provider;
     const std::lock_guard lock(storedMutex);

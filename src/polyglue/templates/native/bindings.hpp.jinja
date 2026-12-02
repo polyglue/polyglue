@@ -501,10 +501,11 @@ inline const {{ interface.c_name }}_table& Bridge<{{ interface.c_name }}_table>:
 
 inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> Bridge<{{ interface.c_name }}_table>::fromOwner(polyglue_token owner) {
     polyglue_provider_call call{};
-    const auto entered = polyglue_provider_enter(owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call);
+    polyglue_error_details* details = nullptr;
+    const auto entered = polyglue_provider_enter(owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call, &details);
 
     if (entered != POLYGLUE_OK) {
-        throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(entered));
+        throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(entered), ::polyglue::detail::ErrorDetailsAbi::adopt(details));
     }
 
     ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> local;

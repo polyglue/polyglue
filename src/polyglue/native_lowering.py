@@ -53,6 +53,8 @@ NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
 CANCELLATION_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
 STREAM_TARGETS = {"c", "cpp", "kotlin", "swift", "wasm"}
 INHERITANCE_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
+# The targets whose generated code creates an implementation named in the IDL.
+CREATOR_TARGETS = {"kotlin", "java"}
 VOID = NativeType(("void",), "void", "void")
 CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
 KEY_INTEGERS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t"}
@@ -827,9 +829,10 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
     asynchronous = any(operation.async_prefix for operation in operations)
     implementations = tuple(marker.language for marker in body.implementations)
+    implementation = annotation_value(declaration.metadata, (target, "implementation")) if target in CREATOR_TARGETS else None
 
     graph.add(interface_node(identity, c_interface, cpp_name, operations, "callback" if callback else "interface", base))
-    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base, statics=tuple(statics), implementations=implementations)
+    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base, statics=tuple(statics), implementations=implementations, implementation=implementation or "")
 
 
 # The static operations of an interface form a hidden statics contract, so a static call reuses the ordinary call path through one statics provider.
@@ -1266,6 +1269,9 @@ def check_metadata(metadata: SyntaxMetadata, target: str, extra: frozenset[tuple
 
         if (rule.targets and target not in rule.targets) or annotation.name in handled:
             continue
+
+        if annotation.name[1:] == ("implementation",):
+            raise unsupported(f"Creating the implementation named by @{'.'.join(annotation.name)} is not implemented yet for the {target} target. Set the implementation in its service slot until it is", annotation.span)
 
         raise unsupported(f"@{'.'.join(annotation.name)} is not implemented here for the {target} target", annotation.span)
 

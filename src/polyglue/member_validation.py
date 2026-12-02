@@ -5,6 +5,7 @@ from polyglue.declaration import Declaration
 from polyglue.declaration_kind import DeclarationKind
 from polyglue.enum_body import EnumBody
 from polyglue.implementation_languages import IMPLEMENTATION_LANGUAGES
+from polyglue.implementation_validation import check_named_implementations
 from polyglue.integer_literal import parse_integer_token
 from polyglue.interface_body import InterfaceBody
 from polyglue.record_body import RecordBody
@@ -28,6 +29,7 @@ def validate_declaration_members(declaration: Declaration) -> None:
         check_names((case.name, case.metadata.span) for case in body.cases)
     elif isinstance(body, InterfaceBody):
         check_implementations(declaration.name, body)
+        check_named_implementations(declaration.name, body, declaration.metadata)
 
         for method in body.methods:
             check_parameters(method)
