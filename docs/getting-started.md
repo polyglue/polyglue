@@ -512,9 +512,9 @@ dependencies:
     path: ../catalog/generated/dart/dart
 ```
 
-🟨 **JavaScript / TypeScript · Use the Shared Cart**
-
 On the web, call `await PolyGlue.load()` once when the app starts. It loads `shop_native.wasm` from next to the generated JavaScript. You can pass another location, show progress while it loads and handle a failure. A call before the load fails with `NotReady`.
+
+🟨 **JavaScript / TypeScript · Use the Shared Cart**
 
 ```ts
 import { Cart, PolyGlue, Product } from "./shop/generated/wasm/shop.mjs";
@@ -568,9 +568,9 @@ Every language prints the same lines:
 
 Every language fetches a product from the catalog without blocking its own thread. Each one uses its own async style.
 
-⚙️ **C · Fetch a Product**
-
 C starts the call with the process runtime and passes a function that runs once when the result arrives. The function owns the result and clears it.
+
+⚙️ **C · Fetch a Product**
 
 ```c
 #include "catalog.h"
@@ -600,9 +600,9 @@ int main(void) {
 }
 ```
 
-🟦 **C++ · Fetch a Product**
-
 C++ gets a `polyglue::Future`. Call `get()` to wait, or `co_await` it in a coroutine.
+
+🟦 **C++ · Fetch a Product**
 
 ```cpp
 const auto details = catalog::ProductCatalog::shared()->fetch("apple").get();
@@ -634,9 +634,9 @@ CatalogProductCatalog *productCatalog = [CatalogProductCatalog sharedWithError:&
 }];
 ```
 
-🤖 **Kotlin · Fetch a Product**
-
 An async operation is a `suspend` function. Call it from a coroutine, such as `viewModelScope.launch` on Android.
+
+🤖 **Kotlin · Fetch a Product**
 
 ```kotlin
 import com.example.catalog.ProductCatalog
@@ -664,9 +664,9 @@ final details = await ProductCatalog.shared().fetch('apple');
 print('${details.name} costs ${details.priceCents} cents');
 ```
 
-🟨 **JavaScript / TypeScript · Fetch a Product**
-
 One `PolyGlue.load()` serves every module, because all of them share the app binary.
+
+🟨 **JavaScript / TypeScript · Fetch a Product**
 
 ```ts
 import { ProductCatalog } from "./catalog/generated/wasm/catalog.mjs";
@@ -679,9 +679,9 @@ console.log(`${details.name} costs ${details.priceCents} cents`);
 
 Not available yet: Python cannot generate a module with `async` operations.
 
-🟪 **C# · Fetch a Product**
-
 Only async operations get the `Async` suffix. Each one takes an optional `CancellationToken`.
+
+🟪 **C# · Fetch a Product**
 
 ```csharp
 using Catalog;

@@ -720,9 +720,9 @@ Only a language that may implement an interface can set its slot. `Cart` is mark
 
 ### 📥 Set a Service
 
-⚙️ **C · Set the Listener**
-
 C binds the listener table from [Interfaces You Implement](#-interfaces-you-implement) and puts the result in the slot.
+
+⚙️ **C · Set the Listener**
 
 ```c
 polyglue_token context = POLYGLUE_TOKEN_INIT;
@@ -754,9 +754,9 @@ try ServiceRegistry.set(CartListener.self, SwiftCartListener())
 [ShopCartListenerService set:[[ObjcCartListener alloc] init] error:&error];
 ```
 
-🤖 **Kotlin · Set the Listener**
-
 The service functions are generated as extension functions in your module's package, so import them from there.
+
+🤖 **Kotlin · Set the Listener**
 
 ```kotlin
 import com.example.shop.CartListener
@@ -1060,9 +1060,11 @@ Each annotation names the class for one language. An app runs one platform, so o
 
 The interface must also carry the marker of each language it names, such as `+kotlin` for `@kotlin.implementation`. Python and C# can name a class only for an interface without async operations. C and C++ do not use this annotation, because their objects come from [`static create()` and `static shared()`](#-create-and-shared).
 
-### 🟦 C++ · Call the Token Store
+### 📞 Call the Token Store From C++
 
 This is the same code with or without the annotation. With it, the first call creates the platform class.
+
+🟦 **C++ · Call the Token Store**
 
 ```cpp
 auto tokens = polyglue::ServiceRegistry::get<shop::TokenStore>();
@@ -1338,14 +1340,92 @@ The class and its constructor are public. C# lets native code create it after yo
 
 ### 📞 Use It From Any Language
 
-Other languages use the token store with the usual [`get`](#-get-a-service), whoever created it. A Kotlin screen and the C++ core both reach the same `AndroidTokenStore`:
+Every language reads the token with the usual [`get`](#-get-a-service), whoever created the object. On Android, a Kotlin screen and the C++ core both reach the same `AndroidTokenStore`. The first of them to call creates it.
+
+C receives the text as a token too, and reads it with `polyglue_value_read`, which passes the bytes to a function you write.
+
+⚙️ **C · Read the Token**
+
+```c
+static polyglue_status POLYGLUE_CALL print_token(void* cookie, polyglue_bytes_view text) {
+    (void)cookie;
+    printf("%.*s\n", (int)text.size, (const char*)text.data);
+    return POLYGLUE_OK;
+}
+
+static void read_token(void) {
+    polyglue_token tokens = POLYGLUE_TOKEN_INIT;
+    polyglue_token token = POLYGLUE_TOKEN_INIT;
+
+    if (polyglue_service_get(shop_token_store_service_key(), &tokens) != POLYGLUE_OK) {
+        return;
+    }
+
+    if (shop_token_store_token(tokens, &token, NULL) == POLYGLUE_OK) {
+        polyglue_value_read(token, POLYGLUE_VALUE_UTF8, print_token, NULL);
+    }
+
+    polyglue_value_clear(&token);
+    polyglue_provider_release(tokens);
+}
+```
+
+🟦 **C++ · Read the Token**
+
+```cpp
+auto token = polyglue::ServiceRegistry::get<shop::TokenStore>()->token();
+```
+
+🍎 **Swift · Read the Token**
+
+```swift
+let token = try ServiceRegistry.get(TokenStore.self).token()
+```
+
+🅾️ **Objective-C · Read the Token**
+
+```objc
+NSString *token = [[ShopTokenStoreService getWithError:&error] tokenWithError:&error];
+```
 
 🤖 **Kotlin · Read the Token**
 
 ```kotlin
+import com.example.shop.TokenStore
 import com.example.shop.get
+import polyglue.support.ServiceRegistry
 
 val token = ServiceRegistry.get(TokenStore::class).token()
+```
+
+☕ **Java · Read the Token**
+
+```java
+String token = ServiceRegistry.get(TokenStore.class).token();
+```
+
+🎯 **Dart · Read the Token**
+
+```dart
+final token = ServiceRegistry.get<TokenStore>().token();
+```
+
+🟨 **TypeScript · Read the Token**
+
+```ts
+const token = ServiceRegistry.get(TokenStore).token();
+```
+
+🐍 **Python · Read the Token**
+
+```python
+token = ServiceRegistry.get(TokenStore).token()
+```
+
+🟪 **C# · Read the Token**
+
+```csharp
+var token = ServiceRegistry.Get<TokenStore>().Token();
 ```
 
 [Create an Implementation on First Use](cross-layer-calls.md#-create-an-implementation-on-first-use) has every rule in one place.
