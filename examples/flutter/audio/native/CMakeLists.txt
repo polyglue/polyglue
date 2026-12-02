@@ -15,6 +15,8 @@ target_link_libraries(playback PRIVATE polyglue::cpp Threads::Threads)
 set_target_properties(playback PROPERTIES CXX_EXTENSIONS OFF)
 
 if(ANDROID)
+    # The app defines its own JNI_OnLoad, which resolves its Kotlin host and then calls polyglue_jni_on_load.
+    set(POLYGLUE_JNI_ON_LOAD OFF)
     include("${POLYGLUE_KOTLIN_BUNDLE}/support/jni/jni-target.cmake")
     target_sources(playback PRIVATE "${POLYGLUE_KOTLIN_BUNDLE}/playback-kotlin.cpp" bind-audio.cpp)
     target_link_libraries(playback PRIVATE polyglue::jni)

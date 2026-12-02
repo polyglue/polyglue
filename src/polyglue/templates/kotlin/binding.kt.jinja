@@ -170,6 +170,7 @@ internal object {{ profile.binding(interface) }} {
 {% for operation in interface.statics %}
 
     internal fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
+        polyglue.support.PolyGlueBinary.load()
 {{ call_body(operation, "nativeStatic(" ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | indent(8, first=true) }}
     }
 {% endfor %}
@@ -201,12 +202,14 @@ internal object {{ profile.binding(interface) }} {
     internal fun get(): {{ interface.cpp_name }} = Proxy(polyglue.support.ServiceRegistry.lookUp { owner -> nativeGet(owner) }{% if interface.has_async %}, polyglue.support.ServiceRegistry.context{% endif %})
 
     internal fun clear() {
+        polyglue.support.PolyGlueBinary.load()
         polyglue.support.PolyGlueRuntimeError.check(nativeClear())
     }
 
     internal fun contains(): kotlin.Boolean = polyglue.support.ServiceRegistry.query { present -> nativeContains(present) }
 
     internal fun notifyObservers() {
+        polyglue.support.PolyGlueBinary.load()
         polyglue.support.PolyGlueRuntimeError.check(nativeNotify())
     }
 

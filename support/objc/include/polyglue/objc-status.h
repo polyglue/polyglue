@@ -42,6 +42,7 @@ typedef NS_ERROR_ENUM(PolyGlueObjcErrorDomain, PolyGlueStatus){
     PolyGlueStatusConversionFailed = 27,
     PolyGlueStatusPrecisionLoss = 28,
     PolyGlueStatusDeadlineExceeded = 29,
+    PolyGlueStatusMissingBinary = 30,
 } NS_SWIFT_NAME(ObjcStatus);
 
 NS_ASSUME_NONNULL_END

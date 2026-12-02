@@ -48,6 +48,7 @@ public class PolyGlueData private constructor(private val handle: PolyGlueHandle
         /** The copies the runtime has made since the process started, and their total size in bytes, in that order. */
         @JvmStatic
         public fun copyCount(): LongArray {
+            PolyGlueBinary.load()
             val output = LongArray(2)
             nativeCopyCount(output)
             return output

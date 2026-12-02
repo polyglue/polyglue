@@ -1,5 +1,5 @@
 {% macro call(operation, receiver) %}
-exchange = polyglue_exchange.Exchange(native.release)
+exchange = polyglue_exchange.Exchange(polyglue_native().release)
 
 try:
     words: list[int] = [0] * {{ profile.argument_width(operation) }}
@@ -7,7 +7,7 @@ try:
 {% for argument, offset in profile.fields(operation) %}
 {{ profile.encode(argument.type, argument.cpp_name, offset | string) | indent(4, first=true) }}
 {% endfor %}
-    status, words, values, message = native.{{ ("invoke_" ~ operation.function) }}({{ "self.polyglue_token" if receiver else "None" }}, words, values)
+    status, words, values, message = polyglue_native().{{ ("invoke_" ~ operation.function) }}({{ "self.polyglue_token" if receiver else "None" }}, words, values)
 finally:
     exchange.close()
 
@@ -27,6 +27,7 @@ import dataclasses
 {% if plan.enums %}
 import enum
 {% endif %}
+import types
 {% if provides %}
 from collections.abc import Callable
 {% endif %}
@@ -36,18 +37,19 @@ from polyglue_support import deprecation as polyglue_deprecation
 {% endif %}
 from polyglue_support import error as polyglue_error
 from polyglue_support import exchange as polyglue_exchange
+from polyglue_support import native_binary as polyglue_native_binary
 from polyglue_support import native_slot as polyglue_native_slot
 from polyglue_support import reference as polyglue_reference
 from polyglue_support import status as polyglue_status
 from polyglue_support import words as polyglue_words
 
-import {{ profile.extension }} as native
-
-# The contract of the module this package was generated from. The extension module must be built from the same generation.
+# The contract of the module this package was generated from. The app binary must link the glue of the same generation.
 POLYGLUE_CONTRACT = ({% for word in profile.contract %}{{ word }}{% if not loop.last %}, {% endif %}{% endfor %})
 
-if tuple(native.contract()) != POLYGLUE_CONTRACT:
-    raise polyglue_error.PolyGlueError(polyglue_status.PolyGlueStatus.INCOMPATIBLE_CONTRACT)
+
+# The glue of this module in the app binary, which the support imports on the first call.
+def polyglue_native() -> types.ModuleType:
+    return polyglue_native_binary.NativeBinary.module("{{ profile.glue_module }}", POLYGLUE_CONTRACT)
 
 
 def polyglue_token(words: list[int], offset: int) -> polyglue_reference.Token:
@@ -151,7 +153,7 @@ def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes 
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}class {{ interface.cpp_name }}{% if implementable %}(abc.ABC){% elif not pure %}(polyglue_reference.NativeReference){% endif %}:
 {% if not implementable and not pure %}
     def __init__(self, token: polyglue_reference.Token, owned: bool) -> None:
-        super().__init__(token, owned, native.release)
+        super().__init__(token, owned, polyglue_native().release)
 {% endif %}
 {% for operation in interface.operations %}
 
@@ -176,7 +178,7 @@ def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes 
 
 class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, polyglue_reference.NativeReference):
     def __init__(self, token: polyglue_reference.Token, owned: bool) -> None:
-        polyglue_reference.NativeReference.__init__(self, token, owned, native.release)
+        polyglue_reference.NativeReference.__init__(self, token, owned, polyglue_native().release)
 {% for operation in interface.operations %}
 
     def {{ signature(operation, true) }}:
@@ -186,7 +188,7 @@ class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, polyglue_reference
 
 def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None]], tuple[list[int], list[bytes | None]]]:
     def dispatch(operation: int, words: list[int], values: list[bytes | None]) -> tuple[list[int], list[bytes | None]]:
-        exchange = polyglue_exchange.Exchange(native.release)
+        exchange = polyglue_exchange.Exchange(polyglue_native().release)
 {% for operation in interface.operations %}
 
         if operation == {{ loop.index0 }}:
@@ -217,7 +219,7 @@ def polyglue_lend_{{ interface.c_name }}(value: object, exchange: polyglue_excha
 {% if implementable %}
 
     if isinstance(value, {{ interface.cpp_name }}):
-        status, token = native.{{ "bind_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(value))
+        status, token = polyglue_native().{{ "bind_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(value))
         polyglue_error.PolyGlueError.check(status)
         return list(exchange.keep(token))
 {% endif %}
@@ -228,13 +230,13 @@ def polyglue_lend_{{ interface.c_name }}(value: object, exchange: polyglue_excha
 # An implementation hands a reference over to native code, which releases it after it keeps what it needs.
 def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_exchange.Exchange) -> list[int]:
     if isinstance(value, {{ interface.cpp_name }}) and isinstance(value, polyglue_reference.NativeReference):
-        status, token = native.retain(value.polyglue_token)
+        status, token = polyglue_native().retain(value.polyglue_token)
         polyglue_error.PolyGlueError.check(status)
         return list(token)
 {% if implementable %}
 
     if isinstance(value, {{ interface.cpp_name }}):
-        status, token = native.{{ "bind_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(value))
+        status, token = polyglue_native().{{ "bind_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(value))
         polyglue_error.PolyGlueError.check(status)
         return list(token)
 {% endif %}
@@ -243,7 +245,7 @@ def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_e
 
 
 def polyglue_service_get_{{ interface.c_name }}() -> {{ interface.cpp_name }}:
-    status, token = native.{{ "service_get_" ~ interface.c_name }}()
+    status, token = polyglue_native().{{ "service_get_" ~ interface.c_name }}()
     polyglue_error.PolyGlueError.check(status)
     return polyglue_receive_{{ interface.c_name }}(token, True)
 
@@ -251,24 +253,24 @@ def polyglue_service_get_{{ interface.c_name }}() -> {{ interface.cpp_name }}:
 def polyglue_service_set_{{ interface.c_name }}(implementation: object) -> None:
 {% if implementable %}
     if isinstance(implementation, {{ interface.cpp_name }}) and isinstance(implementation, polyglue_reference.NativeReference):
-        polyglue_error.PolyGlueError.check(native.{{ "service_put_" ~ interface.c_name }}(implementation.polyglue_token))
+        polyglue_error.PolyGlueError.check(polyglue_native().{{ "service_put_" ~ interface.c_name }}(implementation.polyglue_token))
         return
 
     if not isinstance(implementation, {{ interface.cpp_name }}):
         raise TypeError(f"Expected {{ interface.cpp_name }}, got {type(implementation).__name__}")
 
-    polyglue_error.PolyGlueError.check(native.{{ "service_set_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(implementation)))
+    polyglue_error.PolyGlueError.check(polyglue_native().{{ "service_set_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(implementation)))
 {% else %}
     raise TypeError("{{ interface.cpp_name }} is not implemented in Python, so Python cannot set its service")
 {% endif %}
 
 
 def polyglue_service_clear_{{ interface.c_name }}() -> None:
-    polyglue_error.PolyGlueError.check(native.{{ "service_clear_" ~ interface.c_name }}())
+    polyglue_error.PolyGlueError.check(polyglue_native().{{ "service_clear_" ~ interface.c_name }}())
 
 
 def polyglue_service_contains_{{ interface.c_name }}() -> bool:
-    status, present = native.{{ "service_contains_" ~ interface.c_name }}()
+    status, present = polyglue_native().{{ "service_contains_" ~ interface.c_name }}()
     polyglue_error.PolyGlueError.check(status)
     return present
 

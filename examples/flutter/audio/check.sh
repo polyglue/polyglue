@@ -10,10 +10,10 @@ mkdir -p "$work"
 work=$(CDPATH='' cd -- "$work" && pwd -P)
 
 cd "$repo"
-uv run --locked polyglue generate --target dart --config examples/audio/module.yaml --output "$work/bundle"
-uv run --locked polyglue generate --target cpp --config examples/audio/module.yaml --output "$work/cpp"
+uv run --locked polyglue generate --target dart --config examples/flutter/audio/polyglue.yaml --module playback --output "$work/bundle"
+uv run --locked polyglue generate --target cpp --config examples/flutter/audio/polyglue.yaml --module playback --output "$work/cpp"
 if [ "$platform" = android ]; then
-    uv run --locked polyglue generate --target kotlin --config examples/audio/module.yaml --output "$work/kotlin"
+    uv run --locked polyglue generate --target kotlin --config examples/flutter/audio/polyglue.yaml --module playback --output "$work/kotlin"
     configure_flutter_native_target -S "$example/native" -B "$work/native-$architecture" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_KOTLIN_BUNDLE="$work/kotlin"
     cmake --build "$work/native-$architecture" --parallel
 
@@ -46,7 +46,7 @@ else
         swift_flags="$swift_flags -sdk \"$sdk\" -target $architecture-apple-ios$deployment-simulator"
     fi
 
-    uv run --locked polyglue generate --target swift --config examples/audio/module.yaml --output "$work/swift"
+    uv run --locked polyglue generate --target swift --config examples/flutter/audio/polyglue.yaml --module playback --output "$work/swift"
     configure_flutter_native_target -S "$example/native" -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_SWIFT_BUNDLE="$work/swift" "-DCMAKE_Swift_FLAGS=$swift_flags"
     cmake --build "$work/native" --parallel
 

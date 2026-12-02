@@ -9,48 +9,57 @@ namespace {{ profile.namespace }};
 // The entry points of this module's native glue.
 internal static unsafe partial class PolyGlueNative
 {
-    [LibraryImport(PolyGlueLibrary.Name, EntryPoint = "{{ profile.contract_entry }}")]
+    // The host opens the app binary, and this module checks once that the binary links its glue from the same generation.
+    private static readonly uint Contract = PolyGlueHost.Status != (uint)PolyGlueStatus.Ok ? PolyGlueHost.Status : CheckContract({% for word in profile.contract %}{{ word }}UL{% if not loop.last %}, {% endif %}{% endfor %});
+
+    internal static void EnsureReady()
+    {
+        PolyGlueHost.EnsureReady();
+        PolyGlueException.Check(Contract);
+    }
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "{{ profile.contract_entry }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint CheckContract(ulong first, ulong second, ulong third, ulong fourth);
 {% for interface in plan.interfaces %}
 {% set name = profile.pascal(interface.c_name) %}
 {% if profile.provided(interface) %}
 
-    [LibraryImport(PolyGlueLibrary.Name, EntryPoint = "polyglue_csharp_service_set_{{ interface.c_name }}")]
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_service_set_{{ interface.c_name }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint ServiceSet{{ name }}(nint key);
 
-    [LibraryImport(PolyGlueLibrary.Name, EntryPoint = "polyglue_csharp_bind_{{ interface.c_name }}")]
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_bind_{{ interface.c_name }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint Bind{{ name }}(nint key, PolyGlueToken* owner);
 {% endif %}
 {% if not interface.pure_static %}
 
-    [LibraryImport(PolyGlueLibrary.Name, EntryPoint = "polyglue_csharp_service_get_{{ interface.c_name }}")]
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_service_get_{{ interface.c_name }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint ServiceGet{{ name }}(PolyGlueToken* owner);
 
-    [LibraryImport(PolyGlueLibrary.Name, EntryPoint = "polyglue_csharp_service_clear_{{ interface.c_name }}")]
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_service_clear_{{ interface.c_name }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint ServiceClear{{ name }}();
 
-    [LibraryImport(PolyGlueLibrary.Name, EntryPoint = "polyglue_csharp_service_contains_{{ interface.c_name }}")]
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_service_contains_{{ interface.c_name }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint ServiceContains{{ name }}(byte* present);
 {% endif %}
 {% for operation in (interface.operations | list) + (interface.statics | list) %}
 {% if operation.async_contract %}
 
-    [LibraryImport(PolyGlueLibrary.Name, EntryPoint = "polyglue_csharp_start_{{ operation.function }}")]
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_start_{{ operation.function }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint {{ profile.native_name(operation, "Start") }}(PolyGlueToken* owner, ulong* arguments, nint inputValues, PolyGlueToken* pending);
 
-    [LibraryImport(PolyGlueLibrary.Name, EntryPoint = "polyglue_csharp_take_{{ operation.function }}")]
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_take_{{ operation.function }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint {{ profile.native_name(operation, "Take") }}(PolyGlueToken* pending, delegate* unmanaged[Cdecl]<nint, ulong*, nint, uint> deliver, nint state);
 {% else %}
 
-    [LibraryImport(PolyGlueLibrary.Name, EntryPoint = "polyglue_csharp_invoke_{{ operation.function }}")]
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_invoke_{{ operation.function }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint {{ profile.native_name(operation) }}({% if operation in interface.operations %}PolyGlueToken* owner, {% endif %}ulong* arguments, nint inputValues, ulong* result, nint outputValues, nint* details);
 {% endif %}

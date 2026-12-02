@@ -32,6 +32,7 @@ def command_parser() -> argparse.ArgumentParser:
     for command in (validate, generate):
         command.add_argument("--config", type=Path, default=Path("polyglue.yaml"), help="Path to a module or project manifest")
         command.add_argument("--target", help="Target to process. Defaults to every target declared in the module YAML")
+        command.add_argument("--module", help="Dotted name of one module of a project to process. Defaults to every selected module")
         command.add_argument("--json", action="store_true", help="Emit a JSON result or diagnostic")
 
     generate.add_argument("--output", type=Path, help="Output directory. Defaults to targets.<target>.output or generated/<target> beside the module YAML")
@@ -105,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def generation_jobs(compiler: Compiler, options: argparse.Namespace) -> tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]:
     span = SourceSpan(options.config.as_posix(), 1, 1, 1, 1, 0, 0)
-    modules = compiler.modules()
+    modules = compiler.modules() if options.module is None else (compiler.select(compiler.modules(), tuple(options.module.split("."))),)
     jobs = []
 
     for module in modules:
@@ -118,7 +119,7 @@ def generation_jobs(compiler: Compiler, options: argparse.Namespace) -> tuple[tu
 
     if options.command == "generate" and options.output is not None:
         if len(modules) > 1:
-            raise SemanticError("MODULE_REQUIRED", "Use a module YAML when --output is used, because the configuration selects several modules", span)
+            raise SemanticError("MODULE_REQUIRED", "Choose --module or use a module YAML when --output is used, because the configuration selects several modules", span)
 
         if len(jobs[0][1]) > 1:
             raise SemanticError("TARGET_REQUIRED", "Choose --target when --output is used with several declared targets", span)

@@ -1,0 +1,28 @@
+package polyglue.support
+
+/**
+ * The app binary that every PolyGlue module of this app compiles into. The support opens it on the first call that needs it, so the app never loads it by itself.
+ *
+ * A missing binary fails that call and every later one with [PolyGlueStatus.MissingBinary] and a message that names the file. The support never tries again, because a library that failed to load cannot load later in the same process.
+ */
+public object PolyGlueBinary {
+    /** The library name the app binary is built with. The file is lib{{ binary }}.so on Android and Linux, lib{{ binary }}.dylib on macOS and {{ binary }}.dll on Windows. */
+    public const val NAME: String = "{{ binary }}"
+
+    private val failure: String? by lazy(::open)
+
+    /** Opens the app binary now. Call it only when the app reaches the binary before its first PolyGlue call, through its own external functions or from native code such as a Flutter plugin. */
+    public fun load() {
+        val message = failure ?: return
+        throw PolyGlueRuntimeError(PolyGlueStatus.MissingBinary, PolyGlueErrorDetails(NAME, "load", message))
+    }
+
+    private fun open(): String? {
+        try {
+            System.loadLibrary(NAME)
+            return null
+        } catch (error: UnsatisfiedLinkError) {
+            return "PolyGlue could not load the app binary ${System.mapLibraryName(NAME)}: ${error.message}"
+        }
+    }
+}

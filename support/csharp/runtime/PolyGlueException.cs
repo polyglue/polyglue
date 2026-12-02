@@ -20,7 +20,7 @@ public sealed class PolyGlueException : Exception
     // A code outside the ABI range is an internal error, because the ABI gives it no other meaning.
     internal static PolyGlueException From(uint code)
     {
-        var status = code <= (uint)PolyGlueStatus.DeadlineExceeded ? (PolyGlueStatus)code : PolyGlueStatus.InternalError;
+        var status = code <= (uint)PolyGlueStatus.MissingBinary ? (PolyGlueStatus)code : PolyGlueStatus.InternalError;
         return new PolyGlueException(status);
     }
 
@@ -59,7 +59,7 @@ public sealed class PolyGlueException : Exception
 
         if (code != (uint)PolyGlueStatus.Ok)
         {
-            var status = code <= (uint)PolyGlueStatus.DeadlineExceeded ? (PolyGlueStatus)code : PolyGlueStatus.InternalError;
+            var status = code <= (uint)PolyGlueStatus.MissingBinary ? (PolyGlueStatus)code : PolyGlueStatus.InternalError;
             throw new PolyGlueException(status, message);
         }
     }

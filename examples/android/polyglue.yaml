@@ -1,0 +1,25 @@
+# The Android checks: every module compiles into one app binary, libandroid_checks.so, which the support loads on the first call.
+project:
+  name: android-checks
+  binary: android_checks
+modules:
+  - ../native/module.yaml
+  - ../nominal/module.yaml
+  - ../native-values/module.yaml
+  - ../audio/module.yaml
+  - ../native-async/module.yaml
+  - ../native-result/module.yaml
+  - ../native-optional/record-defaults.yaml
+  - ../native-arrays/kotlin.yaml
+  - ../registry/module.yaml
+  - ../player/module.yaml
+  - ../templates/module.yaml
+  - ../greetings/module.yaml
+  - ../subscriptions/module.yaml
+  - ../collections/module.yaml
+  - ../schedule/module.yaml
+  - ../inventory/module.yaml
+  - ../linked-modules/pantry/module.yaml
+  - ../linked-modules/kitchen/module.yaml
+  - ../meter/module.yaml
+  - ../shelter/module.yaml

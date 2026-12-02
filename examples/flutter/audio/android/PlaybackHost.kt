@@ -8,10 +8,6 @@ import polyglue.support.ServiceRegistry
 internal object PlaybackHost {
     private var session: PlaybackSession? = null
 
-    fun load() {
-        System.loadLibrary("playback")
-    }
-
     @JvmStatic
     @Synchronized
     fun set(): Int {

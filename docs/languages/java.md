@@ -41,17 +41,19 @@ sourceSets {
 }
 ```
 
-Build the JNI bridge into one shared library with your C++ code.
+Build the JNI bridge into one shared library with your C++ code. This is the app binary, and its name comes from the YAML: `ledger_native` for the `ledger` module by default, or the name you set in `project.binary` or `module.binary`. See [The App Binary](../configuration.md#the-app-binary).
 
 ```cmake
 add_subdirectory("${POLYGLUE_LEDGER_JAVA_BUNDLE}/support" support)
 include("${POLYGLUE_LEDGER_JAVA_BUNDLE}/support/jni/jni-target.cmake")
 
-add_library(ledger-java SHARED "${POLYGLUE_LEDGER_JAVA_BUNDLE}/ledger-java.cpp")
-target_link_libraries(ledger-java PRIVATE polyglue::cpp polyglue::jni ledger-fixture)
+add_library(ledger_native SHARED "${POLYGLUE_LEDGER_JAVA_BUNDLE}/ledger-java.cpp")
+target_link_libraries(ledger_native PRIVATE polyglue::cpp polyglue::jni ledger-fixture)
 ```
 
-Load the library once with `System.load` or `System.loadLibrary` before the first call.
+Put the folder of the library on `java.library.path`, such as `-Djava.library.path=build/lib`. You write no loading code: the first call that needs the library loads it with `System.loadLibrary`. When the file is missing, that call and every later one throw `PolyGlueRuntimeError` with `PolyGlueStatus.MissingBinary`, and the message names the file, such as `libledger_native.so`.
+
+The JNI support defines `JNI_OnLoad`. If your library defines its own, set the CMake variable `POLYGLUE_JNI_ON_LOAD` to `OFF` before you include `jni-target.cmake`, and return `polyglue_jni_on_load(vm)` from yours.
 
 ## Types
 

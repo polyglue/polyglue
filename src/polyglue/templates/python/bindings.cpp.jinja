@@ -15,6 +15,7 @@
 #include <memory>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/python-call.hpp>
+#include <polyglue/python-modules.hpp>
 #include <polyglue/python-provider.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
@@ -211,18 +212,15 @@ class Module {
         {nullptr, nullptr, 0, nullptr},
     };
 
-    static inline PyModuleDef definition = {PyModuleDef_HEAD_INIT, "{{ profile.extension }}", nullptr, 0, methods, nullptr, nullptr, nullptr, nullptr};
+    static inline PyModuleDef definition = {PyModuleDef_HEAD_INIT, "{{ profile.glue_module }}", nullptr, 0, methods, nullptr, nullptr, nullptr, nullptr};
 };
 
+// The glue registers itself while the app binary loads, so the binary's init function adds it as a submodule. The definition is not inline, so every build initializes it.
+class Registration {
+   public:
+    static const bool added;
+};
+
+const bool Registration::added = polyglue_python::Modules::add("{{ profile.glue_module }}", &Module::definition);
+
 }  // namespace {{ plan.namespace }}::detail
-
-PyMODINIT_FUNC PyInit_{{ profile.extension }}() {
-    auto* module = PyModule_Create(&::{{ plan.namespace }}::detail::Module::definition);
-
-    if (module == nullptr || !::polyglue::python::Interpreter::watch()) {
-        Py_XDECREF(module);
-        return nullptr;
-    }
-
-    return module;
-}

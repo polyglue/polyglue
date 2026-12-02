@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(polyglue_android_fixture LANGUAGES C CXX)
+project(polyglue_android_checks LANGUAGES C CXX)
 
 add_subdirectory("${POLYGLUE_KOTLIN_BUNDLE}/support" support)
 include("${POLYGLUE_KOTLIN_BUNDLE}/support/jni/jni-target.cmake")
@@ -90,7 +90,8 @@ target_compile_options(shelter-fixture PRIVATE -Wall -Wextra -Werror)
 # The kitchen header includes the pantry header through the pantry bundle's include prefix.
 set_source_files_properties("${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/kitchen-kotlin.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_PANTRY_KOTLIN_BUNDLE}/include")
 
-add_library(android-fixture SHARED
+# The app binary takes the name polyglue.yaml gives it, so the generated support loads it on the first call.
+add_library(android_checks SHARED
     "${POLYGLUE_KOTLIN_BUNDLE}/calculator-kotlin.cpp"
     "${POLYGLUE_NOMINAL_KOTLIN_BUNDLE}/modes-kotlin.cpp"
     "${POLYGLUE_VALUES_KOTLIN_BUNDLE}/messages-kotlin.cpp"
@@ -115,9 +116,9 @@ add_library(android-fixture SHARED
     nominal-fixture.cpp
     values-fixture.cpp
 )
-target_include_directories(android-fixture PRIVATE
+target_include_directories(android_checks PRIVATE
     "${POLYGLUE_CPP_BUNDLE}"
     ../native
 )
-target_link_libraries(android-fixture PRIVATE polyglue::cpp polyglue::jni nominal-fixture values-fixture audio-fixture async-fixture result-fixture optional-fixture array-fixture registry-fixture player-fixture greetings-fixture subscriptions-fixture collections-fixture schedule-fixture inventory-fixture kitchen-fixture meter-fixture shelter-fixture)
-target_compile_options(android-fixture PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(android_checks PRIVATE polyglue::cpp polyglue::jni nominal-fixture values-fixture audio-fixture async-fixture result-fixture optional-fixture array-fixture registry-fixture player-fixture greetings-fixture subscriptions-fixture collections-fixture schedule-fixture inventory-fixture kitchen-fixture meter-fixture shelter-fixture)
+target_compile_options(android_checks PRIVATE -Wall -Wextra -Werror)

@@ -92,3 +92,17 @@ function(polyglue_attach_support target)
 
     set_target_properties(${target} PROPERTIES POLYGLUE_ATTACHED_COMPONENTS "${attached}" POLYGLUE_CORE_MODE "${mode}")
 endfunction()
+
+# Every module of an app compiles into one app binary, and the source that opens it is added once. A module generated for another app binary is a conflict.
+function(polyglue_attach_binary target binary source)
+    get_target_property(known ${target} POLYGLUE_BINARY)
+
+    if(known AND NOT known STREQUAL binary)
+        message(FATAL_ERROR "polyglue_attach_binary: ${target} is the app binary ${known}, and a module was generated for the app binary ${binary}")
+    endif()
+
+    if(NOT known)
+        target_sources(${target} PRIVATE "${source}")
+        set_target_properties(${target} PROPERTIES POLYGLUE_BINARY "${binary}")
+    endif()
+endfunction()

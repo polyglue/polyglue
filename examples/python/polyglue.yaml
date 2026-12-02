@@ -1,0 +1,6 @@
+# The atelier app: two modules that compile into one app binary, the atelier_native extension module.
+project:
+  name: atelier
+modules:
+  - module.yaml
+  - framing/module.yaml

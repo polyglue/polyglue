@@ -19,8 +19,8 @@ target_link_libraries(ledger-fixture PRIVATE polyglue::cpp)
 target_compile_options(ledger-fixture PRIVATE ${polyglue_warnings})
 set_target_properties(ledger-fixture PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 
-# The $<0:> expression keeps multi-config generators from adding a configuration folder, so every host finds the library in one place.
-add_library(ledger-java SHARED "${POLYGLUE_LEDGER_JAVA_BUNDLE}/ledger-java.cpp")
-target_link_libraries(ledger-java PRIVATE polyglue::cpp polyglue::jni ledger-fixture)
-target_compile_options(ledger-java PRIVATE ${polyglue_warnings})
-set_target_properties(ledger-java PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>")
+# The app binary takes the name the generated support loads, ledger_native by default for the ledger module. The $<0:> expression keeps multi-config generators from adding a configuration folder, so every host finds the library in one place.
+add_library(ledger_native SHARED "${POLYGLUE_LEDGER_JAVA_BUNDLE}/ledger-java.cpp")
+target_link_libraries(ledger_native PRIVATE polyglue::cpp polyglue::jni ledger-fixture)
+target_compile_options(ledger_native PRIVATE ${polyglue_warnings})
+set_target_properties(ledger_native PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>")

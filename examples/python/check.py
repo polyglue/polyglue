@@ -3,6 +3,7 @@ import math
 import sys
 
 from atelier.api import Access, Listener, Mood, Point, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Store, Studio
+from framing.api import Frame
 from polyglue_support.error import PolyGlueError
 from polyglue_support.services import ServiceRegistry
 from polyglue_support.status import PolyGlueStatus
@@ -153,6 +154,11 @@ class AtelierChecks:
 
         Check.require(Studio.alive() == before, "Leaving a with block releases the C++ studio")
 
+    # The framing module compiles into the same app binary as atelier, so both reach C++ through one extension module.
+    @staticmethod
+    def modules() -> None:
+        Check.require(Frame.area(3, 4) == 12, "A second module of the app binary calls C++")
+
     @staticmethod
     def run() -> None:
         studio = Studio.create("Hello")
@@ -161,6 +167,7 @@ class AtelierChecks:
         AtelierChecks.listeners(studio)
         AtelierChecks.lifetimes()
         AtelierChecks.services()
+        AtelierChecks.modules()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

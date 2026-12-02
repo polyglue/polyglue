@@ -32,10 +32,11 @@ The Python bundle contains:
 | --- | --- |
 | `python/atelier/` | The generated package: `api.py` with the public names, `bindings.py` with the types and an empty `__init__.py` |
 | `python/polyglue_support/` | The PolyGlue Python runtime: `PolyGlueStatus`, `PolyGlueError` and `ServiceRegistry` |
-| `atelier-python.cpp` | The source of the CPython extension module `atelier_native`, named after the package |
-| `polyglue-integration.cmake` | Attaches the extension source and the support it needs to a CMake target |
+| `atelier-python.cpp` | The glue of the `atelier` module, which becomes a submodule of the app binary |
+| `support/python/polyglue-binary.cpp` | The init function of the app binary, the extension module `atelier_native` |
+| `polyglue-integration.cmake` | Attaches the glue, the init function and the support they need to a CMake target |
 
-Build the extension module with CMake. It holds the generated glue, your C++ implementation and the static factories, so all of them share one PolyGlue core. `Python3_add_library` gives the module the file name CPython expects. Build it outside the generated bundle, so generating again never finds files it does not own.
+Build the app binary with CMake. It is one CPython extension module that holds the glue of every module of your app, your C++ implementation and the static factories, so all of them share one PolyGlue core. Its name comes from the YAML: `atelier_native` for the `atelier` module by default, or the name you set in `project.binary` or `module.binary`. See [The App Binary](../configuration.md#the-app-binary). `Python3_add_library` gives the module the file name CPython expects. Build it outside the generated bundle, so generating again never finds files it does not own.
 
 ```cmake
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
@@ -47,7 +48,9 @@ target_include_directories(atelier_native PRIVATE "${POLYGLUE_CPP_BUNDLE}")
 set_target_properties(atelier_native PROPERTIES LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}/modules>")
 ```
 
-Put the bundle's `python` folder and the folder of the extension module on the import path, for example with `PYTHONPATH=build/python/python:build/extension/modules`. Importing the package checks that the extension module was built from the same generation, and it raises `PolyGlueError` with `INCOMPATIBLE_CONTRACT` when it was not. Run Python with `-B` or `PYTHONDONTWRITEBYTECODE=1` while it imports from the generated bundle, because a `__pycache__` folder inside the bundle is a file PolyGlue does not own, and the next generation stops with `OUTPUT_UNOWNED`. An installed copy of the package has no such limit.
+To add a second module, generate it from a project file with `--module`, include its `polyglue-integration.cmake` too and call its attach function on the same target. The [example](../../examples/python) builds `atelier` and `framing` into one `atelier_native`.
+
+Put the bundle's `python` folder and the folder of the extension module on the import path, for example with `PYTHONPATH=build/python/python:build/extension/modules`. The first call imports the app binary. When it is missing, that call and every later one raise `PolyGlueError` with `MISSING_BINARY`, and the message names it. When the binary does not link this module, or links it from another generation, the call raises `PolyGlueError` with `INCOMPATIBLE_CONTRACT`. Run Python with `-B` or `PYTHONDONTWRITEBYTECODE=1` while it imports from the generated bundle, because a `__pycache__` folder inside the bundle is a file PolyGlue does not own, and the next generation stops with `OUTPUT_UNOWNED`. An installed copy of the package has no such limit.
 
 ## Call C++ from Python
 

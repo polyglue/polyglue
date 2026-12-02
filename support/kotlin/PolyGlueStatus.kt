@@ -30,7 +30,8 @@ public enum class PolyGlueStatus(public val code: Int) {
     ReentrantWait(26),
     ConversionFailed(27),
     PrecisionLoss(28),
-    DeadlineExceeded(29);
+    DeadlineExceeded(29),
+    MissingBinary(30);
 
     internal companion object {
         // A code outside the ABI range is an internal error, because the ABI gives it no other meaning.

@@ -1,0 +1,4 @@
+// A second module of the app. It compiles into the same app binary as atelier, so Python reaches both through one extension module.
+interface Frame +cpp {
+    static area(width: int32, height: int32): int64;
+}

@@ -9,7 +9,7 @@ namespace polyglue {
 class AsyncStatus {
    public:
     static bool validOutcome(std::uint32_t code) noexcept {
-        return code <= StatusCode::code(Status::DeadlineExceeded) && code != StatusCode::code(Status::NotReady) && code != StatusCode::code(Status::DrainPending);
+        return code <= StatusCode::code(Status::MissingBinary) && code != StatusCode::code(Status::NotReady) && code != StatusCode::code(Status::DrainPending);
     }
 };
 

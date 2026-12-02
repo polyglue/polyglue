@@ -28,7 +28,7 @@ SUPPORT_TYPES = {
     "PolyGlueException",
     "PolyGlueHost",
     "PolyGlueImplementable",
-    "PolyGlueLibrary",
+    "PolyGlueBinary",
     "PolyGlueNative",
     "PolyGlueOperation",
     "PolyGlueOwner",
@@ -129,11 +129,10 @@ KEYWORDS = {
 
 # C# reaches the C ABI through P/Invoke and one generated native glue library. Values cross as 64-bit words with byte slots for text and bytes, the protocol the Dart and WASM glue share.
 class CsharpProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, namespace: str | None = None, library: str | None = None, header: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, namespace: str | None = None, header: str | None = None) -> None:
         self.span = span
         self.header = header or f'"{module_file_stem(plan.module)}.h"'
         self.namespace = namespace or ".".join(CsharpProfile.pascal(part) for part in plan.module)
-        self.library = library or module_file_stem(plan.module)
         self.contract = contract_words(plan)
         self.constants = "".join(CsharpProfile.pascal(part) for part in plan.module) + "Constants"
         self.contract_entry = f"polyglue_csharp_check_contract_{'_'.join(plan.module)}"
@@ -270,7 +269,6 @@ class CsharpProfile:
 
         files["csharp/PolyGlueCodecs.cs"] = render("codecs.cs.jinja")
         files["csharp/PolyGlueNative.cs"] = render("native.cs.jinja")
-        files["csharp/PolyGlueLibrary.cs"] = render("library.cs.jinja")
         files["csharp/PolyGlueServices.cs"] = render("services.cs.jinja")
         return files
 

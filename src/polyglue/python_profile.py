@@ -22,13 +22,17 @@ RESERVED_MEMBERS = frozenset({"polyglue_owned", "polyglue_release", "polyglue_se
 
 # The Python target: a package of frozen dataclasses, enums, interface classes and service slots over one generated CPython extension. Values cross as the 64-bit words and byte slots of the shared word glue.
 class PythonProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, header: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, binary: str, package: str | None = None, header: str | None = None) -> None:
         plan = InstanceNaming.plan(plan)
         self.span = span
         self.package = package or "_".join(plan.module)
         self.header = header or f'"{module_file_stem(plan.module)}.h"'
-        # The extension module is a top-level module next to the package, so a build never writes into the generated output.
-        self.extension = f"{self.package}_native"
+        # The glue of this module is a submodule of the app binary, which is a top-level extension module next to the package.
+        self.glue_module = "_".join(plan.module)
+
+        if self.package == binary:
+            raise SemanticError("PYTHON_NAME_COLLISION", f"The Python package {self.package} has the name of the app binary, so Python cannot import both. Set targets.python.package or name the app binary in project.binary or module.binary", span)
+
         self.glue = plan
         self.layout = PackedListLayout(plan, span, "PYTHON")
         self.contract = contract_words(plan)

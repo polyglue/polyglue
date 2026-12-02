@@ -742,7 +742,11 @@ def test_project_generates_every_module_like_separate_generation(tmp_path, capsy
     assert output[0] == f"Generated 3 c files for domain in {tmp_path / 'together/domain/generated/c'}."
     assert len(output) == 4
     assert main(["generate", "--config", str(together), "--target", "c", "--output", str(tmp_path / "out")]) == 1
-    assert "MODULE_REQUIRED: Use a module YAML when --output is used" in capsys.readouterr().err
+    assert "MODULE_REQUIRED: Choose --module or use a module YAML when --output is used" in capsys.readouterr().err
+    assert main(["generate", "--config", str(together), "--module", "repository", "--target", "c", "--output", str(tmp_path / "out")]) == 0
+    assert capsys.readouterr().out == f"Generated 3 c files for repository in {tmp_path / 'out'}.\n"
+    assert main(["validate", "--config", str(together), "--module", "domain"]) == 0
+    assert "repository" not in capsys.readouterr().out
 
     for module in ("domain", "repository"):
         assert main(["generate", "--config", str(separate / module / "module.yaml")]) == 0

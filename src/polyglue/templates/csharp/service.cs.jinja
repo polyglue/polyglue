@@ -14,13 +14,14 @@ internal sealed unsafe class {{ interface.cpp_name }}Service : PolyGlueService<{
 
     internal override void Set({{ interface.cpp_name }} implementation)
     {
+        PolyGlueNative.EnsureReady();
         PolyGlueException.Check(PolyGlueNative.ServiceSet{{ name }}(PolyGlueProvider.Allocate(implementation, {{ interface.cpp_name }}Dispatcher.Instance)));
     }
 {% endif %}
 
     internal override {{ interface.cpp_name }} Get()
     {
-        PolyGlueHost.EnsureReady();
+        PolyGlueNative.EnsureReady();
         var token = PolyGlueOwner.Allocate();
         var status = PolyGlueNative.ServiceGet{{ name }}(token);
 
@@ -35,13 +36,13 @@ internal sealed unsafe class {{ interface.cpp_name }}Service : PolyGlueService<{
 
     internal override void Clear()
     {
-        PolyGlueHost.EnsureReady();
+        PolyGlueNative.EnsureReady();
         PolyGlueException.Check(PolyGlueNative.ServiceClear{{ name }}());
     }
 
     internal override bool Contains()
     {
-        PolyGlueHost.EnsureReady();
+        PolyGlueNative.EnsureReady();
         byte present = 0;
         PolyGlueException.Check(PolyGlueNative.ServiceContains{{ name }}(&present));
         return present != 0;

@@ -63,11 +63,12 @@ interface Echo +csharp {
     give(): Echo;
 }
 """
-    Compiler.from_file(project(tmp_path / "values", source, "{namespace: App.Values, library: values-native}")).generate("csharp", tmp_path / "out")
+    Compiler.from_file(project(tmp_path / "values", source, "{namespace: App.Values}")).generate("csharp", tmp_path / "out")
     record = (tmp_path / "out/csharp/Sample.cs").read_text(encoding="utf-8")
     codecs = (tmp_path / "out/csharp/PolyGlueCodecs.cs").read_text(encoding="utf-8")
     dispatcher = (tmp_path / "out/csharp/EchoDispatcher.cs").read_text(encoding="utf-8")
-    library = (tmp_path / "out/csharp/PolyGlueLibrary.cs").read_text(encoding="utf-8")
+    binary = (tmp_path / "out/support/csharp/runtime/PolyGlueBinary.cs").read_text(encoding="utf-8")
+    native = (tmp_path / "out/csharp/PolyGlueNative.cs").read_text(encoding="utf-8")
 
     assert "public Sample(bool flag, byte tiny, ulong wide, float single, double measure, byte[] data, short? maybe, uint @event)" in record
     assert "global::System.ArgumentNullException.ThrowIfNull(data);" in record and "Data = (byte[])data.Clone();" in record
@@ -76,7 +77,8 @@ interface Echo +csharp {
     assert "unchecked((short)words[offset + 6 + 1])" in codecs and "PolyGlueWords.DecodeBool(words[offset + 0])" in codecs
     assert "var argument1 = PolyGlueCodecs.ReadSample(input, 0, inputValues);" in dispatcher
     assert "EchoBinding.Transfer(value, output, 0);" in dispatcher
-    assert 'internal const string Name = "values-native";' in library and "global::App.Values.PolyGlueNative.CheckContract(" in library
+    assert 'internal const string Name = "demo_native";' in binary and not (tmp_path / "out/csharp/PolyGlueLibrary.cs").exists()
+    assert "private static readonly uint Contract = PolyGlueHost.Status != (uint)PolyGlueStatus.Ok ? PolyGlueHost.Status : CheckContract(" in native
 
 
 def test_csharp_enums_and_flags_check_every_value(tmp_path):

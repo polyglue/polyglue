@@ -69,6 +69,9 @@ def test_loads_project_module_paths_through_bounded_yaml_alias(tmp_path):
         ("module: {name: int32}", "Invalid module name"),
         ("module: {name: app.record}", "Invalid module name"),
         ("module: {name: sample, version: next}", "Version must use MAJOR.MINOR.PATCH"),
+        ("module: {name: sample, binary: Shop}", "Invalid app binary name: Shop"),
+        ("module: {name: sample, binary: shop_}", "Invalid app binary name: shop_"),
+        ("project: {binary: shop-app}\nmodules: [missing.yaml]", "Invalid app binary name: shop-app"),
         ("module: {name: sample}\nsources: idl/main.idl", "sources must be a list"),
         ("module: {name: sample}\nsources: [[]]", "sources must be a nonempty string"),
         ('module: {name: sample}\nsources: ["invalid\\0path"]', "sources must be a nonempty string"),
@@ -286,3 +289,41 @@ def test_c_prefixes_leave_the_support_library_namespace_alone(tmp_path, module, 
     (root / "module.yaml").write_text(f"module: {{name: {module}}}\nsources: [main.idl]\ntargets: {{c: {{prefix: tools}}}}\n", encoding="utf-8")
 
     assert Compiler.from_file(root / "module.yaml").validate("c").records[0].type.c_name == "tools_item"
+
+
+def binary_of(config: Path) -> set[str]:
+    _, manifests, _ = load_source_config(config)
+    return {manifest.binary for manifest in manifests.values()}
+
+
+def test_the_app_binary_is_named_once_and_shared_by_every_module(tmp_path):
+    write_config(tmp_path / "domain/module.yaml", "module: {name: app.domain}\nsources: [main.idl]\n")
+    write_config(tmp_path / "domain/main.idl", "record User {}")
+    write_config(tmp_path / "repository/module.yaml", "module: {name: repository}\nsources: [main.idl]\ndependencies: {domain: {path: ../domain/module.yaml}}\n")
+    write_config(tmp_path / "repository/main.idl", "import app.domain.User; record Account { owner: User; }")
+
+    assert binary_of(write_config(tmp_path / "named.yaml", "project: {name: Shop App, binary: shop}\nmodules: [repository/module.yaml]\n")) == {"shop"}
+    assert binary_of(write_config(tmp_path / "titled.yaml", "project: {name: Shop App}\nmodules: [repository/module.yaml]\n")) == {"shop_app_native"}
+    assert binary_of(write_config(tmp_path / "untitled.yaml", "modules: [domain/module.yaml, repository/module.yaml]\n")) == {"app_domain_native"}
+    assert binary_of(tmp_path / "repository/module.yaml") == {"repository_native"}
+
+    with pytest.raises(SemanticError, match="Cannot derive an app binary name from '2026'. Set project.binary.") as raised:
+        load_source_config(write_config(tmp_path / "numbered.yaml", "project: {name: '2026'}\nmodules: [domain/module.yaml]\n"))
+
+    assert raised.value.code == "CONFIG_VALUE"
+
+
+@pytest.mark.parametrize(("config", "message"), [("project.yaml", "Name the app binary only in project.binary"), ("repository/module.yaml", "Name the app binary only in the module YAML that is generated")])
+def test_only_the_generated_module_yaml_names_the_app_binary(tmp_path, config, message):
+    write_config(tmp_path / "domain/module.yaml", "module: {name: domain, binary: domain_core}\nsources: [main.idl]\n")
+    write_config(tmp_path / "domain/main.idl", "record User {}")
+    write_config(tmp_path / "repository/module.yaml", "module: {name: repository, binary: shop}\nsources: [main.idl]\ndependencies: {domain: {path: ../domain/module.yaml}}\n")
+    write_config(tmp_path / "repository/main.idl", "import domain.User; record Account { owner: User; }")
+    write_config(tmp_path / "project.yaml", "modules: [repository/module.yaml]\n")
+
+    with pytest.raises(SemanticError, match=message) as raised:
+        load_source_config(tmp_path / config)
+
+    assert raised.value.code == "CONFIG_VALUE"
+    assert raised.value.span.source_name.endswith("module.yaml")
+    assert binary_of(tmp_path / "domain/module.yaml") == {"domain_core"}

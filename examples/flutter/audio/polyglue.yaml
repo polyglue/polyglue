@@ -1,0 +1,6 @@
+# The Flutter audio app compiles the playback module into one app binary, libplayback.so on Android, which Dart and Kotlin both reach.
+project:
+  name: flutter-audio
+  binary: playback
+modules:
+  - ../../audio/module.yaml

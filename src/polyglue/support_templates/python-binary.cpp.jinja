@@ -1,0 +1,6 @@
+#include <polyglue/python-modules.hpp>
+
+// The app binary {{ binary }}. Its init function builds one submodule for the glue of every module linked into it.
+PyMODINIT_FUNC PyInit_{{ binary }}() {
+    return ::polyglue::python::Modules::create("{{ binary }}");
+}

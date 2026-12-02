@@ -12,23 +12,29 @@ internal static unsafe class PolyGlueHost
 {
     private static readonly uint Attached = Attach();
 
+    internal static uint Status => Attached;
+
     internal static void EnsureReady()
     {
+        if (Attached == (uint)PolyGlueStatus.MissingBinary)
+        {
+            throw new PolyGlueException(PolyGlueStatus.MissingBinary, $"PolyGlue could not load the app binary {PolyGlueBinary.File}");
+        }
+
         PolyGlueException.Check(Attached);
     }
 
+    // The app binary is opened before any entry point is bound, so a missing file becomes a status instead of a type initialization failure. The search follows the platform loader from the assembly's directory.
     private static uint Attach()
     {
+        if (!NativeLibrary.TryLoad(PolyGlueBinary.Name, typeof(PolyGlueHost).Assembly, null, out _))
+        {
+            return (uint)PolyGlueStatus.MissingBinary;
+        }
+
         if (PolyGlueBridge.NativeAbi() != PolyGlueBridge.Abi)
         {
             return (uint)PolyGlueStatus.IncompatibleAbi;
-        }
-
-        var contract = PolyGlueLibrary.CheckContract();
-
-        if (contract != (uint)PolyGlueStatus.Ok)
-        {
-            return contract;
         }
 
         return PolyGlueBridge.Attach(&Dispatch, &Release, &Ready);

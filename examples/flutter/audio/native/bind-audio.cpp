@@ -1,5 +1,6 @@
 #include <polyglue/abi.h>
 
+#include <polyglue/jni-load.h>
 #include <polyglue/jni-thread.hpp>
 
 namespace playback::flutter {
@@ -71,7 +72,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* javaVm, void*) {
     PlaybackHost::host = retained;
     PlaybackHost::setAudio = method;
     PlaybackHost::setOwner = owner;
-    return JNI_VERSION_1_6;
+    return polyglue_jni_on_load(javaVm);
 }
 
 extern "C" JNIEXPORT void JNICALL JNI_OnUnload(JavaVM* javaVm, void*) {

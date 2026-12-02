@@ -35,6 +35,7 @@ export const PolyGlueStatus: {
     readonly ConversionFailed: "conversionFailed";
     readonly PrecisionLoss: "precisionLoss";
     readonly DeadlineExceeded: "deadlineExceeded";
+    readonly MissingBinary: "missingBinary";
 };
 export type PolyGlueStatus = (typeof PolyGlueStatus)[keyof typeof PolyGlueStatus];
 

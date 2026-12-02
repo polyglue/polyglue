@@ -1,0 +1,8 @@
+# The desktop JVM checks: three modules that compile into one app binary, libjvm_checks.so on Linux and jvm_checks.dll on Windows.
+project:
+  name: jvm-checks
+  binary: jvm_checks
+modules:
+  - ../shelter/module.yaml
+  - ../greetings/module.yaml
+  - ../camera/module.yaml

@@ -44,26 +44,29 @@ dependencies {
 }
 ```
 
-Build one shared library with your C++ code, the JNI bridge and the PolyGlue runtime.
+Build one shared library with your C++ code, the JNI bridge and the PolyGlue runtime. This is the app binary, and its name comes from the YAML: `demo_native` for the `demo` module by default, or the name you set in `project.binary` or `module.binary`. See [The App Binary](../configuration.md#the-app-binary).
 
 ```cmake
 add_subdirectory(generated/kotlin/support polyglue-support)
 include(generated/kotlin/support/jni/jni-target.cmake)
 
-add_library(app-native SHARED generated/kotlin/demo-kotlin.cpp app-core.cpp)
-target_include_directories(app-native PRIVATE generated/cpp)
-target_link_libraries(app-native PRIVATE polyglue::cpp polyglue::jni)
+add_library(demo_native SHARED generated/kotlin/demo-kotlin.cpp app-core.cpp)
+target_include_directories(demo_native PRIVATE generated/cpp)
+target_link_libraries(demo_native PRIVATE polyglue::cpp polyglue::jni)
 ```
 
-Load it once before you use any generated class.
+You write no loading code. The first call that needs the library loads it with `System.loadLibrary`. When the file is missing, that call and every later one throw `PolyGlueRuntimeError` with `PolyGlueStatus.MissingBinary`, and the message names the file, such as `libdemo_native.so`.
 
-```kotlin
-System.loadLibrary("app-native")
+The JNI support defines `JNI_OnLoad`. If your library defines its own, turn the support's off and return `polyglue_jni_on_load(vm)` from yours, after your own setup. If your own `external` functions run before the first PolyGlue call, call `PolyGlueBinary.load()` first.
+
+```cmake
+set(POLYGLUE_JNI_ON_LOAD OFF)
+include(generated/kotlin/support/jni/jni-target.cmake)
 ```
 
 The complete working project is [examples/android](../../examples/android). It runs on the Android emulator in CI with CheckJNI turned on.
 
-The same sources run on a desktop JVM. Outside Android, `jni-target.cmake` finds the JDK's JNI headers with CMake's `FindJNI`, and you load the library by its path with `System.load`. The same snippet works in a Kotlin JVM Gradle module. [examples/jvm](../../examples/jvm) builds the JNI library with CMake and runs the Kotlin checks with Gradle on Linux and Windows in CI, with `-Xcheck:jni`.
+The same sources run on a desktop JVM. Outside Android, `jni-target.cmake` finds the JDK's JNI headers with CMake's `FindJNI`, and you put the folder of the library on `java.library.path`, such as `-Djava.library.path=build/lib`. The same snippet works in a Kotlin JVM Gradle module. [examples/jvm](../../examples/jvm) builds the JNI library with CMake and runs the Kotlin checks with Gradle on Linux and Windows in CI, with `-Xcheck:jni`.
 
 ## Create and call C++ objects
 

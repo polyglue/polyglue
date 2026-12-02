@@ -58,8 +58,11 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "ListenerProxy" not in api
 
     # The extension decodes on the interpreter lock, runs native code without it and binds Python providers through one dispatcher.
-    assert "PyMODINIT_FUNC PyInit_atelier_native() {" in extension
-    assert "import atelier_native as native\n" in bindings
+    assert 'const bool Registration::added = polyglue_python::Modules::add("atelier", &Module::definition);' in extension and "PyMODINIT_FUNC" not in extension
+    assert 'return polyglue_native_binary.NativeBinary.module("atelier", POLYGLUE_CONTRACT)' in bindings
+    assert 'NAME = "atelier_native"' in (bundle / "python/polyglue_support/binary.py").read_text(encoding="utf-8")
+    assert 'PyMODINIT_FUNC PyInit_atelier_native() {\n    return ::polyglue::python::Modules::create("atelier_native");' in (bundle / "support/python/polyglue-binary.cpp").read_text(encoding="utf-8")
+    assert 'polyglue_attach_binary(${target} atelier_native "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/support/python/polyglue-binary.cpp")' in integration
     assert "auto* saved = PyEval_SaveThread();" in extension
     assert "polyglue_python::Provider::bind(dispatcher, WordBridge::atelier_listener_python_table, atelier_listener_bind, &owner)" in extension
     assert '{"invoke_atelier_studio_create", Module::invokeAtelierStudioCreate, METH_VARARGS, nullptr},' in extension
@@ -89,6 +92,16 @@ def test_python_default_package_is_the_module_name(tmp_path):
     assert "class Clock:\n" in bindings
     assert "polyglue_service" not in bindings
     assert 'from .bindings import Clock\n\n__all__ = ["Clock"]' in api
+
+
+def test_python_package_cannot_take_the_name_of_the_app_binary(tmp_path):
+    config = project(tmp_path / "demo", "interface Clock +cpp { static now(): int64; }\n")
+    config.write_text(config.read_text(encoding="utf-8").replace("module: {name: demo}", "module: {name: demo, binary: demo}"), encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="The Python package demo has the name of the app binary") as raised:
+        Compiler.from_file(config).validate("python")
+
+    assert raised.value.code == "PYTHON_NAME_COLLISION"
 
 
 @pytest.mark.parametrize(

@@ -4,7 +4,7 @@ plugins {
 }
 
 val ledgerJavaBundle = file(providers.gradleProperty("polyglueLedgerJavaBundle").get())
-val fixtureLibrary = file(providers.gradleProperty("polyglueFixtureLibrary").get())
+val libraryPath = file(providers.gradleProperty("polyglueLibraryPath").get())
 
 java {
     toolchain {
@@ -24,5 +24,15 @@ tasks.withType<JavaCompile>().configureEach {
 
 application {
     mainClass = "polyglue.example.LedgerChecks"
-    applicationDefaultJvmArgs = listOf("-Xcheck:jni", "-Dpolyglue.fixture=${fixtureLibrary.absolutePath}")
+    applicationDefaultJvmArgs = listOf("-Xcheck:jni", "-Djava.library.path=${libraryPath.absolutePath}")
+}
+
+// Runs a check with an empty library path, so the first call meets a missing app binary.
+val emptyLibraryPath = layout.buildDirectory.dir("missing-binary")
+
+tasks.register<JavaExec>("checkMissingBinary") {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "polyglue.example.MissingBinaryCheck"
+    jvmArgs("-Djava.library.path=${emptyLibraryPath.get().asFile.absolutePath}")
+    doFirst { emptyLibraryPath.get().asFile.mkdirs() }
 }

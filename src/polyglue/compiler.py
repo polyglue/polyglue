@@ -4,7 +4,7 @@ from importlib.metadata import version
 from os.path import relpath
 from pathlib import Path, PurePosixPath
 
-from jinja2 import Environment, StrictUndefined, TemplateError, TemplateNotFound, TemplateSyntaxError
+from jinja2 import Environment, PackageLoader, StrictUndefined, TemplateError, TemplateNotFound, TemplateSyntaxError
 
 from polyglue.abi_inventory import AbiInventory
 from polyglue.csharp_profile import CsharpProfile
@@ -40,6 +40,13 @@ from polyglue.wasm_profile import WasmProfile
 
 # The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
+# The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
+BINARY_FILES = {
+    "csharp": {"support/csharp/runtime/PolyGlueBinary.cs": "csharp-binary.cs.jinja"},
+    "java": {"support/java/polyglue/support/PolyGlueBinary.java": "java-binary.java.jinja"},
+    "kotlin": {"support/kotlin/PolyGlueBinary.kt": "kotlin-binary.kt.jinja"},
+    "python": {"python/polyglue_support/binary.py": "python-binary.py.jinja", "support/python/polyglue-binary.cpp": "python-binary.cpp.jinja"},
+}
 
 
 class Compiler:
@@ -57,7 +64,7 @@ class Compiler:
     # Validation plans the complete output inventory without loading or rendering templates, so unportable paths fail before anything is written.
     def validate(self, target: str, module: tuple[str, ...] | None = None) -> NativePlan:
         plan, span, profile, manifest, dependencies, _ = self.prepare(target, module)
-        planned = tuple(self.render(target, plan, profile, manifest, dependencies, PlanningEnvironment())) + tuple(Compiler.support(target, span, profile))
+        planned = tuple(self.render(target, plan, profile, manifest, dependencies, PlanningEnvironment())) + tuple(Compiler.support(target, span, profile, manifest.binary))
         problem = OutputInventory.problem(planned)
 
         if problem is not None:
@@ -101,15 +108,17 @@ class Compiler:
 
         return module
 
-    # A Dart module that imports another uses the support package of its dependencies, so its bundle carries no copy of its own.
+    # A Dart module that imports another uses the support package of its dependencies, so its bundle carries no copy of its own. The files that name the app binary belong to the support, so their templates are not part of the template catalog and no override reaches them.
     @staticmethod
-    def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None) -> dict[str, bytes]:
+    def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, binary: str) -> dict[str, bytes]:
         files = load_native_support(span, target=target)
 
         if isinstance(profile, DartProfile) and not profile.owns_support:
             return {name: contents for name, contents in files.items() if not name.startswith("dart-support/")}
 
-        return files
+        environment = Environment(loader=PackageLoader("polyglue", "support_templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
+        named = {name: environment.get_template(template).render(binary=binary).encode("utf-8") for name, template in BINARY_FILES.get(target, {}).items()}
+        return files | named
 
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         span = self.config_span()
@@ -220,7 +229,7 @@ class Compiler:
             profile = ObjcProfile(plan, span, module=manifest.objc_module, prefix=manifest.objc_prefix, imports=objc_imports, header=self.native_header(manifest, target), swift_names=manifest.objc_swift_names, naming=manifest.naming["objc"])
 
         if target == "csharp":
-            profile = CsharpProfile(plan, span, namespace=manifest.csharp_namespace, library=manifest.csharp_library, header=self.c_include(manifest, target))
+            profile = CsharpProfile(plan, span, namespace=manifest.csharp_namespace, header=self.c_include(manifest, target))
 
         if target == "wasm":
             modules: dict[tuple[str, ...], WasmProfile] = {}
@@ -232,13 +241,13 @@ class Compiler:
             profile = WasmProfile(plan, span, imports=modules, header=self.c_include(manifest, target), specifier=manifest.wasm_module)
 
         if target == "python":
-            profile = PythonProfile(plan, span, package=manifest.python_package, header=self.c_include(manifest, target))
+            profile = PythonProfile(plan, span, binary=manifest.binary, package=manifest.python_package, header=self.c_include(manifest, target))
 
         return plan, span, profile, manifest, dependencies, analysis
 
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False, cleanup_retired: bool = False) -> tuple[str, ...]:
         plan, span, profile, manifest, dependencies, analysis = self.prepare(target, module, output)
-        support = Compiler.support(target, span, profile)
+        support = Compiler.support(target, span, profile, manifest.binary)
         formatter = manifest.formatters.get(target)
         inputs = GenerationInputs.collect(manifest, target, version("polyglue"), support, dependencies, formatter.identity(span) if formatter is not None else None)
         identity = {"format": 1, "module": list(plan.module), "target": target}
@@ -413,12 +422,13 @@ class Compiler:
             sources = sorted(name for name in files if name.endswith((".c", ".cpp", ".mm")))
             folders = sorted({Compiler.include_folder(PurePosixPath(name)) for name in files if name.endswith(".h")} | {""})
             module = "_".join(manifest.name).replace("-", "_")
-            files["polyglue-integration.cmake"] = environment.get_template("native/integration.cmake.jinja").render(module=module, components=components, sources=sources, include_dirs=folders, arc=target == "objc").encode("utf-8")
+            binary_source = "support/python/polyglue-binary.cpp" if target == "python" else None
+            files["polyglue-integration.cmake"] = environment.get_template("native/integration.cmake.jinja").render(module=module, components=components, sources=sources, include_dirs=folders, arc=target == "objc", binary=manifest.binary, binary_source=binary_source).encode("utf-8")
 
         # A Kotlin bundle also carries a Gradle snippet that adds its sources, so a consumer applies one file instead of listing source folders. Bundles from one generator share one support copy.
         if target == "kotlin":
             module = "_".join(manifest.name).replace("-", "_")
-            files["polyglue-integration.gradle"] = environment.get_template("kotlin/integration.gradle.jinja").render(module=module, identity=f"polyglue {version('polyglue')}").encode("utf-8")
+            files["polyglue-integration.gradle"] = environment.get_template("kotlin/integration.gradle.jinja").render(module=module, identity=f"polyglue {version('polyglue')} for the app binary {manifest.binary}").encode("utf-8")
 
         return files
 

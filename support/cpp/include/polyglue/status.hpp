@@ -37,6 +37,7 @@ enum class Status : std::uint32_t {
     ConversionFailed = 27,
     PrecisionLoss = 28,
     DeadlineExceeded = 29,
+    MissingBinary = 30,
 };
 
 }  // namespace polyglue

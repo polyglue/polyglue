@@ -50,6 +50,7 @@ internal static unsafe class {{ interface.cpp_name }}Binding
 {% for operation in interface.statics %}
     internal static {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation, cancellable=false) }}{% if operation.async_contract %}{% if operation.arguments %}, {% endif %}global::System.Threading.CancellationToken cancellationToken{% endif %})
     {
+        PolyGlueNative.EnsureReady();
 {{ call_body(operation, false) }}    }
 
 {% endfor %}

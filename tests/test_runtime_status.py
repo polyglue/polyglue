@@ -36,8 +36,8 @@ def test_every_target_names_the_complete_status_set_in_abi_order():
         "JavaScript": ("wasm/polyglue-status.mjs", r"Object\.freeze\(\{(.*?)\}\)", r"(\w+: \"\w+\")", [f'{pascal(name)}: "{camel(name)}"' for name in expected]),
     }
 
-    assert len(expected) == 30
-    assert {"NOT_READY", "CLOSED_ATTACHMENT", "WRONG_EXECUTOR", "DEADLINE_EXCEEDED"} <= set(expected)
+    assert len(expected) == 31
+    assert {"NOT_READY", "CLOSED_ATTACHMENT", "WRONG_EXECUTOR", "DEADLINE_EXCEEDED", "MISSING_BINARY"} <= set(expected)
 
     for label, (path, pattern, entry, names) in tables.items():
         source = (SUPPORT / path).read_text(encoding="utf-8")

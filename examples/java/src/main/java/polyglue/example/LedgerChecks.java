@@ -4,7 +4,6 @@ import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -30,8 +29,6 @@ public final class LedgerChecks {
     private LedgerChecks() {}
 
     public static void main(String[] arguments) throws InterruptedException, ExecutionException, TimeoutException {
-        System.load(Objects.requireNonNull(System.getProperty("polyglue.fixture"), "Set polyglue.fixture to the JNI library path"));
-
         try {
             verifyValues();
             verifyReferences();

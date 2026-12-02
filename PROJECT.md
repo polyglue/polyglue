@@ -59,6 +59,7 @@ Always write the product name as PolyGlue in documentation and user-facing text.
   - [6.6 Project YAML](#66-project-yaml)
   - [6.7 Dependencies between modules](#67-dependencies-between-modules)
   - [6.8 Target selection](#68-target-selection)
+  - [6.9 The app binary](#69-the-app-binary)
 - [7. Naming and formatting](#7-naming-and-formatting)
   - [7.1 Case styles and naming categories](#71-case-styles-and-naming-categories)
   - [7.2 Default public names](#72-default-public-names)
@@ -1202,6 +1203,7 @@ The complete annotated example below shows every key with its default or an illu
 module:
   name: repository              # Default: directory name with "-" replaced by "_".
   version: "1.0.0"              # Default: unversioned.
+  binary: shop_app              # Default: module name in snake_case plus _native. Only in the module YAML that is generated (section 6.9).
 
 sources:                        # Default: [idl/**/*.idl], relative to this file.
   - idl/**/*.idl
@@ -1301,6 +1303,7 @@ targets:
 | --- | --- | --- |
 | `module.name` | Directory name with `-` replaced by `_` | Accepted |
 | `module.version` | Unversioned | Accepted |
+| `module.binary` | Module name in snake_case plus `_native` | Accepted, only in the module YAML that is generated (section 6.9) |
 | `sources` | `[idl/**/*.idl]` relative to the manifest, sorted by normalized path | Accepted |
 | `excludes` | `[]` | Accepted |
 | `dependencies.<alias>.path` | No default, required per entry | Accepted |
@@ -1322,7 +1325,7 @@ targets:
 | `targets.dart.package` | The module segments in snake_case, joined by `_` | Accepted |
 | `targets.flutter.package` | Dart package name plus `_flutter` | Planned |
 | `targets.python.package` | Module name in snake_case | Accepted |
-| `targets.csharp.namespace`, `targets.csharp.library` | Module name in PascalCase, and the module name in kebab-case | Accepted. `targets.csharp.assembly` is planned |
+| `targets.csharp.namespace` | Module name in PascalCase | Accepted. `targets.csharp.assembly` is planned |
 | `targets.javascript.module`, `targets.typescript.module`, `targets.wasm.module` | Module name in kebab-case | Planned |
 | `targets.typescript.implementation_source` | `javascript` when `javascript` is also declared | Planned |
 | `naming.*`, `targets.<id>.naming.*` | Section 7.2 | Accepted for C++, Swift, Objective-C, Kotlin, Dart and JS/TS, with module-level naming that each target overrides one property at a time. C names follow only `@c.name` and the C ABI rules |
@@ -1375,6 +1378,7 @@ A project YAML, by default `polyglue.yaml`, selects several modules for one invo
 project:
   name: application   # Optional metadata.
   version: "1.0.0"    # Optional MAJOR.MINOR.PATCH metadata.
+  binary: application # Optional. Default: project name in snake_case plus _native (section 6.9).
 
 modules:
   - modules/domain/module.yaml
@@ -1386,7 +1390,7 @@ compiler:
     max_total_input_bytes: 268435456
 ```
 
-`modules` must list at least one manifest, resolved relative to the project file. The generator visits each listed module and its transitive source dependencies, up to 256 manifests. `project`, `modules` and `compiler.limits` are accepted. When `--config` is omitted, the CLI reads `polyglue.yaml` in the current directory.
+`modules` must list at least one manifest, resolved relative to the project file. The generator visits each listed module and its transitive source dependencies, up to 256 manifests. `project`, `modules` and `compiler.limits` are accepted. When `--config` is omitted, the CLI reads `polyglue.yaml` in the current directory. `--module <name>` selects one module of the project, and only with it does `--output` apply to a project.
 
 ### 6.7 Dependencies between modules
 
@@ -1417,7 +1421,7 @@ flowchart TD
 
 Required checks:
 
-- Generate `domain` and `repository` together and separately with the same results for shared files.
+- Generate `domain` and `repository` together and separately with the same results for module-owned files.
 - Import by explicit symbol, aliased symbol and grouped import. Wildcard imports fail. Ambiguous imports fail.
 - Change a dependency's prefix, namespace or package and verify the regenerated consumer imports compile.
 - Reject missing dependencies, cycles, duplicate logical names, version mismatches and missing target support.
@@ -1435,6 +1439,20 @@ The `targets` mapping declares the module's targets and holds their settings. An
 - Internal bridge representations never imply a public target.
 
 Target IDs are `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `python`, `dart`, `flutter`, `csharp`, `javascript`, `typescript` and `wasm`. The current generator implements `c`, `cpp`, `objc`, `swift`, `java`, `kotlin`, `dart`, `python`, `csharp` and `wasm`, where `wasm` also emits the JavaScript module and TypeScript declarations.
+
+### 6.9 The app binary
+
+Every module of an app compiles into one app binary per platform: one native library, or on Python one extension module. Its name is declared once, in snake_case (`[a-z][a-z0-9]*(_[a-z0-9]+)*`): `project.binary` in a project YAML, or `module.binary` in the module YAML that is generated when the app has one module. A listed module or a dependency that sets `module.binary` fails with `CONFIG_VALUE`. Without a declaration, the name is the project name in snake_case plus `_native`, or the first selected module name in snake_case plus `_native`. The suffix keeps the binary apart from the generated API names that loaders find by the same name, such as a Python package.
+
+The binary name is part of the support of every target that loads it, so bundles generated for one app always agree, and the Kotlin Gradle integration rejects bundles generated for another binary. The support opens the binary on the first call that needs it, and the app writes no loading code:
+
+- Kotlin and Java: `PolyGlueBinary` calls `System.loadLibrary` once on the first native entry, and a failure is recorded and reported again without a retry. The JNI support defines `JNI_OnLoad` unless the CMake option `POLYGLUE_JNI_ON_LOAD` is off, and an app with its own `JNI_OnLoad` returns `polyglue_jni_on_load(vm)` from it.
+- C#: every `LibraryImport` names `PolyGlueBinary.Name`, and the host opens it with `NativeLibrary.TryLoad` before it binds any entry point.
+- Python: the extension module is named after the binary. Its generated `PyInit_<binary>` creates one submodule per module glue, which each glue registers while the binary loads, and `polyglue_support` imports it once.
+
+A missing binary fails the first call with `MISSING_BINARY` and a message that names the file. Dart, JS/TS and the web loader are planned (section 15).
+
+Status: `project.binary`, `module.binary`, the named-once check and the loaders for Kotlin, Java, C# and Python are implemented. The `java`, `kotlin` desktop and `python-bindings` workflows run a missing-binary check, and the Python example compiles two modules into one extension module.
 
 ## 7. Naming and formatting
 
@@ -2484,10 +2502,11 @@ Concurrent close requests converge on one transition. Names and layouts are froz
 
 **Status.** Every fallible ABI operation returns its own uint32 status and optional owned error details, never a thread-local last error. 0 means only success or acceptance. Each call initializes its outputs, publishes only the valid outcome and keeps its status across nested calls. Required symbolic families:
 
-`INVALID_ARGUMENT`, `INVALID_DESCRIPTOR`, `INVALID_ORIGIN`, `STALE_HANDLE`, `WRONG_HANDLE_KIND`, `INCOMPATIBLE_CONTRACT`, `INCOMPATIBLE_ABI`, `CLOSED_CONTEXT`, `CLOSED_ATTACHMENT`, `INVALID_STATE`, `MISSING_SERVICE`, `MISSING_STATIC_BINDING`, `DUPLICATE_STATIC_BINDING`, `UNSUPPORTED_CAPABILITY`, `UNAVAILABLE_PLATFORM`, `WRONG_EXECUTOR`, `UNSUPPORTED_SYNC`, `REENTRANT_WAIT`, `CONVERSION_FAILED`, `PRECISION_LOSS`, `RESOURCE_EXHAUSTED`, `SCHEDULER_REJECTED`, `PROVIDER_FAILED`, `CANCELLED`, `DEADLINE_EXCEEDED`, `DRAIN_PENDING`, `HOST_LOST`, `NOT_READY`, `INTERNAL_ERROR`.
+`INVALID_ARGUMENT`, `INVALID_DESCRIPTOR`, `INVALID_ORIGIN`, `STALE_HANDLE`, `WRONG_HANDLE_KIND`, `INCOMPATIBLE_CONTRACT`, `INCOMPATIBLE_ABI`, `CLOSED_CONTEXT`, `CLOSED_ATTACHMENT`, `INVALID_STATE`, `MISSING_SERVICE`, `MISSING_STATIC_BINDING`, `DUPLICATE_STATIC_BINDING`, `UNSUPPORTED_CAPABILITY`, `UNAVAILABLE_PLATFORM`, `WRONG_EXECUTOR`, `UNSUPPORTED_SYNC`, `REENTRANT_WAIT`, `CONVERSION_FAILED`, `PRECISION_LOSS`, `RESOURCE_EXHAUSTED`, `SCHEDULER_REJECTED`, `PROVIDER_FAILED`, `CANCELLED`, `DEADLINE_EXCEEDED`, `DRAIN_PENDING`, `HOST_LOST`, `NOT_READY`, `MISSING_BINARY`, `INTERNAL_ERROR`.
 
 - Status names the failing stage. Numeric values are frozen with the ABI header. A runtime status never becomes a business Result error.
 - A drain timeout is `DRAIN_PENDING`, not proof that execution ended. Deadline and explicit cancellation stay distinct.
+- `MISSING_BINARY` reports that the support could not open the app binary (section 6.9). Its message names the file.
 - `NOT_READY` reports that a polled operation has no outcome yet. It is never terminal, never a failure outcome of a provider and never a business error.
 - Status never needs allocation. On OOM no details are allocated. Completion and cleanup state is reserved before acceptance, so failing to build detail text never strands a caller.
 - Details carry a symbolic code, logical operation identity, phase and safe message, never foreign exception objects or sensitive arguments, and are destroyed once.
@@ -3680,7 +3699,7 @@ repo = ServiceRegistry.get(UserRepository)
 users = await repo.find_all()
 ```
 
-Status: the `python` target generates a package of frozen dataclasses, `Enum` and `IntFlag` types, variant case classes and interface classes, with `api.py` re-exports and an empty `__init__.py`, plus one CPython extension module source over the shared word glue and the `polyglue_support` runtime with `PolyGlueStatus`, `PolyGlueError` and `ServiceRegistry`. Interfaces Python may implement are abstract base classes bound as providers through one dispatcher that takes the interpreter lock for each call, and the extension releases the lock while native code runs. Static operations, interface values in arguments and results and service slots work in both directions, typed failures carry their error details, and `examples/python` runs a Python consumer and Python providers against C++ on CPython 3.12, 3.13, 3.14 and 3.15 in the `python-bindings` workflow on Linux, macOS and Windows. Async operations as awaitables, callbacks, streams, lists, sets, maps, `Result`, uuid, dates, inheritance, nested interface references, constants, field defaults, imports between modules, DataRef buffers, subinterpreters and free-threaded builds are planned and fail with `NATIVE_UNSUPPORTED`.
+Status: the `python` target generates a package of frozen dataclasses, `Enum` and `IntFlag` types, variant case classes and interface classes, with `api.py` re-exports and an empty `__init__.py`, plus the glue of the module over the shared word glue, which becomes a submodule of the one app binary extension module (section 6.9), and the `polyglue_support` runtime with `PolyGlueStatus`, `PolyGlueError` and `ServiceRegistry`. Interfaces Python may implement are abstract base classes bound as providers through one dispatcher that takes the interpreter lock for each call, and the extension releases the lock while native code runs. Static operations, interface values in arguments and results and service slots work in both directions, typed failures carry their error details, and `examples/python` runs a Python consumer and Python providers against C++ on CPython 3.12, 3.13, 3.14 and 3.15 in the `python-bindings` workflow on Linux, macOS and Windows. Async operations as awaitables, callbacks, streams, lists, sets, maps, `Result`, uuid, dates, inheritance, nested interface references, constants, field defaults, imports between modules, DataRef buffers, subinterpreters and free-threaded builds are planned and fail with `NATIVE_UNSUPPORTED`.
 
 ### 15.9 Dart
 

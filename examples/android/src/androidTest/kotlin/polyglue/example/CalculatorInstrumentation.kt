@@ -17,6 +17,7 @@ import polyglue.example.modes_bindings.clear
 import polyglue.example.modes_bindings.get
 import polyglue.example.modes_bindings.set
 import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueBinary
 import polyglue.support.PolyGlueStatus
 import polyglue.support.ServiceRegistry
 
@@ -30,7 +31,8 @@ public class CalculatorInstrumentation : Instrumentation() {
         val result = Bundle()
 
         try {
-            System.loadLibrary("android-fixture")
+            // The checks call fixture functions of their own in the app binary before their first PolyGlue call, so they open it first.
+            PolyGlueBinary.load()
             verifyCalls()
             result.putString("stream", "\nAndroid calculator interop passed\nAndroid enum and flags interop passed\nAndroid text and bytes interop passed\nAndroid async playback passed\nAndroid async consumer passed\nAndroid business results passed\nAndroid optional values passed\nAndroid scalar arrays passed\nAndroid scalar lists passed\nAndroid service slots passed\nAndroid media player passed\nAndroid custom templates passed\nAndroid direct calls passed\nAndroid nested references passed\nAndroid collections passed\nAndroid variants and time passed\nAndroid sets, maps and overloads passed\nAndroid linked modules passed\nAndroid callbacks passed\nAndroid inheritance, generics, cancellation and streams passed\n")
             finish(Activity.RESULT_OK, result)

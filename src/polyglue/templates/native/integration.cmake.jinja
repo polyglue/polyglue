@@ -9,6 +9,9 @@ function(polyglue_attach_{{ module }} target)
 {% if sources %}
     target_sources(${target} PRIVATE{% for source in sources %} "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/{{ source }}"{% endfor %})
 {% endif %}
+{% if binary_source %}
+    polyglue_attach_binary(${target} {{ binary }} "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/{{ binary_source }}")
+{% endif %}
 {% if arc %}
     set_source_files_properties({% for source in sources %}"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/{{ source }}" {% endfor %}TARGET_DIRECTORY ${target} PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 {% endif %}

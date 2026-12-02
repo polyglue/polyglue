@@ -12,6 +12,7 @@ from polyglue.file_header import KEYS as HEADER_KEYS
 from polyglue.file_header import FileHeader
 from polyglue.formatting import INDENT_STYLES, LINE_ENDINGS, Formatting
 from polyglue.formatting import KEYS as FORMATTING_KEYS
+from polyglue.name_words import NameWords
 from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
 from polyglue.naming_rule import NamingRule
 from polyglue.native_names import reserved_c_prefix, valid_clang_module, valid_cpp_namespace
@@ -31,7 +32,7 @@ DART_PACKAGE = re.compile(r"[a-z][a-z0-9_]*")
 PYTHON_PACKAGE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 TARGET_DEFAULTS = {"swift": SWIFT_DEFAULTS, "python": PYTHON_DEFAULTS, "csharp": CSHARP_DEFAULTS}
 CSHARP_NAMESPACE = re.compile(r"[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)*")
-CSHARP_LIBRARY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+BINARY_NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")
 DEFAULT_MIN_SDK = 26
 MIN_SDK_FLOOR = 21
@@ -48,7 +49,7 @@ TARGET_KEYS = {
     "dart": {"file_header", "include_prefix", "integer_profile", "naming", "package", "web"},
     "wasm": {"file_header", "include_prefix", "module", "naming"},
     "python": {"file_header", "naming", "package"},
-    "csharp": {"file_header", "library", "namespace", "naming"},
+    "csharp": {"file_header", "namespace", "naming"},
 }
 # The targets whose public names follow a naming policy. C names come only from @c.name and the C ABI rules.
 NAMED_TARGETS = ("cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
@@ -74,11 +75,10 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
         project = mapping(document, document.value, "project configuration", {"project", "modules", "compiler"})
         project_limits = parse_limits(document, project)
 
-        if "project" in project:
-            metadata = mapping(document, project["project"], "project", {"name", "version"})
-            text(document, metadata.get("name"), "project.name")
-            parse_version(document, metadata, "project")
-
+        metadata = mapping(document, project.get("project", {}), "project", {"name", "version", "binary"})
+        project_name = text(document, metadata["name"], "project.name") if "name" in metadata else None
+        parse_version(document, metadata, "project")
+        declared = parse_binary(document, metadata, "project.binary")
         paths = strings(document, project["modules"], "modules")
 
         if not paths:
@@ -90,6 +90,8 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
         root_paths = (config,)
         manifests = {config: read_module(document)}
         project_limits = {}
+        project_name = None
+        declared = manifests[config].declared_binary
 
     pending = list(reversed(root_paths))
     owners: dict[tuple[str, ...], Path] = {}
@@ -119,6 +121,15 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
 
         modules[manifest.name] = SourceModule(path, frozenset(dependencies), manifest.sources, manifest.excludes)
 
+    # The app binary is named once: in the project YAML, or in the module YAML that is generated. Every other module compiles into it.
+    for path in sorted(owners.values()):
+        manifest = manifests[path]
+
+        if manifest.declared_binary is not None and (is_project or path != config):
+            raise manifest.document.error("CONFIG_VALUE", "Name the app binary only in project.binary" if is_project else "Name the app binary only in the module YAML that is generated", "module.binary")
+
+    binary = declared or default_binary(document, project_name, manifests[root_paths[0]].name)
+    owners_binary = {name: replace(manifests[path], binary=binary) for name, path in owners.items()}
     roots = tuple(dict.fromkeys(manifests[path].name for path in root_paths))
     limits = CompilerLimits().tighten(project_limits)
 
@@ -127,7 +138,7 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
 
     analysis = analyze_sources(modules, roots, limits)
     selected = tuple(sorted(owners)) if is_project else roots
-    return analysis, {name: manifests[path] for name, path in owners.items()}, selected
+    return analysis, owners_binary, selected
 
 
 def load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceManifest:
@@ -143,7 +154,7 @@ def load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceMa
 def read_module(document: ConfigDocument) -> SourceManifest:
     path = document.path
     config = mapping(document, document.value, "module configuration", {"module", "sources", "excludes", "dependencies", "targets", "compiler", "naming", "file_header", "formatting"})
-    metadata = mapping(document, config.get("module", {}), "module", {"name", "version"})
+    metadata = mapping(document, config.get("module", {}), "module", {"name", "version", "binary"})
     name = module_name(document, metadata)
     version = parse_version(document, metadata, "module")
     sources = strings(document, config.get("sources", ["idl/**/*.idl"]), "sources")
@@ -176,7 +187,6 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     wasm_module = setting(document, blocks, "wasm", "module", valid_esm_specifier)
     python_package = setting(document, blocks, "python", "package", valid_python_package)
     csharp_namespace = setting(document, blocks, "csharp", "namespace", valid_csharp_namespace)
-    csharp_library = setting(document, blocks, "csharp", "library", valid_csharp_library)
     include_prefixes = {target: prefix for target in ("c", "cpp", "kotlin", "wasm", "objc", "dart") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
     templates = {target: parse_templates(document, block["templates"], target) for target, block in blocks.items() if "templates" in block}
     limits = parse_limits(document, config)
@@ -216,12 +226,12 @@ def read_module(document: ConfigDocument) -> SourceManifest:
         python_package=python_package,
         java_package=java_package,
         csharp_namespace=csharp_namespace,
-        csharp_library=csharp_library,
         dart_integer_profile=dart_integer_profile,
         objc_swift_names=objc_swift_names,
         formatting=formatting,
         formatters={target: parse_formatter(document, block["formatter"], f"targets.{target}.formatter") for target, block in blocks.items() if "formatter" in block},
         dart_web=dart_web,
+        declared_binary=parse_binary(document, metadata, "module.binary"),
     )
 
 
@@ -498,8 +508,28 @@ def valid_csharp_namespace(namespace: str) -> bool:
     return CSHARP_NAMESPACE.fullmatch(namespace) is not None
 
 
-def valid_csharp_library(library: str) -> bool:
-    return CSHARP_LIBRARY.fullmatch(library) is not None
+# The app binary is a file stem on every platform and a C identifier, because Python names its module init function after it.
+def parse_binary(document: ConfigDocument, metadata: dict[str, ConfigValue], label: str) -> str | None:
+    if "binary" not in metadata:
+        return None
+
+    binary = text(document, metadata["binary"], label)
+
+    if BINARY_NAME.fullmatch(binary) is None:
+        raise document.error("CONFIG_VALUE", f"Invalid app binary name: {binary}. Use snake_case such as shop_app.", label)
+
+    return binary
+
+
+# Without a declared name the binary is named after the project, or after the first selected module, with a native suffix. The suffix keeps it apart from the names of the generated API, such as a Python package or a .NET assembly that loaders find by the same name.
+def default_binary(document: ConfigDocument, project_name: str | None, module: tuple[str, ...]) -> str:
+    source = project_name if project_name is not None else ".".join(module)
+    binary = "_".join([*NameWords().split(source), "native"])
+
+    if BINARY_NAME.fullmatch(binary) is None:
+        raise document.error("CONFIG_VALUE", f"Cannot derive an app binary name from {source!r}. Set project.binary.", "project.name")
+
+    return binary
 
 
 # A Python package is one importable snake_case name that is not a keyword.

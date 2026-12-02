@@ -11,7 +11,7 @@ PolyGlue generates C# for .NET 11. Your C# code calls C++ objects directly, pass
 - `ledger-csharp.cpp`: the native glue that C# calls with P/Invoke.
 - `support/`: the native runtime sources.
 
-C# does not load C++ code by itself. You build one native library that contains your C++ code, the C++ static operations file from the `cpp` target and `ledger-csharp.cpp`. The generated C# loads that library by name.
+C# does not load C++ code by itself. You build one native library, the app binary, that contains your C++ code, the C++ static operations file from the `cpp` target and `ledger-csharp.cpp`. The generated C# loads it by name on the first call.
 
 ## Configure
 
@@ -27,7 +27,7 @@ targets:
 ```
 
 - `targets.csharp.namespace` sets the C# namespace. The default is the module name in PascalCase.
-- `targets.csharp.library` sets the native library name. The default is the module name in kebab-case, here `ledger`.
+- `module.binary`, or `project.binary` in a project file, sets the name of the app binary. The default is the module name in snake_case with `_native` added, here `ledger_native`. See [The App Binary](../configuration.md#the-app-binary).
 
 A type cannot have the same name as a part of its namespace, because C# code that imports the namespace could not reach it. The generator reports `CSHARP_NAME_COLLISION` and you set another namespace.
 
@@ -42,7 +42,9 @@ cmake -S examples/csharp/cpp -B build/csharp-ledger/native -DPOLYGLUE_CPP_BUNDLE
 cmake --build build/csharp-ledger/native --config Release
 ```
 
-The [example CMake file](../../examples/csharp/cpp/CMakeLists.txt) shows the library: your C++ sources, `ledger.cpp` from the `cpp` bundle and `ledger-csharp.cpp` from the `csharp` bundle, linked with `polyglue::csharp`. Its output name is the library name above.
+The [example CMake file](../../examples/csharp/cpp/CMakeLists.txt) shows the library: your C++ sources, `ledger.cpp` from the `cpp` bundle and `ledger-csharp.cpp` from the `csharp` bundle, linked with `polyglue::csharp`. Its name is the app binary name above, so the file is `libledger_native.so` on Linux, `libledger_native.dylib` on macOS and `ledger_native.dll` on Windows.
+
+When the file is missing, the first call and every later one throw `PolyGlueException` with `PolyGlueStatus.MissingBinary`, and the message names the file.
 
 Add the generated sources to your project and copy the native library next to the program. The project needs unsafe code, because the generated code passes pointers to native code:
 

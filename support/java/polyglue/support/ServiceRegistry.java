@@ -36,11 +36,13 @@ public final class ServiceRegistry {
 
     /** Releases the Java implementations whose last native reference was dropped on a thread without a JVM. Call it from a JVM thread. */
     public static void drainDeferredReleases() {
+        PolyGlueBinary.load();
         PolyGlueRuntimeError.check(nativeDrain());
     }
 
     /** The process runtime is created by the first call that needs it and is never closed. */
     public static PolyGlueContext context() {
+        PolyGlueBinary.load();
         long[] token = new long[4];
         PolyGlueRuntimeError.check(nativeContext(token));
         return new PolyGlueContext(token);
@@ -66,8 +68,10 @@ public final class ServiceRegistry {
         return present[0] != 0;
     }
 
+    // Every slot operation starts here, so the app binary is open before the first one reaches native code.
     @SuppressWarnings("unchecked")
     private static <T> ServiceBinding<T> binding(Class<T> type) {
+        PolyGlueBinary.load();
         return (ServiceBinding<T>) BINDINGS.computeIfAbsent(type, ServiceRegistry::create);
     }
 

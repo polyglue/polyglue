@@ -6,7 +6,7 @@ plugins {
 val shelterKotlinBundle = file(providers.gradleProperty("polyglueShelterKotlinBundle").get())
 val greetingsKotlinBundle = file(providers.gradleProperty("polyglueGreetingsKotlinBundle").get())
 val cameraKotlinBundle = file(providers.gradleProperty("polyglueCameraKotlinBundle").get())
-val fixtureLibrary = file(providers.gradleProperty("polyglueFixtureLibrary").get())
+val libraryPath = file(providers.gradleProperty("polyglueLibraryPath").get())
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
@@ -28,5 +28,15 @@ listOf(shelterKotlinBundle, greetingsKotlinBundle, cameraKotlinBundle).forEach {
 
 application {
     mainClass = "polyglue.example.JvmChecksKt"
-    applicationDefaultJvmArgs = listOf("-Xcheck:jni", "-Dpolyglue.fixture=${fixtureLibrary.absolutePath}")
+    applicationDefaultJvmArgs = listOf("-Xcheck:jni", "-Djava.library.path=${libraryPath.absolutePath}")
+}
+
+// Runs a check with an empty library path, so the first call meets a missing app binary.
+val emptyLibraryPath = layout.buildDirectory.dir("missing-binary")
+
+tasks.register<JavaExec>("checkMissingBinary") {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "polyglue.example.MissingBinaryCheckKt"
+    jvmArgs("-Djava.library.path=${emptyLibraryPath.get().asFile.absolutePath}")
+    doFirst { emptyLibraryPath.get().asFile.mkdirs() }
 }

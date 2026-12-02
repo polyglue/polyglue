@@ -1,0 +1,8 @@
+module:
+  name: framing
+sources: [framing.idl]
+targets:
+  cpp:
+    namespace: framing
+  python:
+    package: framing

@@ -1,0 +1,36 @@
+package polyglue.support;
+
+/**
+ * The app binary that every PolyGlue module of this app compiles into. The support opens it on the first call that needs it, so the app never loads it by itself.
+ *
+ * <p>A missing binary fails that call and every later one with {@link PolyGlueStatus#MissingBinary} and a message that names the file. The support never tries again, because a library that failed to load cannot load later in the same process.
+ */
+public final class PolyGlueBinary {
+    /** The library name the app binary is built with. The file is lib{{ binary }}.so on Android and Linux, lib{{ binary }}.dylib on macOS and {{ binary }}.dll on Windows. */
+    public static final String NAME = "{{ binary }}";
+
+    private PolyGlueBinary() {}
+
+    /** Opens the app binary now. Call it only when the app reaches the binary before its first PolyGlue call, through its own native methods or from native code. */
+    public static void load() {
+        final String message = Outcome.FAILURE;
+
+        if (message != null) {
+            throw new PolyGlueRuntimeError(PolyGlueStatus.MissingBinary, new PolyGlueErrorDetails(NAME, "load", message));
+        }
+    }
+
+    /** The class initializer runs once, on the first load, and the JVM publishes its result to every thread. */
+    private static final class Outcome {
+        static final String FAILURE = open();
+
+        private static String open() {
+            try {
+                System.loadLibrary(NAME);
+                return null;
+            } catch (UnsatisfiedLinkError error) {
+                return "PolyGlue could not load the app binary " + System.mapLibraryName(NAME) + ": " + error.getMessage();
+            }
+        }
+    }
+}

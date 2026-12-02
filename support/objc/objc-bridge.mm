@@ -34,6 +34,7 @@ static_assert(PolyGlueStatusReentrantWait == POLYGLUE_REENTRANT_WAIT);
 static_assert(PolyGlueStatusConversionFailed == POLYGLUE_CONVERSION_FAILED);
 static_assert(PolyGlueStatusPrecisionLoss == POLYGLUE_PRECISION_LOSS);
 static_assert(PolyGlueStatusDeadlineExceeded == POLYGLUE_DEADLINE_EXCEEDED);
+static_assert(PolyGlueStatusMissingBinary == POLYGLUE_MISSING_BINARY);
 
 NSErrorDomain const PolyGlueObjcErrorDomain = @"PolyGlue";
 NSErrorUserInfoKey const PolyGlueObjcErrorOperationKey = @"PolyGlueOperation";

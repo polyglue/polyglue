@@ -29,7 +29,8 @@ enum PolyGlueStatus {
   reentrantWait,
   conversionFailed,
   precisionLoss,
-  deadlineExceeded;
+  deadlineExceeded,
+  missingBinary;
 
   int get code => index;
 

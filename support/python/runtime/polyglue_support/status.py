@@ -33,6 +33,7 @@ class PolyGlueStatus(IntEnum):
     CONVERSION_FAILED = 27
     PRECISION_LOSS = 28
     DEADLINE_EXCEEDED = 29
+    MISSING_BINARY = 30
 
     @classmethod
     def of(cls, code: int) -> "PolyGlueStatus":

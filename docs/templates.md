@@ -127,7 +127,6 @@ Every template can also use these helpers:
 | `csharp/dispatcher.cs.jinja` | `csharp` | One file per interface C# implements | `interface`, `profile` |
 | `csharp/enum.cs.jinja` | `csharp` | One file per enum or flags | `definition`, `profile` |
 | `csharp/interface.cs.jinja` | `csharp` | One file per interface | `interface`, `profile` |
-| `csharp/library.cs.jinja` | `csharp` | One file | `plan`, `profile` |
 | `csharp/native.cs.jinja` | `csharp` | One file | `plan`, `profile` |
 | `csharp/proxy.cs.jinja` | `csharp` | One file per interface C# implements | `interface`, `profile` |
 | `csharp/record.cs.jinja` | `csharp` | One file per record | `profile`, `record` |
@@ -220,7 +219,7 @@ Every template can also use these helpers:
 | `native/result.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/stream.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
 | `native/statics.cpp.jinja` | `cpp` | One file per module with static operations | `abi`, `c_header`, `checked_types`, `cpp_header`, `dependencies`, `external`, `plan`, `statics` |
-| `native/integration.cmake.jinja` | `c`, `cpp`, `objc`, `kotlin`, `dart`, `wasm` | One file per bundle that compiles native sources | `arc`, `components`, `include_dirs`, `module`, `sources` |
+| `native/integration.cmake.jinja` | `c`, `cpp`, `objc`, `java`, `kotlin`, `dart`, `wasm`, `python`, `csharp` | One file per bundle that compiles native sources | `arc`, `binary`, `binary_source`, `components`, `include_dirs`, `module`, `sources` |
 | `native/statics.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `native/sync-operation.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `native/variant.h.jinja` | `c`, `cpp` | Partial | The including template's variables |

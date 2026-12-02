@@ -31,7 +31,8 @@ public enum PolyGlueStatus {
     ReentrantWait(26),
     ConversionFailed(27),
     PrecisionLoss(28),
-    DeadlineExceeded(29);
+    DeadlineExceeded(29),
+    MissingBinary(30);
 
     private final int storedCode;
 

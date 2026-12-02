@@ -12,7 +12,7 @@ namespace polyglue {
 class StatusCode {
    public:
     static constexpr Status from(std::uint32_t code) noexcept {
-        if (code > static_cast<std::uint32_t>(Status::DeadlineExceeded)) {
+        if (code > static_cast<std::uint32_t>(Status::MissingBinary)) {
             return Status::InternalError;
         }
 
@@ -56,7 +56,8 @@ static_assert(static_cast<std::uint32_t>(Status::ReentrantWait) == POLYGLUE_REEN
 static_assert(static_cast<std::uint32_t>(Status::ConversionFailed) == POLYGLUE_CONVERSION_FAILED);
 static_assert(static_cast<std::uint32_t>(Status::PrecisionLoss) == POLYGLUE_PRECISION_LOSS);
 static_assert(static_cast<std::uint32_t>(Status::DeadlineExceeded) == POLYGLUE_DEADLINE_EXCEEDED);
-static_assert(static_cast<std::uint32_t>(Status::DeadlineExceeded) == POLYGLUE_STATUS_LAST);
+static_assert(static_cast<std::uint32_t>(Status::MissingBinary) == POLYGLUE_MISSING_BINARY);
+static_assert(static_cast<std::uint32_t>(Status::MissingBinary) == POLYGLUE_STATUS_LAST);
 
 }  // namespace detail
 

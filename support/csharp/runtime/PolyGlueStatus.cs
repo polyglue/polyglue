@@ -35,4 +35,5 @@ public enum PolyGlueStatus : uint
     ConversionFailed = 27,
     PrecisionLoss = 28,
     DeadlineExceeded = 29,
+    MissingBinary = 30,
 }

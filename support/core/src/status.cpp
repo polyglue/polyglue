@@ -37,6 +37,7 @@ class StatusNames {
         "CONVERSION_FAILED",
         "PRECISION_LOSS",
         "DEADLINE_EXCEEDED",
+        "MISSING_BINARY",
     };
 };
 

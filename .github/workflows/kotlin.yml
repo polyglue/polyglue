@@ -49,46 +49,46 @@ jobs:
           uv sync --locked
           work="$PWD/build/android"
           mkdir -p "$work"
-          uv run --locked polyglue generate --target kotlin --config examples/native/module.yaml --output "$work/kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/native/module.yaml --output "$work/cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/nominal/module.yaml --output "$work/nominal-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/nominal/module.yaml --output "$work/nominal-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/native-values/module.yaml --output "$work/values-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/native-values/module.yaml --output "$work/values-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/audio/module.yaml --output "$work/audio-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/audio/module.yaml --output "$work/audio-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/native-async/module.yaml --output "$work/async-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/native-async/module.yaml --output "$work/async-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/native-result/module.yaml --output "$work/result-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/native-result/module.yaml --output "$work/result-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/native-optional/record-defaults.yaml --output "$work/optional-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/native-optional/record-defaults.yaml --output "$work/optional-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/native-arrays/kotlin.yaml --output "$work/array-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/native-arrays/kotlin.yaml --output "$work/array-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/registry/module.yaml --output "$work/registry-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/registry/module.yaml --output "$work/registry-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/player/module.yaml --output "$work/player-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/player/module.yaml --output "$work/player-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/templates/module.yaml --output "$work/templates-kotlin"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module calculator --output "$work/kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module calculator --output "$work/cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module modes --output "$work/nominal-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module modes --output "$work/nominal-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module messages --output "$work/values-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module messages --output "$work/values-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module playback --output "$work/audio-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module playback --output "$work/audio-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module async_example --output "$work/async-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module async_example --output "$work/async-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module auth --output "$work/result-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module auth --output "$work/result-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module preferences --output "$work/optional-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module preferences --output "$work/optional-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module arrays --output "$work/array-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module arrays --output "$work/array-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module services --output "$work/registry-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module services --output "$work/registry-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module player --output "$work/player-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module player --output "$work/player-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module stamps --output "$work/templates-kotlin"
           grep -q "templates/kotlin-record.jinja" "$work/templates-kotlin/polyglue-manifest.json"
-          uv run --locked polyglue generate --target kotlin --config examples/greetings/module.yaml --output "$work/greetings-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/greetings/module.yaml --output "$work/greetings-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/subscriptions/module.yaml --output "$work/subscriptions-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/subscriptions/module.yaml --output "$work/subscriptions-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/collections/module.yaml --output "$work/collections-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/collections/module.yaml --output "$work/collections-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/schedule/module.yaml --output "$work/schedule-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/schedule/module.yaml --output "$work/schedule-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/inventory/module.yaml --output "$work/inventory-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/inventory/module.yaml --output "$work/inventory-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/linked-modules/pantry/module.yaml --output "$work/pantry-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/linked-modules/pantry/module.yaml --output "$work/pantry-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/linked-modules/kitchen/module.yaml --output "$work/kitchen-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/linked-modules/kitchen/module.yaml --output "$work/kitchen-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/meter/module.yaml --output "$work/meter-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/meter/module.yaml --output "$work/meter-cpp"
-          uv run --locked polyglue generate --target kotlin --config examples/shelter/module.yaml --output "$work/shelter-kotlin"
-          uv run --locked polyglue generate --target cpp --config examples/shelter/module.yaml --output "$work/shelter-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module greetings --output "$work/greetings-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module greetings --output "$work/greetings-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module subscriptions --output "$work/subscriptions-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module subscriptions --output "$work/subscriptions-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module collections --output "$work/collections-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module collections --output "$work/collections-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module schedule --output "$work/schedule-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module schedule --output "$work/schedule-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module inventory --output "$work/inventory-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module inventory --output "$work/inventory-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module pantry --output "$work/pantry-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module pantry --output "$work/pantry-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module kitchen --output "$work/kitchen-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module kitchen --output "$work/kitchen-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module meter --output "$work/meter-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module meter --output "$work/meter-cpp"
+          uv run --locked polyglue generate --target kotlin --config examples/android/polyglue.yaml --module shelter --output "$work/shelter-kotlin"
+          uv run --locked polyglue generate --target cpp --config examples/android/polyglue.yaml --module shelter --output "$work/shelter-cpp"
           examples/android/gradlew --no-daemon --project-dir examples/android -PpolyglueKotlinBundle="$work/kotlin" -PpolyglueCppBundle="$work/cpp" -PpolyglueNominalKotlinBundle="$work/nominal-kotlin" -PpolyglueNominalCppBundle="$work/nominal-cpp" -PpolyglueValuesKotlinBundle="$work/values-kotlin" -PpolyglueValuesCppBundle="$work/values-cpp" -PpolyglueAudioKotlinBundle="$work/audio-kotlin" -PpolyglueAudioCppBundle="$work/audio-cpp" -PpolyglueAsyncKotlinBundle="$work/async-kotlin" -PpolyglueAsyncCppBundle="$work/async-cpp" -PpolyglueResultKotlinBundle="$work/result-kotlin" -PpolyglueResultCppBundle="$work/result-cpp" -PpolyglueOptionalKotlinBundle="$work/optional-kotlin" -PpolyglueOptionalCppBundle="$work/optional-cpp" -PpolyglueArrayKotlinBundle="$work/array-kotlin" -PpolyglueArrayCppBundle="$work/array-cpp" -PpolyglueRegistryKotlinBundle="$work/registry-kotlin" -PpolyglueRegistryCppBundle="$work/registry-cpp" -PpolygluePlayerKotlinBundle="$work/player-kotlin" -PpolygluePlayerCppBundle="$work/player-cpp" -PpolyglueTemplatesKotlinBundle="$work/templates-kotlin" -PpolyglueGreetingsKotlinBundle="$work/greetings-kotlin" -PpolyglueGreetingsCppBundle="$work/greetings-cpp" -PpolyglueSubscriptionsKotlinBundle="$work/subscriptions-kotlin" -PpolyglueSubscriptionsCppBundle="$work/subscriptions-cpp" -PpolyglueCollectionsKotlinBundle="$work/collections-kotlin" -PpolyglueCollectionsCppBundle="$work/collections-cpp" -PpolyglueScheduleKotlinBundle="$work/schedule-kotlin" -PpolyglueScheduleCppBundle="$work/schedule-cpp" -PpolyglueInventoryKotlinBundle="$work/inventory-kotlin" -PpolyglueInventoryCppBundle="$work/inventory-cpp" -PpolygluePantryKotlinBundle="$work/pantry-kotlin" -PpolygluePantryCppBundle="$work/pantry-cpp" -PpolyglueKitchenKotlinBundle="$work/kitchen-kotlin" -PpolyglueKitchenCppBundle="$work/kitchen-cpp" -PpolyglueMeterKotlinBundle="$work/meter-kotlin" -PpolyglueMeterCppBundle="$work/meter-cpp" -PpolyglueShelterKotlinBundle="$work/shelter-kotlin" -PpolyglueShelterCppBundle="$work/shelter-cpp" -PpolyglueAbi=x86_64 assembleDebug assembleDebugAndroidTest
       - name: Enable emulator acceleration
         run: |
@@ -132,10 +132,8 @@ jobs:
         include:
           - platform: Linux
             os: ubuntu-latest
-            library: libjvm-fixture.so
           - platform: Windows
             os: windows-latest
-            library: jvm-fixture.dll
     defaults:
       run:
         shell: bash
@@ -171,14 +169,15 @@ jobs:
           work="$root/build/jvm"
           mkdir -p "$work"
           for sample in shelter greetings camera; do
-            uv run --locked polyglue generate --target kotlin --config "examples/$sample/module.yaml" --output "$work/$sample-kotlin"
-            uv run --locked polyglue generate --target cpp --config "examples/$sample/module.yaml" --output "$work/$sample-cpp"
+            uv run --locked polyglue generate --target kotlin --config examples/jvm/polyglue.yaml --module "$sample" --output "$work/$sample-kotlin"
+            uv run --locked polyglue generate --target cpp --config examples/jvm/polyglue.yaml --module "$sample" --output "$work/$sample-cpp"
           done
           cmake -S examples/jvm -B "$work/native" -DPOLYGLUE_SHELTER_KOTLIN_BUNDLE="$work/shelter-kotlin" -DPOLYGLUE_SHELTER_CPP_BUNDLE="$work/shelter-cpp" -DPOLYGLUE_GREETINGS_KOTLIN_BUNDLE="$work/greetings-kotlin" -DPOLYGLUE_GREETINGS_CPP_BUNDLE="$work/greetings-cpp" -DPOLYGLUE_CAMERA_KOTLIN_BUNDLE="$work/camera-kotlin" -DPOLYGLUE_CAMERA_CPP_BUNDLE="$work/camera-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          result=$(examples/jvm/gradlew --no-daemon --project-dir examples/jvm -PpolyglueShelterKotlinBundle="$work/shelter-kotlin" -PpolyglueGreetingsKotlinBundle="$work/greetings-kotlin" -PpolyglueCameraKotlinBundle="$work/camera-kotlin" -PpolyglueFixtureLibrary="$work/native/lib/${{ matrix.library }}" run)
+          result=$(examples/jvm/gradlew --no-daemon --project-dir examples/jvm -PpolyglueShelterKotlinBundle="$work/shelter-kotlin" -PpolyglueGreetingsKotlinBundle="$work/greetings-kotlin" -PpolyglueCameraKotlinBundle="$work/camera-kotlin" -PpolyglueLibraryPath="$work/native/lib" run checkMissingBinary)
           printf '%s\n' "$result"
           printf '%s\n' "$result" | grep -Fq 'JVM direct calls, inheritance, generics, cancellation and streams passed'
+          printf '%s\n' "$result" | grep -Eq 'Missing app binary reported: PolyGlue could not load the app binary (libjvm_checks\.(so|dylib)|jvm_checks\.dll)'
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version"

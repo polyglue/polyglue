@@ -29,4 +29,5 @@ public enum PolyGlueStatus: Swift.UInt32, Swift.Sendable {
     case conversionFailed = 27
     case precisionLoss = 28
     case deadlineExceeded = 29
+    case missingBinary = 30
 }

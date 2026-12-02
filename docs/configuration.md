@@ -49,6 +49,7 @@ polyglue generate --config greetings/module.yaml
 | `polyglue generate --config module.yaml` | Writes the code for every declared target |
 | `polyglue generate --config module.yaml --target cpp` | Writes one target only |
 | `polyglue generate --config module.yaml --target cpp --output build/cpp` | Writes one target to another folder |
+| `polyglue generate --config polyglue.yaml --module shop --target kotlin --output build/kotlin` | Writes one module of a project to another folder |
 | `polyglue generate --config module.yaml --cleanup-retired` | Writes the code and deletes files the IDL no longer produces, unless you edited them |
 | `polyglue config --config module.yaml` | Prints every effective setting and where it came from: the file and line that set it, or `default` |
 | `polyglue schema` | Prints the schema of every setting as JSON: path, scope, type, allowed values, default and merge rule |
@@ -69,6 +70,7 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 | --- | --- | --- |
 | `module.name` | The folder name of `module.yaml`, with `-` replaced by `_` | The module name used by imports and default names. Dotted names such as `app.domain` are allowed. Generated files are named after it, such as `shop.h` and `shop.hpp`, so a name like `limits` or `time`, which would hide a C standard header, needs `include_prefix` on the target. |
 | `module.version` | No version | A `MAJOR.MINOR.PATCH` version that dependent modules can require. It is also the version of the generated Dart package. |
+| `module.binary` | The module name in snake_case with `_native` added | The app binary, in snake_case, when this module YAML is the one you generate. See [The App Binary](#the-app-binary). |
 | `sources` | `[idl/**/*.idl]` | IDL files or patterns, relative to `module.yaml`. |
 | `excludes` | `[]` | Files or patterns removed from `sources`. |
 | `dependencies.<alias>.path` | None | The `module.yaml` of a module whose types you import. |
@@ -117,7 +119,6 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.dart.web` | `false` | Also generates the Dart Web implementation, which reaches the same WASM core through the generated JavaScript bundle. The package then compiles for native and Web through conditional exports. See [Dart Web](languages/dart.md#dart-web). |
 | `targets.python.package` | The module name in snake_case | The Python package name. It must be snake_case and not a Python keyword. |
 | `targets.csharp.namespace` | The module name in PascalCase | C# namespace of the generated types. |
-| `targets.csharp.library` | The module name in kebab-case | Name of the native library the generated C# loads with P/Invoke. Build the generated C# glue into a shared library with this name. |
 | `targets.dart.include_prefix` | None | Writes the C header of the Dart bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Dart. |
 | `targets.<target>.file_header` | The module `file_header` | Header settings for one target. |
 | `targets.<target>.formatter` | No formatter | An external formatter that runs on the generated sources before they are written. See [External formatter](#external-formatter). |
@@ -240,8 +241,23 @@ modules:
 | `modules` | None, required in a project | The `module.yaml` files to generate. Their dependencies are included. |
 | `project.name` | None | A name for the project. |
 | `project.version` | No version | A `MAJOR.MINOR.PATCH` version of the project. |
+| `project.binary` | The project name in snake_case with `_native` added, or the first listed module name in snake_case with `_native` added when the project has no name | The app binary, in snake_case. See [The App Binary](#the-app-binary). |
 
 A project file can also set `compiler.limits`, which then applies to every module.
+
+## The App Binary
+
+Every module of an app compiles into one native library, the app binary. You name it once: in `project.binary` of the project file, or in `module.binary` of the module YAML you generate when the app has one module. A module that a project lists, or a module another module depends on, cannot name it.
+
+The name is in snake_case, such as `shop_native`. It is the file name on every platform: `libshop_native.so` on Android and Linux, `libshop_native.dylib` on macOS, `shop_native.dll` on Windows and the `shop_native` extension module in Python. Build the library with this name.
+
+The support library opens the app binary on the first call that needs it, so your app writes no loading code in Kotlin, Java, C# or Python. When the file is missing, the first call fails with `MissingBinary` and a message that names the file.
+
+To generate one module of a project into a folder of your choice, pass `--module` with `--output`:
+
+```bash
+polyglue generate --config polyglue.yaml --module shop --target kotlin --output build/kotlin
+```
 
 The full example is in [examples/native-modules](../examples/native-modules).
 

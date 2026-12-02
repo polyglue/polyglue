@@ -39,12 +39,14 @@ class SourceManifest:
     python_package: str | None = None
     java_package: str | None = None
     csharp_namespace: str | None = None
-    csharp_library: str | None = None
     dart_integer_profile: str = "portable"
     objc_swift_names: ObjcSwiftNames = field(default_factory=ObjcSwiftNames)
     formatting: dict[str, Formatting] = field(default_factory=dict)
     formatters: dict[str, ExternalFormatter] = field(default_factory=dict)
     dart_web: bool = False
+    # The app binary the module YAML declares, and once the configuration is loaded, the binary every module of the invocation compiles into.
+    declared_binary: str | None = None
+    binary: str = ""
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

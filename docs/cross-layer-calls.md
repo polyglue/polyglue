@@ -955,6 +955,7 @@ Each language reports a failure in its own way and with its own status names.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Missing service | `POLYGLUE_MISSING_SERVICE` | `polyglue::Status::MissingService` | `.missingService` | `PolyGlueStatusMissingService` | `PolyGlueStatus.MissingService` | `PolyGlueStatus.MissingService` | `PolyGlueStatus.missingService` | `PolyGlueStatus.MissingService` | `PolyGlueStatus.MISSING_SERVICE` | `PolyGlueStatus.MissingService` |
 | Incompatible contract | `POLYGLUE_INCOMPATIBLE_CONTRACT` | `polyglue::Status::IncompatibleContract` | `.incompatibleContract` | `PolyGlueStatusIncompatibleContract` | `PolyGlueStatus.IncompatibleContract` | `PolyGlueStatus.IncompatibleContract` | `PolyGlueStatus.incompatibleContract` | `PolyGlueStatus.IncompatibleContract` | `PolyGlueStatus.INCOMPATIBLE_CONTRACT` | `PolyGlueStatus.IncompatibleContract` |
+| Missing app binary | `POLYGLUE_MISSING_BINARY` | `polyglue::Status::MissingBinary` | `.missingBinary` | `PolyGlueStatusMissingBinary` | `PolyGlueStatus.MissingBinary` | `PolyGlueStatus.MissingBinary` | `PolyGlueStatus.missingBinary` | `PolyGlueStatus.MissingBinary` | `PolyGlueStatus.MISSING_BINARY` | `PolyGlueStatus.MissingBinary` |
 
 - 🟦 C++ throws `polyglue::RuntimeError`.
 - 🍎 Swift, 🤖 Kotlin and ☕ Java throw `PolyGlueRuntimeError`.
