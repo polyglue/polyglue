@@ -551,7 +551,6 @@ final class DartCartListener implements CartListener {
 }
 
 cart.watch(DartCartListener());
-await PolyGlue.drainCallbacks();
 ```
 
 🟨 **TypeScript · Implement and Attach a Listener**

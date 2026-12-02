@@ -46,9 +46,6 @@ abstract final class PolyGlue {
     return bridge;
   }
 
-  /// JavaScript releases the Dart implementations it holds when each call returns, so there is nothing left to wait for.
-  static Future<void> drainCallbacks() async {}
-
   /// Clears the services Dart set. A later call fails with `closedContext`, as on native platforms.
   static Future<void> close() async {
     _bridge?.closeServices();
