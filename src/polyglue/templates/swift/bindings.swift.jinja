@@ -472,6 +472,20 @@ extension ServiceRegistry {
         let owner = try polyglueBind(implementation, in: context())
         try set(owner, as: {{ interface.c_name }}_service_key())
     }
+{% if interface.implementation %}
+
+    /// Creates {{ interface.implementation }} and sets it, the first time a call from any language finds the slot empty. The generated implementations file calls it, so the application never does.
+    public static func create(_ type: (any {{ interface.cpp_name }}).Type, details: Swift.UnsafeMutablePointer<Swift.OpaquePointer?>?, _ make: () throws -> any {{ interface.cpp_name }} & Swift.Sendable) -> polyglue_status {
+        do {
+            try set(type, make())
+            return POLYGLUE_OK
+        } catch {
+            let status = (error as? PolyGlueRuntimeError).map { polyglue_status($0.code) } ?? POLYGLUE_PROVIDER_FAILED
+            PolyGlueSupport.ErrorDetails.publish(details, status, operation: "{{ interface.identity }}", phase: "create", message: "Creating {{ interface.implementation }} for {{ interface.identity }} failed: \(error)")
+            return status
+        }
+    }
+{% endif %}
 
     /// The service reaches the current implementation at every call, so it can be obtained before any layer sets it.
     public static func get(_ type: (any {{ interface.cpp_name }}).Type) throws -> any {{ interface.cpp_name }} {

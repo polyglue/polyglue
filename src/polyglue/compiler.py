@@ -404,11 +404,19 @@ class Compiler:
             )
             files["native-abi/module.modulemap"] = environment.get_template("swift/module.modulemap.jinja").render(swift_module=swift_module).encode("utf-8")
 
+            # Swift creates the classes the IDL names in a file the app compiles, because the package cannot name the app's types, and a C file in the package declares them while the app binary loads.
+            created = [interface for interface in plan.interfaces if interface.implementation]
+            implementations = f"implementations/{module_file_stem(manifest.name)}-implementations"
+
+            if created:
+                files[f"{implementations}.swift"] = environment.get_template("swift/implementations.swift.jinja").render(plan=plan, interfaces=created, swift_module=swift_module).encode("utf-8")
+                files[f"{implementations}.c"] = environment.get_template("swift/implementations.c.jinja").render(plan=plan, interfaces=created, swift_module=swift_module).encode("utf-8")
+
             # A module without Swift dependencies is one SwiftPM package, so a consumer depends on its folder and imports the module. Only the generated Swift source belongs to the module target.
             if not dependencies:
                 entries = {PurePosixPath(name).parts[0] for name in files} | {"support", MANIFEST}
                 excluded = sorted(entries - {swift_file})
-                files["Package.swift"] = environment.get_template("swift/package.swift.jinja").render(swift_module=swift_module, excluded=excluded, source=swift_file).encode("utf-8")
+                files["Package.swift"] = environment.get_template("swift/package.swift.jinja").render(swift_module=swift_module, excluded=excluded, source=swift_file, implementations=PurePosixPath(implementations).name if created else "").encode("utf-8")
 
         if profile is not None:
             files.update(profile.render(environment, plan))

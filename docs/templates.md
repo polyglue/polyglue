@@ -264,10 +264,12 @@ Every template can also use these helpers:
 | `swift/bindings.swift.jinja` | `swift` | One file per module | `arena_values`, `constant_names`, `error_enums`, `members`, `plan`, `swift_imports`, `swift_module`, `throwing_types`, `variant_cases` |
 | `swift/constants.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/enums.swift.jinja` | `swift` | Partial | The including template's variables |
+| `swift/implementations.c.jinja` | `swift` | One file per module that names Swift implementations | `interfaces`, `plan`, `swift_module` |
+| `swift/implementations.swift.jinja` | `swift` | One file per module that names Swift implementations | `interfaces`, `plan`, `swift_module` |
 | `swift/lists.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/module.modulemap.jinja` | `swift` | One file per module | `swift_module` |
 | `swift/optional.swift.jinja` | `swift` | Partial | The including template's variables |
-| `swift/package.swift.jinja` | `swift` | One file per module without Swift dependencies | `excluded`, `source`, `swift_module` |
+| `swift/package.swift.jinja` | `swift` | One file per module without Swift dependencies | `excluded`, `implementations`, `source`, `swift_module` |
 | `swift/record-lists.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/results.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/variant.swift.jinja` | `swift` | Partial | The including template's variables |

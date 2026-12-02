@@ -629,7 +629,7 @@ var library = ServiceRegistry.Get<Library>();
 
 ### 🪄 Create a Service on First Use
 
-An interface can name the Kotlin or Java class that implements it. PolyGlue creates that class the first time any language calls through the empty slot, so no layer has to set it first.
+An interface can name the Kotlin, Java, Swift or Objective-C class that implements it. PolyGlue creates that class the first time any language calls through the empty slot, so no layer has to set it first.
 
 📄 **IDL · Name the Kotlin Implementation**
 
@@ -659,13 +659,38 @@ public final class JavaTokenStore implements TokenStore {
 }
 ```
 
-🟦 **C++ · Call It Before Kotlin or Java Runs**
+🍎 **Swift · Implement the Token Store** (with `+swift` and `@swift.implementation("SwiftTokenStore")`)
+
+```swift
+final class SwiftTokenStore: TokenStore, Sendable {
+    func token() throws -> String {
+        "token"
+    }
+}
+```
+
+🅾️ **Objective-C · Implement the Token Store** (with `+objc` and `@objc.implementation("ShopTokenStoreImpl")`)
+
+```objc
+@interface ShopTokenStoreImpl : NSObject <ShopTokenStore>
+@end
+
+@implementation ShopTokenStoreImpl
+
+- (nullable NSString *)tokenWithError:(NSError **)error {
+    return @"token";
+}
+
+@end
+```
+
+🟦 **C++ · Call It Before Kotlin, Java, Swift or Objective-C Runs**
 
 ```cpp
 auto token = polyglue::ServiceRegistry::get<shop::TokenStore>()->token();
 ```
 
-Swift, Objective-C, Dart, JavaScript, Python and C# cannot name an implementation yet. [Create an implementation on first use](cross-layer-calls.md#-create-an-implementation-on-first-use) has the rules.
+Dart, JavaScript, Python and C# cannot name an implementation yet. [Create an implementation on first use](cross-layer-calls.md#-create-an-implementation-on-first-use) has the rules.
 
 ## ⏳ Async: an HTTP request
 

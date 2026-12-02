@@ -942,7 +942,7 @@ The answer of `contains` can change right after you read it, because another lay
 
 ## 🪄 Create an implementation on first use
 
-Sometimes C++ needs a Kotlin or Java service before any Kotlin or Java code runs. Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nobody has to set it.
+Sometimes C++ needs a Kotlin, Java, Swift or Objective-C service before any code in that language runs. Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nobody has to set it.
 
 📄 **IDL · Name the Kotlin Implementation**
 
@@ -1009,6 +1009,49 @@ public final class JavaTokenStore implements TokenStore {
 }
 ```
 
+🍎 **Swift · Implement the Token Store** (with `+swift` and `@swift.implementation("SwiftTokenStore")`)
+
+```swift
+import Shop
+import Synchronization
+
+final class SwiftTokenStore: TokenStore, Sendable {
+    private let current = Mutex("")
+
+    func token() throws -> String {
+        current.withLock { $0 }
+    }
+
+    func refresh() async throws -> String {
+        current.withLock { $0 = "fresh-token" }
+        return "fresh-token"
+    }
+}
+```
+
+The Swift class needs an `init()` without arguments and is `Sendable`. Add the generated `implementations/<module>-implementations.swift` to your app target: it creates the class, and without it the app does not link. The [Swift guide](languages/swift.md#create-a-service-on-first-use) explains the build.
+
+🅾️ **Objective-C · Implement the Token Store** (with `+objc` and `@objc.implementation("ShopTokenStoreImpl")`)
+
+```objc
+@interface ShopTokenStoreImpl : NSObject <ShopTokenStore>
+@end
+
+@implementation ShopTokenStoreImpl
+
+- (nullable NSString *)tokenWithError:(NSError **)error {
+    return @"token";
+}
+
+- (void)refreshWithCompletion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
+    completion(@"fresh-token", nil);
+}
+
+@end
+```
+
+PolyGlue finds the Objective-C class by name and creates it with `[[ShopTokenStoreImpl alloc] init]`. A missing class fails with `MissingService`, a class that does not conform with `IncompatibleContract`, and both messages name the class. The [Objective-C guide](languages/objective-c.md#create-a-service-on-first-use) explains the linker flag.
+
 🟦 **C++ · Call the Token Store First**
 
 ```cpp
@@ -1016,13 +1059,13 @@ auto tokens = polyglue::ServiceRegistry::get<shop::TokenStore>();
 auto token = tokens->token();
 ```
 
-The first call creates the Kotlin or Java class on the calling thread, once for the whole process. Every other language gets the service with its usual `get`.
+The first call creates the named class on the calling thread, once for the whole process. Every other language gets the service with its usual `get`.
 
 - ✋ **A set comes first.** If a layer sets the service before the first call, PolyGlue never creates the named class.
 - 👀 **Looking does not create.** `get`, `contains` and `observe` never create it. Only a call does.
 - 🧹 **Clear is final.** After `clear`, the class is not created again. Set the service yourself if you need it back.
 - 💥 **A failed creation is not retried.** If the constructor throws, the call that started it fails with `ProviderFailed`, and later calls fail with `MissingService`. The error details of both name the class and repeat the constructor's message, so you see exactly what went wrong.
-- 🧭 **Swift, Objective-C, Dart, JavaScript, Python and C#** cannot create a named implementation yet, and PolyGlue rejects their annotation. Set those services yourself for now.
+- 🧭 **Dart, JavaScript, Python and C#** cannot create a named implementation yet, and PolyGlue rejects their annotation. Set those services yourself for now.
 
 ## 📏 Rules worth knowing
 

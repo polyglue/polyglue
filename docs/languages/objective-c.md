@@ -308,6 +308,44 @@ PolyGlueObjcServiceObservation *observation = [CalcCalculatorService observeOnQu
 
 Swift sees the class as `CalculatorService` with throwing methods, such as `try CalculatorService.get()` and `try CalculatorService.contains()`. The full example is [calculator-check.m](../../examples/apple/objc/calculator-check.m). [Call code across languages](../cross-layer-calls.md#-service-slots) implements a media player with `AVAudioPlayer`, and C++ controls it.
 
+### Create a service on first use
+
+Name your Objective-C class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. C++ can call it before any Objective-C code runs, and nobody sets it.
+
+📄 **IDL · Name the Objective-C Implementation**
+
+```text
+@objc.implementation("ObjcDeviceName")
+interface DeviceName {
+    name(): string;
+}
+```
+
+🅾️ **Objective-C · Implement the Device Name**
+
+```objc
+@interface ObjcDeviceName : NSObject <PKDeviceName>
+@end
+
+@implementation ObjcDeviceName
+
+- (nullable NSString *)nameWithError:(NSError **)error {
+    return @"My Mac";
+}
+
+@end
+```
+
+🟦 **C++ · Call It Before Objective-C Runs**
+
+```cpp
+auto name = polyglue::ServiceRegistry::get<player::DeviceName>()->name();
+```
+
+PolyGlue finds the class by name with `[[ObjcDeviceName alloc] init]`, so the class needs a working `init`. The first call fails with `PolyGlueStatusMissingService` when the class is not in the app, with `PolyGlueStatusIncompatibleContract` when it does not conform to the protocol and with `PolyGlueStatusProviderFailed` when `init` returns `nil`. The error message names the class and the reason, such as `The Objective-C class ObjcRecorder named for player.Recorder is not in the app`.
+
+The generated `.mm` files declare the class while the app loads. When you link them from a static library, add `-ObjC` to the app's linker flags, so the linker keeps them. [player-check.m](../../examples/player/apple/objc/player-check.m) calls the service from C++ first. [Create an implementation on first use](../cross-layer-calls.md#-create-an-implementation-on-first-use) has the rules.
+
 ## Types
 
 | IDL type | Objective-C type |

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#import "ObjcDeviceName.h"
 #import "ObjcMediaPlayer.h"
 #include "player-core.h"
 
@@ -90,6 +91,13 @@ int main(void) {
 
         require([PKMediaPlayerService clearWithError:&error], "Objective-C clears the service");
         [observation close];
+
+        // C++ asks first, so the class the IDL names is created on that call, once, and Objective-C then reaches the same object.
+        require(ObjcDeviceName.created == 0 && player_core_device_name_is("Objective-C device 1") == POLYGLUE_OK, "C++ reaches the device name created on its first call");
+        require(player_core_device_name_is("Objective-C device 1") == POLYGLUE_OK && ObjcDeviceName.created == 1, "The device name is created once");
+        id<PKDeviceName> device = [PKDeviceNameService getWithError:&error];
+        require([[device nameWithError:&error] isEqualToString:@"Objective-C device 1"], "Objective-C reaches the device name C++ created");
+        require(player_core_recorder_failure("The Objective-C class ObjcRecorder named for player.Recorder is not in the app") == POLYGLUE_MISSING_SERVICE, "A missing class names itself in the failure");
         puts("Objective-C media player passed");
     }
 

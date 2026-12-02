@@ -12,6 +12,9 @@
 #import <polyglue/objc-async-private.h>
 {% endif %}
 #import <polyglue/objc-bridge-private.h>
+{% if interface.implementation %}
+#import <polyglue/objc-creators-private.h>
+{% endif %}
 {% if profile.uses_cancellation(interface) %}
 #import <polyglue/objc-cancellation-private.h>
 {% endif %}
@@ -411,4 +414,28 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 }
 
 @end
+{% endif %}
+{% if interface.implementation and not call_only %}
+
+namespace polyglue {
+
+// Creates {{ interface.implementation }} the first time a call from any language finds the service slot of {{ name }} empty, so the application never sets it.
+class {{ name }}Creator {
+   public:
+    {{ name }}Creator() noexcept {
+        ObjcCreators::declare({{ interface.c_name }}_service_key(), "{{ interface.implementation }}", create);
+    }
+
+   private:
+    static polyglue_status POLYGLUE_CALL create(polyglue_error_details **details) {
+        return ObjcCreators::create(details, "{{ interface.identity }}", "{{ interface.implementation }}", @protocol({{ name }}), ^BOOL(id implementation, NSError **error) {
+            return [{{ name }}Service set:implementation error:error];
+        });
+    }
+};
+
+// The declaration runs while the app binary loads, so the first call creates the class even before any Objective-C code runs.
+const {{ name }}Creator declared{{ name }};
+
+}  // namespace polyglue
 {% endif %}

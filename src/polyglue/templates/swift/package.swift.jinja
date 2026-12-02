@@ -12,7 +12,11 @@ let package = Package(
         .target(name: "PolyGlueRuntime", path: "support", sources: ["core/src"], publicHeadersPath: "c/include", cxxSettings: [.headerSearchPath("cpp/include")]),
         .systemLibrary(name: "{{ swift_module }}NativeABI", path: "native-abi"),
         .target(name: "PolyGlue", dependencies: ["PolyGlueRuntime"], path: "support/swift"),
-        .target(name: "{{ swift_module }}", dependencies: ["PolyGlue", "PolyGlueRuntime", "{{ swift_module }}NativeABI"], path: ".", exclude: [{% for entry in excluded %}"{{ entry }}"{% if not loop.last %}, {% endif %}{% endfor %}], sources: ["{{ source }}"]),
+{% if implementations %}
+        // Declares the classes the IDL names while the app binary loads. The app compiles {{ implementations }}.swift, which defines their creators.
+        .target(name: "{{ swift_module }}Implementations", dependencies: ["PolyGlueRuntime"], path: "implementations", exclude: ["{{ implementations }}.swift"], sources: ["{{ implementations }}.c"], publicHeadersPath: ".", cSettings: [.headerSearchPath("../native-abi")]),
+{% endif %}
+        .target(name: "{{ swift_module }}", dependencies: ["PolyGlue", "PolyGlueRuntime", "{{ swift_module }}NativeABI"{% if implementations %}, "{{ swift_module }}Implementations"{% endif %}], path: ".", exclude: [{% for entry in excluded %}"{{ entry }}"{% if not loop.last %}, {% endif %}{% endfor %}], sources: ["{{ source }}"]),
     ],
     cxxLanguageStandard: .cxx20
 )

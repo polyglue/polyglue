@@ -16,3 +16,15 @@ interface MediaPlayer {
     setVolume(volume: float32): void;
     status(): PlayerStatus;
 }
+
+/// Names the device the app runs on. Objective-C creates it the first time any layer asks for it.
+@objc.implementation("ObjcDeviceName")
+interface DeviceName {
+    name(): string;
+}
+
+/// Records audio. Its Objective-C class is missing from the app, so its first call explains the failure.
+@objc.implementation("ObjcRecorder")
+interface Recorder {
+    start(): void;
+}

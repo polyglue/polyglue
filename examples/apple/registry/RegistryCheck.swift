@@ -10,6 +10,7 @@ enum RegistryCheck {
         try ServicesCore.start()
 
         try useCppTranslator()
+        try createSwiftDeviceName()
         try await shareSwiftPlayer()
         print("Swift service slots passed")
     }
@@ -25,6 +26,17 @@ enum RegistryCheck {
         } catch let error as PolyGlueRuntimeError {
             precondition(error.status == .invalidArgument)
         }
+    }
+
+    // C++ asks first, so the class the IDL names is created on that call, once, and Swift then reaches the same object.
+    private static func createSwiftDeviceName() throws {
+        let before = SwiftDeviceName.created.load(ordering: .relaxed)
+        let first = try ServicesCore.deviceName()
+        let second = try ServicesCore.deviceName()
+        let fromSwift = try ServiceRegistry.get(DeviceName.self).name()
+        let after = SwiftDeviceName.created.load(ordering: .relaxed)
+        precondition(before == 0 && after == 1)
+        precondition(first == "Swift device 1" && second == first && fromSwift == first)
     }
 
     @MainActor

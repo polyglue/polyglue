@@ -16,7 +16,7 @@ interface Clock +kotlin +java +cpp {
 def generate(tmp_path, source: str, target: str):
     tmp_path.mkdir(parents=True, exist_ok=True)
     config = tmp_path / "module.yaml"
-    config.write_text("module: {name: shop}\nsources: [shop.idl]\ntargets:\n  cpp: {}\n  kotlin: {package: app.shop}\n  java: {package: app.shop}\n  swift: {}\n", encoding="utf-8")
+    config.write_text("module: {name: shop}\nsources: [shop.idl]\ntargets:\n  cpp: {}\n  kotlin: {package: app.shop}\n  java: {package: app.shop}\n  swift: {}\n  objc: {prefix: Shop}\n  dart: {package: shop}\n", encoding="utf-8")
     (tmp_path / "shop.idl").write_text(source, encoding="utf-8")
     output = tmp_path / target
     Compiler.from_file(config).generate(target, output)
@@ -44,9 +44,24 @@ def test_kotlin_and_java_bindings_create_the_named_class_and_declare_it_in_the_j
     assert "createImplementation" not in text(plain, "ClockBinding.java") and "Creators::Declaration" not in text(plain, "shop-java.cpp")
 
 
+def test_swift_and_objc_bindings_create_the_named_class_on_first_use(tmp_path):
+    swift = generate(tmp_path / "swift", '@swift.implementation("ShopClock")\ninterface Clock { now(): int64; }\n', "swift")
+    creator = text(swift, "shop-implementations.swift")
+    assert "@c(shop_clock_create_swift)\npublic func shopClockCreateSwift(_ details: Swift.UnsafeMutablePointer<Swift.OpaquePointer?>?) -> polyglue_status {\n    ServiceRegistry.create((any Clock).self, details: details) { ShopClock() }\n}" in creator
+    assert "polyglue_service_declare_function(shop_clock_service_key(), POLYGLUE_SERVICE_LANGUAGE_SWIFT," in text(swift, "shop-implementations.c")
+    assert '"ShopImplementations"' in text(swift, "Package.swift") and "public static func create(_ type: (any Clock).Type" in text(swift, "shop.swift")
+
+    plain = generate(tmp_path / "plain", "interface Clock { now(): int64; }\n", "swift")
+    assert not (plain / "implementations").exists() and "Implementations" not in text(plain, "Package.swift")
+
+    objc = generate(tmp_path / "objc", '@objc.implementation("APPClock")\ninterface Clock { now(): int64; }\n', "objc")
+    glue = text(objc, "shop-clock.mm")
+    assert 'ObjcCreators::declare(shop_clock_service_key(), "APPClock", create);' in glue and "const ShopClockCreator declaredShopClock;" in glue
+
+
 def test_a_target_that_cannot_create_its_named_implementation_rejects_it(tmp_path):
-    with pytest.raises(SemanticError, match="Creating the implementation named by @swift.implementation is not implemented yet for the swift target") as raised:
-        generate(tmp_path, '@swift.implementation("ShopClock")\ninterface Clock { now(): int64; }\n', "swift")
+    with pytest.raises(SemanticError, match="Creating the implementation named by @dart.implementation is not implemented yet for the dart target") as raised:
+        generate(tmp_path, '@dart.implementation("ShopClock")\ninterface Clock { now(): int64; }\n', "dart")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
 

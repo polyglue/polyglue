@@ -5,4 +5,7 @@ interface ServicesCore +cpp {
 
     /// Gets the media player another layer set, then plays and pauses the URL from C++.
     static playMedia(url: string): void;
+
+    /// Reads the device name service from C++. The first read creates the class the IDL names.
+    static deviceName(): string;
 }

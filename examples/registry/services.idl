@@ -8,3 +8,9 @@ interface MediaPlayer {
     async play(url: string): void;
     async pause(): void;
 }
+
+/// Names the device the app runs on. Swift creates it on Apple platforms the first time any layer asks for it.
+@swift.implementation("SwiftDeviceName")
+interface DeviceName {
+    name(): string;
+}

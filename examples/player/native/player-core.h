@@ -16,6 +16,12 @@ polyglue_status player_core_play(const char* url);
 /* The C++ core reads the position of the current media player, in seconds. */
 polyglue_status player_core_position(double* position);
 
+/* The C++ core reads the name of the device service and reports whether it is the expected one. The first read creates the implementation the IDL names. */
+polyglue_status player_core_device_name_is(const char* expected);
+
+/* The C++ core starts the recorder service and reports its failure when the message explains it. */
+polyglue_status player_core_recorder_failure(const char* explanation);
+
 #ifdef __cplusplus
 }
 #endif

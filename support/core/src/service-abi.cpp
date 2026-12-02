@@ -106,6 +106,10 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_observation_close(poly
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_declare(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation) {
+    return polyglue_service_declare_function(key, language, implementation, nullptr);
+}
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_service_declare_function(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation, polyglue_service_function create) {
     if (implementation.data == nullptr || implementation.size == 0 || implementation.size > POLYGLUE_MAX_SERVICE_IDENTITY_BYTES) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
@@ -119,7 +123,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_declare(polyglue_servi
 
     try {
         std::string name(reinterpret_cast<const char*>(implementation.data), static_cast<std::size_t>(implementation.size));
-        return polyglue::StatusCode::code(polyglue::ServiceDeclarations::instance().declare(service, language, std::move(name)));
+        return polyglue::StatusCode::code(polyglue::ServiceDeclarations::instance().declare(service, language, std::move(name), create));
     } catch (const std::bad_alloc&) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     } catch (...) {

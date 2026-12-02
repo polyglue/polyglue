@@ -1,0 +1,16 @@
+#include <polyglue/service.h>
+
+#include "{{ swift_module }}NativeABI.h"
+{% for interface in interfaces %}
+
+/* Defined by the generated implementations file the app compiles, which creates {{ interface.implementation }}. */
+polyglue_status POLYGLUE_CALL {{ interface.c_name }}_create_swift(polyglue_error_details **details);
+{% endfor %}
+
+/* The app binary declares every class the IDL names while it loads, so the first call from any language creates it. A declaration that cannot be recorded leaves its service without one, so its first call fails with MissingService. */
+__attribute__((constructor)) static void {{ plan.prefix }}_declare_swift_implementations(void) {
+{% for interface in interfaces %}
+    static const uint8_t {{ (interface.c_name ~ "_implementation") | camel }}[] = "{{ interface.implementation }}";
+    polyglue_service_declare_function({{ interface.c_name }}_service_key(), POLYGLUE_SERVICE_LANGUAGE_SWIFT, (polyglue_bytes_view){ {{- (interface.c_name ~ "_implementation") | camel }}, sizeof({{ (interface.c_name ~ "_implementation") | camel }}) - 1}, {{ interface.c_name }}_create_swift);
+{% endfor %}
+}

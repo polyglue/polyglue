@@ -17,4 +17,21 @@ if [ ! -f "$modules/libPolyGlue.a" ]; then
     swiftc $common "$@" -parse-as-library -module-name PolyGlue -emit-module -emit-module-path "$modules/PolyGlue.swiftmodule" -emit-library -static "$bundle/support/swift/"*.swift -o "$modules/libPolyGlue.a"
 fi
 
+# A bundle whose IDL names Swift classes declares them in a C file the app links as an object, as SwiftPM and Xcode link package targets, so its load-time declarations are never dropped.
+# The C file is built for the same target as the Swift sources, and SDKROOT names the SDK, so the extra swiftc arguments only pass their -target on.
+if [ -d "$bundle/implementations" ]; then
+    target=""
+    previous=""
+
+    for argument in "$@"; do
+        if [ "$previous" = "-target" ]; then
+            target="-target $argument"
+        fi
+
+        previous="$argument"
+    done
+
+    clang $target -std=c11 -Wall -Wextra -Werror -c -I "$bundle/native-abi" -I "$bundle/support/c/include" "$bundle"/implementations/*.c -o "$modules/$module-implementations.o"
+fi
+
 swiftc $common "$@" -parse-as-library -module-name "$module" -emit-module -emit-module-path "$modules/$module.swiftmodule" -emit-library -static "$source" -o "$modules/lib$module.a"

@@ -2,6 +2,7 @@
 #include "../native/services-core.h"
 #include "services.hpp"
 
+#include <polyglue/service-registry.hpp>
 #include <string>
 
 using polyglue::example::FixtureStatus;
@@ -12,4 +13,8 @@ void services::ServicesCore::start() {
 
 void services::ServicesCore::playMedia(std::string url) {
     FixtureStatus::require(services_play_media(url.c_str()));
+}
+
+std::string services::ServicesCore::deviceName() {
+    return polyglue::ServiceRegistry::get<services::DeviceName>()->name();
 }

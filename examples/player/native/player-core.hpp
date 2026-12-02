@@ -13,6 +13,8 @@ class PlayerCore {
     static polyglue_status start();
     static polyglue_status play(const std::string& url);
     static polyglue_status position(double& seconds);
+    static polyglue_status deviceNameIs(const std::string& expected);
+    static polyglue_status recorderFailure(const std::string& explanation);
 };
 
 }  // namespace player::example

@@ -54,6 +54,12 @@ typedef polyglue_status(POLYGLUE_CALL* polyglue_service_creator)(void* host, pol
 /* The generated glue declares each implementation named in the IDL while the app binary loads. A declaration never creates the process runtime. */
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_declare(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation);
 
+/* A creator linked into the app binary, such as the one Swift and Objective-C generate, builds the implementation of its one service and sets it in its slot. It runs outside every runtime lock, on the thread whose call found the slot empty. */
+typedef polyglue_status(POLYGLUE_CALL* polyglue_service_function)(polyglue_error_details** details);
+
+/* The generated glue of a language whose creator is linked into the app binary declares each implementation with that creator, so no host binds one. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_declare_function(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation, polyglue_service_function create);
+
 /* A host binds the creator of its language once, so the first call through an empty slot of a declared service creates the implementation. */
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_bind_creator(uint32_t language, void* host, polyglue_service_creator create);
 

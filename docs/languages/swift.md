@@ -70,7 +70,7 @@ swiftc $common -parse-as-library -module-name Demo -emit-module -emit-module-pat
     -emit-library -static generated/swift/demo.swift -o modules/libDemo.a
 ```
 
-[examples/apple/swift-module.sh](../../examples/apple/swift-module.sh) runs these two steps and reads the module name from the bundle. The full working builds are in [.github/workflows/swift.yml](../../.github/workflows/swift.yml).
+[examples/apple/swift-module.sh](../../examples/apple/swift-module.sh) runs these two steps and reads the module name from the bundle. When the IDL names Swift implementations, it also compiles their C declarations into `<Module>-implementations.o`, which the app links next to the libraries. The full working builds are in [.github/workflows/swift.yml](../../.github/workflows/swift.yml).
 
 ### Several modules
 
@@ -144,6 +144,41 @@ try ServiceRegistry.set(Store.self, MemoryStore())
 The last set wins. When another layer sets a `Store` later, every caller reaches that one. `try ServiceRegistry.clear(Store.self)` empties the slot and never brings back an earlier implementation. `try ServiceRegistry.contains(Store.self)` tells you whether the slot holds an implementation right now.
 
 A type with async operations that must run on the main thread can be `@MainActor`. Its async operations then run on the main actor. A synchronous service is called on the caller's thread, so it guards its own state with a lock instead.
+
+## Create a service on first use
+
+Name your Swift class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. C++ can call it before any Swift code runs, and nobody sets it.
+
+📄 **IDL · Name the Swift Implementation**
+
+```text
+@swift.implementation("SwiftDeviceName")
+interface DeviceName {
+    name(): string;
+}
+```
+
+🍎 **Swift · Implement the Device Name**
+
+```swift
+import Services
+
+final class SwiftDeviceName: DeviceName, Sendable {
+    func name() throws -> String {
+        "My Mac"
+    }
+}
+```
+
+🟦 **C++ · Call It Before Swift Runs**
+
+```cpp
+auto name = polyglue::ServiceRegistry::get<services::DeviceName>()->name();
+```
+
+The class needs an `init()` without arguments, conforms to the interface and is `Sendable`. The generated package cannot name a class of your app, so generation also writes `implementations/<module>-implementations.swift`. Add that file to your app target. It creates each named class, so the compiler checks that the class exists and conforms. If you forget the file, the app does not link, and the linker names the missing creator, such as `services_device_name_create_swift`.
+
+The generated `Package.swift` adds a C target, `<Module>Implementations`, that declares the named classes while the app loads. SwiftPM and Xcode link it for you. Without SwiftPM, compile `implementations/<module>-implementations.c` and link its object file directly, not from a static library, because the linker drops unused objects from libraries. [examples/apple/swift-module.sh](../../examples/apple/swift-module.sh) shows the command. [Create an implementation on first use](../cross-layer-calls.md#-create-an-implementation-on-first-use) has the rules.
 
 ## Observe a service
 

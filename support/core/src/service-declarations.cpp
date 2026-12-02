@@ -10,7 +10,7 @@ ServiceDeclarations& ServiceDeclarations::instance() {
     return declarations;
 }
 
-Status ServiceDeclarations::declare(const ServiceKey& key, std::uint32_t language, std::string implementation) {
+Status ServiceDeclarations::declare(const ServiceKey& key, std::uint32_t language, std::string implementation, polyglue_service_function function) {
     if (!knownLanguage(language) || implementation.empty()) {
         return Status::InvalidArgument;
     }
@@ -26,11 +26,11 @@ Status ServiceDeclarations::declare(const ServiceKey& key, std::uint32_t languag
     // Two copies of the same glue declare the same implementation, which is one declaration.
     for (const auto& declaration : service.declarations) {
         if (declaration.language == language && declaration.implementation == implementation) {
-            return Status::Ok;
+            return declaration.function == function ? Status::Ok : Status::InvalidState;
         }
     }
 
-    service.declarations.push_back(Declaration{language, std::move(implementation)});
+    service.declarations.push_back(Declaration{language, std::move(implementation), function});
     return Status::Ok;
 }
 
@@ -95,13 +95,13 @@ Status ServiceDeclarations::create(const ServiceKey& key, bool& created, std::st
     const auto declaration = first;
     const auto creator = creators.find(declaration.language);
 
-    if (creator == creators.end()) {
+    if (declaration.function == nullptr && creator == creators.end()) {
         message = "Nothing in this process can create " + describe(key.identity, declaration) + " yet. " + unboundAdvice(declaration.language);
         return Status::NotReady;
     }
 
-    const auto host = creator->second.host;
-    const auto create = creator->second.create;
+    const auto host = declaration.function == nullptr ? creator->second.host : nullptr;
+    const auto create = declaration.function == nullptr ? creator->second.create : nullptr;
     service.phase = Phase::running;
     service.creator = std::this_thread::get_id();
     lock.unlock();
@@ -109,7 +109,7 @@ Status ServiceDeclarations::create(const ServiceKey& key, bool& created, std::st
     const polyglue_service_key abiKey{{reinterpret_cast<const std::uint8_t*>(key.identity.data()), key.identity.size()}, key.contract, key.tableSize};
     const polyglue_bytes_view implementation{reinterpret_cast<const std::uint8_t*>(declaration.implementation.data()), declaration.implementation.size()};
     polyglue_error_details* details = nullptr;
-    const auto reported = StatusCode::from(create(host, abiKey, implementation, &details));
+    const auto reported = StatusCode::from(declaration.function != nullptr ? declaration.function(&details) : create(host, abiKey, implementation, &details));
     std::string failure;
 
     if (reported != Status::Ok) {

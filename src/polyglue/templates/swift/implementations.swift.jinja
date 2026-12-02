@@ -1,0 +1,12 @@
+// Add this file to the app target. The {{ swift_module }} package cannot name the app's classes, so this file creates each class the IDL names with @swift.implementation, and a missing file fails the link with the name of its first creator.
+
+import polyglue
+import {{ swift_module }}
+{% for interface in interfaces %}
+
+/// Creates {{ interface.implementation }} the first time a call from any language finds the service slot of {{ interface.cpp_name }} empty.
+@c({{ interface.c_name }}_create_swift)
+public func {{ (interface.c_name ~ "_create_swift") | camel }}(_ details: Swift.UnsafeMutablePointer<Swift.OpaquePointer?>?) -> polyglue_status {
+    ServiceRegistry.create((any {{ interface.cpp_name }}).self, details: details) { {{ interface.implementation }}() }
+}
+{% endfor %}

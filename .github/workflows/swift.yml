@@ -84,7 +84,7 @@ jobs:
           cmake -S examples/registry/native -B "$work/registry-native" -DPOLYGLUE_CPP_BUNDLE="$work/registry-cpp" -DPOLYGLUE_APPLE_FIXTURE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/registry-native" --parallel
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/registry -Xcc "-I$bundle/support/c/include" examples/apple/registry/*.swift "$work/modules/libServices.a" "$work/modules/libPolyGlue.a" "$work/registry-native/libservices-native.a" "$work/registry-native/support/libpolyglue-runtime.a" -lc++ -o "$work/registry"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/registry -Xcc "-I$bundle/support/c/include" examples/apple/registry/*.swift "$bundle"/implementations/*.swift "$work/modules/Services-implementations.o" "$work/modules/libServices.a" "$work/modules/libPolyGlue.a" "$work/registry-native/libservices-native.a" "$work/registry-native/support/libpolyglue-runtime.a" -lc++ -o "$work/registry"
           "$work/registry"
       - name: Media player service
         run: |
@@ -117,7 +117,7 @@ jobs:
           cmake -S examples/registry/native -B "$work/ios-registry-native" -DPOLYGLUE_CPP_BUNDLE="$work/registry-cpp" -DPOLYGLUE_APPLE_FIXTURE=ON -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/ios-registry-native" --parallel
           sh examples/apple/swift-module.sh "$registry" "$work/ios-modules" -sdk "$sdk" -target "$target"
-          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$registry/native-abi" -I "$work/ios-modules" -I examples/apple/registry -Xcc "-I$registry/support/c/include" examples/apple/registry/*.swift "$work/ios-modules/libServices.a" "$work/ios-modules/libPolyGlue.a" "$work/ios-registry-native/libservices-native.a" "$work/ios-registry-native/support/libpolyglue-runtime.a" -lc++ -o "$work/ios-registry"
+          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$registry/native-abi" -I "$work/ios-modules" -I examples/apple/registry -Xcc "-I$registry/support/c/include" examples/apple/registry/*.swift "$registry"/implementations/*.swift "$work/ios-modules/Services-implementations.o" "$work/ios-modules/libServices.a" "$work/ios-modules/libPolyGlue.a" "$work/ios-registry-native/libservices-native.a" "$work/ios-registry-native/support/libpolyglue-runtime.a" -lc++ -o "$work/ios-registry"
           player="$PWD/build/apple-player"
           cmake -S examples/player/native -B "$work/ios-player-native" -DPOLYGLUE_CPP_BUNDLE="$player/cpp" -DPOLYGLUE_APPLE_FIXTURE=ON -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/ios-player-native" --parallel --target player-core

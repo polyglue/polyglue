@@ -34,6 +34,7 @@ class ServiceCreation {
         reportsAnEmptySlotAfterCreation();
         waitsForABoundCreator();
         rejectsTwoDeclaringLanguages();
+        createsThroughALinkedFunction();
     }
 
    private:
@@ -46,6 +47,7 @@ class ServiceCreation {
     static constexpr auto unbound = "creation.Unbound";
     static constexpr auto conflicting = "creation.Conflicting";
     static constexpr auto silent = "creation.Silent";
+    static constexpr auto linked = "creation.Linked";
 
     static void check(bool condition, std::source_location location = std::source_location::current()) {
         if (!condition) {
@@ -70,6 +72,15 @@ class ServiceCreation {
     }
 
     static void POLYGLUE_CALL destroy(void*) {}
+
+    // A creator linked into the binary, as Swift and Objective-C generate, reaches its service without a host.
+    static polyglue_status POLYGLUE_CALL createLinked(polyglue_error_details** details) {
+        return active->created(linked, details);
+    }
+
+    static polyglue_status POLYGLUE_CALL createOther(polyglue_error_details**) {
+        return POLYGLUE_INTERNAL_ERROR;
+    }
 
     polyglue_status created(const std::string& identity, polyglue_error_details** details) {
         creations.fetch_add(1);
@@ -257,6 +268,17 @@ class ServiceCreation {
         expect(conflicting, POLYGLUE_INVALID_STATE, "creation.Conflicting names its implementation in more than one language: the Kotlin class app.Implementation named for creation.Conflicting and Java class app.Implementation");
     }
 
+    // No host binds a Swift creator, so a declaration with a linked function creates without one.
+    void createsThroughALinkedFunction() {
+        active = this;
+        creations.store(0);
+        check(polyglue_service_declare_function(key(linked), POLYGLUE_SERVICE_LANGUAGE_SWIFT, text("app.Implementation"), createLinked) == POLYGLUE_OK);
+        check(polyglue_service_declare_function(key(linked), POLYGLUE_SERVICE_LANGUAGE_SWIFT, text("app.Implementation"), createLinked) == POLYGLUE_OK);
+        check(polyglue_service_declare_function(key(linked), POLYGLUE_SERVICE_LANGUAGE_SWIFT, text("app.Implementation"), createOther) == POLYGLUE_INVALID_STATE);
+        check(call(linked) == POLYGLUE_OK && call(linked) == POLYGLUE_OK && creations.load() == 1);
+    }
+
+    static inline ServiceCreation* active = nullptr;
     const Table table{{POLYGLUE_ABI_VERSION, sizeof(Table)}};
     std::atomic<int> creations{0};
     polyglue_token context{};
