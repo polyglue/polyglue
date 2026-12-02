@@ -6,6 +6,8 @@ PolyGlue writes every generated file from a built-in Jinja2 template. You can re
 
 Add a `templates` block to the target in `module.yaml`:
 
+📄 **YAML · Point C++ at Your Template Folder**
+
 ```yaml
 targets:
   cpp:
@@ -36,6 +38,8 @@ Paths are relative to `module.yaml` and must stay inside its folder. Neither a `
 
 Every custom template starts with the version of the render model it was written for:
 
+📄 **Jinja · Declare Which Render Model a Template Uses**
+
 ```jinja
 {# polyglue render-model 1 #}
 ```
@@ -59,6 +63,8 @@ A family's version changes when its variables, filters or macros change. A custo
 ## Wrap a built-in template
 
 The `builtin/` prefix names the built-in template directly. Use it to add text around a template instead of copying it:
+
+📄 **Jinja · Wrap a Built-in Template**
 
 ```jinja
 {# polyglue render-model 1 #}

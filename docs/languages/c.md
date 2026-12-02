@@ -6,6 +6,8 @@ PolyGlue reads your IDL files and writes one C11 header, `calculator.h`, plus a 
 
 Put your IDL file next to a `module.yaml` that declares the `c` target.
 
+📄 **IDL · Describe a Calculator That Adds Two Numbers**
+
 ```idl
 record Operands {
     leftValue: int32;
@@ -25,6 +27,8 @@ interface Calculator {
 }
 ```
 
+📄 **YAML · Declare the Calculator Module**
+
 ```yaml
 module:
   name: calculator
@@ -34,6 +38,8 @@ targets:
 ```
 
 Run the generator from a checkout of PolyGlue.
+
+💻 **Shell · Generate the C Code**
 
 ```bash
 uv run --locked polyglue generate --config calculator/module.yaml --target c --output build/generated-c
@@ -52,6 +58,8 @@ Generated names start with the module name, such as `calculator_operands` and `c
 
 The runtime is written in C++20, so your project needs a C++20 compiler even when all your own code is C. This CMake file is based on [examples/native/CMakeLists.txt](../../examples/native/CMakeLists.txt), which CI builds and runs.
 
+🛠️ **CMake · Add the Generated Code to Your CMake Project**
+
 ```cmake
 cmake_minimum_required(VERSION 3.25)
 project(MyApp LANGUAGES C CXX)
@@ -64,6 +72,8 @@ set_target_properties(app PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTE
 target_include_directories(app PRIVATE "${POLYGLUE_GENERATED_DIR}")
 target_link_libraries(app PRIVATE polyglue::runtime)
 ```
+
+💻 **Shell · Build the App With CMake**
 
 ```bash
 cmake -S . -B build/app -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-c"
@@ -86,6 +96,8 @@ Every function returns a `polyglue_status`, because C has no exceptions. `POLYGL
 
 `polyglue_context_open` takes the context options first. Pass `NULL` for a context without limits. To bound how many objects of a kind the context may hold at once, fill `polyglue_context_options` and set the limits you need. A limit counts only when `isSet` is 1, and a set limit must be at least 1. An unset limit leaves that kind unbounded. Creating one more object than a limit allows fails with `POLYGLUE_RESOURCE_EXHAUSTED` and creates nothing, and releasing an object frees its place again.
 
+⚙️ **C · Open a Context With Limits**
+
 ```c
 polyglue_context_options options = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_context_options)}};
 options.providers = (polyglue_limit){1, 0, 16};
@@ -98,6 +110,8 @@ polyglue_status status = polyglue_context_open(&options, &context);
 The limits are `providers`, `operations`, `cancellations`, `values`, `references`, `attachments`, `streams` and `data`.
 
 This complete program implements the calculator above in C and calls it from C. It is a short version of [examples/native/calculator-fixture.c](../../examples/native/calculator-fixture.c) and [examples/native/calculator-c.c](../../examples/native/calculator-c.c).
+
+⚙️ **C · Implement the Calculator and Call It**
 
 ```c
 #include <stdio.h>
@@ -181,6 +195,8 @@ Every interface has one service slot for the whole process. Any language can set
 
 The slots live in the process runtime. `polyglue_runtime_context` returns it, and creates it the first time you call it. Bind your provider in that context, set it, and release your handle. The slot keeps its own reference.
 
+⚙️ **C · Put the Calculator in Its Service Slot**
+
 ```c
 #include <polyglue/service.h>
 
@@ -195,6 +211,8 @@ polyglue_provider_release(provider);
 ```
 
 `polyglue_service_get` returns a handle that reaches the current implementation on every call. You can get it before anything is set. A call fails with `POLYGLUE_MISSING_SERVICE` while the slot is empty. Release the handle with `polyglue_provider_release` when you are done.
+
+⚙️ **C · Get the Calculator From Its Slot and Call It**
 
 ```c
 polyglue_token calculator = POLYGLUE_TOKEN_INIT;
@@ -216,6 +234,8 @@ polyglue_provider_release(calculator);
 | `polyglue_service_observation_close` | Stops the observation. |
 
 An observer is a `polyglue_notification` with your `data`, a `notify` function and a `destroy` function. `notify` runs on the thread that changed the slot. It never runs twice at the same time for one observation, and several changes can arrive as one call. Read the new data through the service's operations. `destroy` runs once, after the last `notify` returns, so you can free `data` there. Pass the runtime context as the scope.
+
+⚙️ **C · Hear When the Calculator Service Changes**
 
 ```c
 static void POLYGLUE_CALL calculator_changed(void *data) {
@@ -277,6 +297,8 @@ The examples below use a module named `demo`, unless they say otherwise. The var
 
 A record becomes a C struct with the same fields in the same order, named in camelCase like every PolyGlue variable and field.
 
+📄 **IDL · Describe Settings With Default Values**
+
 ```idl
 record Settings {
     retries: int32 = 3;
@@ -287,6 +309,8 @@ interface Store {
     echo(input: Settings): Settings;
 }
 ```
+
+⚙️ **C · Send Settings and Read Them Back**
 
 ```c
 const demo_settings input = {3, {(const uint8_t *)"main", 4}};
@@ -305,6 +329,8 @@ C has no default values, so you always set every field yourself. A record that o
 
 `string` is UTF-8 text and `bytes` is binary data. Both may contain zero bytes, because the length is explicit.
 
+📄 **IDL · Describe a Store That Echoes Text and Bytes**
+
 ```idl
 interface Store {
     echo(text: string): string;
@@ -314,6 +340,8 @@ interface Store {
 
 A provider returns text through the `submit` function it receives. `submit` copies the value right away.
 
+⚙️ **C · Implement Echo by Returning the Same Text**
+
 ```c
 static polyglue_status POLYGLUE_CALL echo(void *cookie, polyglue_bytes_view text, demo_store_echo_submit submit, void *resultCookie) {
     (void)cookie;
@@ -322,6 +350,8 @@ static polyglue_status POLYGLUE_CALL echo(void *cookie, polyglue_bytes_view text
 ```
 
 A caller receives a `polyglue_token` and reads it with `polyglue_value_read`.
+
+⚙️ **C · Print the Text That Comes Back**
 
 ```c
 static polyglue_status POLYGLUE_CALL print_text(void *cookie, polyglue_bytes_view view) {
@@ -346,6 +376,8 @@ Your input view only needs to stay valid until the call returns. Invalid UTF-8 i
 
 An enum becomes an `int32_t` type with one constant per member.
 
+📄 **IDL · Describe a Busy or Idle Mode**
+
 ```idl
 enum Mode { Idle = 0, Busy = 1 }
 
@@ -353,6 +385,8 @@ interface Store {
     mode(input: Mode): Mode;
 }
 ```
+
+⚙️ **C · Pass and Receive a Mode**
 
 ```c
 demo_mode next = DEMO_MODE_IDLE;
@@ -365,6 +399,8 @@ An unknown value fails with `POLYGLUE_INVALID_ARGUMENT` when you pass it, and wi
 
 Flags become a `uint32_t` type with one constant per member. Combine them with `|`.
 
+📄 **IDL · Describe Read and Write Access**
+
 ```idl
 flags Access { Read = 1, Write = 2 }
 
@@ -372,6 +408,8 @@ interface Store {
     access(input: Access): Access;
 }
 ```
+
+⚙️ **C · Ask for Read and Write Access Together**
 
 ```c
 const demo_access wanted = DEMO_ACCESS_READ | DEMO_ACCESS_WRITE;
@@ -385,11 +423,15 @@ Zero is the empty set. A bit that the IDL does not declare is rejected like an u
 
 `optional<T>` becomes a struct with `present` and `value`. The generated `_some` and `_none` functions build one.
 
+📄 **IDL · Describe a Store That May Find a Number**
+
 ```idl
 interface Store {
     find(key: optional<string>): optional<int32>;
 }
 ```
+
+⚙️ **C · Look Up a Number That May Be Missing**
 
 ```c
 const polyglue_bytes_view key = {(const uint8_t *)"apple", 5};
@@ -408,11 +450,15 @@ A provider returns absence with `submit(result_cookie, demo_optional_int32_none(
 
 `array<T>` is a sequence of numbers or booleans. You pass a pointer and a count.
 
+📄 **IDL · Describe a Store That Sums Numbers**
+
 ```idl
 interface Store {
     sum(values: array<int32>): array<int32>;
 }
 ```
+
+⚙️ **C · Print the Numbers That Come Back**
 
 ```c
 static polyglue_status POLYGLUE_CALL print_numbers(void *cookie, polyglue_array_view view) {
@@ -443,11 +489,15 @@ Each element type has its own kind constant, from `POLYGLUE_SCALAR_BOOL` to `POL
 
 `list<T>` holds scalars, enums, flags, text, bytes, records, optionals or other lists. Lists of text and bytes are read with `polyglue_list_read`.
 
+📄 **IDL · Describe a Store That Echoes a List of Names**
+
 ```idl
 interface Store {
     echo(values: list<string>): list<string>;
 }
 ```
+
+⚙️ **C · Print Each Name in a Returned List**
 
 ```c
 static polyglue_status POLYGLUE_CALL print_names(void *cookie, const polyglue_list_access *list) {
@@ -475,6 +525,8 @@ polyglue_value_clear(&output);
 
 A list of records returns an owned struct with an `items` array and a `count`.
 
+📄 **IDL · Describe a List of Items**
+
 ```idl
 record Item { id: int32; }
 
@@ -482,6 +534,8 @@ interface Store {
     echo(values: list<Item>): list<Item>;
 }
 ```
+
+⚙️ **C · Send Two Items and Read Them Back**
 
 ```c
 const demo_item items[] = {{1}, {2}};
@@ -501,12 +555,16 @@ Read a list of numbers with `polyglue_array_read` and a list kind such as `POLYG
 
 A record can list itself, directly or through other records. Clearing the owned root clears the whole tree. This example comes from [examples/native-recursive-records](../../examples/native-recursive-records/garden-c.c).
 
+📄 **IDL · Describe Branches That Hold More Branches**
+
 ```idl
 record Branch {
     name: string;
     children: list<Branch>;
 }
 ```
+
+⚙️ **C · Graft a Small Tree and Read It Back**
 
 ```c
 garden_branch leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};
@@ -526,11 +584,15 @@ A record must reach itself through a list. Holding itself through an optional or
 
 A set is an array of keys. A map is an array of entries with `key` and `value`. Keys can be `bool`, integers, `string` or enums.
 
+📄 **IDL · Describe a Store That Counts Tags**
+
 ```idl
 interface Store {
     tags(values: set<string>): map<string, int32>;
 }
 ```
+
+⚙️ **C · Send a Set of Colors and Read the Counts**
 
 ```c
 const polyglue_bytes_view words[] = {{(const uint8_t *)"red", 3}, {(const uint8_t *)"blue", 4}};
@@ -552,6 +614,8 @@ A duplicate key fails with `POLYGLUE_INVALID_ARGUMENT`, and PolyGlue never keeps
 
 A variant holds exactly one of its cases. C uses a `tag` and a `payload` union, with one constant per case.
 
+📄 **IDL · Describe a Shape That Can Be a Circle, a Square or Empty**
+
 ```idl
 variant Shape {
     Circle: float64;
@@ -563,6 +627,8 @@ interface Store {
     echo(input: Shape): Shape;
 }
 ```
+
+⚙️ **C · Send a Circle and Read the Shape Back**
 
 ```c
 demo_shape circle = {0};
@@ -591,11 +657,15 @@ An unknown tag fails with `POLYGLUE_INVALID_ARGUMENT`. When a case holds text, b
 
 `date`, `timestamp` and `duration` are 64-bit integers with a fixed meaning. No conversion uses the local time zone.
 
+📄 **IDL · Describe a Store That Uses Dates and Times**
+
 ```idl
 interface Store {
     echo(day: date, at: timestamp, wait: duration): timestamp;
 }
 ```
+
+⚙️ **C · Add a Wait to a Moment in Time**
 
 ```c
 const polyglue_date day = 19723;
@@ -611,11 +681,15 @@ Here `day` is 2024-01-01, `at` is midnight UTC on that day, and `wait` is 1.5 se
 
 A public `const` becomes a C constant named `<MODULE>_<NAME>`. This example uses the `quotas` module from [examples/native-constants](../../examples/native-constants/limits-c.c).
 
+📄 **IDL · Describe a Size Limit, a Name and a List of Primes**
+
 ```idl
 const MaxItems: uint32 = 128;
 const Name: string = "Olá \"PolyGlue\" ??=";
 const Primes: list<int32> = [2, 3, 5, 7];
 ```
+
+⚙️ **C · Use the Size Limit, the Name and the Primes**
 
 ```c
 uint8_t buffer[QUOTAS_MAX_ITEMS] = {0};
@@ -630,11 +704,15 @@ Numbers, booleans, enums and flags are macros, so they work in array sizes and `
 
 A `bytes` constant is written as a list of numbers from 0 to 255 and becomes a `polyglue_bytes_view`. An optional constant becomes the module's optional struct, with `present` and `value`. This example comes from [examples/native-value-constants](../../examples/native-value-constants/settings-c.c).
 
+📄 **IDL · Describe a Signature, Retries and a Missing Value**
+
 ```idl
 const Signature: bytes = [80, 0, 255];
 const Retries: optional<int32> = 3;
 const Silence: optional<string> = null;
 ```
+
+⚙️ **C · Read the Retries and the Signature Size**
 
 ```c
 if (SETTINGS_RETRIES.present) {
@@ -658,6 +736,8 @@ A provider calls `submit` at most once, on the same thread, before it returns. A
 
 An `async` operation starts work and finishes it later. The caller gets an operation handle, and the provider gets a completion handle and an execution handle. The async snippets in this section are based on [examples/native-async/completion-c.c](../../examples/native-async/completion-c.c).
 
+📄 **IDL · Describe a Store That Loads Text Later**
+
 ```idl
 interface Store {
     async load(id: int32): string;
@@ -665,6 +745,8 @@ interface Store {
 ```
 
 The provider completes the operation, either right away or later. Then it ends the execution and releases both handles.
+
+⚙️ **C · Finish Loading by Completing the Operation**
 
 ```c
 static polyglue_status POLYGLUE_CALL load(void *cookie, polyglue_token completion, polyglue_token execution, int32_t id) {
@@ -681,6 +763,8 @@ static polyglue_status POLYGLUE_CALL load(void *cookie, polyglue_token completio
 
 The caller starts the operation with the context and the provider, then takes the result. `_take` returns `POLYGLUE_NOT_READY` until the provider has completed.
 
+⚙️ **C · Start Loading and Wait for the Text**
+
 ```c
 polyglue_token operation = POLYGLUE_TOKEN_INIT;
 polyglue_token text = POLYGLUE_TOKEN_INIT;
@@ -696,6 +780,8 @@ if (demo_store_load(context, store, 7, &operation) == POLYGLUE_OK) {
 ```
 
 To get a call instead of polling, use `_start_completion`. Your function runs once, on the thread that completes the operation. It owns the result and clears it.
+
+⚙️ **C · Get the Text in a Function When Loading Ends**
 
 ```c
 static void POLYGLUE_CALL loaded(void *user, polyglue_status status, polyglue_token *result) {
@@ -716,11 +802,15 @@ To cancel one operation, call `polyglue_async_cancel(operation)`. Its `_take` th
 
 To cancel many calls together, add a `CancellationToken` parameter. This snippet follows [examples/native-cancellation/downloads-c.c](../../examples/native-cancellation/downloads-c.c).
 
+📄 **IDL · Describe a Load That Can Be Cancelled**
+
 ```idl
 interface Store {
     async load(id: int32, cancel: CancellationToken): string;
 }
 ```
+
+⚙️ **C · Cancel a Load in Progress**
 
 ```c
 polyglue_token source = POLYGLUE_TOKEN_INIT;
@@ -743,6 +833,8 @@ A call that starts with an already cancelled token returns `POLYGLUE_CANCELLED` 
 
 `Result<T, E>` returns either a success value or a business error. C uses `tag` 0 for success and `tag` 1 for failure.
 
+📄 **IDL · Describe a Load That Can Fail With Missing**
+
 ```idl
 enum LoadError { Missing = 1 }
 
@@ -752,6 +844,8 @@ interface Store {
 ```
 
 The provider builds the result with the generated `_success` or `_failure` function.
+
+⚙️ **C · Return a Missing Error for an Unknown Id**
 
 ```c
 static polyglue_status POLYGLUE_CALL load(void *cookie, int32_t id, demo_store_load_submit submit, void *resultCookie) {
@@ -765,6 +859,8 @@ static polyglue_status POLYGLUE_CALL load(void *cookie, int32_t id, demo_store_l
     return submit(resultCookie, demo_result_6_string_load_error_success(text));
 }
 ```
+
+⚙️ **C · Tell a Loaded Text From a Missing Error**
 
 ```c
 demo_result_6_string_load_error_owned outcome = {0};
@@ -786,6 +882,8 @@ Check the call status first. A business error is a successful call with `tag` 1,
 
 An operation can take or return another interface. C passes it as a provider handle.
 
+📄 **IDL · Describe a Store That Returns an Item**
+
 ```idl
 interface Item {
     name(): string;
@@ -795,6 +893,8 @@ interface Store {
     find(id: int32): Item;
 }
 ```
+
+⚙️ **C · Get an Item and Ask Its Name**
 
 ```c
 polyglue_token item = POLYGLUE_TOKEN_INIT;
@@ -814,6 +914,8 @@ A returned handle belongs to you, so release it with `polyglue_provider_clear`. 
 
 `interface Dog : Animal` puts the parent table inside the child table as `base`. One provider then answers calls for both interfaces.
 
+📄 **IDL · Describe a Dog That Is Also an Animal**
+
 ```idl
 interface Animal {
     name(): string;
@@ -823,6 +925,8 @@ interface Dog : Animal {
     bark(): string;
 }
 ```
+
+⚙️ **C · Implement a Dog With Its Animal Part**
 
 ```c
 static const demo_dog_table table = {
@@ -846,12 +950,16 @@ polyglue_value_clear(&text);
 
 Operations can share a name when their parameter types differ. C adds the parameter types to each name.
 
+📄 **IDL · Describe Two Ways to Put a Value**
+
 ```idl
 interface Store {
     put(value: int32): void;
     put(value: string): void;
 }
 ```
+
+⚙️ **C · Put a Number and Then a Word**
 
 ```c
 const polyglue_bytes_view text = {(const uint8_t *)"seven", 5};
@@ -865,6 +973,8 @@ The table has the matching members `put_int32` and `put_string`. An overload wit
 
 Each concrete use of a generic record becomes its own struct. `specialize` adds a shorter typedef for the same struct.
 
+📄 **IDL · Describe a Page That Holds Any Kind of Item**
+
 ```idl
 record Page<T> {
     items: list<T>;
@@ -877,6 +987,8 @@ interface Store {
     first(): NumberPage;
 }
 ```
+
+⚙️ **C · Return a Page of Numbers**
 
 ```c
 static polyglue_status POLYGLUE_CALL first(void *cookie, demo_store_first_submit submit, void *resultCookie) {
@@ -897,6 +1009,8 @@ demo_page_int32_owned_clear(&page);
 
 A `callback` is a single function that a caller passes to an operation. In C, you bind a one-entry table, like a small provider.
 
+📄 **IDL · Describe a Download That Reports Progress**
+
 ```idl
 callback Progress(done: int32): void;
 
@@ -906,6 +1020,8 @@ interface Store {
 ```
 
 The caller binds the callback, passes its handle and releases it after the call.
+
+⚙️ **C · Print the Progress of a Download**
 
 ```c
 static polyglue_status POLYGLUE_CALL on_progress(void *cookie, int32_t done) {
@@ -924,6 +1040,8 @@ if (demo_progress_bind(context, &table, NULL, destroy, &progress) == POLYGLUE_OK
 ```
 
 The provider invokes the callback through the generated call function.
+
+⚙️ **C · Report Progress While Downloading**
 
 ```c
 static polyglue_status POLYGLUE_CALL download(void *cookie, polyglue_token progress) {
@@ -947,11 +1065,15 @@ By default the callback is valid only during the call, and a later invocation fa
 
 An operation can return `Stream<T>`, a sequence of items that arrive over time. The provider creates the stream, returns the source and keeps the producer.
 
+📄 **IDL · Describe a Store That Sends a Stream of Numbers**
+
 ```idl
 interface Store {
     watch(): Stream<int32>;
 }
 ```
+
+⚙️ **C · Send Numbers Into the Stream**
 
 ```c
 static polyglue_token producer = POLYGLUE_TOKEN_INIT;
@@ -970,6 +1092,8 @@ static polyglue_status POLYGLUE_CALL watch(void *cookie, demo_store_watch_submit
 ```
 
 The consumer subscribes and asks for a number of items. The producer offers items and ends the stream.
+
+⚙️ **C · Subscribe and Read Each Number**
 
 ```c
 polyglue_token source = POLYGLUE_TOKEN_INIT;
@@ -1005,12 +1129,16 @@ polyglue_stream_clear(&source);
 
 `DataView` and `MutableDataView` lend your memory to the provider for one sync call, without a copy. `DataRef` is a shared buffer that many owners can hold.
 
+📄 **IDL · Describe a Store That Reads and Fills Bytes**
+
 ```idl
 interface Store {
     checksum(data: DataView): uint32;
     fill(target: MutableDataView): void;
 }
 ```
+
+⚙️ **C · Add Up and Fill a Small Buffer**
 
 ```c
 uint8_t buffer[4] = {1, 2, 3, 4};
@@ -1023,11 +1151,15 @@ demo_store_fill(store, output);
 
 The provider must not keep a view after it returns. Views are allowed only as parameters of sync operations.
 
+📄 **IDL · Describe a Store That Returns Shared Bytes**
+
 ```idl
 interface Store {
     load(): DataRef;
 }
 ```
+
+⚙️ **C · Copy Bytes Into Shared Data**
 
 ```c
 const uint8_t bytes[] = {1, 2, 3};
@@ -1052,6 +1184,8 @@ Here the provider returns `stored` with `submit(result_cookie, stored)`. Passing
 
 `@c.name("...")` replaces the derived part of a C name. The prefix and the kind part such as `_value_` stay. This example uses the `names` module from [examples/native-names](../../examples/native-names/accounts-c.c).
 
+📄 **IDL · Describe a User With Custom C Names**
+
 ```idl
 @c.name("account")
 record UserRecord {
@@ -1066,6 +1200,8 @@ interface Store {
 @c.name("limit")
 const MaxItems: int32 = 4;
 ```
+
+⚙️ **C · Read a Field by Its Custom Name**
 
 ```c
 names_account_owned account = {0};
@@ -1083,6 +1219,8 @@ The constant becomes `NAMES_LIMIT`. Every PolyGlue target uses the C header, so 
 
 Every generated operation takes a last `polyglue_error_details **details` output. Pass `NULL` when you only need the status. When the call fails, it fills the output with the failing operation, the phase and a safe UTF-8 message of at most 4096 bytes, and you release it with `polyglue_error_details_destroy`. A successful call leaves it empty.
 
+⚙️ **C · Print Why a Call Failed**
+
 ```c
 polyglue_error_details *details = NULL;
 
@@ -1095,6 +1233,8 @@ if (calculator_calculator_sum(owner, invalid, &answer, &details) != POLYGLUE_OK)
 
 A C provider receives the same output as its last argument and explains its failure with `polyglue_error_details_publish`. Publishing never changes the status: it keeps details that a nested call already published, and an allocation failure leaves the output empty.
 
+⚙️ **C · Report Why Your Implementation Failed**
+
 ```c
 polyglue_error_details_publish(details, POLYGLUE_PROVIDER_FAILED, polyglue_error_text("calculator.Calculator.sum"), polyglue_error_text("provider"), polyglue_error_text("Negative operands are rejected"));
 return POLYGLUE_PROVIDER_FAILED;
@@ -1103,6 +1243,8 @@ return POLYGLUE_PROVIDER_FAILED;
 ## Weak references
 
 A `WeakRef<T>` parameter, result or record field is a `polyglue_token` weak ticket. It never keeps the implementation alive.
+
+⚙️ **C · Keep a Weak Reference and Check It Later**
 
 ```c
 polyglue_token weak = POLYGLUE_TOKEN_INIT;

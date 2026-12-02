@@ -8,6 +8,8 @@ The code on this page comes from [examples/python](../../examples/python), which
 
 Add a `python` target to `module.yaml`. `package` is the name you import, and it defaults to the module name in snake_case.
 
+📄 **YAML · Declare the Atelier Module**
+
 ```yaml
 module:
   name: atelier
@@ -20,6 +22,8 @@ targets:
 ```
 
 Generate the Python bundle and the C++ bundle that holds the C++ implementation side:
+
+💻 **Shell · Generate the Python and C++ Code**
 
 ```bash
 polyglue generate --config examples/python/module.yaml --target python --output build/python
@@ -37,6 +41,8 @@ The Python bundle contains:
 | `polyglue-integration.cmake` | Attaches the glue, the init function and the support they need to a CMake target |
 
 Build the app binary with CMake. It is one CPython extension module that holds the glue of every module of your app, your C++ implementation and the static factories, so all of them share one PolyGlue core. Its name comes from the YAML: `atelier_native` for the `atelier` module by default, or the name you set in `project.binary` or `module.binary`. See [The App Binary](../configuration.md#the-app-binary). `Python3_add_library` gives the module the file name CPython expects. Build it outside the generated bundle, so generating again never finds files it does not own.
+
+🛠️ **CMake · Build the Python Extension Module**
 
 ```cmake
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
@@ -56,6 +62,8 @@ Put the bundle's `python` folder and the folder of the extension module on the i
 
 An interface implemented only in C++, such as `interface Studio +cpp`, becomes a class you call. Its static operations are static methods, so a C++ factory is an ordinary call:
 
+🐍 **Python · Create a Studio and Greet Someone**
+
 ```python
 from atelier.api import Studio
 
@@ -69,6 +77,8 @@ A reference to a C++ object keeps that object alive. You do not need to free it.
 
 Call `release()` only when the object holds something heavy, such as a camera, a file or a network connection, and you want it freed now instead of whenever Python collects the reference:
 
+🐍 **Python · Release a Camera Studio Right Away**
+
 ```python
 camera = Studio.create("Camera")
 print(camera.greet("Ana"))
@@ -79,12 +89,16 @@ camera.release()
 
 A `with` block can release the object for you. Python releases it as soon as the code leaves the indented block: when the block ends normally, when the code returns from inside it, and when an error is raised inside it. Use it for an object you need only for a short task. After the block, a call through the object raises `PolyGlueError` with `STALE_HANDLE`.
 
+🐍 **Python · Release a Studio When the Block Ends**
+
 ```python
 with Studio.create("Scoped") as studio:
     print(studio.greet("Ana"))
 ```
 
 The `with` block does the same work as calling `release()` in a `finally` block, which runs even after an error:
+
+🐍 **Python · Release a Studio in a Finally Block**
 
 ```python
 studio = Studio.create("Scoped")
@@ -98,6 +112,8 @@ finally:
 ## Implement an interface in Python
 
 An interface Python may implement, such as `interface Listener +cpp +python`, becomes an abstract base class. Subclass it and pass your object to C++ as an ordinary argument:
+
+🐍 **Python · Implement the Listener in Python**
 
 ```python
 from atelier.api import Listener, Profile
@@ -121,6 +137,8 @@ A failed call raises `PolyGlueError`. Its `status` is a `PolyGlueStatus`, such a
 
 A Python implementation raises `PolyGlueError` to report a specific status. Any other exception reaches the caller as `PROVIDER_FAILED`, with the exception text as the message. Python exceptions never cross into C++.
 
+🐍 **Python · Raise a PolyGlue Error With a Status**
+
 ```python
 from polyglue_support.error import PolyGlueError
 from polyglue_support.status import PolyGlueStatus
@@ -133,6 +151,8 @@ A wrong argument type raises `TypeError` before the call reaches native code. A 
 ## Services
 
 Service slots hold one implementation per interface, shared by every language in the process. `ServiceRegistry` takes the interface class:
+
+🐍 **Python · Set and Get the Store Service**
 
 ```python
 from atelier.api import Store

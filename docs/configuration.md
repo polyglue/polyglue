@@ -17,6 +17,8 @@ Most apps need a single module. Use several modules only when separate libraries
 
 ## A complete example
 
+📄 **YAML · Declare the Greetings Module**
+
 ```yaml
 module:
   name: greetings
@@ -35,6 +37,8 @@ targets:
 ```
 
 Generate every declared target:
+
+💻 **Shell · Generate Every Target of the Module**
 
 ```bash
 polyglue generate --config greetings/module.yaml
@@ -138,6 +142,8 @@ Unknown keys and invalid values stop the command with the key path and the line 
 
 Generated sources follow the conventions in their templates. Change the indentation, line endings and final newline under `formatting`, for the whole module or for one target:
 
+📄 **YAML · Set Indentation and Line Endings**
+
 ```yaml
 formatting:
   indent: 2
@@ -154,6 +160,8 @@ Indentation is rescaled level by level, so alignment inside a level stays as it 
 
 A target can run a formatter you choose, such as clang-format or swift-format, on its generated sources before PolyGlue writes them:
 
+📄 **YAML · Run clang-format After Generation**
+
 ```yaml
 targets:
   cpp:
@@ -167,6 +175,8 @@ targets:
 ## Naming
 
 `naming` changes the case and affixes of the public names of every target. `targets.<target>.naming` changes one target and wins over the module setting one property at a time, so a target can change only a prefix and keep the module's case. The IDL names and the C layer do not change.
+
+📄 **YAML · Add a Suffix to Generated Type Names**
 
 ```yaml
 naming:
@@ -197,6 +207,8 @@ The case styles are `PascalCase`, `camelCase`, `snake_case` and `SCREAMING_SNAKE
 
 When two libraries share types, give each its own module and declare the dependency.
 
+📄 **YAML · Declare the Domain Module**
+
 ```yaml
 # domain/module.yaml
 module:
@@ -206,6 +218,8 @@ targets:
   cpp:
     include_prefix: domain
 ```
+
+📄 **YAML · Declare the Repository Module**
 
 ```yaml
 # repository/module.yaml
@@ -220,6 +234,8 @@ targets:
     include_prefix: repository
 ```
 
+📄 **IDL · Import the User Into the Repository**
+
 ```idl
 import domain.User;
 
@@ -231,6 +247,8 @@ interface UserRepository {
 The imported types are not generated again. The repository code includes the domain headers. Generate each module into its own folder and put both `include` folders on the include path. Imports between modules work in C and C++ today. The other languages are planned.
 
 To generate several modules with one command, list them in a `polyglue.yaml` project file. Without `--config`, the command reads `polyglue.yaml` in the current folder.
+
+📄 **YAML · List Both Modules in a Project**
 
 ```yaml
 modules:
@@ -259,6 +277,8 @@ On the web, JavaScript and Dart Web call `await PolyGlue.load()` once when the a
 
 To generate one module of a project into a folder of your choice, pass `--module` with `--output`:
 
+💻 **Shell · Generate One Module for Kotlin**
+
 ```bash
 polyglue generate --config polyglue.yaml --module shop --target kotlin --output build/kotlin
 ```
@@ -277,6 +297,8 @@ The full example is in [examples/native-modules](../examples/native-modules).
 | `max_declarations` | 100000 | Declarations in all modules |
 | `max_specializations` | 10000 | `specialize` declarations |
 | `max_specialization_depth` | 128 | Specializations that refer to each other |
+
+📄 **YAML · Set the Input Limits**
 
 ```yaml
 compiler:

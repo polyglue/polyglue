@@ -10,6 +10,8 @@ This page uses the `messages` example, which CI builds and runs on Linux, macOS 
 
 Generate the Dart bundle. If your provider is written in C++, also generate the C++ bundle.
 
+💻 **Shell · Generate the Dart and C++ Code**
+
 ```bash
 uv run --locked polyglue generate --config examples/native-values/module.yaml --target dart --output build/messages/bundle
 uv run --locked polyglue generate --config examples/native-values/module.yaml --target cpp --output build/messages/cpp
@@ -28,6 +30,8 @@ The Dart bundle contains:
 
 The package name defaults to the module name in snake_case. To choose another name, set it in `module.yaml`. See [configuration](../configuration.md).
 
+📄 **YAML · Name the Dart Package**
+
 ```yaml
 targets:
   dart:
@@ -37,6 +41,8 @@ targets:
 ### 2. Build the native library
 
 Add the runtime and the Dart support to your CMake project. Then build one shared library that holds your provider code and `messages-dart.cpp`. This is the pattern from [examples/dart/CMakeLists.txt](../../examples/dart/CMakeLists.txt).
+
+🛠️ **CMake · Add the Generated Code to the Native Build**
 
 ```cmake
 add_subdirectory("${POLYGLUE_DART_BUNDLE}/support" support)
@@ -53,6 +59,8 @@ endif()
 
 Pass the two bundle folders when you configure. You need CMake and a C++20 compiler.
 
+💻 **Shell · Build the Native Code With CMake**
+
 ```bash
 cmake -S my-native -B build/messages/native -DPOLYGLUE_DART_BUNDLE="$PWD/build/messages/bundle" -DPOLYGLUE_CPP_BUNDLE="$PWD/build/messages/cpp" -DCMAKE_BUILD_TYPE=Release
 cmake --build build/messages/native --config Release --parallel
@@ -63,6 +71,8 @@ The result is the app binary: `messages_native.framework` on macOS, `libmessages
 ### 3. Add the package and load the library
 
 Add the generated package to your app as a path dependency. It brings the `polyglue_support` package with it.
+
+📄 **YAML · Add the Generated Package to Your App**
 
 ```yaml
 dependencies:
@@ -80,6 +90,8 @@ The app needs no setup code. Every module of the app compiles into one app binar
 
 Each module checks on its first call that the binary was compiled from the same IDL. A binary for another ABI or another IDL fails with a `PolyGlueError`. A missing binary fails with `PolyGlueStatus.missingBinary`, and the message names the file. PolyGlue records that failure and never tries again, so every later call fails the same way.
 
+🎯 **Dart · Get the Store From Its Slot**
+
 ```dart
 import 'package:messages/messages.dart';
 
@@ -87,6 +99,8 @@ final store = ServiceRegistry.get<Store>();
 ```
 
 To fail early instead of at the first call, open the binary when the app starts:
+
+🎯 **Dart · Load the WebAssembly Module on the Web**
 
 ```dart
 await PolyGlue.load();
@@ -99,6 +113,8 @@ The full commands that CI runs, including `dart pub get` and an AOT build with `
 ## Implement and call an interface
 
 The `messages` example has one interface. Here is the IDL.
+
+📄 **IDL · Describe a Message Header**
 
 ```idl
 record Header {
@@ -123,6 +139,8 @@ interface Store {
 
 An interface marked `+cpp` is implemented in C++, and Dart calls its static operations on the type itself. This comes from [examples/greetings](../../examples/greetings).
 
+📄 **IDL · Describe a Greeter Made in C++**
+
 ```idl
 /// The greeter is implemented in C++ and called from every language.
 interface Greeter +cpp {
@@ -132,6 +150,8 @@ interface Greeter +cpp {
 ```
 
 Implement the generated C++ class and its static factory.
+
+🟦 **C++ · Implement the Greeter**
 
 ```cpp
 #include <greetings.hpp>
@@ -166,6 +186,8 @@ For one object the whole app shares, add `static shared(): Greeter;` and keep th
 
 In Dart, call the factory and use the object. This comes from [greetings_check.dart](../../examples/greetings/dart/greetings_check.dart).
 
+🎯 **Dart · Create a Greeter and Greet Someone**
+
 ```dart
 final greeter = Greeter.create('Hello');
 print(greeter.greet('Ana').text);
@@ -174,6 +196,8 @@ print(greeter.greet('Ana').text);
 ### C++ calls a Dart implementation
 
 Implement the generated Dart interface. This comes from [checking_store.dart](../../examples/dart/values/checking_store.dart).
+
+🎯 **Dart · Implement the Store in Dart**
 
 ```dart
 final class CheckingStore implements Store {
@@ -193,6 +217,8 @@ final class CheckingStore implements Store {
 
 Set it as the service. Then call a native function of your own in the app binary and pass it `PolyGlue.attachment`, the attachment of this isolate. `PolyGlue.library` is the app binary itself, opened by the same rule, so your own exports need no second loading rule.
 
+🎯 **Dart · Ask Native Code to Check the Dart Store**
+
 ```dart
 typedef _AttachedNative = Uint32 Function(Pointer<DartAttachment>);
 typedef _AttachedCall = int Function(Pointer<DartAttachment>);
@@ -203,6 +229,8 @@ final status = verify(PolyGlue.attachment);
 ```
 
 The native function opens a `polyglue::dart::Entry` with the attachment and then uses the service through the normal C++ API. This comes from [values-fixture.cpp](../../examples/dart/values/values-fixture.cpp) and [values-interop.cpp](../../examples/native-values/values-interop.cpp).
+
+🟦 **C++ · Call the Dart Store From Native Code**
 
 ```cpp
 #include <polyglue/dart-entry.hpp>
@@ -241,6 +269,8 @@ PolyGlue respects Dart isolates. These rules come from [interop_check.dart](../.
 
 Every interface has one service slot for the whole app. Each module has a `ServiceRegistry` with static methods that reach its slots. Set your implementation so other layers can use it, and get services that other layers set.
 
+🎯 **Dart · Set the Store and Use It**
+
 ```dart
 ServiceRegistry.set<Store>(CheckingStore());
 
@@ -251,6 +281,8 @@ final reply = store.text('hello');
 `get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. A call made while the slot is empty throws `PolyGlueError` with the status `PolyGlueStatus.missingService`. The last set wins, `clear<T>()` empties the slot and never brings back an earlier implementation, and `contains<T>()` tells you whether the slot holds an implementation right now.
 
 After the data of your implementation changes, call `notify<T>()`. `observe<T>()` returns a `Stream<void>`. It emits once when you start listening and again after every set, clear and notify.
+
+🎯 **Dart · Print Whether the Store Is Set After Each Change**
 
 ```dart
 final subscription = ServiceRegistry.observe<Store>().listen((_) {
@@ -273,7 +305,7 @@ interface Palette +dart {
 }
 ```
 
-📄 **YAML · Name the Library That Defines It**
+📄 **YAML · Name the File That Defines the Palette**
 
 ```yaml
 targets:
@@ -298,7 +330,7 @@ final class DartPalette implements Palette {
 }
 ```
 
-🟦 **C++ · Call the Palette First**
+🟦 **C++ · Call the Palette Before Any Dart Code Runs**
 
 ```cpp
 auto created = polyglue::ServiceRegistry::get<app::studio::Palette>()->created();
@@ -329,6 +361,8 @@ Run an example from the repository root with `sh examples/flutter/login/check.sh
 
 Set `targets.dart.web: true` and the package also gets a Web implementation. It reaches the same WASM core as JavaScript through the generated JavaScript bundle, so Dart Web, JavaScript and C++ share one instance and one set of service slots. The package entry picks the native or the Web files through conditional exports, so a library that uses only the generated API compiles for both. `int64` and `uint64` stay `BigInt` and never pass through a JavaScript `Number`.
 
+📄 **YAML · Declare the Journal for the Web**
+
 ```yaml
 targets:
   cpp: {namespace: app::journal}
@@ -339,6 +373,8 @@ targets:
 Generate the `wasm` and `cpp` bundles too and build the WASM module as the [JavaScript guide](javascript.md) shows. Serve the generated JavaScript folder with the app binary, such as `journal_native.wasm` and its loader `journal_native.mjs`, in the same folder.
 
 On the Web, call `await PolyGlue.load()` once when the app starts. It imports the generated JavaScript module next to the binary and calls the JavaScript `PolyGlue.load`, so Dart Web and JavaScript share one instance. A relative `wasm` location resolves against the page, and the default is the binary next to the page. Loading the same binary again, from Dart or JavaScript, returns the same instance, and another location fails with `invalidState`. A call before the load fails with `notReady` and names the module. Everything else is the same API as Dart Native, so `dart analyze` checks Web code against the same signatures.
+
+🎯 **Dart · Load the Module and Write in the Journal**
 
 ```dart
 await PolyGlue.load(wasm: Uri.parse('journal_native.wasm'));
@@ -387,6 +423,8 @@ A value outside the range of its IDL type throws a `RangeError`. A finite `doubl
 
 By default, `int64` and `uint64` are `BigInt`, so the API is the same on every platform, the web included. A package that only runs on native platforms can map `int64` to `int` instead:
 
+📄 **YAML · Use Dart Integers for 64-Bit Numbers**
+
 ```yaml
 targets:
   dart:
@@ -401,6 +439,8 @@ With `native`, `int64` fields, parameters, results and constants are `int`, `arr
 
 A record becomes an immutable Dart class. Fields without a default are positional arguments, and fields with a default or an `optional` type are named arguments.
 
+📄 **IDL · Describe a Profile With Default Values**
+
 ```idl
 record Profile {
     name: string;
@@ -409,6 +449,8 @@ record Profile {
     nickname: optional<string>;
 }
 ```
+
+🎯 **Dart · Create a Basic and a Custom Profile**
 
 ```dart
 final basic = Profile('Ana');
@@ -421,12 +463,16 @@ Dart needs constant parameter defaults, so a field whose default is a `BigInt`, 
 
 `string` becomes `String` and `bytes` becomes `Uint8List`.
 
+📄 **IDL · Describe a Store That Echoes Text and Bytes**
+
 ```idl
 interface Store {
     echo(text: string): string;
     copy(data: bytes): bytes;
 }
 ```
+
+🎯 **Dart · Send Text and Bytes and Get Them Back**
 
 ```dart
 final text = store.echo('Olá 💡');
@@ -439,12 +485,16 @@ Bytes are copied in both directions, so changing your list later does not change
 
 An IDL enum becomes a Dart `enum` that keeps the declared values.
 
+📄 **IDL · Describe a Busy or Idle Mode**
+
 ```idl
 enum Mode {
     Idle = 0,
     Busy = 1,
 }
 ```
+
+🎯 **Dart · Pick a Mode and Read It From a Number**
 
 ```dart
 final mode = Mode.Busy;
@@ -458,12 +508,16 @@ final parsed = Mode.fromRawValue(0);
 
 A flags type becomes an immutable class that you combine with bit operators.
 
+📄 **IDL · Describe Read and Write Access**
+
 ```idl
 flags Access {
     Read = 1,
     Write = 2,
 }
 ```
+
+🎯 **Dart · Combine Access Rights and Check One**
 
 ```dart
 final access = Access.Read | Access.Write;
@@ -477,11 +531,15 @@ final empty = Access.fromBits(0);
 
 `optional<T>` becomes a nullable Dart type.
 
+📄 **IDL · Describe a Store That May Find a Number**
+
 ```idl
 interface Store {
     find(key: optional<string>): optional<int32>;
 }
 ```
+
+🎯 **Dart · Look Up a Missing and a Present Key**
 
 ```dart
 final missing = store.find(null);
@@ -494,11 +552,15 @@ final found = store.find('key');
 
 An `array` of numbers becomes a typed-data list. Arrays of `bool` and 64-bit integers use `List<bool>` and `List<BigInt>`.
 
+📄 **IDL · Describe a Store That Sums Numbers**
+
 ```idl
 interface Store {
     sum(values: array<int32>): array<int32>;
 }
 ```
+
+🎯 **Dart · Send Numbers and Get the Sums**
 
 ```dart
 final result = store.sum(Int32List.fromList([1, 2, 3]));
@@ -510,11 +572,15 @@ Calls copy arrays across FFI. Arrays inside records are independent snapshots th
 
 A `list` becomes a Dart `List`. Lists of scalars, `string` and `bytes` are available.
 
+📄 **IDL · Describe a Store That Echoes a List of Names**
+
 ```idl
 interface Store {
     echo(values: list<string>): list<string>;
 }
 ```
+
+🎯 **Dart · Send a List of Names**
 
 ```dart
 final names = store.echo(['first', '', 'first']);
@@ -524,6 +590,8 @@ Lists keep order, duplicates and empty elements. Returned lists are read-only sn
 
 Lists of enums and flags work the same way. Each element goes through the type's own `fromRawValue` or `fromBits`, so a value the IDL does not declare fails with a `PolyGlueError`. This comes from [lists_check.dart](../../examples/dart/lists/lists_check.dart).
 
+📄 **IDL · Describe a Catalog of Modes and Access Rights**
+
 ```idl
 interface Catalog +cpp {
     static create(): Catalog;
@@ -532,6 +600,8 @@ interface Catalog +cpp {
 }
 ```
 
+🎯 **Dart · Send Lists of Modes and Access Rights**
+
 ```dart
 final catalog = Catalog.create();
 final modes = catalog.modes([Mode.Pending, Mode.Active]);
@@ -539,6 +609,8 @@ final grants = catalog.grants([Access.Read, Access.Write | Access.Remote]);
 ```
 
 Lists of records, variants, optionals and other lists work too. Each list crosses as one packed value, and every element goes through its own record or variant conversion. This comes from [studio_check.dart](../../examples/dart/studio/studio_check.dart).
+
+📄 **IDL · Describe a Weighted Tag**
 
 ```idl
 record Tag {
@@ -552,6 +624,8 @@ interface Studio +cpp {
 }
 ```
 
+🎯 **Dart · Reverse a List of Tags**
+
 ```dart
 final studio = Studio.create();
 final tags = studio.reverse([Tag('one', 1), Tag('two', 2)]);
@@ -563,6 +637,8 @@ A `list<optional<Tag>>` keeps its absent elements as `null`. Lists of interface 
 
 A variant becomes a `sealed class`. Each case is a `final class` named after the variant and the case, with its payload in `value`, so a `switch` over the cases is exhaustive.
 
+📄 **IDL · Describe a Shape That Is a Circle or a Label**
+
 ```idl
 variant Shape {
     Circle: Tag;
@@ -571,6 +647,8 @@ variant Shape {
     Empty;
 }
 ```
+
+🎯 **Dart · Describe a Shape in Words**
 
 ```dart
 final text = switch (shape) {
@@ -585,12 +663,16 @@ final text = switch (shape) {
 
 `set<K>` becomes a read-only `Set<K>` and `map<K, V>` a read-only `Map<K, V>`. Keys are booleans, integers, strings and enums, so Dart equality never merges or splits two keys. A set or map that native code sends with a repeated key fails with `PolyGlueStatus.invalidDescriptor`.
 
+📄 **IDL · Describe a Pantry That Groups Words by Count**
+
 ```idl
 interface Pantry +cpp {
     static create(): Pantry;
     invert(counts: map<string, int32>): map<int32, set<string>>;
 }
 ```
+
+🎯 **Dart · Group Words by How Often They Appear**
 
 ```dart
 final pantry = Pantry.create();
@@ -606,6 +688,8 @@ print(words[1]); // {a, c}
 - `PolyGlueTimestamp` counts UTC microseconds since 1970 as a `BigInt`. `fromDateTime` and `toDateTime` convert to and from `DateTime`, and `toDateTime` throws a `RangeError` when `DateTime` cannot hold the instant.
 - `PolyGlueDuration` counts nanoseconds as a `BigInt`. `fromDuration` converts a Dart `Duration`, and `toDuration` throws an `ArgumentError` for a duration finer than a microsecond instead of rounding it.
 
+🎯 **Dart · Find the Next Day and a Later Time**
+
 ```dart
 final next = studio.nextDay(PolyGlueDate(1999, 12, 31));
 final later = studio.later(PolyGlueTimestamp.fromDateTime(DateTime.utc(2026, 12, 1)), PolyGlueDuration.fromDuration(const Duration(days: 1)));
@@ -615,12 +699,16 @@ final later = studio.later(PolyGlueTimestamp.fromDateTime(DateTime.utc(2026, 12,
 
 A public constant becomes a top-level declaration in camelCase, exported from the package. A value Dart can evaluate at compile time is `const`. A `BigInt`, an array or a list of `BigInt` is `final` over an unmodifiable value, so nobody can change it. This comes from [constants_check.dart](../../examples/dart/constants/constants_check.dart).
 
+📄 **IDL · Describe a Size Limit, a Large Number and Levels**
+
 ```idl
 const MaxItems: uint32 = 128;
 const Largest: uint64 = 18446744073709551615;
 const Levels: list<Level> = [Level.Low, Level.High];
 const Weights: array<float64> = [0.5, -0.0, 1e308];
 ```
+
+🎯 **Dart · Use the Size Limit, the Large Number and the Levels**
 
 ```dart
 const int maxItems = 128;
@@ -635,10 +723,14 @@ Every value is exact: 64-bit integers keep their full range as `BigInt`, and flo
 
 Dart has no generic records, so each concrete use of a generic record becomes its own class, named from the record and its arguments. `Box<int32>` becomes `BoxInt32`. A `specialize` name becomes a `typedef`.
 
+📄 **IDL · Describe a Box That Holds Any Kind of Item**
+
 ```idl
 record Box<T> { item: T; count: int32; }
 specialize Box<string> as TextBox;
 ```
+
+🎯 **Dart · Fill a Box With a Number and One With a Word**
 
 ```dart
 final box = BoxInt32(7, 1);
@@ -648,6 +740,8 @@ final TextBox label = BoxString('shelf', 2);
 ### Several modules
 
 A module can use the records, enums, flags and interfaces of another module. Give the imported module an include prefix for its C header.
+
+📄 **YAML · Name the Shelf Package**
 
 ```yaml
 targets:
@@ -659,6 +753,8 @@ targets:
 Generate both modules, for example from a `polyglue.yaml` project file. The importing package depends on the imported package with a path dependency. Every package of the project shares one `polyglue_support` package. It is written once, in the Dart output of the first module by name that imports nothing, so an app that uses several packages needs no `dependency_overrides`. The paths come from each module's configured Dart output, so generate the imported module there.
 
 Build one app binary with the support runtime once and the `<module>-dart.cpp` file of every module. Each module checks its contract on its first call, and the importing module also checks every module it imports. Both packages export a `ServiceRegistry` class, so import one of them with a prefix.
+
+🎯 **Dart · Use a Desk From Two Modules**
 
 ```dart
 import 'package:app_bookclub/app_bookclub.dart';
@@ -674,11 +770,15 @@ The complete example is [examples/dart/linked](../../examples/dart/linked).
 
 An interface that Dart may implement becomes an `abstract interface class`. Implement it in Dart and set it with `ServiceRegistry.set`, or get the current implementation with `ServiceRegistry.get`.
 
+📄 **IDL · Describe a Store You Can Reset**
+
 ```idl
 interface Store {
     reset(): void;
 }
 ```
+
+🎯 **Dart · Implement the Store Locally**
 
 ```dart
 final class LocalStore implements Store {
@@ -696,6 +796,8 @@ Call `await PolyGlue.close()` when the isolate is done.
 
 Markers after the interface name say which languages implement it. A `+cpp` interface is implemented in C++, and Dart only calls it. Its static operations are the normal way to get one, with no service slot. This comes from [greetings_check.dart](../../examples/greetings/dart/greetings_check.dart).
 
+📄 **IDL · Describe a Greeter With a Listener**
+
 ```idl
 interface Greeter +cpp {
     static create(prefix: string): Greeter;
@@ -707,6 +809,8 @@ interface GreetingListener +cpp +dart {
     onGreeting(greeting: Greeting): void;
 }
 ```
+
+🎯 **Dart · Greet Someone and Announce It to a Listener**
 
 ```dart
 final greeter = Greeter.create('Hello');
@@ -735,6 +839,8 @@ Call `release()` only when the object holds something heavy, such as a camera, a
 
 This comes from [studio_check.dart](../../examples/dart/studio/studio_check.dart).
 
+📄 **IDL · Describe a Studio That Reverses Tags**
+
 ```idl
 interface Studio +cpp {
     static create(): Studio;
@@ -742,11 +848,15 @@ interface Studio +cpp {
 }
 ```
 
+🟦 **C++ · Define the Create Operation**
+
 ```cpp
 std::shared_ptr<app::studio::Studio> app::studio::Studio::create() {
     return std::make_shared<CppStudio>();
 }
 ```
+
+🎯 **Dart · Release a Studio Right Away**
 
 ```dart
 final studio = Studio.create();
@@ -762,11 +872,15 @@ studio.release();
 
 An `async` operation returns a `Future`.
 
+📄 **IDL · Describe a Store That Loads Text Later**
+
 ```idl
 interface Store {
     async load(id: int32): string;
 }
 ```
+
+🎯 **Dart · Load Text and Wait for It**
 
 ```dart
 final text = await ServiceRegistry.get<Store>().load(7);
@@ -774,7 +888,7 @@ final text = await ServiceRegistry.get<Store>().load(7);
 
 A static operation can return an interface with async operations that Dart only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
 
-📄 **IDL · Declare an HTTP Client**
+📄 **IDL · Describe an HTTP Client**
 
 ```idl
 interface HttpClient +cpp {
@@ -784,7 +898,7 @@ interface HttpClient +cpp {
 }
 ```
 
-🎯 **Dart · Fetch With the Shared Client**
+🎯 **Dart · Fetch a Page With the Shared Client**
 
 ```dart
 final response = await HttpClient.shared().fetch('https://example.com');
@@ -794,12 +908,16 @@ final response = await HttpClient.shared().fetch('https://example.com');
 
 Dart can also implement async operations. A Dart implementation returns a `Future`, and the result reaches the caller when the `Future` completes.
 
+📄 **IDL · Describe a Warehouse Implemented in Dart**
+
 ```idl
 interface Warehouse +dart {
     async fetch(name: string): Parcel;
     count(): int32;
 }
 ```
+
+🎯 **Dart · Implement the Warehouse**
 
 ```dart
 final class DartWarehouse implements Warehouse {
@@ -824,6 +942,8 @@ This comes from [courier_check.dart](../../examples/courier/dart/courier_check.d
 
 A `callback` becomes a Dart function type.
 
+📄 **IDL · Describe a Packer That Reports Progress**
+
 ```idl
 callback Progress(done: int32, total: int32): bool;
 
@@ -833,6 +953,8 @@ interface Packer +cpp {
     keep(@ownership("retained") progress: Progress): void;
 }
 ```
+
+🎯 **Dart · Pack Boxes While Checking the Progress**
 
 ```dart
 final packer = Packer.create();
@@ -848,11 +970,15 @@ packer.keep((done, total) => done == total);
 
 `Result<T, E>` becomes `Result<T, E>`, and `Result<void, E>` becomes `VoidResult<E>`. Check `isSuccess` before you read `value` or `error`. This comes from the [login example](../../examples/login/login.idl).
 
+📄 **IDL · Describe a Sign-In That Can Fail**
+
 ```idl
 interface LoginService {
     async login(email: string, password: string): Result<Session, LoginError>;
 }
 ```
+
+🎯 **Dart · Sign In and Read the User**
 
 ```dart
 final outcome = await login.login(email, password);
@@ -869,6 +995,8 @@ A Dart provider returns `Result.success(value)` or `Result.failure(error)`. A ru
 
 Dart has no overloads, so every overload of an operation needs its own `@dart.name`. Generation fails when one is missing or when two operations get the same Dart name.
 
+📄 **IDL · Describe a Pantry With Two Ways to Find**
+
 ```idl
 interface Pantry +cpp {
     @dart.name("findById")
@@ -877,6 +1005,8 @@ interface Pantry +cpp {
     find(name: string): int32;
 }
 ```
+
+🎯 **Dart · Find an Item by Id and by Name**
 
 ```dart
 final label = pantry.findById(42);
@@ -887,12 +1017,16 @@ final length = pantry.findByName('four');
 
 `@c.name` changes the name used in the shared C symbols of every target. The Dart names stay the IDL names.
 
+📄 **IDL · Describe a Store With a Custom C Name**
+
 ```idl
 @c.name("key_store")
 interface Store {
     reset(): void;
 }
 ```
+
+🎯 **Dart · Set and Reset the Store**
 
 ```dart
 ServiceRegistry.set<Store>(LocalStore());

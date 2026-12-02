@@ -15,6 +15,8 @@ C# does not load C++ code by itself. You build one native library, the app binar
 
 ## Configure
 
+📄 **YAML · Declare the Ledger Module**
+
 ```yaml
 module:
   name: ledger
@@ -35,6 +37,8 @@ A type cannot have the same name as a part of its namespace, because C# code tha
 
 Generate both targets, then build the native library with CMake:
 
+💻 **Shell · Generate the Code and Build the Native Module**
+
 ```bash
 polyglue generate --target cpp --config examples/csharp/module.yaml --output build/csharp-ledger/cpp
 polyglue generate --target csharp --config examples/csharp/module.yaml --output build/csharp-ledger/csharp
@@ -47,6 +51,8 @@ The [example CMake file](../../examples/csharp/cpp/CMakeLists.txt) shows the lib
 When the file is missing, the first call and every later one throw `PolyGlueException` with `PolyGlueStatus.MissingBinary`, and the message names the file.
 
 Add the generated sources to your project and copy the native library next to the program. The project needs unsafe code, because the generated code passes pointers to native code:
+
+📄 **XML · Allow Unsafe Code in the Project File**
 
 ```xml
 <PropertyGroup>
@@ -82,6 +88,8 @@ Every value is checked when it crosses. An enum value the IDL does not declare, 
 
 An interface implemented only in C++ (`+cpp`) is a sealed class. You get one from a static factory or from another call:
 
+📄 **IDL · Describe the Ledger Interface**
+
 ```idl
 interface Ledger +cpp {
     static create(owner: string): Ledger;
@@ -90,6 +98,8 @@ interface Ledger +cpp {
 }
 ```
 
+🟪 **C# · Add and Find an Entry in the Ledger**
+
 ```csharp
 var ledger = Ledger.Create("Ana");
 ledger.Add(new Entry("rent", new Amount(150_000, "BRL"), Kind.Expense, Marks.Starred, null, null, 0, 0));
@@ -97,6 +107,8 @@ var rent = ledger.Find("rent");
 ```
 
 The C++ side defines the static operation:
+
+🟦 **C++ · Define the Create Operation**
 
 ```cpp
 std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string holder) {
@@ -110,6 +122,8 @@ A reference to a C++ object keeps that object alive. You do not need to free it.
 
 Call `Dispose()` only when the object holds something heavy, such as a camera, a file or a network connection, and you want it freed now instead of whenever the collector runs:
 
+🟪 **C# · Release a Camera Ledger Right Away**
+
 ```csharp
 var camera = Ledger.Create("Camera");
 camera.Add(new Entry("rent", new Amount(150_000, "BRL"), Kind.Expense, Marks.Starred, null, null, 0, 0));
@@ -122,12 +136,16 @@ C# can also call `Dispose()` for you when a block ends. It does so when the bloc
 
 A `using` declaration releases the object when the method or block that contains it ends:
 
+🟪 **C# · Release a Ledger When the Method Ends**
+
 ```csharp
 using var ledger = Ledger.Create("Ana");
 ledger.Add(new Entry("rent", new Amount(150_000, "BRL"), Kind.Expense, Marks.Starred, null, null, 0, 0));
 ```
 
 A `using` statement releases the object at its closing brace, so the rest of the method runs after the object is gone:
+
+🟪 **C# · Release a Ledger When the Braces End**
 
 ```csharp
 using (var ledger = Ledger.Create("Ana"))
@@ -140,11 +158,15 @@ using (var ledger = Ledger.Create("Ana"))
 
 An interface that names C# (`+csharp`), or names no language, is a C# interface you implement:
 
+📄 **IDL · Describe the Listener Interface**
+
 ```idl
 interface Listener +cpp +csharp {
     onEntry(entry: Entry): void;
 }
 ```
+
+🟪 **C# · Implement the Listener in C#**
 
 ```csharp
 public sealed class RecordingListener : Listener
@@ -160,6 +182,8 @@ public sealed class RecordingListener : Listener
 
 Pass it to C++ as an argument, and C++ calls it during the call:
 
+🟪 **C# · Watch the Ledger With a Listener**
+
 ```csharp
 ledger.Watch(new RecordingListener(), "rent");
 ```
@@ -169,6 +193,8 @@ C++ may call it from any thread. An exception you throw reaches the caller as `P
 ## Services
 
 Every interface also has one process-wide service slot, shared with every language. Use it when you want one instance for the whole app:
+
+🟪 **C# · Set, Get and Clear the Clock Service**
 
 ```csharp
 ServiceRegistry.Set<Clock>(new FixedClock(42));
@@ -211,11 +237,15 @@ The class needs a public constructor without arguments, and the compiler checks 
 
 An async operation of an interface implemented in another language returns a `Task`, and its name ends with `Async`. Only genuinely async operations get the suffix:
 
+📄 **IDL · Describe the Bank Interface**
+
 ```idl
 interface Bank +cpp {
     async settle(delay: int32): Amount;
 }
 ```
+
+🟪 **C# · Settle an Amount With the Bank**
 
 ```csharp
 var bank = ServiceRegistry.Get<Bank>();
@@ -226,7 +256,7 @@ Each async method takes an optional `CancellationToken`. Cancelling asks native 
 
 A static operation can return an interface with async operations that C# only calls. `Create()` returns a new C++ object, and `Shared()` returns the one object the C++ code keeps.
 
-📄 **IDL · Declare an HTTP Client**
+📄 **IDL · Describe an HTTP Client**
 
 ```idl
 interface HttpClient +cpp {
@@ -236,7 +266,7 @@ interface HttpClient +cpp {
 }
 ```
 
-🟪 **C# · Fetch With the Shared Client**
+🟪 **C# · Fetch a Page With the Shared Client**
 
 ```csharp
 var response = await HttpClient.Shared().FetchAsync("https://example.com");

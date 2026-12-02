@@ -6,6 +6,8 @@ PolyGlue lets JavaScript and C++ call each other in the same web page or Node pr
 
 This page uses one small module called `messages`. It starts with four files.
 
+📁 **Folder · Lay Out the Project Folder**
+
 ```text
 messages/
   module.yaml
@@ -15,6 +17,8 @@ messages/
 ```
 
 The IDL describes two records and one interface.
+
+📄 **IDL · Describe a Message Header**
 
 ```idl
 record Header {
@@ -37,6 +41,8 @@ interface Store {
 
 The module YAML declares two targets. The `wasm` target writes the JavaScript side. The `cpp` target writes the C++ classes your C++ code implements and calls.
 
+📄 **YAML · Declare the Messages Module**
+
 ```yaml
 module:
   name: messages
@@ -47,6 +53,8 @@ targets:
 ```
 
 Generate both targets.
+
+💻 **Shell · Generate the Code**
 
 ```bash
 uv run --locked polyglue generate --config messages/module.yaml
@@ -63,6 +71,8 @@ PolyGlue writes `messages/generated/wasm` and `messages/generated/cpp`. These ar
 | `generated/cpp/messages.hpp` | The C++ classes, such as `messages::Store`. |
 
 Install Emscripten and activate it in your shell. PolyGlue CI uses Emscripten 7.0.1 and Node.js 26. The CMake project adds the support runtime, compiles your code with the adapter and builds an ES module.
+
+🛠️ **CMake · Add the Generated Code to the WebAssembly Build**
 
 ```cmake
 cmake_minimum_required(VERSION 3.25)
@@ -82,6 +92,8 @@ set_target_properties(messages-wasm PROPERTIES OUTPUT_NAME messages_native SUFFI
 
 Keep the link options as shown. The generated module needs the factory function, `HEAPU8`, `_malloc` and `_free`. Then build.
 
+💻 **Shell · Build the WebAssembly Module**
+
 ```bash
 cd messages
 emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -93,6 +105,8 @@ The build writes the app binary, `messages_native.wasm`, and its Emscripten load
 ## Load the module
 
 Every module of an app compiles into one app binary. Call `await PolyGlue.load()` once when the app starts, before any other PolyGlue call. It imports the Emscripten loader next to the binary, starts the WebAssembly module and checks the bridge version. Each module checks on its first call that the binary was compiled from the same IDL, and a mismatch throws a `PolyGlueError`.
+
+🟨 **JavaScript · Load the Module and Get the Store**
 
 ```js
 import { PolyGlue, ServiceRegistry, Store } from "./generated/wasm/messages.mjs";
@@ -120,6 +134,8 @@ The generated module imports its helpers from `./support/wasm/`, so keep that fo
 
 TypeScript reads the types from `messages.d.mts` when you import `messages.mjs`. CI checks them with `tsc --strict --target ES2022 --module NodeNext`.
 
+🟨 **TypeScript · Load the Module and Get Typed Text Back**
+
 ```ts
 import { PolyGlue, ServiceRegistry, Store } from "./generated/wasm/messages.mjs";
 
@@ -135,6 +151,8 @@ An object that implements an interface is a provider. Setting it as a service le
 
 An interface marked `+cpp` is implemented in C++, and JavaScript calls its static operations on the exported type. This comes from [examples/greetings](../../examples/greetings).
 
+📄 **IDL · Describe a Greeter Made in C++**
+
 ```idl
 /// The greeter is implemented in C++ and called from every language.
 interface Greeter +cpp {
@@ -144,6 +162,8 @@ interface Greeter +cpp {
 ```
 
 Implement the generated C++ class and its static factory.
+
+🟦 **C++ · Implement the Greeter**
 
 ```cpp
 #include <greetings.hpp>
@@ -178,6 +198,8 @@ For one object the whole app shares, add `static shared(): Greeter;` and keep th
 
 In JavaScript, call the factory and use the object. This comes from [interop-check.mjs](../../examples/wasm/greetings/interop-check.mjs).
 
+🟨 **JavaScript · Create a Greeter and Greet Someone**
+
 ```js
 const greeter = Greeter.create("Hello");
 console.log(greeter.greet("Ana").text);
@@ -186,6 +208,8 @@ console.log(greeter.greet("Ana").text);
 ### C++ calls JavaScript
 
 Implement the interface as a plain JavaScript object and set it as the service.
+
+🟨 **JavaScript · Implement the Store in JavaScript**
 
 ```js
 ServiceRegistry.set(Store, {
@@ -197,6 +221,8 @@ ServiceRegistry.set(Store, {
 ```
 
 Export a second C++ function that gets the service and calls it.
+
+🟦 **C++ · Check the JavaScript Store From C++**
 
 ```cpp
 class StoreCheck {
@@ -211,6 +237,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status use_javascript_store() {
 }
 ```
 
+🟨 **JavaScript · Run the Check From JavaScript**
+
 ```js
 console.log(wasm._use_javascript_store() === 0);
 ```
@@ -220,6 +248,8 @@ console.log(wasm._use_javascript_store() === 0);
 An object that a PolyGlue call gives you, such as a C++ object from a factory or the object `ServiceRegistry.get` returns, holds a reference to native code. You do not need to free it. When your code no longer uses the object, the garbage collector collects it and PolyGlue releases the native reference.
 
 Call `release()` only when the object holds something heavy, such as a camera, an open file or a network connection, and you want it freed now instead of whenever the garbage collector runs. This uses the C++ `Greeter` from [Static factories and interface values](#static-factories-and-interface-values).
+
+🟨 **JavaScript · Release a Greeter Right Away**
 
 ```js
 const greeter = Greeter.create("Hello");
@@ -234,6 +264,8 @@ The full code that CI runs in Node and Chromium is in [examples/wasm/values](../
 ## Set and use services
 
 Every interface has one service slot for the whole app. Each interface also has a runtime export with the same name, such as `Store`. It is the token for the service. `ServiceRegistry` reaches the slots, and every module of the app shares them.
+
+🟨 **JavaScript · Set the Store and Use It**
 
 ```js
 ServiceRegistry.set(Store, {
@@ -250,6 +282,8 @@ const reply = service.text("hello");
 `get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. A call made while the slot is empty throws `PolyGlueError` whose `status` is `PolyGlueStatus.MissingService`. Every failed call's `PolyGlueError` also has `details`, the failing operation, phase and safe message the other side published, or `null`, and its `message` is that safe message. When a JavaScript implementation throws, the caller receives the error's `message`. The last set wins, `clear` empties the slot and never brings back an earlier implementation, and `contains` tells you whether the slot holds an implementation right now.
 
 After the data of your implementation changes, call `ServiceRegistry.notify(Store)`. `observe` calls your listener in a microtask after every set, clear and notify, never inside the call that made the change.
+
+🟨 **JavaScript · Print Whether the Store Is Set After Each Change**
 
 ```js
 const observation = ServiceRegistry.observe(Store, () => console.log(ServiceRegistry.contains(Store)));
@@ -271,7 +305,7 @@ interface Clock +js {
 }
 ```
 
-📄 **YAML · Name the Module That Exports It**
+📄 **YAML · Name the File That Exports the Clock**
 
 ```yaml
 targets:
@@ -289,7 +323,7 @@ export class JsClock {
 }
 ```
 
-🟦 **C++ · Call the Clock First**
+🟦 **C++ · Call the Clock Before Any JavaScript Runs**
 
 ```cpp
 auto now = polyglue::ServiceRegistry::get<app::tasks::Clock>()->now();
@@ -339,6 +373,8 @@ Type names use PascalCase and fields, methods and parameters use camelCase. For 
 
 A record becomes an immutable JavaScript class.
 
+📄 **IDL · Describe Settings With a Default Retry Count**
+
 ```idl
 record Settings {
     name: string;
@@ -346,6 +382,8 @@ record Settings {
     note: optional<string>;
 }
 ```
+
+🟨 **TypeScript · Create Basic and Custom Settings**
 
 ```ts
 const basic = new Settings("main");
@@ -359,12 +397,16 @@ Pass required fields without a default as arguments in IDL order. Pass fields wi
 
 `string` is a JavaScript string and `bytes` is a `Uint8Array`.
 
+📄 **IDL · Describe a Store That Echoes Text and Bytes**
+
 ```idl
 interface Store {
     text(input: string): string;
     binary(input: bytes): bytes;
 }
 ```
+
+🟨 **TypeScript · Send Text and Bytes and Get Them Back**
 
 ```ts
 const text: string = store.text("héllo 💡");
@@ -377,6 +419,8 @@ Every call copies the values, and every returned `Uint8Array` is new. A string w
 
 An enum becomes a frozen object with one constant per case and a TypeScript type of the same name.
 
+📄 **IDL · Describe a Busy or Idle Mode**
+
 ```idl
 enum Mode { Idle = 0, Busy = 1 }
 
@@ -384,6 +428,8 @@ interface Store {
     mode(input: Mode): Mode;
 }
 ```
+
+🟨 **TypeScript · Send a Mode and Read One From a Number**
 
 ```ts
 const current: Mode = store.mode(Mode.Busy);
@@ -396,6 +442,8 @@ Use `fromRawValue` to turn a plain number into a `Mode`. An unknown value throws
 
 A flags type becomes a checked number mask with one constant per flag.
 
+📄 **IDL · Describe Read and Write Access**
+
 ```idl
 flags Access { Read = 1, Write = 2 }
 
@@ -403,6 +451,8 @@ interface Store {
     access(input: Access): Access;
 }
 ```
+
+🟨 **TypeScript · Combine Access Rights and Send Them**
 
 ```ts
 const both: Access = Access.combine(Access.Read, Access.Write);
@@ -417,11 +467,15 @@ Build masks with `combine` or `fromBits`. A bit that the IDL does not declare th
 
 `optional<T>` becomes `T | null`.
 
+📄 **IDL · Describe a Store That May Find a Number**
+
 ```idl
 interface Store {
     find(key: optional<string>): optional<int32>;
 }
 ```
+
+🟨 **TypeScript · Look Up a Present and a Missing Key**
 
 ```ts
 const hit: number | null = store.find("alpha");
@@ -434,11 +488,15 @@ Pass `null` explicitly for a missing value. Leaving the argument out or passing 
 
 `array<T>` becomes the typed array for its element type.
 
+📄 **IDL · Describe a Store That Sums Numbers**
+
 ```idl
 interface Store {
     sum(values: array<int32>): array<int32>;
 }
 ```
+
+🟨 **TypeScript · Send Numbers and Get the Sums**
 
 ```ts
 const result: Int32Array = store.sum(new Int32Array([1, 2, 3]));
@@ -450,6 +508,8 @@ The typed array must match the element type exactly, so `Uint32Array` is rejecte
 
 A list of scalars, strings or bytes becomes a plain JavaScript array.
 
+📄 **IDL · Describe a Store That Adds and Echoes Lists**
+
 ```idl
 interface Store {
     total(values: list<int64>): int64;
@@ -457,6 +517,8 @@ interface Store {
     blobs(values: list<bytes>): list<bytes>;
 }
 ```
+
+🟨 **TypeScript · Send Lists of Numbers, Names and Bytes**
 
 ```ts
 const sum: bigint = store.total([1n, 2n, 3n]);
@@ -468,11 +530,15 @@ Lists keep order, duplicates and empty elements. Every element is checked and co
 
 A list of enums or flags holds their values. An element that the IDL does not declare fails with `PolyGlueError` whose `status` is `PolyGlueStatus.InvalidArgument` when you pass it, and `PolyGlueStatus.InvalidDescriptor` when the other language returns it.
 
+🟨 **TypeScript · Send a List of Modes**
+
 ```ts
 const modes: ReadonlyArray<Mode> = account.modes([Mode.On, Mode.Auto]);
 ```
 
 A list can also hold records, variants, optional elements and inner lists. A record keeps its lists private and hands out a copy, so changing an array you got from a record changes nothing in the record.
+
+📄 **IDL · Describe a Book With Tags and Ratings**
 
 ```idl
 record Book {
@@ -489,6 +555,8 @@ record Shelf {
 }
 ```
 
+🟨 **TypeScript · Arrange a Shelf of Books**
+
 ```ts
 const shelf = new Shelf("top", [new Book("Dune", new Set(["sf"]), new Map([["ana", 5]]))], [1, null], [[1, 2], [3]]);
 const arranged: Shelf = bookshelf.arrange(shelf);
@@ -501,12 +569,16 @@ A list whose elements hold interface references is not available yet.
 
 A `set<K>` is a JavaScript `Set` and a `map<K, V>` is a JavaScript `Map`. Keys are `bool`, integers, `string` or enums, so JavaScript compares them exactly: 64-bit keys are `bigint`, and strings are not normalized, so `"é"` and `"e\u0301"` are two keys. Pass a real `Set` or `Map`, because an array or a plain object throws a `TypeError`.
 
+📄 **IDL · Describe a Bookshelf That Merges and Indexes**
+
 ```idl
 interface Bookshelf {
     merge(left: set<int64>, right: set<int64>): set<int64>;
     index(books: list<Book>): map<string, Book>;
 }
 ```
+
+🟨 **TypeScript · Merge Two Sets and Index Books by Title**
 
 ```ts
 const merged: ReadonlySet<bigint> = bookshelf.merge(new Set([1n]), new Set([1n, 2n]));
@@ -519,10 +591,14 @@ Every call returns a new `Set` or `Map`. A key that comes back twice from the ot
 
 A `Result<T, E>` return value is a frozen object tagged by `ok`. TypeScript sees a discriminated union, so you reach `value` or `error` after checking `ok`. A `Result<void, E>` success has no `value`.
 
+📄 **IDL · Describe a Sign-In That Can Be Denied**
+
 ```idl
 enum Denial { Locked = 1, Expired = 2 }
 interface Account { login(user: string): Result<int32, Denial>; }
 ```
+
+🟨 **TypeScript · Sign In and Check the Answer**
 
 ```ts
 const login = account.login("ana");
@@ -540,9 +616,13 @@ A business error is an ordinary failure result, never an exception. A JavaScript
 
 A variant value is a frozen object tagged by its case name, with the payload in `value`. A case without a payload has no `value`. TypeScript sees a discriminated union, so you reach the payload after checking `tag`. Build a value with the generated constructors, which check the payload, or pass any object with a known `tag` and a valid `value`.
 
+📄 **IDL · Describe a Shape With Several Kinds**
+
 ```idl
 variant Shape { Circle: float64; Label: string; Badge: Failure; Point; }
 ```
+
+🟨 **TypeScript · Grow a Circle and Check Its Kind**
 
 ```ts
 const grown = planner.grow(Shape.Circle(1.5));
@@ -560,6 +640,8 @@ A `date` is a `PolyGlueDate`: a calendar date between 0001-01-01 and 9999-12-31 
 
 A `timestamp` is a `bigint` of UTC microseconds since 1970, and a `duration` is a `bigint` of nanoseconds. Both are exact over the whole 64-bit range, including negative instants. `PolyGlueTimestamp.fromDate(date)` and `PolyGlueTimestamp.toDate(microseconds)` convert to and from a JavaScript `Date`. A `Date` holds whole milliseconds, so `toDate` throws a `RangeError` instead of rounding a finer value.
 
+🟨 **TypeScript · Plan the Next Event From a Date**
+
 ```ts
 import { Event, PolyGlueDate, PolyGlueTimestamp, Shape } from "./generated/checks.mjs";
 
@@ -572,10 +654,14 @@ console.log(next.day.toString(), PolyGlueTimestamp.toDate(next.at));
 
 A public constant becomes a frozen export named in SCREAMING_SNAKE_CASE. A 64-bit constant is a `bigint` with its exact value, a float keeps its exact value and sign, including `-0`, and a list or array constant is a frozen array.
 
+📄 **IDL · Describe a Largest Number and a List of Names**
+
 ```idl
 const LARGEST: uint64 = 18446744073709551615;
 const NAMES: list<string> = ["a", "b"];
 ```
+
+🟨 **TypeScript · Read the Largest Number and the First Name**
 
 ```ts
 import { LARGEST, NAMES } from "./generated/checks.mjs";
@@ -590,11 +676,15 @@ These snippets come from [examples/wasm/checks](../../examples/wasm/checks), whi
 
 An interface becomes a TypeScript interface plus a runtime export with the same name that `services` uses as its token.
 
+📄 **IDL · Describe a Store You Can Reset**
+
 ```idl
 interface Store {
     reset(): void;
 }
 ```
+
+🟨 **TypeScript · Implement the Store With a Plain Object**
 
 ```ts
 const provider: Store = { reset() {} };
@@ -609,6 +699,8 @@ Provider methods must return synchronously. If a JavaScript provider throws or r
 
 Mark an interface with the languages that implement it. A `+cpp` interface with a `static` factory is implemented in C++, and JavaScript calls it directly through the export of the same name. A listener marked `+js` can be implemented in JavaScript and passed to C++ as an argument.
 
+📄 **IDL · Describe a Greeter With a Listener**
+
 ```idl
 interface Greeter +cpp {
     static create(prefix: string): Greeter;
@@ -620,6 +712,8 @@ interface GreetingListener +cpp +js {
     onGreeting(greeting: Greeting): void;
 }
 ```
+
+🟨 **JavaScript · Greet Someone and Announce It to a Listener**
 
 ```js
 import { Greeter } from "./generated/wasm/greetings.mjs";
@@ -643,6 +737,8 @@ The full example is [greetings/interop-check.mjs](../../examples/wasm/greetings/
 
 An `async` operation returns a `Promise`. A C++ implementation can finish it right away or later, and the browser and Node never block while it is pending.
 
+📄 **IDL · Describe a Post Office With Async Work**
+
 ```idl
 interface PostOffice +cpp {
     async twice(value: int64): int64;
@@ -653,6 +749,8 @@ interface Courier +js +cpp {
     async deliver(parcel: Parcel): string;
 }
 ```
+
+🟨 **TypeScript · Double a Number and Deliver a Parcel**
 
 ```ts
 const doubled: bigint = await postOffice.twice(21n);
@@ -671,7 +769,7 @@ ServiceRegistry.set(Courier, {
 
 A static operation can return an interface with async operations that JavaScript only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
 
-📄 **IDL · Declare an HTTP Client**
+📄 **IDL · Describe an HTTP Client**
 
 ```idl
 interface HttpClient +cpp {
@@ -681,7 +779,7 @@ interface HttpClient +cpp {
 }
 ```
 
-🟨 **TypeScript · Fetch With the Shared Client**
+🟨 **TypeScript · Fetch a Page With the Shared Client**
 
 ```ts
 const response = await HttpClient.shared().fetch("https://example.com");
@@ -695,6 +793,8 @@ The full example is [tasks/interop-check.mjs](../../examples/wasm/tasks/interop-
 
 A callback is a JavaScript function. Pass a function where an operation takes a callback, and receive a function where C++ passes one to your implementation.
 
+📄 **IDL · Describe a Post Office That Reports Progress**
+
 ```idl
 callback Progress(done: int32, total: int32): bool;
 
@@ -707,6 +807,8 @@ interface Customer +js +cpp {
     watch(progress: Progress): int32;
 }
 ```
+
+🟨 **TypeScript · Count Steps While Checking the Progress**
 
 ```ts
 const accepted = postOffice.count(5, (done, total) => done < 3);
@@ -723,6 +825,8 @@ The ownership of the parameter decides how long a function from C++ works in you
 
 A derived interface extends its base in TypeScript, and a proxy of a derived interface also has every inherited operation. A reference of a base interface casts down with the derived interface's `cast`, which returns `null` when the implementation does not advertise that interface. The result is a view of the same reference, so releasing either releases both, and the garbage collector releases it once neither is used. A JavaScript object casts when it implements every operation.
 
+🟨 **JavaScript · Adopt a Resident and Treat It as a Dog**
+
 ```js
 const resident = keeper.adopt();
 const dog = Dog.cast(resident);
@@ -734,6 +838,8 @@ keeper.describe({ name: () => "Bo", legs: () => 3, bark: () => "yip" });
 
 JavaScript has no generic records, so each concrete instance becomes a class named after it, such as `PageTag` for `Page<Tag>` and `PageInt64` for `Page<int64>`. A `specialize` alias, such as `specialize Page<Tag> as TagPage;`, exports the same class under its own name.
 
+🟨 **JavaScript · Get a Page of Tags**
+
 ```js
 const page = keeper.tags(3);
 page instanceof TagPage && page instanceof PageTag; // true
@@ -742,6 +848,8 @@ page instanceof TagPage && page instanceof PageTag; // true
 ### Cancellation
 
 A `CancellationToken` parameter takes an `AbortSignal`. Aborting it requests cancellation and grants no other authority. A call with a signal that is already aborted fails with `PolyGlueStatus.Cancelled` before the implementation runs, whether the operation is synchronous or async. Aborting while the promise is pending cancels the operation. A JavaScript implementation receives an `AbortSignal` that aborts when its caller cancels, and it is observed until the call or its promise settles.
+
+🟨 **JavaScript · Cancel a Wait With an Abort Controller**
 
 ```js
 const controller = new AbortController();
@@ -753,6 +861,8 @@ controller.abort(); // pending rejects with PolyGlueStatus.Cancelled
 
 A `Stream<T>` result is an `AsyncIterable<T>`. Iterating it subscribes once, keeps a window of demand and delivers items in order. Leaving the loop early cancels the subscription, a failed stream throws its status and a second iteration throws `PolyGlueStatus.InvalidState`. A stream that is never iterated releases its source when it is garbage collected. A JavaScript implementation returns any `AsyncIterable`, such as an async generator, and PolyGlue asks it for items only after a subscriber asks for them. An item that cannot be encoded ends the stream as `ProviderFailed`.
 
+🟨 **JavaScript · Read Each Number From a Stream**
+
 ```js
 for await (const value of keeper.count(40n)) {
     console.log(value);
@@ -763,6 +873,8 @@ for await (const value of keeper.count(40n)) {
 
 A module can use the types of another module. Both modules share one WebAssembly instance: build their two `<module>-wasm.cpp` files, here `domain-wasm.cpp` and `accounts-wasm.cpp`, into one Emscripten module, with the support folder of one bundle.
 
+📄 **YAML · Point a Module at Another Module**
+
 ```yaml
 # domain/module.yaml
 targets:
@@ -770,6 +882,8 @@ targets:
 ```
 
 `targets.wasm.module` is the specifier the importing module writes in its `import` statement: a package name, or a path relative to the importing bundle. Both modules compile into one app binary, named once in the project YAML, and one `PolyGlue.load` serves every module. The importing module also checks the native glue of every module it imports on its first call.
+
+🟨 **TypeScript · Use Accounts and the Domain Together**
 
 ```ts
 import { Account, Accounts, PolyGlue } from "./accounts/accounts.mjs";
@@ -786,12 +900,16 @@ The full example is [modules/modules-check.mjs](../../examples/wasm/modules/modu
 
 `@c.name` renames the C symbols of a declaration. JavaScript names do not change.
 
+📄 **IDL · Describe a Store With a Custom C Name**
+
 ```idl
 @c.name("acme_store")
 interface Store {
     reset(): void;
 }
 ```
+
+🟨 **TypeScript · Set and Get the Store**
 
 ```ts
 ServiceRegistry.set(Store, { reset() {} });
@@ -802,12 +920,16 @@ The C functions now use `acme_store` instead of `store`, for example `demo_acme_
 
 JavaScript has no overloading, so every overload needs its own JavaScript name with `@javascript.name`. Generation fails when an overload has none, or when two methods end up with the same JavaScript name.
 
+📄 **IDL · Describe a Bookshelf With Two Ways to Find**
+
 ```idl
 interface Bookshelf {
     @javascript.name("findByCode") find(code: int32): string;
     @javascript.name("findByTitle") find(title: string): int32;
 }
 ```
+
+🟨 **TypeScript · Find a Book by Code and by Title**
 
 ```ts
 const label: string = bookshelf.findByCode(7);

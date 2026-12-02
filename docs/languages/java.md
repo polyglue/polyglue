@@ -8,6 +8,8 @@ The code on this page comes from [examples/java](../../examples/java), which CI 
 
 Generate Java for the app and C++ for the native core.
 
+📄 **YAML · Declare the Ledger Module**
+
 ```yaml
 module:
   name: ledger
@@ -18,6 +20,8 @@ targets:
   java:
     package: polyglue.example.ledger
 ```
+
+💻 **Shell · Generate the Java and C++ Code**
 
 ```bash
 polyglue generate --config module.yaml
@@ -33,6 +37,8 @@ The Java folder contains:
 
 Add `java/` and `support/java/` to your Java sources. The generated code needs Java 17 and no other library.
 
+🤖 **Kotlin · Add the Generated Sources to Gradle**
+
 ```kotlin
 sourceSets {
     main {
@@ -42,6 +48,8 @@ sourceSets {
 ```
 
 Build the JNI bridge into one shared library with your C++ code. This is the app binary, and its name comes from the YAML: `ledger_native` for the `ledger` module by default, or the name you set in `project.binary` or `module.binary`. See [The App Binary](../configuration.md#the-app-binary).
+
+🛠️ **CMake · Build the Native Ledger Module**
 
 ```cmake
 add_subdirectory("${POLYGLUE_LEDGER_JAVA_BUNDLE}/support" support)
@@ -80,6 +88,8 @@ A value outside its range, such as `uint8` 256, an instant finer than a microsec
 
 An interface that only C++ implements, marked `+cpp`, is an abstract class in Java. Java cannot subclass it, and its static operations are static methods.
 
+☕ **Java · Save and Find a Member in the Ledger**
+
 ```java
 Ledger ledger = Ledger.create("bank");
 Receipt receipt = ledger.save(member);
@@ -92,6 +102,8 @@ Use the object like any other Java object. When nothing refers to it anymore, th
 
 The garbage collector runs when it decides to, so it can free an object a little later. When an object holds something heavy, such as a camera, a file or a network connection, and you want it freed right now, call `release()`:
 
+☕ **Java · Release a Ledger Right Away**
+
 ```java
 Ledger ledger = Ledger.create("heavy");
 ledger.save(member);
@@ -103,6 +115,8 @@ After `release()`, a call through that object fails with `PolyGlueStatus.StaleHa
 ## Implement an interface in Java
 
 An interface marked `+java` is a Java interface. Pass your implementation as an argument, and C++ calls it during the call or keeps it.
+
+☕ **Java · Implement the Notifier in Java**
 
 ```java
 private static final class JavaNotifier implements Notifier {
@@ -118,6 +132,8 @@ int answer = ledger.announce(new JavaNotifier(), "hi");
 ## Service slots
 
 Every interface has one service slot that every language shares. Reach it through the interface class.
+
+☕ **Java · Set, Get and Clear Services**
 
 ```java
 ServiceRegistry.set(Clock.class, new JavaClock());
@@ -135,12 +151,16 @@ boolean present = ServiceRegistry.contains(Bank.class);
 
 Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nothing in Java has to run first, so C++ can call it at startup.
 
+📄 **IDL · Name the Java Clock**
+
 ```idl
 @java.implementation("com.example.app.SystemClock")
 interface Clock +java {
     now(): timestamp;
 }
 ```
+
+☕ **Java · Implement the Clock**
 
 ```java
 package com.example.app;
@@ -163,11 +183,15 @@ The class is public and has a public constructor without arguments. The creation
 
 An async operation returns `java.util.concurrent.CompletableFuture`. A failure completes the future exceptionally with `PolyGlueRuntimeError`, and cancelling the future cancels the native operation.
 
+☕ **Java · Ask the Bank for a Total**
+
 ```java
 CompletableFuture<Long> total = bank.total(40, 2);
 ```
 
 A Java implementation of an async operation returns a future, and C++ waits for it. The future may complete on any thread.
+
+☕ **Java · Implement an Async Operation With a Future**
 
 ```java
 @Override
@@ -178,7 +202,7 @@ public CompletableFuture<Instant> later(Duration by) {
 
 A static operation can return an interface with async operations that Java only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
 
-📄 **IDL · Declare an HTTP Client**
+📄 **IDL · Describe an HTTP Client**
 
 ```idl
 interface HttpClient +cpp {
@@ -188,7 +212,7 @@ interface HttpClient +cpp {
 }
 ```
 
-☕ **Java · Fetch With the Shared Client**
+☕ **Java · Fetch a Page With the Shared Client**
 
 ```java
 CompletableFuture<HttpResponse> response = HttpClient.shared().fetch("https://example.com");

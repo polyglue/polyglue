@@ -6,6 +6,8 @@ C++ is the most complete PolyGlue target. Every IDL feature that PolyGlue genera
 
 Declare the target in `module.yaml` and generate.
 
+📄 **YAML · Declare the Demo Module**
+
 ```yaml
 module:
   name: demo
@@ -14,6 +16,8 @@ targets:
   cpp:
     namespace: app::demo
 ```
+
+💻 **Shell · Generate the C++ Code**
 
 ```bash
 polyglue generate --config module.yaml --target cpp --output generated/cpp
@@ -26,6 +30,8 @@ The output folder contains:
 - `support/`: the PolyGlue runtime and C++ helpers, with a `CMakeLists.txt`.
 
 Add the support folder to your CMake project and link `polyglue::cpp`.
+
+🛠️ **CMake · Add the Generated Code to Your CMake Project**
 
 ```cmake
 add_subdirectory(generated/cpp/support polyglue-support)
@@ -40,6 +46,8 @@ Each app links the runtime once, even when it uses several modules.
 ### Use the integration file
 
 Every C and C++ bundle also has a `polyglue-integration.cmake`. Include it and attach the module to your target. It adds the generated sources, the include folders and only the support parts the module needs, so you never list support files yourself. This comes from [examples/native-integration/CMakeLists.txt](../../examples/native-integration/CMakeLists.txt), which CI builds from a bundle moved to another folder.
+
+🛠️ **CMake · Attach the Generated Code With the Integration File**
 
 ```cmake
 include("${POLYGLUE_INTEGRATION_FILE}")
@@ -59,12 +67,16 @@ The C++ API uses C++ types only, such as `polyglue::Status`, `std::span` and `st
 
 Every IDL interface becomes an abstract class. Derive from it.
 
+📄 **IDL · Describe a Store With a Count and a Rename**
+
 ```idl
 interface Store {
     count(): int32;
     rename(name: string): string;
 }
 ```
+
+🟦 **C++ · Implement the Store in Memory**
 
 ```cpp
 class MemoryStore final : public app::demo::Store {
@@ -80,6 +92,8 @@ Throw `polyglue::RuntimeError` with a status to report a failure. The caller in 
 
 Mark an interface `+cpp` and declare a `static` operation, and C++ declares it in the generated class for you to define:
 
+🟦 **C++ · Define the Greeter Factory**
+
 ```cpp
 std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::string prefix) {
     return std::make_shared<CppGreeter>(std::move(prefix));
@@ -91,6 +105,8 @@ Compile the generated `demo.cpp` with your code. It connects the static operatio
 ## Set and use services
 
 Every interface has one service slot for the whole app. Set your implementation so other layers can use it, and get services that other layers set.
+
+🟦 **C++ · Set the Store Service and Call It**
 
 ```cpp
 polyglue::ServiceRegistry::set<app::demo::Store>(std::make_shared<MemoryStore>());
@@ -105,11 +121,15 @@ The last set wins. When Swift or Kotlin sets a `Store` later, the same `store` r
 
 Other languages call your implementation from their own threads, so protect its data with your own lock. After the data changes, call `notify<I>()` outside the lock.
 
+🟦 **C++ · Tell Observers the Store Changed**
+
 ```cpp
 polyglue::ServiceRegistry::notify<app::demo::Store>();
 ```
 
 `observe<I>(handler)` calls the handler after every set, clear and notify of the slot. It runs on the thread that made the change, never twice at the same time, and several changes can arrive as one call. Read the new data through the service's operations. Keep the returned `polyglue::ServiceObservation` alive while you want signals. Destroying it or calling `close()` stops them.
+
+🟦 **C++ · Print the Count Whenever the Store Changes**
 
 ```cpp
 auto observation = polyglue::ServiceRegistry::observe<app::demo::Store>([store] {
@@ -156,12 +176,16 @@ Each feature is explained with the same IDL in the [IDL feature guide](../idl-fe
 
 ### Records and default values
 
+📄 **IDL · Describe Settings With a Default Retry Count**
+
 ```idl
 record Settings {
     retries: int32 = 3;
     verbose: bool;
 }
 ```
+
+🟦 **C++ · Create Settings and Change the Retries**
 
 ```cpp
 app::demo::Settings settings(true);
@@ -172,10 +196,14 @@ A record without defaults is a plain aggregate, such as `Point{1, 2}`. With defa
 
 ### Enums and flags
 
+📄 **IDL · Describe a Mode and Access Rights**
+
 ```idl
 enum Mode { Idle = 0, Busy = 1 }
 flags Access { Read = 1, Write = 2 }
 ```
+
+🟦 **C++ · Pick a Mode and Combine Access Rights**
 
 ```cpp
 auto mode = app::demo::Mode::Busy;
@@ -187,12 +215,16 @@ auto checked = app::demo::Access::fromBits(3);
 
 ### Optional values, arrays, lists, sets and maps
 
+📄 **IDL · Describe a Catalog That Finds and Counts Tags**
+
 ```idl
 interface Catalog {
     find(key: optional<string>): optional<int32>;
     tags(names: list<string>): map<string, int32>;
 }
 ```
+
+🟦 **C++ · Find a Product and Count Its Tags**
 
 ```cpp
 std::optional<int32_t> found = catalog->find("apple");
@@ -201,12 +233,16 @@ std::map<std::string, int32_t> counts = catalog->tags({"new", "sale"});
 
 A record can list itself, directly or through other records, as in [examples/native-recursive-records](../../examples/native-recursive-records/garden-cpp.cpp). It must reach itself through a list, because an optional or a map value would hold it in place.
 
+📄 **IDL · Describe Branches That Hold More Branches**
+
 ```idl
 record Branch {
     name: string;
     children: list<Branch>;
 }
 ```
+
+🟦 **C++ · Graft a Small Tree and Get a Copy Back**
 
 ```cpp
 const garden::Branch root{"r", {{"m", {{"a", {}}, {"b", {}}}}}};
@@ -215,9 +251,13 @@ const garden::Branch copy = garden->graft(root);
 
 ### Variants
 
+📄 **IDL · Describe a Shape That Can Be a Circle or Empty**
+
 ```idl
 variant Shape { Circle: float64; Empty; }
 ```
+
+🟦 **C++ · Make a Circle and Check for Empty**
 
 ```cpp
 app::demo::Shape shape{app::demo::Shape::Circle{2.0}};
@@ -229,11 +269,15 @@ if (std::holds_alternative<app::demo::Shape::Empty>(shape.value)) {
 
 ### Date and time
 
+📄 **IDL · Describe a Calendar That Finds the Next Day**
+
 ```idl
 interface Calendar {
     next(day: date): timestamp;
 }
 ```
+
+🟦 **C++ · Ask the Calendar About a Date**
 
 ```cpp
 using namespace std::chrono;
@@ -242,9 +286,13 @@ polyglue::Timestamp when = calendar->next(year{2026} / November / 30);
 
 ### Constants
 
+📄 **IDL · Describe a Size Limit**
+
 ```idl
 const MaxItems: int32 = 10;
 ```
+
+🟦 **C++ · Size an Array With the Limit**
 
 ```cpp
 std::array<int32_t, app::demo::MAX_ITEMS> slots{};
@@ -252,10 +300,14 @@ std::array<int32_t, app::demo::MAX_ITEMS> slots{};
 
 Optional constants become `std::optional`, and a `bytes` constant, written as a list of numbers from 0 to 255, becomes a `const std::vector<std::uint8_t>`. Optional numbers, booleans, enums and flags stay `constexpr`. This example comes from [examples/native-value-constants](../../examples/native-value-constants/settings-cpp.cpp).
 
+📄 **IDL · Describe a Signature and a Retry Count**
+
 ```idl
 const Signature: bytes = [80, 0, 255];
 const Retries: optional<int32> = 3;
 ```
+
+🟦 **C++ · Read the Retries and the Signature**
 
 ```cpp
 static_assert(*settings::RETRIES == 3);
@@ -263,6 +315,8 @@ const std::vector<std::uint8_t>& signature = settings::SIGNATURE;
 ```
 
 ### Async operations
+
+📄 **IDL · Describe a Photo Loader That Loads Later**
 
 ```idl
 interface PhotoLoader {
@@ -272,11 +326,15 @@ interface PhotoLoader {
 
 Callers receive a `polyglue::Future<T>`. Call `get()` to wait, or `co_await` it in a coroutine.
 
+🟦 **C++ · Load a Photo and Wait for It**
+
 ```cpp
 std::string photo = photos->load(7).get();
 ```
 
 An async implementation derives from the nested `Provider` class. It receives a `Completion` and completes it once, from any thread.
+
+🟦 **C++ · Implement the Photo Loader on Disk**
 
 ```cpp
 class DiskPhotoLoader final : public app::demo::PhotoLoader::Provider {
@@ -293,11 +351,15 @@ class DiskPhotoLoader final : public app::demo::PhotoLoader::Provider {
 
 ### Cancellation
 
+📄 **IDL · Describe a Download You Can Cancel**
+
 ```idl
 interface Downloads {
     async fetch(url: string, cancel: CancellationToken): bytes;
 }
 ```
+
+🟦 **C++ · Start a Download and Cancel It**
 
 ```cpp
 polyglue::CancellationSource source;
@@ -309,6 +371,8 @@ The implementation checks `cancel.requested()` while it works.
 
 ### Results
 
+📄 **IDL · Describe a Sign-In That Can Fail**
+
 ```idl
 enum LoginError { InvalidCredentials = 1 }
 
@@ -316,6 +380,8 @@ interface SignIn {
     login(user: string, password: string): Result<string, LoginError>;
 }
 ```
+
+🟦 **C++ · Sign In and Check for Wrong Credentials**
 
 ```cpp
 auto outcome = signIn->login("ana", "secret");
@@ -331,10 +397,14 @@ A `Result` can also be a parameter of a synchronous operation, such as `score(po
 
 ### Interfaces as values
 
+📄 **IDL · Describe a Store That Returns an Item**
+
 ```idl
 interface Item { name(): string; }
 interface Store { find(id: int32): Item; }
 ```
+
+🟦 **C++ · Find an Item and Ask Its Name**
 
 ```cpp
 std::shared_ptr<app::demo::Item> item = store->find(7);
@@ -344,10 +414,14 @@ The value is a reference to the same implementation. Your own C++ objects come b
 
 An interface with async operations is always reached through a proxy, because your implementation completes through `Completion` while callers get futures. Wrap your implementation once with `wrap` to get a reference that crosses as it:
 
+📄 **IDL · Describe a Courier and a Dispatcher**
+
 ```idl
 interface Courier { async deliver(parcels: int32): int32; }
 interface Dispatcher { assign(courier: Courier): Courier; }
 ```
+
+🟦 **C++ · Hand a Courier to the Dispatcher**
 
 ```cpp
 std::shared_ptr<app::demo::Courier> courier = app::demo::Courier::wrap(std::make_shared<CppCourier>());
@@ -360,9 +434,13 @@ int32_t delivered = dispatcher->assign(courier)->deliver(3).get();
 
 `WeakRef<T>` names an implementation without keeping it alive. It becomes `polyglue::WeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or no value after the last owner has gone.
 
+📄 **IDL · Describe a News Feed That Follows Readers Weakly**
+
 ```idl
 interface NewsFeed { follow(listener: WeakRef<Listener>): void; }
 ```
+
+🟦 **C++ · Follow a Reader Without Keeping It Alive**
 
 ```cpp
 polyglue::WeakRef<app::demo::Listener> weak(listener);
@@ -377,10 +455,14 @@ You can weaken a reference that crosses as an implementation, such as one from a
 
 ### Inheritance
 
+📄 **IDL · Describe a Dog That Is Also an Animal**
+
 ```idl
 interface Animal { name(): string; }
 interface Dog : Animal { bark(): string; }
 ```
+
+🟦 **C++ · Treat a Dog as an Animal and Back**
 
 ```cpp
 std::shared_ptr<app::demo::Animal> animal = dog;
@@ -389,12 +471,16 @@ auto again = app::demo::Dog::cast(animal);
 
 ### Overloads
 
+📄 **IDL · Describe a Log That Writes Numbers or Words**
+
 ```idl
 interface Log {
     write(value: int32): void;
     write(value: string): void;
 }
 ```
+
+🟦 **C++ · Write a Number and Then a Word**
 
 ```cpp
 log->write(42);
@@ -403,16 +489,22 @@ log->write(std::string("ready"));
 
 ### Generic records
 
+📄 **IDL · Describe a Page of Numbers**
+
 ```idl
 record Page<T> { items: list<T>; }
 specialize Page<int32> as NumberPage;
 ```
+
+🟦 **C++ · Make a Page of Numbers**
 
 ```cpp
 app::demo::NumberPage page{{1, 2, 3}};
 ```
 
 ### Callbacks
+
+📄 **IDL · Describe a Download That Reports Progress**
 
 ```idl
 callback Progress(done: int64, total: int64): bool;
@@ -422,6 +514,8 @@ interface Downloader {
 }
 ```
 
+🟦 **C++ · Download While Checking the Progress**
+
 ```cpp
 downloader->run(100, [](int64_t done, int64_t total) { return done < total; });
 ```
@@ -430,11 +524,15 @@ A plain callback parameter is valid only during the call. `@ownership("retained"
 
 ### Streams
 
+📄 **IDL · Describe a Sensor That Streams Readings**
+
 ```idl
 interface Sensor {
     readings(count: int32): Stream<float64>;
 }
 ```
+
+🟦 **C++ · Read Each Value From the Sensor**
 
 ```cpp
 auto subscription = sensor->readings(10).subscribe();
@@ -447,6 +545,8 @@ while (auto value = subscription.next()) {
 `next()` waits for the next value and returns nothing when the stream ends. It asks the producer for one value whenever no earlier request is waiting, so a plain loop needs nothing else. Call `subscription.request(n)` first to let the producer send up to `n` values ahead.
 
 An implementation creates the stream with `create`, which gives a producer and the source to return. `create` takes an optional capacity. It sends values with `producer.send(value)`, usually from a worker thread, and finishes with `producer.end()`.
+
+🟦 **C++ · Send Readings Into the Stream**
 
 ```cpp
 using Readings = decltype(std::declval<Sensor&>().readings(0));
@@ -466,6 +566,8 @@ Readings readings(int32_t count) override {
 
 ### Buffers
 
+📄 **IDL · Describe an Image That Reads and Changes Pixels**
+
 ```idl
 interface Image {
     checksum(data: DataView): uint32;
@@ -473,6 +575,8 @@ interface Image {
     keep(data: DataRef): void;
 }
 ```
+
+🟦 **C++ · Check and Invert the Pixels**
 
 ```cpp
 std::vector<std::uint8_t> pixels(4096);
@@ -484,6 +588,8 @@ image->keep(polyglue::DataRef::copy(pixels));
 A view is valid only during the call. A `DataRef` is shared and can be kept.
 
 ### Custom names
+
+📄 **IDL · Describe a Store With Custom C++ Names**
 
 ```idl
 @cpp.name("AccountStore")

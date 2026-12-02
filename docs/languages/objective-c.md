@@ -6,6 +6,8 @@ PolyGlue reads your IDL files and your `module.yaml` and writes Objective-C head
 
 Put your IDL files in an `idl` folder and add a `module.yaml` next to it. This one declares the `objc` target for the Objective-C side and the `cpp` target for the C++ side.
 
+📄 **YAML · Declare the Calculator Module**
+
 ```yaml
 module:
   name: calculator
@@ -19,6 +21,8 @@ targets:
 `targets.objc.module` is the Clang module name you import. `targets.objc.prefix` is added in front of every Objective-C type and function name. Without them, the module and the prefix are both the module name in PascalCase, such as `Calculator`.
 
 Generate every declared target from the repository root.
+
+💻 **Shell · Generate the Code**
 
 ```bash
 uv run --locked polyglue generate --config calculator/module.yaml
@@ -35,6 +39,8 @@ The Objective-C bundle contains these files:
 
 The generated module map looks like this.
 
+📄 **Module Map · Read the Generated Module Map**
+
 ```text
 module AppCalculator {
     umbrella header "calculator-objc.h"
@@ -44,6 +50,8 @@ module AppCalculator {
 ```
 
 Build with CMake. Compile the generated `.mm` files with ARC, add the generated `objc` folder to the include path and link `polyglue::objc`. The C++ provider links `polyglue::cpp` and includes the C++ bundle.
+
+🛠️ **CMake · Add the Generated Code to Your CMake Project**
 
 ```cmake
 cmake_minimum_required(VERSION 3.25)
@@ -74,6 +82,8 @@ target_link_libraries(calculator-app PRIVATE objc-bindings calculator-core)
 
 Then configure, build and run.
 
+💻 **Shell · Build and Run the App**
+
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
@@ -85,6 +95,8 @@ For the iOS simulator, add `-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesi
 ## Create and call C++ objects
 
 An interface marked `+cpp` is implemented in C++. Objective-C sees a class that it can call but not implement. A `static` factory is a class method, so you create the object on the class itself, with no registration. ARC releases the object when you no longer use it.
+
+🅾️ **Objective-C · Create a Greeter and Greet Someone**
 
 ```objc
 NSError *error = nil;
@@ -99,6 +111,8 @@ An interface marked `+objc` is a protocol that Objective-C implements. Pass your
 
 An interface can also sit inside a record or an optional, in arguments and results. The objects in a record you pass stay alive until the call returns, and ARC releases the objects in a returned record. This code comes from [examples/subscriptions](../../examples/subscriptions).
 
+🅾️ **Objective-C · Subscribe to the News Feed**
+
 ```objc
 SubscriptionsNewsFeed *feed = [SubscriptionsNewsFeed createWithError:&error];
 SubscriptionsSubscription *subscription = [[SubscriptionsSubscription alloc] initWithTopic:@"news" reader:[[ObjcReader alloc] init]];
@@ -109,6 +123,8 @@ int32_t subscribed = 0;
 ## Implement and call an interface
 
 This example uses one IDL file, `calculator/idl/calculator.idl`.
+
+📄 **IDL · Describe a Calculator That Adds Two Numbers**
 
 ```idl
 record Operands {
@@ -135,6 +151,8 @@ With the prefix `Calc`, Objective-C gets the classes `CalcOperands` and `CalcAns
 
 An interface marked `+cpp` is implemented in C++, and Objective-C calls its static operations as class methods. This comes from [examples/greetings](../../examples/greetings).
 
+📄 **IDL · Describe a Greeter Made in C++**
+
 ```idl
 /// The greeter is implemented in C++ and called from every language.
 interface Greeter +cpp {
@@ -144,6 +162,8 @@ interface Greeter +cpp {
 ```
 
 Implement the generated C++ class and its static factory.
+
+🟦 **C++ · Implement the Greeter**
 
 ```cpp
 #include <greetings.hpp>
@@ -178,6 +198,8 @@ For one object the whole app shares, add `static shared(): Greeter;` and keep th
 
 In Objective-C, call the factory and use the object. This comes from [greetings-check.m](../../examples/greetings/objc/greetings-check.m).
 
+🅾️ **Objective-C · Greet Someone With the C++ Greeter**
+
 ```objc
 NSError *error = nil;
 GreetingsGreeter *greeter = [GreetingsGreeter create:@"Hello" error:&error];
@@ -190,6 +212,8 @@ ARC frees `greeter` when you no longer use it.
 ### Call an Objective-C provider from C++
 
 Implement the protocol in a normal Objective-C class. Return `nil` or `NO` and set the error to report a failure.
+
+🅾️ **Objective-C · Implement the Calculator in Objective-C**
 
 ```objc
 @interface ObjcCalculator : NSObject <CalcCalculator>
@@ -218,6 +242,8 @@ Implement the protocol in a normal Objective-C class. Return `nil` or `NO` and s
 
 Set the object as the calculator service.
 
+🅾️ **Objective-C · Set the Calculator and Ask C++ to Call It**
+
 ```objc
 NSError *error = nil;
 [CalcCalculatorService set:[[ObjcCalculator alloc] init] error:&error];
@@ -226,6 +252,8 @@ call_calculator();
 ```
 
 C++ gets the service and calls the Objective-C object like any C++ object.
+
+🟦 **C++ · Call the Objective-C Calculator From C++**
 
 ```cpp
 class CalculatorCaller {
@@ -253,6 +281,8 @@ Every generated method takes an `NSError **` as its last argument. On failure it
 
 Swift imports the same Clang module. The generated headers carry Swift names, so the prefix disappears and methods throw. Pass the generated `objc` folder to `swiftc` with `-I`, and the support headers with `-Xcc -I`.
 
+🍎 **Swift · Implement the Calculator in Swift**
+
 ```swift
 import AppCalculator
 import Foundation
@@ -269,6 +299,8 @@ final class SwiftCalculator: NSObject, Calculator {
 
 The service class becomes `CalculatorService` in Swift, and its methods throw.
 
+🍎 **Swift · Get the Calculator and Swap in the Swift One**
+
 ```swift
 let calculator = try CalculatorService.get()
 let answer = try calculator.sum(Operands(leftValue: 2, rightValue: 3))
@@ -281,6 +313,8 @@ Your own C functions, such as `set_cpp_calculator_service`, need their own modul
 ### Control the Swift names
 
 The Swift names drop the class prefix and the affixes that `targets.objc.naming` adds, so with a `Protocol` suffix for interfaces `DEMStoreProtocol` is `Store` in Swift. An explicit `@objc.name` keeps its spelling. Change this under `targets.objc.swift_names`:
+
+📄 **YAML · Choose the Prefix for Generated Names**
 
 ```yaml
 targets:
@@ -297,6 +331,8 @@ targets:
 
 Every interface has one service slot for the whole app. Each interface gets a generated service class, `<Prefix><Name>Service`. With the prefix `Calc`, that is `CalcCalculatorService`. Set your implementation so other layers can use it, and get services that other layers set.
 
+🅾️ **Objective-C · Set the Calculator and Get It Back**
+
 ```objc
 NSError *error = nil;
 [CalcCalculatorService set:[[ObjcCalculator alloc] initWithRegistrationThread:pthread_self()] error:&error];
@@ -308,6 +344,8 @@ CalcAnswer *answer = [calculator sum:[[CalcOperands alloc] initWithLeftValue:2 r
 `getWithError:` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. A call made while the slot is empty fails with `PolyGlueStatusMissingService`. The last set wins, `clearWithError:` empties the slot and never brings back an earlier implementation, and `containsWithError:` tells you whether the slot holds an implementation right now.
 
 Other languages call your implementation from their own threads, so protect its data with `@synchronized` or another lock. After the data changes, call `notifyWithError:`. Observers get a block on the dispatch queue they choose after every set, clear and notify. Keep the observation while you want signals, and call `close` to stop.
+
+🅾️ **Objective-C · Log Whenever the Calculator Changes**
 
 ```objc
 dispatch_queue_t queue = dispatch_get_main_queue();
@@ -322,7 +360,7 @@ Swift sees the class as `CalculatorService` with throwing methods, such as `try 
 
 Name your Objective-C class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. C++ can call it before any Objective-C code runs, and nobody sets it.
 
-📄 **IDL · Name the Objective-C Implementation**
+📄 **IDL · Name the Objective-C Device Name Class**
 
 ```text
 @objc.implementation("ObjcDeviceName")
@@ -346,7 +384,7 @@ interface DeviceName {
 @end
 ```
 
-🟦 **C++ · Call It Before Objective-C Runs**
+🟦 **C++ · Ask for the Device Name Before Objective-C Runs**
 
 ```cpp
 auto name = polyglue::ServiceRegistry::get<player::DeviceName>()->name();
@@ -396,6 +434,8 @@ The examples below use a module named `demo` without `targets.objc` settings. So
 
 A record becomes an immutable class, and a record with field defaults also gets a `make` factory that takes only the fields without defaults.
 
+📄 **IDL · Describe Settings With Default Values**
+
 ```idl
 record Settings {
     retries: int32 = 3;
@@ -403,6 +443,8 @@ record Settings {
     owner: uint64;
 }
 ```
+
+🅾️ **Objective-C · Create Full, Default and Custom Settings**
 
 ```objc
 DemoSettings *full = [[DemoSettings alloc] initWithRetries:5 name:@"backup" owner:7];
@@ -418,12 +460,16 @@ The optional block changes the other fields and runs before the factory returns.
 
 `string` becomes `NSString *` and `bytes` becomes `NSData *`.
 
+📄 **IDL · Describe a Store That Echoes Text and Bytes**
+
 ```idl
 interface Store {
     text(input: string): string;
     binary(input: bytes): bytes;
 }
 ```
+
+🅾️ **Objective-C · Send Text and Bytes and Get Them Back**
 
 ```objc
 NSError *error = nil;
@@ -437,6 +483,8 @@ Text keeps the exact characters, including an embedded NUL. A string with broken
 
 An enum becomes an `NS_CLOSED_ENUM`, and a method that returns one returns `BOOL` and writes the value to `result`.
 
+📄 **IDL · Describe a Busy or Idle Mode**
+
 ```idl
 enum Mode { Idle = 0, Busy = 1 }
 
@@ -444,6 +492,8 @@ interface Store {
     mode(input: Mode): Mode;
 }
 ```
+
+🅾️ **Objective-C · Send a Mode and Read the Answer**
 
 ```objc
 DemoMode mode = DemoModeIdle;
@@ -458,6 +508,8 @@ A value that the enum does not declare fails the call. It fails with `PolyGlueSt
 
 Flags become `NS_OPTIONS`, so you combine them with `|`.
 
+📄 **IDL · Describe Read and Write Access**
+
 ```idl
 flags Access { None = 0, Read = 1, Write = 2 }
 
@@ -465,6 +517,8 @@ interface Store {
     access(input: Access): Access;
 }
 ```
+
+🅾️ **Objective-C · Ask for Read and Write and Check Write**
 
 ```objc
 DemoAccess access = DemoAccessNone;
@@ -480,11 +534,15 @@ A bit that the flags do not declare fails the call.
 
 `optional<T>` becomes a nullable object, with scalars, enums and flags boxed in `NSNumber`.
 
+📄 **IDL · Describe a Store That May Find a Number**
+
 ```idl
 interface Store {
     find(key: optional<string>): optional<int32>;
 }
 ```
+
+🅾️ **Objective-C · Look Up a Key That May Be Missing**
 
 ```objc
 NSNumber *found = nil;
@@ -499,11 +557,15 @@ A method with an optional result returns `BOOL`, and `YES` with a `nil` result m
 
 `array<T>` becomes a generated immutable class for that element type, such as `DemoInt32Array`.
 
+📄 **IDL · Describe a Store That Sums Numbers**
+
 ```idl
 interface Store {
     sum(values: array<int32>): array<int32>;
 }
 ```
+
+🅾️ **Objective-C · Send an Array of Numbers**
 
 ```objc
 const int32_t values[] = {1, 2, 3};
@@ -520,6 +582,8 @@ The initializer copies your buffer. An index outside `count` raises `NSRangeExce
 
 Lists of scalars, text and bytes become `NSArray`, with scalar elements boxed in `NSNumber`.
 
+📄 **IDL · Describe a Store That Echoes Lists**
+
 ```idl
 interface Store {
     numbers(values: list<int32>): list<int32>;
@@ -527,6 +591,8 @@ interface Store {
     blobs(values: list<bytes>): list<bytes>;
 }
 ```
+
+🅾️ **Objective-C · Send Lists of Numbers, Names and Data**
 
 ```objc
 NSArray<NSNumber *> *numbers = [store numbers:@[@1, @2, @3] error:&error];
@@ -539,6 +605,8 @@ Lists keep order, duplicates and empty elements. An element outside the declared
 Lists of enums and flags hold the raw values in `NSNumber`. Every element must be a declared value. An unknown value you pass fails with `PolyGlueStatusInvalidArgument`, and an unknown value from native code fails with `PolyGlueStatusInvalidDescriptor`.
 
 Lists of records, interfaces and other lists hold the generated objects. An absent element of `list<optional<T>>` is `NSNull`.
+
+📄 **IDL · Describe Books on a Shelf and a Catalog**
 
 ```idl
 record Book { title: string; shelf: Shelf; }
@@ -554,6 +622,8 @@ interface Catalog +cpp {
 }
 ```
 
+🅾️ **Objective-C · Read the Books and Their Tags**
+
 ```objc
 NSArray<DemoBook *> *books = [catalog booksWithError:&error];
 NSArray<NSNumber *> *tags = [catalog tags:@[@(DemoShelfFront)] error:&error];
@@ -568,6 +638,8 @@ An element of the wrong class fails the whole call with `PolyGlueStatusInvalidAr
 
 `Result<T, E>` becomes an immutable class named after its two types, such as `DemoBookFaultResult`. It has `isSuccess`, `value` and `error`, with `successWithValue:` and `failureWithError:` constructors. `Result<void, E>` has `success` instead of `successWithValue:`.
 
+📄 **IDL · Describe a Book Search That Can Fail**
+
 ```idl
 enum Fault { Missing = 1, Locked = 2 }
 
@@ -576,6 +648,8 @@ interface Catalog +cpp {
     remove(title: string): Result<void, Fault>;
 }
 ```
+
+🅾️ **Objective-C · Find a Book and Check for a Fault**
 
 ```objc
 DemoBookFaultResult *found = [catalog find:@"Dune" error:&error];
@@ -595,6 +669,8 @@ A business failure is a result object, and a runtime failure is a `nil` return w
 
 `set<K>` becomes an `NSSet` and `map<K, V>` an `NSDictionary`. A boolean, number or enum key or value is an `NSNumber`. Sets and maps can nest, sit in records and optionals, and hold records and lists as values.
 
+📄 **IDL · Describe a Ledger of Tags and Totals**
+
 ```idl
 interface Ledger +cpp {
     static create(): Ledger;
@@ -603,6 +679,8 @@ interface Ledger +cpp {
     groups(values: map<int32, set<string>>): map<int32, set<string>>;
 }
 ```
+
+🅾️ **Objective-C · Send a Set of Tags and a Map of Totals**
 
 ```objc
 NSSet<NSString *> *tags = [ledger tags:[NSSet setWithObjects:@"caf\u00e9", @"cafe\u0301", nil] error:&error];
@@ -615,6 +693,8 @@ Keys are compared exactly, with no Unicode normalization, so the composed and de
 
 A variant becomes an immutable class with one factory per case. `tag` tells you which case it holds, and each case with a payload has a property that is `nil` or zero when another case is held.
 
+📄 **IDL · Describe an Entry That Is Blank, a Count or a Note**
+
 ```idl
 variant Entry {
     Blank;
@@ -622,6 +702,8 @@ variant Entry {
     Note: string;
 }
 ```
+
+🅾️ **Objective-C · Check Which Kind of Entry You Have**
 
 ```objc
 DemoEntry *entry = [DemoEntry note:@"Olá"];
@@ -644,6 +726,8 @@ Swift sees `Entry.note("Olá")` and `entry.tag == .note`. Two variants are equal
 
 `date`, `timestamp` and `duration` become the support classes `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration`. They hold exact values and never depend on the device time zone.
 
+🅾️ **Objective-C · Make a Date, a Moment and a Wait**
+
 ```objc
 PolyGlueDate *day = [PolyGlueDate dateWithYear:2024 month:2 day:29];
 PolyGlueTimestamp *now = [PolyGlueTimestamp timestampWithDate:[NSDate date]];
@@ -660,12 +744,16 @@ A date outside 0001-01-01 to 9999-12-31 that comes from another language fails t
 
 Public constants use the prefix and PascalCase, such as `DemoLowest` for `LOWEST`, and Swift sees them in camelCase, such as `lowest`. Scalars, enums and flags are `static const` values in `constants.h`, with exact integer limits and float bits, including `-0`. Strings, lists and arrays are immutable objects created once when the library loads.
 
+📄 **IDL · Describe the Lowest Number, a Favorite Shelf and a Greeting**
+
 ```idl
 const LOWEST: int64 = -9223372036854775808;
 const FAVORITE: Shelf = Shelf.Back;
 const GREETING: string = "Café";
 const SHELVES: list<Shelf> = [Shelf.Back, Shelf.Front];
 ```
+
+🅾️ **Objective-C · Read the Generated Constants**
 
 ```objc
 static const int64_t DemoLowest NS_SWIFT_NAME(lowest) = INT64_MIN;
@@ -678,6 +766,8 @@ FOUNDATION_EXPORT NSArray<NSNumber *> *const DemoShelves NS_SWIFT_NAME(shelves);
 
 An `async` operation takes a completion block as its last argument. The block receives the result or an `NSError`, exactly once, on a global queue, so dispatch to the main queue for UI work. Swift imports these methods as `async` functions.
 
+📄 **IDL · Describe a Bakery That Counts and Finds Later**
+
 ```idl
 interface Bakery +cpp {
     async count(order: Order): int32;
@@ -685,6 +775,8 @@ interface Bakery +cpp {
     async reset(): void;
 }
 ```
+
+🅾️ **Objective-C · Count an Order With a Completion Block**
 
 ```objc
 [bakery count:order completion:^(int32_t result, NSError *error) {
@@ -695,13 +787,15 @@ interface Bakery +cpp {
 }];
 ```
 
+🍎 **Swift · Count an Order With Await in Swift**
+
 ```swift
 let count = try await bakery.count(order)
 ```
 
 A static operation can return an interface with async operations that Objective-C only calls. `create` returns a new C++ object, and `shared` returns the one object the C++ code keeps.
 
-📄 **IDL · Declare an HTTP Client**
+📄 **IDL · Describe an HTTP Client**
 
 ```idl
 interface HttpClient +cpp {
@@ -711,7 +805,7 @@ interface HttpClient +cpp {
 }
 ```
 
-🅾️ **Objective-C · Fetch With the Shared Client**
+🅾️ **Objective-C · Fetch a Page With the Shared Client**
 
 ```objc
 NSError *error = nil;
@@ -729,6 +823,8 @@ An Objective-C class that implements an async operation receives the same comple
 
 A callback is a block type named after the callback. Like a generated method, the block returns `NO`, or `nil` for an object result, and sets the error when it fails, and a scalar result is written through a pointer.
 
+📄 **IDL · Describe a Bakery That Reports Progress**
+
 ```idl
 callback Progress(done: int32, total: int32): void;
 
@@ -737,6 +833,8 @@ interface Bakery +cpp {
     keep(@ownership("retained") report: Progress): void;
 }
 ```
+
+🅾️ **Objective-C · Bake While Logging the Progress**
 
 ```objc
 int32_t steps = 0;
@@ -752,6 +850,8 @@ C++ may call a plain callback only during the call, a `@ownership("one-shot")` c
 
 An interface without markers, or one marked `+objc`, becomes a protocol that you implement, plus a service class that sets and gets it. An interface Objective-C does not implement becomes a class you call, as in [Create and call C++ objects](#create-and-call-c-objects).
 
+📄 **IDL · Describe a Store With Settings and Modes**
+
 ```idl
 interface Store {
     echo(input: Settings): Settings;
@@ -759,6 +859,8 @@ interface Store {
     reset(): void;
 }
 ```
+
+🅾️ **Objective-C · Read the Generated Store Protocol**
 
 ```objc
 @protocol DemoStore <NSObject>
@@ -774,12 +876,16 @@ Required object results come back directly, while scalars, enums, flags and opti
 
 A derived interface's protocol inherits its base protocol, so your object conforms to both. A class C++ implements subclasses its base class when the base is a class too.
 
+📄 **IDL · Describe a Dog That Is Also an Animal**
+
 ```idl
 interface Animal { legs(): int32; }
 interface Dog : Animal { bark(times: int32): string; }
 interface Shape +cpp { area(): float64; }
 interface Square : Shape +cpp { side(): float64; }
 ```
+
+🅾️ **Objective-C · Treat an Animal as a Dog Again**
 
 ```objc
 // An object that implements Dog reaches C++ as an Animal and keeps its Dog view.
@@ -797,6 +903,8 @@ Objective-C has no generic classes, so each concrete instance is its own class n
 
 A `CancellationToken` parameter is a `PolyGlueObjcCancellationToken`. A `PolyGlueObjcCancellationSource` owns the right to cancel, and the token only observes it. An implementation receives its own token and reads `cancelled`. A token that is already cancelled stops a call before it reaches the implementation, with `PolyGlueStatusCancelled`.
 
+🅾️ **Objective-C · Cancel a Download With a Cancellation Source**
+
 ```objc
 PolyGlueObjcCancellationSource *source = [[PolyGlueObjcCancellationSource alloc] initWithError:&error];
 [downloader download:0 cancellation:source.token completion:^(int32_t result, NSError *error) { /* error.code is PolyGlueStatusCancelled */ }];
@@ -804,6 +912,8 @@ PolyGlueObjcCancellationSource *source = [[PolyGlueObjcCancellationSource alloc]
 ```
 
 A completion block has no cancel method, so every async method of a class you call also has a `start` method that returns a `PolyGlueObjcAsyncCall`. Cancelling the call affects only that operation, and the completion still runs exactly once.
+
+🅾️ **Objective-C · Cancel a Started Call Directly**
 
 ```objc
 PolyGlueObjcAsyncCall *call = [downloader startHoldWithCompletion:^(int32_t result, NSError *error) { /* error.code is PolyGlueStatusCancelled */ }];
@@ -815,6 +925,8 @@ Swift imports these as `ObjcCancellationSource`, `ObjcCancellationToken` and `Ob
 ### Modules that import other modules
 
 A module can use the records, enums, flags and interfaces of a module it depends on. Set `targets.objc.include_prefix` in the dependency. Each module keeps its own prefix and Clang module, and the importing module's headers import the dependency's module.
+
+📄 **YAML · Name the Pantry Module**
 
 ```yaml
 targets:
@@ -830,12 +942,16 @@ Compile each module's `objc` folder on its own, and give the importing module th
 
 The `@c.name` annotation changes the shared C ABI name of a declaration, while Objective-C names come from `targets.objc.module` and `targets.objc.prefix`.
 
+📄 **IDL · Describe Storage With a Custom C Name**
+
 ```idl
 @c.name("demo_storage")
 interface Storage {
     clear(): void;
 }
 ```
+
+🅾️ **Objective-C · Get the Storage and Clear It**
 
 ```objc
 id<DemoStorage> storage = [DemoStorageService getWithError:&error];
@@ -846,6 +962,8 @@ The Objective-C name stays `DemoStorage`, and `@cpp.name` changes only C++ names
 
 `@objc.name` renames an Objective-C method. Objective-C has no overloads, so every overload of an operation needs its own `@objc.name`, and generation fails with `NATIVE_UNSUPPORTED` when one is missing. Two methods that would end with the same selector fail with `OBJC_NAME_COLLISION`.
 
+📄 **IDL · Describe a Ledger With Two Ways to Find**
+
 ```idl
 interface Ledger +cpp {
     @objc.name("findByNumber")
@@ -854,6 +972,8 @@ interface Ledger +cpp {
     find(name: string): int64;
 }
 ```
+
+🅾️ **Objective-C · Find an Entry by Number and by Name**
 
 ```objc
 NSString *label = [ledger findByNumber:12 error:&error];
@@ -866,6 +986,8 @@ C++ keeps both overloads as `find`. A type can use a name such as `Error`, `Fiel
 ## Buffers
 
 A `DataView` parameter is `NSData *`, and native code reads its bytes in place for the call. A `MutableDataView` parameter is `NSMutableData *`, and native code writes into its bytes in place. A `DataRef` is a `PolyGlueObjcData *` (`ObjcData` in Swift), which owns shared native bytes, so passing it or keeping it never copies them.
+
+🅾️ **Objective-C · Process Pixels in Place and Into New Data**
 
 ```objc
 NSMutableData *pixels = [NSMutableData dataWithLength:12];
