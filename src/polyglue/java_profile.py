@@ -21,7 +21,7 @@ RESERVED_TYPES = {"PolyGlueCodecs"}
 DECLARATION_KEYWORDS = "abstract assert boolean break byte case catch char class const continue default do double else enum extends false final finally float for goto if implements import instanceof int interface long"
 STATEMENT_KEYWORDS = "native new null package private protected public return short static strictfp super switch synchronized this throw throws transient true try void volatile while var yield record sealed permits _"
 JAVA_KEYWORDS = frozenset(DECLARATION_KEYWORDS.split()) | frozenset(STATEMENT_KEYWORDS.split())
-OBJECT_MEMBERS = {"clone", "close", "equals", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
+RESERVED_MEMBERS = {"clone", "equals", "finalize", "getClass", "hashCode", "notify", "notifyAll", "release", "toString", "wait"}
 
 
 # Java shares the JNI glue, the word layout and the binding names of the Kotlin backend, so both reach the same C ABI the same way. Java renders its own public types, codecs and bindings.
@@ -94,8 +94,8 @@ class JavaProfile(KotlinProfile):
             JavaProfile.reserve_type(interface.cpp_name, names, span)
 
             for operation in interface.operations + interface.statics:
-                if operation.cpp_name in OBJECT_MEMBERS:
-                    raise SemanticError("JAVA_NAME_COLLISION", f"Java operation conflicts with a java.lang.Object member: {operation.cpp_name}", span)
+                if operation.cpp_name in RESERVED_MEMBERS:
+                    raise SemanticError("JAVA_NAME_COLLISION", f"Java operation conflicts with a java.lang.Object member or release: {operation.cpp_name}", span)
 
                 identifiers.append(operation.cpp_name)
                 identifiers.extend(argument.cpp_name for argument in operation.arguments)

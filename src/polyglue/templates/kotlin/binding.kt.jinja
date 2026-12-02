@@ -16,8 +16,12 @@ val polyglueResult = kotlin.LongArray({{ profile.layout.width(operation.result) 
 val polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
 val polyglueResultBytes = {% if profile.layout.byte_slots(operation.result) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
 {% if exchanges %}
-polyglue.support.PolyGlueExchange.caller().use { polyglueExchange ->
+val polyglueExchange = polyglue.support.PolyGlueExchange.caller()
+
+try {
 {{ core | trim | indent(4, first=true) }}
+} finally {
+    polyglueExchange.release()
 }
 {% else %}
 {{ core | trim }}
@@ -110,12 +114,12 @@ internal object {{ profile.binding(interface) }} {
     internal fun read(words: kotlin.LongArray, offset: kotlin.Int, exchange: polyglue.support.PolyGlueExchange): {{ interface.cpp_name }} = if (exchange.implementation) retain(words, offset) else adopt(words, offset)
 
     // Writes a reference as the exchange says: a caller lends it until the call returns, and an implementation transfers an owner token for its result.
-    internal fun write(value: {{ interface.cpp_name }}, exchange: polyglue.support.PolyGlueExchange): kotlin.LongArray = if (exchange.implementation) transfer(value) else lend(value, exchange.lent)
+    internal fun write(value: {{ interface.cpp_name }}, exchange: polyglue.support.PolyGlueExchange): kotlin.LongArray = if (exchange.implementation) transfer(value) else lend(value, exchange)
 
     // Takes over a reference that a native call returned.
     internal fun adopt(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.adopt(words, offset){% if interface.has_async %}, polyglue.support.ServiceRegistry.context{% endif %})
 
-    // Retains a reference that native code lends to a Kotlin implementation for one call, so the implementation may keep it until it closes it.
+    // Retains a reference that native code lends to a Kotlin implementation for one call, so the implementation may keep it as long as it needs.
     internal fun retain(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.retain(words, offset){% if interface.has_async %}, polyglue.support.ServiceRegistry.context{% endif %})
 
     // Gives native code an owner token for the result of a Kotlin implementation. A returned proxy hands its reference over, and a Kotlin object becomes a new provider.
@@ -137,21 +141,22 @@ internal object {{ profile.binding(interface) }} {
 {% endif %}
     }
 
-    // Lends a reference for one call. A proxy lends its own owner, and a Kotlin implementation gets a provider that the caller closes after the call.
-    internal fun lend(value: {{ interface.cpp_name }}, lent: kotlin.collections.MutableList<java.lang.AutoCloseable>): kotlin.LongArray {
+    // Lends a reference for one call. A proxy lends its own owner, which the exchange holds until the call returns, and a Kotlin implementation gets a provider that the exchange releases after the call.
+    internal fun lend(value: {{ interface.cpp_name }}, exchange: polyglue.support.PolyGlueExchange): kotlin.LongArray {
         if (value is polyglue.support.PolyGlueReference) {
+            exchange.held.add(value.owner)
             return value.owner.borrow()
         }
 {% for derived in profile.descendants[interface.c_name] %}
 
         if (value is {{ derived.cpp_name }}) {
-            return {{ profile.binding(derived) }}.lend(value, lent)
+            return {{ profile.binding(derived) }}.lend(value, exchange)
         }
 {% endfor %}
 
 {% if implementable %}
         val provider = bind(value, polyglue.support.ServiceRegistry.context{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %})
-        lent.add(provider)
+        exchange.lent.add(provider)
         return provider.borrow()
 {% else %}
         throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)
@@ -203,7 +208,7 @@ internal object {{ profile.binding(interface) }} {
 
     internal fun observe(): kotlinx.coroutines.flow.Flow<kotlin.Unit> = polyglue.support.ServiceChanges.flow { observer, observation -> nativeObserve(observer, observation) }
 
-    // A proxy forwards calls to a provider in another language and releases its reference when closed.
+    // A proxy forwards calls to a provider in another language. The collector releases its reference, or release() releases it at once.
     internal class Proxy(override val owner: polyglue.support.PolyGlueProvider{% if interface.has_async %}, private val context: polyglue.support.PolyGlueContext{% endif %}) : {{ interface.cpp_name }}, polyglue.support.PolyGlueReference {
 {% for operation in profile.operations(interface) %}
         override {% if operation.async_contract %}suspend {% endif %}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
@@ -220,9 +225,13 @@ return polyglue.support.AsyncConsumer.await(context, {% if declared %}`{{ declar
 }
 {% endset %}
 {% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list %}
-            // The runtime retains lent references when the operation starts, and the exchange closes the providers lent for it once the result arrives.
-            polyglue.support.PolyGlueExchange.caller().use { polyglueExchange ->
+            // The runtime retains lent references when the operation starts, and the exchange releases the providers lent for it once the result arrives.
+            val polyglueExchange = polyglue.support.PolyGlueExchange.caller()
+
+            try {
 {{ async_core | trim | indent(16, first=true) }}
+            } finally {
+                polyglueExchange.release()
             }
 {% else %}
 {{ async_core | trim | indent(12, first=true) }}
@@ -233,8 +242,8 @@ return polyglue.support.AsyncConsumer.await(context, {% if declared %}`{{ declar
         }
 
 {% endfor %}
-        override fun close() {
-            owner.close()
+        override fun release() {
+            owner.release()
         }
     }
 {% endif %}

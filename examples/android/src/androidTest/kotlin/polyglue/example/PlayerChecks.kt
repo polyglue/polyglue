@@ -30,33 +30,32 @@ internal object PlayerChecks {
             try {
                 withTimeout(5_000) { signals.receive() }
 
-                ServiceRegistry.get(MediaPlayer::class).use { player ->
-                    player.load("file:///music/song.mp3")
-                    player.play()
-                    val silent = player.status()
-                    check(silent.playing && silent.length == 180.0) { "The C++ silent player answers first" }
+                val player = ServiceRegistry.get(MediaPlayer::class)
+                player.load("file:///music/song.mp3")
+                player.play()
+                val silent = player.status()
+                check(silent.playing && silent.length == 180.0) { "The C++ silent player answers first" }
 
-                    tone.writeBytes(AudioChecks.wave())
-                    val url = tone.toURI().toString()
-                    ServiceRegistry.set(MediaPlayer::class, kotlinPlayer)
-                    check(nativePlay(url.encodeToByteArray()) == 0) { "C++ plays the URL on the Kotlin player" }
+                tone.writeBytes(AudioChecks.wave())
+                val url = tone.toURI().toString()
+                ServiceRegistry.set(MediaPlayer::class, kotlinPlayer)
+                check(nativePlay(url.encodeToByteArray()) == 0) { "C++ plays the URL on the Kotlin player" }
 
-                    val playing = player.status()
-                    check(playing.playing && playing.url == url && playing.length > 0.4) { "Kotlin reads the state C++ caused" }
-                    withTimeout(5_000) { signals.receive() }
+                val playing = player.status()
+                check(playing.playing && playing.url == url && playing.length > 0.4) { "Kotlin reads the state C++ caused" }
+                withTimeout(5_000) { signals.receive() }
 
-                    val position = DoubleArray(1)
-                    check(nativePosition(position) == 0 && position[0] >= 0) { "C++ reads the Kotlin player's position" }
+                val position = DoubleArray(1)
+                check(nativePosition(position) == 0 && position[0] >= 0) { "C++ reads the Kotlin player's position" }
 
-                    player.setVolume(0.25f)
-                    player.pause()
-                    val paused = player.status()
-                    check(!paused.playing && paused.volume == 0.25f) { "The paused state is visible" }
-                    ServiceRegistry.clear(MediaPlayer::class)
-                }
+                player.setVolume(0.25f)
+                player.pause()
+                val paused = player.status()
+                check(!paused.playing && paused.volume == 0.25f) { "The paused state is visible" }
+                ServiceRegistry.clear(MediaPlayer::class)
             } finally {
                 watcher.cancelAndJoin()
-                kotlinPlayer.close()
+                kotlinPlayer.release()
                 tone.delete()
             }
         }

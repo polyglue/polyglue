@@ -56,11 +56,30 @@ An interface implemented only in C++, such as `interface Studio +cpp`, becomes a
 ```python
 from atelier.api import Studio
 
-with Studio.create("Hello") as studio:
-    print(studio.greet("Ana"))
+studio = Studio.create("Hello")
+print(studio.greet("Ana"))
 ```
 
-A reference to a C++ object owns its native reference. `close()` releases it, leaving a `with` block closes it, and Python closes it when it collects the object.
+## Release a reference
+
+A reference to a C++ object keeps that object alive. You do not need to free it. When your code no longer uses the reference, Python collects it and PolyGlue releases the C++ object.
+
+Call `release()` only when the object holds something heavy, such as a camera, a file or a network connection, and you want it freed now instead of whenever Python collects the reference:
+
+```python
+camera = Studio.create("Camera")
+print(camera.greet("Ana"))
+camera.release()
+```
+
+`release()` frees the native reference at once. Calling it again does nothing. A call through a released reference raises `PolyGlueError` with `STALE_HANDLE`.
+
+A `with` block is the same as calling `release()` when the block ends:
+
+```python
+with Studio.create("Scoped") as studio:
+    print(studio.greet("Ana"))
+```
 
 ## Implement an interface in Python
 

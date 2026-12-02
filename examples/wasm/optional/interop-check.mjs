@@ -172,7 +172,6 @@ export async function verifyInterop(createModule, api) {
         });
         check(wasm._polyglue_fixture_verify_service() === 0, "C++ invokes the JavaScript provider with nullable values and scalar arrays");
     } finally {
-        native.close();
         services.clear(api.Preferences);
     }
 }

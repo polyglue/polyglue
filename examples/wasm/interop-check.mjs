@@ -80,7 +80,6 @@ async function verifyServices(createModule, { Probe, Integers, Sample, PolyGlueE
     services.notify(Probe);
     await settle();
     check(signals === 4, "A closed observation receives no signals");
-    probe.close();
     rejects(() => services.get(Integers), (error) => error instanceof TypeError);
 }
 
@@ -160,8 +159,6 @@ export async function verifyInterop(createModule, generated) {
     rejects(() => native.echo(new Sample(input.values, -1, false, 0, 0)), hasStatus(PolyGlueStatus.ProviderFailed));
     rejects(() => new Sample(input.values, 17, 1, 0, 0), (error) => error instanceof TypeError);
     native.reset();
-    native.close();
-    rejects(() => native.reset(), hasStatus(PolyGlueStatus.StaleHandle));
 
     let resets = 0;
     services.set(Probe, {
@@ -186,7 +183,6 @@ export async function verifyInterop(createModule, generated) {
     services.clear(Probe);
     check(destroyed === 1, "Clearing the slot must release the JavaScript provider");
     rejects(() => retained.reset(), hasStatus(PolyGlueStatus.MissingService));
-    retained.close();
 
     services.set(Probe, {
         echo() {
@@ -200,7 +196,6 @@ export async function verifyInterop(createModule, generated) {
     const caller = services.get(Probe);
     rejects(() => caller.echo(input), hasStatus(PolyGlueStatus.ProviderFailed));
     rejects(() => caller.select(0n), hasStatus(PolyGlueStatus.ProviderFailed));
-    caller.close();
     services.clear(Probe);
     check(destroyed === 2, "Every released provider is destroyed once");
 }

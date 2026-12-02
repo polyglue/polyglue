@@ -53,7 +53,7 @@ import 'package:polyglue_support/polyglue_error.dart';
 /// Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances.
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract final class {{ interface.cpp_name }} {
 {% else %}
-/// Implemented in {{ interface.implementations | join(", ") }}. Dart calls it and cannot implement it. Close a reference when it is no longer needed.
+/// Implemented in {{ interface.implementations | join(", ") }}. Dart calls it and cannot implement it. The collector releases a reference Dart no longer uses, and release frees it at once.
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract final class {{ interface.cpp_name }} {
     const {{ interface.cpp_name }}._();
 {% endif %}
@@ -67,8 +67,8 @@ import 'package:polyglue_support/polyglue_error.dart';
 {% endfor %}
 {% if not interface.pure_static %}
 
-    /// Releases this reference.
-    void close();
+    /// Frees the native object now instead of when the collector finds this reference unused. Call it only for something heavy such as a camera, a file or a connection. A second call does nothing, and a later call through the reference fails with a stale handle.
+    void release();
 {% endif %}
 }
 {% endif %}
@@ -146,11 +146,19 @@ DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
 void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {
 {% if call_only %}
     final owner = (value as _Proxy)._owner;
+
+    if (!exchange.implementation) {
+        exchange.held.add(owner);
+    }
 {% else %}
     final ProviderOwner owner;
 
     if (value is _Proxy) {
         owner = value._owner;
+
+        if (!exchange.implementation) {
+            exchange.held.add(owner);
+        }
     } else {
         owner = exchange.bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value));
 
@@ -221,7 +229,7 @@ _bridge.invokeAsync(_owner, 'polyglue_dart_start_{{ operation.function }}', 'pol
 {% endfor %}
 {% if call_only %}
     @override
-    void close() => _owner.close();
+    void release() => _owner.release();
 {% endif %}
 }
 {% endif %}

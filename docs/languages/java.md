@@ -79,13 +79,24 @@ A value outside its range, such as `uint8` 256, an instant finer than a microsec
 An interface that only C++ implements, marked `+cpp`, is an abstract class in Java. Java cannot subclass it, and its static operations are static methods.
 
 ```java
-try (Ledger ledger = Ledger.create("bank")) {
-    Receipt receipt = ledger.save(member);
-    Member found = ledger.find("Ana");
-}
+Ledger ledger = Ledger.create("bank");
+Receipt receipt = ledger.save(member);
+Member found = ledger.find("Ana");
 ```
 
-Close a reference when you no longer need it. Every interface is `AutoCloseable`.
+Use the object like any other Java object. When nothing refers to it anymore, the garbage collector finds it and PolyGlue releases the C++ object behind it.
+
+## Release a C++ object now
+
+The garbage collector runs when it decides to, so it can free an object a little later. When an object holds something heavy, such as a camera, a file or a network connection, and you want it freed right now, call `release()`:
+
+```java
+Ledger ledger = Ledger.create("heavy");
+ledger.save(member);
+ledger.release();
+```
+
+After `release()`, a call through that object fails with `PolyGlueStatus.StaleHandle`. Calling `release()` again does nothing. Your own Java implementation can override `release()` to free its own resources.
 
 ## Implement an interface in Java
 
@@ -109,9 +120,8 @@ Every interface has one service slot that every language shares. Reach it throug
 ```java
 ServiceRegistry.set(Clock.class, new JavaClock());
 
-try (Bank bank = ServiceRegistry.get(Bank.class)) {
-    long total = bank.total(40, 2).get();
-}
+Bank bank = ServiceRegistry.get(Bank.class);
+long total = bank.total(40, 2).get();
 
 ServiceRegistry.clear(Bank.class);
 boolean present = ServiceRegistry.contains(Bank.class);

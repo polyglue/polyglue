@@ -46,7 +46,7 @@ internal object AudioChecks {
                 ServiceRegistry.clear(AudioPlayer::class)
             } finally {
                 job.cancelAndJoin()
-                withContext(dispatcher) { player.close() }
+                withContext(dispatcher) { player.release() }
             }
         } finally {
             tone.delete()

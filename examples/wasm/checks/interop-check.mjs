@@ -112,12 +112,7 @@ function verifyNativePlanner(api, planner) {
     throws((error) => error instanceof PolyGlueError, () => planner.next(new Event("end", new PolyGlueDate(9999, 12, 31), 0n, 0n, Shape.Point())), "a date after 9999-12-31 from C++ must fail");
 
     const kept = planner.keep(Holder.Owner(javaScriptPlanner(api)));
-
-    try {
-        check(kept.tag === "Owner" && kept.value.grow(Shape.Point()).tag === "Circle", "a JavaScript planner must come back inside a variant");
-    } finally {
-        kept.value.close();
-    }
+    check(kept.tag === "Owner" && kept.value.grow(Shape.Point()).tag === "Circle", "a JavaScript planner must come back inside a variant");
 
     check(planner.keep(Holder.Empty()).tag === "Empty", "an empty holder differs");
 
@@ -213,33 +208,40 @@ export async function verifyInterop(createModule, api) {
     verifyConstants(api);
 
     const bindings = await api.loadBindings(createModule);
-    const checker = bindings.Checker.create();
-
-    try {
-        verifyNativeChecker(api, checker);
-    } finally {
-        checker.close();
-    }
-
+    verifyNativeChecker(api, bindings.Checker.create());
     verifyJavaScriptChecker(api, bindings);
-
     const planner = bindings.Planner.create();
-
-    try {
-        verifyNativePlanner(api, planner);
-    } finally {
-        planner.close();
-    }
-
+    verifyNativePlanner(api, planner);
     verifyJavaScriptPlanner(api, bindings);
+    await verifyCollection(api, planner);
+    verifyNativeLibrary(api, bindings.Library.create());
+    verifyJavaScriptLibrary(api, bindings);
+}
 
-    const library = bindings.Library.create();
+// Hands a JavaScript planner to C++, which returns it inside a variant, and drops the proxy without releasing it.
+function dropPlanner(api, planner, collected) {
+    const local = javaScriptPlanner(api);
+    collected.register(local, "planner");
+    const kept = planner.keep(api.Holder.Owner(local));
+    check(kept.value.grow(api.Shape.Point()).tag === "Circle", "the returned planner must reach the JavaScript implementation");
+}
 
-    try {
-        verifyNativeLibrary(api, library);
-    } finally {
-        library.close();
+// The proxy C++ returned holds the last native owner of the JavaScript planner. Nobody releases it, so once the garbage collector collects the proxy, the bridge releases its owner, native code drops the planner and the planner itself becomes collectable.
+async function verifyCollection(api, planner) {
+    if (typeof globalThis.gc !== "function") {
+        throw new Error("Run this check with the garbage collector exposed");
     }
 
-    verifyJavaScriptLibrary(api, bindings);
+    let collected = false;
+    const registry = new FinalizationRegistry(() => {
+        collected = true;
+    });
+    dropPlanner(api, planner, registry);
+
+    for (let attempt = 0; attempt < 200 && !collected; attempt += 1) {
+        globalThis.gc();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    check(collected, "the garbage collector must release a proxy nobody released");
 }

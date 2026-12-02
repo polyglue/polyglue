@@ -1,6 +1,7 @@
 part of 'dart_bridge.dart';
 
-final class ProviderOwner {
+// Owns one native reference held by Dart. Release frees it at once, and otherwise the bridge's native finalizer frees it when the collector drops the owner, without running Dart code.
+final class ProviderOwner implements Finalizable {
   ProviderOwner._(this._bridge, this._token, this._borrowed);
 
   final DartBridge _bridge;
@@ -35,10 +36,15 @@ final class ProviderOwner {
     }
 
     _token = nullptr;
+
+    if (!_borrowed) {
+      _bridge._finalizer.detach(this);
+    }
+
     return token;
   }
 
-  void close() {
+  void release() {
     final token = _token;
     if (token == nullptr || _closing) {
       return;
@@ -50,13 +56,13 @@ final class ProviderOwner {
 
     _closing = true;
     try {
-      // A borrowed lease belongs to the native caller, which revokes it, so only the copy of its token is freed.
+      // A borrowed lease belongs to the native caller, which revokes it, so only the copy of its token is freed. A failed release keeps the finalizer attached.
       if (!_borrowed) {
         PolyGlueError.check(_bridge._release(token));
+        _bridge._finalizer.detach(this);
       }
 
       _bridge._free(token.cast());
-      _bridge._owners--;
       _token = nullptr;
     } finally {
       _closing = false;

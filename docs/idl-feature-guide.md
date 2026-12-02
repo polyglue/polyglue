@@ -274,9 +274,8 @@ import com.example.shop.Book
 import com.example.shop.Genre
 import com.example.shop.Library
 
-Library.create("Downtown").use { library ->
-    val count = library.add(Book("Dune", 412, Genre.Novel, Badges.Signed))
-}
+val library = Library.create("Downtown")
+val count = library.add(Book("Dune", 412, Genre.Novel, Badges.Signed))
 
 val everyone = Library.shared()
 ```
@@ -289,9 +288,8 @@ import com.example.shop.java.Book;
 import com.example.shop.java.Genre;
 import com.example.shop.java.Library;
 
-try (Library library = Library.create("Downtown")) {
-    int count = library.add(new Book("Dune", 412, Genre.Novel, Badges.Signed, null));
-}
+Library library = Library.create("Downtown");
+int count = library.add(new Book("Dune", 412, Genre.Novel, Badges.Signed, null));
 
 Library everyone = Library.shared();
 ```
@@ -305,12 +303,7 @@ import 'package:shop/shop.dart';
 
 final bindings = NativeBindings.attach(DynamicLibrary.open('libshop.so'));
 final library = Library.create('Downtown');
-
-try {
-  final count = library.add(Book('Dune', 412, Genre.Novel, Badges.Signed));
-} finally {
-  library.close();
-}
+final count = library.add(Book('Dune', 412, Genre.Novel, Badges.Signed));
 
 final everyone = Library.shared();
 ```
@@ -324,7 +317,6 @@ import createModule from "./shop-wasm.mjs";
 const { Library } = await loadBindings(createModule);
 const library = Library.create("Downtown");
 const count = library.add(new Book("Dune", 412, Genre.Novel, Badges.Signed));
-library.close();
 
 const everyone = Library.shared();
 ```
@@ -334,8 +326,8 @@ const everyone = Library.shared();
 ```python
 from shop.api import Badges, Book, Genre, Library
 
-with Library.create("Downtown") as library:
-    count = library.add(Book("Dune", 412, Genre.NOVEL, Badges.SIGNED, None))
+library = Library.create("Downtown")
+count = library.add(Book("Dune", 412, Genre.NOVEL, Badges.SIGNED, None))
 
 everyone = Library.shared()
 ```
@@ -345,15 +337,13 @@ everyone = Library.shared()
 ```csharp
 using Example.Shop;
 
-using (var library = Library.Create("Downtown"))
-{
-    var count = library.Add(new Book("Dune", 412, Genre.Novel, Badges.Signed, null));
-}
+var library = Library.Create("Downtown");
+var count = library.Add(new Book("Dune", 412, Genre.Novel, Badges.Signed, null));
 
 var everyone = Library.Shared();
 ```
 
-> 💡 A reference from `create` belongs to you, so close it when you are done (`use`, `try`, `with`, `using` or `close()`). The `shared` instance lives as long as the process.
+> 💡 You never have to release a reference. When nothing refers to it anymore, the garbage collector frees it in Kotlin, Java, Dart, JavaScript, Python and C#, and Swift, Objective-C and C++ free it with the last reference. C has no collector, so C code calls `polyglue_provider_release`. When an object holds something heavy, such as a camera, a file or a connection, call `release()` to free it at once, or `Dispose()` in C#. After that, a call through it fails with a stale handle, and a second `release()` does nothing. The `shared` instance lives as long as the process.
 
 ## 🎧 Interfaces you implement
 
@@ -603,7 +593,7 @@ ShopLibrary *library = [ShopLibraryService getWithError:&error];
 🤖 **Kotlin**
 
 ```kotlin
-ServiceRegistry.get(Library::class).use { library -> library.count() }
+val library = ServiceRegistry.get(Library::class)
 ```
 
 ☕ **Java**
@@ -638,7 +628,7 @@ library = ServiceRegistry.get(Library)
 ```csharp
 using PolyGlue;
 
-using var library = ServiceRegistry.Get<Library>();
+var library = ServiceRegistry.Get<Library>();
 ```
 
 ## ⏳ Async: an HTTP request
@@ -758,9 +748,8 @@ Swift imports the same method as `try await client.fetch("https://example.com")`
 ```kotlin
 HttpSetup.install()
 
-ServiceRegistry.get(HttpClient::class).use { client ->
-    val response = client.fetch("https://example.com")
-}
+val client = ServiceRegistry.get(HttpClient::class)
+val response = client.fetch("https://example.com")
 ```
 
 `fetch` is a `suspend` function, so call it from a coroutine. Cancelling the coroutine cancels the request.
@@ -779,7 +768,6 @@ client.fetch("https://example.com").thenAccept(response -> System.out.println(re
 HttpSetup.install();
 final client = bindings.services.get<HttpClient>();
 final response = await client.fetch('https://example.com');
-client.close();
 ```
 
 🟨 **JavaScript / TypeScript**
@@ -789,7 +777,6 @@ const { HttpSetup, services } = await loadBindings(createModule);
 HttpSetup.install();
 const client = services.get(HttpClient);
 const response = await client.fetch("https://example.com");
-client.close();
 ```
 
 🐍 **Python**
@@ -802,7 +789,7 @@ client.close();
 using PolyGlue;
 
 HttpSetup.Install();
-using var client = ServiceRegistry.Get<HttpClient>();
+var client = ServiceRegistry.Get<HttpClient>();
 var response = await client.FetchAsync("https://example.com");
 ```
 

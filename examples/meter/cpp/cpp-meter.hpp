@@ -46,7 +46,7 @@ class CppMeter final : public Meter {
         }
     }
 
-    // Each step that holds sends a bit, so a missing or repeated callback changes the result.
+    // Each step that holds sends a bit, so a missing or repeated callback changes the result. The watcher drops the retained closure, and the collector releases it later, which released() reports.
     int64_t drive(std::shared_ptr<Watcher> watcher) override {
         int64_t steps = 0;
         const auto observed = watcher->observe(4, [&steps](int64_t done, int64_t total) {
@@ -54,27 +54,31 @@ class CppMeter final : public Meter {
             return done < total;
         });
         auto held = std::make_shared<int64_t>(0);
-        std::weak_ptr<int64_t> released = held;
+        storedHeld = held;
         watcher->hold([held](int64_t done, int64_t) {
             *held += done;
             return true;
         });
         held.reset();
         const bool poked = watcher->poke(5) && watcher->poke(6);
-        const bool alive = !released.expired() && *released.lock() == 11;
+        const auto current = storedHeld.lock();
+        const bool alive = current != nullptr && *current == 11;
         watcher->drop();
-        const bool dropped = released.expired();
         const auto stale = watcher->stale();
         int64_t result = observed * 1000 + steps * 100;
         result += poked ? 1 : 0;
         result += alive ? 2 : 0;
-        result += dropped ? 4 : 0;
-        result += stale == POLYGLUE_STALE_HANDLE ? 8 : 0;
+        result += stale == POLYGLUE_STALE_HANDLE ? 4 : 0;
         return result;
+    }
+
+    bool released() override {
+        return storedHeld.expired();
     }
 
    private:
     Progress kept;
+    std::weak_ptr<int64_t> storedHeld;
 };
 
 }  // namespace app::meter

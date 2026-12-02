@@ -3,24 +3,23 @@ package polyglue.support;
 import java.util.Arrays;
 import java.util.function.ToIntFunction;
 
-/** Owns one provider reference of the native runtime and releases it when closed. */
-public final class PolyGlueProvider implements AutoCloseable {
+/** Owns one provider reference of the native runtime. The collector releases it once nothing refers to it, and release() releases it at once. */
+public final class PolyGlueProvider {
     private long[] storedOwner;
     private final boolean storedOwning;
+
+    // The cleaner watches the owner words rather than this object, because every native call receives them as an argument, which keeps them reachable until the call returns.
+    private PolyGlueCleaner.Registration storedRegistration;
 
     private PolyGlueProvider(long[] owner, boolean owning) {
         storedOwner = owner;
         storedOwning = owning;
+        storedRegistration = owning ? watch(owner) : null;
     }
 
-    @Override
-    public void close() {
-        long[] released;
-
-        synchronized (this) {
-            released = storedOwner;
-            storedOwner = null;
-        }
+    /** Releases the reference at once. A second release does nothing, and a later call fails with a stale handle. */
+    public void release() {
+        long[] released = take();
 
         if (released != null && storedOwning) {
             PolyGlueRuntimeError.check(nativeRelease(released));
@@ -36,17 +35,32 @@ public final class PolyGlueProvider implements AutoCloseable {
     }
 
     /** Hands the owner token to native code, which releases it, so this object no longer owns it. */
-    public synchronized long[] transfer() {
-        long[] previous = borrow();
+    public long[] transfer() {
+        long[] previous = take();
+
+        if (previous == null) {
+            throw new PolyGlueRuntimeError(PolyGlueStatus.StaleHandle);
+        }
+
+        return previous;
+    }
+
+    private synchronized long[] take() {
+        long[] previous = storedOwner;
         storedOwner = null;
+
+        if (storedRegistration != null) {
+            storedRegistration.unregister();
+            storedRegistration = null;
+        }
+
         return previous;
     }
 
     public static PolyGlueProvider acquire(ToIntFunction<long[]> attach) {
         long[] token = new long[4];
-        PolyGlueProvider provider = new PolyGlueProvider(token, true);
         PolyGlueRuntimeError.check(attach.applyAsInt(token));
-        return provider;
+        return new PolyGlueProvider(token, true);
     }
 
     /** Takes over an owner token that native code returned, such as the result of a call. */
@@ -58,6 +72,12 @@ public final class PolyGlueProvider implements AutoCloseable {
     public static PolyGlueProvider retain(long[] words, int offset) {
         long[] borrowed = Arrays.copyOfRange(words, offset, offset + 4);
         return acquire(owner -> nativeRetain(borrowed, owner));
+    }
+
+    // The action releases a copy of the words, so the registration never keeps them reachable. Nothing can receive a failure once the collector releases a reference, so its status is not reported.
+    private static PolyGlueCleaner.Registration watch(long[] owner) {
+        long[] copy = owner.clone();
+        return PolyGlueCleaner.register(owner, () -> nativeRelease(copy));
     }
 
     private static native int nativeRelease(long[] owner);

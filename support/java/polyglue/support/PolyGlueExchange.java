@@ -4,9 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Says how interface references cross one call. A caller lends its arguments and adopts its results, and an implementation retains its arguments and transfers its result. */
-public final class PolyGlueExchange implements AutoCloseable {
+public final class PolyGlueExchange {
     private final boolean storedImplementation;
-    private final List<AutoCloseable> storedLent = new ArrayList<>();
+    private final List<PolyGlueProvider> storedLent = new ArrayList<>();
+    private final List<PolyGlueProvider> storedHeld = new ArrayList<>();
 
     private PolyGlueExchange(boolean implementation) {
         storedImplementation = implementation;
@@ -24,23 +25,22 @@ public final class PolyGlueExchange implements AutoCloseable {
         return storedImplementation;
     }
 
-    public List<AutoCloseable> lent() {
+    /** The providers bound for the call, which the exchange releases once the call has returned. */
+    public List<PolyGlueProvider> lent() {
         return storedLent;
     }
 
-    /** Closes the providers lent for the call, once the call has returned. */
-    @Override
-    public void close() {
-        for (AutoCloseable provider : storedLent) {
-            try {
-                provider.close();
-            } catch (RuntimeException error) {
-                throw error;
-            } catch (Exception error) {
-                throw new IllegalStateException(error);
-            }
+    /** The references a caller lends from its arguments. Holding them keeps their owner words reachable until the call returns, so the collector cannot release them during the call. */
+    public List<PolyGlueProvider> held() {
+        return storedHeld;
+    }
+
+    public void release() {
+        for (PolyGlueProvider provider : storedLent) {
+            provider.release();
         }
 
         storedLent.clear();
+        storedHeld.clear();
     }
 }

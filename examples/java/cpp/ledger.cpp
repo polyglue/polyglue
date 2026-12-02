@@ -7,6 +7,10 @@ std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string own
     return std::make_shared<CppLedger>(std::move(owner));
 }
 
+std::int32_t app::ledger::Ledger::alive() {
+    return CppLedger::alive();
+}
+
 void app::ledger::Checks::install() {
     polyglue::ServiceRegistry::set<Bank>(std::make_shared<CppBank>());
 }

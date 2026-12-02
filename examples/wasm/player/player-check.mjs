@@ -91,5 +91,4 @@ export async function verifyInterop(createModule, { MediaPlayer, PlayerStatus, l
 
     services.clear(MediaPlayer);
     observation.close();
-    player.close();
 }

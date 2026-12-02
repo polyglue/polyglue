@@ -135,8 +135,8 @@ function verifyCallbacks(api, scheduler) {
     check(scheduler.drive(listener) === 2003, "JavaScript calls the scoped C++ callback during its call");
     throws((error) => error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle, () => scoped(1, 3), "A scoped C++ callback stops working when the call ends");
     check(kept(1, 3) === true && kept(0, 3) === false, "A retained C++ callback works after the call");
-    kept.close();
-    throws((error) => error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle, () => kept(1, 3), "A closed retained callback stops working");
+    kept.release();
+    throws((error) => error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle, () => kept(1, 3), "A released retained callback stops working");
 }
 
 export async function verifyInterop(createModule, api) {
@@ -149,7 +149,6 @@ export async function verifyInterop(createModule, api) {
         await verifyWorker(api, bindings.services, scheduler);
         verifyCallbacks(api, scheduler);
     } finally {
-        scheduler.close();
         bindings.services.clear(api.Scheduler);
     }
 }

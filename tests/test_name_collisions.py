@@ -46,9 +46,10 @@ def test_a_name_the_generator_keeps_reports_only_the_declaration(tmp_path):
     [
         ("cpp", "record User { delete: int32; }", "NATIVE_NAME"),
         ("dart", "record User { late: int32; } interface Service { fetch(user: User): int32; }", "DART_NAME_COLLISION"),
+        ("dart", "interface Service +cpp { release(): int32; }", "DART_NAME_COLLISION"),
         ("objc", "record User { copy: int32; } interface Service { fetch(user: User): int32; }", "OBJC_NAME_COLLISION"),
         ("kotlin", "interface Service { hashCode(): int32; }", "KOTLIN_NAME_COLLISION"),
-        ("wasm", "interface Service { close(): int32; }", "WASM_NAME_COLLISION"),
+        ("wasm", "interface Service { release(): int32; }", "WASM_NAME_COLLISION"),
     ],
 )
 def test_a_reserved_word_a_target_cannot_escape_is_rejected(tmp_path, target, source, code):

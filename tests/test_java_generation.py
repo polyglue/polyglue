@@ -105,17 +105,17 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     assert "            case -1:\n                return Dark;" in (package / "Shade.java").read_text(encoding="utf-8")
 
     ledger = (package / "Ledger.java").read_text(encoding="utf-8")
-    assert "@polyglue.support.PolyGlueService(LedgerBinding.class)\npublic abstract class Ledger implements java.lang.AutoCloseable {" in ledger
+    assert "@polyglue.support.PolyGlueService(LedgerBinding.class)\npublic abstract class Ledger {" in ledger
     assert "    public static Ledger create(java.lang.String owner) {\n        return LedgerBinding.create(owner);" in ledger
     assert "public abstract void nothing();" in ledger
-    assert "public interface Notifier extends java.lang.AutoCloseable {" in (package / "Notifier.java").read_text(encoding="utf-8")
+    assert "public interface Notifier {" in (package / "Notifier.java").read_text(encoding="utf-8")
     assert "java.util.concurrent.CompletableFuture<java.lang.Void> rest();" in (package / "Bank.java").read_text(encoding="utf-8")
     assert "public final class Setup {\n    private Setup() {}" in (package / "Setup.java").read_text(encoding="utf-8")
 
     binding = (package / "LedgerBinding.java").read_text(encoding="utf-8")
     assert "static final class Proxy extends Ledger implements polyglue.support.PolyGlueReference {" in binding
     assert "throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.UnsupportedCapability);" in binding
-    assert "try (polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller()) {" in binding
+    assert "polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller();" in binding
     assert "private static native int nativeStatic(int operation" in binding
     assert "private static native int nativeBind" not in binding
 
@@ -186,7 +186,7 @@ def test_java_rejects_imports(tmp_path):
 @pytest.mark.parametrize(
     ("source", "message"),
     [
-        ("enum Mode { Ready = 0, } record Mode2 { x: int32; } interface Store +cpp { equals(other: int32): bool; }", "java.lang.Object member: equals"),
+        ("enum Mode { Ready = 0, } record Mode2 { x: int32; } interface Store +cpp { equals(other: int32): bool; }", "java.lang.Object member or release: equals"),
         ('record Point { x: int32; } interface Store +cpp { move(@java.name("default") to: int32): void; }', "Java identifier is a keyword: default"),
         ('enum Mode { @java.name("new") Ready = 0, }', "Java identifier is a keyword: new"),
         ('@java.name("PolyGlueCodecs") record Point { x: int32; }', "Java type name is already used: PolyGlueCodecs"),

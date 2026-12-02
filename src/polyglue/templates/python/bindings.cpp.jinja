@@ -167,7 +167,7 @@ class Module {
         const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
 {% if operation.result.interface %}
-        // Python adopts the returned reference and releases it when its proxy closes.
+        // Python adopts the returned reference and releases it when its proxy is released or collected.
 {% endif %}
 {{ write_value(operation.result, "value", "result", 0, "outputValues", owned=true, jni=false) | trim | indent(8, first=true) }}
 {% endif %}

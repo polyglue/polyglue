@@ -19,6 +19,5 @@ export function checkTypes(bindings: Bindings) {
     // @ts-expect-error The status is a record, not a number.
     const wrong: number = player.status();
     observation.close();
-    player.close();
     return position + wrong;
 }

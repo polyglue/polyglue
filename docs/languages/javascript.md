@@ -227,14 +227,19 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status use_javascript_store() {
 console.log(wasm._use_javascript_store() === 0);
 ```
 
-### Clean up
+### Release native references
 
-Close every object you got from `services.get` when you are done. `services.clear(Store)` empties the slot and releases the JavaScript provider.
+An object that a PolyGlue call gives you, such as a C++ object from a factory or the object `services.get` returns, holds a reference to native code. You do not need to free it. When your code no longer uses the object, the garbage collector collects it and PolyGlue releases the native reference.
+
+Call `release()` only when the object holds something heavy, such as a camera, an open file or a network connection, and you want it freed now instead of whenever the garbage collector runs. This uses the C++ `Greeter` from [Static factories and interface values](#static-factories-and-interface-values).
 
 ```js
-store.close();
-services.clear(Store);
+const greeter = Greeter.create("Hello");
+greeter.greet("Ana");
+greeter.release();
 ```
+
+After `release()`, a call through that object throws `PolyGlueError` whose `status` is `PolyGlueStatus.StaleHandle`. Calling `release()` again does nothing. `services.clear(Store)` empties the slot and releases the JavaScript provider.
 
 The full code that CI runs in Node and Chromium is in [examples/wasm/values](../../examples/wasm/values) and [examples/native-values](../../examples/native-values).
 
@@ -253,10 +258,9 @@ services.set(Store, {
 
 const service = services.get(Store);
 const reply = service.text("hello");
-service.close();
 ```
 
-`get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. Close it when you are done. A call made while the slot is empty throws `PolyGlueError` whose `status` is `PolyGlueStatus.MissingService`. Every failed call's `PolyGlueError` also has `details`, the failing operation, phase and safe message the other side published, or `null`, and its `message` is that safe message. When a JavaScript implementation throws, the caller receives the error's `message`. The last set wins, `clear` empties the slot and never brings back an earlier implementation, and `contains` tells you whether the slot holds an implementation right now.
+`get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. A call made while the slot is empty throws `PolyGlueError` whose `status` is `PolyGlueStatus.MissingService`. Every failed call's `PolyGlueError` also has `details`, the failing operation, phase and safe message the other side published, or `null`, and its `message` is that safe message. When a JavaScript implementation throws, the caller receives the error's `message`. The last set wins, `clear` empties the slot and never brings back an earlier implementation, and `contains` tells you whether the slot holds an implementation right now.
 
 After the data of your implementation changes, call `services.notify(Store)`. `observe` calls your listener in a microtask after every set, clear and notify, never inside the call that made the change.
 
@@ -569,7 +573,6 @@ const provider: Store = { reset() {} };
 services.set(Store, provider);
 const store = services.get(Store);
 store.reset();
-store.close();
 ```
 
 Provider methods must return synchronously. If a JavaScript provider throws or returns a `Promise`, the caller gets the status `PolyGlueStatus.ProviderFailed`. A method declared `void` may return any other value, such as an arrow function that returns `push`, and PolyGlue ignores it.
@@ -594,15 +597,14 @@ interface GreetingListener +cpp +js {
 const { Greeter } = await loadBindings(createModule);
 const greeter = Greeter.create("Hello");
 const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.text) }, "Ana");
-greeter.close();
 ```
 
-- A returned interface is a proxy. Close it when you are done, and a call on a closed proxy throws `PolyGlueStatus.StaleHandle`.
+- A returned interface is a proxy. The garbage collector releases its C++ object when you stop using it. Call `release()` to free it at once, and a call on a released proxy throws `PolyGlueStatus.StaleHandle`.
 - A JavaScript object passed as an interface argument is bound for the call. C++ can keep its own reference and call it later.
 - JavaScript can only pass an object that implements an interface marked `+js`, or a proxy that a PolyGlue call returned. Anything else throws `TypeError`.
-- A JavaScript implementation can take and return interfaces. It receives a C++ object as a proxy that it closes when it is done. Returning a proxy hands its reference to the caller, so do not use or close it afterwards.
-- A call-only interface such as `Greeter` declares `close()` in TypeScript, because every value of it comes from a PolyGlue call.
-- An interface can also sit inside a record or an optional. The implementations in a record you pass stay bound until the call returns, and a record a call returns holds proxies that you close.
+- A JavaScript implementation can take and return interfaces. It receives a C++ object as a proxy that it may keep. Returning a proxy hands its reference to the caller, so do not use or release it afterwards.
+- A call-only interface such as `Greeter` declares `release()` in TypeScript, because every value of it comes from a PolyGlue call.
+- An interface can also sit inside a record or an optional. The implementations in a record you pass stay bound until the call returns, and a record a call returns holds proxies that the garbage collector releases like any other.
 - An interface with only static operations is an object of functions on the bindings, with no instances and no service slot.
 - The object that `loadBindings` returns, such as `Greeter`, also names the service slot. `services.set` accepts only an interface JavaScript may implement, so TypeScript rejects `services.set(Greeter, ...)` for a `+cpp` interface.
 
@@ -665,12 +667,12 @@ scheduler.keep((done) => done % 2 === 0);
 The ownership of the parameter decides how long a function from C++ works in your implementation:
 
 - A plain callback works only during the call. Calling it later fails with `PolyGlueStatus.StaleHandle`.
-- `@ownership("retained")` keeps it until you call its `close()` or the garbage collector frees it.
+- `@ownership("retained")` keeps it until the garbage collector frees the function, or until you call its `release()` to free it at once.
 - `@ownership("one-shot")` works for one call and then releases itself.
 
 ### Inheritance
 
-A derived interface extends its base in TypeScript, and a proxy of a derived interface also has every inherited operation. A reference of a base interface casts down with the derived interface's `cast`, which returns `null` when the implementation does not advertise that interface. The result is a view of the same reference, so closing either closes both. A JavaScript object casts when it implements every operation.
+A derived interface extends its base in TypeScript, and a proxy of a derived interface also has every inherited operation. A reference of a base interface casts down with the derived interface's `cast`, which returns `null` when the implementation does not advertise that interface. The result is a view of the same reference, so releasing either releases both, and the garbage collector releases it once neither is used. A JavaScript object casts when it implements every operation.
 
 ```js
 const named = keeper.adopt();

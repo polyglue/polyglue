@@ -18,10 +18,9 @@ internal object ScheduleChecks {
         TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo"))
 
         try {
-            Planner.create().use { planner ->
-                verifyVariants(planner)
-                verifyTime(planner)
-            }
+            val planner = Planner.create()
+            verifyVariants(planner)
+            verifyTime(planner)
         } finally {
             TimeZone.setDefault(zone)
         }

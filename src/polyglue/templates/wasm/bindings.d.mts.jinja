@@ -89,7 +89,7 @@ export interface ServiceObservation {
 /** Every interface has one service slot in the process runtime. A layer that implements the interface can set it, the last implementation set wins and every caller reaches it. */
 export interface Services {
     set<Service>(type: ImplementableServiceType<Service>, implementation: Service): void;
-    get<Service>(type: ServiceType<Service>): Service & { close(): void };
+    get<Service>(type: ServiceType<Service>): Service & { release(): void };
     clear<Service>(type: ServiceType<Service>): void;
     contains<Service>(type: ServiceType<Service>): boolean;
     notify<Service>(type: ServiceType<Service>): void;
@@ -137,7 +137,7 @@ export declare const {{ alias.cpp_name }}: typeof {{ alias.type.cpp_name }};
 {% set service_type = "ImplementableServiceType" if interface.implementable_in("js") else "ServiceType" %}
 {% if interface.callback %}
 {% set invoke = interface.operations[0] %}
-/** A callback is a JavaScript function. A retained one a native call hands to a JavaScript implementation also has `close()` to release it before garbage collection. */
+/** A callback is a JavaScript function. A retained one a native call hands to a JavaScript implementation also has `release()` to release it before garbage collection. */
 {{ notes.doc(interface.c_name) }}export type {{ interface.cpp_name }} = ({% for arg in invoke.arguments %}{{ arg.cpp_name }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}) => {{ profile.js_type(invoke.result) }};
 {% elif interface.pure_static %}
 /** The static operations of {{ interface.cpp_name }}, which call its C++ implementation directly. It has no instances and no service slot. */
@@ -152,8 +152,8 @@ export interface {{ interface.cpp_name }}Statics {
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ arg.cpp_name }}: {{ profile.js_type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ profile.js_operation_type(operation) }};
 {% endfor %}
 {% if not interface.implementable_in("js") %}
-    /** Releases this reference. Every value of a call-only interface comes from a PolyGlue call. */
-    close(): void;
+    /** Releases the native reference now. The garbage collector releases it otherwise, so call it only to free a heavy native resource at once. A second call does nothing, and a later call through the reference fails as a stale handle. Every value of a call-only interface comes from a PolyGlue call. */
+    release(): void;
 {% endif %}
 }
 

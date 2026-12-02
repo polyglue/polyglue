@@ -28,30 +28,17 @@ Future<void> main(List<String> args) async {
     final office = bindings.services.get<PostOffice>();
     final listener = DartListener();
 
-    try {
-      final first = await office.send(listener, 'Ana');
-      final second = await office.send(listener, 'Bia');
+    final first = await office.send(listener, 'Ana');
+    final second = await office.send(listener, 'Bia');
 
-      try {
-        check(first.number() == 1 && second.number() == 2, 'C++ completes every letter with a new ticket');
-      } finally {
-        first.close();
-        second.close();
-      }
+    check(first.number() == 1 && second.number() == 2, 'C++ completes every letter with a new ticket');
 
-      check(listener.texts.join('|') == 'Ana|Bia', 'C++ calls the Dart listener during the async operation');
-    } finally {
-      office.close();
-    }
+    check(listener.texts.join('|') == 'Ana|Bia', 'C++ calls the Dart listener during the async operation');
 
     // Dart calls the static clock of an interface that C++ and Swift implement.
     final clock = Clock.system();
 
-    try {
-      check(clock.ticks() == 1 && clock.ticks() == 2, 'The C++ clock counts its ticks');
-    } finally {
-      clock.close();
-    }
+    check(clock.ticks() == 1 && clock.ticks() == 2, 'The C++ clock counts its ticks');
 
     await bindings.drainCallbacks();
   } finally {

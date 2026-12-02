@@ -60,7 +60,6 @@ def test_kotlin_lists_of_records_references_and_optionals_cross_as_packed_bytes(
     assert "references[offset + 5] = polyglueWrite_demo_list_point(value.`points`, failure)" in (kotlin / "Shape.kt").read_text(encoding="utf-8")
     assert "val writer = RecordListWriter(value.size, kotlin.intArrayOf(0))" in lists
     assert "items.add(polyglueReadTag(words, 0, bytes))" in lists
-    assert "items.forEach { (it as? kotlin.AutoCloseable)?.close() }" in lists
     assert "        reader.words()\n        val bytes = reader.bytes()\n        items.add(polyglueRead_demo_list_int32(bytes?.get(0)))" in lists
     assert "#include <polyglue/jni-record-lists.hpp>" in shim
     assert "class WordBridge {" in shim

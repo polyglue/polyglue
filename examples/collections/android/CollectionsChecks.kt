@@ -34,31 +34,25 @@ internal object CollectionsChecks {
         STEPS[0] = 1
         check(STEPS[0] == Short.MIN_VALUE)
 
-        Catalog.create().use { catalog ->
-            check(catalog.modes(listOf(Mode.Ready, Mode.Busy, Mode.Busy)) == listOf(Mode.Busy, Mode.Busy, Mode.Ready))
-            check(catalog.access(listOf(Access.Write, Access.Read)).map { it.rawValue } == listOf(3u, 1u))
-            check(catalog.modes(emptyList()).isEmpty())
+        val catalog = Catalog.create()
+        check(catalog.modes(listOf(Mode.Ready, Mode.Busy, Mode.Busy)) == listOf(Mode.Busy, Mode.Busy, Mode.Ready))
+        check(catalog.access(listOf(Access.Write, Access.Read)).map { it.rawValue } == listOf(3u, 1u))
+        check(catalog.modes(emptyList()).isEmpty())
 
-            val items = listOf(Item("pear", listOf(Mode.Busy), 2.5), Item("apple", emptyList(), null))
-            val shelf = catalog.shelf("fruit", items)
-            check(shelf == Shelf("fruit", items, listOf(2, null, -2), listOf(listOf(1), emptyList(), listOf(2, 3)), listOf(Access.Read, Access.Write)))
-            check(catalog.count(shelf) == 2 + 1 + 1 + 0 + 3 + 2)
+        val items = listOf(Item("pear", listOf(Mode.Busy), 2.5), Item("apple", emptyList(), null))
+        val shelf = catalog.shelf("fruit", items)
+        check(shelf == Shelf("fruit", items, listOf(2, null, -2), listOf(listOf(1), emptyList(), listOf(2, 3)), listOf(Access.Read, Access.Write)))
+        check(catalog.count(shelf) == 2 + 1 + 1 + 0 + 3 + 2)
 
-            val sorted = catalog.sortWith(KotlinSorter(), items)
-            check(sorted.map { it.name } == listOf("apple", "pear") && sorted[1].weight == 2.5)
+        val sorted = catalog.sortWith(KotlinSorter(), items)
+        check(sorted.map { it.name } == listOf("apple", "pear") && sorted[1].weight == 2.5)
 
-            val readers = catalog.readers(3)
+        val readers = catalog.readers(3)
+        check(readers.map { it.name() } == listOf("reader 0", "reader 1", "reader 2"))
+        check(catalog.names(readers.reversed()) == listOf("reader 2", "reader 1", "reader 0"))
 
-            try {
-                check(readers.map { it.name() } == listOf("reader 0", "reader 1", "reader 2"))
-                check(catalog.names(readers.reversed()) == listOf("reader 2", "reader 1", "reader 0"))
-            } finally {
-                readers.forEach { it.close() }
-            }
+        check(catalog.relay(KotlinRelay(), 2) == listOf("reader 1", "reader 0"))
 
-            check(catalog.relay(KotlinRelay(), 2) == listOf("reader 1", "reader 0"))
-
-            check(runCatching { catalog.undeclared() }.exceptionOrNull() is PolyGlueRuntimeError)
-        }
+        check(runCatching { catalog.undeclared() }.exceptionOrNull() is PolyGlueRuntimeError)
     }
 }

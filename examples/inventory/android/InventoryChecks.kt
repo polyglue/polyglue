@@ -30,32 +30,31 @@ internal class KotlinVisitor : Visitor {
 internal object InventoryChecks {
     // Kotlin passes and receives sets and maps with every key kind, nested sets in maps and optional sets, calls overloads and reuses support type names.
     fun verify() {
-        Inventory.create().use { inventory ->
-            check(inventory.tags(setOf(1, -2, Int.MIN_VALUE + 1)) == setOf(-1, 2, Int.MAX_VALUE))
-            check(inventory.tags(emptySet()).isEmpty())
-            check(inventory.kinds(setOf(Kind.Tool)) == setOf(Kind.Tool, Kind.Part))
-            check(inventory.switches(setOf(true)) == setOf(false) && inventory.switches(setOf(true, false)) == setOf(true, false))
-            check(inventory.stock(mapOf("bolt" to Item("bolt", 1))) == mapOf("bolt" to Item("bolt", 2), "spare" to Item("spare", 0)))
+        val inventory = Inventory.create()
+        check(inventory.tags(setOf(1, -2, Int.MIN_VALUE + 1)) == setOf(-1, 2, Int.MAX_VALUE))
+        check(inventory.tags(emptySet()).isEmpty())
+        check(inventory.kinds(setOf(Kind.Tool)) == setOf(Kind.Tool, Kind.Part))
+        check(inventory.switches(setOf(true)) == setOf(false) && inventory.switches(setOf(true, false)) == setOf(true, false))
+        check(inventory.stock(mapOf("bolt" to Item("bolt", 1))) == mapOf("bolt" to Item("bolt", 2), "spare" to Item("spare", 0)))
 
-            val shelf = inventory.shelf(Shelf(setOf("top"), mapOf("box" to Item("?", 3)), setOf(Kind.Part)))
-            check(shelf.labels == setOf("top", "checked") && shelf.stock == mapOf("box" to Item("box item", 3)) && shelf.kinds == setOf(Kind.Part, Kind.Tool))
+        val shelf = inventory.shelf(Shelf(setOf("top"), mapOf("box" to Item("?", 3)), setOf(Kind.Part)))
+        check(shelf.labels == setOf("top", "checked") && shelf.stock == mapOf("box" to Item("box item", 3)) && shelf.kinds == setOf(Kind.Part, Kind.Tool))
 
-            check(inventory.groups(mapOf("a" to setOf(5uL), "b" to emptySet())) == mapOf("a" to setOf(5uL, 1uL), "b" to setOf(0uL)))
-            check(inventory.maybe(null) == setOf("empty") && inventory.maybe(emptySet()) == null)
+        check(inventory.groups(mapOf("a" to setOf(5uL), "b" to emptySet())) == mapOf("a" to setOf(5uL, 1uL), "b" to setOf(0uL)))
+        check(inventory.maybe(null) == setOf("empty") && inventory.maybe(emptySet()) == null)
 
-            // A precomposed and a decomposed letter are distinct keys, because keys compare by Unicode scalars.
-            val accents = setOf("é", "é")
-            check(accents.size == 2 && inventory.maybe(accents) == accents)
+        // A precomposed and a decomposed letter are distinct keys, because keys compare by Unicode scalars.
+        val accents = setOf("é", "é")
+        check(accents.size == 2 && inventory.maybe(accents) == accents)
 
-            check(inventory.visit(KotlinVisitor()) == setOf("north:2", "south:0", "west:1", "max"))
-            check(inventory.find(7) == "id 7" && inventory.find("box") == "name box")
-            check(inventory.find(Kind.Tool, null) == "tool limit none" && inventory.find(Kind.Part, 3) == "part limit 3")
-            check(inventory.names(FieldValue(1), PolyGlueValue(2), polyglue.example.inventory.ServiceRegistry(3), InventoryBinding("binding")) == "6 binding")
+        check(inventory.visit(KotlinVisitor()) == setOf("north:2", "south:0", "west:1", "max"))
+        check(inventory.find(7) == "id 7" && inventory.find("box") == "name box")
+        check(inventory.find(Kind.Tool, null) == "tool limit none" && inventory.find(Kind.Part, 3) == "part limit 3")
+        check(inventory.names(FieldValue(1), PolyGlueValue(2), polyglue.example.inventory.ServiceRegistry(3), InventoryBinding("binding")) == "6 binding")
 
-            val received = inventory.tags(setOf(4))
-            val rejected = runCatching { (received as MutableSet<Int>).add(5) }.exceptionOrNull()
-            check(rejected is UnsupportedOperationException)
-        }
+        val received = inventory.tags(setOf(4))
+        val rejected = runCatching { (received as MutableSet<Int>).add(5) }.exceptionOrNull()
+        check(rejected is UnsupportedOperationException)
 
         verifyDuplicates()
     }

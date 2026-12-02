@@ -18,4 +18,5 @@ interface Meter +cpp {
     forget(): void;
     once(@ownership("one-shot") label: Label, text: string): string;
     drive(watcher: Watcher): int64;
+    released(): bool;
 }

@@ -20,41 +20,39 @@ internal object AsyncChecks {
         withTimeout(15_000) {
             check(setCppSensor() == 0)
 
-            ServiceRegistry.get(Sensor::class).use { sensor ->
-                check(sensor.count() == 7u)
-                val calibrated = sensor.calibrate(Reading(ULong.MAX_VALUE, 17), -3)
-                check(calibrated.sensor == ULong.MAX_VALUE && calibrated.value == 14)
-                sensor.reset()
-            }
+            val sensor = ServiceRegistry.get(Sensor::class)
+            check(sensor.count() == 7u)
+            val calibrated = sensor.calibrate(Reading(ULong.MAX_VALUE, 17), -3)
+            check(calibrated.sensor == ULong.MAX_VALUE && calibrated.value == 14)
+            sensor.reset()
 
             check(setCppMessages() == 0)
 
-            ServiceRegistry.get(Messages::class).use { messages ->
-                val text = "Olá\u0000🌎"
-                check(messages.text(text) == text)
-                val failure = runCatching { messages.text("reject") }.exceptionOrNull()
-                check(failure is PolyGlueRuntimeError && failure.status == PolyGlueStatus.ProviderFailed)
+            val messages = ServiceRegistry.get(Messages::class)
+            val text = "Olá\u0000🌎"
+            check(messages.text(text) == text)
+            val failure = runCatching { messages.text("reject") }.exceptionOrNull()
+            check(failure is PolyGlueRuntimeError && failure.status == PolyGlueStatus.ProviderFailed)
 
-                val bytes = byteArrayOf(0, -1, 42)
-                val input = Message(MessageText(text), bytes)
-                val caller = Thread.currentThread()
-                val echo = async(start = CoroutineStart.UNDISPATCHED) {
-                    val output = messages.echo(input)
-                    check(Thread.currentThread() === caller)
-                    output
-                }
-                check(nativeEchoPending() && !echo.isCompleted)
-                bytes.fill(55)
-
-                check(nativeFinishEcho() == 0)
-
-                val output = echo.await()
-                check(output.text.value == text && output.data.contentEquals(byteArrayOf(0, -1, 42)))
-                val cancelled = async(start = CoroutineStart.UNDISPATCHED) { messages.echo(input) }
-                check(nativeEchoPending() && !cancelled.isCompleted)
-                cancelled.cancelAndJoin()
-                check(cancelled.isCancelled && nativeFinishEcho() == 14 && !nativeEchoPending())
+            val bytes = byteArrayOf(0, -1, 42)
+            val input = Message(MessageText(text), bytes)
+            val caller = Thread.currentThread()
+            val echo = async(start = CoroutineStart.UNDISPATCHED) {
+                val output = messages.echo(input)
+                check(Thread.currentThread() === caller)
+                output
             }
+            check(nativeEchoPending() && !echo.isCompleted)
+            bytes.fill(55)
+
+            check(nativeFinishEcho() == 0)
+
+            val output = echo.await()
+            check(output.text.value == text && output.data.contentEquals(byteArrayOf(0, -1, 42)))
+            val cancelled = async(start = CoroutineStart.UNDISPATCHED) { messages.echo(input) }
+            check(nativeEchoPending() && !cancelled.isCompleted)
+            cancelled.cancelAndJoin()
+            check(cancelled.isCancelled && nativeFinishEcho() == 14 && !nativeEchoPending())
         }
     }
 

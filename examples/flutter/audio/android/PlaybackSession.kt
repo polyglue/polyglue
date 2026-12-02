@@ -31,7 +31,7 @@ internal class PlaybackSession {
     fun close(completed: () -> Unit) {
         CoroutineScope(dispatcher).launch {
             job.cancelAndJoin()
-            player.close()
+            player.release()
             completed()
         }
     }

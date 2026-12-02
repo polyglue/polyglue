@@ -30,7 +30,8 @@ if (fixturePath !== undefined) {
     }
 }
 const origin = "http://polyglue.test";
-const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+// A check can expose the garbage collector to prove that collection releases native owners.
+const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required", "--js-flags=--expose-gc"] });
 
 try {
     const page = await browser.newPage();

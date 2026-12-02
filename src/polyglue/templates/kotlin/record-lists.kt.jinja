@@ -1,6 +1,5 @@
 {% include "kotlin/package.kt.jinja" %}
 
-import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.RecordListReader
 import polyglue.support.RecordListWriter
 
@@ -27,32 +26,11 @@ internal fun polyglueWrite_{{ list.c_name }}(value: {{ profile.type(list) }}, fa
 }
 
 {% if handles %}
-// An element that fails to decode closes the references already adopted, so a failed list leaks no provider.
+// An element that fails to decode drops the references already adopted, and the collector releases them.
 {% endif %}
 internal fun polyglueRead_{{ list.c_name }}(value: kotlin.ByteArray?{% if handles %}, exchange: polyglue.support.PolyGlueExchange{% endif %}): {{ profile.type(list) }} {
     val reader = RecordListReader(value, {{ width }}, {{ slot_array }})
     val items = java.util.ArrayList<{{ profile.type(element) }}>(reader.count)
-{% if handles %}
-
-    try {
-        repeat(reader.count) {
-{% if words_used %}
-            val words = reader.words()
-{% else %}
-            reader.words()
-{% endif %}
-{% if slots %}
-            val bytes = reader.bytes()
-{% endif %}
-            items.add({{ profile.decode(element, "words", 0, "bytes" if slots else "null", "exchange") }})
-        }
-
-        reader.finish()
-    } catch (error: PolyGlueRuntimeError) {
-        items.forEach { (it as? kotlin.AutoCloseable)?.close() }
-        throw error
-    }
-{% else %}
 
     repeat(reader.count) {
 {% if words_used %}
@@ -67,7 +45,6 @@ internal fun polyglueRead_{{ list.c_name }}(value: kotlin.ByteArray?{% if handle
     }
 
     reader.finish()
-{% endif %}
     return java.util.Collections.unmodifiableList(items)
 }
 

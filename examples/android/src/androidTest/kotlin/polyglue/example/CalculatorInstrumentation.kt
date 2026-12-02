@@ -69,17 +69,18 @@ public class CalculatorInstrumentation : Instrumentation() {
     private fun verifyCalculator() {
         check(setCppCalculator() == 0)
 
-        val escaped = ServiceRegistry.get(Calculator::class).use { calculator ->
-            val answer = calculator.sum(Operands(Int.MAX_VALUE, 23))
-            check(answer.value == 2_147_483_670L && answer.nonnegativeRight && answer.ratio.toRawBits() == Int.MIN_VALUE && answer.precision.toRawBits() == 1L)
-            val special = calculator.sum(Operands(10, -1))
-            check(!special.nonnegativeRight && special.ratio.isInfinite() && special.precision.isNaN())
-            checkStatus(PolyGlueStatus.ProviderFailed) { calculator.sum(Operands(-1, 0)) }
-            calculator.reset()
-            calculator
-        }
+        val calculator = ServiceRegistry.get(Calculator::class)
+        val answer = calculator.sum(Operands(Int.MAX_VALUE, 23))
+        check(answer.value == 2_147_483_670L && answer.nonnegativeRight && answer.ratio.toRawBits() == Int.MIN_VALUE && answer.precision.toRawBits() == 1L)
+        val special = calculator.sum(Operands(10, -1))
+        check(!special.nonnegativeRight && special.ratio.isInfinite() && special.precision.isNaN())
+        checkStatus(PolyGlueStatus.ProviderFailed) { calculator.sum(Operands(-1, 0)) }
+        calculator.reset()
 
-        checkStatus(PolyGlueStatus.StaleHandle) { escaped.reset() }
+        // release() frees the native reference at once, a second release does nothing and a later call fails.
+        calculator.release()
+        calculator.release()
+        checkStatus(PolyGlueStatus.StaleHandle) { calculator.reset() }
 
         ServiceRegistry.set(Calculator::class, KotlinCalculator(Thread.currentThread()))
         check(verifyCalculatorService() == 0)
@@ -89,18 +90,17 @@ public class CalculatorInstrumentation : Instrumentation() {
     private fun verifyNominalCalls() {
         check(setCppConfiguration() == 0)
 
-        ServiceRegistry.get(Configuration::class).use { configuration ->
-            val access = Access.Read or Access.Remote
-            check(access.rawValue == 2_147_483_649u && access == Access.All)
-            check((access and Access.Remote) == Access.Remote && (access xor Access.Read) == Access.Remote && Access.Read.inv() == Access.Remote)
-            val settings = Settings(Mode.Default, access)
-            check(configuration.configure(Envelope(settings)).settings == settings)
-            check(Mode.fromRawValue(Int.MIN_VALUE) == Mode.Default)
-            check(configuration.configure(Envelope(Settings(Mode.Current, Access.None))).settings.access.rawValue == 0u)
-            checkStatus(PolyGlueStatus.InvalidArgument) { Mode.fromRawValue(42) }
-            checkStatus(PolyGlueStatus.InvalidArgument) { Access.fromBits(2u) }
-            checkStatus(PolyGlueStatus.InvalidDescriptor) { configuration.invalidResult() }
-        }
+        val configuration = ServiceRegistry.get(Configuration::class)
+        val access = Access.Read or Access.Remote
+        check(access.rawValue == 2_147_483_649u && access == Access.All)
+        check((access and Access.Remote) == Access.Remote && (access xor Access.Read) == Access.Remote && Access.Read.inv() == Access.Remote)
+        val settings = Settings(Mode.Default, access)
+        check(configuration.configure(Envelope(settings)).settings == settings)
+        check(Mode.fromRawValue(Int.MIN_VALUE) == Mode.Default)
+        check(configuration.configure(Envelope(Settings(Mode.Current, Access.None))).settings.access.rawValue == 0u)
+        checkStatus(PolyGlueStatus.InvalidArgument) { Mode.fromRawValue(42) }
+        checkStatus(PolyGlueStatus.InvalidArgument) { Access.fromBits(2u) }
+        checkStatus(PolyGlueStatus.InvalidDescriptor) { configuration.invalidResult() }
 
         check(verifyRejectedNominalWords() == 0)
 

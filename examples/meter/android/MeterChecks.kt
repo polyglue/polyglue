@@ -28,8 +28,8 @@ internal class KotlinWatcher : Watcher {
 
     override fun poke(done: Long): Boolean = held?.invoke(done, done) ?: false
 
+    // Dropping the retained closure is enough. The collector releases its native reference later.
     override fun drop() {
-        (held as? AutoCloseable)?.close()
         held = null
     }
 
@@ -42,26 +42,47 @@ internal class KotlinWatcher : Watcher {
 }
 
 internal object MeterChecks {
-    // Kotlin passes scoped, retained and one-shot closures to C++, and C++ passes closures to a Kotlin watcher. The retained closure's global reference is released once C++ forgets it.
     fun verify() {
-        Meter.create().use { meter ->
-            var calls = 0
-            check(meter.run(5) { done, total -> ++calls < 3 && done <= total } == 2L && calls == 3)
+        verifyClosures()
+        verifyCollection()
+    }
 
-            val baseline = nativeGlobalReferences()
-            var fired = 0L
-            meter.keep { done, _ ->
-                fired += done
-                true
-            }
-            check(nativeGlobalReferences() == baseline + 1)
-            check(meter.fire(7) && fired == 7L)
-            meter.forget()
-            ServiceRegistry.drainDeferredReleases()
-            check(nativeGlobalReferences() == baseline)
+    // Kotlin passes scoped, retained and one-shot closures to C++. The retained closure's global reference is released once C++ forgets it.
+    private fun verifyClosures() {
+        val meter = Meter.create()
+        var calls = 0
+        check(meter.run(5) { done, total -> ++calls < 3 && done <= total } == 2L && calls == 3)
 
-            check(meter.once({ value -> "$value!" }, "go") == "go!")
-            check(meter.drive(KotlinWatcher()) == 3415L)
+        val baseline = nativeGlobalReferences()
+        var fired = 0L
+        meter.keep { done, _ ->
+            fired += done
+            true
+        }
+        check(nativeGlobalReferences() == baseline + 1)
+        check(meter.fire(7) && fired == 7L)
+        meter.forget()
+        ServiceRegistry.drainDeferredReleases()
+        check(nativeGlobalReferences() == baseline)
+
+        check(meter.once({ value -> "$value!" }, "go") == "go!")
+    }
+
+    // The collector releases a retained C++ closure that the Kotlin watcher dropped.
+    private fun verifyCollection() {
+        val meter = Meter.create()
+        check(meter.drive(KotlinWatcher()) == 3407L)
+        awaitCollected("Collecting a dropped retained closure releases the C++ closure") { meter.released() }
+    }
+
+    // The collector runs when the runtime decides, so the check asks for it until the condition holds or the time runs out.
+    private fun awaitCollected(message: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + 10_000_000_000L
+
+        while (!condition()) {
+            check(System.nanoTime() < deadline) { message }
+            Runtime.getRuntime().gc()
+            Thread.sleep(10)
         }
     }
 

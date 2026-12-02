@@ -21,7 +21,7 @@ SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, 
 SIGNED_TYPES = {"int8_t", "int16_t", "int32_t", "int64_t"}
 # Generated files refer to support types by their qualified names, so a user type may reuse a support name. The list file still imports the error type.
 RESERVED_TYPES = {"PolyGlueRuntimeError"}
-OBJECT_MEMBERS = {"clone", "close", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
+RESERVED_MEMBERS = {"clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "release", "toString", "wait"}
 MAX_JVM_PARAMETER_SLOTS = 240
 JAVA_TIME_SDK = 26
 TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.time.Instant", "Timestamp"), "duration": ("java.time.Duration", "Duration")}
@@ -69,8 +69,8 @@ class KotlinProfile:
                 self.reserve_facade(f"{interface.cpp_name}Registry", names, span)
 
             for operation in interface.operations:
-                if operation.cpp_name in OBJECT_MEMBERS:
-                    raise SemanticError("KOTLIN_NAME_COLLISION", f"Kotlin operation conflicts with a JVM object member: {operation.cpp_name}", span)
+                if operation.cpp_name in RESERVED_MEMBERS:
+                    raise SemanticError("KOTLIN_NAME_COLLISION", f"Kotlin operation conflicts with a JVM object member or release: {operation.cpp_name}", span)
 
                 self.validate_parameters(operation.arguments, span)
 
@@ -518,7 +518,7 @@ class KotlinProfile:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
             return f"{self.qualified(native_type, f'polyglueRead{native_type.cpp_name}')}({words}, {offset}{payload}{handles})"
 
-        # A callback reaches only a Kotlin implementation. A retained one is kept until the implementation closes it, and any other is a lease for the call.
+        # A callback reaches only a Kotlin implementation. A retained one is kept until the collector frees it, and any other is a lease for the call.
         if native_type.callback:
             return f"{self.binding(native_type)}.{'retain' if native_type.lifetime == 'retained' else 'lease'}({words}, {offset})"
 
@@ -609,7 +609,7 @@ class KotlinProfile:
 
         # A Kotlin caller lends a closure for the call, and native code retains it when its parameter keeps it.
         if native_type.callback:
-            return f"{self.binding(native_type)}.lend({value}, {exchange}.lent).copyInto({words}, {offset})"
+            return f"{self.binding(native_type)}.lend({value}, {exchange}).copyInto({words}, {offset})"
 
         # The exchange decides the ownership: a caller lends a reference until the call returns, and an implementation transfers an owner token for its result.
         if native_type.interface:

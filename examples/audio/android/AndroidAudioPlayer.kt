@@ -11,7 +11,7 @@ import playback.AudioPlayer
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 
-internal class AndroidAudioPlayer : AudioPlayer, AutoCloseable {
+internal class AndroidAudioPlayer : AudioPlayer {
     private var player: MediaPlayer? = null
     private var preparing = false
     private var started = false
@@ -66,7 +66,7 @@ internal class AndroidAudioPlayer : AudioPlayer, AutoCloseable {
         started = false
     }
 
-    override fun close() {
+    override fun release() {
         check(Looper.getMainLooper().isCurrentThread)
         player?.release()
         player = null

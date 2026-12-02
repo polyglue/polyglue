@@ -51,7 +51,7 @@ jobs:
           cmake --build "$work/native" --parallel
           node examples/wasm/node-check.mjs "$work/bundle/arithmetic.mjs" "$work/native/arithmetic-wasm.mjs"
           node examples/wasm/bridge-rejections.mjs "$work/bundle/arithmetic.mjs"
-          node examples/wasm/bridge-logic.mjs "$work/bundle/arithmetic.mjs"
+          node --expose-gc examples/wasm/bridge-logic.mjs "$work/bundle/arithmetic.mjs"
           npm ci --prefix examples/wasm --ignore-scripts --no-audit --no-fund
           cp examples/wasm/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
@@ -132,7 +132,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/wasm/checks/module.yaml --output "$work/cpp"
           emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_CHECKS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
-          node examples/wasm/node-check.mjs "$work/bundle/checks.mjs" "$work/native/checks-wasm.mjs" examples/wasm/checks/interop-check.mjs
+          node --expose-gc examples/wasm/node-check.mjs "$work/bundle/checks.mjs" "$work/native/checks-wasm.mjs" examples/wasm/checks/interop-check.mjs
           cp examples/wasm/checks/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
           node examples/wasm/browser-check.mjs "$work/bundle/checks.mjs" "$work/native/checks-wasm.mjs" examples/wasm/checks/interop-check.mjs

@@ -33,23 +33,22 @@ internal class KotlinRefusingListener : GreetingListener {
 internal object GreetingsChecks {
     // Kotlin calls the C++ factory on the type itself and passes its own listener as an ordinary argument.
     fun verify() {
-        Greeter.create("Hello").use { greeter ->
-            check(greeter.greet("Ana").text == "Hello, Ana")
+        val greeter = Greeter.create("Hello")
+        check(greeter.greet("Ana").text == "Hello, Ana")
 
-            val listener = KotlinGreetingListener()
-            check(greeter.announce(listener, "Bia") == 2)
-            check(listener.text == "Hello, Bia")
+        val listener = KotlinGreetingListener()
+        check(greeter.announce(listener, "Bia") == 2)
+        check(listener.text == "Hello, Bia")
 
-            val relayed = greeter.relay(KotlinGreeterRelay(), "Caio")
-            check(relayed.text == "Relayed, Caio" && relayed.count == 2)
+        val relayed = greeter.relay(KotlinGreeterRelay(), "Caio")
+        check(relayed.text == "Relayed, Caio" && relayed.count == 2)
 
-            // A C++ failure reaches Kotlin with the operation and safe message it published.
-            val empty = runCatching { greeter.greet("") }.exceptionOrNull() as? PolyGlueRuntimeError ?: error("An empty name must fail")
-            check(empty.status == PolyGlueStatus.ProviderFailed && empty.details?.operation == "greetings.Greeter.greet" && empty.details?.message == "A greeting needs a name")
+        // A C++ failure reaches Kotlin with the operation and safe message it published.
+        val empty = runCatching { greeter.greet("") }.exceptionOrNull() as? PolyGlueRuntimeError ?: error("An empty name must fail")
+        check(empty.status == PolyGlueStatus.ProviderFailed && empty.details?.operation == "greetings.Greeter.greet" && empty.details?.message == "A greeting needs a name")
 
-            // A Kotlin listener's failure crosses into C++ and comes back with the listener's operation and message.
-            val refused = runCatching { greeter.announce(KotlinRefusingListener(), "Gil") }.exceptionOrNull() as? PolyGlueRuntimeError ?: error("A refusing listener must fail the call")
-            check(refused.status == PolyGlueStatus.ProviderFailed && refused.details?.operation == "greetings.GreetingListener.onGreeting" && refused.details?.message == "The listener refused")
-        }
+        // A Kotlin listener's failure crosses into C++ and comes back with the listener's operation and message.
+        val refused = runCatching { greeter.announce(KotlinRefusingListener(), "Gil") }.exceptionOrNull() as? PolyGlueRuntimeError ?: error("A refusing listener must fail the call")
+        check(refused.status == PolyGlueStatus.ProviderFailed && refused.details?.operation == "greetings.GreetingListener.onGreeting" && refused.details?.message == "The listener refused")
     }
 }

@@ -67,25 +67,37 @@ The same sources run on a desktop JVM. Outside Android, `jni-target.cmake` finds
 
 ## Create and call C++ objects
 
-An interface marked `+cpp` is implemented in C++. Kotlin sees a sealed interface: it can call it but not implement it. A `static` factory is a function on the interface's companion object, so you create the object on the type itself, with no registration. The object is closeable.
+An interface marked `+cpp` is implemented in C++. Kotlin sees a sealed interface: it can call it but not implement it. A `static` factory is a function on the interface's companion object, so you create the object on the type itself, with no registration. Use it like any other Kotlin object. The garbage collector frees the C++ object when nothing refers to it anymore.
 
 ```kotlin
-Greeter.create("Hello").use { greeter ->
-    println(greeter.greet("Ana").text)
-    greeter.announce(KotlinGreetingListener(), "Bia")
-}
+val greeter = Greeter.create("Hello")
+println(greeter.greet("Ana").text)
+greeter.announce(KotlinGreetingListener(), "Bia")
 ```
 
-An interface marked `+kotlin` is one that Kotlin implements. Pass your implementation as an ordinary argument, and C++ calls it back during the call. A Kotlin implementation can take and return interfaces. An object it receives is its own reference, so close it when it is done with it. Returning an object hands that reference to the caller, so do not use or close it afterwards. This code comes from [examples/greetings](../../examples/greetings).
+An interface marked `+kotlin` is one that Kotlin implements. Pass your implementation as an ordinary argument, and C++ calls it back during the call. A Kotlin implementation can take and return interfaces. An object it receives is its own reference, and it may keep it as long as it needs. Returning an object hands that reference to the caller, so do not use it afterwards. This code comes from [examples/greetings](../../examples/greetings).
 
-An interface can also sit inside a record or an optional, in arguments and results. A record you pass keeps your object alive until the call returns. Objects inside a record or optional that C++ returns are your own references, so close them when you are done. Async operations take and return interfaces directly, but not inside a record or optional. This code comes from [examples/subscriptions](../../examples/subscriptions).
+An interface can also sit inside a record or an optional, in arguments and results. A record you pass keeps your object alive until the call returns. Objects inside a record or optional that C++ returns are your own references, which the garbage collector frees. Async operations take and return interfaces directly, but not inside a record or optional. This code comes from [examples/subscriptions](../../examples/subscriptions).
 
 ```kotlin
-Hub.create().use { hub ->
-    hub.subscribe(Subscription("news", KotlinListener()), KotlinListener())
-    hub.latest()?.heard("direct")
-}
+val hub = Hub.create()
+hub.subscribe(Subscription("news", KotlinListener()), KotlinListener())
+hub.latest()?.heard("direct")
 ```
+
+## Release a C++ object now
+
+You do not have to release anything. When your Kotlin code no longer refers to an object, the garbage collector finds it and PolyGlue releases the C++ object behind it.
+
+The collector runs when it decides to, so that can be a little later. When an object holds something heavy, such as a camera, a file or a network connection, and you want it freed right now, call `release()`:
+
+```kotlin
+val shelter = Shelter.create()
+shelter.describe(KotlinDog("rex"))
+shelter.release()
+```
+
+After `release()`, a call through that object fails with `PolyGlueStatus.StaleHandle`. Calling `release()` again does nothing. Your own Kotlin implementation can override `release()` to free its own resources, as [examples/player](../../examples/player) does with Android's `MediaPlayer`.
 
 ## Get a service
 
@@ -96,14 +108,11 @@ import com.example.demo.Store
 import com.example.demo.get
 import polyglue.support.ServiceRegistry
 
-ServiceRegistry.get(Store::class).use { store ->
-    val total = store.count()
-}
+val store = ServiceRegistry.get(Store::class)
+val total = store.count()
 ```
 
 The service functions `set`, `get`, `clear`, `contains`, `notify` and `observe` are generated as extension functions in your package, so import them from there. Each call goes to the implementation that is in the slot at that moment. You can call `get` before any layer sets the service. A call made while the slot is empty throws `PolyGlueRuntimeError` with the status `PolyGlueStatus.MissingService`.
-
-Generated interfaces implement `AutoCloseable`. Close a service you got with `get` when you are done, or use `use { }`. The JVM garbage collector does not release it for you.
 
 ## Provide a service
 
@@ -146,7 +155,7 @@ ServiceRegistry.notify(Store::class)
 scope.launch {
     ServiceRegistry.observe(Store::class).collect {
         if (ServiceRegistry.contains(Store::class)) {
-            ServiceRegistry.get(Store::class).use { store -> println(store.count()) }
+            println(ServiceRegistry.get(Store::class).count())
         }
     }
 }
@@ -311,10 +320,9 @@ interface Inventory +cpp {
 ```
 
 ```kotlin
-Inventory.create().use { inventory ->
-    val tags = inventory.tags(setOf(1, 2))
-    val groups = inventory.groups(mapOf("north" to setOf(1uL, 2uL)))
-}
+val inventory = Inventory.create()
+val tags = inventory.tags(setOf(1, 2))
+val groups = inventory.groups(mapOf("north" to setOf(1uL, 2uL)))
 ```
 
 Keys can be `bool`, integers, `string` and enums. Strings compare by their exact Unicode characters, so `"\u00e9"` and `"e\u0301"` are two keys. Every set and map you receive is read-only. When native code sends the same key twice, the call fails with `PolyGlueStatus.InvalidDescriptor` instead of keeping one of them. Map values can be any type Kotlin passes, including other sets and maps, except interfaces.
@@ -437,15 +445,14 @@ interface Meter +cpp {
 ```
 
 ```kotlin
-Meter.create().use { meter ->
-    val done = meter.run(5) { done, total -> done < total }
-    meter.keep { done, _ -> done > 0 }
-}
+val meter = Meter.create()
+val done = meter.run(5) { done, total -> done < total }
+meter.keep { done, _ -> done > 0 }
 ```
 
 A callback is a Kotlin function type with the IDL name, so you pass a lambda. The other language may call a plain callback only during the call, a `@ownership("one-shot")` callback once and a `@ownership("retained")` callback until it lets it go.
 
-When your Kotlin implementation receives a callback, it gets a function that calls the other language. A plain or one-shot callback works only during your method, and calling it later fails with `PolyGlueStatus.StaleHandle`. A retained callback works until you release it:
+When your Kotlin implementation receives a callback, it gets a function that calls the other language. A plain or one-shot callback works only during your method, and calling it later fails with `PolyGlueStatus.StaleHandle`. A retained callback works as long as you keep it. Drop it when you are done, and the garbage collector releases the native callback:
 
 ```kotlin
 override fun hold(progress: Progress) {
@@ -453,7 +460,6 @@ override fun hold(progress: Progress) {
 }
 
 override fun drop() {
-    (held as? AutoCloseable)?.close()
     held = null
 }
 ```
@@ -475,12 +481,11 @@ The generated Kotlin of `kitchen` uses `Item` and `Scale` from the package of th
 A derived IDL interface is a Kotlin interface that extends its base, so a `Dog` is also an `Animal` and a `Named`. Kotlin calls every inherited operation on a C++ object, and C++ calls them on a Kotlin object.
 
 ```kotlin
-shelter.admit("fido", true).use { named ->
-    Dog.cast(named)?.use { dog -> dog.bark(2) }
-}
+val named = shelter.admit("fido", true)
+Dog.cast(named)?.bark(2)
 ```
 
-`Dog.cast` returns the same implementation as a `Dog`, or `null` when it does not offer that interface. A cast of a C++ object holds its own reference, so close it. Passing a C++ object as one of its base interfaces lends its own reference, and passing a Kotlin object binds it through the most derived interface it implements, so C++ can cast it back. Kotlin can implement a derived interface only when it can also implement every interface the derived one inherits.
+`Dog.cast` returns the same implementation as a `Dog`, or `null` when it does not offer that interface. A cast of a C++ object holds its own reference, which the garbage collector frees. Passing a C++ object as one of its base interfaces lends its own reference, and passing a Kotlin object binds it through the most derived interface it implements, so C++ can cast it back. Kotlin can implement a derived interface only when it can also implement every interface the derived one inherits.
 
 ### Generic records
 

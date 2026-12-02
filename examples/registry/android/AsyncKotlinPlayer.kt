@@ -36,7 +36,7 @@ internal class AsyncKotlinPlayer : MediaPlayer {
         checkNotNull(player).pause()
     }
 
-    override fun close() {
+    override fun release() {
         check(Looper.getMainLooper().isCurrentThread)
         player?.release()
         player = null

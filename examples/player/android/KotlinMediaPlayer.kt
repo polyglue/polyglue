@@ -82,7 +82,7 @@ internal class KotlinMediaPlayer : MediaPlayer {
         PlayerStatus(url, current?.isPlaying ?: false, (current?.currentPosition ?: 0) / 1000.0, (current?.duration ?: 0) / 1000.0, volume)
     }
 
-    override fun close() {
+    override fun release() {
         ticker.removeCallbacks(tick)
 
         synchronized(lock) {

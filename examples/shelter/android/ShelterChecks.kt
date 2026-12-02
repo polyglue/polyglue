@@ -42,14 +42,40 @@ internal class KotlinWatch : Watch {
 
 internal object ShelterChecks {
     fun verify() {
-        Shelter.create().use { shelter ->
-            verifyInheritance(shelter)
-            verifyGenerics(shelter)
-            verifyStreams(shelter)
-        }
-
+        verifyShelter()
+        verifyRelease()
         Setup.install()
-        ServiceRegistry.get(Clinic::class).use { clinic -> verifyCancellation(clinic) }
+        verifyCancellation(ServiceRegistry.get(Clinic::class))
+    }
+
+    private fun verifyShelter() {
+        val shelter = Shelter.create()
+        verifyInheritance(shelter)
+        verifyGenerics(shelter)
+        verifyStreams(shelter)
+    }
+
+    // The collector releases the shelter the earlier checks dropped, and release() releases one at once for an object that holds something heavy.
+    private fun verifyRelease() {
+        awaitCollected("Collecting the last Kotlin reference releases the C++ shelter") { Shelter.alive() == 0 }
+
+        val shelter = Shelter.create()
+        check(Shelter.alive() == 1)
+        shelter.release()
+        check(Shelter.alive() == 0)
+        shelter.release()
+        check(status { shelter.describe(KotlinDog("rex")) } == PolyGlueStatus.StaleHandle)
+    }
+
+    // The collector runs when the runtime decides, so the check asks for it until the condition holds or the time runs out.
+    private fun awaitCollected(message: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + 10_000_000_000L
+
+        while (!condition()) {
+            check(System.nanoTime() < deadline) { message }
+            Runtime.getRuntime().gc()
+            Thread.sleep(10)
+        }
     }
 
     // C++ calls a Kotlin dog as an Animal, Kotlin casts a C++ root reference to Dog, and a proxy passed as a base interface keeps its own provider.
@@ -57,22 +83,18 @@ internal object ShelterChecks {
         check(shelter.describe(KotlinDog("rex")) == "rex has 4 legs")
         check(shelter.isDog(KotlinDog("ace")))
 
-        shelter.admit("fido", true).use { named ->
-            check(named.name() == "fido")
+        val named = shelter.admit("fido", true)
+        check(named.name() == "fido")
 
-            val dog = checkNotNull(Dog.cast(named))
+        val dog = checkNotNull(Dog.cast(named))
 
-            dog.use {
-                check(it.bark(2) == "woof woof" && it.legs() == 4 && it.name() == "fido")
-                val animal: Animal = it
-                check(shelter.describe(animal) == "fido has 4 legs")
-                check(shelter.isDog(it))
-            }
-        }
+        check(dog.bark(2) == "woof woof" && dog.legs() == 4 && dog.name() == "fido")
+        val animal: Animal = dog
+        check(shelter.describe(animal) == "fido has 4 legs")
+        check(shelter.isDog(dog))
 
-        shelter.admit("tag", false).use { named ->
-            check(named.name() == "tag" && Dog.cast(named) == null && !shelter.isDog(named))
-        }
+        val tag = shelter.admit("tag", false)
+        check(tag.name() == "tag" && Dog.cast(tag) == null && !shelter.isDog(tag))
     }
 
     // Each concrete instance of Page is its own class, and the specialize name is a typealias of it.

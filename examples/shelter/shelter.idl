@@ -24,6 +24,7 @@ specialize Page<Visit> as VisitPage;
 
 interface Shelter +cpp {
     static create(): Shelter;
+    static alive(): int32;
     describe(animal: Animal): string;
     admit(name: string, dog: bool): Named;
     isDog(named: Named): bool;

@@ -76,12 +76,12 @@ def test_kotlin_calls_static_operations_and_implements_only_its_marked_interface
     registry = (package / "GreeterRegistry.kt").read_text(encoding="utf-8")
     jni = (tmp_path / "kotlin/greetings-kotlin.cpp").read_text(encoding="utf-8")
 
-    assert "public sealed interface Greeter : java.lang.AutoCloseable {" in greeter
+    assert "public sealed interface Greeter {" in greeter
     assert "public fun `create`(`prefix`: kotlin.String): Greeter = GreeterBinding.`create`(`prefix`)" in greeter
     assert "nativeStatic(0, polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)" in greeter_binding
     assert "return GreeterBinding.read(polyglueResult, 0, polyglueExchange)" in greeter_binding
     assert "ListenerBinding.write(`listener`, polyglueExchange).copyInto(polyglueInput, 0)" in greeter_binding
-    assert "polyglue.support.PolyGlueExchange.caller().use { polyglueExchange ->" in greeter_binding
+    assert "val polyglueExchange = polyglue.support.PolyGlueExchange.caller()" in greeter_binding
     assert "nativeBind" not in greeter_binding and "ServiceRegistry.set" not in registry
     assert "throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)" in greeter_binding
     assert "val provider = bind(value, polyglue.support.ServiceRegistry.context)" in listener_binding
@@ -188,7 +188,9 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert "return globalThis.Object.freeze({ services, Greeter: polyglueGreeterStatics, [polyglueBridgeKey]: bridge });" in script
     assert "export declare const Greeter: ServiceType<Greeter>;" in types
     assert "export declare const Listener: ImplementableServiceType<Listener>;" in types
-    assert "    create(prefix: string): Greeter & { close(): void };" in types
+    assert "    create(prefix: string): Greeter & { release(): void };" in types
+    assert "        release: () => retained.release()," in script
+    assert "    release(): void;" in types
     assert "    announce(listener: Listener, name: string): number;" in types
     assert "    readonly Greeter: GreeterStatics;" in types
     assert "polyglue_wasm_static_greetings_greeter_create(std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle, polyglue_error_details** details) {" in glue
@@ -266,7 +268,7 @@ interface Echo +kotlin +objc +swift {
     ("target", "path", "expected"),
     [
         ("kotlin", "kotlin/app/greetings/Subscription.kt", ("ListenerBinding.read(words, offset + 0, polyglueExchange)", "ListenerBinding.write(value.`listener`, polyglueExchange).copyInto(words, offset + 0)")),
-        ("kotlin", "kotlin/app/greetings/HubBinding.kt", ("polyglue.support.PolyGlueExchange.caller().use { polyglueExchange ->", "return polyglueReadSubscription(polyglueResult, 0, polyglueResultBytes, polyglueExchange)")),
+        ("kotlin", "kotlin/app/greetings/HubBinding.kt", ("val polyglueExchange = polyglue.support.PolyGlueExchange.caller()", "return polyglueReadSubscription(polyglueResult, 0, polyglueResultBytes, polyglueExchange)")),
         ("kotlin", "kotlin/app/greetings/EchoBinding.kt", ("val polyglueProvided = polyglue.support.PolyGlueExchange.implementation()", "provider.`echo`(polyglueReadSubscription(input, 0, inputBytes, polyglueProvided))")),
         ("kotlin", "greetings-kotlin.cpp", ("const auto kept = polyglue_provider_retain(value.listener, &retained);", "JniBridge::releaseGreetingsSubscription(output.data(), 0);", "JniBridge::releaseGreetingsOptionalListener(output.data(), 0);")),
         ("swift", "greetings.swift", ("try polyglueWithLent(value.listener) { polyglueView1 in", "listener: try polyglue_swift_greetings_listener_Proxy(provider: PolyGlueSupport.Provider(retaining: value.listener))")),
@@ -291,7 +293,7 @@ def test_kotlin_async_operations_pass_interface_references(tmp_path):
     desk = (tmp_path / "out/kotlin/app/greetings/DeskBinding.kt").read_text(encoding="utf-8")
     glue = (tmp_path / "out/greetings-kotlin.cpp").read_text(encoding="utf-8")
 
-    assert "polyglue.support.PolyGlueExchange.caller().use { polyglueExchange ->" in desk
+    assert "val polyglueExchange = polyglue.support.PolyGlueExchange.caller()" in desk
     assert "Binding_nativeFinish" not in glue.split("DeskBinding_nativeStart")[0].split("RelayBinding")[0]
     assert "const auto kept = polyglue_provider_retain(value, &retained);" in glue
     assert "Completing retains the result for the caller" in glue
@@ -430,7 +432,7 @@ PURE_STATIC = "interface CalculatorFixture +cpp { static install(): void; static
         ("kotlin", "kotlin/app/fix/CalculatorFixture.kt", ("public object CalculatorFixture {",), ("companion", "AutoCloseable")),
         ("kotlin", "kotlin/app/fix/CalculatorFixtureBinding.kt", ("private external fun nativeStatic(",), ("nativeGet", "Proxy", "ServiceRegistry")),
         ("kotlin", "fix-kotlin.cpp", ("CalculatorFixtureBinding_nativeStatic",), ("CalculatorFixtureBinding_nativeGet", "service_key")),
-        ("dart", "dart/lib/src/fix_calculator_fixture_adapter.dart", ("static int verify() => polyglueStaticCalculatorFixtureVerify();",), ("_Proxy", "void close();", "import 'dart:ffi';", "polyglue_exchange.dart")),
+        ("dart", "dart/lib/src/fix_calculator_fixture_adapter.dart", ("static int verify() => polyglueStaticCalculatorFixtureVerify();",), ("_Proxy", "void release();", "import 'dart:ffi';", "polyglue_exchange.dart")),
         ("dart", "dart/lib/src/native_bindings.dart", (), ("CalculatorFixture",)),
         ("dart", "fix-dart.cpp", ("polyglue_dart_invoke_fix_calculator_fixture_verify",), ("polyglue_dart_service_get_fix_calculator_fixture",)),
         ("wasm", "fix.mjs", ("const polyglueCalculatorFixtureStatics = polyglueStaticsCalculatorFixture(bridge);",), ("export const CalculatorFixture", "polyglueProxyCalculatorFixture", "serviceEntries.set(polyglueCalculatorFixtureStatics")),

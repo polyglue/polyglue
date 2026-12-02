@@ -14,7 +14,7 @@ export function checkTypes(bindings: Bindings) {
     };
 
     bindings.services.set(Probe, provider);
-    const service: Probe & { close(): void } = bindings.services.get(Probe);
+    const service: Probe = bindings.services.get(Probe);
     const result: bigint = service.select(1n);
     // @ts-expect-error A 64-bit value uses bigint.
     service.select(1);
@@ -29,7 +29,6 @@ export function checkTypes(bindings: Bindings) {
     // @ts-expect-error A service implementation must match its interface.
     bindings.services.set(Probe, { reset() {} });
     observation.close();
-    service.close();
     return present ? result : 0n;
 }
 

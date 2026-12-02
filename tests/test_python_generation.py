@@ -99,7 +99,7 @@ def test_python_default_package_is_the_module_name(tmp_path):
         ("callback Tick(): void; interface Clock +cpp { run(tick: Tick): void; }", "NATIVE_UNSUPPORTED", "Python callbacks are not implemented yet"),
         ("interface Animal +cpp { name(): string; } interface Dog : Animal +cpp { bark(): string; }", "NATIVE_UNSUPPORTED", "Interface inheritance is not implemented for this target yet"),
         ("interface Clock +cpp { async now(): int64; }", "NATIVE_UNSUPPORTED", "Python async operations are not implemented yet: Clock.now"),
-        ("interface Clock +cpp { close(): void; }", "PYTHON_NAME_COLLISION", "Clock.close collides with a member of the generated Python proxy"),
+        ("interface Clock +cpp { release(): void; }", "PYTHON_NAME_COLLISION", "Clock.release collides with a member of the generated Python proxy"),
         ("record Item { pass: int32; }", "PYTHON_NAME_COLLISION", "pass is a Python keyword"),
         ("interface Listener +python { heard(): void; } record ListenerProxy { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ListenerProxy collides"),
         ("variant Shape { Circle; } record ShapeCircle { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ShapeCircle collides"),

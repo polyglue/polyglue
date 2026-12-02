@@ -3,7 +3,7 @@ import type { Bindings, Greeter, GreeterRelay, PolyGlueErrorDetails } from "./bu
 
 export async function greet(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<number> {
     const bindings: Bindings = await loadBindings(createModule);
-    const greeter: Greeter & { close(): void } = bindings.Greeter.create("Hello");
+    const greeter: Greeter = bindings.Greeter.create("Hello");
     const listener: GreetingListener = {
         onGreeting(greeting: Greeting): void {
             console.log(greeting.text);
@@ -28,7 +28,8 @@ export async function greet(createModule: (options: Record<string, unknown>) => 
     bindings.services.set(bindings.Greeter, greeter);
     // @ts-expect-error A static factory takes the declared prefix argument.
     bindings.Greeter.create();
-    greeter.close();
+    // Releasing is optional: it frees the C++ greeter now instead of when the garbage collector collects it.
+    greeter.release();
     return count;
 }
 

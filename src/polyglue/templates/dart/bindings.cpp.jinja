@@ -145,7 +145,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
 {% if operation.result.interface %}
-    // Dart adopts the returned reference and releases it when its proxy closes.
+    // Dart adopts the returned reference and releases it on release or when the collector drops its proxy.
 {% endif %}
 {{ write_value(operation.result, "value", "result", 0, "outputValues", owned=true, jni=false) | trim | indent(4, first=true) }}
 {% endif %}

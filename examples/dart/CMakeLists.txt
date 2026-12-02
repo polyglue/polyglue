@@ -77,7 +77,7 @@ else()
     set(fixture_include ../native)
 
     # The bridge must reject a library built for another ABI: one reports an older version and the other a different token size.
-    foreach(mismatch IN ITEMS "version;3;32" "token;4;24")
+    foreach(mismatch IN ITEMS "version;4;32" "token;5;24")
         list(GET mismatch 0 mismatch_name)
         list(GET mismatch 1 mismatch_abi)
         list(GET mismatch 2 mismatch_token_size)

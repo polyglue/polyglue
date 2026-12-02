@@ -1,6 +1,7 @@
 #ifndef POLYGLUE_EXAMPLE_CPP_SHELTER_HPP
 #define POLYGLUE_EXAMPLE_CPP_SHELTER_HPP
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -59,10 +60,24 @@ class CppShelter final : public Shelter {
     using Walks = decltype(std::declval<Shelter&>().walks(0));
     using Refusals = decltype(std::declval<Shelter&>().refusals());
 
+    CppShelter() noexcept {
+        ++storedAlive;
+    }
+
+    CppShelter(const CppShelter&) = delete;
+    CppShelter& operator=(const CppShelter&) = delete;
+
     ~CppShelter() override {
         for (auto& worker : workers) {
             worker.join();
         }
+
+        --storedAlive;
+    }
+
+    // The shelters that are still alive, so a check can prove that Kotlin released the last reference to one.
+    static std::int32_t alive() noexcept {
+        return storedAlive.load();
     }
 
     std::string describe(std::shared_ptr<Animal> animal) override {
@@ -125,6 +140,7 @@ class CppShelter final : public Shelter {
 
    private:
     std::vector<std::thread> workers;
+    static inline std::atomic<std::int32_t> storedAlive{0};
 };
 
 // Checks declared tokens: a cancelled token never reaches checkup, treat keeps one start pending until its token cancels, and ask lends its token to a Kotlin watch.

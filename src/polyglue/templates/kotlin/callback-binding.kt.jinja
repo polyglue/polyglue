@@ -36,30 +36,27 @@ internal object {{ profile.binding(interface) }} {
         return polyglue.support.PolyGlueProvider.acquire { owner -> nativeBind(context.token, callback, owner) }
     }
 
-    // Lends a closure for one native call. A proxy lends its own reference, and a Kotlin closure gets a provider that the caller closes after the call, which native code may retain.
-    internal fun lend(value: {{ interface.cpp_name }}, lent: kotlin.collections.MutableList<java.lang.AutoCloseable>): kotlin.LongArray {
+    // Lends a closure for one native call. A proxy lends its own reference, which the exchange holds until the call returns, and a Kotlin closure gets a provider that the exchange releases after the call, which native code may retain.
+    internal fun lend(value: {{ interface.cpp_name }}, exchange: polyglue.support.PolyGlueExchange): kotlin.LongArray {
         if (value is Proxy) {
+            exchange.held.add(value.owner)
             return value.owner.borrow()
         }
 
         val provider = bind(value, polyglue.support.ServiceRegistry.context)
-        lent.add(provider)
+        exchange.lent.add(provider)
         return provider.borrow()
     }
 
     // A scoped or one-shot callback is a lease that ends with the native call, so the closure borrows it and a later call fails.
     internal fun lease(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.lease(words, offset))
 
-    // A retained callback keeps its reference until the Kotlin implementation closes the closure through java.lang.AutoCloseable.
+    // A retained callback keeps its reference until the collector frees the closure.
     internal fun retain(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.retain(words, offset))
 
-    internal class Proxy(internal val owner: polyglue.support.PolyGlueProvider) : {{ interface.cpp_name }}, java.lang.AutoCloseable {
+    internal class Proxy(internal val owner: polyglue.support.PolyGlueProvider) : {{ interface.cpp_name }} {
         override fun invoke({% for arg in invoke.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if not returns else profile.type(invoke.result) }} {
 {{ call_body(invoke, "nativeInvoke(owner.borrow(), 0, polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | indent(12, first=true) }}
-        }
-
-        override fun close() {
-            owner.close()
         }
     }
 

@@ -1,3 +1,4 @@
+import gc
 import math
 import sys
 
@@ -101,7 +102,6 @@ class AtelierChecks:
         kept = studio.remember(listener)
         Check.require(kept.heard(AtelierChecks.profile(None)) == 255, "A listener C++ returns still reaches Python")
         Check.require(listener.calls == 2, "The returned listener is the Python implementation")
-        kept.close()
 
         failing = PythonListener(PolyGlueError(PolyGlueStatus.NOT_READY))
         Check.fails(PolyGlueStatus.NOT_READY, lambda: studio.announce(failing, AtelierChecks.profile(None)), "A Python failure keeps its status through C++")
@@ -114,8 +114,8 @@ class AtelierChecks:
         Check.require(not ServiceRegistry.contains(Store), "The store slot starts empty")
 
         # A slot reference reaches whatever the slot holds at each call, so a call made while it is empty reports a missing service.
-        with ServiceRegistry.get(Store) as early:
-            Check.fails(PolyGlueStatus.MISSING_SERVICE, lambda: early.find("tea"), "A call to an empty slot reports a missing service")
+        early = ServiceRegistry.get(Store)
+        Check.fails(PolyGlueStatus.MISSING_SERVICE, lambda: early.find("tea"), "A call to an empty slot reports a missing service")
 
         Studio.install()
         store = ServiceRegistry.get(Store)
@@ -123,7 +123,6 @@ class AtelierChecks:
         store.put("tea", 3)
         Check.require(store.find("tea") == 5 and store.find("coffee") is None, "Python calls the C++ store in the slot")
         Check.require(Studio.total("tea") == 5, "C++ reads its own store from the slot")
-        store.close()
 
         python_store = PythonStore()
         ServiceRegistry.set(Store, python_store)
@@ -133,13 +132,34 @@ class AtelierChecks:
         ServiceRegistry.clear(Store)
         Check.require(not ServiceRegistry.contains(Store), "Clearing empties the slot")
 
+    # Python releases a C++ studio when it collects the last reference. release frees it at once, and a with block releases it when the block ends.
+    @staticmethod
+    def lifetimes() -> None:
+        before = Studio.alive()
+        collected = Studio.create("Gone")
+        Check.require(Studio.alive() == before + 1, "C++ counts the new studio")
+        del collected
+        gc.collect()
+        Check.require(Studio.alive() == before, "Collecting the last Python reference releases the C++ studio")
+
+        released = Studio.create("Now")
+        released.release()
+        Check.require(Studio.alive() == before, "release frees the C++ studio at once")
+        released.release()
+        Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: released.greet("Ana"), "A call through a released reference reports a stale handle")
+
+        with Studio.create("Scoped") as scoped:
+            Check.require(scoped.greet("Ana") == "Scoped, Ana", "A studio works inside a with block")
+
+        Check.require(Studio.alive() == before, "Leaving a with block releases the C++ studio")
+
     @staticmethod
     def run() -> None:
-        with Studio.create("Hello") as studio:
-            AtelierChecks.values(studio)
-            AtelierChecks.rejections(studio)
-            AtelierChecks.listeners(studio)
-
+        studio = Studio.create("Hello")
+        AtelierChecks.values(studio)
+        AtelierChecks.rejections(studio)
+        AtelierChecks.listeners(studio)
+        AtelierChecks.lifetimes()
         AtelierChecks.services()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 

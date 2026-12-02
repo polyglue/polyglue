@@ -1,6 +1,7 @@
 #ifndef POLYGLUE_EXAMPLE_JAVA_CPP_LEDGER_HPP
 #define POLYGLUE_EXAMPLE_JAVA_CPP_LEDGER_HPP
 
+#include <atomic>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -15,7 +16,21 @@ namespace app::ledger {
 // Keeps members by name and answers the Java checks.
 class CppLedger final : public Ledger {
    public:
-    explicit CppLedger(std::string owner) : storedOwner(std::move(owner)) {}
+    explicit CppLedger(std::string owner) : storedOwner(std::move(owner)) {
+        ++storedAlive;
+    }
+
+    CppLedger(const CppLedger&) = delete;
+    CppLedger& operator=(const CppLedger&) = delete;
+
+    ~CppLedger() override {
+        --storedAlive;
+    }
+
+    // The ledgers that are still alive, so a check can prove that Java released the last reference to one.
+    static std::int32_t alive() noexcept {
+        return storedAlive.load();
+    }
 
     Receipt save(Member member) override {
         const auto total = member.balance + static_cast<std::int64_t>(member.points);
@@ -47,6 +62,7 @@ class CppLedger final : public Ledger {
    private:
     std::string storedOwner;
     std::map<std::string, Member> storedMembers;
+    static inline std::atomic<std::int32_t> storedAlive{0};
 };
 
 // Completes its async operations inline, so Java receives one result and one failure.

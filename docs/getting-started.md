@@ -149,7 +149,7 @@ print(try greeter.greet(name: "Ana").text)
 _ = try greeter.announce(listener: SwiftGreetingListener(), name: "Bia")
 ```
 
-Kotlin does the same. The greeter is closeable, so `use` releases it.
+Kotlin does the same. You never release the greeter yourself: when nothing refers to it anymore, the garbage collector frees it and PolyGlue releases the C++ object behind it.
 
 ```kotlin
 import com.example.greetings.Greeter
@@ -162,13 +162,12 @@ class KotlinGreetingListener : GreetingListener {
     }
 }
 
-Greeter.create("Hello").use { greeter ->
-    println(greeter.greet("Ana").text)
-    greeter.announce(KotlinGreetingListener(), "Bia")
-}
+val greeter = Greeter.create("Hello")
+println(greeter.greet("Ana").text)
+greeter.announce(KotlinGreetingListener(), "Bia")
 ```
 
-Swift and Kotlin do not know the greeter is written in C++. They call an ordinary class or interface, and errors arrive as `PolyGlueRuntimeError`. Because `Greeter` is marked `+cpp`, Swift sees a final class and Kotlin a sealed interface: they can call it but not implement it.
+Swift and Kotlin do not know the greeter is written in C++. They call an ordinary class or interface, and errors arrive as `PolyGlueRuntimeError`. An object that holds something heavy, such as a camera, a file or a connection, can be freed at once with `release()` in Kotlin, Java, Dart, JavaScript and Python, or `Dispose()` in C#. Swift and C++ free it as soon as the last reference goes away. Because `Greeter` is marked `+cpp`, Swift sees a final class and Kotlin a sealed interface: they can call it but not implement it.
 
 How to add the generated Swift and Kotlin sources to an Xcode or Gradle project is described in the [Swift](languages/swift.md) and [Kotlin](languages/kotlin.md) guides. The complete program is in [examples/greetings](../examples/greetings).
 

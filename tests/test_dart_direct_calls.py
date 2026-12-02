@@ -53,7 +53,7 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
     assert "polyglueWriteListener(polyglueExchange, _arg1, input, 0);" in greeter_adapter
     assert "polyglueWriteGreeter(polyglueExchange, _arg1, input, 0);" in greeter_adapter
     assert "final class _Proxy extends Greeter {" in greeter_adapter
-    assert "void close() => _owner.close();" in greeter_adapter
+    assert "void release() => _owner.release();" in greeter_adapter
     assert "DartDispatch dispatchGreeter" not in greeter_adapter
     assert "import 'greetings_greeter.dart';" not in greeter_adapter
     assert "abstract interface class Listener {" in listener

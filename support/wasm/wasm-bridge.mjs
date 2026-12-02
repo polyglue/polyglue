@@ -41,7 +41,8 @@ export class WasmBridge {
     #streams = new FinalizationRegistry((source) => source.release());
     #operations = new Map();
     #scopes = [];
-    #callbacks = new FinalizationRegistry((token) => token.close());
+    // Every owning token is registered here, so the garbage collector releases its native owner once no proxy or callback references the token. The held value is the token's entry, which never references the token, and the collector cannot report a status.
+    #owners = new FinalizationRegistry((entry) => this.#module._polyglue_wasm_provider_release(...entry.words));
     #nextKey = 1;
 
     static async load(factory, options, contract) {
@@ -94,7 +95,7 @@ export class WasmBridge {
         });
     }
 
-    // Binds a JavaScript implementation as a provider for one call. The caller closes the returned owner when the call ends, and native code keeps the provider alive only while it holds its own reference.
+    // Binds a JavaScript implementation as a provider for one call. The caller releases the returned owner when the call ends, and native code keeps the provider alive only while it holds its own reference.
     lend(entryPoint, dispatch) {
         const key = this.#allocateKey();
         this.#providers.set(key, dispatch);
@@ -112,7 +113,7 @@ export class WasmBridge {
         });
     }
 
-    // Retains an owner that native code lends to a JavaScript implementation for one call, so the implementation may keep it until it closes it.
+    // Retains an owner that native code lends to a JavaScript implementation for one call, so the implementation may keep it until it releases it or the garbage collector does.
     retain(words) {
         return this.#withWords(tokenWidth, (output) => {
             this.#write(output, new BigUint64Array(tokenWidth));
@@ -134,38 +135,28 @@ export class WasmBridge {
         return token;
     }
 
-    // A retained native callback keeps its owner until close or until the function is garbage collected.
+    // A retained native callback keeps its owner until release or until the function is garbage collected, because the function holds the token.
     keep(callable, token) {
-        this.#callbacks.register(callable, token, token);
-        Object.defineProperty(callable, "close", {
-            value: () => {
-                this.#callbacks.unregister(token);
-                token.close();
-            },
-        });
+        Object.defineProperty(callable, "release", { value: () => token.release() });
         return callable;
     }
 
     // A one-shot native callback releases its owner after its only call, so a second call fails as a stale handle.
     once(callable, token) {
-        const single = (...values) => {
-            this.#callbacks.unregister(token);
-
+        return (...values) => {
             try {
                 return callable(...values);
             } finally {
-                token.close();
+                token.release();
             }
         };
-
-        this.#callbacks.register(single, token, token);
-        return single;
     }
 
     // Hands the owner of a token to native code, which releases it after delivering a result, so the token no longer owns it.
     transfer(token) {
         const entry = this.#find(token);
         this.#tokens.delete(token);
+        this.#owners.unregister(token);
         return entry.words.slice();
     }
 
@@ -174,7 +165,7 @@ export class WasmBridge {
         return this.#token(words.slice(0, tokenWidth));
     }
 
-    // Turns an AbortSignal into a native cancellation source for one call. The token words go into the call, and the call closes the source when it or its promise settles. Aborting only requests cancellation and grants no other authority.
+    // Turns an AbortSignal into a native cancellation source for one call. The token words go into the call, and the call releases the source when it or its promise settles. Aborting only requests cancellation and grants no other authority.
     cancellation(signal, lent) {
         if (!(signal instanceof AbortSignal)) {
             throw new TypeError("Expected an AbortSignal");
@@ -194,7 +185,7 @@ export class WasmBridge {
         }
 
         lent.push({
-            close: () => {
+            release: () => {
                 signal.removeEventListener("abort", request);
                 this.#module._polyglue_wasm_cancel_token_release(...token);
                 this.#module._polyglue_wasm_cancel_source_release(...source);
@@ -222,7 +213,7 @@ export class WasmBridge {
             });
 
             lent.push({
-                close: () => {
+                release: () => {
                     this.#observers.delete(key);
                     this.#module._polyglue_wasm_cancel_observer_release(...observer);
                 },
@@ -538,7 +529,7 @@ export class WasmBridge {
 
         return pending.finally(() => {
             for (const provider of lent) {
-                provider.close();
+                provider.release();
             }
         });
     }
@@ -558,7 +549,7 @@ export class WasmBridge {
             (error) => this.#finish(tokens, finishPoint, failureCode(error), 0, false, null),
         ).finally(() => {
             for (const held of lent) {
-                held.close();
+                held.release();
             }
         });
     }
@@ -741,10 +732,17 @@ export class WasmBridge {
             throw new PolyGlueError(PolyGlueStatus.InternalError);
         }
 
-        const token = { close: () => this.#close(token) };
+        const token = Object.freeze({ release: () => this.#release(token) });
+        const entry = { words, releasing: false, borrowed };
         attachmentsByToken.set(token, this);
-        this.#tokens.set(token, { words, closing: false, borrowed });
-        return Object.freeze(token);
+        this.#tokens.set(token, entry);
+
+        // A borrowed owner belongs to native code, which ends it, so only an owning token is released by the garbage collector.
+        if (!borrowed) {
+            this.#owners.register(token, entry, token);
+        }
+
+        return token;
     }
 
     #find(token) {
@@ -756,34 +754,36 @@ export class WasmBridge {
 
         const entry = this.#tokens.get(token);
 
-        if (entry === undefined || entry.closing) {
+        if (entry === undefined || entry.releasing) {
             throw new PolyGlueError(PolyGlueStatus.StaleHandle);
         }
 
         return entry;
     }
 
-    #close(token) {
+    // Releases a token once. A second release changes nothing, and a later call through the token fails as a stale handle.
+    #release(token) {
         const entry = this.#tokens.get(token);
 
-        if (entry === undefined || entry.closing) {
+        if (entry === undefined || entry.releasing) {
             return;
         }
 
-        // A borrowed owner belongs to native code, so closing it only ends the borrow.
+        // A borrowed owner belongs to native code, so releasing it only ends the borrow.
         if (entry.borrowed) {
             this.#tokens.delete(token);
             return;
         }
 
-        entry.closing = true;
+        entry.releasing = true;
 
         try {
             const status = this.#module._polyglue_wasm_provider_release(...entry.words);
             check(status);
             this.#tokens.delete(token);
+            this.#owners.unregister(token);
         } finally {
-            entry.closing = false;
+            entry.releasing = false;
         }
     }
 
@@ -864,7 +864,7 @@ export class WasmBridge {
 
             // A scoped callback that native code lent for this dispatch stops working when the dispatch returns.
             for (const token of scope) {
-                token.close();
+                token.release();
             }
         }
     }

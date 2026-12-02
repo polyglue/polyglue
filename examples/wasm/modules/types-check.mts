@@ -9,12 +9,11 @@ export async function check(createModule: (options: Record<string, unknown>) => 
     const service = bindings.Accounts.create();
     const user: User = service.find(1n);
     const role: Role = service.save(new Account(user, Role.Member));
-    const clock: Clock & { close(): void } = service.clock();
+    const clock: Clock = service.clock();
     domain.services.set(Clock, { now: () => 1n });
 
     // @ts-expect-error An account needs a domain user.
     new Account("ann", Role.Member);
 
-    clock.close();
     return Number(service.stamp({ now: () => 2n })) + role;
 }

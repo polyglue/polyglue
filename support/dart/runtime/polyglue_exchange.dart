@@ -1,7 +1,11 @@
+import 'dart:ffi';
+
 import 'dart_bridge.dart';
 
 /// Says how interface references cross one call. A caller lends its arguments and adopts its results, and an implementation retains its arguments and transfers its result.
-final class PolyGlueExchange {
+///
+/// It is Finalizable, so the generated call keeps it, and the owners it holds, reachable until the end of the scope that makes the native call. Otherwise the collector could finalize a lent proxy, and release its token, while native code still uses the words copied from it.
+final class PolyGlueExchange implements Finalizable {
   PolyGlueExchange.caller(this.bridge) : implementation = false;
 
   PolyGlueExchange.implementation(this.bridge) : implementation = true;
@@ -10,7 +14,10 @@ final class PolyGlueExchange {
   final bool implementation;
   final List<ProviderOwner> lent = <ProviderOwner>[];
 
-  /// Runs a Dart implementation and then closes the callbacks it received, because a scoped callback is valid only during the call.
+  /// The owners of the proxies a caller lends. The exchange only keeps them reachable during the call and never releases them.
+  final List<ProviderOwner> held = <ProviderOwner>[];
+
+  /// Runs a Dart implementation and then releases the callbacks it received, because a scoped callback is valid only during the call.
   R closeAfter<R>(R Function() call) {
     try {
       return call();
@@ -19,12 +26,13 @@ final class PolyGlueExchange {
     }
   }
 
-  /// Closes the Dart implementations lent for the call, or the callbacks a Dart implementation received, once the call has returned.
+  /// Releases the Dart implementations lent for the call, or the callbacks a Dart implementation received, once the call has returned.
   void close() {
     for (final owner in lent) {
-      owner.close();
+      owner.release();
     }
 
     lent.clear();
+    held.clear();
   }
 }

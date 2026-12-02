@@ -37,15 +37,14 @@ internal object RegistryChecks {
     }
 
     private fun useCppTranslator() {
-        ServiceRegistry.get(Translator::class).use { translator ->
-            check(translator.translate("hello", "pt") == "olá")
+        val translator = ServiceRegistry.get(Translator::class)
+        check(translator.translate("hello", "pt") == "olá")
 
-            try {
-                translator.translate("goodbye", "pt")
-                error("An unknown phrase must fail")
-            } catch (failure: PolyGlueRuntimeError) {
-                check(failure.status == PolyGlueStatus.InvalidArgument)
-            }
+        try {
+            translator.translate("goodbye", "pt")
+            error("An unknown phrase must fail")
+        } catch (failure: PolyGlueRuntimeError) {
+            check(failure.status == PolyGlueStatus.InvalidArgument)
         }
     }
 
@@ -80,10 +79,9 @@ internal object RegistryChecks {
             check(withPlayer > observing)
             check(withContext(Dispatchers.IO) { nativePlayMedia(url.encodeToByteArray()) } == 0)
 
-            ServiceRegistry.get(MediaPlayer::class).use { fromSlot ->
-                fromSlot.play(url)
-                fromSlot.pause()
-            }
+            val fromSlot = ServiceRegistry.get(MediaPlayer::class)
+            fromSlot.play(url)
+            fromSlot.pause()
 
             ServiceRegistry.set(MediaPlayer::class, replacement, scope)
             withTimeout(5_000) { signals.receive() }
@@ -98,8 +96,8 @@ internal object RegistryChecks {
             watcher.cancelAndJoin()
             job.cancelAndJoin()
             withContext(main) {
-                player.close()
-                replacement.close()
+                player.release()
+                replacement.release()
             }
             tone.delete()
         }

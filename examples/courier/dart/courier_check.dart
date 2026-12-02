@@ -67,19 +67,15 @@ final class DartSorter implements Sorter {
 void checkCallbacks() {
   final packer = Packer.create();
 
-  try {
-    var seen = 0;
-    check(packer.pack(5, (done, total) => ++seen < 3 && done <= total) == 2 && seen == 3, 'C++ calls a scoped Dart function during the call');
-    packer.keep((done, total) => done == 7 && total == 7);
-    check(packer.fire(7), 'C++ keeps a retained Dart function and calls it during a later call');
-    packer.forget();
-    check(packer.once((value) => '$value!', 'go') == 'go!', 'C++ calls a one-shot Dart function once and the second call fails');
-    packer.escape((done, total) => true);
-    check(packer.stale() == PolyGlueStatus.staleHandle.code, 'A scoped Dart function C++ keeps past its call is stale');
-    check(packer.check(DartSorter()) == 'ok', 'A Dart implementation calls the scoped C++ lambdas it receives');
-  } finally {
-    packer.close();
-  }
+  var seen = 0;
+  check(packer.pack(5, (done, total) => ++seen < 3 && done <= total) == 2 && seen == 3, 'C++ calls a scoped Dart function during the call');
+  packer.keep((done, total) => done == 7 && total == 7);
+  check(packer.fire(7), 'C++ keeps a retained Dart function and calls it during a later call');
+  packer.forget();
+  check(packer.once((value) => '$value!', 'go') == 'go!', 'C++ calls a one-shot Dart function once and the second call fails');
+  packer.escape((done, total) => true);
+  check(packer.stale() == PolyGlueStatus.staleHandle.code, 'A scoped Dart function C++ keeps past its call is stale');
+  check(packer.check(DartSorter()) == 'ok', 'A Dart implementation calls the scoped C++ lambdas it receives');
 }
 
 Future<void> main(List<String> arguments) async {

@@ -15,7 +15,13 @@ public object ServiceRegistry {
         }
 
     internal fun setProvider(bind: (PolyGlueContext) -> PolyGlueProvider, publish: (LongArray) -> Int) {
-        bind(context).use { owner -> PolyGlueRuntimeError.check(publish(owner.borrow())) }
+        val owner = bind(context)
+
+        try {
+            PolyGlueRuntimeError.check(publish(owner.borrow()))
+        } finally {
+            owner.release()
+        }
     }
 
     internal fun lookUp(publish: (LongArray) -> Int): PolyGlueProvider = PolyGlueProvider.acquire(publish)

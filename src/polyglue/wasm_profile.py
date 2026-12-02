@@ -100,7 +100,7 @@ class WasmProfile:
                 continue
 
             for operation in interface.operations:
-                if operation.cpp_name in {"close", "then"}:
+                if operation.cpp_name in {"release", "then"}:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript method name: {operation.cpp_name}", span)
 
             # The static operations live on the object that also names the service slot, so they cannot use its name property.
@@ -273,11 +273,11 @@ class WasmProfile:
 
         return "bigint" if TYPES[native_type.c_name][0] == 64 else "number"
 
-    # A returned interface reference is a proxy that the caller closes.
+    # A returned interface reference is a proxy that the caller may release before the garbage collector does.
     @staticmethod
     def js_result_type(native_type: NativeType) -> str:
         if native_type.interface:
-            return f"{native_type.cpp_name} & {{ close(): void }}"
+            return f"{native_type.cpp_name} & {{ release(): void }}"
 
         return WasmProfile.js_type(native_type)
 
@@ -321,7 +321,7 @@ class WasmProfile:
     def cancellation_index(operation: NativeOperation) -> int:
         return next((index for index, argument in enumerate(operation.arguments, 1) if argument.type.cancellation), 0)
 
-    # A JavaScript implementation observes a cancellation token only while its call runs, so its dispatch closes what the exchange holds.
+    # A JavaScript implementation observes a cancellation token only while its call runs, so its dispatch releases what the exchange holds.
     @staticmethod
     def observes(operation: NativeOperation) -> bool:
         return any(argument.type.cancellation for argument in operation.arguments)

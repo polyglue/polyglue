@@ -1,13 +1,17 @@
 package polyglue.support
 
 // Says how interface references cross one call. A caller lends its arguments and adopts its results, and an implementation retains its arguments and transfers its result.
-internal class PolyGlueExchange private constructor(internal val implementation: Boolean) : AutoCloseable {
-    internal val lent = ArrayList<AutoCloseable>()
+internal class PolyGlueExchange private constructor(internal val implementation: Boolean) {
+    // The providers bound for the call, which the exchange releases once the call has returned.
+    internal val lent = ArrayList<PolyGlueProvider>()
 
-    // Closes the providers lent for the call, once the call has returned.
-    override fun close() {
-        lent.forEach { it.close() }
+    // The references a caller lends from its arguments. Holding them keeps their owner words reachable until the call returns, so the collector cannot release them during the call.
+    internal val held = ArrayList<PolyGlueProvider>()
+
+    internal fun release() {
+        lent.forEach { it.release() }
         lent.clear()
+        held.clear()
     }
 
     internal companion object {

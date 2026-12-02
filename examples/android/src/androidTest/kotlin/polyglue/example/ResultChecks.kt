@@ -19,17 +19,16 @@ internal object ResultChecks {
         withTimeout(15_000) {
             check(nativeSetCpp() == 0)
 
-            ServiceRegistry.get(LoginService::class).use { login ->
-                val email = "name\u0000é🌐@example.org"
-                val accepted = login.login(email, "test")
-                check(accepted is PolyGlueResult.Success && accepted.value.userId == email)
-                check(login.login(email, "") == PolyGlueResult.Failure(LoginError.InvalidCredentials))
-                check(login.logout() == PolyGlueResult.Success(Unit))
-                check(login.validate(email) == PolyGlueResult.Success(42))
-                check(login.validate("") == PolyGlueResult.Failure(42))
-                val failure = runCatching { login.login("", "test") }.exceptionOrNull()
-                check(failure is PolyGlueRuntimeError && failure.status == PolyGlueStatus.ProviderFailed)
-            }
+            val login = ServiceRegistry.get(LoginService::class)
+            val email = "name\u0000é🌐@example.org"
+            val accepted = login.login(email, "test")
+            check(accepted is PolyGlueResult.Success && accepted.value.userId == email)
+            check(login.login(email, "") == PolyGlueResult.Failure(LoginError.InvalidCredentials))
+            check(login.logout() == PolyGlueResult.Success(Unit))
+            check(login.validate(email) == PolyGlueResult.Success(42))
+            check(login.validate("") == PolyGlueResult.Failure(42))
+            val failure = runCatching { login.login("", "test") }.exceptionOrNull()
+            check(failure is PolyGlueRuntimeError && failure.status == PolyGlueStatus.ProviderFailed)
 
             ServiceRegistry.set(LoginService::class, KotlinLogin(), this)
             check(withContext(Dispatchers.IO) { nativeVerify() } == 0)

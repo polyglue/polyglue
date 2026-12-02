@@ -51,6 +51,7 @@ interface Notifier +cpp +java {
 /// The ledger is implemented in C++. Java creates it with a static factory and calls it directly.
 interface Ledger +cpp {
     static create(owner: string): Ledger;
+    static alive(): int32;
     save(member: Member): Receipt;
     find(name: string): optional<Member>;
     count(): uint32;

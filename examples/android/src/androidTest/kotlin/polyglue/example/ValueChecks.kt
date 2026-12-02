@@ -20,31 +20,29 @@ internal object ValueChecks {
         // Invalid UTF-8 is rejected by the C call, and the JNI call raises that failure with its details.
         checkStatus(PolyGlueStatus.InvalidArgument) { invokeText(arrayOf(byteArrayOf(-64, -128))) }
 
-        ServiceRegistry.get(Store::class).use { store ->
-            val text = "\uFEFFe\u0301\u0000\uD83D\uDCA1"
-            val bytes = byteArrayOf(-1, 0, -128)
-            val original = bytes.copyOf()
-            val header = Header(text, true)
-            val packet = Packet(original, header)
-            original[0] = 0
-            packet.payload[0] = 0
-            check(packet.payload.contentEquals(bytes))
-            val output = store.echo(packet)
-            check(output == packet && output.hashCode() == packet.hashCode())
-            output.payload[0] = 0
-            check(output.payload.contentEquals(bytes))
-            check(store.text(text) == text && store.length(text) == 11uL)
-            check(store.binary(bytes).contentEquals(bytes))
-            check(store.text("").isEmpty() && store.binary(ByteArray(0)).isEmpty())
-            checkStatus(PolyGlueStatus.InvalidArgument) { store.text("\uD800") }
-            checkStatus(PolyGlueStatus.InvalidDescriptor) { store.text("bad result") }
-        }
+        val store = ServiceRegistry.get(Store::class)
+        val text = "\uFEFFe\u0301\u0000\uD83D\uDCA1"
+        val bytes = byteArrayOf(-1, 0, -128)
+        val original = bytes.copyOf()
+        val header = Header(text, true)
+        val packet = Packet(original, header)
+        original[0] = 0
+        packet.payload[0] = 0
+        check(packet.payload.contentEquals(bytes))
+        val output = store.echo(packet)
+        check(output == packet && output.hashCode() == packet.hashCode())
+        output.payload[0] = 0
+        check(output.payload.contentEquals(bytes))
+        check(store.text(text) == text && store.length(text) == 11uL)
+        check(store.binary(bytes).contentEquals(bytes))
+        check(store.text("").isEmpty() && store.binary(ByteArray(0)).isEmpty())
+        checkStatus(PolyGlueStatus.InvalidArgument) { store.text("\uD800") }
+        checkStatus(PolyGlueStatus.InvalidDescriptor) { store.text("bad result") }
 
         ServiceRegistry.set(Store::class, KotlinValueStore())
 
-        ServiceRegistry.get(Store::class).use { store ->
-            checkStatus(PolyGlueStatus.InvalidDescriptor) { store.text("invalid Kotlin result") }
-        }
+        val kotlinStore = ServiceRegistry.get(Store::class)
+        checkStatus(PolyGlueStatus.InvalidDescriptor) { kotlinStore.text("invalid Kotlin result") }
 
         check(verifyKotlin() == 0)
         ServiceRegistry.clear(Store::class)

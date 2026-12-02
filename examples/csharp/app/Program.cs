@@ -22,6 +22,7 @@ public static class Program
 
     private static void VerifyLedger()
     {
+        // The garbage collector releases a reference you stop using. A using declaration disposes this one at once when the method ends.
         using var ledger = Ledger.Create("Ana");
         Expect.True(ledger.Holder() == "Ana", "A static factory reaches the C++ implementation");
 
@@ -51,7 +52,7 @@ public static class Program
 
     private static void VerifyServices()
     {
-        using var ledger = Ledger.Create("Bia");
+        var ledger = Ledger.Create("Bia");
         ServiceRegistry.Clear<Clock>();
         Expect.True(!ServiceRegistry.Contains<Clock>(), "An empty slot reports no implementation");
 
@@ -70,7 +71,7 @@ public static class Program
 
     private static async Task VerifyBankAsync()
     {
-        using var bank = ServiceRegistry.Get<Bank>();
+        var bank = ServiceRegistry.Get<Bank>();
         var settled = await bank.SettleAsync(3);
         Expect.True(settled == new Amount(300, "BRL"), "An async C++ result reaches C# through a Task");
         await bank.CloseAsync();

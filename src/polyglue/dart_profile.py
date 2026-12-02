@@ -173,6 +173,12 @@ class DartProfile:
         if members & RESERVED_MEMBERS:
             raise SemanticError("DART_NAME_COLLISION", f"Dart bindings reserve the member name: {min(members & RESERVED_MEMBERS)}", span)
 
+        # A reference to an interface Dart only calls has release(), so its own operations cannot take that name.
+        released = sorted(interface.cpp_name for interface in plan.interfaces if DartProfile.call_only(interface) and any(operation.cpp_name == "release" for operation in interface.operations))
+
+        if released:
+            raise SemanticError("DART_NAME_COLLISION", f"Dart references reserve release, which {released[0]} declares as an operation", span)
+
         imported_interfaces = {name: interface for dependency in self.imports.values() for name, interface in dependency.interfaces.items()}
         imported_records = {name: record for dependency in self.imports.values() for name, record in dependency.records.items()}
         self.interfaces = imported_interfaces | {interface.c_name: interface for interface in plan.interfaces if not interface.statics_of}

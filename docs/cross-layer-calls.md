@@ -234,29 +234,25 @@ NSLog(@"%@", [shared greet:@"Bia" error:&error]);
 ```kotlin
 import com.example.network.Greeter
 
-Greeter.create("Hi").use { greeter ->
-    println(greeter.greet("Ana"))
-}
+val greeter = Greeter.create("Hi")
+println(greeter.greet("Ana"))
 
-Greeter.shared().use { shared ->
-    println(shared.greet("Bia"))
-}
+val shared = Greeter.shared()
+println(shared.greet("Bia"))
 ```
 
-`use` releases your reference. `shared` still returns the same C++ object on the next call.
+The garbage collector releases your reference when nothing refers to it anymore. `shared` still returns the same C++ object on the next call.
 
 ☕ **Java**
 
 ```java
 import com.example.network.java.Greeter;
 
-try (Greeter greeter = Greeter.create("Hi")) {
-    System.out.println(greeter.greet("Ana"));
-}
+Greeter greeter = Greeter.create("Hi");
+System.out.println(greeter.greet("Ana"));
 
-try (Greeter shared = Greeter.shared()) {
-    System.out.println(shared.greet("Bia"));
-}
+Greeter shared = Greeter.shared();
+System.out.println(shared.greet("Bia"));
 ```
 
 🎯 **Dart**
@@ -268,11 +264,9 @@ final bindings = NativeBindings.attach(DynamicLibrary.open(path));
 
 final greeter = Greeter.create('Hi');
 print(greeter.greet('Ana'));
-greeter.close();
 
 final shared = Greeter.shared();
 print(shared.greet('Bia'));
-shared.close();
 ```
 
 🟨 **JavaScript / TypeScript**
@@ -282,11 +276,9 @@ const { services, Greeter } = await loadBindings(createModule);
 
 const greeter = Greeter.create("Hi");
 console.log(greeter.greet("Ana"));
-greeter.close();
 
 const shared = Greeter.shared();
 console.log(shared.greet("Bia"));
-shared.close();
 ```
 
 In JavaScript the static functions live on the object `loadBindings` returns.
@@ -296,11 +288,11 @@ In JavaScript the static functions live on the object `loadBindings` returns.
 ```python
 from network.api import Greeter
 
-with Greeter.create("Hi") as greeter:
-    print(greeter.greet("Ana"))
+greeter = Greeter.create("Hi")
+print(greeter.greet("Ana"))
 
-with Greeter.shared() as shared:
-    print(shared.greet("Bia"))
+shared = Greeter.shared()
+print(shared.greet("Bia"))
 ```
 
 🟪 **C#**
@@ -308,14 +300,14 @@ with Greeter.shared() as shared:
 ```csharp
 using Example.Network;
 
-using (var greeter = Greeter.Create("Hi"))
-{
-    Console.WriteLine(greeter.Greet("Ana"));
-}
+var greeter = Greeter.Create("Hi");
+Console.WriteLine(greeter.Greet("Ana"));
 
-using var shared = Greeter.Shared();
+var shared = Greeter.Shared();
 Console.WriteLine(shared.Greet("Bia"));
 ```
+
+> 💡 You never release a reference yourself. The garbage collector, or the last reference in Swift, Objective-C and C++, releases it. When an object holds something heavy, such as a camera, a file or a connection, `release()` frees it at once in Kotlin, Java, Dart, JavaScript and Python, and `Dispose()` does in C#.
 
 > 💡 A static function can return any interface. On C, C++ and Swift it can also return an interface that has `async` operations. The other languages cannot receive an interface with `async` operations as a value yet, so on this page the async `HttpClient` is reached through a service slot.
 
@@ -468,10 +460,9 @@ import com.example.network.get
 import polyglue.support.ServiceRegistry
 
 scope.launch {
-    ServiceRegistry.get(HttpClient::class).use { client ->
-        val response = client.fetch("https://example.com")
-        println("${response.status} ${response.body}")
-    }
+    val client = ServiceRegistry.get(HttpClient::class)
+    val response = client.fetch("https://example.com")
+    println("${response.status} ${response.body}")
 }
 ```
 
@@ -482,13 +473,12 @@ import com.example.network.java.HttpClient;
 import com.example.network.java.HttpResponse;
 import polyglue.support.ServiceRegistry;
 
-try (HttpClient client = ServiceRegistry.get(HttpClient.class)) {
-    HttpResponse response = client.fetch("https://example.com").get();
-    System.out.println(response.status() + " " + response.body());
-}
+HttpClient client = ServiceRegistry.get(HttpClient.class);
+HttpResponse response = client.fetch("https://example.com").get();
+System.out.println(response.status() + " " + response.body());
 ```
 
-`fetch` returns a `CompletableFuture`, so you can also chain it with `thenApply` or `thenAccept`, and keep the client open until it finishes. Cancelling the future cancels the native operation.
+`fetch` returns a `CompletableFuture`, so you can also chain it with `thenApply` or `thenAccept`. Cancelling the future cancels the native operation.
 
 🎯 **Dart**
 
@@ -506,7 +496,6 @@ import { HttpClient } from "./generated/network.mjs";
 const client = services.get(HttpClient);
 const response = await client.fetch("https://example.com");
 console.log(response.status, response.body);
-client.close();
 ```
 
 🐍 **Python**
@@ -520,7 +509,7 @@ Only genuinely async operations get the `Async` suffix. Each one takes an option
 ```csharp
 using PolyGlue;
 
-using var client = ServiceRegistry.Get<HttpClient>();
+var client = ServiceRegistry.Get<HttpClient>();
 var response = await client.FetchAsync("https://example.com");
 Console.WriteLine($"{response.Status} {response.Body}");
 ```
@@ -748,15 +737,13 @@ try ServiceRegistry.get(Logger.self).log(message: "Started")
 🤖 **Kotlin**
 
 ```kotlin
-ServiceRegistry.get(Logger::class).use { logger -> logger.log("Started") }
+ServiceRegistry.get(Logger::class).log("Started")
 ```
 
 ☕ **Java**
 
 ```java
-try (Logger logger = ServiceRegistry.get(Logger.class)) {
-    logger.log("Started");
-}
+ServiceRegistry.get(Logger.class).log("Started");
 ```
 
 🎯 **Dart**
@@ -768,16 +755,13 @@ bindings.services.get<Logger>().log('Started');
 🟨 **JavaScript / TypeScript**
 
 ```ts
-const logger = services.get(Logger);
-logger.log("Started");
-logger.close();
+services.get(Logger).log("Started");
 ```
 
 🐍 **Python**
 
 ```python
-with ServiceRegistry.get(Logger) as logger:
-    logger.log("Started")
+ServiceRegistry.get(Logger).log("Started")
 ```
 
 🟪 **C#**

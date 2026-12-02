@@ -57,35 +57,31 @@ Future<void> main(List<String> args) async {
     checkDuplicates();
     final keeper = Keeper.create();
 
-    try {
-      final first = sample('abc', [1, -2, 2147483647], [0.5, -0.0]);
-      final second = sample('odd', [-2147483648], [1e300]);
-      final evens = {BigInt.two, BigInt.parse('-9223372036854775808')};
-      final none = <BigInt>{};
-      final grouped = {'even': evens, 'none': none};
-      final shelf = Shelf({'apple', 'pear', ''}, {'apple': 2, 'pear': -1}, {BigInt.zero, BigInt.parse('18446744073709551615')}, {Color.Green, Color.Red}, {7: first, -7: second}, grouped, [first, second]);
-      final echoed = keeper.echo(shelf);
-      check(echoed == shelf, 'A record with sets, maps, nested sets and samples round-trips exactly');
-      check(echoed.samples[7]!.values[2] == 2147483647 && echoed.samples[-7]!.weights[0] == 1e300, 'Arrays after an odd-length string keep their values');
-      check(echoed.history[0].weights[1].isNegative && echoed.history[0].label == 'abc', 'A list of samples keeps -0 and its labels');
-      check(throws<UnsupportedError>(() => echoed.names.add('plum')) && throws<UnsupportedError>(() => echoed.counts['plum'] = 1), 'Received sets and maps cannot change');
+    final first = sample('abc', [1, -2, 2147483647], [0.5, -0.0]);
+    final second = sample('odd', [-2147483648], [1e300]);
+    final evens = {BigInt.two, BigInt.parse('-9223372036854775808')};
+    final none = <BigInt>{};
+    final grouped = {'even': evens, 'none': none};
+    final shelf = Shelf({'apple', 'pear', ''}, {'apple': 2, 'pear': -1}, {BigInt.zero, BigInt.parse('18446744073709551615')}, {Color.Green, Color.Red}, {7: first, -7: second}, grouped, [first, second]);
+    final echoed = keeper.echo(shelf);
+    check(echoed == shelf, 'A record with sets, maps, nested sets and samples round-trips exactly');
+    check(echoed.samples[7]!.values[2] == 2147483647 && echoed.samples[-7]!.weights[0] == 1e300, 'Arrays after an odd-length string keep their values');
+    check(echoed.history[0].weights[1].isNegative && echoed.history[0].label == 'abc', 'A list of samples keeps -0 and its labels');
+    check(throws<UnsupportedError>(() => echoed.names.add('plum')) && throws<UnsupportedError>(() => echoed.counts['plum'] = 1), 'Received sets and maps cannot change');
 
-      final merged = keeper.merge({1, 2, 3}, {3, 4, -5});
-      check(merged.length == 5 && merged.containsAll([1, 2, 3, 4, -5]), 'C++ merges two sets');
-      check(keeper.merge({}, {}).isEmpty, 'Empty sets round-trip');
+    final merged = keeper.merge({1, 2, 3}, {3, 4, -5});
+    check(merged.length == 5 && merged.containsAll([1, 2, 3, 4, -5]), 'C++ merges two sets');
+    check(keeper.merge({}, {}).isEmpty, 'Empty sets round-trip');
 
-      final inverted = keeper.invert({'a': 1, 'b': 2, 'c': 1});
-      check(inverted.length == 2 && inverted[1]!.length == 2 && inverted[1]!.containsAll(['a', 'c']) && inverted[2]!.single == 'b', 'C++ returns a map of sets');
+    final inverted = keeper.invert({'a': 1, 'b': 2, 'c': 1});
+    check(inverted.length == 2 && inverted[1]!.length == 2 && inverted[1]!.containsAll(['a', 'c']) && inverted[2]!.single == 'b', 'C++ returns a map of sets');
 
-      final counts = keeper.countWith(DartCounter(), ['x', 'y', 'x', 'x']);
-      check(counts.length == 2 && counts['x'] == 3 && counts['y'] == 1, 'C++ calls a Dart counter that returns a map');
-      final kept = keeper.keepWith(DartCounter(), {Color.Red, Color.Blue, Color.Green});
-      check(kept.length == 2 && kept.contains(Color.Red) && kept.contains(Color.Green), 'C++ passes a set to a Dart implementation and receives its set');
+    final counts = keeper.countWith(DartCounter(), ['x', 'y', 'x', 'x']);
+    check(counts.length == 2 && counts['x'] == 3 && counts['y'] == 1, 'C++ calls a Dart counter that returns a map');
+    final kept = keeper.keepWith(DartCounter(), {Color.Red, Color.Blue, Color.Green});
+    check(kept.length == 2 && kept.contains(Color.Red) && kept.contains(Color.Green), 'C++ passes a set to a Dart implementation and receives its set');
 
-      check(keeper.findById(42) == 'id 42' && keeper.findByName('four') == 4, 'Each overload has its own Dart name');
-    } finally {
-      keeper.close();
-    }
+    check(keeper.findById(42) == 'id 42' && keeper.findByName('four') == 4, 'Each overload has its own Dart name');
 
     await bindings.drainCallbacks();
   } finally {

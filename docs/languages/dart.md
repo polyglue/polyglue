@@ -78,7 +78,7 @@ final bindings = NativeBindings.attach(library);
 final services = bindings.services;
 ```
 
-Close everything in reverse order when you are done. Call `await services.close()`, then `await bindings.drainCallbacks()` if Dart set an implementation, and then `bindings.close()`.
+Close the bindings in reverse order when you are done. Call `await services.close()`, then `await bindings.drainCallbacks()` if Dart set an implementation, and then `bindings.close()`. The objects you get from calls need no closing, because the garbage collector frees them.
 
 The full commands that CI runs, including `dart pub get` and an AOT build with `dart compile exe`, are in the Values step of [.github/workflows/dart.yml](../../.github/workflows/dart.yml).
 
@@ -473,7 +473,6 @@ interface Catalog +cpp {
 final catalog = Catalog.create();
 final modes = catalog.modes([Mode.Pending, Mode.Active]);
 final grants = catalog.grants([Access.Read, Access.Write | Access.Remote]);
-catalog.close();
 ```
 
 Lists of records, variants, optionals and other lists work too. Each list crosses as one packed value, and every element goes through its own record or variant conversion. This comes from [studio_check.dart](../../examples/dart/studio/studio_check.dart).
@@ -493,7 +492,6 @@ interface Studio +cpp {
 ```dart
 final studio = Studio.create();
 final tags = studio.reverse([Tag('one', 1), Tag('two', 2)]);
-studio.close();
 ```
 
 A `list<optional<Tag>>` keeps its absent elements as `null`. Lists of interface references, and lists of records that hold them, are not available yet.
@@ -535,7 +533,6 @@ interface Keeper +cpp {
 final keeper = Keeper.create();
 final words = keeper.invert({'a': 1, 'b': 2, 'c': 1});
 print(words[1]); // {a, c}
-keeper.close();
 ```
 
 ### Dates and times
@@ -652,23 +649,53 @@ interface GreetingListener +cpp +dart {
 ```dart
 final bindings = NativeBindings.attach(library);
 final greeter = Greeter.create('Hello');
-
-try {
-  print(greeter.greet('Ana').text);
-  greeter.announce(DartGreetingListener(), 'Bia');
-} finally {
-  greeter.close();
-}
+print(greeter.greet('Ana').text);
+greeter.announce(DartGreetingListener(), 'Bia');
 ```
 
 - A static operation is a static method on the type. It calls native code through the bindings that this isolate attached last, and it fails with `PolyGlueStatus.notReady` before `NativeBindings.attach`.
-- An interface that Dart does not implement is an `abstract final class`, so only the generated proxy extends it. Close a reference you receive when you no longer need it.
+- An interface that Dart does not implement is an `abstract final class`, so only the generated proxy extends it. You do not need to release it. See [Release a native object now](#release-a-native-object-now).
 - Pass a Dart implementation of a `+dart` interface as an ordinary argument. It stays bound for that call, and C++ can call it back during the call.
-- A Dart implementation can take and return interfaces. It receives a C++ object as its own reference, so close it when it is done with it. Returning an object hands that reference to the caller, so do not use or close it afterwards. Dart receives only interfaces it calls, never one it may implement.
+- A Dart implementation can take and return interfaces. It receives a C++ object as its own reference, which the collector frees when the implementation drops it. Returning an object hands that reference to the caller, so do not use or release it afterwards. Dart receives only interfaces it calls, never one it may implement.
 - `services.set` exists only for an interface that Dart may implement: one that names `+dart` or has no markers.
-- An interface can also sit inside a record or an optional. Dart keeps the implementations in a record it passes bound until the call returns, and a record a call returns holds references that Dart closes. Dart reads only records whose interfaces are ones it calls.
+- An interface can also sit inside a record or an optional. Dart keeps the implementations in a record it passes bound until the call returns, and a record a call returns holds references that the collector frees. Dart reads only records whose interfaces are ones it calls.
 - An async operation takes and returns interfaces directly. The implementations Dart passes stay bound until the `Future` completes. This comes from [mailbox_check.dart](../../examples/mailbox/dart/mailbox_check.dart).
 - An interface with only static operations, such as `interface Setup +cpp { static install(): void; }`, is a class with static methods and no instances or service slot: `Setup.install()`.
+
+### Release a native object now
+
+A reference to an object that another language implements, such as the `Greeter` above, holds that object alive. You do not need to free it. When Dart no longer uses the reference, the garbage collector finds it and frees the native object for you. This happens in native code during collection, so no Dart code runs on another thread.
+
+Call `release()` only when the object holds something heavy, such as a camera, an open file or a network connection, and you want it freed now instead of whenever the collector runs. After `release()`:
+
+- The native object is freed at once if nothing else holds it.
+- A second `release()` does nothing.
+- A call through the released reference fails with `PolyGlueStatus.staleHandle`.
+
+This comes from [studio_check.dart](../../examples/dart/studio/studio_check.dart).
+
+```idl
+interface Studio +cpp {
+    static create(): Studio;
+    reverse(tags: list<Tag>): list<Tag>;
+}
+```
+
+```cpp
+std::shared_ptr<app::studio::Studio> app::studio::Studio::create() {
+    return std::make_shared<CppStudio>();
+}
+```
+
+```dart
+final studio = Studio.create();
+studio.reverse([Tag('one', 1)]);
+
+// The studio holds nothing heavy, so the collector frees it. Release frees it now.
+studio.release();
+```
+
+`release()` exists only on interfaces that Dart calls and cannot implement. A Dart implementation is an ordinary Dart object, so Dart frees it like any other.
 
 ### Async operations
 
@@ -734,7 +761,7 @@ packer.keep((done, total) => done == total);
 
 - Dart passes a function with any lifetime: `scoped`, `retained` or `one-shot`. Native code calls it only while the isolate is calling into native code, because a Dart function runs only on its own isolate.
 - A scoped function that native code keeps past its call is stale, and calling it fails with `PolyGlueStatus.staleHandle`. A one-shot function fails with `PolyGlueStatus.invalidState` on its second call.
-- A Dart implementation receives a callback from another language as a Dart function, valid only during its call. It receives only scoped callbacks, because a Dart function cannot be closed explicitly. Generation fails for a `retained` or `one-shot` callback in an interface that Dart implements.
+- A Dart implementation receives a callback from another language as a Dart function, valid only during its call. It receives only scoped callbacks, because a Dart function cannot be released explicitly. Generation fails for a `retained` or `one-shot` callback in an interface that Dart implements.
 
 ### Results
 

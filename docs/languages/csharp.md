@@ -78,7 +78,7 @@ Every value is checked when it crosses. An enum value the IDL does not declare, 
 
 ## Call C++
 
-An interface implemented only in C++ (`+cpp`) is a sealed class. You get one from a static factory or from another call, and you dispose it when you are done:
+An interface implemented only in C++ (`+cpp`) is a sealed class. You get one from a static factory or from another call:
 
 ```idl
 interface Ledger +cpp {
@@ -89,7 +89,7 @@ interface Ledger +cpp {
 ```
 
 ```csharp
-using var ledger = Ledger.Create("Ana");
+var ledger = Ledger.Create("Ana");
 ledger.Add(new Entry("rent", new Amount(150_000, "BRL"), Kind.Expense, Marks.Starred, null, null, 0, 0));
 var rent = ledger.Find("rent");
 ```
@@ -102,7 +102,24 @@ std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string hol
 }
 ```
 
-Disposing releases the native reference. If you forget, the finalizer releases it later.
+## Release a reference
+
+A reference to a C++ object keeps that object alive. You do not need to free it. When your code no longer uses the reference, the garbage collector finalizes it and PolyGlue releases the C++ object.
+
+Call `Dispose()` only when the object holds something heavy, such as a camera, a file or a network connection, and you want it freed now instead of whenever the collector runs:
+
+```csharp
+var camera = Ledger.Create("Camera");
+camera.Add(new Entry("rent", new Amount(150_000, "BRL"), Kind.Expense, Marks.Starred, null, null, 0, 0));
+camera.Dispose();
+```
+
+`Dispose()` releases the native reference at once, and calling it again does nothing. A `using` declaration is the same as calling `Dispose()` when the scope ends:
+
+```csharp
+using var ledger = Ledger.Create("Ana");
+ledger.Add(new Entry("rent", new Amount(150_000, "BRL"), Kind.Expense, Marks.Starred, null, null, 0, 0));
+```
 
 ## Implement in C#
 
@@ -157,7 +174,7 @@ interface Bank +cpp {
 ```
 
 ```csharp
-using var bank = ServiceRegistry.Get<Bank>();
+var bank = ServiceRegistry.Get<Bank>();
 var amount = await bank.SettleAsync(3);
 ```
 

@@ -24,22 +24,18 @@ Future<void> main(List<String> args) async {
   try {
     final desk = Desk.create();
 
-    try {
-      final book = shelf.Book('Dune', 412);
-      final extra = shelf.Book('Odes', 90);
-      final loan = desk.lend(Loan(book, shelf.Genre.Novel, shelf.Mark.Signed, [extra]));
-      check(loan.book == shelf.Book('Dune', 824) && loan.genre == shelf.Genre.Poetry, 'C++ changes the imported record and enum');
-      check(loan.marks == (shelf.Mark.Signed | shelf.Mark.Rare), 'C++ combines the imported flags');
-      check(loan.extras.length == 2 && loan.extras.last == shelf.Book('Dune', 824) && loan.spare == extra, 'A list and an optional of the imported record cross both ways');
-      check(desk.read(DartReader(), book) == 4160, 'C++ calls a Dart implementation of the imported interface');
+    final book = shelf.Book('Dune', 412);
+    final extra = shelf.Book('Odes', 90);
+    final loan = desk.lend(Loan(book, shelf.Genre.Novel, shelf.Mark.Signed, [extra]));
+    check(loan.book == shelf.Book('Dune', 824) && loan.genre == shelf.Genre.Poetry, 'C++ changes the imported record and enum');
+    check(loan.marks == (shelf.Mark.Signed | shelf.Mark.Rare), 'C++ combines the imported flags');
+    check(loan.extras.length == 2 && loan.extras.last == shelf.Book('Dune', 824) && loan.spare == extra, 'A list and an optional of the imported record cross both ways');
+    check(desk.read(DartReader(), book) == 4160, 'C++ calls a Dart implementation of the imported interface');
 
-      final Label label = desk.label(book);
-      check(label == TallyString('Dune', 412), 'A specialize name is a typedef of its instance class');
-      final counts = [TallyInt32(3, 1), TallyInt32(4, 2)];
-      check(desk.tally(counts) == TallyInt32(7, 3), 'Each generic instance is its own class named from its arguments');
-    } finally {
-      desk.close();
-    }
+    final Label label = desk.label(book);
+    check(label == TallyString('Dune', 412), 'A specialize name is a typedef of its instance class');
+    final counts = [TallyInt32(3, 1), TallyInt32(4, 2)];
+    check(desk.tally(counts) == TallyInt32(7, 3), 'Each generic instance is its own class named from its arguments');
   } finally {
     await bindings.drainCallbacks();
     bindings.close();

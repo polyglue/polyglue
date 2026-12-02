@@ -11,13 +11,12 @@ import sample.camera.PixelFormat
 // Kotlin lends native DataRef storage to the C++ grayscale as a read view, a write view and a frame field. A ByteArray enters and leaves only through an explicit copy, so every PolyGlue copy is counted.
 object CameraChecks {
     fun verify() {
-        ImageProcessor.create().use { processor ->
-            verifyFixture(processor, FrameLayout(4, 3, 12, PixelFormat.Rgb8))
-            verifyFixture(processor, FrameLayout(5, 3, 17, PixelFormat.Rgb8))
-            verifyFixture(processor, FrameLayout(2, 2, 12, PixelFormat.Rgba8))
-            verifyFixture(processor, FrameLayout(3, 3, 13, PixelFormat.Bgra8))
-            verifyInvalid(processor)
-        }
+        val processor = ImageProcessor.create()
+        verifyFixture(processor, FrameLayout(4, 3, 12, PixelFormat.Rgb8))
+        verifyFixture(processor, FrameLayout(5, 3, 17, PixelFormat.Rgb8))
+        verifyFixture(processor, FrameLayout(2, 2, 12, PixelFormat.Rgba8))
+        verifyFixture(processor, FrameLayout(3, 3, 13, PixelFormat.Bgra8))
+        verifyInvalid(processor)
 
         println("Kotlin camera passed")
     }

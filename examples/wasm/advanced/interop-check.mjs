@@ -31,7 +31,6 @@ function verifyInheritance(api, keeper) {
     const local = { name: () => "Bo", legs: () => 3, bark: () => "yip" };
     check(api.Dog.cast(local) === local && api.Dog.cast({ name: () => "x" }) === null, "A JavaScript object casts only when it implements every operation");
     check(keeper.describe(local) === "Bo has 3 legs", "A JavaScript Dog crosses as an Animal and C++ calls its inherited operation");
-    named.close();
 }
 
 // A specialize alias and the concrete classes of generic records cross in both directions.
@@ -57,7 +56,6 @@ async function verifyCancellation(api, bindings) {
     await turn();
     controller.abort();
     await rejects(hasStatus(api.PolyGlueStatus.Cancelled), () => pending, "Aborting later cancels the pending async call");
-    timer.close();
 }
 
 // A C++ stream is an AsyncIterable with demand and ordering, an early break cancels it, and a JavaScript AsyncIterable crosses through C++ and back.
@@ -124,5 +122,4 @@ export async function verifyInterop(createModule, api) {
     verifyGenerics(api, keeper);
     await verifyCancellation(api, bindings);
     await verifyStreams(api, keeper);
-    keeper.close();
 }

@@ -27,6 +27,8 @@ interface Sorter +dart {
 
 interface Studio +cpp {
     static create(): Studio;
+    /// Counts the C++ studios that are still alive.
+    static live(): int32;
     reverse(tags: list<Tag>): list<Tag>;
     newest(ids: set<uuid>, latest: uuid): uuid;
     echo(event: Event): Event;

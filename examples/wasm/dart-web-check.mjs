@@ -77,12 +77,7 @@ try {
 
     const now = await page.evaluate(() => {
         const clock = globalThis.polyglueJournalBindings.services.get(globalThis.polyglueJournalModule.Clock);
-
-        try {
-            return clock.now().toString();
-        } finally {
-            clock.close();
-        }
+        return clock.now().toString();
     });
 
     if (now !== "-9223372036854775807") {

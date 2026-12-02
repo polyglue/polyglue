@@ -25,7 +25,7 @@ import 'package:polyglue_support/polyglue_error.dart';
 import 'package:polyglue_support/web_bridge.dart';
 
 {% if call_only %}
-/// Implemented in {{ interface.implementations | join(", ") }}. Dart calls it and cannot implement it.{% if not interface.pure_static %} Close a reference when it is no longer needed.{% endif %}
+/// Implemented in {{ interface.implementations | join(", ") }}. Dart calls it and cannot implement it.{% if not interface.pure_static %} The collector releases a reference Dart no longer uses, and release frees it at once.{% endif %}
 
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract final class {{ name }} {
     const {{ name }}._();
@@ -39,8 +39,8 @@ import 'package:polyglue_support/web_bridge.dart';
 {% endfor %}
 {% if not interface.pure_static %}
 
-    /// Releases this reference.
-    void close();
+    /// Frees the native object now instead of when the collector finds this reference unused. Call it only for something heavy such as a camera, a file or a connection. A second call does nothing, and a later call through the reference fails with a stale handle.
+    void release();
 {% endif %}
 }
 {% else %}
@@ -117,8 +117,8 @@ final class _Proxy {{ "extends" if call_only else "implements" }} {{ name }} {
 {% if call_only %}
 
     @override
-    void close() {
-        _bridge.call(_js, 'close', []);
+    void release() {
+        _bridge.call(_js, 'release', []);
     }
 {% endif %}
 }

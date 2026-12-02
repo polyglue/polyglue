@@ -48,6 +48,7 @@ interface Studio +cpp {
     static create(prefix: string): Studio;
     static install(): void;
     static total(key: string): int64;
+    static alive(): int32;
     greet(name: string): string;
     echo(profile: Profile): Profile;
     describe(shape: Shape): string;

@@ -6,7 +6,9 @@ long[] polyglueResult = new long[{{ profile.layout.width(operation.result) }}];
 byte[][] polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}new byte[{{ profile.layout.field_width(operation.arguments) }}][]{% else %}null{% endif %};
 byte[][] polyglueResultBytes = {% if profile.layout.byte_slots(operation.result) %}new byte[{{ profile.layout.width(operation.result) }}][]{% else %}null{% endif %};
 {% if exchanges %}
-try (polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller()) {
+polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller();
+
+try {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
     {{ profile.encode(arg.type, arg.cpp_name, "polyglueInput", offset, "polyglueInputBytes", "1") }}
 {% endfor %}
@@ -14,6 +16,8 @@ try (polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyG
 {% if operation.result.c_name != "void" %}
     return {{ profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }};
 {% endif %}
+} finally {
+    polyglueExchange.release();
 }
 {% else %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
@@ -124,13 +128,19 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
         return new Proxy(owner{% if interface.has_async %}, polyglue.support.ServiceRegistry.context(){% endif %});
     }
 
-    // Writes a reference as the exchange says: a caller lends it until the call returns, and an implementation transfers an owner token for its result.
+    // Writes a reference as the exchange says: a caller lends it until the call returns, holding a proxy's owner so the collector keeps it, and an implementation transfers an owner token for its result.
     static long[] write({{ interface.cpp_name }} value, polyglue.support.PolyGlueExchange exchange) {
         polyglue.support.Values.require(value);
 
         if (value instanceof polyglue.support.PolyGlueReference) {
             polyglue.support.PolyGlueProvider owner = ((polyglue.support.PolyGlueReference) value).owner();
-            return exchange.isImplementation() ? owner.transfer() : owner.borrow();
+
+            if (exchange.isImplementation()) {
+                return owner.transfer();
+            }
+
+            exchange.held().add(owner);
+            return owner.borrow();
         }
 {% if implementable %}
 
@@ -156,7 +166,7 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
 {% endfor %}
 {% if not interface.pure_static %}
 
-    // A proxy forwards calls to a provider in another language and releases its reference when closed.
+    // A proxy forwards calls to a provider in another language. The collector releases its reference, or release() releases it at once.
     static final class Proxy {{ "implements" if implementable else "extends" }} {{ interface.cpp_name }}{{ "," if implementable else " implements" }} polyglue.support.PolyGlueReference {
         private final polyglue.support.PolyGlueProvider storedOwner;
 {% if interface.has_async %}
@@ -188,9 +198,13 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
 return polyglue.support.AsyncConsumer.start(storedContext, (polyglueResult, polyglueResultBytes) -> {{ "null" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }}, (token, consumer) -> nativeStart(storedContext.token(), storedOwner.borrow(), token, {{ loop.index0 }}, polyglueInput, polyglueInputBytes, consumer));
 {% endset %}
 {% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list %}
-            // The runtime retains lent references when the operation starts, so the exchange closes them once the start returns.
-            try (polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller()) {
+            // The runtime retains lent references when the operation starts, so the exchange releases them once the start returns.
+            polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller();
+
+            try {
 {{ start | trim | indent(16, first=true) }}
+            } finally {
+                polyglueExchange.release();
             }
 {% else %}
 {{ start | trim | indent(12, first=true) }}
@@ -202,8 +216,8 @@ return polyglue.support.AsyncConsumer.start(storedContext, (polyglueResult, poly
 {% endfor %}
 
         @Override
-        public void close() {
-            storedOwner.close();
+        public void release() {
+            storedOwner.release();
         }
     }
 {% endif %}

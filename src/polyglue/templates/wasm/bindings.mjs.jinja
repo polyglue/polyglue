@@ -168,7 +168,7 @@ try {
     return {{ body | indent(4) }};
 } finally {
     for (const lent of polyglueExchange.lent) {
-        lent.close();
+        lent.release();
     }
 }
 {% else %}
@@ -227,7 +227,7 @@ return new globalThis.BigUint64Array();
 {{ body | trim | indent(16, first=true) }}
             } finally {
                 for (const lent of polyglueExchange.lent) {
-                    lent.close();
+                    lent.release();
                 }
             }
 {% else %}
@@ -251,7 +251,7 @@ function polyglueCallable{{ interface.cpp_name }}(bridge, token) {
 {{ call(invoke, "invoke", "token, ") | trim | indent(8, first=true) }}
     };
 }
-// A JavaScript function passed as a {{ interface.cpp_name }} callback is bound as a provider that the caller closes after the call. Native code keeps it longer only through its own reference.
+// A JavaScript function passed as a {{ interface.cpp_name }} callback is bound as a provider that the caller releases after the call. Native code keeps it longer only through its own reference.
 function polyglueLend{{ interface.cpp_name }}(bridge, value, lent) {
     if (typeof value !== "function") {
         throw new globalThis.TypeError("Expected a {{ interface.cpp_name }} function");
@@ -260,7 +260,7 @@ function polyglueLend{{ interface.cpp_name }}(bridge, value, lent) {
     lent.push(provider);
     return bridge.words(provider);
 }
-// A native {{ interface.cpp_name }} callback reaches a JavaScript implementation as a function. A scoped one works only during the call, a one-shot one releases its owner after its call, and a retained one keeps it until close or garbage collection.
+// A native {{ interface.cpp_name }} callback reaches a JavaScript implementation as a function. A scoped one works only during the call, a one-shot one releases its owner after its call, and a retained one keeps it until release or garbage collection.
 function polyglueReceive{{ interface.cpp_name }}(exchange, words, offset, lifetime) {
     const owner = words.subarray(offset, offset + 4);
     if (lifetime === "scoped") {
@@ -279,7 +279,7 @@ function polyglueReceive{{ interface.cpp_name }}(exchange, words, offset, lifeti
 {% if interface.ancestors %}
 export const {{ interface.cpp_name }} = globalThis.Object.freeze({ name: "{{ interface.cpp_name }}", cast: (value) => polyglueCast{{ interface.cpp_name }}(value) });
 
-// A reference casts down only when its provider advertises {{ interface.cpp_name }}. The result is a view of the same reference, so closing either closes both.
+// A reference casts down only when its provider advertises {{ interface.cpp_name }}. The result is a view of the same reference, so releasing either releases both, and the garbage collector releases it once neither is reachable.
 function polyglueCast{{ interface.cpp_name }}(value) {
     if (value === null || value === undefined) {
         return null;
@@ -304,7 +304,7 @@ function polyglueProxy{{ interface.cpp_name }}(bridge, retained) {
 {{ call(operation, "invoke", "retained, ") | trim | indent(12, first=true) }}
         },
 {% endfor %}
-        close: () => retained.close(),
+        release: () => retained.release(),
     });
     polyglueProxyOwners.set(proxy, { bridge, retained });
     return proxy;
@@ -338,7 +338,7 @@ function polyglueTransfer{{ interface.cpp_name }}(bridge, value) {
 {% endif %}
 }
 
-// A proxy lends its own owner, and a JavaScript implementation is bound as a provider that the caller closes after the call.
+// A proxy lends its own owner, and a JavaScript implementation is bound as a provider that the caller releases after the call.
 function polyglueLend{{ interface.cpp_name }}(bridge, value, lent) {
     const owner = polyglueProxyOwners.get(value);
 

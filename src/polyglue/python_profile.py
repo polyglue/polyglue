@@ -17,7 +17,7 @@ from polyglue.source_span import SourceSpan
 INTEGERS = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", True), ("u", False)) for width in (8, 16, 32, 64)}
 FLOATS = {"float": 32, "double": 64}
 # The members every generated proxy has, so an operation cannot take one of these names.
-RESERVED_MEMBERS = frozenset({"close", "polyglue_owned", "polyglue_release", "polyglue_service", "polyglue_token"})
+RESERVED_MEMBERS = frozenset({"polyglue_owned", "polyglue_release", "polyglue_service", "polyglue_stored_token", "polyglue_token", "release"})
 
 
 # The Python target: a package of frozen dataclasses, enums, interface classes and service slots over one generated CPython extension. Values cross as the 64-bit words and byte slots of the shared word glue.

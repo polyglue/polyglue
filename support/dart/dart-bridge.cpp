@@ -11,7 +11,7 @@
 namespace dart = polyglue::dart;
 
 extern "C" POLYGLUE_DART_EXPORT std::uint32_t POLYGLUE_CALL polyglue_dart_abi() {
-    return 4;
+    return 5;
 }
 
 // Each isolate attaches to the process runtime, so closing the attachment clears the services it set.
@@ -92,6 +92,13 @@ extern "C" POLYGLUE_DART_EXPORT std::size_t POLYGLUE_CALL polyglue_dart_token_si
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_provider_release(const polyglue_token* owner) {
     return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_release(*owner);
+}
+
+// A NativeFinalizer calls this when the collector drops a Dart reference that was never released. It runs during garbage collection or isolate shutdown, without the isolate, so it only releases the owner and frees its token. Nothing can receive the status there, and a Dart implementation the owner kept alive is only notified through its isolate's port.
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_owner_finalize(void* token) {
+    auto* owner = static_cast<polyglue_token*>(token);
+    (void)polyglue_provider_release(*owner);
+    std::free(token);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_provider_retain(const polyglue_token* borrowed, polyglue_token* retained) {

@@ -38,7 +38,7 @@ final class DartBridge {
   // Every module checks its own contract entry, and an importing module also checks each module it imports, so the glue of several modules can share one library.
   DartBridge(DynamicLibrary library, Map<String, List<int>> contracts) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
-    if (abi() != 4) {
+    if (abi() != 5) {
       throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
     }
 
@@ -60,6 +60,8 @@ final class DartBridge {
     _allocateValue = library.lookupFunction<Uint32 Function(Pointer<PolyGlueByteValues>, Uint32, Uint64, Pointer<PolyGlueBytesView>), int Function(Pointer<PolyGlueByteValues>, int, int, Pointer<PolyGlueBytesView>)>('polyglue_dart_values_allocate');
     _readValue = library.lookupFunction<Uint32 Function(Pointer<PolyGlueByteValues>, Uint32, Pointer<PolyGlueBytesView>), int Function(Pointer<PolyGlueByteValues>, int, Pointer<PolyGlueBytesView>)>('polyglue_dart_values_read');
     _release = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>('polyglue_dart_provider_release');
+    final finalize = library.lookup<NativeFunction<Void Function(Pointer<Void>)>>('polyglue_dart_owner_finalize');
+    _finalizer = _finalizers.putIfAbsent(finalize.address, () => NativeFinalizer(finalize));
     _retain = library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_provider_retain');
     _detach = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_detach');
     _closeServices = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_dart_close_services');
@@ -95,6 +97,9 @@ final class DartBridge {
   // A reference crosses as the four words of its owner token.
   static const _tokenWords = 4;
 
+  // A native finalizer runs only while it is reachable itself, so the isolate keeps one per library for as long as it lives, even after every bridge and reference is gone.
+  static final _finalizers = <int, NativeFinalizer>{};
+
   // Static operations belong to the type, so they use the bridge that this isolate attached last.
   static DartBridge? _current;
 
@@ -118,6 +123,8 @@ final class DartBridge {
   late final int Function(Pointer<PolyGlueByteValues>, int, int, Pointer<PolyGlueBytesView>) _allocateValue;
   late final int Function(Pointer<PolyGlueByteValues>, int, Pointer<PolyGlueBytesView>) _readValue;
   late final int Function(Pointer<PolyGlueToken>) _release;
+  // Releases a reference the collector dropped before it was released, so an application never has to release one itself.
+  late final NativeFinalizer _finalizer;
   late final int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>) _retain;
   late final int Function(Pointer<DartAttachment>) _detach;
   late final int Function(Pointer<DartAttachment>) _closeServices;
@@ -126,7 +133,6 @@ final class DartBridge {
   late final void Function(Pointer<Void>) _destroyDetails;
   late final _DetailsReportDart _reportDetails;
   int _nextKey = 1;
-  int _owners = 0;
   int _jobs = 0;
   bool _closed = false;
 
@@ -161,7 +167,7 @@ final class DartBridge {
     return _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, (words, input, result, output, details) => call(_attachment, words, input, result, output, details));
   }
 
-  /// Binds a Dart implementation that native code receives as an argument. The caller closes the returned owner after the call.
+  /// Binds a Dart implementation that native code receives as an argument. The caller releases the returned owner after the call.
   ProviderOwner bindProvider(String symbol, DartDispatch dispatch) {
     _ensureOpen();
     final bind = _library.lookupFunction<_BindNative, _BindDart>(symbol);
@@ -188,7 +194,7 @@ final class DartBridge {
     });
   }
 
-  /// Retains the owner token that native code lends to a Dart implementation for one call, so the implementation may keep it until it closes it.
+  /// Retains the owner token that native code lends to a Dart implementation for one call, so the implementation may keep it until it or the collector releases it.
   ProviderOwner retainOwner(Pointer<Uint64> words) {
     _ensureOpen();
     return _own(_newToken((output) => _retain(words.cast<PolyGlueToken>(), output)));
@@ -205,7 +211,6 @@ final class DartBridge {
     }
 
     _free(token.cast());
-    _owners--;
   }
 
   /// Takes over the owner token that a native call wrote into its result words.
@@ -214,7 +219,7 @@ final class DartBridge {
     return _own(_copyToken(words));
   }
 
-  /// Borrows the scoped callback lease that native code lends to a Dart implementation for one call. Native code revokes the lease when the call returns, so closing the owner only forgets it.
+  /// Borrows the scoped callback lease that native code lends to a Dart implementation for one call. Native code revokes the lease when the call returns, so releasing the owner only forgets it.
   ProviderOwner borrowOwner(Pointer<Uint64> words) {
     _ensureOpen();
     return _own(_copyToken(words), borrowed: true);
@@ -432,7 +437,7 @@ final class DartBridge {
       return;
     }
 
-    if (_owners != 0 || _jobs != 0 || _roots.isNotEmpty || _operations.isNotEmpty || _observers.isNotEmpty) {
+    if (_jobs != 0 || _roots.isNotEmpty || _operations.isNotEmpty || _observers.isNotEmpty) {
       throw const PolyGlueError(PolyGlueStatus.drainPending);
     }
 
@@ -446,9 +451,15 @@ final class DartBridge {
     _notify.close();
   }
 
+  // An owned token is released by the collector unless release or a transfer detaches it first. A borrowed lease belongs to the native caller, so the exchange forgets it when the call returns.
   ProviderOwner _own(Pointer<PolyGlueToken> token, {bool borrowed = false}) {
-    _owners++;
-    return ProviderOwner._(this, token, borrowed);
+    final owner = ProviderOwner._(this, token, borrowed);
+
+    if (!borrowed) {
+      _finalizer.attach(owner, token.cast(), detach: owner);
+    }
+
+    return owner;
   }
 
   void _ensureOpen() {

@@ -80,7 +80,7 @@ final class ServiceRegistry {
         }
 
         for (final reference in _references) {
-            _bridge.call(reference, 'close', []);
+            _bridge.call(reference, 'release', []);
         }
 
         _set.clear();

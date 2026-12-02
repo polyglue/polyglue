@@ -25,7 +25,6 @@ export async function verifyInterop(createModule, api) {
     const native = services.get(api.Store);
     const text = "\uFEFF\uFEFFe\u0301\0\u{1f4a1}";
     const bytes = new Uint8Array([0xff, 0, 0x80]);
-    let managed;
 
     try {
         const packet = new api.Packet(bytes, new api.Header(text, true));
@@ -102,11 +101,9 @@ export async function verifyInterop(createModule, api) {
 
         check(wasm._polyglue_fixture_verify_service() === 0, "C++ invokes the JS provider with direct and nested values");
         check(grew, "A provider call survives WebAssembly memory growth");
-        managed = services.get(api.Store);
+        const managed = services.get(api.Store);
         rejects("invalidDescriptor", () => managed.text("invalid JS result"));
     } finally {
-        managed?.close();
-        native.close();
         services.clear(api.Store);
     }
 }

@@ -21,7 +21,7 @@ public final class ServiceRegistry {
         binding(type).set(type.cast(implementation));
     }
 
-    /** Gets the interface. The service reaches the current implementation at every call, so it can be obtained before any layer sets it. Close it when it is no longer needed. */
+    /** Gets the interface. The service reaches the current implementation at every call, so it can be obtained before any layer sets it. The collector releases it, and release() releases it at once. */
     public static <T> T get(Class<T> type) {
         return binding(type).get();
     }
@@ -47,8 +47,12 @@ public final class ServiceRegistry {
     }
 
     public static void setProvider(Function<PolyGlueContext, PolyGlueProvider> bind, ToIntFunction<long[]> publish) {
-        try (PolyGlueProvider owner = bind.apply(context())) {
+        PolyGlueProvider owner = bind.apply(context());
+
+        try {
             PolyGlueRuntimeError.check(publish.applyAsInt(owner.borrow()));
+        } finally {
+            owner.release();
         }
     }
 

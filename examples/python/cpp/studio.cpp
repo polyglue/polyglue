@@ -17,3 +17,7 @@ void atelier::Studio::install() {
 int64_t atelier::Studio::total(std::string key) {
     return polyglue::ServiceRegistry::get<Store>()->find(std::move(key)).value_or(-1);
 }
+
+int32_t atelier::Studio::alive() {
+    return CppStudio::alive();
+}

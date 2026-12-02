@@ -8,19 +8,21 @@
 {% endfor %}
 }
 {% else %}
-{% set parent = interface.ancestors[0].cpp_name if interface.ancestors else "java.lang.AutoCloseable" %}
+{% set parent = " : " ~ interface.ancestors[0].cpp_name if interface.ancestors else "" %}
 {% if interface.implementable_in("kotlin") %}
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public interface {{ interface.cpp_name }} : {{ parent }} {
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public interface {{ interface.cpp_name }}{{ parent }} {
 {% else %}
 /** Implemented in {{ interface.implementations | join(", ") }}. Kotlin calls it and cannot implement it. */
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public sealed interface {{ interface.cpp_name }} : {{ parent }} {
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public sealed interface {{ interface.cpp_name }}{{ parent }} {
 {% endif %}
 {% for operation in interface.operations %}
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ "suspend " if operation.async_contract else "" }}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }}
 {% endfor %}
+{% if not interface.ancestors %}
 
-    /** Releases this reference. An implementation can override it to release its own resources. */
-    override fun close() {}
+    /** Releases this reference at once instead of when the collector frees it. Call it only to free something heavy, such as a camera, a file or a connection, right away. An implementation can override it to release its own resources. */
+    public fun release() {}
+{% endif %}
 {% if interface.statics or interface.ancestors %}
 
     public companion object {
@@ -29,7 +31,7 @@
 {% endfor %}
 {% if interface.ancestors %}
 
-        /** Returns the same implementation as a {{ interface.cpp_name }}, or null when it does not offer that interface. A successful cast of a proxy holds its own reference, so close it when done. */
+        /** Returns the same implementation as a {{ interface.cpp_name }}, or null when it does not offer that interface. A successful cast of a proxy holds its own reference, which the collector releases. */
         public fun cast(value: {{ interface.ancestors[-1].cpp_name }}): {{ interface.cpp_name }}? = {{ profile.binding(interface) }}.cast(value)
 {% endif %}
     }

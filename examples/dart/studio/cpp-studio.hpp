@@ -2,6 +2,7 @@
 #define POLYGLUE_EXAMPLE_CPP_STUDIO_HPP
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -16,9 +17,24 @@
 
 namespace app::studio {
 
-// Answers the Dart studio check: it echoes and builds variants, dates, timestamps, durations and lists of records, and calls a Dart sorter with them.
+// Answers the Dart studio check: it echoes and builds variants, dates, timestamps, durations and lists of records, and calls a Dart sorter with them. It counts its live instances, so the check sees when Dart releases one or the collector does.
 class CppStudio final : public Studio {
    public:
+    CppStudio() noexcept {
+        storedLive.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    CppStudio(const CppStudio&) = delete;
+    CppStudio& operator=(const CppStudio&) = delete;
+
+    ~CppStudio() override {
+        storedLive.fetch_sub(1, std::memory_order_relaxed);
+    }
+
+    static int32_t live() noexcept {
+        return storedLive.load(std::memory_order_relaxed);
+    }
+
     std::vector<Tag> reverse(std::vector<Tag> tags) override {
         std::reverse(tags.begin(), tags.end());
         return tags;
@@ -79,6 +95,9 @@ class CppStudio final : public Studio {
         const std::chrono::year_month_day leapDay{std::chrono::year{2024}, std::chrono::February, std::chrono::day{29}};
         return sorter->flip(std::move(shape), leapDay);
     }
+
+   private:
+    static inline std::atomic<int32_t> storedLive{0};
 };
 
 }  // namespace app::studio

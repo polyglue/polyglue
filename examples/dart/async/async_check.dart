@@ -39,14 +39,14 @@ Future<void> main(List<String> args) async {
     await sensor.reset();
 
     PolyGlueError.check(setMessages());
-    await checkMessages(services.get<Messages>(), bindings, finish, text).timeout(const Duration(seconds: 10));
+    await checkMessages(services.get<Messages>(), finish, text).timeout(const Duration(seconds: 10));
   } finally {
     await services.close();
     bindings.close();
   }
 }
 
-Future<void> checkMessages(Messages messages, NativeBindings bindings, int Function() finish, String text) async {
+Future<void> checkMessages(Messages messages, int Function() finish, String text) async {
   check(await messages.text(text) == text, 'Inline text changed');
   check(await messages.text('') == '', 'Empty text changed');
 
@@ -65,5 +65,4 @@ Future<void> checkMessages(Messages messages, NativeBindings bindings, int Funct
   PolyGlueError.check(finish());
   final result = await observed;
   check(result.text.value == text && result.data.join(',') == '255,0,128', 'Deferred result changed');
-  await rejects(PolyGlueStatus.drainPending, () async => bindings.close());
 }

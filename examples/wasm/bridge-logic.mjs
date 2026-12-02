@@ -55,6 +55,7 @@ const cancelRequests = [];
 const cancelReleases = [];
 const cancelObservers = new Map();
 const finished = [];
+const providerReleases = [];
 
 const module = {
     HEAPU8: heap,
@@ -201,6 +202,10 @@ const module = {
         return 0;
     },
     _polyglue_wasm_cancel_observer_release: () => 0,
+    _polyglue_wasm_provider_release: (low, high, context, ticket) => {
+        providerReleases.push(ticket);
+        return 0;
+    },
 };
 
 const bridge = await WasmBridge.load(
@@ -301,7 +306,7 @@ controller.abort();
 check(cancelRequests.length === 1, "Aborting requests cancellation");
 
 for (const held of lent) {
-    held.close();
+    held.release();
 }
 
 check(cancelReleases.length === 1, "The call releases its source");
@@ -317,4 +322,31 @@ host.polyglueSignal(cancelObservers.get(5n));
 await turn();
 check(open.aborted && open.reason?.name === "AbortError", "A later cancellation aborts the signal");
 check(bridge.observeCancellation(new BigUint64Array([0n, 0n, 0n, 7n]), []).aborted, "A token cancelled before the call aborts the signal before the implementation runs");
+
+// Releasing an owner releases it once, and a later use fails as a stale handle.
+const released = bridge.adopt(new BigUint64Array([0n, 0n, 0n, 11n]));
+released.release();
+released.release();
+check(providerReleases.join(",") === "11", "A second release changes nothing");
+const stale = await failure(() => bridge.words(released));
+check(stale instanceof PolyGlueError && stale.status === PolyGlueStatus.StaleHandle, "A released owner is stale");
+
+// The garbage collector releases an owner nobody released, and never one whose owner went to native code.
+function dropOwners() {
+    bridge.adopt(new BigUint64Array([0n, 0n, 0n, 12n]));
+    bridge.transfer(bridge.adopt(new BigUint64Array([0n, 0n, 0n, 13n])));
+}
+
+if (typeof globalThis.gc !== "function") {
+    throw new Error("Run this check with node --expose-gc");
+}
+
+dropOwners();
+
+for (let attempt = 0; attempt < 200 && !providerReleases.includes(12n); attempt += 1) {
+    globalThis.gc();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+}
+
+check(providerReleases.join(",") === "11,12", "The garbage collector releases an unreachable owner once and leaves a transferred one to native code");
 console.log("WASM bridge logic passed");

@@ -86,7 +86,7 @@ final class ServiceRegistry {
         _references.clear();
 
         for (final owner in _owners) {
-            owner.close();
+            owner.release();
         }
 
         _owners.clear();
