@@ -20,7 +20,7 @@ int main() {
 
     const bool correct = defaults.biography == greeting && defaults.accountId == 7 &&
                          defaults.retryCount == std::numeric_limits<int64_t>::min() && !defaults.disabled &&
-                         std::signbit(defaults.scale) && defaults.mode == preferences::ProfileMode::Ready &&
+                         std::signbit(defaults.scale) && defaults.availability == preferences::ProfileAvailability::Ready &&
                          !defaults.attachment && !decoded.biography && decoded.accountId == 8 &&
                          empty.biography == std::string{};
     return correct ? EXIT_SUCCESS : EXIT_FAILURE;

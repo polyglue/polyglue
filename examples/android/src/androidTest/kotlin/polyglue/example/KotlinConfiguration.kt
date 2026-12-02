@@ -1,16 +1,16 @@
 package polyglue.example
 
-import polyglue.example.modes_bindings.Access
-import polyglue.example.modes_bindings.Configuration
-import polyglue.example.modes_bindings.Envelope
-import polyglue.example.modes_bindings.Mode
+import polyglue.example.household.Availability
+import polyglue.example.household.Configuration
+import polyglue.example.household.Envelope
+import polyglue.example.household.Sharing
 
 internal class KotlinConfiguration : Configuration {
     override fun configure(input: Envelope): Envelope = input
 
-    override fun invalidResult(): Mode = Mode.Current
+    override fun invalidResult(): Availability = Availability.Current
 
-    override fun invalidFlags(): Access = Access.Read
+    override fun invalidFlags(): Sharing = Sharing.Read
 
-    override fun select(mode: Mode, access: Access): Mode = if (access == Access.None) Mode.Current else mode
+    override fun select(availability: Availability, sharing: Sharing): Availability = if (sharing == Sharing.None) Availability.Current else availability
 }

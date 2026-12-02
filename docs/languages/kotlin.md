@@ -306,32 +306,32 @@ Text crosses as strict UTF-8. A string with an unpaired surrogate is rejected wi
 
 ### Enums
 
-📄 **IDL · Describe a Busy or Idle Mode**
+📄 **IDL · Describe Whether Someone Is Busy or Idle**
 
 ```idl
-enum Mode { Idle = 0, Busy = 1 }
+enum Availability { Idle = 0, Busy = 1 }
 ```
 
-🤖 **Kotlin · Pick a Mode and Read One From a Number**
+🤖 **Kotlin · Pick an Availability and Read One From a Number**
 
 ```kotlin
-val mode = Mode.Busy
-val decoded = Mode.fromRawValue(1)
+val availability = Availability.Busy
+val decoded = Availability.fromRawValue(1)
 ```
 
 ### Flags
 
-📄 **IDL · Describe Read and Write Access**
+📄 **IDL · Describe Read and Write Sharing Rights**
 
 ```idl
-flags Access { Read = 1, Write = 2 }
+flags Sharing { Read = 1, Write = 2 }
 ```
 
-🤖 **Kotlin · Combine Access Rights and Read Them From Bits**
+🤖 **Kotlin · Combine Sharing Rights and Read Them From Bits**
 
 ```kotlin
-val access = Access.Read or Access.Write
-val checked = Access.fromBits(3u)
+val sharing = Sharing.Read or Sharing.Write
+val checked = Sharing.fromBits(3u)
 ```
 
 ### Optional values
@@ -376,20 +376,20 @@ Lists can also hold enums, flags, records, optionals, inner lists and interfaces
 📄 **IDL · Describe a Canvas That Draws Points**
 
 ```idl
-enum Mode { Ready = 7, Busy = -3 }
+enum Availability { Ready = 7, Busy = -3 }
 record Point { x: int32; y: int32; }
 
 interface Canvas {
-    modes(): list<Mode>;
+    availabilities(): list<Availability>;
     draw(points: list<Point>): int32;
     rows(): list<list<int32>>;
 }
 ```
 
-🤖 **Kotlin · Read the Modes and Draw Two Points**
+🤖 **Kotlin · Read the Availabilities and Draw Two Points**
 
 ```kotlin
-val modes = canvas.modes()
+val availabilities = canvas.availabilities()
 val drawn = canvas.draw(listOf(Point(1, 2), Point(3, 4)))
 ```
 

@@ -1,15 +1,15 @@
-import 'package:modes/modes.dart';
+import 'package:household/household.dart';
 
 final class CheckingConfiguration implements Configuration {
   @override
   Envelope configure(Envelope input) => input;
 
   @override
-  Access invalidFlags() => Access.Read;
+  Sharing invalidFlags() => Sharing.Read;
 
   @override
-  Mode invalidResult() => Mode.Current;
+  Availability invalidResult() => Availability.Current;
 
   @override
-  Mode select(Mode mode, Access access) => access == Access.None ? Mode.Current : mode;
+  Availability select(Availability availability, Sharing sharing) => sharing == Sharing.None ? Availability.Current : availability;
 }

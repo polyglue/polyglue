@@ -376,21 +376,21 @@ Your input view only needs to stay valid until the call returns. Invalid UTF-8 i
 
 An enum becomes an `int32_t` type with one constant per member.
 
-📄 **IDL · Describe a Busy or Idle Mode**
+📄 **IDL · Describe Whether Someone Is Busy or Idle**
 
 ```idl
-enum Mode { Idle = 0, Busy = 1 }
+enum Availability { Idle = 0, Busy = 1 }
 
 interface Store {
-    mode(input: Mode): Mode;
+    availability(input: Availability): Availability;
 }
 ```
 
-⚙️ **C · Pass and Receive a Mode**
+⚙️ **C · Pass and Receive an Availability**
 
 ```c
-demo_mode next = DEMO_MODE_IDLE;
-polyglue_status status = demo_store_mode(store, DEMO_MODE_IDLE, &next);
+demo_availability next = DEMO_AVAILABILITY_IDLE;
+polyglue_status status = demo_store_availability(store, DEMO_AVAILABILITY_IDLE, &next);
 ```
 
 An unknown value fails with `POLYGLUE_INVALID_ARGUMENT` when you pass it, and with `POLYGLUE_INVALID_DESCRIPTOR` when a provider returns it.
@@ -399,22 +399,22 @@ An unknown value fails with `POLYGLUE_INVALID_ARGUMENT` when you pass it, and wi
 
 Flags become a `uint32_t` type with one constant per member. Combine them with `|`.
 
-📄 **IDL · Describe Read and Write Access**
+📄 **IDL · Describe Read and Write Sharing Rights**
 
 ```idl
-flags Access { Read = 1, Write = 2 }
+flags Sharing { Read = 1, Write = 2 }
 
 interface Store {
-    access(input: Access): Access;
+    sharing(input: Sharing): Sharing;
 }
 ```
 
-⚙️ **C · Ask for Read and Write Access Together**
+⚙️ **C · Ask for Read and Write Sharing Together**
 
 ```c
-const demo_access wanted = DEMO_ACCESS_READ | DEMO_ACCESS_WRITE;
-demo_access granted = 0;
-polyglue_status status = demo_store_access(store, wanted, &granted);
+const demo_sharing wanted = DEMO_SHARING_READ | DEMO_SHARING_WRITE;
+demo_sharing granted = 0;
+polyglue_status status = demo_store_sharing(store, wanted, &granted);
 ```
 
 Zero is the empty set. A bit that the IDL does not declare is rejected like an unknown enum value.

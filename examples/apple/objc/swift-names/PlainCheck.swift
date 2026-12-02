@@ -4,6 +4,6 @@ import PlainNames
 func usePlain(store: any DEMStoreProtocol, order: DEMModelOrder) throws -> DEMModelOrder {
     let service: DEMStoreProtocolService.Type = DEMStoreProtocolService.self
     _ = service
-    let mode: DEMMode = order.mode
-    return mode == DEMMode.busy ? try store.read(order) : order
+    let availability: DEMAvailability = order.availability
+    return availability == DEMAvailability.busy ? try store.read(order) : order
 }

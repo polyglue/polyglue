@@ -1,6 +1,6 @@
 import 'dart:ffi';
 
-import 'package:modes/modes.dart';
+import 'package:household/household.dart';
 
 import 'checking_configuration.dart';
 
@@ -33,20 +33,20 @@ Future<void> main() async {
   final nativeRejectWords = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_reject_words');
 
   try {
-    final access = Access.Read | Access.Remote;
-    check(access.bits == 2147483649 && access == Access.All && access.hashCode == Access.All.hashCode, 'Flags preserve bit 31 and structural equality');
-    check((access & Access.Remote) == Access.Remote && (access ^ Access.Read) == Access.Remote && ~Access.Read == Access.Remote, 'Flags operators keep the known bits');
-    check(Access.fromBits(0) == Access.None && Mode.fromRawValue(-2147483648) == Mode.Default, 'Raw values preserve empty flags and the signed minimum');
-    rejects(PolyGlueStatus.invalidArgument, () => Access.fromBits(2));
-    rejects(PolyGlueStatus.invalidArgument, () => Access.fromBits(0x100000001));
-    rejects(PolyGlueStatus.invalidArgument, () => Mode.fromRawValue(42));
+    final sharing = Sharing.Read | Sharing.Remote;
+    check(sharing.bits == 2147483649 && sharing == Sharing.All && sharing.hashCode == Sharing.All.hashCode, 'Flags preserve bit 31 and structural equality');
+    check((sharing & Sharing.Remote) == Sharing.Remote && (sharing ^ Sharing.Read) == Sharing.Remote && ~Sharing.Read == Sharing.Remote, 'Flags operators keep the known bits');
+    check(Sharing.fromBits(0) == Sharing.None && Availability.fromRawValue(-2147483648) == Availability.Default, 'Raw values preserve empty flags and the signed minimum');
+    rejects(PolyGlueStatus.invalidArgument, () => Sharing.fromBits(2));
+    rejects(PolyGlueStatus.invalidArgument, () => Sharing.fromBits(0x100000001));
+    rejects(PolyGlueStatus.invalidArgument, () => Availability.fromRawValue(42));
 
     check(setNative() == 0, 'C++ sets the configuration service');
     final configuration = ServiceRegistry.get<Configuration>();
-    final input = Envelope(Settings(Mode.Default, access));
+    final input = Envelope(Settings(Availability.Default, sharing));
     final returned = configuration.configure(input);
     check(returned == input && returned.hashCode == input.hashCode, 'Nested enums and flags survive a native round trip');
-    check(configuration.select(Mode.Default, Access.None) == Mode.Current, 'Empty flags survive a direct call');
+    check(configuration.select(Availability.Default, Sharing.None) == Availability.Current, 'Empty flags survive a direct call');
     rejects(PolyGlueStatus.invalidDescriptor, configuration.invalidResult);
     check(nativeRejectWords(PolyGlue.attachment) == 0, 'FFI rejects oversized nominal words before narrowing');
 

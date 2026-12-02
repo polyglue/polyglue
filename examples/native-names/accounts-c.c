@@ -21,11 +21,11 @@ static polyglue_status POLYGLUE_CALL fetch(void* cookie, uint64_t id, names_stor
     return submit(resultCookie, account);
 }
 
-static polyglue_status POLYGLUE_CALL mode(void* cookie, names_mode* result, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL availability(void* cookie, names_availability* result, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
-    *result = NAMES_MODE_ON;
+    *result = NAMES_AVAILABILITY_ON;
     return POLYGLUE_OK;
 }
 
@@ -35,16 +35,16 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 /* An explicit C name replaces the derived stem of a type, field, enum value, operation or constant. */
 int main(void) {
-    static const names_store_table table = {{POLYGLUE_ABI_VERSION, sizeof(names_store_table)}, fetch, mode};
+    static const names_store_table table = {{POLYGLUE_ABI_VERSION, sizeof(names_store_table)}, fetch, availability};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
     names_account_owned account = {0, POLYGLUE_TOKEN_INIT};
-    names_mode current = NAMES_MODE_PAUSED;
+    names_availability current = NAMES_AVAILABILITY_PAUSED;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(names_store_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
     CHECK(names_store_fetch(owner, 9, &account, NULL) == POLYGLUE_OK && account.accountId == 9);
     names_account_owned_clear(&account);
-    CHECK(names_store_mode(owner, &current, NULL) == POLYGLUE_OK && current == NAMES_MODE_ON && NAMES_LIMIT == 4);
+    CHECK(names_store_availability(owner, &current, NULL) == POLYGLUE_OK && current == NAMES_AVAILABILITY_ON && NAMES_LIMIT == 4);
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     puts("C names passed");

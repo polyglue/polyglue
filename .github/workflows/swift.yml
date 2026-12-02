@@ -47,7 +47,7 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/swift/native-abi" -I "$work/modules" -I examples/apple -Xcc "-I$work/swift/support/c/include" examples/apple/*.swift "$work/modules/libCalculator.a" "$work/modules/libPolyGlue.a" "$work/native/libapple-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/calculator"
           "$work/calculator"
           sh examples/apple/swift-module.sh "$work/nominal-swift" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/nominal-swift/native-abi" -I "$work/modules" -I examples/apple/nominal -Xcc "-I$work/nominal-swift/support/c/include" examples/apple/nominal/*.swift "$work/modules/libModes.a" "$work/modules/libPolyGlue.a" "$work/native/libapple-nominal-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/nominal"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/nominal-swift/native-abi" -I "$work/modules" -I examples/apple/nominal -Xcc "-I$work/nominal-swift/support/c/include" examples/apple/nominal/*.swift "$work/modules/libHousehold.a" "$work/modules/libPolyGlue.a" "$work/native/libapple-nominal-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/nominal"
           "$work/nominal"
       - name: Values
         run: |

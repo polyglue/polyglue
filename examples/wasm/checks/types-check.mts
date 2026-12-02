@@ -1,14 +1,14 @@
-import { Access, Book, Account, Denial, Event, Failure, Holder, Bookshelf, MODES, Mode, NAMES, Planner, PolyGlue, PolyGlueDate, PolyGlueTimestamp, SMALLEST, ServiceRegistry, Shape, Shelf } from "./bundle/checks.mjs";
+import { Sharing, Book, Account, Denial, Event, Failure, Holder, Bookshelf, AVAILABILITIES, Availability, NAMES, Planner, PolyGlue, PolyGlueDate, PolyGlueTimestamp, SMALLEST, ServiceRegistry, Shape, Shelf } from "./bundle/checks.mjs";
 
 // A result is a discriminated union, so TypeScript reaches the value or the error only after checking ok.
 export async function check(): Promise<number> {
     await PolyGlue.load();
     const account: Account = Account.create();
-    const modes: ReadonlyArray<Mode> = account.modes([Mode.On, Mode.Auto]);
-    const access: ReadonlyArray<Access> = account.access([Access.Read, Access.combine(Access.Write, Access.Remote)]);
+    const availabilities: ReadonlyArray<Availability> = account.availabilities([Availability.On, Availability.Auto]);
+    const sharing: ReadonlyArray<Sharing> = account.sharing([Sharing.Read, Sharing.combine(Sharing.Write, Sharing.Remote)]);
     const login = account.login("ana");
     const reset = account.reset("");
-    let total = modes.length + access.length;
+    let total = availabilities.length + sharing.length;
 
     if (login.ok) {
         total += login.value;
@@ -23,8 +23,8 @@ export async function check(): Promise<number> {
     }
 
     const implementation: Account = {
-        modes: (input) => input,
-        access: (input) => input,
+        availabilities: (input) => input,
+        sharing: (input) => input,
         login: () => ({ ok: false, error: Denial.Expired }),
         reset: () => ({ ok: true }),
     };
@@ -38,9 +38,9 @@ export async function check(): Promise<number> {
     // @ts-expect-error A constant list is read-only.
     NAMES.push("c");
     // @ts-expect-error A list of enums does not accept a plain number.
-    account.modes([5]);
+    account.availabilities([5]);
     const smallest: bigint = SMALLEST;
-    const first: Mode | undefined = MODES[0];
+    const first: Availability | undefined = AVAILABILITIES[0];
     return total + Number(smallest > 0n) + (first ?? 0) + missing + Number(untagged.ok) + (await planShapes()) + shelve();
 }
 
@@ -90,7 +90,7 @@ function shelve(): number {
     const tags: ReadonlySet<string> = books[0]?.tags ?? new Set();
     const ratings: ReadonlyMap<string, number> = books[0]?.ratings ?? new Map();
     const merged: ReadonlySet<bigint> = bookshelf.merge(new Set([1n]), new Set([2n]));
-    const counted: ReadonlyMap<Mode, number> = bookshelf.count(new Set([Mode.On]));
+    const counted: ReadonlyMap<Availability, number> = bookshelf.count(new Set([Availability.On]));
     const indexed: ReadonlyMap<string, Book> = bookshelf.index(books);
     const newest: string = bookshelf.newest(new Set(["00000000-0000-4000-8000-0000000000ff"]), "ff000000-0000-4000-8000-000000000001");
     // @ts-expect-error A set of int64 holds bigint keys.

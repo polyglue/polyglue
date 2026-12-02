@@ -19,7 +19,7 @@
 static_assert(quotas::MAX_ITEMS == 128 && quotas::ALIAS == quotas::MAX_ITEMS);
 static_assert(quotas::SMALLEST == std::numeric_limits<int64_t>::min() && quotas::LARGEST == std::numeric_limits<uint64_t>::max());
 static_assert(quotas::TINY == -128 && quotas::ENABLED);
-static_assert(quotas::DEFAULT_LEVEL == quotas::Level::High && quotas::WRITE_ACCESS == quotas::Access::Write);
+static_assert(quotas::DEFAULT_LEVEL == quotas::Level::High && quotas::WRITE_SHARING == quotas::Sharing::Write);
 static_assert(std::bit_cast<uint64_t>(quotas::RATIO) == UINT64_C(0x3fb999999999999a));
 static_assert(std::bit_cast<uint32_t>(quotas::NEGATIVE_ZERO) == UINT32_C(0x80000000));
 static_assert(quotas::NAME == std::string_view("Ol\xc3\xa1 \"PolyGlue\" \?\?=") && quotas::EMPTY.empty());

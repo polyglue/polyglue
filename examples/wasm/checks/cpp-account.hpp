@@ -11,12 +11,12 @@ namespace app::checks {
 
 class CppAccount final : public Account {
    public:
-    std::vector<Mode> modes(std::vector<Mode> input) override {
+    std::vector<Availability> availabilities(std::vector<Availability> input) override {
         std::reverse(input.begin(), input.end());
         return input;
     }
 
-    std::vector<Access> access(std::vector<Access> input) override {
+    std::vector<Sharing> sharing(std::vector<Sharing> input) override {
         return input;
     }
 

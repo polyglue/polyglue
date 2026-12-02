@@ -44,22 +44,22 @@ class CppCanvas final : public Canvas {
         return shape;
     }
 
-    std::vector<Mode> modes(std::vector<Mode> input) override {
+    std::vector<Availability> availabilities(std::vector<Availability> input) override {
         std::reverse(input.begin(), input.end());
         return input;
     }
 
-    std::vector<Access> grants(std::vector<Access> input) override {
-        for (auto& access : input) {
-            access = access | Access::Read;
+    std::vector<Sharing> grants(std::vector<Sharing> input) override {
+        for (auto& sharing : input) {
+            sharing = sharing | Sharing::Read;
         }
 
         return input;
     }
 
     // An undeclared value reaches the caller, which rejects it.
-    std::vector<Mode> invalidModes() override {
-        return {Mode::Active, static_cast<Mode>(3)};
+    std::vector<Availability> invalidAvailabilities() override {
+        return {Availability::Active, static_cast<Availability>(3)};
     }
 
     std::vector<std::vector<Point>> grid(std::vector<std::vector<int32_t>> rounds, std::vector<std::optional<std::string>> names) override {

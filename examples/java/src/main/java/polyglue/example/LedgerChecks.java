@@ -9,7 +9,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import polyglue.example.ledger.Access;
 import polyglue.example.ledger.Bank;
 import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clock;
@@ -17,6 +16,7 @@ import polyglue.example.ledger.Ledger;
 import polyglue.example.ledger.Member;
 import polyglue.example.ledger.Notifier;
 import polyglue.example.ledger.Receipt;
+import polyglue.example.ledger.Sharing;
 import polyglue.example.ledger.Tier;
 import polyglue.example.ledger.Vault;
 import polyglue.support.PolyGlueRuntimeError;
@@ -50,7 +50,7 @@ public final class LedgerChecks {
         Receipt receipt = ledger.save(member);
         check(receipt.member().equals(member) && "bank".equals(receipt.note()), "A record with every value kind round-trips exactly");
         check(receipt.total() == Long.MIN_VALUE + 4294967295L, "C++ reads the extreme signed and unsigned values");
-        check(receipt.member().access().rawValue() == (1 | 0x80000000) && receipt.member().tier() == Tier.Frozen, "Flags keep bit 31 and a negative enum keeps its value");
+        check(receipt.member().sharing().rawValue() == (1 | 0x80000000) && receipt.member().tier() == Tier.Frozen, "Flags keep bit 31 and a negative enum keeps its value");
         check(Double.doubleToRawLongBits(receipt.member().score()) == Double.doubleToRawLongBits(-0.0) && Float.isNaN(receipt.member().rating()), "Floats keep their bits");
         check(member.equals(ledger.find("Ana")) && ledger.find("Bob") == null && ledger.count() == 1L, "An optional record and an unsigned count come back");
         check(status(() -> ledger.save(member("Big", (short) 256, NOW))) == PolyGlueStatus.InvalidArgument, "An unsigned value outside its range is rejected");
@@ -136,8 +136,8 @@ public final class LedgerChecks {
         UUID id = UUID.fromString("ff000000-0000-4000-8000-000000000001");
         byte[] avatar = {1, 2, 0};
         BigInteger limit = new BigInteger("18446744073709551615");
-        Access access = Access.Read.or(Access.Audit);
-        return new Member(id, name, avatar, age, 65535, 4294967295L, limit, Long.MIN_VALUE, (byte) -128, (short) -32768, Float.NaN, -0.0, Tier.Frozen, access, LocalDate.of(1, 1, 1), seen, Duration.ofNanos(Long.MAX_VALUE), "ana", null, true);
+        Sharing sharing = Sharing.Read.or(Sharing.Audit);
+        return new Member(id, name, avatar, age, 65535, 4294967295L, limit, Long.MIN_VALUE, (byte) -128, (short) -32768, Float.NaN, -0.0, Tier.Frozen, sharing, LocalDate.of(1, 1, 1), seen, Duration.ofNanos(Long.MAX_VALUE), "ana", null, true);
     }
 
     private static PolyGlueRuntimeError error(Runnable call) {

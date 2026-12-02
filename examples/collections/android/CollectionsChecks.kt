@@ -1,17 +1,17 @@
 package polyglue.example
 
-import polyglue.example.collections.Access
+import polyglue.example.collections.Availability
 import polyglue.example.collections.BIGGEST
 import polyglue.example.collections.Catalog
 import polyglue.example.collections.Item
 import polyglue.example.collections.LABELS
 import polyglue.example.collections.LOWEST
-import polyglue.example.collections.Mode
 import polyglue.example.collections.NEGATIVE_ZERO
 import polyglue.example.collections.PREFERRED
 import polyglue.example.collections.Reader
 import polyglue.example.collections.Relay
 import polyglue.example.collections.STEPS
+import polyglue.example.collections.Sharing
 import polyglue.example.collections.Shelf
 import polyglue.example.collections.Sorter
 import polyglue.support.PolyGlueRuntimeError
@@ -29,19 +29,19 @@ internal class KotlinRelay : Relay {
 internal object CollectionsChecks {
     // Kotlin passes and receives lists of enums, flags, records, optionals, inner lists and references, and reads every constant kind.
     fun verify() {
-        check(LOWEST == Int.MIN_VALUE && BIGGEST == ULong.MAX_VALUE && NEGATIVE_ZERO.toRawBits() == Long.MIN_VALUE && PREFERRED == Mode.Busy)
+        check(LOWEST == Int.MIN_VALUE && BIGGEST == ULong.MAX_VALUE && NEGATIVE_ZERO.toRawBits() == Long.MIN_VALUE && PREFERRED == Availability.Busy)
         check(LABELS == listOf("north", "south") && STEPS.contentEquals(shortArrayOf(Short.MIN_VALUE, 7)))
         STEPS[0] = 1
         check(STEPS[0] == Short.MIN_VALUE)
 
         val catalog = Catalog.create()
-        check(catalog.modes(listOf(Mode.Ready, Mode.Busy, Mode.Busy)) == listOf(Mode.Busy, Mode.Busy, Mode.Ready))
-        check(catalog.access(listOf(Access.Write, Access.Read)).map { it.rawValue } == listOf(3u, 1u))
-        check(catalog.modes(emptyList()).isEmpty())
+        check(catalog.availabilities(listOf(Availability.Ready, Availability.Busy, Availability.Busy)) == listOf(Availability.Busy, Availability.Busy, Availability.Ready))
+        check(catalog.sharing(listOf(Sharing.Write, Sharing.Read)).map { it.rawValue } == listOf(3u, 1u))
+        check(catalog.availabilities(emptyList()).isEmpty())
 
-        val items = listOf(Item("pear", listOf(Mode.Busy), 2.5), Item("apple", emptyList(), null))
+        val items = listOf(Item("pear", listOf(Availability.Busy), 2.5), Item("apple", emptyList(), null))
         val shelf = catalog.shelf("fruit", items)
-        check(shelf == Shelf("fruit", items, listOf(2, null, -2), listOf(listOf(1), emptyList(), listOf(2, 3)), listOf(Access.Read, Access.Write)))
+        check(shelf == Shelf("fruit", items, listOf(2, null, -2), listOf(listOf(1), emptyList(), listOf(2, 3)), listOf(Sharing.Read, Sharing.Write)))
         check(catalog.count(shelf) == 2 + 1 + 1 + 0 + 3 + 2)
 
         val sorted = catalog.sortWith(KotlinSorter(), items)

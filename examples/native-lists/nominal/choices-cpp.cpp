@@ -7,27 +7,27 @@
 
 #include <polyglue/service-registry.hpp>
 
-using nominal_lists::Access;
+using nominal_lists::Sharing;
 using nominal_lists::Choices;
-using nominal_lists::Mode;
+using nominal_lists::Availability;
 using nominal_lists::Selection;
 
 namespace nominal_lists::check {
 
-using Outcome = polyglue::Result<std::vector<Mode>, std::vector<Access>>;
+using Outcome = polyglue::Result<std::vector<Availability>, std::vector<Sharing>>;
 
-const std::vector<Mode> expected{Mode::Pending, Mode::Active, Mode::Pending};
+const std::vector<Availability> expected{Availability::Pending, Availability::Active, Availability::Pending};
 
 class CppChoices final : public Choices::Provider {
    public:
     Selection echo(Selection value) override { return value; }
 
-    Outcome report(std::vector<Access> grants) override {
+    Outcome report(std::vector<Sharing> grants) override {
         return grants.empty() ? Outcome::success(expected) : Outcome::failure(grants);
     }
 
-    void confirm(std::vector<Mode> modes, polyglue::Completion<std::vector<Mode>> completion) override {
-        if (completion.complete(modes) != polyglue::Status::Ok) {
+    void confirm(std::vector<Availability> availabilities, polyglue::Completion<std::vector<Availability>> completion) override {
+        if (completion.complete(availabilities) != polyglue::Status::Ok) {
             std::abort();
         }
     }
@@ -38,7 +38,7 @@ class ChoicesClient {
    public:
     static void verify() {
         const auto client = polyglue::ServiceRegistry::get<Choices>();
-        const std::vector<Access> bits{Access::Remote | Access::Write, Access{}};
+        const std::vector<Sharing> bits{Sharing::Remote | Sharing::Write, Sharing{}};
         const auto defaults = client->echo(Selection{});
         const auto echo = client->echo(Selection{expected, bits});
         const auto success = client->report({});
@@ -46,13 +46,13 @@ class ChoicesClient {
         auto pending = client->confirm(expected);
         finish_c_choices();
 
-        if (defaults.modes != expected || defaults.grants || echo.modes != expected || echo.grants != bits ||
+        if (defaults.availabilities != expected || defaults.grants || echo.availabilities != expected || echo.grants != bits ||
             !success.isSuccess() || success.value() != expected || failure.isSuccess() || failure.error() != bits || pending.get() != expected) {
             std::abort();
         }
 
         try {
-            (void)client->echo(Selection{{static_cast<Mode>(0)}});
+            (void)client->echo(Selection{{static_cast<Availability>(0)}});
             std::abort();
         } catch (const polyglue::RuntimeError& error) {
             if (error.status() != polyglue::Status::InvalidArgument) {

@@ -1,11 +1,11 @@
 #include <array>
 #include <polyglue/jni-values.hpp>
 
-#include "../nominal/modes-interop.h"
+#include "../nominal/household-interop.h"
 
 namespace polyglue_jni = polyglue::jni;
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_modes_1bindings_ConfigurationBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_household_ConfigurationBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
 
 namespace polyglue::example {
 
@@ -41,13 +41,13 @@ class RejectedNominalWords {
 
         const std::array<jlong, 2> malformedEnum{0x100000007ll, 0};
 
-        if (!polyglue_jni::Values::write(env, input, malformedEnum) || Java_polyglue_example_modes_1bindings_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, nullptr, output, nullptr) != POLYGLUE_INVALID_ARGUMENT) {
+        if (!polyglue_jni::Values::write(env, input, malformedEnum) || Java_polyglue_example_household_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, nullptr, output, nullptr) != POLYGLUE_INVALID_ARGUMENT) {
             return POLYGLUE_INTERNAL_ERROR;
         }
 
         const std::array<jlong, 2> malformedFlags{7, 0x100000001ll};
 
-        if (!polyglue_jni::Values::write(env, input, malformedFlags) || Java_polyglue_example_modes_1bindings_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, nullptr, output, nullptr) != POLYGLUE_INVALID_ARGUMENT) {
+        if (!polyglue_jni::Values::write(env, input, malformedFlags) || Java_polyglue_example_household_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, nullptr, output, nullptr) != POLYGLUE_INVALID_ARGUMENT) {
             return POLYGLUE_INTERNAL_ERROR;
         }
 

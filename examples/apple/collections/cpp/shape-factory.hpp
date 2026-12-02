@@ -17,13 +17,13 @@ class ShapeFactory {
         std::vector<Shape> shapes;
 
         for (int32_t index = 0; index < count; ++index) {
-            std::optional<std::vector<Access>> grants;
+            std::optional<std::vector<Sharing>> grants;
 
             if (index % 2 == 1) {
-                grants = std::vector<Access>{Access::Read | Access::Remote, Access::Write};
+                grants = std::vector<Sharing>{Sharing::Read | Sharing::Remote, Sharing::Write};
             }
 
-            shapes.push_back({"shape" + std::to_string(index), {{index, index}, {index + 1, index + 2}}, {{"t", index}}, {Mode::Pending, Mode::Active}, grants});
+            shapes.push_back({"shape" + std::to_string(index), {{index, index}, {index + 1, index + 2}}, {{"t", index}}, {Availability::Pending, Availability::Active}, grants});
         }
 
         return shapes;

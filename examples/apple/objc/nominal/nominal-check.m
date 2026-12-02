@@ -1,9 +1,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-@import Modes;
+@import Household;
 
-#include "modes-interop.h"
+#include "household-interop.h"
 #import "objc-configuration.h"
 
 static void require(BOOL condition) {
@@ -15,32 +15,32 @@ static void require(BOOL condition) {
 static void verifyCppProvider(void) {
     require(set_cpp_configuration_service() == POLYGLUE_OK);
     NSError *error = nil;
-    id<ModesConfiguration> api = [ModesConfigurationService getWithError:&error];
+    id<HouseholdConfiguration> api = [HouseholdConfigurationService getWithError:&error];
     require(api != nil && error == nil);
 
-    ModesAccess mask = ModesAccessRead | ModesAccessRemote;
+    HouseholdSharing mask = HouseholdSharingRead | HouseholdSharingRemote;
     require(mask == UINT32_C(2147483649));
-    ModesSettings *settings = [[ModesSettings alloc] initWithMode:ModesModeDefault access:mask];
-    ModesEnvelope *envelope = [[ModesEnvelope alloc] initWithSettings:settings];
-    ModesEnvelope *response = [api configure:envelope error:&error];
+    HouseholdSettings *settings = [[HouseholdSettings alloc] initWithAvailability:HouseholdAvailabilityDefault sharing:mask];
+    HouseholdEnvelope *envelope = [[HouseholdEnvelope alloc] initWithSettings:settings];
+    HouseholdEnvelope *response = [api configure:envelope error:&error];
     require([response isEqual:envelope] && response.hash == envelope.hash);
 
-    ModesMode mode = ModesModeCurrent;
-    require([api select:ModesModeDefault access:ModesAccessAll result:&mode error:&error] && mode == INT32_MIN);
-    require(![api select:(ModesMode)42 access:ModesAccessNone result:&mode error:&error] && error.code == PolyGlueStatusInvalidArgument);
-    require(![api invalidResultWithResult:&mode error:&error] && error.code == PolyGlueStatusInvalidDescriptor && mode == INT32_MIN);
+    HouseholdAvailability availability = HouseholdAvailabilityCurrent;
+    require([api select:HouseholdAvailabilityDefault sharing:HouseholdSharingAll result:&availability error:&error] && availability == INT32_MIN);
+    require(![api select:(HouseholdAvailability)42 sharing:HouseholdSharingNone result:&availability error:&error] && error.code == PolyGlueStatusInvalidArgument);
+    require(![api invalidResultWithResult:&availability error:&error] && error.code == PolyGlueStatusInvalidDescriptor && availability == INT32_MIN);
 }
 
 static void verifyObjcProvider(void) {
     NSError *error = nil;
-    require([ModesConfigurationService set:[[ObjcConfiguration alloc] init] error:&error]);
+    require([HouseholdConfigurationService set:[[ObjcConfiguration alloc] init] error:&error]);
     require(verify_configuration_service() == POLYGLUE_OK);
 
-    id<ModesConfiguration> api = [ModesConfigurationService getWithError:&error];
+    id<HouseholdConfiguration> api = [HouseholdConfigurationService getWithError:&error];
     require(api != nil && error == nil);
-    ModesAccess mask = ModesAccessNone;
-    require(![api invalidFlagsWithResult:&mask error:&error] && error.code == PolyGlueStatusInvalidDescriptor && mask == ModesAccessNone);
-    require([ModesConfigurationService clearWithError:&error]);
+    HouseholdSharing mask = HouseholdSharingNone;
+    require(![api invalidFlagsWithResult:&mask error:&error] && error.code == PolyGlueStatusInvalidDescriptor && mask == HouseholdSharingNone);
+    require([HouseholdConfigurationService clearWithError:&error]);
 }
 
 int main(void) {

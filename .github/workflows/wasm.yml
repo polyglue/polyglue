@@ -65,10 +65,10 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/nominal/module.yaml --output "$work/cpp"
           emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_NOMINAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
-          node examples/wasm/node-check.mjs "$work/bundle/modes.mjs" "$work/native/modes_native.wasm" examples/wasm/nominal/interop-check.mjs
+          node examples/wasm/node-check.mjs "$work/bundle/household.mjs" "$work/native/household_native.wasm" examples/wasm/nominal/interop-check.mjs
           cp examples/wasm/nominal/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
-          node examples/wasm/browser-check.mjs "$work/bundle/modes.mjs" "$work/native/modes_native.wasm" examples/wasm/nominal/interop-check.mjs
+          node examples/wasm/browser-check.mjs "$work/bundle/household.mjs" "$work/native/household_native.wasm" examples/wasm/nominal/interop-check.mjs
       - name: Values
         run: |
           work="$PWD/build/wasm-values"

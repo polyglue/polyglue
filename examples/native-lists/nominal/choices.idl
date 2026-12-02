@@ -1,23 +1,23 @@
-enum Mode {
+enum Availability {
     Pending = -7,
     Active = 5,
 }
 
-flags Access {
+flags Sharing {
     Read = 1,
     Write = 2,
     Remote = 2147483648,
 }
 
-private const InitialModes: list<Mode> = [Mode.Pending, Mode.Active, Mode.Pending];
+private const InitialAvailabilities: list<Availability> = [Availability.Pending, Availability.Active, Availability.Pending];
 
 record Selection {
-    modes: list<Mode> = InitialModes;
-    grants: optional<list<Access>>;
+    availabilities: list<Availability> = InitialAvailabilities;
+    grants: optional<list<Sharing>>;
 }
 
 interface Choices {
     echo(input: Selection): Selection;
-    report(input: list<Access>): Result<list<Mode>, list<Access>>;
-    async confirm(input: list<Mode>): list<Mode>;
+    report(input: list<Sharing>): Result<list<Availability>, list<Sharing>>;
+    async confirm(input: list<Availability>): list<Availability>;
 }

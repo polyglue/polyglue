@@ -1,12 +1,12 @@
-import { Access, Envelope, Mode, Settings } from "./bundle/modes.mjs";
-import type { Configuration } from "./bundle/modes.mjs";
+import { Availability, Envelope, Settings, Sharing } from "./bundle/household.mjs";
+import type { Configuration } from "./bundle/household.mjs";
 
 export function configure(api: Configuration): Envelope {
-    const flags: Access = Access.combine(Access.Read, Access.Remote);
-    const mode: Mode = api.select(Mode.Default, flags);
-    // @ts-expect-error The numeric mask must be validated before it is used as an Access value.
-    api.select(mode, 1);
+    const flags: Sharing = Sharing.combine(Sharing.Read, Sharing.Remote);
+    const availability: Availability = api.select(Availability.Default, flags);
+    // @ts-expect-error The numeric mask must be validated before it is used as a Sharing value.
+    api.select(availability, 1);
     // @ts-expect-error The mask is a separate public type from the enum.
     api.select(flags, flags);
-    return api.configure(new Envelope(new Settings(mode, flags)));
+    return api.configure(new Envelope(new Settings(availability, flags)));
 }

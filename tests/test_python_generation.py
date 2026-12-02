@@ -43,7 +43,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     # Records are frozen dataclasses, enums use SCREAMING_SNAKE_CASE members and flags reject unknown bits.
     assert "@dataclasses.dataclass(frozen=True, slots=True)\nclass Profile:" in bindings
     assert "class Mood(enum.Enum):\n    CALM = 0\n    BUSY = 1" in bindings
-    assert "class Access(enum.IntFlag, boundary=enum.STRICT):" in bindings
+    assert "class Sharing(enum.IntFlag, boundary=enum.STRICT):" in bindings
     assert "class ShapeCircle(Shape):\n    value: float" in bindings
     assert "# A profile that carries every value kind the Python bindings support." in bindings
 
@@ -54,7 +54,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert '    @staticmethod\n    def create(prefix: str) -> "Studio":' in bindings
     assert 'raise TypeError("Studio is not implemented in Python, so Python cannot set its service")' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
-    assert "from .bindings import Access, Engraver, Guest, Mood, Point, Printer, Profile, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Store, Studio" in api
+    assert "from .bindings import Engraver, Guest, Mood, Point, Printer, Profile, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio" in api
     assert "GuestProxy" not in api
 
     # The extension decodes on the interpreter lock, runs native code without it and binds Python providers through one dispatcher.

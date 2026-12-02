@@ -1,11 +1,11 @@
-import Modes
+import Household
 
 final class SwiftConfiguration: Configuration, Sendable {
     func configure(input: Envelope) -> Envelope { input }
 
-    func invalidResult() -> Mode { .current }
+    func invalidResult() -> Availability { .current }
 
-    func invalidFlags() -> Access { Access(rawValue: 2) }
+    func invalidFlags() -> Sharing { Sharing(rawValue: 2) }
 
-    func select(mode: Mode, access: Access) -> Mode { access.isEmpty ? .current : mode }
+    func select(availability: Availability, sharing: Sharing) -> Availability { sharing.isEmpty ? .current : availability }
 }

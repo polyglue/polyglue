@@ -497,15 +497,15 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
 
     native = (tmp_path / "c/nominal-lists.h").read_text(encoding="utf-8")
     assert native == (tmp_path / "cpp/nominal-lists.h").read_text(encoding="utf-8")
-    assert "const nominal_lists_mode *data;" in native
-    assert "polyglue_private_valid_nominal_lists_access(value.data[index])" in native
+    assert "const nominal_lists_availability *data;" in native
+    assert "polyglue_private_valid_nominal_lists_sharing(value.data[index])" in native
     cpp = (tmp_path / "cpp/nominal-lists.hpp").read_text(encoding="utf-8")
-    assert "::std::vector<Mode> modes;" in cpp
-    assert "::std::optional<::std::vector<Access>> grants;" in cpp
-    assert "::std::vector<Mode>{static_cast<Mode>(-7), static_cast<Mode>(5), static_cast<Mode>(-7)}" in cpp
-    assert "listValues.viewNominal<nominal_lists_access>" in cpp
+    assert "::std::vector<Availability> availabilities;" in cpp
+    assert "::std::optional<::std::vector<Sharing>> grants;" in cpp
+    assert "::std::vector<Availability>{static_cast<Availability>(-7), static_cast<Availability>(5), static_cast<Availability>(-7)}" in cpp
+    assert "listValues.viewNominal<nominal_lists_sharing>" in cpp
 
-    source = "enum Mode { Ready = 7 } interface Service { run(input: list<Mode>): list<Mode>; }"
+    source = "enum Availability { Ready = 7 } interface Service { run(input: list<Availability>): list<Availability>; }"
     previous = Compiler.from_file(project(tmp_path / "previous", source)).validate("c")
     updated = Compiler.from_file(project(tmp_path / "updated", source.replace("Ready = 7", "Ready = 8"))).validate("c")
     assert previous.interfaces[0].contract != updated.interfaces[0].contract

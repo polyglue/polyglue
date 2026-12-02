@@ -1,7 +1,7 @@
 module:
-  name: modes
+  name: household
 sources:
-  - modes.idl
+  - household.idl
 targets:
   kotlin:
-    package: polyglue.example.modes_bindings
+    package: polyglue.example.household

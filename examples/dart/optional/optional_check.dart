@@ -73,7 +73,7 @@ void verifySettings(DynamicLibrary library) {
 
   final settings = ServiceRegistry.get<ProfileSettingsStore>();
   final defaults = ProfileSettings(BigInt.from(7));
-  check(defaults.biography == 'New user\u0000💡' && defaults.mode == ProfileMode.Ready, 'Text and enum defaults changed');
+  check(defaults.biography == 'New user\u0000💡' && defaults.availability == ProfileAvailability.Ready, 'Text and enum defaults changed');
   check(!defaults.disabled && defaults.scale.isNegative && defaults.attachment == null, 'Scalar and null defaults changed');
   check(defaults.maximum == BigInt.parse('18446744073709551615'), 'Unsigned default lost precision');
   check(defaults.revision == BigInt.parse('-9223372036854775808'), 'Optional signed default lost precision');

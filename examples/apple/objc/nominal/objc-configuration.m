@@ -1,26 +1,26 @@
 #import "objc-configuration.h"
 
 @implementation ObjcConfiguration
-- (ModesEnvelope *)configure:(ModesEnvelope *)input error:(NSError **)error {
+- (HouseholdEnvelope *)configure:(HouseholdEnvelope *)input error:(NSError **)error {
     (void)error;
     return input;
 }
 
-- (BOOL)invalidResultWithResult:(ModesMode *)result error:(NSError **)error {
+- (BOOL)invalidResultWithResult:(HouseholdAvailability *)result error:(NSError **)error {
     (void)error;
-    *result = ModesModeCurrent;
+    *result = HouseholdAvailabilityCurrent;
     return YES;
 }
 
-- (BOOL)invalidFlagsWithResult:(ModesAccess *)result error:(NSError **)error {
+- (BOOL)invalidFlagsWithResult:(HouseholdSharing *)result error:(NSError **)error {
     (void)error;
-    *result = (ModesAccess)2;
+    *result = (HouseholdSharing)2;
     return YES;
 }
 
-- (BOOL)select:(ModesMode)mode access:(ModesAccess)access result:(ModesMode *)result error:(NSError **)error {
+- (BOOL)select:(HouseholdAvailability)availability sharing:(HouseholdSharing)sharing result:(HouseholdAvailability *)result error:(NSError **)error {
     (void)error;
-    *result = access == ModesAccessNone ? ModesModeCurrent : mode;
+    *result = sharing == HouseholdSharingNone ? HouseholdAvailabilityCurrent : availability;
     return YES;
 }
 @end

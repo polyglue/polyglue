@@ -91,7 +91,7 @@ class Exports {
         }
 
         const bool correct = selection && selection->enabled == false && selection->label.empty() && selection->attachment == bytes &&
-                             !selection->biography && selection->accountId == 0 && selection->mode == web_preferences::Mode::Ready &&
+                             !selection->biography && selection->accountId == 0 && selection->availability == web_preferences::Availability::Ready &&
                              selection->switches == polyglue::BoolArray{true, false} && !selection->samples && selection->maxima == std::vector<std::uint64_t>{UINT64_MAX} &&
                              selection->digits == wide && selection->decisions == std::vector<bool>{true, false, true} && !selection->rates &&
                              selection->names == names && selection->blobs == blobs;

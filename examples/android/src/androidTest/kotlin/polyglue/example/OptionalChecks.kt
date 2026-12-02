@@ -5,7 +5,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import preferences.Preferences
-import preferences.ProfileMode
+import preferences.ProfileAvailability
 import preferences.ProfileSettings
 import preferences.Search
 import preferences.Selection
@@ -25,7 +25,7 @@ internal object OptionalChecks {
             val empty = ProfileSettings(biography = "", accountId = 9uL)
             check(defaults.biography == "New user\u0000💡" && defaults.accountId == 7uL)
             check(defaults.retryCount == Long.MIN_VALUE && !defaults.disabled)
-            check(defaults.scale.toRawBits() == Int.MIN_VALUE && defaults.mode == ProfileMode.Ready)
+            check(defaults.scale.toRawBits() == Int.MIN_VALUE && defaults.availability == ProfileAvailability.Ready)
             check(defaults.attachment == null && absent.biography == null && empty.biography == "")
 
             check(nativeSetCpp() == 0)

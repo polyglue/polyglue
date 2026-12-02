@@ -35,11 +35,11 @@ int main(void) {
         NSMutableData *bytes = [NSMutableData dataWithLength:2];
         ((uint8_t *)bytes.mutableBytes)[1] = 255;
         NSData * const original = [bytes copy];
-        OptionsOptions *options = [[OptionsOptions alloc] initWithLabel:@"" payload:bytes enabled:@(NO) limit:@0 ratio:@(-0.0f) mode:@(OptionsModeUnknown)];
+        OptionsOptions *options = [[OptionsOptions alloc] initWithLabel:@"" payload:bytes enabled:@(NO) limit:@0 ratio:@(-0.0f) availability:@(OptionsAvailabilityUnknown)];
         ((uint8_t *)bytes.mutableBytes)[1] = 0;
         CHECK([client select:options result:&selected error:&error] && [selected isEqual:options] && selected.hash == options.hash);
         CHECK([selected.payload isEqualToData:original] && selected.enabled != nil && !selected.enabled.boolValue);
-        OptionsOptions *absentFields = [[OptionsOptions alloc] initWithLabel:nil payload:nil enabled:nil limit:nil ratio:nil mode:nil];
+        OptionsOptions *absentFields = [[OptionsOptions alloc] initWithLabel:nil payload:nil enabled:nil limit:nil ratio:nil availability:nil];
         CHECK([client select:absentFields result:&selected error:&error] && [selected isEqual:absentFields] && selected.payload == nil);
 
         OptionsOptions *defaults = [OptionsOptions makeWithConfiguration:nil];
@@ -47,7 +47,7 @@ int main(void) {
         const char greeting[] = "New user\x00\xf0\x9f\x92\xa1";
         NSData *greetingBytes = [selected.label dataUsingEncoding:NSUTF8StringEncoding];
         CHECK([greetingBytes isEqualToData:[NSData dataWithBytes:greeting length:sizeof(greeting) - 1]]);
-        CHECK(selected.enabled != nil && !selected.enabled.boolValue && signbit(selected.ratio.floatValue) && selected.mode.intValue == INT32_MIN);
+        CHECK(selected.enabled != nil && !selected.enabled.boolValue && signbit(selected.ratio.floatValue) && selected.availability.intValue == INT32_MIN);
         OptionsOptions *cleared = [OptionsOptions makeWithConfiguration:^(OptionsOptionsOptions *fields) {
             fields.label = nil;
             fields.limit = @0;
@@ -55,7 +55,7 @@ int main(void) {
         CHECK([client select:cleared result:&selected error:&error] && selected.label == nil && [selected.limit isEqual:@0]);
 
         OptionsSettings *settings = [OptionsSettings makeWithAccountId:7 configure:nil];
-        CHECK(settings.accountId == 7 && settings.maximum == UINT64_MAX && settings.mode == OptionsModeActive && settings.payload == nil);
+        CHECK(settings.accountId == 7 && settings.maximum == UINT64_MAX && settings.availability == OptionsAvailabilityActive && settings.payload == nil);
         CHECK(settings.switches.count == 2 && [settings.switches valueAtIndex:0] && ![settings.switches valueAtIndex:1]);
         CHECK(settings.maxima.count == 1 && [settings.maxima valueAtIndex:0] == UINT64_MAX && settings.samples == nil);
         CHECK([[client settings:settings error:&error] isEqual:settings]);
@@ -93,10 +93,10 @@ int main(void) {
         }];
         CHECK(settings.accountId == 8 && settings.maximum == 0);
 
-        OptionsOptions *invalidBoolean = [[OptionsOptions alloc] initWithLabel:nil payload:nil enabled:@0 limit:nil ratio:nil mode:nil];
+        OptionsOptions *invalidBoolean = [[OptionsOptions alloc] initWithLabel:nil payload:nil enabled:@0 limit:nil ratio:nil availability:nil];
         CHECK(![client select:invalidBoolean result:&selected error:&error] && error.code == PolyGlueStatusInvalidArgument);
-        OptionsOptions *invalidMode = [[OptionsOptions alloc] initWithLabel:nil payload:nil enabled:nil limit:nil ratio:nil mode:@0];
-        CHECK(![client select:invalidMode result:&selected error:&error] && error.code == PolyGlueStatusInvalidArgument);
+        OptionsOptions *invalidAvailability = [[OptionsOptions alloc] initWithLabel:nil payload:nil enabled:nil limit:nil ratio:nil availability:@0];
+        CHECK(![client select:invalidAvailability result:&selected error:&error] && error.code == PolyGlueStatusInvalidArgument);
 
         const unsigned char sequence[] = {0xef, 0xbb, 0xbf, 'e', 0xcc, 0x81, 0, 0xf0, 0x9f, 0x92, 0xa1};
         NSString *name = [[NSString alloc] initWithBytes:sequence + 3 length:sizeof(sequence) - 3 encoding:NSUTF8StringEncoding];

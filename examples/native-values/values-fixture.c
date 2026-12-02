@@ -13,24 +13,24 @@ static polyglue_status POLYGLUE_CALL echo(void* cookie, messages_letter input, m
         fixture->original[0] = 0;
     }
 
-    if (fixture->mode == 1) {
+    if (fixture->availability == 1) {
         const uint8_t invalid[] = {0xed, 0xa0, 0x80};
         input.envelope.text = (polyglue_bytes_view){invalid, sizeof(invalid)};
         REQUIRE(submit(resultCookie, input) == POLYGLUE_INVALID_DESCRIPTOR);
         return POLYGLUE_OK;
     }
 
-    if (fixture->mode == 2) {
+    if (fixture->availability == 2) {
         return POLYGLUE_OK;
     }
 
-    if (fixture->mode == 3) {
+    if (fixture->availability == 3) {
         REQUIRE(submit(resultCookie, input) == POLYGLUE_OK);
         REQUIRE(submit(resultCookie, input) == POLYGLUE_INVALID_DESCRIPTOR);
         return POLYGLUE_OK;
     }
 
-    if (fixture->mode == 4) {
+    if (fixture->availability == 4) {
         REQUIRE(submit(resultCookie, input) == POLYGLUE_OK);
         return POLYGLUE_PROVIDER_FAILED;
     }

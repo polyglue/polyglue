@@ -28,9 +28,9 @@ class BookshelfVerification {
         const auto smallest = std::numeric_limits<int64_t>::min();
         const auto merged = other->merge({smallest, 1}, {1, 2});
         const auto indexed = other->index({first, second});
-        const auto counted = other->count({Mode::On, Mode::Auto});
+        const auto counted = other->count({Availability::On, Availability::Auto});
 
-        if (merged != std::set<int64_t>{smallest, 1, 2} || indexed.size() != 2 || indexed.at("Dune").ratings.at("ana") != 5 || counted != std::map<Mode, int32_t>{{Mode::On, 1}, {Mode::Auto, -7}}) {
+        if (merged != std::set<int64_t>{smallest, 1, 2} || indexed.size() != 2 || indexed.at("Dune").ratings.at("ana") != 5 || counted != std::map<Availability, int32_t>{{Availability::On, 1}, {Availability::Auto, -7}}) {
             throw std::runtime_error("sets or maps differ");
         }
 

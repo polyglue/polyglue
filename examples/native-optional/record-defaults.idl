@@ -1,6 +1,6 @@
 private const Greeting: string = "New user\u0000💡";
 
-enum ProfileMode {
+enum ProfileAvailability {
     Ready = 4
 }
 
@@ -10,7 +10,7 @@ record ProfileSettings {
     retry_count: int64 = -9223372036854775808;
     disabled: bool = false;
     scale: float32 = -0.0;
-    mode: ProfileMode = ProfileMode.Ready;
+    availability: ProfileAvailability = ProfileAvailability.Ready;
     attachment: optional<bytes> = null;
     maximum: uint64 = 18446744073709551615;
     revision: optional<int64> = -9223372036854775808;

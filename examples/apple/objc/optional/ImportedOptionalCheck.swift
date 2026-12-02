@@ -28,7 +28,7 @@ struct ImportedOptionalCheck {
             precondition(selected?.label == nil && selected?.limit == 0)
 
             let settings = Settings.make(accountId: 7, configure: nil)
-            precondition(settings.accountId == 7 && settings.maximum == UInt64.max && settings.mode == .Active)
+            precondition(settings.accountId == 7 && settings.maximum == UInt64.max && settings.availability == .Active)
             precondition(settings.switches.count == 2 && settings.switches.value(at: 0) && !settings.switches.value(at: 1))
             precondition(settings.maxima.value(at: 0) == UInt64.max && settings.samples == nil)
             let values: [UInt64] = [UInt64.max, 9_007_199_254_740_993]

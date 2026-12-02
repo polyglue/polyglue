@@ -1,5 +1,5 @@
 import Foundation
-import Modes
+import Household
 
 @main
 struct ImportedNominalCheck {
@@ -8,11 +8,11 @@ struct ImportedNominalCheck {
             try ConfigurationFixture.setService()
             let api = try ConfigurationService.get()
 
-            let flags: Access = [.Read, .Remote]
-            let result = try api.configure(Envelope(settings: Settings(mode: .Default, access: flags)))
-            precondition(result.settings.mode.rawValue == Int32.min && result.settings.access.rawValue == 2_147_483_649)
-            var selected = Mode.Default
-            try api.select(.Default, access: [], result: &selected)
+            let flags: Sharing = [.Read, .Remote]
+            let result = try api.configure(Envelope(settings: Settings(availability: .Default, sharing: flags)))
+            precondition(result.settings.availability.rawValue == Int32.min && result.settings.sharing.rawValue == 2_147_483_649)
+            var selected = Availability.Default
+            try api.select(.Default, sharing: [], result: &selected)
             precondition(selected == .Current)
 
             do {
@@ -23,7 +23,7 @@ struct ImportedNominalCheck {
             }
 
             do {
-                _ = try api.configure(Envelope(settings: Settings(mode: .Current, access: Access(rawValue: 2))))
+                _ = try api.configure(Envelope(settings: Settings(availability: .Current, sharing: Sharing(rawValue: 2))))
                 preconditionFailure("Accepted an unknown flag bit")
             } catch let error as ObjcStatus {
                 precondition(error.code == .invalidArgument)

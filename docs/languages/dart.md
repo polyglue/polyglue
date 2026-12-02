@@ -485,21 +485,21 @@ Bytes are copied in both directions, so changing your list later does not change
 
 An IDL enum becomes a Dart `enum` that keeps the declared values.
 
-📄 **IDL · Describe a Busy or Idle Mode**
+📄 **IDL · Describe Whether Someone Is Busy or Idle**
 
 ```idl
-enum Mode {
+enum Availability {
     Idle = 0,
     Busy = 1,
 }
 ```
 
-🎯 **Dart · Pick a Mode and Read It From a Number**
+🎯 **Dart · Pick an Availability and Read It From a Number**
 
 ```dart
-final mode = Mode.Busy;
-final raw = mode.rawValue;
-final parsed = Mode.fromRawValue(0);
+final availability = Availability.Busy;
+final raw = availability.rawValue;
+final parsed = Availability.fromRawValue(0);
 ```
 
 `fromRawValue` throws `PolyGlueError` status `PolyGlueStatus.invalidArgument` for an unknown value.
@@ -508,21 +508,21 @@ final parsed = Mode.fromRawValue(0);
 
 A flags type becomes an immutable class that you combine with bit operators.
 
-📄 **IDL · Describe Read and Write Access**
+📄 **IDL · Describe Read and Write Sharing Rights**
 
 ```idl
-flags Access {
+flags Sharing {
     Read = 1,
     Write = 2,
 }
 ```
 
-🎯 **Dart · Combine Access Rights and Check One**
+🎯 **Dart · Combine Sharing Rights and Check One**
 
 ```dart
-final access = Access.Read | Access.Write;
-final canWrite = (access & Access.Write) == Access.Write;
-final empty = Access.fromBits(0);
+final sharing = Sharing.Read | Sharing.Write;
+final canWrite = (sharing & Sharing.Write) == Sharing.Write;
+final empty = Sharing.fromBits(0);
 ```
 
 `fromBits` throws `PolyGlueError` status `PolyGlueStatus.invalidArgument` for bits that the IDL does not declare.
@@ -590,22 +590,22 @@ Lists keep order, duplicates and empty elements. Returned lists are read-only sn
 
 Lists of enums and flags work the same way. Each element goes through the type's own `fromRawValue` or `fromBits`, so a value the IDL does not declare fails with a `PolyGlueError`. This comes from [lists_check.dart](../../examples/dart/lists/lists_check.dart).
 
-📄 **IDL · Describe a Catalog of Modes and Access Rights**
+📄 **IDL · Describe a Catalog of Availabilities and Sharing Rights**
 
 ```idl
 interface Catalog +cpp {
     static create(): Catalog;
-    modes(input: list<Mode>): list<Mode>;
-    grants(input: list<Access>): list<Access>;
+    availabilities(input: list<Availability>): list<Availability>;
+    grants(input: list<Sharing>): list<Sharing>;
 }
 ```
 
-🎯 **Dart · Send Lists of Modes and Access Rights**
+🎯 **Dart · Send Lists of Availabilities and Sharing Rights**
 
 ```dart
 final catalog = Catalog.create();
-final modes = catalog.modes([Mode.Pending, Mode.Active]);
-final grants = catalog.grants([Access.Read, Access.Write | Access.Remote]);
+final availabilities = catalog.availabilities([Availability.Pending, Availability.Active]);
+final grants = catalog.grants([Sharing.Read, Sharing.Write | Sharing.Remote]);
 ```
 
 Lists of records, variants, optionals and other lists work too. Each list crosses as one packed value, and every element goes through its own record or variant conversion. This comes from [studio_check.dart](../../examples/dart/studio/studio_check.dart).

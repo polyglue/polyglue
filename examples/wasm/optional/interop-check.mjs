@@ -31,7 +31,7 @@ export async function verifyInterop(api, wasm) {
         const defaults = native.select(new api.Selection(""));
         check(defaults.attachment === null, "Omitted nullable field without a default becomes null");
         check(defaults.enabled === false && defaults.biography === "New user\0💡", "Omitted nullable fields use their declared defaults");
-        check(defaults.accountId === 18446744073709551615n && Object.is(defaults.scale, -0) && defaults.mode === api.Mode.Ready, "Default values preserve exact numbers and nominal types");
+        check(defaults.accountId === 18446744073709551615n && Object.is(defaults.scale, -0) && defaults.availability === api.Availability.Ready, "Default values preserve exact numbers and nominal types");
         check(defaults.switches instanceof Uint8Array && defaults.switches[0] === 1 && defaults.switches[1] === 0, "Boolean defaults use checked bytes");
         check(defaults.samples === null && defaults.maxima instanceof BigUint64Array && defaults.maxima[0] === 18446744073709551615n, "Array defaults preserve absence and uint64 precision");
         const samples = new Float32Array([-0, Infinity, NaN]);

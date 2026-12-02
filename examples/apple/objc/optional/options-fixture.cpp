@@ -51,9 +51,9 @@ class Exports {
     static polyglue::Status fixtureVerifyOptions() {
         const auto client = polyglue::ServiceRegistry::get<objc_options::OptionsStore>();
         const std::vector<std::uint8_t> bytes{0, 255};
-        const auto present = client->select(objc_options::Options{std::string{}, bytes, false, 0, -0.0f, objc_options::Mode::Unknown});
+        const auto present = client->select(objc_options::Options{std::string{}, bytes, false, 0, -0.0f, objc_options::Availability::Unknown});
 
-        if (!present || present->label != "" || present->payload != bytes || present->enabled != false || present->limit != 0 || !present->ratio || !std::signbit(*present->ratio) || present->mode != objc_options::Mode::Unknown) {
+        if (!present || present->label != "" || present->payload != bytes || present->enabled != false || present->limit != 0 || !present->ratio || !std::signbit(*present->ratio) || present->availability != objc_options::Availability::Unknown) {
             return polyglue::Status::InvalidDescriptor;
         }
 

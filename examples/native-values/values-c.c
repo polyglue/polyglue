@@ -34,15 +34,15 @@ int main(void) {
     letter.payload.size = sizeof(bytes);
     REQUIRE(fixture.calls == calls);
 
-    for (int mode = 1; mode <= 4; ++mode) {
-        fixture.mode = mode;
-        const polyglue_status status = mode == 4 ? POLYGLUE_PROVIDER_FAILED : POLYGLUE_INVALID_DESCRIPTOR;
+    for (int availability = 1; availability <= 4; ++availability) {
+        fixture.availability = availability;
+        const polyglue_status status = availability == 4 ? POLYGLUE_PROVIDER_FAILED : POLYGLUE_INVALID_DESCRIPTOR;
         REQUIRE(messages_store_echo(owner, letter, &result, NULL) == status);
         REQUIRE(polyglue_value_is_empty(result.payload));
         REQUIRE(polyglue_value_is_empty(result.envelope.text));
     }
 
-    fixture.mode = 0;
+    fixture.availability = 0;
     REQUIRE(messages_store_echo(owner, letter, &result, NULL) == POLYGLUE_OK);
     REQUIRE(polyglue_provider_release(owner) == POLYGLUE_OK);
     REQUIRE(fixture.destructions == 1);

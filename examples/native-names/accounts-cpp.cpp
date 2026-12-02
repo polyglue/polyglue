@@ -20,7 +20,7 @@ namespace names::check {
 class Store final : public names::AccountStore {
    public:
     names::Account fetchAccount(uint64_t accountId) override { return {accountId, "Ana"}; }
-    names::Mode mode() override { return names::Mode::Enabled; }
+    names::Availability availability() override { return names::Availability::Enabled; }
 };
 
 }  // namespace names::check
@@ -36,7 +36,7 @@ int main() {
     {
         const auto store = polyglue::ServiceRegistry::get<names::AccountStore>();
         const auto account = store->fetchAccount(5);
-        CHECK(account.userId == 5 && account.name == "Ana" && store->mode() == names::Mode::Enabled);
+        CHECK(account.userId == 5 && account.name == "Ana" && store->availability() == names::Availability::Enabled);
     }
 
     polyglue::ServiceRegistry::clear<names::AccountStore>();

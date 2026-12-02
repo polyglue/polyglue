@@ -196,19 +196,19 @@ A record without defaults is a plain aggregate, such as `Point{1, 2}`. With defa
 
 ### Enums and flags
 
-📄 **IDL · Describe a Mode and Access Rights**
+📄 **IDL · Describe an Availability and Sharing Rights**
 
 ```idl
-enum Mode { Idle = 0, Busy = 1 }
-flags Access { Read = 1, Write = 2 }
+enum Availability { Idle = 0, Busy = 1 }
+flags Sharing { Read = 1, Write = 2 }
 ```
 
-🟦 **C++ · Pick a Mode and Combine Access Rights**
+🟦 **C++ · Pick an Availability and Combine Sharing Rights**
 
 ```cpp
-auto mode = app::demo::Mode::Busy;
-auto access = app::demo::Access::Read | app::demo::Access::Write;
-auto checked = app::demo::Access::fromBits(3);
+auto availability = app::demo::Availability::Busy;
+auto sharing = app::demo::Sharing::Read | app::demo::Sharing::Write;
+auto checked = app::demo::Sharing::fromBits(3);
 ```
 
 `fromBits` throws `polyglue::RuntimeError` with `polyglue::Status::InvalidArgument` for unknown bits.

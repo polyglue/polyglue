@@ -1,6 +1,6 @@
 module:
-  name: modes
-sources: [modes.idl, apple/*.idl]
+  name: household
+sources: [household.idl, apple/*.idl]
 targets:
   swift: {}
   cpp: {}

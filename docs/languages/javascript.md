@@ -343,8 +343,8 @@ The app imports the generated module and awaits `PolyGlue.load()` before native 
 | `float32`, `float64` | `number` |
 | `string` | `string` |
 | `bytes` | `Uint8Array` |
-| `enum Mode` | `Mode` |
-| `flags Access` | `Access` |
+| `enum Availability` | `Availability` |
+| `flags Sharing` | `Sharing` |
 | `record Settings` | `Settings` class |
 | `optional<T>` | `T \| null` |
 | `array<bool>` | `Uint8Array` with elements 0 or 1 |
@@ -419,46 +419,46 @@ Every call copies the values, and every returned `Uint8Array` is new. A string w
 
 An enum becomes a frozen object with one constant per case and a TypeScript type of the same name.
 
-📄 **IDL · Describe a Busy or Idle Mode**
+📄 **IDL · Describe Whether Someone Is Busy or Idle**
 
 ```idl
-enum Mode { Idle = 0, Busy = 1 }
+enum Availability { Idle = 0, Busy = 1 }
 
 interface Store {
-    mode(input: Mode): Mode;
+    availability(input: Availability): Availability;
 }
 ```
 
-🟨 **TypeScript · Send a Mode and Read One From a Number**
+🟨 **TypeScript · Send an Availability and Read One From a Number**
 
 ```ts
-const current: Mode = store.mode(Mode.Busy);
-const parsed: Mode = Mode.fromRawValue(1);
+const current: Availability = store.availability(Availability.Busy);
+const parsed: Availability = Availability.fromRawValue(1);
 ```
 
-Use `fromRawValue` to turn a plain number into a `Mode`. An unknown value throws a `RangeError`.
+Use `fromRawValue` to turn a plain number into a `Availability`. An unknown value throws a `RangeError`.
 
 ### Flags
 
 A flags type becomes a checked number mask with one constant per flag.
 
-📄 **IDL · Describe Read and Write Access**
+📄 **IDL · Describe Read and Write Sharing Rights**
 
 ```idl
-flags Access { Read = 1, Write = 2 }
+flags Sharing { Read = 1, Write = 2 }
 
 interface Store {
-    access(input: Access): Access;
+    sharing(input: Sharing): Sharing;
 }
 ```
 
-🟨 **TypeScript · Combine Access Rights and Send Them**
+🟨 **TypeScript · Combine Sharing Rights and Send Them**
 
 ```ts
-const both: Access = Access.combine(Access.Read, Access.Write);
-const none: Access = Access.fromBits(0);
-const granted = store.access(both);
-const canWrite = (granted & Access.Write) !== 0;
+const both: Sharing = Sharing.combine(Sharing.Read, Sharing.Write);
+const none: Sharing = Sharing.fromBits(0);
+const granted = store.sharing(both);
+const canWrite = (granted & Sharing.Write) !== 0;
 ```
 
 Build masks with `combine` or `fromBits`. A bit that the IDL does not declare throws a `RangeError`.
@@ -530,10 +530,10 @@ Lists keep order, duplicates and empty elements. Every element is checked and co
 
 A list of enums or flags holds their values. An element that the IDL does not declare fails with `PolyGlueError` whose `status` is `PolyGlueStatus.InvalidArgument` when you pass it, and `PolyGlueStatus.InvalidDescriptor` when the other language returns it.
 
-🟨 **TypeScript · Send a List of Modes**
+🟨 **TypeScript · Send a List of Availabilities**
 
 ```ts
-const modes: ReadonlyArray<Mode> = account.modes([Mode.On, Mode.Auto]);
+const availabilities: ReadonlyArray<Availability> = account.availabilities([Availability.On, Availability.Auto]);
 ```
 
 A list can also hold records, variants, optional elements and inner lists. A record keeps its lists private and hands out a copy, so changing an array you got from a record changes nothing in the record.

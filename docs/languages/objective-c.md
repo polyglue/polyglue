@@ -483,22 +483,22 @@ Text keeps the exact characters, including an embedded NUL. A string with broken
 
 An enum becomes an `NS_CLOSED_ENUM`, and a method that returns one returns `BOOL` and writes the value to `result`.
 
-📄 **IDL · Describe a Busy or Idle Mode**
+📄 **IDL · Describe Whether Someone Is Busy or Idle**
 
 ```idl
-enum Mode { Idle = 0, Busy = 1 }
+enum Availability { Idle = 0, Busy = 1 }
 
 interface Store {
-    mode(input: Mode): Mode;
+    availability(input: Availability): Availability;
 }
 ```
 
-🅾️ **Objective-C · Send a Mode and Read the Answer**
+🅾️ **Objective-C · Send an Availability and Read the Answer**
 
 ```objc
-DemoMode mode = DemoModeIdle;
-if ([store mode:DemoModeBusy result:&mode error:&error]) {
-    NSLog(@"mode %d", mode);
+DemoAvailability availability = DemoAvailabilityIdle;
+if ([store availability:DemoAvailabilityBusy result:&availability error:&error]) {
+    NSLog(@"availability %d", availability);
 }
 ```
 
@@ -508,22 +508,22 @@ A value that the enum does not declare fails the call. It fails with `PolyGlueSt
 
 Flags become `NS_OPTIONS`, so you combine them with `|`.
 
-📄 **IDL · Describe Read and Write Access**
+📄 **IDL · Describe Read and Write Sharing Rights**
 
 ```idl
-flags Access { None = 0, Read = 1, Write = 2 }
+flags Sharing { None = 0, Read = 1, Write = 2 }
 
 interface Store {
-    access(input: Access): Access;
+    sharing(input: Sharing): Sharing;
 }
 ```
 
 🅾️ **Objective-C · Ask for Read and Write and Check Write**
 
 ```objc
-DemoAccess access = DemoAccessNone;
-BOOL ok = [store access:DemoAccessRead | DemoAccessWrite result:&access error:&error];
-if (ok && (access & DemoAccessWrite) != 0) {
+DemoSharing sharing = DemoSharingNone;
+BOOL ok = [store sharing:DemoSharingRead | DemoSharingWrite result:&sharing error:&error];
+if (ok && (sharing & DemoSharingWrite) != 0) {
     NSLog(@"writable");
 }
 ```
@@ -850,12 +850,12 @@ C++ may call a plain callback only during the call, a `@ownership("one-shot")` c
 
 An interface without markers, or one marked `+objc`, becomes a protocol that you implement, plus a service class that sets and gets it. An interface Objective-C does not implement becomes a class you call, as in [Create and call C++ objects](#create-and-call-c-objects).
 
-📄 **IDL · Describe a Store With Settings and Modes**
+📄 **IDL · Describe a Store With Settings and Availabilities**
 
 ```idl
 interface Store {
     echo(input: Settings): Settings;
-    mode(input: Mode): Mode;
+    availability(input: Availability): Availability;
     reset(): void;
 }
 ```
@@ -865,7 +865,7 @@ interface Store {
 ```objc
 @protocol DemoStore <NSObject>
 - (nullable DemoSettings *)echo:(DemoSettings *)arg1 error:(NSError * _Nullable * _Nullable)error;
-- (BOOL)mode:(DemoMode)arg1 result:(DemoMode *)result error:(NSError * _Nullable * _Nullable)error;
+- (BOOL)availability:(DemoAvailability)arg1 result:(DemoAvailability *)result error:(NSError * _Nullable * _Nullable)error;
 - (BOOL)resetWithError:(NSError * _Nullable * _Nullable)error;
 @end
 ```

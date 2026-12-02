@@ -6,7 +6,7 @@ enum Tier {
 }
 
 /// What a member may do. Bit 31 checks that flags keep their full 32 bits.
-flags Access {
+flags Sharing {
     Read = 1,
     Write = 2,
     Audit = 2147483648,
@@ -27,7 +27,7 @@ record Member {
     rating: float32;
     score: float64;
     tier: Tier;
-    access: Access;
+    sharing: Sharing;
     joined: date;
     seen: timestamp;
     session: duration;

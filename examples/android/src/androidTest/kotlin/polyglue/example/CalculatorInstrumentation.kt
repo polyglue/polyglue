@@ -8,14 +8,14 @@ import calculator.clear
 import calculator.get
 import calculator.set
 import calculator.Operands
-import polyglue.example.modes_bindings.Access
-import polyglue.example.modes_bindings.Configuration
-import polyglue.example.modes_bindings.Envelope
-import polyglue.example.modes_bindings.Mode
-import polyglue.example.modes_bindings.Settings
-import polyglue.example.modes_bindings.clear
-import polyglue.example.modes_bindings.get
-import polyglue.example.modes_bindings.set
+import polyglue.example.household.Availability
+import polyglue.example.household.Configuration
+import polyglue.example.household.Envelope
+import polyglue.example.household.Settings
+import polyglue.example.household.Sharing
+import polyglue.example.household.clear
+import polyglue.example.household.get
+import polyglue.example.household.set
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueBinary
 import polyglue.support.PolyGlueStatus
@@ -93,15 +93,15 @@ public class CalculatorInstrumentation : Instrumentation() {
         check(setCppConfiguration() == 0)
 
         val configuration = ServiceRegistry.get(Configuration::class)
-        val access = Access.Read or Access.Remote
-        check(access.rawValue == 2_147_483_649u && access == Access.All)
-        check((access and Access.Remote) == Access.Remote && (access xor Access.Read) == Access.Remote && Access.Read.inv() == Access.Remote)
-        val settings = Settings(Mode.Default, access)
+        val sharing = Sharing.Read or Sharing.Remote
+        check(sharing.rawValue == 2_147_483_649u && sharing == Sharing.All)
+        check((sharing and Sharing.Remote) == Sharing.Remote && (sharing xor Sharing.Read) == Sharing.Remote && Sharing.Read.inv() == Sharing.Remote)
+        val settings = Settings(Availability.Default, sharing)
         check(configuration.configure(Envelope(settings)).settings == settings)
-        check(Mode.fromRawValue(Int.MIN_VALUE) == Mode.Default)
-        check(configuration.configure(Envelope(Settings(Mode.Current, Access.None))).settings.access.rawValue == 0u)
-        checkStatus(PolyGlueStatus.InvalidArgument) { Mode.fromRawValue(42) }
-        checkStatus(PolyGlueStatus.InvalidArgument) { Access.fromBits(2u) }
+        check(Availability.fromRawValue(Int.MIN_VALUE) == Availability.Default)
+        check(configuration.configure(Envelope(Settings(Availability.Current, Sharing.None))).settings.sharing.rawValue == 0u)
+        checkStatus(PolyGlueStatus.InvalidArgument) { Availability.fromRawValue(42) }
+        checkStatus(PolyGlueStatus.InvalidArgument) { Sharing.fromBits(2u) }
         checkStatus(PolyGlueStatus.InvalidDescriptor) { configuration.invalidResult() }
 
         check(verifyRejectedNominalWords() == 0)

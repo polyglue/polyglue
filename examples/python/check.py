@@ -2,7 +2,7 @@ import gc
 import math
 import sys
 
-from atelier.api import Access, Guest, Mood, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Store, Studio
+from atelier.api import Guest, Mood, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
 from atelier_app import PythonPrinter
 from framing.api import Frame
 from polyglue_support.error import PolyGlueError
@@ -66,7 +66,7 @@ class PythonStore(Store):
 class AtelierChecks:
     @staticmethod
     def profile(nickname: str | None) -> Profile:
-        return Profile("Ana", 255, nickname, Mood.BUSY, Access.READ | Access.WRITE, b"\x00\xff\x10", Point(-3, 4), -0.0, 1.5, -(1 << 63), (1 << 64) - 1, True)
+        return Profile("Ana", 255, nickname, Mood.BUSY, Sharing.READ | Sharing.WRITE, b"\x00\xff\x10", Point(-3, 4), -0.0, 1.5, -(1 << 63), (1 << 64) - 1, True)
 
     @staticmethod
     def values(studio: Studio) -> None:
@@ -88,10 +88,10 @@ class AtelierChecks:
     @staticmethod
     def rejections(studio: Studio) -> None:
         Check.rejects(lambda: studio.greet(7), "A wrong argument type is rejected")
-        Check.rejects(lambda: studio.echo(Profile("Ana", True, None, Mood.BUSY, Access.READ, b"", Point(0, 0), 0.0, 0.0, 0, 0, True)), "A bool is not an integer")
-        out_of_range = Profile("Ana", 256, None, Mood.CALM, Access.READ, b"", Point(0, 0), 0.0, 0.0, 0, 0, False)
+        Check.rejects(lambda: studio.echo(Profile("Ana", True, None, Mood.BUSY, Sharing.READ, b"", Point(0, 0), 0.0, 0.0, 0, 0, True)), "A bool is not an integer")
+        out_of_range = Profile("Ana", 256, None, Mood.CALM, Sharing.READ, b"", Point(0, 0), 0.0, 0.0, 0, 0, False)
         Check.fails(PolyGlueStatus.INVALID_ARGUMENT, lambda: studio.echo(out_of_range), "An integer out of range is rejected")
-        inexact = Profile("Ana", 1, None, Mood.CALM, Access.READ, b"", Point(0, 0), 0.0, 0.1, 0, 0, False)
+        inexact = Profile("Ana", 1, None, Mood.CALM, Sharing.READ, b"", Point(0, 0), 0.0, 0.1, 0, 0, False)
         Check.fails(PolyGlueStatus.PRECISION_LOSS, lambda: studio.echo(inexact), "A float32 is never rounded")
         Check.fails(PolyGlueStatus.INVALID_STATE, lambda: studio.fail(int(PolyGlueStatus.INVALID_STATE)), "A C++ failure keeps its status")
 

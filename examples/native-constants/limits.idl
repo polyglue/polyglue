@@ -3,7 +3,7 @@ enum Level {
     High = 2,
 }
 
-flags Access {
+flags Sharing {
     Read = 1,
     Write = 2,
 }
@@ -18,7 +18,7 @@ const NegativeZero: float32 = -0.0;
 const Name: string = "Olá \"PolyGlue\" ??=";
 const Empty: string = "";
 const DefaultLevel: Level = Level.High;
-const WriteAccess: Access = Access.Write;
+const WriteSharing: Sharing = Sharing.Write;
 const Primes: list<int32> = [2, 3, 5, 7];
 const Weights: array<float64> = [0.5, -0.0, 1e308];
 const Labels: list<string> = ["a", "", "ç"];

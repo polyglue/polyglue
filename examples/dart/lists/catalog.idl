@@ -1,29 +1,29 @@
-enum Mode {
+enum Availability {
     Pending = -7,
     Active = 5,
 }
 
-flags Access {
+flags Sharing {
     Read = 1,
     Write = 2,
     Remote = 2147483648,
 }
 
 record Selection {
-    modes: list<Mode>;
-    grants: optional<list<Access>>;
+    availabilities: list<Availability>;
+    grants: optional<list<Sharing>>;
 }
 
-interface ModeSource +dart {
-    count(modes: list<Mode>): int32;
+interface AvailabilitySource +dart {
+    count(availabilities: list<Availability>): int32;
 }
 
 interface Catalog +cpp {
     static create(): Catalog;
     echo(input: Selection): Selection;
-    modes(input: list<Mode>): list<Mode>;
-    grants(input: list<Access>): list<Access>;
-    unknownMode(): list<Mode>;
-    forward(source: ModeSource): int32;
-    reject(source: ModeSource): int32;
+    availabilities(input: list<Availability>): list<Availability>;
+    grants(input: list<Sharing>): list<Sharing>;
+    unknownAvailability(): list<Availability>;
+    forward(source: AvailabilitySource): int32;
+    reject(source: AvailabilitySource): int32;
 }

@@ -3,7 +3,7 @@ project(polyglue_android_checks LANGUAGES C CXX)
 
 add_subdirectory("${POLYGLUE_KOTLIN_BUNDLE}/support" support)
 include("${POLYGLUE_KOTLIN_BUNDLE}/support/jni/jni-target.cmake")
-add_library(nominal-fixture OBJECT ../nominal/modes-interop.cpp)
+add_library(nominal-fixture OBJECT ../nominal/household-interop.cpp)
 target_include_directories(nominal-fixture PRIVATE "${POLYGLUE_NOMINAL_CPP_BUNDLE}")
 target_link_libraries(nominal-fixture PRIVATE polyglue::cpp)
 target_compile_options(nominal-fixture PRIVATE -Wall -Wextra -Werror)
@@ -93,7 +93,7 @@ set_source_files_properties("${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/kitchen-kotlin.cp
 # The app binary takes the name polyglue.yaml gives it, so the generated support loads it on the first call.
 add_library(android_checks SHARED
     "${POLYGLUE_KOTLIN_BUNDLE}/calculator-kotlin.cpp"
-    "${POLYGLUE_NOMINAL_KOTLIN_BUNDLE}/modes-kotlin.cpp"
+    "${POLYGLUE_NOMINAL_KOTLIN_BUNDLE}/household-kotlin.cpp"
     "${POLYGLUE_VALUES_KOTLIN_BUNDLE}/messages-kotlin.cpp"
     "${POLYGLUE_AUDIO_KOTLIN_BUNDLE}/playback-kotlin.cpp"
     "${POLYGLUE_ASYNC_KOTLIN_BUNDLE}/async-example-kotlin.cpp"

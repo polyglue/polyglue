@@ -1,6 +1,6 @@
 private const Greeting: string = "New user\u0000💡";
 
-enum Mode {
+enum Availability {
     Unknown = -2147483648,
     Active = 3,
 }
@@ -11,13 +11,13 @@ record Options {
     enabled: optional<bool> = false;
     limit: optional<int32>;
     ratio: optional<float32> = -0.0;
-    mode: optional<Mode> = Mode.Unknown;
+    availability: optional<Availability> = Availability.Unknown;
 }
 
 record Settings {
     maximum: uint64 = 18446744073709551615;
     account_id: uint64;
-    mode: Mode = Mode.Active;
+    availability: Availability = Availability.Active;
     payload: optional<bytes> = null;
     switches: array<bool> = [true, false];
     maxima: array<uint64> = [18446744073709551615];

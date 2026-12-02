@@ -24,24 +24,24 @@ def test_wasm_constants_are_exact_frozen_exports(tmp_path):
     assert "export const NEGATIVE_ZERO = -0.0;" in js
     assert 'export const GREETING = "ol\\u00e1";' in js
     assert "export const ENABLED = true;" in js
-    assert "export const DEFAULT_MODE = -7;" in js
-    assert "export const WRITE_ACCESS = 2;" in js
+    assert "export const DEFAULT_AVAILABILITY = -7;" in js
+    assert "export const WRITE_SHARING = 2;" in js
     assert 'export const NAMES = globalThis.Object.freeze(["a", "b"]);' in js
     assert "export const SAMPLES = globalThis.Object.freeze([1, -2, 3]);" in js
-    assert "export const MODES = globalThis.Object.freeze([1, 0]);" in js
+    assert "export const AVAILABILITIES = globalThis.Object.freeze([1, 0]);" in js
     assert "export declare const SMALLEST: bigint;" in types
-    assert "export declare const DEFAULT_MODE: Mode;" in types
+    assert "export declare const DEFAULT_AVAILABILITY: Availability;" in types
     assert "export declare const SAMPLES: globalThis.ReadonlyArray<number>;" in types
-    assert "export declare const MODES: globalThis.ReadonlyArray<Mode>;" in types
+    assert "export declare const AVAILABILITIES: globalThis.ReadonlyArray<Availability>;" in types
 
 
 def test_wasm_enum_and_flags_lists_check_every_element_in_both_directions(tmp_path):
     js, types, _ = generate(tmp_path)
 
-    assert 'inputValues.writeScalarList(0, polyglueArg1, "Int32Array", (item) => polyglueRequireMode(item), PolyGlueStatus.InvalidArgument);' in js
-    assert 'outputValues.readCheckedList(0, "Uint32Array", polyglueRequireAccess)' in js
-    assert 'outputValues.writeScalarList(0, value, "Int32Array", (item) => polyglueRequireMode(item), PolyGlueStatus.InvalidDescriptor);' in js
-    assert "modes(input: globalThis.ReadonlyArray<Mode>): globalThis.ReadonlyArray<Mode>;" in types
+    assert 'inputValues.writeScalarList(0, polyglueArg1, "Int32Array", (item) => polyglueRequireAvailability(item), PolyGlueStatus.InvalidArgument);' in js
+    assert 'outputValues.readCheckedList(0, "Uint32Array", polyglueRequireSharing)' in js
+    assert 'outputValues.writeScalarList(0, value, "Int32Array", (item) => polyglueRequireAvailability(item), PolyGlueStatus.InvalidDescriptor);' in js
+    assert "availabilities(input: globalThis.ReadonlyArray<Availability>): globalThis.ReadonlyArray<Availability>;" in types
 
 
 def test_wasm_results_are_tagged_objects_and_discriminated_unions(tmp_path):
@@ -60,7 +60,7 @@ def test_wasm_lists_of_records_sets_and_maps_cross_packed_and_overloads_keep_the
 
     assert "values.writePacked(offset + 1, requireArray(value.books), { width: 5, slots: [0, 1, 2, 4], write: (polyglueItem, polyglueWords, polyglueValues) => { polyglueWriteBook(polyglueItem, polyglueWords, 0, polyglueValues, invalid); }, read: null });" in js
     assert "values.writePacked(offset + 1, requireSet(value.tags), { width: 1, slots: [0], write: (polyglueItem, polyglueWords, polyglueValues) => { polyglueValues.writeText(0, polyglueItem, invalid); }, read: null });" in js
-    assert "decodeMap(outputValues.readPacked(0, { width: 2, slots: [], write: null, read: (polyglueWords, polyglueValues) => [polyglueRequireMode(decodeInteger(polyglueWords[0], 32, true)), decodeInteger(polyglueWords[1], 32, true)] }))" in js
+    assert "decodeMap(outputValues.readPacked(0, { width: 2, slots: [], write: null, read: (polyglueWords, polyglueValues) => [polyglueRequireAvailability(decodeInteger(polyglueWords[0], 32, true)), decodeInteger(polyglueWords[1], 32, true)] }))" in js
     assert "this.#tags = requireKeys(polyglueField2, (key) => requireText(key));" in js
     assert "return new globalThis.Set(this.#tags);" in js and "return this.#grid.map((item) => item.slice());" in js
     assert "readonly books: globalThis.ReadonlyArray<Book>;" in types and "readonly ratings: globalThis.ReadonlyMap<string, number>;" in types

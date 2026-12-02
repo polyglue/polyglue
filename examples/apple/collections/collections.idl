@@ -1,9 +1,9 @@
-enum Mode {
+enum Availability {
     Pending = -7,
     Active = 5,
 }
 
-flags Access {
+flags Sharing {
     Read = 1,
     Write = 2,
     Remote = 2147483648,
@@ -18,12 +18,12 @@ const Ratio: float64 = 0.1;
 const NegativeZero: float32 = -0.0;
 const Greeting: string = "Olá \"PolyGlue\" ??=";
 const Empty: string = "";
-const DefaultMode: Mode = Mode.Active;
-const WriteAccess: Access = Access.Write;
+const DefaultAvailability: Availability = Availability.Active;
+const WriteSharing: Sharing = Sharing.Write;
 const Primes: list<int32> = [2, 3, 5, 7];
 const Weights: array<float64> = [0.5, -0.0, 1e308];
 const Labels: list<string> = ["a", "", "ç"];
-const Modes: list<Mode> = [Mode.Pending, Mode.Active];
+const Availabilities: list<Availability> = [Availability.Pending, Availability.Active];
 const Nothing: list<int32> = [];
 const Alias: uint32 = MaxItems;
 
@@ -41,8 +41,8 @@ record Shape {
     name: string;
     points: list<Point>;
     tags: list<Tag>;
-    modes: list<Mode>;
-    grants: optional<list<Access>>;
+    availabilities: list<Availability>;
+    grants: optional<list<Sharing>>;
 }
 
 /// A viewer is implemented in C++ and Swift. C++ calls every viewer of a list.
@@ -57,9 +57,9 @@ interface Canvas +cpp {
     relabel(tags: list<Tag>): list<Tag>;
     shapes(count: int32): list<Shape>;
     echo(shape: Shape): Shape;
-    modes(input: list<Mode>): list<Mode>;
-    grants(input: list<Access>): list<Access>;
-    invalidModes(): list<Mode>;
+    availabilities(input: list<Availability>): list<Availability>;
+    grants(input: list<Sharing>): list<Sharing>;
+    invalidAvailabilities(): list<Availability>;
     grid(rounds: list<list<int32>>, names: list<optional<string>>): list<list<Point>>;
     notify(viewers: list<Viewer>, shape: Shape): int32;
     viewers(count: int32): list<Viewer>;

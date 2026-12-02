@@ -3,7 +3,7 @@ enum Mood {
     Busy = 1,
 }
 
-flags Access {
+flags Sharing {
     Read = 1,
     Write = 2,
 }
@@ -19,7 +19,7 @@ record Profile {
     age: uint8;
     nickname: optional<string>;
     mood: Mood;
-    access: Access;
+    sharing: Sharing;
     avatar: bytes;
     origin: Point;
     score: float64;

@@ -47,11 +47,11 @@ class CppBookshelf final : public Bookshelf {
         return result;
     }
 
-    std::map<Mode, int32_t> count(std::set<Mode> modes) override {
-        std::map<Mode, int32_t> result;
+    std::map<Availability, int32_t> count(std::set<Availability> availabilities) override {
+        std::map<Availability, int32_t> result;
 
-        for (const auto mode : modes) {
-            result.emplace(mode, static_cast<int32_t>(mode));
+        for (const auto availability : availabilities) {
+            result.emplace(availability, static_cast<int32_t>(availability));
         }
 
         return result;

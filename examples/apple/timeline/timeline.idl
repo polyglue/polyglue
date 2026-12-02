@@ -21,7 +21,7 @@ enum Mood {
     Busy = 2,
 }
 
-flags Access {
+flags Sharing {
     Read = 1,
     Write = 2,
 }
@@ -34,7 +34,7 @@ record Event {
     reply: Reply;
     signal: Signal;
     mood: Mood = Mood.Busy;
-    access: Access = Access.Write;
+    sharing: Sharing = Sharing.Write;
 }
 
 interface Attendee +cpp +swift {

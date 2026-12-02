@@ -24,19 +24,19 @@ function verifyConstants(api) {
     check(api.SMALLEST === -9223372036854775808n && api.LARGEST === 18446744073709551615n, "int64 constants differ");
     check(api.RATIO === Math.fround(0.1) && Object.is(api.NEGATIVE_ZERO, -0), "float constants differ");
     check(api.GREETING === "olá" && api.ENABLED === true, "text and bool constants differ");
-    check(api.DEFAULT_MODE === api.Mode.Auto && api.WRITE_ACCESS === api.Access.Write, "enum and flags constants differ");
-    check(sameItems(api.NAMES, ["a", "b"]) && sameItems(api.SAMPLES, [1, -2, 3]) && sameItems(api.MODES, [api.Mode.On, api.Mode.Off]), "collection constants differ");
-    check([api.NAMES, api.SAMPLES, api.MODES].every(Object.isFrozen), "collection constants must be frozen");
+    check(api.DEFAULT_AVAILABILITY === api.Availability.Auto && api.WRITE_SHARING === api.Sharing.Write, "enum and flags constants differ");
+    check(sameItems(api.NAMES, ["a", "b"]) && sameItems(api.SAMPLES, [1, -2, 3]) && sameItems(api.AVAILABILITIES, [api.Availability.On, api.Availability.Off]), "collection constants differ");
+    check([api.NAMES, api.SAMPLES, api.AVAILABILITIES].every(Object.isFrozen), "collection constants must be frozen");
     throws((error) => error instanceof TypeError, () => api.NAMES.push("c"), "a constant list must not change");
 }
 
 // JavaScript calls the C++ account, so enum and flags lists and business results cross from C++.
 function verifyNativeAccount(api, account) {
-    const { Access, Denial, Failure, Mode, PolyGlueError, PolyGlueStatus } = api;
-    check(sameItems(account.modes([Mode.On, Mode.Auto]), [Mode.Auto, Mode.On]), "enum list differs");
-    check(sameItems(account.access([Access.Read, Access.Remote]), [Access.Read, Access.Remote]), "flags list differs");
-    throws((error) => error instanceof PolyGlueError && error.status === PolyGlueStatus.InvalidArgument, () => account.modes([Mode.On, 5]), "an undeclared enum element must be rejected");
-    throws((error) => error instanceof PolyGlueError && error.status === PolyGlueStatus.InvalidArgument, () => account.access([4]), "an undeclared flags bit must be rejected");
+    const { Sharing, Denial, Failure, Availability, PolyGlueError, PolyGlueStatus } = api;
+    check(sameItems(account.availabilities([Availability.On, Availability.Auto]), [Availability.Auto, Availability.On]), "enum list differs");
+    check(sameItems(account.sharing([Sharing.Read, Sharing.Remote]), [Sharing.Read, Sharing.Remote]), "flags list differs");
+    throws((error) => error instanceof PolyGlueError && error.status === PolyGlueStatus.InvalidArgument, () => account.availabilities([Availability.On, 5]), "an undeclared enum element must be rejected");
+    throws((error) => error instanceof PolyGlueError && error.status === PolyGlueStatus.InvalidArgument, () => account.sharing([4]), "an undeclared flags bit must be rejected");
 
     const accepted = account.login("ana");
     const denied = account.login("bob");
@@ -54,8 +54,8 @@ function verifyJavaScriptAccount(api) {
     const { Denial, Failure, PolyGlueError, PolyGlueStatus } = api;
     const { Account } = api;
     const account = {
-        modes: (input) => input.slice().reverse(),
-        access: (input) => input,
+        availabilities: (input) => input.slice().reverse(),
+        sharing: (input) => input,
         login: (user) => (user === "ana" ? { ok: true, value: 42 } : { ok: false, error: Denial.Expired }),
         reset: (user) => (user === "" ? { ok: false, error: new Failure(9, "no user") } : { ok: true }),
     };
@@ -64,7 +64,7 @@ function verifyJavaScriptAccount(api) {
     const malformed = { ...account, login: () => ({ ok: "yes" }) };
     throws((error) => error instanceof PolyGlueError && error.status !== PolyGlueStatus.Ok, () => Account.verify(malformed), "a malformed result must fail as a runtime error");
 
-    const unknown = { ...account, modes: () => [5] };
+    const unknown = { ...account, availabilities: () => [5] };
     throws((error) => error instanceof PolyGlueError, () => Account.verify(unknown), "an undeclared enum element from JavaScript must fail");
 }
 
@@ -149,7 +149,7 @@ function sampleShelf(api) {
 
 // JavaScript calls the C++ bookshelf, so lists of records with sets, maps and optional fields, optional and nested elements and renamed overloads cross from C++.
 function verifyNativeBookshelf(api, bookshelf) {
-    const { Book, Mode, PolyGlueError, PolyGlueStatus } = api;
+    const { Book, Availability, PolyGlueError, PolyGlueStatus } = api;
     const arranged = bookshelf.arrange(sampleShelf(api));
     const [emma, dune] = arranged.books;
     check(arranged.label === "top!" && arranged.books.length === 2 && emma instanceof Book && emma.title === "Emma" && emma.note === null, "a list of records differs");
@@ -166,8 +166,8 @@ function verifyNativeBookshelf(api, bookshelf) {
     const indexed = bookshelf.index([dune, emma]);
     check(indexed instanceof Map && indexed.size === 2 && indexed.get("Dune").ratings.get("bob") === 3 && indexed.get("Emma").tags.size === 0, "a map of records differs");
 
-    const counted = bookshelf.count(new Set([Mode.On, Mode.Auto]));
-    check(counted.size === 2 && counted.get(Mode.On) === 1 && counted.get(Mode.Auto) === -7, "a map with enum keys differs");
+    const counted = bookshelf.count(new Set([Availability.On, Availability.Auto]));
+    check(counted.size === 2 && counted.get(Availability.On) === 1 && counted.get(Availability.Auto) === -7, "a map with enum keys differs");
     check(bookshelf.findByCode(7) === "code-7" && bookshelf.findByTitle("Emma") === 4, "renamed overloads differ");
 
     const low = "00000000-0000-4000-8000-0000000000ff";
@@ -189,7 +189,7 @@ function javaScriptBookshelf(api) {
         arrange: (shelf) => new Shelf(`${shelf.label}!`, shelf.books.slice().reverse(), shelf.slots.slice().reverse(), shelf.grid.map((row) => row.slice().reverse()).reverse()),
         merge: (left, right) => new Set([...left, ...right]),
         index: (books) => new Map(books.map((book) => [book.title, book])),
-        count: (modes) => new Map(Array.from(modes, (mode) => [mode, mode])),
+        count: (availabilities) => new Map(Array.from(availabilities, (availability) => [availability, availability])),
         findByCode: (code) => `code-${code}`,
         findByTitle: (title) => title.length,
         newest: (ids, latest) => [...ids, latest].sort().at(-1),

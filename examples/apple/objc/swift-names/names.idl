@@ -1,9 +1,9 @@
 record Order {
     count: int32;
-    mode: Mode;
+    availability: Availability;
 }
 
-enum Mode {
+enum Availability {
     Idle = 0,
     Busy = 1,
 }

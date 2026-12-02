@@ -10,14 +10,14 @@ namespace app::checks {
 class AccountVerification {
    public:
     static int32_t run(const std::shared_ptr<Account>& other) {
-        const auto modes = other->modes({Mode::On, Mode::Auto});
-        const auto access = other->access({Access::Read, Access::Remote});
+        const auto availabilities = other->availabilities({Availability::On, Availability::Auto});
+        const auto sharing = other->sharing({Sharing::Read, Sharing::Remote});
         const auto accepted = other->login("ana");
         const auto denied = other->login("bob");
         const auto empty = other->reset("");
         const auto reset = other->reset("ana");
 
-        if (modes != std::vector<Mode>{Mode::Auto, Mode::On} || access.size() != 2 || access[1].bits() != Access::Remote.bits()) {
+        if (availabilities != std::vector<Availability>{Availability::Auto, Availability::On} || sharing.size() != 2 || sharing[1].bits() != Sharing::Remote.bits()) {
             throw std::runtime_error("lists differ");
         }
 

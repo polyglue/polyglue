@@ -1,6 +1,6 @@
 private const Greeting: string = "New user\u0000💡";
 
-enum Mode {
+enum Availability {
     Ready = 4
 }
 
@@ -11,7 +11,7 @@ record Selection {
     biography: optional<string> = Greeting;
     account_id: uint64 = 18446744073709551615;
     scale: float32 = -0.0;
-    mode: Mode = Mode.Ready;
+    availability: Availability = Availability.Ready;
     switches: array<bool> = [true, false];
     samples: optional<array<float32>> = null;
     maxima: array<uint64> = [18446744073709551615];

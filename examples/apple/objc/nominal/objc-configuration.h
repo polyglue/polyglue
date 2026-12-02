@@ -1,6 +1,6 @@
 #pragma once
 
-#import "modes-objc.h"
+#import "household-objc.h"
 
-@interface ObjcConfiguration : NSObject <ModesConfiguration>
+@interface ObjcConfiguration : NSObject <HouseholdConfiguration>
 @end

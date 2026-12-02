@@ -314,34 +314,34 @@ Text crosses as UTF-8 and keeps every character, including embedded NUL. Each ca
 
 ### Enums
 
-📄 **IDL · Describe a Busy or Idle Mode**
+📄 **IDL · Describe Whether Someone Is Busy or Idle**
 
 ```idl
-enum Mode { Idle = 0, Busy = 1 }
+enum Availability { Idle = 0, Busy = 1 }
 ```
 
-🍎 **Swift · Pick a Mode and Read Its Number**
+🍎 **Swift · Pick an Availability and Read Its Number**
 
 ```swift
-let mode = Mode.busy
-let raw = mode.rawValue
+let availability = Availability.busy
+let raw = availability.rawValue
 ```
 
 Cases are camelCase, so `Busy` becomes `.busy`. An unknown value from the other side fails the call instead of creating an invalid enum.
 
 ### Flags
 
-📄 **IDL · Describe Read and Write Access**
+📄 **IDL · Describe Read and Write Sharing Rights**
 
 ```idl
-flags Access { Read = 1, Write = 2 }
+flags Sharing { Read = 1, Write = 2 }
 ```
 
-🍎 **Swift · Combine Access Rights and Check Write**
+🍎 **Swift · Combine Sharing Rights and Check Write**
 
 ```swift
-let access: Access = [.read, .write]
-let canWrite = access.contains(.write)
+let sharing: Sharing = [.read, .write]
+let canWrite = sharing.contains(.write)
 ```
 
 Members are camelCase, like enum cases.
@@ -449,18 +449,18 @@ interface Viewer +cpp +swift {
 interface Canvas +cpp {
     static create(): Canvas;
     total(points: list<Point>): int64;
-    modes(input: list<Mode>): list<Mode>;
+    availabilities(input: list<Availability>): list<Availability>;
     grid(rounds: list<list<int32>>, names: list<optional<string>>): list<list<Point>>;
     notify(viewers: list<Viewer>, shape: Shape): int32;
 }
 ```
 
-🍎 **Swift · Add Up Points and Reverse Modes**
+🍎 **Swift · Add Up Points and Reverse Availabilities**
 
 ```swift
 let canvas = try Canvas.create()
 let sum = try canvas.total(points: [Point(x: 1, y: 2), Point(x: 3, y: 4)])
-let reversed = try canvas.modes(input: [.pending, .active])
+let reversed = try canvas.availabilities(input: [.pending, .active])
 let grid = try canvas.grid(rounds: [[1, 2], [3]], names: ["a", nil])
 let heard = try canvas.notify(viewers: [SwiftViewer(), SwiftViewer()], shape: shape)
 ```
@@ -538,14 +538,14 @@ Public constants become `let` values in camelCase. Their values are exact, inclu
 const MaxItems: uint32 = 128;
 const Smallest: int64 = -9223372036854775808;
 const Primes: list<int32> = [2, 3, 5, 7];
-const DefaultMode: Mode = Mode.Active;
+const DefaultAvailability: Availability = Availability.Active;
 ```
 
 🍎 **Swift · Check the Generated Constants**
 
 ```swift
 precondition(maxItems == 128 && smallest == Int64.min)
-precondition(primes == [2, 3, 5, 7] && defaultMode == .active)
+precondition(primes == [2, 3, 5, 7] && defaultAvailability == .active)
 ```
 
 A list constant is a Swift value, so changing a copy never changes the constant.

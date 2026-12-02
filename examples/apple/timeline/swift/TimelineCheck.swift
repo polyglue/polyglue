@@ -105,7 +105,7 @@ struct TimelineCheck {
         let event = Event(day: try PolyGlueDate(year: 2024, month: 3, day: 10), at: PolyGlueTimestamp(microseconds: .min), length: PolyGlueDuration(nanoseconds: .max), reminder: PolyGlueTimestamp(microseconds: .max), reply: .found(Person(name: "Bia", age: 9)), signal: .level(255))
         let copy = try timeline.echo(event: event)
         precondition(copy.day == event.day && copy.at == event.at && copy.length == event.length && copy.reminder == event.reminder)
-        precondition(copy.mood == .busy && copy.access == .write && event.access.contains(.write) && !copy.access.contains(.read))
+        precondition(copy.mood == .busy && copy.sharing == .write && event.sharing.contains(.write) && !copy.sharing.contains(.read))
 
         guard case .found(let person) = copy.reply, person.name == "Bia", case .level(255) = copy.signal else {
             preconditionFailure("echo")

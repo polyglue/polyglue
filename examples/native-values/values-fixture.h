@@ -16,7 +16,7 @@ typedef struct value_fixture {
     unsigned calls;
     unsigned destructions;
     uint8_t* original;
-    int mode;
+    int availability;
 } value_fixture;
 
 polyglue_status bind_c_store(polyglue_token context, value_fixture* fixture, polyglue_token* owner);
