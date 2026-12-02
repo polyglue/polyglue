@@ -1,5 +1,6 @@
 import 'package:app_library/app_library.dart';
 import 'package:app_shelf/app_shelf.dart' as shelf;
+import 'package:app_stamps/app_stamps.dart' as stamps;
 
 void check(bool condition, String message) {
   if (!condition) {
@@ -13,7 +14,7 @@ final class DartReader implements shelf.Reader {
   int read(shelf.Book book) => book.pages + book.title.length;
 }
 
-// The library module passes the records, enums, flags and interfaces of the shelf module, and one native library holds the glue of both.
+// The library module passes the records, enums, flags and interfaces of the shelf module, and one native library holds the glue of every module.
 Future<void> main() async {
   try {
     final desk = Desk.create();
@@ -30,6 +31,9 @@ Future<void> main() async {
     check(label == TallyString('Dune', 412), 'A specialize name is a typedef of its instance class');
     final counts = [TallyInt32(3, 1), TallyInt32(4, 2)];
     check(desk.tally(counts) == TallyInt32(7, 3), 'Each generic instance is its own class named from its arguments');
+
+    // The stamps module imports nothing, and its package uses the same support package as the shelf module.
+    check(stamps.Stamp('A1', 5) == stamps.Stamp('A1', 5), 'A record of an independent module of the project works next to the others');
   } finally {
     await PolyGlue.close();
   }

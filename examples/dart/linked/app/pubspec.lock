@@ -15,6 +15,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  app_stamps:
+    dependency: "direct main"
+    description:
+      path: "../stamps/generated/dart/dart"
+      relative: true
+    source: path
+    version: "0.0.0"
   polyglue_support:
     dependency: transitive
     description:

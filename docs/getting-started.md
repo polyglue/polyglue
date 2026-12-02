@@ -492,7 +492,7 @@ print('${other.count()} items in a new cart');
 
 When an isolate is done with PolyGlue, call `await PolyGlue.close()`. On Dart Web, call `await PolyGlue.load()` once when the app starts, before the first call.
 
-The app uses both generated packages. Each one carries a copy of the same `polyglue_support` package, so the app picks one copy with `dependency_overrides`.
+The app uses both generated packages. They share one `polyglue_support` package, which the project writes once, so the app lists only the packages it imports.
 
 🎯 **YAML · Add the Packages** (`pubspec.yaml`)
 
@@ -502,9 +502,6 @@ dependencies:
     path: ../shop/generated/dart/dart
   catalog:
     path: ../catalog/generated/dart/dart
-dependency_overrides:
-  polyglue_support:
-    path: ../shop/generated/dart/dart-support
 ```
 
 🟨 **JavaScript / TypeScript · Use the Shared Cart**

@@ -133,6 +133,7 @@ class DartProfile:
         header: str | None = None,
         dependencies: Mapping[str, str] | None = None,
         support: str = "../dart-support",
+        owns_support: bool = True,
         version: str | None = None,
         integer_profile: str = "portable",
         web: bool = False,
@@ -154,7 +155,8 @@ class DartProfile:
         # The app library that defines the classes the IDL names, and the folder of its package relative to the generated package.
         self.implementations = implementations
         self.implementations_path = implementations_path
-        self.owns_support = not plan.imports
+        # The module that owns the support package publishes it, and every other Dart module of the invocation depends on that same package.
+        self.owns_support = owns_support
         self.contract_entry = f"polyglue_dart_check_contract_{'_'.join(plan.module)}"
         self.glue = DartProfile.merge(plan, self.imports)
         self.contracts = {profile.contract_entry: profile.contract for profile in self.imports.values()} | {self.contract_entry: contract_words(plan)}
@@ -245,7 +247,6 @@ class DartProfile:
         paths = {"bindings.cpp": f"{module_file_stem(plan.module)}-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": f"dart/lib/{self.package}.dart", "bindings.dart": "dart/lib/src/service_registry.dart"}
         files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan).encode("utf-8") for template, path in paths.items()}
 
-        # A module without Dart dependencies publishes the support package, and the modules that import it use that same package.
         if self.owns_support:
             files["dart-support/pubspec.yaml"] = environment.get_template("dart/support-pubspec.yaml.jinja").render(version=metadata_version("polyglue")).encode("utf-8")
         record_template = environment.get_template("dart/record.dart.jinja")

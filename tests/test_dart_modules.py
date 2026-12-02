@@ -85,6 +85,21 @@ def test_dart_dependencies_must_share_one_support_package(tmp_path):
     assert raised.value.code == "DART_SUPPORT"
 
 
+def test_every_dart_module_of_a_project_uses_one_support_package(tmp_path):
+    module(tmp_path, "shop", "record Product { name: string; } interface Cart +cpp { static create(): Cart; count(): int32; }", "{package: shop}")
+    module(tmp_path, "catalog", "record Details { name: string; } interface Catalog +cpp { static shared(): Catalog; find(id: int64): Details; }", "{package: catalog}")
+    (tmp_path / "polyglue.yaml").write_text("project: {name: shop}\nmodules: [shop/module.yaml, catalog/module.yaml]\n", encoding="utf-8")
+    compiler = Compiler.from_file(tmp_path / "polyglue.yaml")
+
+    for name in (("shop",), ("catalog",)):
+        compiler.generate("dart", compiler.prepare_output("dart", name), module=name)
+
+    assert read(tmp_path / "catalog/generated/dart/dart-support/pubspec.yaml").startswith("# Generated")
+    assert not (tmp_path / "shop/generated/dart/dart-support").exists()
+    assert "polyglue_support:\n    path: ../../../../catalog/generated/dart/dart-support\n" in read(tmp_path / "shop/generated/dart/dart/pubspec.yaml")
+    assert "polyglue_support:\n    path: ../dart-support\n" in read(tmp_path / "catalog/generated/dart/dart/pubspec.yaml")
+
+
 def test_dart_names_generic_instances_after_their_c_names_and_aliases_them(tmp_path):
     source = "record Box<T> { item: T; count: int32; } specialize Box<string> as TextBox; record Holder { text: TextBox; boxes: list<Box<int32>>; } interface Store +cpp { swap(box: Box<int32>): Box<int32>; hold(holder: Holder): Holder; }"
     module(tmp_path, "kit", source, "{}")

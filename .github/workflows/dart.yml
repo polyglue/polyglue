@@ -410,11 +410,12 @@ jobs:
           linked="$PWD/examples/dart/linked"
           uv run --locked polyglue generate --config examples/dart/linked/polyglue.yaml --target dart
           uv run --locked polyglue generate --config examples/dart/linked/polyglue.yaml --target cpp
-          cmake -S examples/dart/linked/library/cpp -B "$work/native" -DPOLYGLUE_SHELF_DART_BUNDLE="$linked/shelf/generated/dart" -DPOLYGLUE_LIBRARY_DART_BUNDLE="$linked/library/generated/dart" -DPOLYGLUE_SHELF_CPP_BUNDLE="$linked/shelf/generated/cpp" -DPOLYGLUE_LIBRARY_CPP_BUNDLE="$linked/library/generated/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake -S examples/dart/linked/library/cpp -B "$work/native" -DPOLYGLUE_SHELF_DART_BUNDLE="$linked/shelf/generated/dart" -DPOLYGLUE_LIBRARY_DART_BUNDLE="$linked/library/generated/dart" -DPOLYGLUE_SHELF_CPP_BUNDLE="$linked/shelf/generated/cpp" -DPOLYGLUE_LIBRARY_CPP_BUNDLE="$linked/library/generated/cpp" -DPOLYGLUE_STAMPS_DART_BUNDLE="$linked/stamps/generated/dart" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel --target linked-dart
           dart pub get --offline --directory "$linked/library/generated/dart/dart"
           dart analyze --fatal-infos "$linked/library/generated/dart/dart/lib"
           cd "$linked/app"
+          # The app depends on three module packages that share one support package, so it needs no dependency_overrides.
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
           # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.

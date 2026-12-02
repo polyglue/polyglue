@@ -20,7 +20,7 @@ The Dart bundle contains:
 | Path | What it is |
 | --- | --- |
 | `dart/` | The Dart package. Its entry file is named after the package, so import `package:messages/messages.dart`. Its pubspec version is `module.version`, and an unversioned module has none. |
-| `dart-support/` | The `polyglue_support` package with the Dart runtime, versioned like the PolyGlue generator. The generated package depends on it with a path dependency. |
+| `dart-support/` | The `polyglue_support` package with the Dart runtime, versioned like the PolyGlue generator. The generated package depends on it with a path dependency. In a project, only one module writes it and every package uses that copy. |
 | `messages-dart.cpp` | The FFI adapter. Compile it into your native library. |
 | `messages.h` | The shared C interface of the module. |
 | `support/` | The PolyGlue runtime as a CMake project. |
@@ -656,7 +656,7 @@ targets:
     include_prefix: app/shelf
 ```
 
-Generate both modules, for example from a `polyglue.yaml` project file. The importing package depends on the imported package with a path dependency. All packages share the one `polyglue_support` package of the module that imports nothing. The paths come from each module's configured Dart output, so generate the imported module there.
+Generate both modules, for example from a `polyglue.yaml` project file. The importing package depends on the imported package with a path dependency. Every package of the project shares one `polyglue_support` package. It is written once, in the Dart output of the first module by name that imports nothing, so an app that uses several packages needs no `dependency_overrides`. The paths come from each module's configured Dart output, so generate the imported module there.
 
 Build one app binary with the support runtime once and the `<module>-dart.cpp` file of every module. Each module checks its contract on its first call, and the importing module also checks every module it imports. Both packages export a `ServiceRegistry` class, so import one of them with a prefix.
 
@@ -919,7 +919,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Async static operations.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
-- Dependencies that do not share one root module. Every module a Dart module imports must reach the same `polyglue_support` package.
+- Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 - Retained and one-shot callbacks received by a Dart implementation.
 - In Dart Web: lists, arrays, sets, maps, variants, `Result`, dates and times, uuid values, callbacks, streams, buffers, cancellation tokens, weak references, generic records, specialize aliases, imports from other modules, interface references inside records, optional `bytes` and floating-point record fields, async operations implemented in Dart and static operations on an interface Dart implements. Each fails at generation time.
 

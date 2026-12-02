@@ -1,0 +1,8 @@
+module:
+  name: stamps
+sources: [stamps.idl]
+targets:
+  cpp:
+    namespace: app::stamps
+  dart:
+    package: app_stamps

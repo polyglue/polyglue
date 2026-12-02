@@ -111,7 +111,7 @@ class Compiler:
 
         return module
 
-    # A Dart module that imports another uses the support package of its dependencies, so its bundle carries no copy of its own. The files that name the app binary belong to the support, so their templates are not part of the template catalog and no override reaches them.
+    # A Dart module that does not own the support package depends on the package of its owner, so its bundle carries no copy of its own. The files that name the app binary belong to the support, so their templates are not part of the template catalog and no override reaches them.
     @staticmethod
     def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, binary: str, module: str) -> dict[str, bytes]:
         files = load_native_support(span, target=target)
@@ -215,7 +215,19 @@ class Compiler:
 
             folder = (output if output is not None else manifest.path.parent.joinpath(*manifest.output(target).split("/"))).resolve()
             located = {packages[item.module].package: Path(relpath(folders[item.module] / "dart", folder / "dart")).as_posix() for item in plan.imports}
-            support = "../dart-support" if not plan.imports else Path(relpath(Compiler.single_support({support_folder(item.module) for item in plan.imports}, span), folder / "dart")).as_posix()
+
+            # An invocation that generates every module it reaches, such as a project, gives all of them the support package of one owner, a module without dependencies first by name. A module whose dependencies are generated on their own uses the support package of their root.
+            if set(manifests) == set(selected):
+                candidates = {name for name, item in manifests.items() if "dart" in item.targets} | {manifest.name}
+                owner = min(candidates, key=lambda name: (bool(manifests[name].dependencies), name))
+                owns_support = owner == manifest.name
+                owner_folder = folder if owns_support else manifests[owner].path.parent.joinpath(*manifests[owner].output(target).split("/")).resolve()
+                support_package = owner_folder / "dart-support"
+            else:
+                owns_support = not plan.imports
+                support_package = folder / "dart-support" if owns_support else Compiler.single_support({support_folder(item.module) for item in plan.imports}, span)
+
+            support = Path(relpath(support_package, folder / "dart")).as_posix()
             Compiler.check_implementations(plan, span, "dart", manifest.dart_implementations)
             profile = DartProfile(
                 plan,
@@ -225,6 +237,7 @@ class Compiler:
                 header=self.c_include(manifest, target),
                 dependencies=located,
                 support=support,
+                owns_support=owns_support,
                 version=manifest.version,
                 integer_profile=manifest.dart_integer_profile,
                 web=manifest.dart_web,
@@ -360,7 +373,7 @@ class Compiler:
     @staticmethod
     def single_support(folders: set[Path], span: SourceSpan) -> Path:
         if len(folders) != 1:
-            raise SemanticError("DART_SUPPORT", "The Dart dependencies of a module use different support packages. Generate them from one module that owns the support package", span)
+            raise SemanticError("DART_SUPPORT", "The Dart dependencies of a module use different support packages. Generate the modules from one project file", span)
 
         return next(iter(folders))
 

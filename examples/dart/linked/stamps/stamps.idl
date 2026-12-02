@@ -1,0 +1,5 @@
+/// A stamp the shop prints on a parcel. The module imports nothing, so it is a second root of the project next to the shelf module.
+record Stamp {
+    code: string;
+    value: int32;
+}

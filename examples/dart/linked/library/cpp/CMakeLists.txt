@@ -6,15 +6,17 @@ set(POLYGLUE_SHELF_DART_BUNDLE "" CACHE PATH "Generated Dart bundle of the shelf
 set(POLYGLUE_LIBRARY_DART_BUNDLE "" CACHE PATH "Generated Dart bundle of the library module")
 set(POLYGLUE_SHELF_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of the shelf module")
 set(POLYGLUE_LIBRARY_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of the library module")
+set(POLYGLUE_STAMPS_DART_BUNDLE "" CACHE PATH "Generated Dart bundle of the stamps module")
 
 add_subdirectory("${POLYGLUE_SHELF_DART_BUNDLE}/support" support)
 include("${POLYGLUE_SHELF_DART_BUNDLE}/support/dart/dart-target.cmake")
 
-# One shared library holds both modules' Dart glue, so the Dart check attaches the library module and reaches the shelf types through it.
-add_library(linked-dart SHARED desk.cpp "${POLYGLUE_LIBRARY_CPP_BUNDLE}/library.cpp" "${POLYGLUE_SHELF_DART_BUNDLE}/shelf-dart.cpp" "${POLYGLUE_LIBRARY_DART_BUNDLE}/library-dart.cpp")
+# One shared library holds the Dart glue of every module, so the Dart check reaches the shelf types through the library module and the stamps module on its own.
+add_library(linked-dart SHARED desk.cpp "${POLYGLUE_LIBRARY_CPP_BUNDLE}/library.cpp" "${POLYGLUE_SHELF_DART_BUNDLE}/shelf-dart.cpp" "${POLYGLUE_LIBRARY_DART_BUNDLE}/library-dart.cpp" "${POLYGLUE_STAMPS_DART_BUNDLE}/stamps-dart.cpp")
 set_source_files_properties(desk.cpp "${POLYGLUE_LIBRARY_CPP_BUNDLE}/library.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_LIBRARY_CPP_BUNDLE};${POLYGLUE_SHELF_CPP_BUNDLE}/include")
 set_source_files_properties("${POLYGLUE_SHELF_DART_BUNDLE}/shelf-dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_SHELF_DART_BUNDLE}/include")
 set_source_files_properties("${POLYGLUE_LIBRARY_DART_BUNDLE}/library-dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_LIBRARY_DART_BUNDLE};${POLYGLUE_SHELF_DART_BUNDLE}/include")
+set_source_files_properties("${POLYGLUE_STAMPS_DART_BUNDLE}/stamps-dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_STAMPS_DART_BUNDLE}")
 target_link_libraries(linked-dart PRIVATE polyglue::cpp polyglue::dart)
 set_target_properties(linked-dart PROPERTIES OUTPUT_NAME linked_native CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 if(APPLE)

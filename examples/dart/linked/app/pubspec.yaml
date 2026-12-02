@@ -7,3 +7,5 @@ dependencies:
     path: ../library/generated/dart/dart
   app_shelf:
     path: ../shelf/generated/dart/dart
+  app_stamps:
+    path: ../stamps/generated/dart/dart
