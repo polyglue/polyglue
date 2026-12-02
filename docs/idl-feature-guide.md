@@ -751,28 +751,24 @@ record HttpResponse {
     body: string;
 }
 
-/// An HTTP client implemented in C++. C++ sets one instance in its service slot, and every language shares it.
+/// An HTTP client implemented in C++. Every language creates one with create() or reaches the one shared client with shared().
 interface HttpClient +cpp {
+    static create(): HttpClient;
+    static shared(): HttpClient;
     async fetch(url: string): HttpResponse;
-}
-
-/// Only static operations: it puts the C++ HTTP client in its service slot.
-interface HttpSetup +cpp {
-    static install(): void;
 }
 ```
 
-> 🌍 `HttpClient` is shared through its service slot. A static operation can also return an interface with `async` operations, such as `static shared(): HttpClient`, in every language except Python, which has no async calls yet.
+> 🌍 `create()` and `shared()` return an interface with `async` operations in every language except Python, which has no async calls yet.
 
 ### 🔧 Implementation
 
-🟦 **C++**
+🟦 **C++ · Implement the HTTP Client**
 
 ```cpp
 #include "shop.hpp"
 
 #include <memory>
-#include <polyglue/service-registry.hpp>
 #include <string>
 
 namespace app {
@@ -787,16 +783,23 @@ class CppHttpClient final : public web::HttpClient::Provider {
 
 }  // namespace app
 
-void web::HttpSetup::install() {
-    polyglue::ServiceRegistry::set<web::HttpClient>(std::make_shared<app::CppHttpClient>());
+std::shared_ptr<web::HttpClient> web::HttpClient::create() {
+    return HttpClient::wrap(std::make_shared<app::CppHttpClient>());
+}
+
+std::shared_ptr<web::HttpClient> web::HttpClient::shared() {
+    static const auto instance = HttpClient::wrap(std::make_shared<app::CppHttpClient>());
+    return instance;
 }
 ```
+
+`shared()` keeps one client in a function-local static, which C++ creates once and safely from any thread. `wrap` binds the provider once, so every language reaches the same client.
 
 > 🧵 Async is not a thread. PolyGlue never starts a thread per call: your provider completes when its own I/O finishes, and it may complete on any thread.
 
 ### 📞 Usage
 
-⚙️ **C**
+⚙️ **C · Fetch a Page**
 
 ```c
 static void POLYGLUE_CALL on_fetched(void* user, polyglue_status status, web_http_response_owned* response) {
@@ -812,37 +815,33 @@ static void fetch_page(void) {
     const char* url = "https://example.com";
     polyglue_token context = {{0, 0}, 0, 0};
     polyglue_token client = {{0, 0}, 0, 0};
-    web_http_setup_install(NULL);
+    web_http_client_shared(&client, NULL);
     polyglue_runtime_context(&context);
-    polyglue_service_get(web_http_client_service_key(), &client);
     web_http_client_fetch_start_completion(context, client, (polyglue_bytes_view){(const uint8_t*)url, strlen(url)}, on_fetched, NULL);
     polyglue_provider_release(client);
 }
 ```
 
-🟦 **C++**
+🟦 **C++ · Fetch a Page**
 
 ```cpp
-web::HttpSetup::install();
-auto client = polyglue::ServiceRegistry::get<web::HttpClient>();
+auto client = web::HttpClient::shared();
 const auto response = client->fetch("https://example.com").get();
 ```
 
 In a C++ coroutine, `co_await client->fetch(url)` waits without blocking the thread.
 
-🍎 **Swift**
+🍎 **Swift · Fetch a Page**
 
 ```swift
-try HttpSetup.install()
-let client = try ServiceRegistry.get(HttpClient.self)
+let client = try HttpClient.shared()
 let response = try await client.fetch(url: "https://example.com")
 ```
 
-🅾️ **Objective-C**
+🅾️ **Objective-C · Fetch a Page**
 
 ```objc
-[WebHttpSetup installWithError:&error];
-WebHttpClient *client = [WebHttpClientService getWithError:&error];
+WebHttpClient *client = [WebHttpClient sharedWithError:&error];
 [client fetch:@"https://example.com" completion:^(WebHttpResponse *response, NSError *failure) {
     NSLog(@"%d %@", response.status, response.body);
 }];
@@ -850,52 +849,44 @@ WebHttpClient *client = [WebHttpClientService getWithError:&error];
 
 Swift imports the same method as `try await client.fetch("https://example.com")`.
 
-🤖 **Kotlin**
+🤖 **Kotlin · Fetch a Page**
 
 ```kotlin
-HttpSetup.install()
-
-val client = ServiceRegistry.get(HttpClient::class)
+val client = HttpClient.shared()
 val response = client.fetch("https://example.com")
 ```
 
 `fetch` is a `suspend` function, so call it from a coroutine. Cancelling the coroutine cancels the request.
 
-☕ **Java**
+☕ **Java · Fetch a Page**
 
 ```java
-HttpSetup.install();
-HttpClient client = ServiceRegistry.get(HttpClient.class);
+HttpClient client = HttpClient.shared();
 client.fetch("https://example.com").thenAccept(response -> System.out.println(response.status()));
 ```
 
-🎯 **Dart**
+🎯 **Dart · Fetch a Page**
 
 ```dart
-HttpSetup.install();
-final client = ServiceRegistry.get<HttpClient>();
+final client = HttpClient.shared();
 final response = await client.fetch('https://example.com');
 ```
 
-🟨 **JavaScript / TypeScript**
+🟨 **JavaScript / TypeScript · Fetch a Page**
 
 ```ts
-HttpSetup.install();
-const client = ServiceRegistry.get(HttpClient);
+const client = HttpClient.shared();
 const response = await client.fetch("https://example.com");
 ```
 
-🐍 **Python**
+🐍 **Python · Fetch a Page**
 
 🚫 Python async operations are not generated yet.
 
-🟪 **C#**
+🟪 **C# · Fetch a Page**
 
 ```csharp
-using PolyGlue;
-
-HttpSetup.Install();
-var client = ServiceRegistry.Get<HttpClient>();
+var client = HttpClient.Shared();
 var response = await client.FetchAsync("https://example.com");
 ```
 

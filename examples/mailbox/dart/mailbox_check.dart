@@ -19,9 +19,8 @@ final class DartListener implements Listener {
 
 Future<void> main() async {
   try {
-    // The static setup sets the C++ post office, and Dart calls it asynchronously with its own listener.
-    Setup.install();
-    final office = ServiceRegistry.get<PostOffice>();
+    // Dart reaches the one shared C++ post office and calls it asynchronously with its own listener.
+    final office = PostOffice.shared();
     final listener = DartListener();
 
     final first = await office.send(listener, 'Ana');

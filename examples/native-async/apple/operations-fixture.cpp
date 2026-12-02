@@ -4,11 +4,11 @@
 
 using polyglue::example::FixtureStatus;
 
-void app::async_example::OperationsFixture::installSensor() {
+void app::async_example::OperationsFixture::setSensor() {
     FixtureStatus::require(polyglue_async_fixture_set_sensor());
 }
 
-void app::async_example::OperationsFixture::installMessages() {
+void app::async_example::OperationsFixture::setMessages() {
     FixtureStatus::require(polyglue_async_fixture_set_messages());
 }
 

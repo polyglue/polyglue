@@ -9,7 +9,7 @@ struct CalculatorCheck {
     }
 
     static func verifyNativeProvider() throws {
-        try CalculatorFixture.install()
+        try CalculatorFixture.setService()
 
         let calculator = try ServiceRegistry.get(Calculator.self)
         let answer = try calculator.sum(input: Operands(leftValue: Int32.max, rightValue: 23))

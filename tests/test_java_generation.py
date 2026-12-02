@@ -47,7 +47,7 @@ interface Ledger +cpp {
 }
 interface Bank +cpp { async total(first: int64): int64; async rest(): void; }
 interface Clock +java { now(): timestamp; async later(by: duration): timestamp; async pause(): void; tick(): void; }
-interface Setup +cpp { static install(): void; }
+interface Checks +cpp { static verify(): void; }
 """
 
 
@@ -65,7 +65,7 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     output, paths = generate(tmp_path, VALUES)
     package = output / "java/app/ledger"
 
-    names = ("Shade", "Access", "Inner", "Member", "PolyGlueCodecs", "Notifier", "NotifierBinding", "Ledger", "LedgerBinding", "Bank", "BankBinding", "Clock", "ClockBinding", "Setup", "SetupBinding")
+    names = ("Shade", "Access", "Inner", "Member", "PolyGlueCodecs", "Notifier", "NotifierBinding", "Ledger", "LedgerBinding", "Bank", "BankBinding", "Clock", "ClockBinding", "Checks", "ChecksBinding")
     assert {f"java/app/ledger/{name}.java" for name in names} <= set(paths)
     assert "ledger-java.cpp" in paths
     assert (output / "support/java/polyglue/support/ServiceRegistry.java").is_file()
@@ -110,7 +110,7 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     assert "public abstract void nothing();" in ledger
     assert "public interface Notifier {" in (package / "Notifier.java").read_text(encoding="utf-8")
     assert "java.util.concurrent.CompletableFuture<java.lang.Void> rest();" in (package / "Bank.java").read_text(encoding="utf-8")
-    assert "public final class Setup {\n    private Setup() {}" in (package / "Setup.java").read_text(encoding="utf-8")
+    assert "public final class Checks {\n    private Checks() {}" in (package / "Checks.java").read_text(encoding="utf-8")
 
     binding = (package / "LedgerBinding.java").read_text(encoding="utf-8")
     assert "static final class Proxy extends Ledger implements polyglue.support.PolyGlueReference {" in binding

@@ -4,7 +4,7 @@
 
 using polyglue::example::FixtureStatus;
 
-void arrays::ArraysFixture::install() {
+void arrays::ArraysFixture::setService() {
     FixtureStatus::require(polyglue_fixture_array_set_service());
 }
 

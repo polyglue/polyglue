@@ -10,7 +10,7 @@ enum ArrayCheck {
     }
 
     private static func verifyNativeProvider() async throws {
-        try ArraysFixture.install()
+        try ArraysFixture.setService()
         let store = try ServiceRegistry.get(Store.self)
 
         let received = try store.echo(input: Packet(label: "x"))

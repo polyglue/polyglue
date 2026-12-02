@@ -23,7 +23,6 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     record = (lib / "src/web/journal_entry.dart").read_text(encoding="utf-8")
     journal = (lib / "src/web/journal_journal.dart").read_text(encoding="utf-8")
     listener = (lib / "src/web/journal_listener.dart").read_text(encoding="utf-8")
-    setup = (lib / "src/web/journal_setup.dart").read_text(encoding="utf-8")
     bindings = (lib / "src/web/service_registry.dart").read_text(encoding="utf-8")
 
     assert "export 'src/service_registry.dart' if (dart.library.js_interop) 'src/web/service_registry.dart' show ServiceRegistry;" in barrel
@@ -32,7 +31,7 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     assert "export 'src/journal_entry.dart' if (dart.library.js_interop) 'src/web/journal_entry.dart' show Entry;" in barrel
     assert "export 'src/journal_tone.dart';" in barrel
     assert "result.dart" not in barrel
-    assert "dart:ffi" not in record + journal + listener + setup + bindings
+    assert "dart:ffi" not in record + journal + listener + bindings
     assert "import '../journal_tone.dart';" in record
     assert "bridge.construct('Entry', [value.title.toJS, bridge.bigint(value.count), bridge.bigint(value.total), value.ratio.toJS, value.data.toJS, value.tone.rawValue.toJS, value.marks.bits.toJS, bridge.options({ 'note': switch (value.note) { final present? => present.toJS, null => null } })]);" in record
     assert "note: bridge.field(value, 'note') == null ? null : (bridge.field(value, 'note') as JSString).toDart" in record
@@ -40,7 +39,6 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     assert "return result == null ? null : polyglueWebReadEntry(bridge, result as JSObject);" in journal
     assert "'heard': ((JSAny? entry) {" in listener
     assert "bridge.fail(error);" in listener
-    assert "import 'dart:js_interop';" not in setup
     assert "WebBridge get polyglueModuleBridge => PolyGlue.bridge('journal');" in bindings
     assert "bridge.setService('Clock', polyglueWebLendClock(bridge, implementation as Clock));" in bindings
     assert "if (T == Archive) {\n            return polyglueWebAdoptArchive(bridge, reference);" in bindings
@@ -57,17 +55,19 @@ def test_a_native_only_package_exports_only_its_native_files(tmp_path):
 
 
 def test_web_values_convert_every_scalar_through_its_exact_javascript_form(tmp_path):
-    source = "const Limit: int32 = 3;\nrecord Sample { flag: bool; small: int16; wide: uint64; }\ninterface Probe +cpp { static make(): Probe; echo(sample: Sample, flag: bool, ratio: float32, wide: optional<int64>): Sample; }\ninterface Lamp +dart +js { lit(level: int32): bool; }\n"
+    source = "const Limit: int32 = 3;\nrecord Sample { flag: bool; small: int16; wide: uint64; }\ninterface Probe +cpp { static make(): Probe; echo(sample: Sample, flag: bool, ratio: float32, wide: optional<int64>): Sample; }\ninterface Lamp +dart +js { lit(level: int32): bool; }\ninterface Checks +cpp { static reset(): void; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
     web = tmp_path / "dart/dart/lib/src/web"
     record = (web / "demo_sample.dart").read_text(encoding="utf-8")
     probe = (web / "demo_probe.dart").read_text(encoding="utf-8")
     lamp = (web / "demo_lamp.dart").read_text(encoding="utf-8")
+    checks = (web / "demo_checks.dart").read_text(encoding="utf-8")
 
     assert "Sample((bridge.field(value, 'flag') as JSBoolean).toDart, (bridge.field(value, 'small') as JSNumber).toDartInt, bridge.dartBigInt(bridge.field(value, 'wide')))" in record
     assert "import 'package:polyglue_support/scalar_values.dart';" in record
     assert "[polyglueWebWriteSample(bridge, sample), flag.toJS, ratio.toJS, switch (wide) { final present? => bridge.bigint(present), null => null }]" in probe
     assert "final result = value.lit((level as JSNumber).toDartInt);\n                return result.toJS;" in lamp
+    assert "import 'dart:js_interop';" not in checks
     assert "export 'src/constants.dart';" in (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
 
 

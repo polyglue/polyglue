@@ -2,7 +2,6 @@
 #include "cpp-journal.hpp"
 
 #include <memory>
-#include <polyglue/service-registry.hpp>
 #include <string>
 #include <utility>
 
@@ -21,8 +20,4 @@ std::shared_ptr<app::journal::Archive> app::journal::Archive::shared() {
 
 int32_t app::journal::Archive::opened() {
     return CppArchive::opened();
-}
-
-void app::journal::Setup::install() {
-    polyglue::ServiceRegistry::set<Archive>(std::make_shared<CppArchive>());
 }

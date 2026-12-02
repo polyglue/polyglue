@@ -133,67 +133,55 @@ An object that implements an interface is a provider. Setting it as a service le
 
 ### JavaScript calls C++
 
-Implement the interface in `store.cpp` by subclassing the generated class.
+An interface marked `+cpp` is implemented in C++, and JavaScript calls its static operations on the exported type. This comes from [examples/greetings](../../examples/greetings).
 
-```cpp
-#include <emscripten.h>
-
-#include <cstdint>
-#include <memory>
-#include <polyglue/runtime-error.hpp>
-#include <polyglue/service-registry.hpp>
-#include <string>
-#include <vector>
-
-#include "messages.hpp"
-
-class StoreProvider final : public messages::Store {
-   public:
-    messages::Packet echo(messages::Packet input) override {
-        return input;
-    }
-
-    std::string text(std::string input) override {
-        return input;
-    }
-
-    std::vector<std::uint8_t> binary(std::vector<std::uint8_t> input) override {
-        return input;
-    }
-
-    std::uint64_t length(std::string input) override {
-        return input.size();
-    }
-};
-```
-
-JavaScript cannot create a C++ object by itself. Export one small C++ function that sets the provider as the store service. You choose its name.
-
-```cpp
-class StoreSetup {
-   public:
-    static polyglue::Status install() {
-        return polyglue::StatusGuard::run([] { polyglue::ServiceRegistry::set<messages::Store>(std::make_shared<StoreProvider>()); });
-    }
-};
-
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status set_cpp_store() {
-    return polyglue::StatusCode::code(StoreSetup::install());
+```idl
+/// The greeter is implemented in C++ and called from every language.
+interface Greeter +cpp {
+    static create(prefix: string): Greeter;
+    greet(name: string): Greeting;
 }
 ```
 
-In JavaScript, call that export, then get the service and call it.
+Implement the generated C++ class and its static factory.
 
-```js
-wasm._set_cpp_store();
-const store = ServiceRegistry.get(Store);
+```cpp
+#include <greetings.hpp>
+#include <memory>
+#include <string>
+#include <utility>
 
-const packet = store.echo(new Packet(new Uint8Array([1, 2]), new Header("Ada", true)));
-console.log(packet.header.text);
-console.log(store.length("Ada"));
+namespace app::greetings {
+
+class CppGreeter final : public Greeter {
+   public:
+    explicit CppGreeter(std::string prefix) : storedPrefix(std::move(prefix)) {}
+
+    Greeting greet(std::string name) override {
+        ++storedCount;
+        return {storedPrefix + ", " + name, storedCount};
+    }
+
+   private:
+    std::string storedPrefix;
+    int32_t storedCount = 0;
+};
+
+}  // namespace app::greetings
+
+std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::string prefix) {
+    return std::make_shared<CppGreeter>(std::move(prefix));
+}
 ```
 
-The last line prints `3n`. A `uint64` result is a `bigint`.
+For one object the whole app shares, add `static shared(): Greeter;` and keep the instance in a function-local static, which C++ creates once and safely from any thread. Nothing has to put a C++ implementation in a service slot by hand.
+
+In JavaScript, call the factory and use the object. This comes from [interop-check.mjs](../../examples/wasm/greetings/interop-check.mjs).
+
+```js
+const greeter = Greeter.create("Hello");
+console.log(greeter.greet("Ana").text);
+```
 
 ### C++ calls JavaScript
 

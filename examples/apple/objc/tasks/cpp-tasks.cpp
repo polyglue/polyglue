@@ -7,8 +7,9 @@
 #include <polyglue/service-registry.hpp>
 #include <utility>
 
-void objc_tasks::Setup::install() {
-    polyglue::ServiceRegistry::set<Tasks>(std::make_shared<fixture::CppTasks>());
+std::shared_ptr<objc_tasks::Tasks> objc_tasks::Tasks::shared() {
+    static const auto instance = Tasks::wrap(std::make_shared<fixture::CppTasks>());
+    return instance;
 }
 
 namespace fixture {

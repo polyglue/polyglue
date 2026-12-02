@@ -11,11 +11,9 @@ final class SwiftListener: Listener, Sendable {
 
 @main
 struct MailboxCheck {
-    // The static setup sets the C++ post office, Swift calls it asynchronously with its own listener, and Swift reaches the static clock of an interface it can implement through ClockStatics.
+    // Swift reaches the one shared C++ post office, calls it asynchronously with its own listener, and reaches the static clock of an interface it can implement through ClockStatics.
     static func main() async throws {
-        try Setup.install()
-
-        let office = try ServiceRegistry.get(PostOffice.self)
+        let office = try PostOffice.shared()
         let listener = SwiftListener()
         let first = try await office.send(listener: listener, text: "Ana")
         let second = try await office.send(listener: listener, text: "Bia")

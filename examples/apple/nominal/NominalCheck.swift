@@ -9,7 +9,7 @@ struct NominalCheck {
     }
 
     static func verifyCppProvider() throws {
-        try ConfigurationFixture.install()
+        try ConfigurationFixture.setService()
         let api = try ServiceRegistry.get(Configuration.self)
         let response = try api.configure(input: Envelope(settings: Settings(mode: .default, access: [.read, .remote])))
         precondition(response.settings.mode.rawValue == Int32.min && response.settings.access == .all)

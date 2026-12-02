@@ -37,7 +37,3 @@ std::shared_ptr<app::ledger::Bank> app::ledger::Bank::shared() {
 int32_t app::ledger::Bank::opened() {
     return CppBank::opened();
 }
-
-void app::ledger::Setup::install() {
-    polyglue::ServiceRegistry::set<Bank>(std::make_shared<CppBank>());
-}

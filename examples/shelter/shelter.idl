@@ -63,6 +63,5 @@ interface Kennel +kotlin {
 }
 
 interface Setup +cpp {
-    static install(): void;
     static verifyGroomer(): int32;
 }

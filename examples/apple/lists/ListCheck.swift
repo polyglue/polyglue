@@ -10,7 +10,7 @@ enum ListCheck {
     }
 
     private static func verifyNativeProvider() async throws {
-        try ListFixture.install()
+        try ListFixture.setService()
         let store = try ServiceRegistry.get(Store.self)
 
         let defaults = try store.echo(input: Sample())

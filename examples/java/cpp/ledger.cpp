@@ -24,10 +24,6 @@ std::int32_t app::ledger::Bank::opened() {
     return CppBank::opened();
 }
 
-void app::ledger::Checks::install() {
-    polyglue::ServiceRegistry::set<Bank>(std::make_shared<CppBank>());
-}
-
 // C++ reaches the Java clock through its service slot and waits for its async answer, which Java completes on its own thread.
 std::int32_t app::ledger::Checks::verifyClock() {
     const auto clock = polyglue::ServiceRegistry::get<Clock>();

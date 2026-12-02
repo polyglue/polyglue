@@ -28,7 +28,7 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     constants = (tmp_path / "csharp/LedgerConstants.cs").read_text(encoding="utf-8")
 
     assert {"ledger-csharp.cpp", "csharp/Entry.cs", "csharp/Kind.cs", "csharp/ListenerProxy.cs", "csharp/ListenerDispatcher.cs", "csharp/ClockService.cs", "csharp/PolyGlueServices.cs"} <= set(files)
-    assert "csharp/SetupService.cs" not in files and "csharp/LedgerProxy.cs" not in files
+    assert "csharp/LedgerProxy.cs" not in files
     assert (tmp_path / "support/csharp/runtime/ServiceRegistry.cs").is_file() and (tmp_path / "support/csharp/csharp-bridge.cpp").is_file()
     assert not (tmp_path / "support/dart").exists()
     assert "namespace Books;" in ledger and "public sealed class Ledger : global::System.IDisposable" in ledger
@@ -62,6 +62,10 @@ interface Echo +csharp {
     reflect(sample: Sample): Sample;
     give(): Echo;
 }
+
+interface Checks +cpp {
+    static reset(): void;
+}
 """
     Compiler.from_file(project(tmp_path / "values", source, "{namespace: App.Values}")).generate("csharp", tmp_path / "out")
     record = (tmp_path / "out/csharp/Sample.cs").read_text(encoding="utf-8")
@@ -78,6 +82,7 @@ interface Echo +csharp {
     assert "var argument1 = PolyGlueCodecs.ReadSample(input, 0, inputValues);" in dispatcher
     assert "EchoBinding.Transfer(value, output, 0);" in dispatcher
     assert 'internal const string Name = "demo_native";' in binary and not (tmp_path / "out/csharp/PolyGlueLibrary.cs").exists()
+    assert (tmp_path / "out/csharp/Checks.cs").exists() and not (tmp_path / "out/csharp/ChecksService.cs").exists()
     assert "private static readonly uint Contract = PolyGlueHost.Status != (uint)PolyGlueStatus.Ok ? PolyGlueHost.Status : CheckContract(" in native
 
 

@@ -24,10 +24,6 @@ std::int32_t app::shelter::Clinic::opened() {
     return CppClinic::opened();
 }
 
-void app::shelter::Setup::install() {
-    polyglue::ServiceRegistry::set<Clinic>(std::make_shared<CppClinic>());
-}
-
 // C++ looks the groomer up before Kotlin ever touches it. Its first call creates the Kotlin groomer the IDL names and waits for its async answer.
 std::int32_t app::shelter::Setup::verifyGroomer() {
     const auto groomer = polyglue::ServiceRegistry::get<Groomer>();

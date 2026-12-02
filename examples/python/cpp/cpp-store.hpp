@@ -9,7 +9,7 @@
 
 namespace atelier {
 
-// A C++ store that the install factory puts in the shared service slot, so Python reaches it through ServiceRegistry.
+// A C++ store that Studio.store() creates. The Python check sets it in the shared service slot and reaches it through ServiceRegistry.
 class CppStore final : public Store {
    public:
     void put(std::string key, int64_t amount) override {

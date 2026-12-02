@@ -1,6 +1,5 @@
 #include "cpp-downloader.hpp"
 
-#include <polyglue/service-registry.hpp>
 #include <utility>
 
 namespace fixture {
@@ -57,8 +56,4 @@ std::shared_ptr<objc_downloads::Downloader> objc_downloads::Downloader::shared()
 
 int32_t objc_downloads::Downloader::opened() {
     return fixture::CppDownloader::opened();
-}
-
-void objc_downloads::Setup::install() {
-    polyglue::ServiceRegistry::set<objc_downloads::Downloader>(std::make_shared<fixture::CppDownloader>());
 }

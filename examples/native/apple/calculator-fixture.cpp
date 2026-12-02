@@ -4,7 +4,7 @@
 
 using polyglue::example::FixtureStatus;
 
-void calculator::CalculatorFixture::install() {
+void calculator::CalculatorFixture::setService() {
     FixtureStatus::require(set_cpp_calculator_service());
 }
 

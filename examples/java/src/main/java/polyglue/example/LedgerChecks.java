@@ -101,17 +101,9 @@ public final class LedgerChecks {
     }
 
     private static void verifyServices() throws InterruptedException, ExecutionException, TimeoutException {
-        Checks.install();
-        check(ServiceRegistry.contains(Bank.class), "C++ sets the bank in its service slot");
-
-        Bank bank = ServiceRegistry.get(Bank.class);
+        Bank bank = Bank.shared();
         check(bank.total(40, 2).get(5, TimeUnit.SECONDS) == 42L, "An async C++ result completes the Java future");
         check(failure(bank.fail()) == PolyGlueStatus.ProviderFailed, "An async C++ failure fails the Java future with its status");
-
-        ServiceRegistry.clear(Bank.class);
-        check(!ServiceRegistry.contains(Bank.class), "Clearing the slot empties it");
-
-        check(failure(bank.total(1, 1)) == PolyGlueStatus.MissingService, "A call on an empty slot fails with MissingService");
 
         check(!ServiceRegistry.contains(Clock.class) && JavaClock.created() == 0, "Nothing creates the named clock before a call reaches its slot");
         check(Checks.verifyClock() == 1, "The first C++ call creates the Java clock the IDL names and waits for its async answer");

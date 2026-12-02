@@ -150,8 +150,7 @@ static void checkCallbacks(TasksTasks *tasks) {
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
-        CHECK([TasksSetup installWithError:&error]);
-        TasksTasks *tasks = [TasksTasksService getWithError:&error];
+        TasksTasks *tasks = [TasksTasks sharedWithError:&error];
         CHECK(tasks != nil);
 
         checkCompletions(tasks);

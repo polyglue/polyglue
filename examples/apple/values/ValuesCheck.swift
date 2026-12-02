@@ -10,7 +10,7 @@ struct ValuesCheck {
     }
 
     static func verifyCppProvider() throws {
-        try StoreFixture.install()
+        try StoreFixture.setService()
         let api = try ServiceRegistry.get(Store.self)
 
         let text = "\u{FEFF}e\u{0301}\u{0000}\u{1F4A1}"

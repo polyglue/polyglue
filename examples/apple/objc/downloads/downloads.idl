@@ -3,11 +3,6 @@ interface Watcher +objc {
     observe(cancellation: CancellationToken): bool;
 }
 
-/// The setup sets the C++ downloader in its service slot.
-interface Setup +cpp {
-    static install(): void;
-}
-
 /// A C++ downloader that observes the tokens Objective-C passes and keeps a held operation pending until it is cancelled. Objective-C creates one with create() or reaches the one shared downloader with shared().
 interface Downloader +cpp {
     static create(): Downloader;

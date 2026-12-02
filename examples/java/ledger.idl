@@ -83,7 +83,6 @@ interface Vault +java {
 
 /// The checks only have static operations. They run on the C++ side.
 interface Checks +cpp {
-    static install(): void;
     static verifyClock(): int32;
     static verifyNotifier(notifier: Notifier): int32;
 }

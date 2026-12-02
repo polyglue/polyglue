@@ -13,7 +13,7 @@ struct ImportedCalculatorCheck {
     // Swift sees the Objective-C service class with throwing methods and reaches the C++ calculator through it.
     private static func verifyServiceSlot() throws {
         let service = try CalculatorService.get()
-        try CalculatorFixture.install()
+        try CalculatorFixture.setService()
         let present = try CalculatorService.contains()
         precondition(present)
 
@@ -26,7 +26,7 @@ struct ImportedCalculatorCheck {
     }
 
     private static func verifyCppProvider() throws {
-        try CalculatorFixture.install()
+        try CalculatorFixture.setService()
         let calculator = try CalculatorService.get()
 
         let answer = try calculator.sum(Operands(leftValue: .max, rightValue: 23))

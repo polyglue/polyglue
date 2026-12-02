@@ -11,7 +11,7 @@ enum OptionalCheck {
     }
 
     private static func verifyNativeProvider() async throws {
-        try PreferencesFixture.install()
+        try PreferencesFixture.setService()
         let client = try ServiceRegistry.get(Preferences.self)
         let absent = try client.select(input: Search())
         let bytes = Data([0, 255])

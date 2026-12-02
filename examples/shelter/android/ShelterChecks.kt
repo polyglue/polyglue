@@ -49,8 +49,7 @@ internal object ShelterChecks {
     fun verify() {
         verifyShelter()
         verifyRelease()
-        Setup.install()
-        verifyCancellation(ServiceRegistry.get(Clinic::class))
+        verifyCancellation(Clinic.shared())
         verifyFactories()
         verifyGroomer()
         verifyKennel()

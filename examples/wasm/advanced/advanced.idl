@@ -28,13 +28,13 @@ interface Feed +js {
 }
 
 interface Timer +cpp {
+    static shared(): Timer;
     probe(size: int32, cancellation: CancellationToken): int32;
     async wait(size: int32, cancellation: CancellationToken): int32;
 }
 
 interface Keeper +cpp {
     static create(): Keeper;
-    static installTimer(): void;
     adopt(): Named;
     describe(animal: Animal): string;
     tags(count: int32): TagPage;

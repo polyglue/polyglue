@@ -58,7 +58,7 @@ interface Engraver +python {
 
 interface Studio +cpp {
     static create(prefix: string): Studio;
-    static install(): void;
+    static store(): Store;
     static printed(text: string): string;
     static engraving(): string;
     static total(key: string): int64;

@@ -121,45 +121,54 @@ interface Store {
 
 ### Dart calls a C++ implementation
 
-Implement the interface in C++ with the generated C++ class and set it as the service. Export one C function that does it, so Dart can call it. This pattern comes from [values-interop.cpp](../../examples/native-values/values-interop.cpp) and [login-provider.cpp](../../examples/login/login-provider.cpp).
+An interface marked `+cpp` is implemented in C++, and Dart calls its static operations on the type itself. This comes from [examples/greetings](../../examples/greetings).
 
-```cpp
-#include <polyglue/dart-attachment.hpp>
-#include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
-#include <polyglue/status-guard.hpp>
-
-#include "messages.hpp"
-
-class StoreProvider final : public messages::Store {
-   public:
-    messages::Packet echo(messages::Packet input) override { return input; }
-    std::string text(std::string input) override { return input; }
-    std::vector<std::uint8_t> binary(std::vector<std::uint8_t> input) override { return input; }
-    std::uint64_t length(std::string input) override { return input.size(); }
-};
-
-class StoreSetup {
-   public:
-    static polyglue::Status install() {
-        return polyglue::StatusGuard::run([] { polyglue::ServiceRegistry::set<messages::Store>(std::make_shared<StoreProvider>()); });
-    }
-};
-
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_native() {
-    return polyglue::StatusCode::code(StoreSetup::install());
+```idl
+/// The greeter is implemented in C++ and called from every language.
+interface Greeter +cpp {
+    static create(prefix: string): Greeter;
+    greet(name: string): Greeting;
 }
 ```
 
-In Dart, call that function and get the service. This comes from [values_check.dart](../../examples/dart/values/values_check.dart).
+Implement the generated C++ class and its static factory.
+
+```cpp
+#include <greetings.hpp>
+#include <memory>
+#include <string>
+#include <utility>
+
+namespace app::greetings {
+
+class CppGreeter final : public Greeter {
+   public:
+    explicit CppGreeter(std::string prefix) : storedPrefix(std::move(prefix)) {}
+
+    Greeting greet(std::string name) override {
+        ++storedCount;
+        return {storedPrefix + ", " + name, storedCount};
+    }
+
+   private:
+    std::string storedPrefix;
+    int32_t storedCount = 0;
+};
+
+}  // namespace app::greetings
+
+std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::string prefix) {
+    return std::make_shared<CppGreeter>(std::move(prefix));
+}
+```
+
+For one object the whole app shares, add `static shared(): Greeter;` and keep the instance in a function-local static, which C++ creates once and safely from any thread. Nothing has to put a C++ implementation in a service slot by hand.
+
+In Dart, call the factory and use the object. This comes from [greetings_check.dart](../../examples/greetings/dart/greetings_check.dart).
 
 ```dart
-final setNative = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_fixture_set_native');
-PolyGlueError.check(setNative());
-
-final store = ServiceRegistry.get<Store>();
-print(store.text('Olá'));
-print(store.length('Olá'));
+final greeter = Greeter.create('Hello');
+print(greeter.greet('Ana').text);
 ```
 
 ### C++ calls a Dart implementation
@@ -712,7 +721,7 @@ greeter.announce(DartGreetingListener(), 'Bia');
 - `ServiceRegistry.set` exists only for an interface that Dart may implement: one that names `+dart` or has no markers.
 - An interface can also sit inside a record or an optional. Dart keeps the implementations in a record it passes bound until the call returns, and a record a call returns holds references that the collector frees. Dart reads only records whose interfaces are ones it calls.
 - An async operation takes and returns interfaces directly. The implementations Dart passes stay bound until the `Future` completes. This comes from [mailbox_check.dart](../../examples/mailbox/dart/mailbox_check.dart).
-- An interface with only static operations, such as `interface Setup +cpp { static install(): void; }`, is a class with static methods and no instances or service slot: `Setup.install()`.
+- An interface with only static operations, such as `interface Checks +cpp { static verify(): int32; }`, is a class with static methods and no instances or service slot: `Checks.verify()`.
 
 ### Release a native object now
 

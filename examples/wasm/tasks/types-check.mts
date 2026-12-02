@@ -4,8 +4,7 @@ import type { Label, Listener, Progress } from "./bundle/tasks.mjs";
 // An async operation answers with a promise, a callback is a plain function and a JavaScript worker implements its async operations with promises.
 export async function check(): Promise<number> {
     await PolyGlue.load();
-    Setup.install();
-    const scheduler = ServiceRegistry.get(Scheduler);
+    const scheduler = Scheduler.shared();
     const doubled: bigint = await scheduler.twice(2n);
     const shared: Scheduler = Scheduler.shared();
     const created: Scheduler & { release(): void } = Scheduler.create();

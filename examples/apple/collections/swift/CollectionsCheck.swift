@@ -21,8 +21,7 @@ struct CollectionsCheck {
         try checkRecordLists(canvas)
         try checkListeners(canvas)
 
-        try Canvas.installArchive()
-        let later = try await ServiceRegistry.get(Archive.self).later(count: 2)
+        let later = try await Archive.shared().later(count: 2)
         precondition(later.map(\.name) == ["shape0", "shape1"] && later[1].grants == [[.read, .remote], .write])
         print("Swift collections passed")
     }

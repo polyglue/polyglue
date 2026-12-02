@@ -10,7 +10,7 @@ enum ResultCheck {
     }
 
     private static func verifyNativeProvider() async throws {
-        try LoginFixture.install()
+        try LoginFixture.setService()
         let client = try ServiceRegistry.get(LoginService.self)
         let email = "name\0é🌐@example.org"
         let accepted = try await client.login(email: email, password: "test")

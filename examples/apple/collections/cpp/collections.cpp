@@ -2,12 +2,12 @@
 #include "cpp-canvas.hpp"
 
 #include <memory>
-#include <polyglue/service-registry.hpp>
 
 std::shared_ptr<app::collections::Canvas> app::collections::Canvas::create() {
     return std::make_shared<CppCanvas>();
 }
 
-void app::collections::Canvas::installArchive() {
-    polyglue::ServiceRegistry::set<Archive>(std::make_shared<CppArchive>());
+std::shared_ptr<app::collections::Archive> app::collections::Archive::shared() {
+    static const auto instance = Archive::wrap(std::make_shared<CppArchive>());
+    return instance;
 }

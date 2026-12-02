@@ -22,11 +22,6 @@ interface Courier +cpp {
     async pause(): int32;
 }
 
-/// The setup only has static operations. It sets the C++ courier in its service slot.
-interface Setup +cpp {
-    static install(): void;
-}
-
 /// Reports progress and tells the caller whether to continue.
 callback Progress(done: int32, total: int32): bool;
 

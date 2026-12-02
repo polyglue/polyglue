@@ -12,8 +12,8 @@ This page shows the two ways to reach an implementation, with the implementation
 - [🧭 Which one do I use?](#-which-one-do-i-use)
 - [📄 The IDL on this page](#-the-idl-on-this-page)
 - [🏭 Direct calls: `create` and `shared`](#-direct-calls-create-and-shared)
+- [🌐 Async: an HTTP client](#-async-an-http-client)
 - [📦 Service slots](#-service-slots)
-- [🌐 Async: an HTTP client service](#-async-an-http-client-service)
 - [📝 A service any language implements: a logger](#-a-service-any-language-implements-a-logger)
 - [👀 Observe changes](#-observe-changes)
 - [✅ Check and ❌ clear a slot](#-check-and--clear-a-slot)
@@ -29,12 +29,12 @@ This page shows the two ways to reach an implementation, with the implementation
 | Create a new C++ object from any language | 🏭 `static create(...)` | `Greeter.create("Hi")` |
 | Reach one C++ object the whole app shares | 🏭 `static shared()` | `Greeter.shared()` |
 | Let any language implement something that C++ and the other layers call | 📦 Service slot | A `Logger` set by Swift, used by C++ |
-| Share one object between layers and replace it at run time | 📦 Service slot | An `HttpClient` set by C++, swapped in tests |
+| Share one object between layers and replace it at run time | 📦 Service slot | A `Logger` set by Swift, replaced by a test double |
 | Pass an object for one call only | Interface argument | A listener passed to a method |
 
 ## 📄 The IDL on this page
 
-One small module covers every example: a `Greeter` that C++ implements, an async `HttpClient` that C++ shares as a service, and a `Logger` that any language can implement.
+One small module covers every example: a `Greeter` and an async `HttpClient` that C++ implements and every language reaches with `create()` and `shared()`, and a `Logger` that any language can implement.
 
 📄 **IDL** (`network.idl`)
 
@@ -56,8 +56,11 @@ interface Greeter +cpp {
     greet(name: string): string;
 }
 
-/// Makes HTTP requests. One client is shared by the whole app as a service.
+/// Makes HTTP requests. C++ implements it, and every other language calls it.
 interface HttpClient +cpp {
+    /// Returns the one HTTP client the whole app shares.
+    static shared(): HttpClient;
+
     /// Sends a GET request and waits for the answer without blocking the caller.
     async fetch(url: string): HttpResponse;
 }
@@ -310,54 +313,9 @@ Console.WriteLine(shared.Greet("Bia"));
 
 > 💡 You never release a reference yourself. The garbage collector, or the last reference in Swift, Objective-C and C++, releases it. When an object holds something heavy, such as a camera, a file or a connection, `release()` frees it at once in Kotlin, Java, Dart, JavaScript and Python, and `Dispose()` does in C#.
 
-> 💡 A static function can return any interface, including one with `async` operations such as `static shared(): HttpClient`. Python is the exception for now, because it has no async calls yet. On this page the async `HttpClient` is reached through a service slot, which every language shares.
+> 💡 A static function can return any interface, including one with `async` operations such as `static shared(): HttpClient`. Python is the exception for now, because it has no async calls yet.
 
-## 📦 Service slots
-
-### 💡 The idea in one minute
-
-- A service is an implementation of an IDL interface. There is no special keyword and no base class.
-- Every interface has one slot for the whole app. `ServiceRegistry` reaches the slots.
-- `set` puts an implementation in the slot. The last set wins. Only the languages that may implement the interface have `set`: the languages its markers name, or every language when it has no markers.
-- `get` returns the service as the interface type. Every call goes to the implementation that is in the slot at that moment, in whatever language it lives. You can call `get` before any layer sets the service.
-- `clear` empties the slot. It never brings back an earlier implementation.
-- `notify` tells observers that the service changed, and `observe` lets you hear about every change.
-- You never open or close anything. PolyGlue starts its runtime the first time you use it.
-
-### 🚀 Start the C++ core
-
-The C++ core sets its services in its own startup function, like any other initialization your app already does. A small `extern "C"` function lets the platform layers call it once. No exception crosses the C boundary.
-
-🟦 **C++**
-
-```cpp
-#include <polyglue/runtime-error.hpp>
-#include <polyglue/service-registry.hpp>
-
-namespace app::network {
-
-class NetworkCore {
-   public:
-    static void start() {
-        polyglue::ServiceRegistry::set<HttpClient>(std::make_shared<CppHttpClient>());
-    }
-};
-
-}  // namespace app::network
-
-extern "C" bool network_core_start(void) {
-    try {
-        app::network::NetworkCore::start();
-        return true;
-    } catch (const polyglue::RuntimeError&) {
-        return false;
-    }
-}
-```
-
-`CppHttpClient` is the async implementation shown in the next section.
-
-## 🌐 Async: an HTTP client service
+## 🌐 Async: an HTTP client
 
 Network calls are the most common async work in an app. Here C++ owns the HTTP client and every other language calls it without blocking its own thread. The network call itself is a placeholder: plug in your HTTP library where the comment says so.
 
@@ -365,10 +323,10 @@ Network calls are the most common async work in an app. Here C++ owns the HTTP c
 
 An async operation gets a `polyglue::Completion`. Complete it once, now or later, from any thread. PolyGlue never creates threads for you, so your HTTP library or your own thread does the waiting.
 
-🟦 **C++**
+🟦 **C++ · Implement the HTTP Client**
 
 ```cpp
-#include <polyglue/service-registry.hpp>
+#include <memory>
 #include <thread>
 
 #include "network.hpp"
@@ -387,13 +345,20 @@ class CppHttpClient final : public HttpClient::Provider {
 };
 
 }  // namespace app::network
+
+std::shared_ptr<app::network::HttpClient> app::network::HttpClient::shared() {
+    static const auto instance = HttpClient::wrap(std::make_shared<CppHttpClient>());
+    return instance;
+}
 ```
+
+`shared()` keeps one client in a function-local static, which C++ creates once and safely from any thread. `wrap` binds the provider once, so every language reaches the same client.
 
 To report a failure instead, call `done.fail(polyglue::Status::ProviderFailed)`.
 
 ### 📞 Call it from every language
 
-⚙️ **C**
+⚙️ **C · Fetch a Page**
 
 C starts the operation and gets one call when it finishes, on the thread that completed it. The result is yours to clear.
 
@@ -412,36 +377,36 @@ const polyglue_bytes_view url = {(const uint8_t*)"https://example.com", 19};
 polyglue_token context = {{0, 0}, 0, 0};
 polyglue_token client = {{0, 0}, 0, 0};
 
+network_http_client_shared(&client, NULL);
 polyglue_runtime_context(&context);
-polyglue_service_get(network_http_client_service_key(), &client);
 network_http_client_fetch_start_completion(context, client, url, fetched, NULL);
 polyglue_provider_release(client);
 ```
 
-🟦 **C++**
+🟦 **C++ · Fetch a Page**
 
 C++ callers get a `polyglue::Future`. Call `get()` to wait, or `co_await` it in a coroutine.
 
 ```cpp
-const auto client = polyglue::ServiceRegistry::get<app::network::HttpClient>();
+const auto client = app::network::HttpClient::shared();
 const auto response = client->fetch("https://example.com").get();
 std::printf("%d %s\n", response.status, response.body.c_str());
 ```
 
-🍎 **Swift**
+🍎 **Swift · Fetch a Page**
 
 ```swift
-let client = try ServiceRegistry.get(HttpClient.self)
+let client = try HttpClient.shared()
 let response = try await client.fetch(url: "https://example.com")
 print(response.status, response.body)
 ```
 
-🅾️ **Objective-C**
+🅾️ **Objective-C · Fetch a Page**
 
 The completion block runs once, with the response or an error.
 
 ```objc
-NKHttpClient *client = [NKHttpClientService getWithError:&error];
+NKHttpClient *client = [NKHttpClient sharedWithError:&error];
 [client fetch:@"https://example.com" completion:^(NKHttpResponse *response, NSError *fetchError) {
     if (response != nil) {
         NSLog(@"%d %@", response.status, response.body);
@@ -451,69 +416,78 @@ NKHttpClient *client = [NKHttpClientService getWithError:&error];
 
 Swift sees this method as `try await client.fetch("https://example.com")`.
 
-🤖 **Kotlin**
+🤖 **Kotlin · Fetch a Page**
 
 `fetch` is a `suspend` function, so call it from a coroutine.
 
 ```kotlin
 import com.example.network.HttpClient
-import com.example.network.get
-import polyglue.support.ServiceRegistry
 
 scope.launch {
-    val client = ServiceRegistry.get(HttpClient::class)
+    val client = HttpClient.shared()
     val response = client.fetch("https://example.com")
     println("${response.status} ${response.body}")
 }
 ```
 
-☕ **Java**
+☕ **Java · Fetch a Page**
 
 ```java
 import com.example.network.java.HttpClient;
 import com.example.network.java.HttpResponse;
-import polyglue.support.ServiceRegistry;
 
-HttpClient client = ServiceRegistry.get(HttpClient.class);
+HttpClient client = HttpClient.shared();
 HttpResponse response = client.fetch("https://example.com").get();
 System.out.println(response.status() + " " + response.body());
 ```
 
 `fetch` returns a `CompletableFuture`, so you can also chain it with `thenApply` or `thenAccept`. Cancelling the future cancels the native operation.
 
-🎯 **Dart**
+🎯 **Dart · Fetch a Page**
 
 ```dart
-final client = ServiceRegistry.get<HttpClient>();
+final client = HttpClient.shared();
 final response = await client.fetch('https://example.com');
 print('${response.status} ${response.body}');
 ```
 
-🟨 **JavaScript / TypeScript**
+🟨 **JavaScript / TypeScript · Fetch a Page**
 
 ```ts
 import { HttpClient } from "./generated/network.mjs";
 
-const client = ServiceRegistry.get(HttpClient);
+const client = HttpClient.shared();
 const response = await client.fetch("https://example.com");
 console.log(response.status, response.body);
 ```
 
-🐍 **Python**
+🐍 **Python · Fetch a Page**
 
 Not available yet: Python cannot generate a module with `async` operations.
 
-🟪 **C#**
+🟪 **C# · Fetch a Page**
 
 Only genuinely async operations get the `Async` suffix. Each one takes an optional `CancellationToken`.
 
 ```csharp
-using PolyGlue;
+using Example.Network;
 
-var client = ServiceRegistry.Get<HttpClient>();
+var client = HttpClient.Shared();
 var response = await client.FetchAsync("https://example.com");
 Console.WriteLine($"{response.Status} {response.Body}");
 ```
+
+## 📦 Service slots
+
+### 💡 The idea in one minute
+
+- A service is an implementation of an IDL interface. There is no special keyword and no base class.
+- Every interface has one slot for the whole app. `ServiceRegistry` reaches the slots.
+- `set` puts an implementation in the slot. The last set wins. Only the languages that may implement the interface have `set`: the languages its markers name, or every language when it has no markers.
+- `get` returns the service as the interface type. Every call goes to the implementation that is in the slot at that moment, in whatever language it lives. You can call `get` before any layer sets the service.
+- `clear` empties the slot. It never brings back an earlier implementation.
+- `notify` tells observers that the service changed, and `observe` lets you hear about every change.
+- You never open or close anything. PolyGlue starts its runtime the first time you use it.
 
 ## 📝 A service any language implements: a logger
 
@@ -790,7 +764,7 @@ static void POLYGLUE_CALL keep_counter(void* data) {
 int signals = 0;
 polyglue_notification notification = {&signals, count_signal, keep_counter};
 polyglue_token observation = {{0, 0}, 0, 0};
-polyglue_service_observe(context, network_http_client_service_key(), &notification, &observation);
+polyglue_service_observe(context, network_logger_service_key(), &notification, &observation);
 ```
 
 Close it with `polyglue_service_observation_close(observation)`.
@@ -800,8 +774,8 @@ Close it with `polyglue_service_observation_close(observation)`.
 The handler runs on the thread that made the change and never twice at the same time. Keep the observation alive while you want signals.
 
 ```cpp
-auto observation = polyglue::ServiceRegistry::observe<app::network::HttpClient>([] {
-    std::printf("HttpClient changed\n");
+auto observation = polyglue::ServiceRegistry::observe<app::network::Logger>([] {
+    std::printf("Logger changed\n");
 });
 ```
 
@@ -810,16 +784,16 @@ auto observation = polyglue::ServiceRegistry::observe<app::network::HttpClient>(
 `observe` returns an `AsyncStream`. It yields once at the start and again after every change.
 
 ```swift
-for await _ in try ServiceRegistry.observe(HttpClient.self) {
-    print("HttpClient changed")
+for await _ in try ServiceRegistry.observe(Logger.self) {
+    print("Logger changed")
 }
 ```
 
 🅾️ **Objective-C**
 
 ```objc
-PolyGlueObjcServiceObservation *observation = [NKHttpClientService observeOnQueue:dispatch_get_main_queue() handler:^{
-    NSLog(@"HttpClient changed");
+PolyGlueObjcServiceObservation *observation = [NKLoggerService observeOnQueue:dispatch_get_main_queue() handler:^{
+    NSLog(@"Logger changed");
 } error:&error];
 ```
 
@@ -829,8 +803,8 @@ PolyGlueObjcServiceObservation *observation = [NKHttpClientService observeOnQueu
 import com.example.network.observe
 
 scope.launch {
-    ServiceRegistry.observe(HttpClient::class).collect {
-        println("HttpClient changed")
+    ServiceRegistry.observe(Logger::class).collect {
+        println("Logger changed")
     }
 }
 ```
@@ -842,16 +816,16 @@ Not available yet: Java has no `observe`.
 🎯 **Dart**
 
 ```dart
-final subscription = ServiceRegistry.observe<HttpClient>().listen((_) {
-  print('HttpClient changed');
+final subscription = ServiceRegistry.observe<Logger>().listen((_) {
+  print('Logger changed');
 });
 ```
 
 🟨 **JavaScript / TypeScript**
 
 ```ts
-const observation = ServiceRegistry.observe(HttpClient, () => {
-    console.log("HttpClient changed");
+const observation = ServiceRegistry.observe(Logger, () => {
+    console.log("Logger changed");
 });
 ```
 

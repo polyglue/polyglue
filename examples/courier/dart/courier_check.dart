@@ -91,9 +91,8 @@ Future<void> checkFactories() async {
 
 Future<void> main() async {
   try {
-    Setup.install();
     ServiceRegistry.set<Fetcher>(DartFetcher());
-    final courier = ServiceRegistry.get<Courier>();
+    final courier = Courier.shared();
 
     final parcel = await courier.deliver('box');
     check(parcel.label == 'box' && parcel.weight == 6, 'C++ completes with the parcel the Dart fetcher returned later');

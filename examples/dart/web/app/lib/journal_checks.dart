@@ -46,8 +46,7 @@ Future<void> verifyJournal() async {
   check(told.title == 'told' && told.count == BigInt.parse('-9223372036854775808') && told.total == BigInt.parse('18446744073709551615'), 'The listener receives exact 64-bit values');
   check(told.ratio == 0 && told.ratio.isNegative && told.note == null && told.marks == (Marks.Starred | Marks.Shared), 'Negative zero, a missing optional and combined flags cross');
 
-  Setup.install();
-  final total = await ServiceRegistry.get<Archive>().total();
+  final total = await Archive.shared().total();
   check(total == BigInt.parse('18446744073709551557'), 'An async uint64 result stays exact');
 
   // create() opens a new C++ archive each time, and shared() always returns the one shared archive, whose async operations Dart awaits.

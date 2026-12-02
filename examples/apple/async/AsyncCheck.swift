@@ -11,7 +11,7 @@ enum AsyncCheck {
     }
 
     private static func verifySensor() async throws {
-        try OperationsFixture.installSensor()
+        try OperationsFixture.setSensor()
         let sensor = try ServiceRegistry.get(Sensor.self)
 
         let reading = try await sensor.calibrate(reading: Reading(sensor: UInt64.max, value: -5), offset: 19)
@@ -30,7 +30,7 @@ enum AsyncCheck {
     }
 
     private static func verifyMessages() async throws {
-        try OperationsFixture.installMessages()
+        try OperationsFixture.setMessages()
         let service = try ServiceRegistry.get(Messages.self)
 
         let text = "line\0é🙂"

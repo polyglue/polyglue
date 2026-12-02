@@ -27,8 +27,7 @@ struct TimelineCheck {
         try checkTemporal(timeline)
         try checkListener(timeline)
 
-        try Timeline.installScheduler()
-        let scheduler = try ServiceRegistry.get(Scheduler.self)
+        let scheduler = try Scheduler.shared()
         let day = try PolyGlueDate(year: 1970, month: 1, day: 1)
         let later = try await scheduler.later(day: day, by: try PolyGlueDuration(.seconds(3 * 86_400)))
         precondition(isCount(later, 3))

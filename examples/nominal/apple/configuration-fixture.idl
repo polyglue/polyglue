@@ -1,7 +1,7 @@
 /// Test fixture for the Apple checks. C++ implements it, and Swift and Objective-C call it directly.
 interface ConfigurationFixture +cpp {
-    /// Sets the C++ configuration as the configuration service.
-    static install(): void;
+    /// Sets the C++ configuration as the configuration service. The check tests the service slot, so C++ sets it there explicitly.
+    static setService(): void;
 
     /// Calls the current configuration service through C++ and through the C ABI.
     static verify(): void;

@@ -4,7 +4,7 @@
 
 using polyglue::example::FixtureStatus;
 
-void messages::StoreFixture::install() {
+void messages::StoreFixture::setService() {
     FixtureStatus::require(set_cpp_value_store_service());
 }
 

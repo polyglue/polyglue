@@ -53,7 +53,6 @@ interface Listener +cpp +swift {
 /// The canvas is implemented in C++ and created through its static factory.
 interface Canvas +cpp {
     static create(): Canvas;
-    static installArchive(): void;
     total(points: list<Point>): int64;
     relabel(tags: list<Tag>): list<Tag>;
     shapes(count: int32): list<Shape>;
@@ -66,7 +65,8 @@ interface Canvas +cpp {
     listeners(count: int32): list<Listener>;
 }
 
-/// The archive is implemented in C++ and reached through its service slot, which the canvas installs.
+/// The archive is implemented in C++, and Swift reaches the one shared archive with shared().
 interface Archive +cpp {
+    static shared(): Archive;
     async later(count: int32): list<Shape>;
 }

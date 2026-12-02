@@ -32,13 +32,9 @@ interface Visitor +cpp +objc {
     walk(step: Step, count: int32): int32;
 }
 
-/// The setup sets the C++ tasks in their service slot.
-interface Setup +cpp {
-    static install(): void;
-}
-
-/// C++ implements the tasks that Objective-C calls with completion blocks and callback blocks.
+/// C++ implements the tasks that Objective-C calls with completion blocks and callback blocks. Objective-C reaches the one shared tasks object with shared().
 interface Tasks +cpp {
+    static shared(): Tasks;
     async count(job: Job): int32;
     async echo(job: Job): Job;
     async reset(): void;

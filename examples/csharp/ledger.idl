@@ -69,11 +69,6 @@ interface Bank +cpp {
     async close(): void;
 }
 
-/// Sets the C++ services this example uses.
-interface Setup +cpp {
-    static install(): void;
-}
-
 const MaxEntries: int32 = 100;
 const Greeting: string = "Olá";
 const Lowest: int64 = -9223372036854775808;

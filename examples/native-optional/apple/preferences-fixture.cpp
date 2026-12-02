@@ -4,7 +4,7 @@
 
 using polyglue::example::FixtureStatus;
 
-void preferences::PreferencesFixture::install() {
+void preferences::PreferencesFixture::setService() {
     FixtureStatus::require(polyglue_optional_fixture_set_service());
 }
 

@@ -29,7 +29,7 @@ enum CancellationCheck {
     }
 
     static func tokens() async throws {
-        let downloads = try ServiceRegistry.get(Downloads.self)
+        let downloads = try Downloads.shared()
         let source = try PolyGlueCancellationSource()
         verify(try downloads.probe(size: 5, cancellation: source.token) == 5, "A live token lets the provider work")
         verify(try await downloads.download(size: 3, cancellation: source.token) == 3, "An async call carries a live token")
@@ -50,7 +50,7 @@ enum CancellationCheck {
     }
 
     static func later() async throws {
-        let downloads = try ServiceRegistry.get(Downloads.self)
+        let downloads = try Downloads.shared()
         let source = try PolyGlueCancellationSource()
         let task = Task { try await downloads.download(size: 0, cancellation: source.token) }
 
@@ -79,7 +79,6 @@ enum CancellationCheck {
 @main
 struct Main {
     static func main() async throws {
-        try Setup.install()
         try await CancellationCheck.tokens()
         try await CancellationCheck.later()
         print("Swift cancellation passed")

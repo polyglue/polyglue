@@ -11,7 +11,6 @@ public static class Program
 {
     public static async Task<int> Main()
     {
-        Setup.Install();
         VerifyLedger();
         VerifyServices();
         VerifyCreated();
@@ -84,7 +83,7 @@ public static class Program
 
     private static async Task VerifyBankAsync()
     {
-        var bank = ServiceRegistry.Get<Bank>();
+        var bank = Bank.Shared();
         var settled = await bank.SettleAsync(3);
         Expect.True(settled == new Amount(300, "BRL"), "An async C++ result reaches C# through a Task");
         await bank.CloseAsync();

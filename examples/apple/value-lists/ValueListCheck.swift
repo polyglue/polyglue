@@ -11,7 +11,7 @@ enum ValueListCheck {
     }
 
     private static func verifyNativeProvider() async throws {
-        try ValueListFixture.install()
+        try ValueListFixture.setService()
         let store = try ServiceRegistry.get(Store.self)
 
         let names = ["é", "a\0b", "", "é"]

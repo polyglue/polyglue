@@ -42,15 +42,10 @@ interface Journal +cpp {
     stamp(): int64;
 }
 
-/// Counts entries asynchronously. The page creates one with create(), or reaches the one shared archive with shared() or through its service slot.
+/// Counts entries asynchronously. The page creates one with create(), or reaches the one shared archive with shared().
 interface Archive +cpp {
     static create(): Archive;
     static shared(): Archive;
     static opened(): int32;
     async total(): uint64;
-}
-
-/// Installs the C++ archive in its service slot.
-interface Setup +cpp {
-    static install(): void;
 }

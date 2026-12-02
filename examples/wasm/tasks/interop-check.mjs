@@ -163,15 +163,9 @@ function verifyCreation(api) {
 
 export async function verifyInterop(api) {
     verifyCreation(api);
-    api.Setup.install();
-    const scheduler = api.ServiceRegistry.get(api.Scheduler);
-
-    try {
-        await verifyAsync(api, scheduler);
-        await verifyWorker(api, api.ServiceRegistry, scheduler);
-        verifyCallbacks(api, scheduler);
-        await verifyFactories(api);
-    } finally {
-        api.ServiceRegistry.clear(api.Scheduler);
-    }
+    const scheduler = api.Scheduler.shared();
+    await verifyAsync(api, scheduler);
+    await verifyWorker(api, api.ServiceRegistry, scheduler);
+    verifyCallbacks(api, scheduler);
+    await verifyFactories(api);
 }

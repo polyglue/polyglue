@@ -45,8 +45,7 @@ function verifyGenerics(api, keeper) {
 // A declared CancellationToken is an AbortSignal: an aborted signal stops the call before C++ runs, and aborting later cancels a pending call.
 async function verifyCancellation(api) {
     const hasStatus = (status) => (error) => error instanceof api.PolyGlueError && error.status === status;
-    api.Keeper.installTimer();
-    const timer = api.ServiceRegistry.get(api.Timer);
+    const timer = api.Timer.shared();
     check(timer.probe(5, new AbortController().signal) === 5, "An open signal reaches C++ as an open token");
     await rejects(hasStatus(api.PolyGlueStatus.Cancelled), () => timer.probe(5, AbortSignal.abort()), "An aborted signal stops a synchronous call before C++ runs");
     check((await timer.wait(7, new AbortController().signal)) === 7, "An async call with an open signal completes");

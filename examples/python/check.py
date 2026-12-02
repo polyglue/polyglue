@@ -119,7 +119,8 @@ class AtelierChecks:
         early = ServiceRegistry.get(Store)
         Check.fails(PolyGlueStatus.MISSING_SERVICE, lambda: early.find("tea"), "A call to an empty slot reports a missing service")
 
-        Studio.install()
+        # This check exercises the service slot itself, so it sets a C++ store there explicitly.
+        ServiceRegistry.set(Store, Studio.store())
         store = ServiceRegistry.get(Store)
         store.put("tea", 2)
         store.put("tea", 3)

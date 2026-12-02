@@ -4,7 +4,7 @@
 
 using polyglue::example::FixtureStatus;
 
-void auth::LoginFixture::install() {
+void auth::LoginFixture::setService() {
     FixtureStatus::require(polyglue_result_fixture_set_service());
 }
 

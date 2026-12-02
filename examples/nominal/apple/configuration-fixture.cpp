@@ -4,7 +4,7 @@
 
 using polyglue::example::FixtureStatus;
 
-void modes::ConfigurationFixture::install() {
+void modes::ConfigurationFixture::setService() {
     FixtureStatus::require(set_cpp_configuration_service());
 }
 

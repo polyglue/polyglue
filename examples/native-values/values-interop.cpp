@@ -41,7 +41,7 @@ class StoreProvider final : public messages::Store {
 // Sets and checks the value store service, each reporting its outcome as a status.
 class StoreService {
    public:
-    static polyglue::Status install() {
+    static polyglue::Status setService() {
         // clang-format off
         return polyglue::StatusGuard::run([] {
             polyglue::ServiceRegistry::set<messages::Store>(std::make_shared<StoreProvider>());
@@ -80,7 +80,7 @@ class StoreService {
 }  // namespace messages::interop
 
 extern "C" polyglue_status set_cpp_value_store_service(void) {
-    return polyglue::StatusCode::code(messages::interop::StoreService::install());
+    return polyglue::StatusCode::code(messages::interop::StoreService::setService());
 }
 
 extern "C" polyglue_status verify_value_store_service(void) {

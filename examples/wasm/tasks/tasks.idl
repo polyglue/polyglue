@@ -21,7 +21,7 @@ interface Listener +js +cpp {
     hold(@ownership("retained") progress: Progress): void;
 }
 
-/// The scheduler is implemented in C++. JavaScript reaches it through its service slot and awaits its async operations.
+/// The scheduler is implemented in C++. JavaScript creates one with create() or reaches the one shared scheduler with shared(), and awaits its async operations.
 interface Scheduler +cpp {
     static create(): Scheduler;
     static shared(): Scheduler;
@@ -53,9 +53,8 @@ interface Alarm +js {
     ring(): string;
 }
 
-/// The setup only has static operations. It sets the C++ scheduler in its service slot and reads the services JavaScript creates.
+/// The setup only has static operations. It reads the services JavaScript creates.
 interface Setup +cpp {
-    static install(): void;
     static readClock(): int64;
     static alarmFailure(): string;
 }

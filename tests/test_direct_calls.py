@@ -418,16 +418,16 @@ def test_swift_statics_use_the_name_the_analysis_reserves(tmp_path):
         Compiler.from_file(config).generate("swift", tmp_path / "out")
 
 
-PURE_STATIC = "interface CalculatorFixture +cpp { static install(): void; static verify(): int32; }"
+PURE_STATIC = "interface CalculatorFixture +cpp { static setService(): void; static verify(): int32; }"
 
 
 @pytest.mark.parametrize(
     ("target", "path", "expected", "absent"),
     [
-        ("c", "fix.h", ("fix_calculator_fixture_install(polyglue_error_details **details)",), ("fix_calculator_fixture_service_key", "fix_calculator_fixture_bind", "fix_calculator_fixture_table")),
+        ("c", "fix.h", ("fix_calculator_fixture_set_service(polyglue_error_details **details)",), ("fix_calculator_fixture_service_key", "fix_calculator_fixture_bind", "fix_calculator_fixture_table")),
         ("cpp", "fix.hpp", ("CalculatorFixture() = delete;", "static int32_t verify();"), ("CalculatorFixtureProxy", "ServiceTraits<::app::CalculatorFixture>", "polyglue_holder_fix_calculator_fixture")),
         ("swift", "fix.swift", ("public enum CalculatorFixture {", "public static func verify() throws -> Swift.Int32 {"), ("extension ServiceRegistry", "polyglueLend")),
-        ("objc", "objc/fix-calculator-fixture.h", ("+ (BOOL)installWithError:",), ("CalculatorFixtureService", "initWithPolyglueOwner")),
+        ("objc", "objc/fix-calculator-fixture.h", ("+ (BOOL)setServiceWithError:",), ("CalculatorFixtureService", "initWithPolyglueOwner")),
         ("objc", "objc/fix-calculator-fixture.mm", ("@implementation FixCalculatorFixture\n",), ("ObjcInterface<", "service_key")),
         ("kotlin", "kotlin/app/fix/CalculatorFixture.kt", ("public object CalculatorFixture {",), ("companion", "AutoCloseable")),
         ("kotlin", "kotlin/app/fix/CalculatorFixtureBinding.kt", ("private external fun nativeStatic(",), ("nativeGet", "Proxy", "ServiceRegistry")),

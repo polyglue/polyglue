@@ -5,7 +5,7 @@ import Options
 struct ImportedOptionalCheck {
     static func main() throws {
         try autoreleasepool {
-            try OptionsFixture.install()
+            try OptionsFixture.setService()
             let api = try OptionsStoreService.get()
 
             var text: NSString?

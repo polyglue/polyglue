@@ -1,10 +1,10 @@
 /// Test fixture for the Apple checks. C++ implements it, and Swift and Objective-C call it directly.
 interface OperationsFixture +cpp {
-    /// Sets the C++ sensor service.
-    static installSensor(): void;
+    /// Sets the C++ sensor service. The check tests the service slot, so C++ sets it there explicitly.
+    static setSensor(): void;
 
-    /// Sets the C++ messages service, whose echo completes only when the check finishes it.
-    static installMessages(): void;
+    /// Sets the C++ messages service, whose echo completes only when the check finishes it. The check tests the service slot, so C++ sets it there explicitly.
+    static setMessages(): void;
 
     /// Reports whether an echo is waiting to be finished.
     static echoPending(): bool;

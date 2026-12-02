@@ -5,8 +5,7 @@ import Tasks
 @main
 struct ImportedTasksCheck {
     static func main() async throws {
-        try Setup.install()
-        let tasks = try TasksService.get()
+        let tasks = try Tasks.shared()
         let count = try await tasks.count(Job(name: "a", size: 3))
         let echoed = try await tasks.echo(Job(name: "b", size: 1))
         try await tasks.reset()

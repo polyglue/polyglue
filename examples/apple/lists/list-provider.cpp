@@ -31,7 +31,7 @@ class ListStore final : public scalar_lists::Store::Provider {
 
 using scalar_lists::fixture::ListStore;
 
-void scalar_lists::ListFixture::install() {
+void scalar_lists::ListFixture::setService() {
     polyglue::ServiceRegistry::set<scalar_lists::Store>(std::make_shared<ListStore>());
 }
 

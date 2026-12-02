@@ -8,14 +8,10 @@ interface Ticket +cpp {
     number(): int32;
 }
 
-/// The post office is implemented in C++. Swift and Dart reach it through its service slot and call it asynchronously.
+/// The post office is implemented in C++. Swift and Dart reach the one shared post office with shared() and call it asynchronously.
 interface PostOffice +cpp {
+    static shared(): PostOffice;
     async send(listener: Listener, text: string): Ticket;
-}
-
-/// The setup only has static operations. It sets the C++ post office in its service slot.
-interface Setup +cpp {
-    static install(): void;
 }
 
 /// A clock is implemented in C++ and in Swift, so Swift reaches its static operations through ClockStatics.

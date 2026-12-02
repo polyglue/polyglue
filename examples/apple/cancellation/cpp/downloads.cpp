@@ -4,7 +4,6 @@
 #include <optional>
 #include <utility>
 
-#include <polyglue/service-registry.hpp>
 
 #include "downloads.hpp"
 
@@ -58,8 +57,9 @@ class CppDownloads final : public app::downloads::Downloads::Provider {
 
 namespace app::downloads {
 
-void Setup::install() {
-    polyglue::ServiceRegistry::set<Downloads>(std::make_shared<example::CppDownloads>());
+std::shared_ptr<Downloads> Downloads::shared() {
+    static const auto instance = Downloads::wrap(std::make_shared<example::CppDownloads>());
+    return instance;
 }
 
 }  // namespace app::downloads

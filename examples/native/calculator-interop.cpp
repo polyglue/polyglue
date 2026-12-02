@@ -71,7 +71,7 @@ class CalculatorChecks {
 // Sets and checks the calculator service, each reporting its outcome as a status.
 class CalculatorService {
    public:
-    static Status install() {
+    static Status setService() {
         // clang-format off
         return polyglue::StatusGuard::run([] {
             polyglue::ServiceRegistry::set<Calculator>(std::make_shared<NativeCalculator>());
@@ -91,7 +91,7 @@ class CalculatorService {
 }  // namespace calculator
 
 extern "C" polyglue_status set_cpp_calculator_service(void) {
-    return polyglue::StatusCode::code(calculator::CalculatorService::install());
+    return polyglue::StatusCode::code(calculator::CalculatorService::setService());
 }
 
 extern "C" polyglue_status verify_calculator_service(void) {

@@ -133,49 +133,59 @@ With the prefix `Calc`, Objective-C gets the classes `CalcOperands` and `CalcAns
 
 ### Call a C++ implementation from Objective-C
 
-The C++ side implements the generated `calculator::Calculator` class and sets it as the calculator service. C++ code works with `polyglue::Status`, and `polyglue::StatusGuard` turns a failure into a status. Only the one `extern "C"` line that Objective-C calls uses the C status type, converted with `polyglue::StatusCode`.
+An interface marked `+cpp` is implemented in C++, and Objective-C calls its static operations as class methods. This comes from [examples/greetings](../../examples/greetings).
+
+```idl
+/// The greeter is implemented in C++ and called from every language.
+interface Greeter +cpp {
+    static create(prefix: string): Greeter;
+    greet(name: string): Greeting;
+}
+```
+
+Implement the generated C++ class and its static factory.
 
 ```cpp
-class NativeCalculator final : public calculator::Calculator {
+#include <greetings.hpp>
+#include <memory>
+#include <string>
+#include <utility>
+
+namespace app::greetings {
+
+class CppGreeter final : public Greeter {
    public:
-    calculator::Answer sum(calculator::Operands input) override {
-        const std::int64_t total = static_cast<std::int64_t>(input.leftValue) + input.rightValue;
-        return {total, input.rightValue >= 0, 1.0f, 1.0};
+    explicit CppGreeter(std::string prefix) : storedPrefix(std::move(prefix)) {}
+
+    Greeting greet(std::string name) override {
+        ++storedCount;
+        return {storedPrefix + ", " + name, storedCount};
     }
 
-    void reset() override {}
+   private:
+    std::string storedPrefix;
+    int32_t storedCount = 0;
 };
 
-class CalculatorService {
-   public:
-    static polyglue::Status install() {
-        return polyglue::StatusGuard::run([] { polyglue::ServiceRegistry::set<calculator::Calculator>(std::make_shared<NativeCalculator>()); });
-    }
-};
+}  // namespace app::greetings
 
-extern "C" polyglue_status set_cpp_calculator_service(void) {
-    return polyglue::StatusCode::code(CalculatorService::install());
+std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::string prefix) {
+    return std::make_shared<CppGreeter>(std::move(prefix));
 }
 ```
 
-In Objective-C, get the service and call it.
+For one object the whole app shares, add `static shared(): Greeter;` and keep the instance in a function-local static, which C++ creates once and safely from any thread. Nothing has to put a C++ implementation in a service slot by hand.
+
+In Objective-C, call the factory and use the object. This comes from [greetings-check.m](../../examples/greetings/objc/greetings-check.m).
 
 ```objc
-@import AppCalculator;
-
-set_cpp_calculator_service();
-
 NSError *error = nil;
-id<CalcCalculator> calculator = [CalcCalculatorService getWithError:&error];
-
-CalcOperands *operands = [[CalcOperands alloc] initWithLeftValue:2 rightValue:3];
-CalcAnswer *answer = [calculator sum:operands error:&error];
-if (answer == nil) {
-    NSLog(@"sum failed: %@", error);
-}
+GreetingsGreeter *greeter = [GreetingsGreeter create:@"Hello" error:&error];
+GreetingsGreeting *greeting = [greeter greet:@"Ana" error:&error];
+NSLog(@"%@", greeting.text);
 ```
 
-ARC frees `calculator` when you no longer use it.
+ARC frees `greeter` when you no longer use it.
 
 ### Call an Objective-C provider from C++
 

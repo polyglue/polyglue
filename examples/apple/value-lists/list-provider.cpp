@@ -35,7 +35,7 @@ class ValueListStore final : public lists::Store::Provider {
 
 using lists::fixture::ValueListStore;
 
-void lists::ValueListFixture::install() {
+void lists::ValueListFixture::setService() {
     polyglue::ServiceRegistry::set<lists::Store>(std::make_shared<ValueListStore>());
 }
 

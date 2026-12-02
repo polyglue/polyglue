@@ -52,9 +52,9 @@ interface Timeline +cpp {
     history(): list<Reply>;
     first(replies: list<Reply>): optional<Reply>;
     notify(listener: Listener, reply: Reply): int32;
-    static installScheduler(): void;
 }
 
 interface Scheduler +cpp {
+    static shared(): Scheduler;
     async later(day: date, by: duration): Reply;
 }

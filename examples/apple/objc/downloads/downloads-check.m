@@ -129,14 +129,12 @@ static void checkFactories(void) {
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
-        CHECK([DownloadsSetup installWithError:&error]);
-        DownloadsDownloader *downloader = [DownloadsDownloaderService getWithError:&error];
+        DownloadsDownloader *downloader = [DownloadsDownloader sharedWithError:&error];
         CHECK(error == nil && downloader != nil);
         checkDeclaredTokens(downloader);
         checkStartCompanion(downloader);
         checkWatcher(downloader);
         checkFactories();
-        CHECK([DownloadsDownloaderService clearWithError:&error]);
         printf("Objective-C cancellation passed\n");
     }
 

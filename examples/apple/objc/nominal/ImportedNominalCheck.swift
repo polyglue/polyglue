@@ -5,7 +5,7 @@ import Modes
 struct ImportedNominalCheck {
     static func main() throws {
         try autoreleasepool {
-            try ConfigurationFixture.install()
+            try ConfigurationFixture.setService()
             let api = try ConfigurationService.get()
 
             let flags: Access = [.Read, .Remote]

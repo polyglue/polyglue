@@ -11,8 +11,8 @@ std::shared_ptr<atelier::Studio> atelier::Studio::create(std::string prefix) {
     return std::make_shared<CppStudio>(std::move(prefix));
 }
 
-void atelier::Studio::install() {
-    polyglue::ServiceRegistry::set<Store>(std::make_shared<CppStore>());
+std::shared_ptr<atelier::Store> atelier::Studio::store() {
+    return std::make_shared<CppStore>();
 }
 
 // C++ reads whatever store the shared slot holds, a C++ or a Python implementation.

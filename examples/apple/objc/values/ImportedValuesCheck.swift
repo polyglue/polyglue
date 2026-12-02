@@ -5,7 +5,7 @@ import Messages
 struct ImportedValuesCheck {
     static func main() throws {
         try autoreleasepool {
-            try StoreFixture.install()
+            try StoreFixture.setService()
             let api = try StoreService.get()
 
             let text = "\u{FEFF}e\u{0301}\u{0000}\u{1F4A1}"
