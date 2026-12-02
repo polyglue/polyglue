@@ -41,7 +41,7 @@ CLIENT = "interface Client +cpp { static create(): Client; async fetch(): int32;
         ("kotlin", "kotlin/shop/Client.kt", ("suspend fun `fetch`(): kotlin.Int", "public fun `create`(): Client = ClientBinding.`create`()")),
         ("java", "java/shop/Client.java", ("public abstract java.util.concurrent.CompletableFuture<java.lang.Integer> fetch();", "public static Client create() {")),
         ("objc", "objc/shop-client.h", ("+ (nullable ShopClient *)createWithError:", "- (void)fetchWithCompletion:")),
-        ("dart", "dart/lib/src/shop_client_adapter.dart", ("static Client create() => polyglueStaticClientCreate();", "Client polyglueReadClient(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {")),
+        ("dart", "dart/lib/src/shop_client_adapter.dart", ("import 'dart:ffi';", "static Client create() => polyglueStaticClientCreate();", "Client polyglueReadClient(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {")),
         ("wasm", "shop.d.mts", ("fetch(): globalThis.Promise<number>;", "create(): Client & { release(): void };")),
         ("csharp", "csharp/Client.cs", ("public static Client Create() => ClientBinding.Create();", "public global::System.Threading.Tasks.Task<int> FetchAsync(")),
     ],

@@ -6,7 +6,7 @@
 {% from "dart/calls.dart.jinja" import body with context %}
 {% set call_only = profile.call_only(interface) %}
 {% set types = profile.operation_types(interface) %}
-{% if not interface.pure_static and (not interface.has_async or profile.result_imports(interface) or profile.needs_scalar_codec(types) or types | selectattr("nominal") | list or types | selectattr("optional_payload") | list) %}
+{% if not interface.pure_static and (not interface.has_async or call_only or profile.result_imports(interface) or profile.needs_scalar_codec(types) or types | selectattr("nominal") | list or types | selectattr("optional_payload") | list) %}
 import 'dart:ffi';
 {% endif %}
 {% if profile.uses_binary(types) %}
