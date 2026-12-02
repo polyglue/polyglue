@@ -18,12 +18,13 @@ class StreamSource;
 template <typename T, typename Traits>
 class StreamSubscription {
    public:
-    StreamSubscription(StreamSubscription&& other) noexcept : storedSubscription(std::exchange(other.storedSubscription, {})) {}
+    StreamSubscription(StreamSubscription&& other) noexcept : storedSubscription(std::exchange(other.storedSubscription, {})), outstandingDemand(std::exchange(other.outstandingDemand, 0)) {}
 
     StreamSubscription& operator=(StreamSubscription&& other) noexcept {
         if (this != &other) {
             reset();
             storedSubscription = std::exchange(other.storedSubscription, {});
+            outstandingDemand = std::exchange(other.outstandingDemand, 0);
         }
 
         return *this;
@@ -37,6 +38,9 @@ class StreamSubscription {
         if (status != Status::Ok) {
             throw RuntimeError(status);
         }
+
+        // The core rejects a request that would overflow its demand, so this sum stays in range.
+        outstandingDemand += count;
     }
 
     void cancel() {
@@ -47,8 +51,12 @@ class StreamSubscription {
         }
     }
 
-    // Returns the next item, or no value after a normal end. A failed or cancelled stream throws its status.
+    // Returns the next item, or no value after a normal end. A failed or cancelled stream throws its status. It requests one item itself when no earlier request is outstanding, so a reader never waits for an item nobody asked for.
     std::optional<T> next() {
+        if (outstandingDemand == 0) {
+            request(1);
+        }
+
         for (;;) {
             typename Traits::Event event{};
             const auto status = StatusCode::from(Traits::take(storedSubscription, &event));
@@ -66,6 +74,10 @@ class StreamSubscription {
             const EventGuard guard{event};
 
             if (event.kind == POLYGLUE_STREAM_ITEM) {
+                if (outstandingDemand != 0) {
+                    --outstandingDemand;
+                }
+
                 return Traits::value(event);
             }
 
@@ -95,6 +107,7 @@ class StreamSubscription {
     }
 
     polyglue_token storedSubscription{};
+    std::uint64_t outstandingDemand = 0;
 };
 
 }  // namespace polyglue

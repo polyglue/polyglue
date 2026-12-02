@@ -94,6 +94,12 @@ int main() {
 
         CHECK(received == 50);
 
+        // A reader that never calls request still gets every item, because next asks for one when nothing is outstanding.
+        auto unrequested = client->readings(2).subscribe();
+        CHECK(unrequested.next()->sensor == 0u);
+        CHECK(unrequested.next()->sensor == 1u);
+        CHECK(!unrequested.next().has_value());
+
         auto empty = client->ticks().subscribe();
         CHECK(!empty.next().has_value());
 

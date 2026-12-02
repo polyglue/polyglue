@@ -444,6 +444,8 @@ while (auto value = subscription.next()) {
 }
 ```
 
+`next()` waits for the next value and returns nothing when the stream ends. It asks the producer for one value whenever no earlier request is waiting, so a plain loop needs nothing else. Call `subscription.request(n)` first to let the producer send up to `n` values ahead.
+
 An implementation creates the stream with `create`, which gives a producer and the source to return. `create` takes an optional capacity. It sends values with `producer.send(value)`, usually from a worker thread, and finishes with `producer.end()`.
 
 ```cpp
