@@ -661,70 +661,163 @@ var lamp = new Product("Lamp", 4500, Category.Electronics, Tags.OnSale | Tags.Fr
 
 ## 🔌 Service Slots
 
-Each interface has one app-wide service slot. One language puts an object in it, and every other language gets the same object. Use it when the object comes from a language other than C++, or when tests need to swap it. [Share Services Between Layers](cross-layer-calls.md) covers slots in depth.
+Each interface with instance operations has one app-wide service slot. One language puts an object in it with `set`, and every language gets the same object with `get`. Use a slot when the object comes from a language other than C++, or when tests need to swap it. [Share Services Between Layers](cross-layer-calls.md) covers slots in depth.
 
-🟦 **C++ · Put the Shared Cart in Its Slot**
+Only a language that may implement an interface can set its slot. `Cart` is marked `+cpp`, so only C++ sets the cart. `CartListener` is marked for every language, so every language can set the listener, and C++ calls whichever listener is in the slot.
+
+### 📥 Set a Service
+
+⚙️ **C · Set the Listener**
+
+C binds the listener table from [Interfaces You Implement](#-interfaces-you-implement) and puts the result in the slot.
+
+```c
+polyglue_token context = {{0, 0}, 0, 0};
+polyglue_token listener = {{0, 0}, 0, 0};
+polyglue_runtime_context(&context);
+shop_cart_listener_bind(context, &listener_table, NULL, NULL, &listener);
+polyglue_service_set(shop_cart_listener_service_key(), listener);
+polyglue_provider_release(listener);
+```
+
+🟦 **C++ · Set the Listener and the Cart**
 
 ```cpp
 #include <polyglue/service-registry.hpp>
 
+polyglue::ServiceRegistry::set<shop::CartListener>(std::make_shared<CppCartListener>());
 polyglue::ServiceRegistry::set<shop::Cart>(shop::Cart::shared());
 ```
 
-⚙️ **C · Get the Cart From Its Slot**
+🍎 **Swift · Set the Listener**
+
+```swift
+try ServiceRegistry.set(CartListener.self, SwiftCartListener())
+```
+
+🅾️ **Objective-C · Set the Listener**
+
+```objc
+[ShopCartListenerService set:[[ObjcCartListener alloc] init] error:&error];
+```
+
+🤖 **Kotlin · Set the Listener**
+
+The service functions are generated as extension functions in your module's package, so import them from there.
+
+```kotlin
+import com.example.shop.CartListener
+import com.example.shop.set
+import polyglue.support.ServiceRegistry
+
+ServiceRegistry.set(CartListener::class, KotlinCartListener())
+```
+
+☕ **Java · Set the Listener**
+
+```java
+import com.example.shop.java.CartListener;
+import polyglue.support.ServiceRegistry;
+
+ServiceRegistry.set(CartListener.class, new JavaCartListener());
+```
+
+🎯 **Dart · Set the Listener**
+
+```dart
+ServiceRegistry.set<CartListener>(DartCartListener());
+```
+
+Dart runs its implementations only on its own isolate. C++ reaches a Dart listener only while Dart is calling into native code.
+
+🟨 **TypeScript · Set the Listener**
+
+```ts
+ServiceRegistry.set(CartListener, { onAdded: (product) => console.log(`Added ${product.name}`) });
+```
+
+🐍 **Python · Set the Listener**
+
+```python
+from polyglue_support.services import ServiceRegistry
+
+ServiceRegistry.set(CartListener, PythonCartListener())
+```
+
+🟪 **C# · Set the Listener**
+
+```csharp
+using PolyGlue;
+
+ServiceRegistry.Set<CartListener>(new CSharpCartListener());
+```
+
+The last `set` wins. Every object obtained earlier with `get` reaches the new implementation from its next call on.
+
+### 📤 Get a Service
+
+Any language gets the object in a slot and calls it, whoever set it. Here every language gets the cart that C++ set.
+
+⚙️ **C · Get the Cart**
 
 ```c
 polyglue_token cart = {{0, 0}, 0, 0};
+int32_t count = 0;
 polyglue_service_get(shop_cart_service_key(), &cart);
+shop_cart_count(cart, &count, NULL);
+polyglue_provider_release(cart);
 ```
 
-🟦 **C++ · Get the Cart From Its Slot**
+🟦 **C++ · Get the Cart**
 
 ```cpp
 auto cart = polyglue::ServiceRegistry::get<shop::Cart>();
 ```
 
-🍎 **Swift · Get the Cart From Its Slot**
+🍎 **Swift · Get the Cart**
 
 ```swift
 let cart = try ServiceRegistry.get(Cart.self)
 ```
 
-🅾️ **Objective-C · Get the Cart From Its Slot**
+🅾️ **Objective-C · Get the Cart**
 
 ```objc
 ShopCart *cart = [ShopCartService getWithError:&error];
 ```
 
-🤖 **Kotlin · Get the Cart From Its Slot**
+🤖 **Kotlin · Get the Cart**
 
 ```kotlin
+import com.example.shop.Cart
+import com.example.shop.get
 import polyglue.support.ServiceRegistry
 
 val cart = ServiceRegistry.get(Cart::class)
 ```
 
-☕ **Java · Get the Cart From Its Slot**
+☕ **Java · Get the Cart**
 
 ```java
+import com.example.shop.java.Cart;
 import polyglue.support.ServiceRegistry;
 
 Cart cart = ServiceRegistry.get(Cart.class);
 ```
 
-🎯 **Dart · Get the Cart From Its Slot**
+🎯 **Dart · Get the Cart**
 
 ```dart
 final cart = ServiceRegistry.get<Cart>();
 ```
 
-🟨 **TypeScript · Get the Cart From Its Slot**
+🟨 **TypeScript · Get the Cart**
 
 ```ts
 const cart = ServiceRegistry.get(Cart);
 ```
 
-🐍 **Python · Get the Cart From Its Slot**
+🐍 **Python · Get the Cart**
 
 ```python
 from polyglue_support.services import ServiceRegistry
@@ -732,12 +825,92 @@ from polyglue_support.services import ServiceRegistry
 cart = ServiceRegistry.get(Cart)
 ```
 
-🟪 **C# · Get the Cart From Its Slot**
+🟪 **C# · Get the Cart**
 
 ```csharp
 using PolyGlue;
 
 var cart = ServiceRegistry.Get<Cart>();
+```
+
+You can call `get` before any language sets the slot. A call through it fails with the missing service status until something is set.
+
+### ❌ Check and Clear a Service
+
+`contains` tells whether the slot holds an object right now. `clear` empties the slot, and it never brings back an earlier object.
+
+⚙️ **C · Check and Clear the Listener**
+
+```c
+uint8_t present = 0;
+polyglue_service_contains(shop_cart_listener_service_key(), &present);
+polyglue_service_clear(shop_cart_listener_service_key());
+```
+
+🟦 **C++ · Check and Clear the Listener**
+
+```cpp
+const bool present = polyglue::ServiceRegistry::contains<shop::CartListener>();
+polyglue::ServiceRegistry::clear<shop::CartListener>();
+```
+
+🍎 **Swift · Check and Clear the Listener**
+
+```swift
+let present = try ServiceRegistry.contains(CartListener.self)
+try ServiceRegistry.clear(CartListener.self)
+```
+
+🅾️ **Objective-C · Check and Clear the Listener**
+
+```objc
+BOOL present = [ShopCartListenerService containsWithError:&error];
+[ShopCartListenerService clearWithError:&error];
+```
+
+🤖 **Kotlin · Check and Clear the Listener**
+
+```kotlin
+import com.example.shop.clear
+import com.example.shop.contains
+
+val present = ServiceRegistry.contains(CartListener::class)
+ServiceRegistry.clear(CartListener::class)
+```
+
+☕ **Java · Check and Clear the Listener**
+
+```java
+boolean present = ServiceRegistry.contains(CartListener.class);
+ServiceRegistry.clear(CartListener.class);
+```
+
+🎯 **Dart · Check and Clear the Listener**
+
+```dart
+final present = ServiceRegistry.contains<CartListener>();
+ServiceRegistry.clear<CartListener>();
+```
+
+🟨 **TypeScript · Check and Clear the Listener**
+
+```ts
+const present = ServiceRegistry.contains(CartListener);
+ServiceRegistry.clear(CartListener);
+```
+
+🐍 **Python · Check and Clear the Listener**
+
+```python
+present = ServiceRegistry.contains(CartListener)
+ServiceRegistry.clear(CartListener)
+```
+
+🟪 **C# · Check and Clear the Listener**
+
+```csharp
+var present = ServiceRegistry.Contains<CartListener>();
+ServiceRegistry.Clear<CartListener>();
 ```
 
 ## 🪄 Create a Service on First Use
