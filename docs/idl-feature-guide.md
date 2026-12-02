@@ -1324,6 +1324,8 @@ Write the namespace and the class name.
 🟪 **C# · Implement the Token Store**
 
 ```csharp
+using Example.Shop;
+
 namespace Example.App;
 
 public sealed class DesktopTokenStore : TokenStore

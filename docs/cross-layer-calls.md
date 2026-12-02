@@ -1098,6 +1098,8 @@ PolyGlue imports the module, creates the class without arguments and checks that
 🟪 **C# · Implement the Token Store** (with `+csharp` and `@csharp.implementation("Example.App.DesktopTokenStore")`)
 
 ```csharp
+using Example.Shop;
+
 namespace Example.App;
 
 public sealed class DesktopTokenStore : TokenStore
