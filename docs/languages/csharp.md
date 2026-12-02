@@ -180,6 +180,26 @@ var amount = await bank.SettleAsync(3);
 
 Each async method takes an optional `CancellationToken`. Cancelling asks native code to cancel the operation, and the task ends as cancelled when it settles that way. The task always completes on the thread pool.
 
+A static operation can return an interface with async operations that C# only calls. `Create()` returns a new C++ object, and `Shared()` returns the one object the C++ code keeps.
+
+📄 **IDL · Declare an HTTP Client**
+
+```idl
+interface HttpClient +cpp {
+    static create(): HttpClient;
+    static shared(): HttpClient;
+    async fetch(url: string): HttpResponse;
+}
+```
+
+🟪 **C# · Fetch With the Shared Client**
+
+```csharp
+var response = await HttpClient.Shared().FetchAsync("https://example.com");
+```
+
+[Program.cs](../../examples/csharp/app/Program.cs) checks `Create()` and `Shared()` on the C++ bank.
+
 ## Errors
 
 A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, such as `PolyGlueStatus.InvalidArgument`, and its message includes the details native code reported.

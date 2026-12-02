@@ -87,6 +87,45 @@ static void checkWatcher(DownloadsDownloader *downloader) {
     CHECK(error.code == PolyGlueStatusCancelled);
 }
 
+// create() opens a new C++ downloader each time, and shared() always returns the one shared downloader, whose async operations Objective-C awaits.
+static void checkFactories(void) {
+    NSError *error = nil;
+    DownloadsDownloader *shared = [DownloadsDownloader sharedWithError:&error];
+    CHECK(error == nil && shared != nil);
+
+    int32_t opened = 0;
+    CHECK([DownloadsDownloader openedWithResult:&opened error:&error]);
+
+    __block int32_t received = 0;
+    __block NSError *failure = nil;
+    await(^(dispatch_semaphore_t done) {
+        PolyGlueObjcCancellationSource *source = [[PolyGlueObjcCancellationSource alloc] initWithError:nil];
+        [[DownloadsDownloader sharedWithError:nil] download:4 cancellation:source.token completion:^(int32_t result, NSError *completionError) {
+            received = result;
+            failure = completionError;
+            dispatch_semaphore_signal(done);
+        }];
+    });
+    CHECK(received == 4 && failure == nil);
+
+    int32_t again = 0;
+    CHECK([DownloadsDownloader openedWithResult:&again error:&error] && again == opened);
+
+    DownloadsDownloader *created = [DownloadsDownloader createWithError:&error];
+    CHECK(error == nil && created != nil);
+    CHECK([DownloadsDownloader openedWithResult:&again error:&error] && again == opened + 1);
+
+    await(^(dispatch_semaphore_t done) {
+        PolyGlueObjcCancellationSource *source = [[PolyGlueObjcCancellationSource alloc] initWithError:nil];
+        [created download:6 cancellation:source.token completion:^(int32_t result, NSError *completionError) {
+            received = result;
+            failure = completionError;
+            dispatch_semaphore_signal(done);
+        }];
+    });
+    CHECK(received == 6 && failure == nil);
+}
+
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
@@ -96,6 +135,7 @@ int main(void) {
         checkDeclaredTokens(downloader);
         checkStartCompanion(downloader);
         checkWatcher(downloader);
+        checkFactories();
         CHECK([DownloadsDownloaderService clearWithError:&error]);
         printf("Objective-C cancellation passed\n");
     }

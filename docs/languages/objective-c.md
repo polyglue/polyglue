@@ -651,6 +651,30 @@ interface Tasks +cpp {
 let count = try await tasks.count(job)
 ```
 
+A static operation can return an interface with async operations that Objective-C only calls. `create` returns a new C++ object, and `shared` returns the one object the C++ code keeps.
+
+📄 **IDL · Declare an HTTP Client**
+
+```idl
+interface HttpClient +cpp {
+    static create(): HttpClient;
+    static shared(): HttpClient;
+    async fetch(url: string): HttpResponse;
+}
+```
+
+🅾️ **Objective-C · Fetch With the Shared Client**
+
+```objc
+NSError *error = nil;
+CalcHttpClient *client = [CalcHttpClient sharedWithError:&error];
+[client fetch:@"https://example.com" completion:^(CalcHttpResponse *response, NSError *fetchError) {
+    // fetchError is nil on success.
+}];
+```
+
+[downloads-check.m](../../examples/apple/objc/downloads/downloads-check.m) checks `create` and `shared` on the C++ downloader.
+
 An Objective-C class that implements an async operation receives the same completion block and calls it once, from any thread. An error from `PolyGlueObjcErrorDomain` keeps its code, `PolyGlueStatusCancelled` included, and any other error becomes `PolyGlueStatusProviderFailed`. If the implementation releases the block without calling it, the caller gets `PolyGlueStatusProviderFailed`. The full example is [tasks-check.m](../../examples/apple/objc/tasks/tasks-check.m), with the Swift side in [ImportedTasksCheck.swift](../../examples/apple/objc/tasks/ImportedTasksCheck.swift).
 
 ### Callbacks
@@ -811,7 +835,7 @@ The `objc` target rejects these IDL features today.
 - `Result` outside a direct return.
 - Variant payloads with interfaces, callbacks or buffers.
 - Inheriting an interface with async operations or from another module, and generic instances owned by another module.
-- References to an interface with async operations, so such an interface is reached through its service slot.
+- References to an interface with async operations that Objective-C implements. An interface Objective-C only calls crosses as a reference.
 - Lists, sets and map keys of dates, timestamps and durations.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.

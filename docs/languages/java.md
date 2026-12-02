@@ -146,6 +146,26 @@ public CompletableFuture<Instant> later(Duration by) {
 }
 ```
 
+A static operation can return an interface with async operations that Java only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
+
+📄 **IDL · Declare an HTTP Client**
+
+```idl
+interface HttpClient +cpp {
+    static create(): HttpClient;
+    static shared(): HttpClient;
+    async fetch(url: string): HttpResponse;
+}
+```
+
+☕ **Java · Fetch With the Shared Client**
+
+```java
+CompletableFuture<HttpResponse> response = HttpClient.shared().fetch("https://example.com");
+```
+
+[LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) checks `create()` and `shared()` on the C++ bank.
+
 ## Errors
 
 A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `details()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
@@ -158,7 +178,7 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - Record field defaults, because Java has no default arguments.
 - Callbacks, streams, buffers, `WeakRef` and `CancellationToken`.
 - Interface inheritance, generic specialization aliases and imports from other modules.
-- References to interfaces that have async operations. Reach those through their service slot instead.
+- References to interfaces with async operations that Java implements. An interface Java only calls crosses as a reference.
 - Service observation.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

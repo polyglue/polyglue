@@ -78,6 +78,19 @@ void checkCallbacks() {
   check(packer.check(DartSorter()) == 'ok', 'A Dart implementation calls the scoped C++ lambdas it receives');
 }
 
+// create() opens a new C++ courier each time, and shared() always returns the one shared courier, whose async operations Dart awaits.
+Future<void> checkFactories() async {
+  final shared = Courier.shared();
+  final opened = Courier.opened();
+  check(await Courier.shared().measure('ab', 5) == 7, 'The shared courier answers an async call');
+  check(Courier.opened() == opened, 'shared() returns the courier it already opened');
+
+  final created = Courier.create();
+  check(Courier.opened() == opened + 1, 'create() opens a new courier');
+  check(await created.measure('abc', 1) == 4, 'A created courier answers an async call');
+  check(await shared.measure('a', 2) == 3, 'The first shared reference still works');
+}
+
 Future<void> main(List<String> arguments) async {
   final bindings = NativeBindings.attach(DynamicLibrary.open(arguments.single));
   final services = bindings.services;
@@ -99,6 +112,7 @@ Future<void> main(List<String> arguments) async {
     check(parcels.map((item) => item.label).join(',') == names.join(','), 'Many operations queued at once each complete');
     check(parcels.every((item) => item.weight == item.label.length * 2), 'Every queued operation keeps its own arguments');
 
+    await checkFactories();
     checkCallbacks();
     print('Dart async providers and callbacks passed');
   } finally {

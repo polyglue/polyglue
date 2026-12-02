@@ -139,6 +139,19 @@ function verifyCallbacks(api, scheduler) {
     throws((error) => error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle, () => kept(1, 3), "A released retained callback stops working");
 }
 
+// create() opens a new C++ scheduler each time, and shared() always returns the one shared scheduler, whose async operations JavaScript awaits.
+async function verifyFactories(bindings) {
+    const shared = bindings.Scheduler.shared();
+    const opened = bindings.Scheduler.opened();
+    check((await bindings.Scheduler.shared().twice(4n)) === 8n, "The shared scheduler answers an async call");
+    check(bindings.Scheduler.opened() === opened, "shared() returns the scheduler it already opened");
+
+    const created = bindings.Scheduler.create();
+    check(bindings.Scheduler.opened() === opened + 1, "create() opens a new scheduler");
+    check((await created.twice(5n)) === 10n, "A created scheduler answers an async call");
+    check((await shared.twice(6n)) === 12n, "The first shared reference still works");
+}
+
 export async function verifyInterop(createModule, api) {
     const bindings = await api.loadBindings(createModule);
     bindings.Setup.install();
@@ -148,6 +161,7 @@ export async function verifyInterop(createModule, api) {
         await verifyAsync(api, scheduler);
         await verifyWorker(api, bindings.services, scheduler);
         verifyCallbacks(api, scheduler);
+        await verifyFactories(bindings);
     } finally {
         bindings.services.clear(api.Scheduler);
     }

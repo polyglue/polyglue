@@ -140,7 +140,7 @@ DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
 {{ body(operation, "bridge.invokeStatic('polyglue_dart_invoke_" ~ operation.function ~ "', ", "bridge") | trim | indent(4, first=true) }}
 }
 {% endfor %}
-{% if not interface.has_async and not interface.pure_static %}
+{% if not interface.pure_static and (not interface.has_async or call_only) %}
 
 /// Writes a reference of {{ interface.cpp_name }} into call words. A caller lends it for the call, and a Dart implementation hands native code an owner for its result, so a returned proxy hands its reference over.
 void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {

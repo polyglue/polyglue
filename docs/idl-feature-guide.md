@@ -655,7 +655,7 @@ interface HttpSetup +cpp {
 }
 ```
 
-> 🌍 `HttpClient` is shared through its service slot. A static operation that returns an interface with `async` operations, such as `static shared(): HttpClient`, works in C and C++ today and is planned for the other languages.
+> 🌍 `HttpClient` is shared through its service slot. A static operation can also return an interface with `async` operations, such as `static shared(): HttpClient`, in every language except Python, which has no async calls yet.
 
 ### 🔧 Implementation
 

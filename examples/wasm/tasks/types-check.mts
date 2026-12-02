@@ -7,6 +7,11 @@ export async function check(createModule: (options: Record<string, unknown>) => 
     bindings.Setup.install();
     const scheduler = bindings.services.get(Scheduler);
     const doubled: bigint = await scheduler.twice(2n);
+    const shared: Scheduler = bindings.Scheduler.shared();
+    const created: Scheduler & { release(): void } = bindings.Scheduler.create();
+    const opened: number = bindings.Scheduler.opened();
+    const tripled: Promise<bigint> = shared.twice(3n);
+    created.release();
     const described: Promise<string> = scheduler.describe(new Job("a", 1));
     const refused: Promise<void> = scheduler.refuse();
     const progress: Progress = (done, total) => done < total;
@@ -22,5 +27,5 @@ export async function check(createModule: (options: Record<string, unknown>) => 
     scheduler.count(1, (done: string) => done.length > 0);
 
     await refused.catch(() => undefined);
-    return Number(doubled) + (await described).length + scheduler.count(2, progress) + scheduler.once(label, "a").length + scheduler.drive(listener) + Number(immediate);
+    return Number(doubled) + Number(await tripled) + opened + (await described).length + scheduler.count(2, progress) + scheduler.once(label, "a").length + scheduler.drive(listener) + Number(immediate);
 }

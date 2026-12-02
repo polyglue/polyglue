@@ -46,8 +46,11 @@ interface Ledger +cpp {
     checkClock(): int64;
 }
 
-/// A bank implemented in C++ that answers asynchronously, reached through its service slot.
+/// A bank implemented in C++ that answers asynchronously. C# creates one with Create(), or reaches the one shared bank with Shared() or through its service slot.
 interface Bank +cpp {
+    static create(): Bank;
+    static shared(): Bank;
+    static opened(): int32;
     async settle(delay: int32): Amount;
     async close(): void;
 }

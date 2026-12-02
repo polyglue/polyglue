@@ -47,6 +47,22 @@ internal object ShelterChecks {
         verifyRelease()
         Setup.install()
         verifyCancellation(ServiceRegistry.get(Clinic::class))
+        verifyFactories()
+    }
+
+    // create() opens a new C++ clinic each time, and shared() always returns the one shared clinic, whose async operations Kotlin awaits.
+    private fun verifyFactories() = runBlocking {
+        withTimeout(15_000) {
+            val shared = Clinic.shared()
+            val opened = Clinic.opened()
+            check(Clinic.shared().treat("rex", CancellationSource().token()) == "treated rex")
+            check(Clinic.opened() == opened)
+
+            val created = Clinic.create()
+            check(Clinic.opened() == opened + 1)
+            check(created.treat("max", CancellationSource().token()) == "treated max")
+            check(shared.treat("bo", CancellationSource().token()) == "treated bo")
+        }
     }
 
     private fun verifyShelter() {

@@ -8,8 +8,11 @@ interface Setup +cpp {
     static install(): void;
 }
 
-/// A C++ downloader that observes the tokens Objective-C passes and keeps a held operation pending until it is cancelled.
+/// A C++ downloader that observes the tokens Objective-C passes and keeps a held operation pending until it is cancelled. Objective-C creates one with create() or reaches the one shared downloader with shared().
 interface Downloader +cpp {
+    static create(): Downloader;
+    static shared(): Downloader;
+    static opened(): int32;
     probe(size: int32, cancellation: CancellationToken): int32;
     async download(size: int32, cancellation: CancellationToken): int32;
     async hold(): int32;

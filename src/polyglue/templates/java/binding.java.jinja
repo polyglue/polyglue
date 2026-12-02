@@ -19,7 +19,7 @@ try {
 } finally {
     polyglueExchange.release();
 }
-{% else %}
+{%- else %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {{ profile.encode(arg.type, arg.cpp_name, "polyglueInput", offset, "polyglueInputBytes", "1") }}
 {% endfor %}
@@ -27,7 +27,7 @@ polyglue.support.PolyGlueRuntimeError.check({{ invoke }});
 {% if operation.result.c_name != "void" %}
 return {{ profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }};
 {% endif %}
-{% endif %}
+{%- endif %}
 {%- endmacro %}
 {% set implementable = profile.implementable(interface) %}
 
@@ -161,7 +161,7 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
 {% for operation in interface.statics %}
 
     static {{ profile.type(operation.result) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
-{{ call_body(operation, "nativeStatic(" ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | indent(8, first=true) }}
+{{ call_body(operation, "nativeStatic(" ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | trim | indent(8, first=true) }}
     }
 {% endfor %}
 {% if not interface.pure_static %}
@@ -210,7 +210,7 @@ return polyglue.support.AsyncConsumer.start(storedContext, (polyglueResult, poly
 {{ start | trim | indent(12, first=true) }}
 {% endif %}
 {% else %}
-{{ call_body(operation, "nativeInvoke(storedOwner.borrow(), " ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | indent(12, first=true) }}
+{{ call_body(operation, "nativeInvoke(storedOwner.borrow(), " ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | trim | indent(12, first=true) }}
 {% endif %}
         }
 {% endfor %}

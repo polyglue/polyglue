@@ -373,6 +373,26 @@ class DiskLoader : Loader {
 }
 ```
 
+A static operation can return an interface with async operations that Kotlin only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
+
+📄 **IDL · Declare an HTTP Client**
+
+```idl
+interface HttpClient +cpp {
+    static create(): HttpClient;
+    static shared(): HttpClient;
+    async fetch(url: string): HttpResponse;
+}
+```
+
+🤖 **Kotlin · Fetch With the Shared Client**
+
+```kotlin
+val response = HttpClient.shared().fetch("https://example.com")
+```
+
+[ShelterChecks.kt](../../examples/shelter/android/ShelterChecks.kt) checks `create()` and `shared()` on the C++ clinic.
+
 ### Results
 
 ```idl

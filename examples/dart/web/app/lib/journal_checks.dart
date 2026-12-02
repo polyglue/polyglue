@@ -50,5 +50,14 @@ Future<void> verifyJournal(NativeBindings bindings) async {
   final total = await bindings.services.get<Archive>().total();
   check(total == BigInt.parse('18446744073709551557'), 'An async uint64 result stays exact');
 
+  // create() opens a new C++ archive each time, and shared() always returns the one shared archive, whose async operations Dart awaits.
+  final shared = Archive.shared();
+  final opened = Archive.opened();
+  check(await Archive.shared().total() == total, 'The shared archive answers an async call');
+  check(Archive.opened() == opened, 'shared() returns the archive it already opened');
+  final created = Archive.create();
+  check(Archive.opened() == opened + 1, 'create() opens a new archive');
+  check(await created.total() == total && await shared.total() == total, 'A created archive and the first shared reference both answer');
+
   bindings.services.set<Clock>(DartClock());
 }

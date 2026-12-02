@@ -640,6 +640,26 @@ services.set(Worker, {
 - When C++ cancelled the call before it reached JavaScript, the implementation is not called.
 - Interfaces passed to an async operation stay bound until its promise settles.
 
+A static operation can return an interface with async operations that JavaScript only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
+
+📄 **IDL · Declare an HTTP Client**
+
+```idl
+interface HttpClient +cpp {
+    static create(): HttpClient;
+    static shared(): HttpClient;
+    async fetch(url: string): HttpResponse;
+}
+```
+
+🟨 **TypeScript · Fetch With the Shared Client**
+
+```ts
+const response = await bindings.HttpClient.shared().fetch("https://example.com");
+```
+
+The scheduler checks in [tasks/interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs) cover `create()` and `shared()`.
+
 The full example is [tasks/interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs).
 
 ### Callbacks

@@ -59,8 +59,11 @@ interface Ledger +cpp {
     relay(notifier: Notifier): Notifier;
 }
 
-/// The bank is implemented in C++ and set in its service slot, so Java reaches its async operations there.
+/// The bank is implemented in C++. Java creates one with create(), reaches the one shared bank with shared() or through its service slot, and awaits its async operations.
 interface Bank +cpp {
+    static create(): Bank;
+    static shared(): Bank;
+    static opened(): int32;
     async total(first: int64, second: int64): int64;
     async fail(): int32;
 }

@@ -3,11 +3,11 @@
 
 #include <atomic>
 #include <cstdint>
+#include <ledger.hpp>
 #include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
-#include <ledger.hpp>
 #include <string>
 #include <utility>
 
@@ -68,9 +68,21 @@ class CppLedger final : public Ledger {
 // Completes its async operations inline, so Java receives one result and one failure.
 class CppBank final : public Bank::Provider {
    public:
+    CppBank() noexcept {
+        ++storedOpened;
+    }
+
+    // The banks C++ has opened, so a check can prove that shared() opens one bank and create() opens a new one each time.
+    static std::int32_t opened() noexcept {
+        return storedOpened.load();
+    }
+
     void total(std::int64_t first, std::int64_t second, polyglue::Completion<std::int64_t> completion) override { (void)completion.complete(first + second); }
 
     void fail(polyglue::Completion<std::int32_t> completion) override { (void)completion.fail(polyglue::Status::ProviderFailed); }
+
+   private:
+    static inline std::atomic<std::int32_t> storedOpened{0};
 };
 
 }  // namespace app::ledger

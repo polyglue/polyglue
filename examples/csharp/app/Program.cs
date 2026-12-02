@@ -15,6 +15,7 @@ public static class Program
         VerifyLedger();
         VerifyServices();
         await VerifyBankAsync();
+        await VerifyFactoriesAsync();
         VerifyConstants();
         Console.WriteLine("C# ledger checks passed");
         return 0;
@@ -80,6 +81,20 @@ public static class Program
         var pending = bank.SettleAsync(-1, cancellation.Token);
         cancellation.Cancel();
         await Expect.ThrowsAsync<OperationCanceledException>(() => pending);
+    }
+
+    // Create() opens a new C++ bank each time, and Shared() always returns the one shared bank, whose async operations C# awaits.
+    private static async Task VerifyFactoriesAsync()
+    {
+        var shared = Bank.Shared();
+        var opened = Bank.Opened();
+        Expect.True(await Bank.Shared().SettleAsync(2) == new Amount(200, "BRL"), "The shared bank answers an async call");
+        Expect.True(Bank.Opened() == opened, "Shared() returns the bank it already opened");
+
+        var created = Bank.Create();
+        Expect.True(Bank.Opened() == opened + 1, "Create() opens a new bank");
+        Expect.True(await created.SettleAsync(4) == new Amount(400, "BRL"), "A created bank answers an async call");
+        Expect.True(await shared.SettleAsync(5) == new Amount(500, "BRL"), "The first shared reference still works");
     }
 
     private static void VerifyConstants()

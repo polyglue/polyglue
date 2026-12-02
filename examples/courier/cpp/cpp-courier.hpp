@@ -4,6 +4,7 @@
 #include "cpp-errand.hpp"
 #include "courier.hpp"
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <polyglue/runtime-error.hpp>
@@ -16,6 +17,15 @@ namespace app::courier {
 // The courier waits for the Dart fetcher in its service slot before it completes, so every Dart result crosses back into C++ and on to the caller.
 class CppCourier final : public Courier::Provider {
    public:
+    CppCourier() noexcept {
+        ++storedOpened;
+    }
+
+    // The couriers C++ has opened, so a check can prove that shared() opens one courier and create() opens a new one each time.
+    static int32_t opened() noexcept {
+        return storedOpened.load();
+    }
+
     void deliver(std::string name, polyglue::Completion<Parcel> completion) override {
         CppCourier::fetch(std::move(name), std::move(completion));
     }
@@ -31,6 +41,8 @@ class CppCourier final : public Courier::Provider {
     }
 
    private:
+    static inline std::atomic<int32_t> storedOpened{0};
+
     static Errand fetch(std::string name, polyglue::Completion<Parcel> completion) {
         try {
             const auto fetcher = polyglue::ServiceRegistry::get<Fetcher>();

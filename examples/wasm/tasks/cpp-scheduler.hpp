@@ -1,6 +1,7 @@
 #ifndef TASKS_CPP_SCHEDULER_HPP
 #define TASKS_CPP_SCHEDULER_HPP
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -15,6 +16,15 @@ namespace app::tasks {
 // The scheduler completes some operations at once and keeps others until flush. It calls the JavaScript worker asynchronously and the callbacks JavaScript passes.
 class CppScheduler final : public Scheduler::Provider {
    public:
+    CppScheduler() noexcept {
+        ++storedOpened;
+    }
+
+    // The schedulers C++ has opened, so a check can prove that shared() opens one scheduler and create() opens a new one each time.
+    static int32_t opened() noexcept {
+        return storedOpened.load();
+    }
+
     void twice(int64_t value, polyglue::Completion<int64_t> completion) override {
         (void)completion.complete(value * 2);
     }
@@ -123,6 +133,7 @@ class CppScheduler final : public Scheduler::Provider {
     std::optional<polyglue::Future<std::string>> storedRun;
     std::optional<polyglue::Future<void>> storedCheck;
     Progress storedProgress;
+    static inline std::atomic<int32_t> storedOpened{0};
 };
 
 }  // namespace app::tasks

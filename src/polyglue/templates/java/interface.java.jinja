@@ -2,17 +2,17 @@
 {% macro static_operations(prefix) %}
 {% for operation in interface.statics %}
 
+
     {{ prefix }}static {{ profile.type(operation.result) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
         {{ "" if operation.result.c_name == "void" else "return " }}{{ profile.binding(interface) }}.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
     }
-{% endfor %}
+{%- endfor %}
 {%- endmacro %}
 
 {% if interface.pure_static %}
 /** Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances. */
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public final class {{ interface.cpp_name }} {
-    private {{ interface.cpp_name }}() {}
-{{ static_operations("public ") }}
+    private {{ interface.cpp_name }}() {}{{ static_operations("public ") }}
 }
 {% elif profile.implementable(interface) %}
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}@polyglue.support.PolyGlueService({{ profile.binding(interface) }}.class)
@@ -22,8 +22,7 @@ public interface {{ interface.cpp_name }} {
 
 {% endfor %}
     /** Releases this reference at once instead of when the collector frees it. Call it only to free something heavy, such as a camera, a file or a connection, right away. An implementation can override it to release its own resources. */
-    default void release() {}
-{{ static_operations("") }}
+    default void release() {}{{ static_operations("") }}
 }
 {% else %}
 /** Implemented in {{ interface.implementations | join(", ") }}. Java calls it and cannot implement it. */
@@ -36,7 +35,6 @@ public abstract class {{ interface.cpp_name }} {
 {% endfor %}
 
     /** Releases this reference at once instead of when the collector frees it. Call it only to free something heavy, such as a camera, a file or a connection, right away. */
-    public void release() {}
-{{ static_operations("public ") }}
+    public void release() {}{{ static_operations("public ") }}
 }
 {% endif %}

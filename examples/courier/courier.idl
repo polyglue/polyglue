@@ -12,8 +12,11 @@ interface Fetcher +dart {
     count(): int32;
 }
 
-/// The courier is implemented in C++. Its async operations wait for the Dart fetcher and then complete.
+/// The courier is implemented in C++. Its async operations wait for the Dart fetcher and then complete. Dart creates one with create() or reaches the one shared courier with shared().
 interface Courier +cpp {
+    static create(): Courier;
+    static shared(): Courier;
+    static opened(): int32;
     async deliver(name: string): Parcel;
     async measure(label: string, weight: int32): int32;
     async pause(): int32;

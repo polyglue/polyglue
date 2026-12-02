@@ -38,7 +38,11 @@ interface Watch {
     stopped(cancellation: CancellationToken): bool;
 }
 
+/// The clinic is implemented in C++. Kotlin creates one with create(), reaches the one shared clinic with shared(), and awaits its async operations.
 interface Clinic +cpp {
+    static create(): Clinic;
+    static shared(): Clinic;
+    static opened(): int32;
     checkup(name: string, cancellation: CancellationToken): string;
     async treat(name: string, cancellation: CancellationToken): string;
     waiting(): bool;

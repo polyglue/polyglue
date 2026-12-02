@@ -146,6 +146,15 @@ class CppShelter final : public Shelter {
 // Checks declared tokens: a cancelled token never reaches checkup, treat keeps one start pending until its token cancels, and ask lends its token to a Kotlin watch.
 class CppClinic final : public Clinic::Provider {
    public:
+    CppClinic() noexcept {
+        ++storedOpened;
+    }
+
+    // The clinics C++ has opened, so a check can prove that shared() opens one clinic and create() opens a new one each time.
+    static std::int32_t opened() noexcept {
+        return storedOpened.load();
+    }
+
     std::string checkup(std::string name, polyglue::CancellationToken cancellation) override {
         return cancellation.requested() ? "late " + name : "checked " + name;
     }
@@ -180,6 +189,7 @@ class CppClinic final : public Clinic::Provider {
    private:
     std::optional<polyglue::CancellationToken> token;
     std::optional<polyglue::Completion<std::string>> pending;
+    static inline std::atomic<std::int32_t> storedOpened{0};
 };
 
 }  // namespace app::shelter

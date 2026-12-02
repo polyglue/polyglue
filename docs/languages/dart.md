@@ -711,6 +711,26 @@ interface Store {
 final text = await services.get<Store>().load(7);
 ```
 
+A static operation can return an interface with async operations that Dart only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
+
+📄 **IDL · Declare an HTTP Client**
+
+```idl
+interface HttpClient +cpp {
+    static create(): HttpClient;
+    static shared(): HttpClient;
+    async fetch(url: string): HttpResponse;
+}
+```
+
+🎯 **Dart · Fetch With the Shared Client**
+
+```dart
+final response = await HttpClient.shared().fetch('https://example.com');
+```
+
+[courier_check.dart](../../examples/courier/dart/courier_check.dart) and the Dart Web checks in [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) check `create()` and `shared()`.
+
 Dart can also implement async operations. A Dart implementation returns a `Future`, and the result reaches the caller when the `Future` completes.
 
 ```idl

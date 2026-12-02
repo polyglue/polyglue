@@ -309,7 +309,7 @@ Console.WriteLine(shared.Greet("Bia"));
 
 > 💡 You never release a reference yourself. The garbage collector, or the last reference in Swift, Objective-C and C++, releases it. When an object holds something heavy, such as a camera, a file or a connection, `release()` frees it at once in Kotlin, Java, Dart, JavaScript and Python, and `Dispose()` does in C#.
 
-> 💡 A static function can return any interface. On C, C++ and Swift it can also return an interface that has `async` operations. The other languages cannot receive an interface with `async` operations as a value yet, so on this page the async `HttpClient` is reached through a service slot.
+> 💡 A static function can return any interface, including one with `async` operations such as `static shared(): HttpClient`. Python is the exception for now, because it has no async calls yet. On this page the async `HttpClient` is reached through a service slot, which every language shares.
 
 ## 📦 Service slots
 

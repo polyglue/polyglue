@@ -23,6 +23,9 @@ interface Listener +js +cpp {
 
 /// The scheduler is implemented in C++. JavaScript reaches it through its service slot and awaits its async operations.
 interface Scheduler +cpp {
+    static create(): Scheduler;
+    static shared(): Scheduler;
+    static opened(): int32;
     async twice(value: int64): int64;
     async describe(job: Job): string;
     async later(value: int32): int32;

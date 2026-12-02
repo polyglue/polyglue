@@ -37,6 +37,7 @@ public final class LedgerChecks {
             verifyReferences();
             verifyRelease();
             verifyServices();
+            verifyFactories();
         } finally {
             ServiceRegistry.drainDeferredReleases();
         }
@@ -117,6 +118,19 @@ public final class LedgerChecks {
         ServiceRegistry.set(Clock.class, new JavaClock());
         check(Checks.verifyClock() == 1, "C++ calls the Java clock and waits for its async answer");
         ServiceRegistry.clear(Clock.class);
+    }
+
+    // create() opens a new C++ bank each time, and shared() always returns the one shared bank, whose async operations Java awaits.
+    private static void verifyFactories() throws InterruptedException, ExecutionException, TimeoutException {
+        Bank shared = Bank.shared();
+        int opened = Bank.opened();
+        check(Bank.shared().total(20, 22).get(5, TimeUnit.SECONDS) == 42L, "The shared bank completes an async call");
+        check(Bank.opened() == opened, "shared() returns the bank it already opened");
+
+        Bank created = Bank.create();
+        check(Bank.opened() == opened + 1, "create() opens a new bank");
+        check(created.total(1, 2).get(5, TimeUnit.SECONDS) == 3L, "A created bank completes an async call");
+        check(shared.total(2, 3).get(5, TimeUnit.SECONDS) == 5L, "The first shared reference still works");
     }
 
     private static Member member(String name, short age, Instant seen) {

@@ -47,7 +47,6 @@ from polyglue.variant_body import VariantBody
 REFERENCE_TARGETS = {"c", "cpp"}
 # Direct buffers cross on these targets. A DataRef nested in a record crosses on the targets in RECORD_BUFFER_TARGETS (section 12).
 BUFFER_TARGETS = {"c", "cpp", "kotlin", "objc", "swift"}
-ASYNC_REFERENCE_TARGETS = {"swift"}
 RECORD_BUFFER_TARGETS = {"c", "cpp", "kotlin", "objc", "swift"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
@@ -211,7 +210,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
             types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_{c_name}", captures_providers=True, callback=True)
 
-        # C and C++ reference interfaces with async operations through an async proxy. Swift references them when it only calls them, through the same call-only class that services return. The other managed targets reference only interfaces without them.
+        # C and C++ reference interfaces with async operations through an async proxy. A managed target references them when it only calls them, through the same call-only class that services return.
         if isinstance(declaration.body, InterfaceBody) and (target in REFERENCE_TARGETS or not any(method.asynchronous for method in declaration.body.methods) or call_only_async_reference(declaration.body, target)):
             types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_{c_name}", captures_providers=True)
 
@@ -912,7 +911,8 @@ def cpp_key(native_type: NativeType) -> tuple[object, ...]:
 
 def call_only_async_reference(body: InterfaceBody, target: str) -> bool:
     markers = {marker.language for marker in body.implementations}
-    return target in ASYNC_REFERENCE_TARGETS and bool(markers) and target not in markers
+    language = "js" if target == "wasm" else target
+    return bool(markers) and language not in markers
 
 
 def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, *, parameters: bool = False, results: dict[str, NativeType] | None = None) -> tuple[NativeField, ...]:

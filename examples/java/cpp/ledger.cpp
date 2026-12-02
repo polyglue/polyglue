@@ -11,6 +11,19 @@ std::int32_t app::ledger::Ledger::alive() {
     return CppLedger::alive();
 }
 
+std::shared_ptr<app::ledger::Bank> app::ledger::Bank::create() {
+    return Bank::wrap(std::make_shared<CppBank>());
+}
+
+std::shared_ptr<app::ledger::Bank> app::ledger::Bank::shared() {
+    static const auto instance = Bank::wrap(std::make_shared<CppBank>());
+    return instance;
+}
+
+std::int32_t app::ledger::Bank::opened() {
+    return CppBank::opened();
+}
+
 void app::ledger::Checks::install() {
     polyglue::ServiceRegistry::set<Bank>(std::make_shared<CppBank>());
 }

@@ -30,3 +30,35 @@ def test_cpp_references_interfaces_with_async_operations_through_an_async_proxy(
 def test_managed_targets_keep_rejecting_references_to_async_interfaces(tmp_path):
     with pytest.raises(SemanticError, match="Native type is not implemented: Worker"):
         Compiler.from_file(module(tmp_path / "crew", "kotlin: {}")).validate("kotlin")
+
+
+CLIENT = "interface Client +cpp { static create(): Client; async fetch(): int32; }\n"
+
+
+@pytest.mark.parametrize(
+    ("target", "file", "expected"),
+    [
+        ("kotlin", "kotlin/shop/Client.kt", ("suspend fun `fetch`(): kotlin.Int", "public fun `create`(): Client = ClientBinding.`create`()")),
+        ("java", "java/shop/Client.java", ("public abstract java.util.concurrent.CompletableFuture<java.lang.Integer> fetch();", "public static Client create() {")),
+        ("objc", "objc/shop-client.h", ("+ (nullable ShopClient *)createWithError:", "- (void)fetchWithCompletion:")),
+        ("dart", "dart/lib/src/shop_client_adapter.dart", ("static Client create() => polyglueStaticClientCreate();", "Client polyglueReadClient(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {")),
+        ("wasm", "shop.d.mts", ("fetch(): globalThis.Promise<number>;", "create(): Client & { release(): void };")),
+        ("csharp", "csharp/Client.cs", ("public static Client Create() => ClientBinding.Create();", "public global::System.Threading.Tasks.Task<int> FetchAsync(")),
+    ],
+)
+def test_a_static_returns_an_async_interface_the_managed_target_only_calls(tmp_path, target, file, expected):
+    (tmp_path / "main.idl").write_text(CLIENT, encoding="utf-8")
+    (tmp_path / "module.yaml").write_text("module: {name: shop}\nsources: [main.idl]\n", encoding="utf-8")
+
+    Compiler.from_file(tmp_path / "module.yaml").generate(target, tmp_path / "out")
+    text = (tmp_path / "out" / file).read_text(encoding="utf-8")
+
+    assert all(item in text for item in expected)
+
+
+def test_python_rejects_the_async_interface_a_static_returns_until_it_has_async_calls(tmp_path):
+    (tmp_path / "main.idl").write_text(CLIENT, encoding="utf-8")
+    (tmp_path / "module.yaml").write_text("module: {name: shop}\nsources: [main.idl]\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="Python async operations are not implemented yet: Client.fetch"):
+        Compiler.from_file(tmp_path / "module.yaml").generate("python", tmp_path / "out")
