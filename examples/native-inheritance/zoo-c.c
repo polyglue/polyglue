@@ -13,19 +13,19 @@
         }                                                                           \
     } while (0)
 
-static polyglue_status POLYGLUE_CALL text(const char* value, zoo_named_name_submit submit, void* resultCookie) {
+static polyglue_status POLYGLUE_CALL text(const char* value, zoo_resident_name_submit submit, void* resultCookie) {
     const polyglue_bytes_view view = {(const uint8_t*)value, strlen(value)};
     return submit(resultCookie, view);
 }
 
-static polyglue_status POLYGLUE_CALL dog_name(void* cookie, zoo_named_name_submit submit, void* resultCookie, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL dog_name(void* cookie, zoo_resident_name_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
     return text("Rex", submit, resultCookie);
 }
 
-static polyglue_status POLYGLUE_CALL cat_name(void* cookie, zoo_named_name_submit submit, void* resultCookie, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL cat_name(void* cookie, zoo_resident_name_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
@@ -67,10 +67,10 @@ static void check_text(polyglue_token* value, const char* expected) {
 int main(void) {
     static const zoo_dog_table dogTable = {
         {POLYGLUE_ABI_VERSION, sizeof(zoo_dog_table)},
-        {{POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, {{POLYGLUE_ABI_VERSION, sizeof(zoo_named_table)}, dog_name}, four_legs},
+        {{POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, {{POLYGLUE_ABI_VERSION, sizeof(zoo_resident_table)}, dog_name}, four_legs},
         bark,
     };
-    static const zoo_animal_table catTable = {{POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, {{POLYGLUE_ABI_VERSION, sizeof(zoo_named_table)}, cat_name}, four_legs};
+    static const zoo_animal_table catTable = {{POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, {{POLYGLUE_ABI_VERSION, sizeof(zoo_resident_table)}, cat_name}, four_legs};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token dog = POLYGLUE_TOKEN_INIT;
     polyglue_token cat = POLYGLUE_TOKEN_INIT;
@@ -81,17 +81,17 @@ int main(void) {
     CHECK(zoo_dog_bind(context, &dogTable, &destroyed, destroy, &dog) == POLYGLUE_OK);
     CHECK(zoo_animal_bind(context, &catTable, &destroyed, destroy, &cat) == POLYGLUE_OK);
 
-    CHECK(zoo_named_name(dog, &value, NULL) == POLYGLUE_OK);
+    CHECK(zoo_resident_name(dog, &value, NULL) == POLYGLUE_OK);
     check_text(&value, "Rex");
     CHECK(zoo_animal_legs(dog, &legs, NULL) == POLYGLUE_OK && legs == 4);
     CHECK(zoo_dog_bark(dog, 2, &value, NULL) == POLYGLUE_OK);
     check_text(&value, "woof woof");
 
-    CHECK(zoo_named_name(cat, &value, NULL) == POLYGLUE_OK);
+    CHECK(zoo_resident_name(cat, &value, NULL) == POLYGLUE_OK);
     check_text(&value, "Tom");
     CHECK(zoo_dog_bark(cat, 1, &value, NULL) == POLYGLUE_INCOMPATIBLE_CONTRACT && polyglue_value_is_empty(value));
     CHECK(polyglue_provider_supports(cat, zoo_dog_contract(), sizeof(zoo_dog_table)) == POLYGLUE_INCOMPATIBLE_CONTRACT);
-    CHECK(polyglue_provider_supports(dog, zoo_named_contract(), sizeof(zoo_named_table)) == POLYGLUE_OK);
+    CHECK(polyglue_provider_supports(dog, zoo_resident_contract(), sizeof(zoo_resident_table)) == POLYGLUE_OK);
     CHECK(zoo_dog_bind(context, NULL, &destroyed, destroy, &value) == POLYGLUE_INVALID_DESCRIPTOR);
 
     CHECK(polyglue_provider_release(dog) == POLYGLUE_OK && polyglue_provider_release(cat) == POLYGLUE_OK && destroyed == 2);

@@ -8,7 +8,7 @@ from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
 
 SHELF = "record Book { title: string; pages: int32; } enum Genre { Novel = 1, Poetry = 2 } flags Mark { Signed = 1, Rare = 2 } interface Reader +dart { read(book: Book): int32; } interface Archive +cpp { find(title: string): Result<Book, Genre>; }"
-LIBRARY = "import shelf.{Book, Genre, Mark, Reader}; record Loan { book: Book; genre: Genre; marks: Mark; extras: list<Book>; spare: optional<Book>; } interface Desk +cpp { static create(): Desk; lend(loan: Loan): Loan; read(reader: Reader, book: Book): int32; }"
+BOOKCLUB = "import shelf.{Book, Genre, Mark, Reader}; record Loan { book: Book; genre: Genre; marks: Mark; extras: list<Book>; spare: optional<Book>; } interface Desk +cpp { static create(): Desk; lend(loan: Loan): Loan; read(reader: Reader, book: Book): int32; }"
 
 
 def module(root: Path, name: str, source: str, dart: str, dependencies: str = "") -> None:
@@ -23,43 +23,43 @@ def read(path: Path) -> str:
 
 def test_an_importing_dart_package_uses_its_dependency_package_and_the_shared_support(tmp_path):
     module(tmp_path, "shelf", SHELF, "{package: app_shelf, include_prefix: app/shelf}")
-    module(tmp_path, "library", LIBRARY, "{package: app_library}", "dependencies: {shelf: {path: ../shelf/module.yaml}}\n")
-    (tmp_path / "polyglue.yaml").write_text("modules: [shelf/module.yaml, library/module.yaml]\n", encoding="utf-8")
+    module(tmp_path, "bookclub", BOOKCLUB, "{package: app_bookclub}", "dependencies: {shelf: {path: ../shelf/module.yaml}}\n")
+    (tmp_path / "polyglue.yaml").write_text("modules: [shelf/module.yaml, bookclub/module.yaml]\n", encoding="utf-8")
     compiler = Compiler.from_file(tmp_path / "polyglue.yaml")
     shelf = tmp_path / "shelf/generated/dart"
-    library = tmp_path / "library/generated/dart"
+    bookclub = tmp_path / "bookclub/generated/dart"
     shelf.parent.mkdir()
-    library.parent.mkdir()
+    bookclub.parent.mkdir()
 
     compiler.generate("dart", shelf, module=("shelf",))
-    compiler.generate("dart", library, module=("library",))
+    compiler.generate("dart", bookclub, module=("bookclub",))
 
     assert read(shelf / "dart/pubspec.yaml").endswith("dependencies:\n  polyglue_support:\n    path: ../dart-support\n")
     assert "name: polyglue_support" in read(shelf / "dart-support/pubspec.yaml")
-    assert read(library / "dart/pubspec.yaml").endswith("dependencies:\n  polyglue_support:\n    path: ../../../../shelf/generated/dart/dart-support\n  app_shelf:\n    path: ../../../../shelf/generated/dart/dart\n")
-    assert not (library / "dart-support").exists()
-    assert not any(name.startswith("dart-support/") for name in json.loads(read(library / "polyglue-manifest.json"))["files"])
+    assert read(bookclub / "dart/pubspec.yaml").endswith("dependencies:\n  polyglue_support:\n    path: ../../../../shelf/generated/dart/dart-support\n  app_shelf:\n    path: ../../../../shelf/generated/dart/dart\n")
+    assert not (bookclub / "dart-support").exists()
+    assert not any(name.startswith("dart-support/") for name in json.loads(read(bookclub / "polyglue-manifest.json"))["files"])
 
-    loan = read(library / "dart/lib/src/library_loan.dart")
+    loan = read(bookclub / "dart/lib/src/bookclub_loan.dart")
     assert "import 'package:app_shelf/src/shelf_book.dart';" in loan
     assert "import 'package:app_shelf/src/shelf_genre.dart';" in loan
-    adapter = read(library / "dart/lib/src/library_desk_adapter.dart")
+    adapter = read(bookclub / "dart/lib/src/bookclub_desk_adapter.dart")
     assert "import 'package:app_shelf/src/shelf_reader_adapter.dart';" in adapter
-    bindings = read(library / "dart/lib/src/service_registry.dart")
-    assert "'polyglue_dart_check_contract_shelf': [" in bindings and "'polyglue_dart_check_contract_library': [" in bindings
+    bindings = read(bookclub / "dart/lib/src/service_registry.dart")
+    assert "'polyglue_dart_check_contract_shelf': [" in bindings and "'polyglue_dart_check_contract_bookclub': [" in bindings
 
-    glue = read(library / "library-dart.cpp")
-    assert '#include "library.h"' in glue
-    assert "polyglue_dart_check_contract_library(std::uint64_t first" in glue and "polyglue_dart_check_contract_shelf" not in glue
+    glue = read(bookclub / "bookclub-dart.cpp")
+    assert '#include "bookclub.h"' in glue
+    assert "polyglue_dart_check_contract_bookclub(std::uint64_t first" in glue and "polyglue_dart_check_contract_shelf" not in glue
     assert "shelf_book" in glue
-    assert "<app/shelf/shelf.h>" in read(library / "library.h")
+    assert "<app/shelf/shelf.h>" in read(bookclub / "bookclub.h")
     assert "polyglue_dart_check_contract_shelf(std::uint64_t first" in read(shelf / "shelf-dart.cpp")
 
 
 def test_a_chain_of_dart_modules_reaches_the_support_package_of_its_root(tmp_path):
     module(tmp_path, "shelf", SHELF, "{package: app_shelf, include_prefix: app/shelf}")
-    module(tmp_path, "library", LIBRARY, "{package: app_library, include_prefix: app/library}", "dependencies: {shelf: {path: ../shelf/module.yaml}}\n")
-    module(tmp_path, "branch", "import library.Loan; interface Counter +cpp { count(loan: Loan): int32; }", "{output: out/dart}", "dependencies: {library: {path: ../library/module.yaml}}\n")
+    module(tmp_path, "bookclub", BOOKCLUB, "{package: app_bookclub, include_prefix: app/bookclub}", "dependencies: {shelf: {path: ../shelf/module.yaml}}\n")
+    module(tmp_path, "branch", "import bookclub.Loan; interface Counter +cpp { count(loan: Loan): int32; }", "{output: out/dart}", "dependencies: {bookclub: {path: ../bookclub/module.yaml}}\n")
     compiler = Compiler.from_file(tmp_path / "branch/module.yaml")
     output = tmp_path / "elsewhere/branch"
     output.parent.mkdir()
@@ -68,7 +68,7 @@ def test_a_chain_of_dart_modules_reaches_the_support_package_of_its_root(tmp_pat
 
     pubspec = read(output / "dart/pubspec.yaml")
     assert "polyglue_support:\n    path: ../../../shelf/generated/dart/dart-support\n" in pubspec
-    assert "branch" in pubspec and "app_library:\n    path: ../../../library/generated/dart/dart\n" in pubspec
+    assert "branch" in pubspec and "app_bookclub:\n    path: ../../../bookclub/generated/dart/dart\n" in pubspec
     assert "app_shelf" not in pubspec
     assert "'polyglue_dart_check_contract_shelf'" in read(output / "dart/lib/src/service_registry.dart")
     assert compiler.validate("dart").module == ("branch",)

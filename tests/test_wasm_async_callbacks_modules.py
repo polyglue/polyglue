@@ -27,29 +27,29 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     js, types, cpp = generate(EXAMPLES / "tasks/module.yaml", tmp_path / "bundle")
 
     # A JavaScript caller starts the operation and takes the result after the readiness signal.
-    assert 'return bridge.invokeAsync(retained, "_polyglue_wasm_start_tasks_scheduler_twice", "_polyglue_wasm_take_tasks_scheduler_twice", 1, 1, false, false, (input, inputValues) => {' in js
+    assert 'return bridge.invokeAsync(retained, "_polyglue_wasm_start_tasks_post_office_twice", "_polyglue_wasm_take_tasks_post_office_twice", 1, 1, false, false, (input, inputValues) => {' in js
     assert "}, (output, outputValues) => outputValues.readText(0), []);" in js
     assert "twice(value: bigint): globalThis.Promise<bigint>;" in types
     assert "refuse(): globalThis.Promise<void>;" in types
-    assert "run(job: Job): globalThis.Promise<string>;" in types
-    assert 'extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_tasks_scheduler_twice(std::uint32_t owner, std::uint32_t arguments, std::uint32_t inputHandle, std::uint32_t pending, std::uint32_t key) {' in cpp
+    assert "deliver(parcel: Parcel): globalThis.Promise<string>;" in types
+    assert 'extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_tasks_post_office_twice(std::uint32_t owner, std::uint32_t arguments, std::uint32_t inputHandle, std::uint32_t pending, std::uint32_t key) {' in cpp
     assert "return started == POLYGLUE_OK ? polyglue_wasm::AsyncWatch::start(operation, pending, key) : started;" in cpp
-    assert "return polyglue_private_tasks_scheduler_twice_deliver(token, materialize, &delivery);" in cpp
+    assert "return polyglue_private_tasks_post_office_twice_deliver(token, materialize, &delivery);" in cpp
     assert "#include <polyglue/wasm-async.hpp>" in cpp
 
     # An async start hands the provider no error details, because its failure travels through the completion, but it still names the operation.
-    assert 'return provider->call(0, input, output, inputValues.get(), nullptr, nullptr, "tasks.Worker.run");' in cpp
-    assert 'return provider->call(1, input, output, nullptr, nullptr, nullptr, "tasks.Worker.check");' in cpp
+    assert 'return provider->call(0, input, output, inputValues.get(), nullptr, nullptr, "tasks.Courier.deliver");' in cpp
+    assert 'return provider->call(1, input, output, nullptr, nullptr, nullptr, "tasks.Courier.check");' in cpp
 
     # A JavaScript implementation receives its completion and execution after the argument words and settles them through finish.
-    assert 'bridge.serve(input.subarray(2, 10), "_polyglue_wasm_finish_tasks_worker_run", 1, true, () => provider.run(polyglueArgument1), (value, output, outputValues) => {' in js
+    assert 'bridge.serve(input.subarray(2, 10), "_polyglue_wasm_finish_tasks_courier_deliver", 1, true, () => provider.deliver(polyglueArgument1), (value, output, outputValues) => {' in js
     assert "std::memcpy(input.data() + 2, &completion, sizeof(completion));" in cpp
     assert "std::memcpy(input.data() + 6, &execution, sizeof(execution));" in cpp
-    assert 'extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_tasks_worker_run(std::uint32_t tokens, std::uint32_t status, std::uint32_t result, std::uint32_t outputHandle) {' in cpp
-    assert "(void)tasks_worker_run_complete(completion, value);" in cpp
-    assert "(void)tasks_worker_check_complete(completion);" in cpp
+    assert 'extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_tasks_courier_deliver(std::uint32_t tokens, std::uint32_t status, std::uint32_t result, std::uint32_t outputHandle) {' in cpp
+    assert "(void)tasks_courier_deliver_complete(completion, value);" in cpp
+    assert "(void)tasks_courier_check_complete(completion);" in cpp
     assert "(void)polyglue_async_completion_release(completion);" in cpp
-    assert "polyglue_wasm_finish_tasks_scheduler" not in cpp
+    assert "polyglue_wasm_finish_tasks_post_office" not in cpp
 
 
 def test_wasm_async_operations_lend_and_hand_over_interface_references(tmp_path):

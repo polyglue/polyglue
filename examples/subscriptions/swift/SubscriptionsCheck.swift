@@ -1,46 +1,46 @@
 import Subscriptions
 import Synchronization
 
-final class SwiftListener: Listener, Sendable {
-    let heardTopics = Mutex([String]())
+final class SwiftReader: Reader, Sendable {
+    let readTopics = Mutex([String]())
 
-    func heard(topic: String) throws {
-        heardTopics.withLock { $0.append(topic) }
+    func read(topic: String) throws {
+        readTopics.withLock { $0.append(topic) }
     }
 }
 
-// The echo calls the C++ listener it receives and returns the subscription unchanged.
-final class SwiftEcho: Echo, Sendable {
-    func bounce(subscription: Subscription) throws -> Subscription {
-        try subscription.listener.heard(topic: "bounced")
+// The neighbor reads the subscription it borrows from C++ and gives it back unchanged.
+final class SwiftNeighbor: Neighbor, Sendable {
+    func borrow(subscription: Subscription) throws -> Subscription {
+        try subscription.reader.read(topic: "borrowed")
         return subscription
     }
 }
 
 @main
 struct SubscriptionsCheck {
-    // Swift passes its listener inside a record and an optional, and reads listeners back from C++.
+    // Swift passes its reader inside a record and an optional, and gets readers back from C++.
     static func main() throws {
-        let hub = try Hub.create()
-        let listener = SwiftListener()
-        let fallback = SwiftListener()
-        let subscribed = try hub.subscribe(subscription: Subscription(topic: "news", listener: listener), fallback: fallback)
-        let published = try hub.publish(topic: "weather")
+        let feed = try NewsFeed.create()
+        let reader = SwiftReader()
+        let fallback = SwiftReader()
+        let subscribed = try feed.subscribe(subscription: Subscription(topic: "news", reader: reader), fallback: fallback)
+        let published = try feed.publish(topic: "weather")
         precondition(subscribed == 2 && published == 2)
-        precondition(listener.heardTopics.withLock { $0 } == ["weather"] && fallback.heardTopics.withLock { $0 } == ["weather"])
+        precondition(reader.readTopics.withLock { $0 } == ["weather"] && fallback.readTopics.withLock { $0 } == ["weather"])
 
-        guard let latest = try hub.latest() else {
-            preconditionFailure("The hub returns its latest listener")
+        guard let latest = try feed.latest() else {
+            preconditionFailure("The feed returns its latest reader")
         }
 
-        try latest.heard(topic: "direct")
-        precondition(fallback.heardTopics.withLock { $0 } == ["weather", "direct"])
-        let empty = try Hub.create().latest()
+        try latest.read(topic: "direct")
+        precondition(fallback.readTopics.withLock { $0 } == ["weather", "direct"])
+        let empty = try NewsFeed.create().latest()
         precondition(empty == nil)
 
-        let echoed = try hub.echo(echo: SwiftEcho(), topic: "echo")
-        precondition(echoed.topic == "echo")
-        try echoed.listener.heard(topic: "again")
+        let returned = try feed.lend(neighbor: SwiftNeighbor(), topic: "comics")
+        precondition(returned.topic == "comics")
+        try returned.reader.read(topic: "again")
         print("Swift nested references passed")
     }
 }

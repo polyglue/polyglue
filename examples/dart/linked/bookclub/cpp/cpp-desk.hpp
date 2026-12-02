@@ -5,9 +5,9 @@
 #include <utility>
 #include <vector>
 
-#include "library.hpp"
+#include "bookclub.hpp"
 
-namespace app::library {
+namespace app::bookclub {
 
 // The desk receives and returns the records, enums, flags and interfaces of the shelf module.
 class CppDesk final : public Desk {
@@ -45,6 +45,6 @@ class CppDesk final : public Desk {
     }
 };
 
-}  // namespace app::library
+}  // namespace app::bookclub
 
 #endif

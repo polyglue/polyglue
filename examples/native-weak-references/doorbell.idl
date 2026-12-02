@@ -1,0 +1,17 @@
+interface Housemate {
+    async answer(text: string): int32;
+}
+
+record Shift {
+    name: string;
+    target: WeakRef<Housemate>;
+    backup: optional<WeakRef<Housemate>>;
+}
+
+interface Doorbell {
+    invite(base: int32): Housemate;
+    remember(housemate: WeakRef<Housemate>): void;
+    ring(text: string): int32;
+    current(): WeakRef<Housemate>;
+    schedule(shift: Shift): Shift;
+}

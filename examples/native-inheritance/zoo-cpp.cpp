@@ -39,7 +39,7 @@ class Keeper final : public zoo::Keeper {
         return dog ? summary + ":" + dog->bark(1) : summary;
     }
 
-    std::shared_ptr<zoo::Named> adopt(std::shared_ptr<zoo::Animal> animal) override {
+    std::shared_ptr<zoo::Resident> adopt(std::shared_ptr<zoo::Animal> animal) override {
         adopted = animal;
         return animal;
     }
@@ -73,11 +73,11 @@ int main() {
         const auto adopted = keeper->adopt(rex);
         CHECK(keeperImplementation->adopted == dogImplementation && adopted == dogImplementation);
 
-        // A Named reference to the Dog service still casts down to Dog, and a Cat behind the Animal service does not.
-        const std::shared_ptr<zoo::Named> named = rex;
-        const auto downcast = zoo::Dog::cast(named);
+        // A Resident reference to the Dog service still casts down to Dog, and a Cat behind the Animal service does not.
+        const std::shared_ptr<zoo::Resident> resident = rex;
+        const auto downcast = zoo::Dog::cast(resident);
         CHECK(downcast && downcast->bark(1) == "woof");
-        CHECK(zoo::Animal::cast(named) && !zoo::Dog::cast(tom) && !zoo::Dog::cast(nullptr));
+        CHECK(zoo::Animal::cast(resident) && !zoo::Dog::cast(tom) && !zoo::Dog::cast(nullptr));
         CHECK(zoo::Dog::cast(std::make_shared<Cat>()) == nullptr);
     }
 

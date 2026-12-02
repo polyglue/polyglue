@@ -6,9 +6,9 @@
 
 namespace app::subscriptions::check {
 
-class CountingListener final : public Listener {
+class CountingReader final : public Reader {
    public:
-    void heard(std::string topic) override {
+    void read(std::string topic) override {
         storedTopic = std::move(topic);
         ++storedCount;
     }
@@ -17,10 +17,10 @@ class CountingListener final : public Listener {
     int storedCount = 0;
 };
 
-class ReturningEcho final : public Echo {
+class ReturningNeighbor final : public Neighbor {
    public:
-    Subscription bounce(Subscription subscription) override {
-        subscription.listener->heard("bounced");
+    Subscription borrow(Subscription subscription) override {
+        subscription.reader->read("borrowed");
         return subscription;
     }
 };
@@ -33,27 +33,27 @@ class SubscriptionsCheck {
         }
     }
 
-    // A listener travels inside a record and an optional, and the hub keeps and calls both.
+    // A reader travels inside a record and an optional, and the feed keeps and calls both.
     static void subscribeAndPublish() {
-        const auto hub = Hub::create();
-        const auto listener = std::make_shared<CountingListener>();
-        const auto fallback = std::make_shared<CountingListener>();
-        require(hub->subscribe(Subscription{"news", listener}, fallback) == 2);
-        require(hub->subscribe(Subscription{"sports", listener}, std::nullopt) == 3);
-        require(hub->publish("weather") == 3);
-        require(listener->storedCount == 2 && fallback->storedCount == 1 && fallback->storedTopic == "weather");
+        const auto feed = NewsFeed::create();
+        const auto reader = std::make_shared<CountingReader>();
+        const auto fallback = std::make_shared<CountingReader>();
+        require(feed->subscribe(Subscription{"news", reader}, fallback) == 2);
+        require(feed->subscribe(Subscription{"sports", reader}, std::nullopt) == 3);
+        require(feed->publish("weather") == 3);
+        require(reader->storedCount == 2 && fallback->storedCount == 1 && fallback->storedTopic == "weather");
 
-        const auto latest = hub->latest();
-        require(latest.has_value() && *latest == listener);
-        require(!Hub::create()->latest().has_value());
+        const auto latest = feed->latest();
+        require(latest.has_value() && *latest == reader);
+        require(!NewsFeed::create()->latest().has_value());
     }
 
-    // An echo receives a subscription with a C++ listener and returns it.
-    static void echoSubscription() {
-        const auto hub = Hub::create();
-        const auto echoed = hub->echo(std::make_shared<ReturningEcho>(), "echo");
-        require(echoed.topic == "echo");
-        echoed.listener->heard("again");
+    // A neighbor borrows a subscription with a C++ reader and gives it back.
+    static void lendSubscription() {
+        const auto feed = NewsFeed::create();
+        const auto returned = feed->lend(std::make_shared<ReturningNeighbor>(), "comics");
+        require(returned.topic == "comics");
+        returned.reader->read("again");
     }
 };
 
@@ -61,6 +61,6 @@ class SubscriptionsCheck {
 
 int main() {
     app::subscriptions::check::SubscriptionsCheck::subscribeAndPublish();
-    app::subscriptions::check::SubscriptionsCheck::echoSubscription();
+    app::subscriptions::check::SubscriptionsCheck::lendSubscription();
     return 0;
 }

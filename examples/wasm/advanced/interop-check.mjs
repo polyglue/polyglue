@@ -20,13 +20,13 @@ function turn() {
     return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-// A C++ Dog reaches JavaScript as Named and casts down, inherited operations work on every view, and a JavaScript Dog crosses where C++ expects an Animal.
+// A C++ Dog reaches JavaScript as Resident and casts down, inherited operations work on every view, and a JavaScript Dog crosses where C++ expects an Animal.
 function verifyInheritance(api, keeper) {
-    const named = keeper.adopt();
-    check(named.name() === "Rex", "A Named view calls the C++ Dog");
-    const dog = api.Dog.cast(named);
-    check(dog !== null && dog.bark(2) === "woofwoof" && dog.legs() === 4 && dog.name() === "Rex", "A Named reference casts down to Dog and calls inherited operations");
-    check(api.Animal.cast(named)?.legs() === 4, "The same reference casts to Animal");
+    const resident = keeper.adopt();
+    check(resident.name() === "Rex", "A Resident view calls the C++ Dog");
+    const dog = api.Dog.cast(resident);
+    check(dog !== null && dog.bark(2) === "woofwoof" && dog.legs() === 4 && dog.name() === "Rex", "A Resident reference casts down to Dog and calls inherited operations");
+    check(api.Animal.cast(resident)?.legs() === 4, "The same reference casts to Animal");
     check(api.Dog.cast(null) === null, "A missing reference casts to null");
     const local = { name: () => "Bo", legs: () => 3, bark: () => "yip" };
     check(api.Dog.cast(local) === local && api.Dog.cast({ name: () => "x" }) === null, "A JavaScript object casts only when it implements every operation");

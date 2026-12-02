@@ -4,41 +4,41 @@ callback Progress(done: int32, total: int32): bool;
 /// A label callback turns a text into another one.
 callback Label(value: string): string;
 
-record Job {
+record Parcel {
     name: string;
     size: int32;
 }
 
-/// A worker is implemented in JavaScript, and C++ calls it asynchronously.
-interface Worker +js +cpp {
-    async run(job: Job): string;
+/// A courier is implemented in JavaScript, and C++ calls it asynchronously.
+interface Courier +js +cpp {
+    async deliver(parcel: Parcel): string;
     async check(code: int32): void;
 }
 
-/// A listener is implemented in JavaScript and receives C++ callbacks.
-interface Listener +js +cpp {
+/// A customer is implemented in JavaScript and receives C++ callbacks.
+interface Customer +js +cpp {
     watch(progress: Progress): int32;
     hold(@ownership("retained") progress: Progress): void;
 }
 
-/// The scheduler is implemented in C++. JavaScript creates one with create() or reaches the one shared scheduler with shared(), and awaits its async operations.
-interface Scheduler +cpp {
-    static create(): Scheduler;
-    static shared(): Scheduler;
+/// The post office is implemented in C++. JavaScript creates one with create() or reaches the one shared post office with shared(), and awaits its async operations.
+interface PostOffice +cpp {
+    static create(): PostOffice;
+    static shared(): PostOffice;
     static opened(): int32;
     async twice(value: int64): int64;
-    async describe(job: Job): string;
+    async describe(parcel: Parcel): string;
     async later(value: int32): int32;
     async refuse(): void;
     flush(): int32;
-    dispatch(job: Job, code: int32): void;
+    send(parcel: Parcel, code: int32): void;
     collect(): string;
     failure(): int32;
     count(steps: int32, progress: Progress): int32;
     keep(@ownership("retained") progress: Progress): void;
     fire(done: int32): bool;
     once(@ownership("one-shot") label: Label, text: string): string;
-    drive(listener: Listener): int32;
+    serve(customer: Customer): int32;
 }
 
 /// A clock that JavaScript implements. The IDL names its class, so the generated code creates it the first time C++ calls its service.

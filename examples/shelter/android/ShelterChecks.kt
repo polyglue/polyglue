@@ -131,10 +131,10 @@ internal object ShelterChecks {
         check(shelter.describe(KotlinDog("rex")) == "rex has 4 legs")
         check(shelter.isDog(KotlinDog("ace")))
 
-        val named = shelter.admit("fido", true)
-        check(named.name() == "fido")
+        val resident = shelter.admit("fido", true)
+        check(resident.name() == "fido")
 
-        val dog = checkNotNull(Dog.cast(named))
+        val dog = checkNotNull(Dog.cast(resident))
 
         check(dog.bark(2) == "woof woof" && dog.legs() == 4 && dog.name() == "fido")
         val animal: Animal = dog

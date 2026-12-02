@@ -15,7 +15,7 @@ namespace app::advanced::fixture {
 
 class CppKeeper final : public Keeper {
    public:
-    std::shared_ptr<Named> adopt() override {
+    std::shared_ptr<Resident> adopt() override {
         return std::make_shared<CppDog>();
     }
 

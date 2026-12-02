@@ -63,11 +63,11 @@ class CppKeeper final : public app::zoo::Keeper {
         return animal->name() + " has " + std::to_string(animal->legs()) + " legs";
     }
 
-    std::shared_ptr<app::zoo::Named> adopt(std::shared_ptr<app::zoo::Named> named) override {
-        return named;
+    std::shared_ptr<app::zoo::Resident> adopt(std::shared_ptr<app::zoo::Resident> resident) override {
+        return resident;
     }
 
-    std::shared_ptr<app::zoo::Named> favorite() override {
+    std::shared_ptr<app::zoo::Resident> favorite() override {
         return std::make_shared<CppDog>();
     }
 

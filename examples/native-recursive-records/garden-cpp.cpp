@@ -21,23 +21,23 @@ namespace garden::check {
 
 class Garden final : public garden::Garden {
    public:
-    int32_t count(garden::Node node) override {
+    int32_t count(garden::Branch branch) override {
         int32_t total = 1;
 
-        for (auto& child : node.children) {
+        for (auto& child : branch.children) {
             total += count(std::move(child));
         }
 
         return total;
     }
 
-    // A node named "bad" comes back with invalid UTF-8 two levels down, so the copy fails after part of the tree crossed.
-    garden::Node echo(garden::Node node) override {
-        if (node.name == "bad") {
-            node.children = {{"fine", {}}, {"branch", {{std::string(1, static_cast<char>(0xff)), {}}}}};
+    // A branch named "bad" comes back with invalid UTF-8 two levels down, so the copy fails after part of the tree crossed.
+    garden::Branch graft(garden::Branch branch) override {
+        if (branch.name == "bad") {
+            branch.children = {{"fine", {}}, {"branch", {{std::string(1, static_cast<char>(0xff)), {}}}}};
         }
 
-        return node;
+        return branch;
     }
 
     garden::Forest plant(garden::Forest forest) override { return forest; }
@@ -51,14 +51,14 @@ int main() {
 
     {
         const auto garden = polyglue::ServiceRegistry::get<garden::Garden>();
-        const garden::Node root{"r", {{"m", {{"a", {}}, {"b", {}}}}}};
+        const garden::Branch root{"r", {{"m", {{"a", {}}, {"b", {}}}}}};
         CHECK(garden->count(root) == 4);
 
-        const auto copy = garden->echo(root);
+        const auto copy = garden->graft(root);
         CHECK(copy.name == "r" && copy.children.size() == 1 && copy.children[0].children[1].name == "b");
 
         try {
-            (void)garden->echo({"bad", {}});
+            (void)garden->graft({"bad", {}});
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
             CHECK(error.status() == polyglue::Status::InvalidDescriptor);

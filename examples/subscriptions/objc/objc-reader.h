@@ -4,8 +4,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// The listener records every topic C++ publishes to it.
-@interface ObjcListener : NSObject <SubscriptionsListener>
+// The reader records every topic C++ publishes to it.
+@interface ObjcReader : NSObject <SubscriptionsReader>
 @property(nonatomic, readonly, copy) NSArray<NSString *> *topics;
 @end
 

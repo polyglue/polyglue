@@ -5,7 +5,7 @@ enable_testing()
 set(POLYGLUE_GENERATED_DIR "" CACHE PATH "Directory containing generated native bindings")
 add_subdirectory("${POLYGLUE_GENERATED_DIR}/support" support)
 
-add_library(subscriptions-core STATIC hub.cpp "${POLYGLUE_GENERATED_DIR}/subscriptions.cpp")
+add_library(subscriptions-core STATIC news-feed.cpp "${POLYGLUE_GENERATED_DIR}/subscriptions.cpp")
 set_target_properties(subscriptions-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_include_directories(subscriptions-core PUBLIC "${POLYGLUE_GENERATED_DIR}")
 target_compile_options(subscriptions-core PRIVATE -Wall -Wextra -Werror)

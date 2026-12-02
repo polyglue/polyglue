@@ -1,8 +1,8 @@
-interface Named {
+interface Resident {
     name(): string;
 }
 
-interface Animal : Named {
+interface Animal : Resident {
     legs(): int32;
 }
 
@@ -27,8 +27,8 @@ interface Shelter +cpp {
     static alive(): int32;
     static walking(): int32;
     describe(animal: Animal): string;
-    admit(name: string, dog: bool): Named;
-    isDog(named: Named): bool;
+    admit(name: string, dog: bool): Resident;
+    isDog(resident: Resident): bool;
     visits(count: int32): VisitPage;
     tally(names: Page<string>): int32;
     walks(count: int32): Stream<Visit>;

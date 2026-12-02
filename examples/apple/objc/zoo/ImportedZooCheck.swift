@@ -1,7 +1,7 @@
 import Foundation
 import Zoo
 
-// A Swift dog conforms to the imported Dog protocol, which inherits Animal and Named.
+// A Swift dog conforms to the imported Dog protocol, which inherits Animal and Resident.
 final class SwiftDog: NSObject, Dog {
     func name() throws -> String {
         "Bo"

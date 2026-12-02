@@ -1,6 +1,6 @@
-#import "objc-listener.h"
+#import "objc-reader.h"
 
-@implementation ObjcListener {
+@implementation ObjcReader {
     NSMutableArray<NSString *> *storedTopics;
 }
 
@@ -18,7 +18,7 @@
     return [storedTopics copy];
 }
 
-- (BOOL)heard:(NSString *)topic error:(NSError **)error {
+- (BOOL)read:(NSString *)topic error:(NSError **)error {
     (void)error;
     [storedTopics addObject:topic];
     return YES;

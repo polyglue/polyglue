@@ -1,8 +1,8 @@
-#import "objc-visitor.h"
+#import "objc-taster.h"
 
-@implementation ObjcVisitor
+@implementation ObjcTaster
 
-- (BOOL)walk:(TasksStep)arg1 count:(int32_t)arg2 result:(int32_t *)result error:(NSError *_Nullable *_Nullable)error {
+- (BOOL)taste:(TasksStep)arg1 count:(int32_t)arg2 result:(int32_t *)result error:(NSError *_Nullable *_Nullable)error {
     int32_t total = 0;
 
     for (int32_t index = 1; index <= arg2; ++index) {

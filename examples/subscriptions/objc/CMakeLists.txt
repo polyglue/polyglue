@@ -7,7 +7,7 @@ set(POLYGLUE_CPP_BUNDLE "" CACHE PATH "Directory containing generated C++ bindin
 add_subdirectory("${POLYGLUE_OBJC_BUNDLE}/support" support)
 include("${POLYGLUE_OBJC_BUNDLE}/support/objc/objc-target.cmake")
 
-add_library(subscriptions-core STATIC ../cpp/hub.cpp "${POLYGLUE_CPP_BUNDLE}/subscriptions.cpp")
+add_library(subscriptions-core STATIC ../cpp/news-feed.cpp "${POLYGLUE_CPP_BUNDLE}/subscriptions.cpp")
 set_target_properties(subscriptions-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_include_directories(subscriptions-core PUBLIC "${POLYGLUE_CPP_BUNDLE}")
 target_compile_options(subscriptions-core PRIVATE -Wall -Wextra -Werror)
@@ -20,7 +20,7 @@ target_compile_options(subscriptions-objc PRIVATE -fobjc-arc -Wall -Wextra -Werr
 target_link_libraries(subscriptions-objc PUBLIC polyglue::objc)
 set_target_properties(subscriptions-objc PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
 
-add_executable(subscriptions-objc-check subscriptions-check.m objc-echo.m objc-listener.m)
+add_executable(subscriptions-objc-check subscriptions-check.m objc-neighbor.m objc-reader.m)
 target_compile_options(subscriptions-objc-check PRIVATE -fobjc-arc -Wall -Wextra -Werror)
 target_link_libraries(subscriptions-objc-check PRIVATE subscriptions-objc subscriptions-core)
 add_test(NAME subscriptions-objc-check COMMAND subscriptions-objc-check)

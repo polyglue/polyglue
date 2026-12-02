@@ -83,9 +83,9 @@ An interface marked `+kotlin` is one that Kotlin implements. Pass your implement
 An interface can also sit inside a record or an optional, in arguments and results. A record you pass keeps your object alive until the call returns. Objects inside a record or optional that C++ returns are your own references, which the garbage collector frees. Async operations take and return interfaces directly, but not inside a record or optional. This code comes from [examples/subscriptions](../../examples/subscriptions).
 
 ```kotlin
-val hub = Hub.create()
-hub.subscribe(Subscription("news", KotlinListener()), KotlinListener())
-hub.latest()?.heard("direct")
+val feed = NewsFeed.create()
+feed.subscribe(Subscription("news", KotlinReader()), KotlinReader())
+feed.latest()?.read("direct")
 ```
 
 ## Release a C++ object now
@@ -522,11 +522,11 @@ The generated Kotlin of `kitchen` uses `Item` and `Scale` from the package of th
 
 ### Inheritance
 
-A derived IDL interface is a Kotlin interface that extends its base, so a `Dog` is also an `Animal` and a `Named`. Kotlin calls every inherited operation on a C++ object, and C++ calls them on a Kotlin object.
+A derived IDL interface is a Kotlin interface that extends its base, so a `Dog` is also an `Animal` and a `Resident`. Kotlin calls every inherited operation on a C++ object, and C++ calls them on a Kotlin object.
 
 ```kotlin
-val named = shelter.admit("fido", true)
-Dog.cast(named)?.bark(2)
+val resident = shelter.admit("fido", true)
+Dog.cast(resident)?.bark(2)
 ```
 
 `Dog.cast` returns the same implementation as a `Dog`, or `null` when it does not offer that interface. A cast of a C++ object holds its own reference, which the garbage collector frees. Passing a C++ object as one of its base interfaces lends its own reference, and passing a Kotlin object binds it through the most derived interface it implements, so C++ can cast it back. Kotlin can implement a derived interface only when it can also implement every interface the derived one inherits.

@@ -107,9 +107,9 @@ When Swift can also implement an interface, such as `interface Clock +cpp +swift
 An interface can also sit inside a record or an optional, in arguments and results. Swift keeps the objects in a record you pass alive until the call returns, and releases the objects in a returned record when the last reference goes away. This code comes from [examples/subscriptions](../../examples/subscriptions).
 
 ```swift
-let hub = try Hub.create()
-_ = try hub.subscribe(subscription: Subscription(topic: "news", listener: SwiftListener()), fallback: nil)
-try hub.latest()?.heard(topic: "direct")
+let feed = try NewsFeed.create()
+_ = try feed.subscribe(subscription: Subscription(topic: "news", reader: SwiftReader()), fallback: nil)
+try feed.latest()?.read(topic: "direct")
 ```
 
 ## Get a service
@@ -542,8 +542,8 @@ case .failure(.invalidCredentials):
 A derived interface Swift implements is a protocol that refines its base protocol. A derived interface implemented only in C++ is a class: it subclasses its base class, or conforms to its base protocol. This code comes from [examples/apple/inheritance](../../examples/apple/inheritance).
 
 ```idl
-interface Named { name(): string; }
-interface Animal : Named { legs(): int32; }
+interface Resident { name(): string; }
+interface Animal : Resident { legs(): int32; }
 interface Dog : Animal +cpp { bark(times: int32): string; }
 ```
 

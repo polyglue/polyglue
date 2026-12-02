@@ -1,6 +1,6 @@
 module:
-  name: hub
-sources: [hub.idl]
+  name: doorbell
+sources: [doorbell.idl]
 targets:
   cpp:
-    namespace: app::hub
+    namespace: app::doorbell

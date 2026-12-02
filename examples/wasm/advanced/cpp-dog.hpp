@@ -8,7 +8,7 @@
 
 namespace app::advanced::fixture {
 
-// A C++ Dog that JavaScript first sees as a Named reference and casts down.
+// A C++ Dog that JavaScript first sees as a Resident reference and casts down.
 class CppDog final : public Dog {
    public:
     std::string name() override {

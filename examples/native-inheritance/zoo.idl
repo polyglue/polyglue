@@ -1,8 +1,8 @@
-interface Named {
+interface Resident {
     name(): string;
 }
 
-interface Animal : Named {
+interface Animal : Resident {
     legs(): int32;
 }
 
@@ -13,5 +13,5 @@ interface Dog : Animal {
 
 interface Keeper {
     describe(animal: Animal): string;
-    adopt(animal: Animal): Named;
+    adopt(animal: Animal): Resident;
 }

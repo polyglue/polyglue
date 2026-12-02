@@ -1,5 +1,5 @@
-#ifndef TASKS_CPP_SCHEDULER_HPP
-#define TASKS_CPP_SCHEDULER_HPP
+#ifndef TASKS_CPP_POST_OFFICE_HPP
+#define TASKS_CPP_POST_OFFICE_HPP
 
 #include <atomic>
 #include <cstdint>
@@ -13,14 +13,14 @@
 
 namespace app::tasks {
 
-// The scheduler completes some operations at once and keeps others until flush. It calls the JavaScript worker asynchronously and the callbacks JavaScript passes.
-class CppScheduler final : public Scheduler::Provider {
+// The post office completes some operations at once and keeps others until flush. It calls the JavaScript courier asynchronously and the callbacks JavaScript passes.
+class CppPostOffice final : public PostOffice::Provider {
    public:
-    CppScheduler() noexcept {
+    CppPostOffice() noexcept {
         ++storedOpened;
     }
 
-    // The schedulers C++ has opened, so a check can prove that shared() opens one scheduler and create() opens a new one each time.
+    // The post offices C++ has opened, so a check can prove that shared() opens one post office and create() opens a new one each time.
     static int32_t opened() noexcept {
         return storedOpened.load();
     }
@@ -29,8 +29,8 @@ class CppScheduler final : public Scheduler::Provider {
         (void)completion.complete(value * 2);
     }
 
-    void describe(Job job, polyglue::Completion<std::string> completion) override {
-        (void)completion.complete(job.name + ":" + std::to_string(job.size));
+    void describe(Parcel parcel, polyglue::Completion<std::string> completion) override {
+        (void)completion.complete(parcel.name + ":" + std::to_string(parcel.size));
     }
 
     void later(int32_t value, polyglue::Completion<int32_t> completion) override {
@@ -53,23 +53,23 @@ class CppScheduler final : public Scheduler::Provider {
         return static_cast<int32_t>(pending.size());
     }
 
-    void dispatch(Job job, int32_t code) override {
-        const auto worker = polyglue::ServiceRegistry::get<Worker>();
-        storedRun.emplace(worker->run(std::move(job)));
-        storedCheck.emplace(worker->check(code));
+    void send(Parcel parcel, int32_t code) override {
+        const auto courier = polyglue::ServiceRegistry::get<Courier>();
+        storedDelivery.emplace(courier->deliver(std::move(parcel)));
+        storedCheck.emplace(courier->check(code));
     }
 
     std::string collect() override {
-        if (!storedRun || !storedRun->await_ready()) {
+        if (!storedDelivery || !storedDelivery->await_ready()) {
             throw polyglue::RuntimeError(polyglue::Status::NotReady);
         }
 
-        auto run = std::move(*storedRun);
-        storedRun.reset();
-        return run.get();
+        auto delivery = std::move(*storedDelivery);
+        storedDelivery.reset();
+        return delivery.get();
     }
 
-    // The status the JavaScript worker's check failed with, or zero when it succeeded.
+    // The status the JavaScript courier's check failed with, or zero when it succeeded.
     int32_t failure() override {
         if (!storedCheck || !storedCheck->await_ready()) {
             throw polyglue::RuntimeError(polyglue::Status::NotReady);
@@ -113,15 +113,15 @@ class CppScheduler final : public Scheduler::Provider {
         return label(std::move(text));
     }
 
-    // Passes the JavaScript listener a scoped callback that counts its calls and a retained one that adds a hundred per call.
-    int32_t drive(std::shared_ptr<Listener> listener) override {
+    // Passes the JavaScript customer a scoped callback that counts its calls and a retained one that adds a hundred per call.
+    int32_t serve(std::shared_ptr<Customer> customer) override {
         auto calls = std::make_shared<int32_t>(0);
         const Progress scoped = [calls](int32_t done, int32_t total) {
             *calls += 1;
             return done < total;
         };
-        const auto steps = listener->watch(scoped);
-        listener->hold([calls](int32_t done, int32_t) {
+        const auto steps = customer->watch(scoped);
+        customer->hold([calls](int32_t done, int32_t) {
             *calls += 100;
             return done > 0;
         });
@@ -130,7 +130,7 @@ class CppScheduler final : public Scheduler::Provider {
 
    private:
     std::vector<std::pair<int32_t, polyglue::Completion<int32_t>>> storedPending;
-    std::optional<polyglue::Future<std::string>> storedRun;
+    std::optional<polyglue::Future<std::string>> storedDelivery;
     std::optional<polyglue::Future<void>> storedCheck;
     Progress storedProgress;
     static inline std::atomic<int32_t> storedOpened{0};

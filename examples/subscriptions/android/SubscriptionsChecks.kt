@@ -1,44 +1,44 @@
 package polyglue.example
 
-import polyglue.example.subscriptions.Echo
-import polyglue.example.subscriptions.Hub
-import polyglue.example.subscriptions.Listener
+import polyglue.example.subscriptions.Neighbor
+import polyglue.example.subscriptions.NewsFeed
+import polyglue.example.subscriptions.Reader
 import polyglue.example.subscriptions.Subscription
 
-internal class KotlinListener : Listener {
+internal class KotlinReader : Reader {
     val topics = mutableListOf<String>()
 
-    override fun heard(topic: String) {
+    override fun read(topic: String) {
         topics.add(topic)
     }
 }
 
-// The echo calls the C++ listener it receives and returns the subscription unchanged.
-internal class KotlinEcho : Echo {
-    override fun bounce(subscription: Subscription): Subscription {
-        subscription.listener.heard("bounced")
+// The neighbor reads the subscription it borrows from C++ and gives it back unchanged.
+internal class KotlinNeighbor : Neighbor {
+    override fun borrow(subscription: Subscription): Subscription {
+        subscription.reader.read("borrowed")
         return subscription
     }
 }
 
 internal object SubscriptionsChecks {
-    // Kotlin passes its listener inside a record and an optional, and reads listeners back from C++.
+    // Kotlin passes its reader inside a record and an optional, and gets readers back from C++.
     fun verify() {
-        val hub = Hub.create()
-        val listener = KotlinListener()
-        val fallback = KotlinListener()
-        check(hub.subscribe(Subscription("news", listener), fallback) == 2)
-        check(hub.publish("weather") == 2)
-        check(listener.topics == listOf("weather") && fallback.topics == listOf("weather"))
+        val feed = NewsFeed.create()
+        val reader = KotlinReader()
+        val fallback = KotlinReader()
+        check(feed.subscribe(Subscription("news", reader), fallback) == 2)
+        check(feed.publish("weather") == 2)
+        check(reader.topics == listOf("weather") && fallback.topics == listOf("weather"))
 
-        val latest = checkNotNull(hub.latest())
-        latest.heard("direct")
+        val latest = checkNotNull(feed.latest())
+        latest.read("direct")
         check(fallback.topics == listOf("weather", "direct"))
 
-        val echoed = hub.echo(KotlinEcho(), "echo")
-        check(echoed.topic == "echo")
-        echoed.listener.heard("again")
+        val returned = feed.lend(KotlinNeighbor(), "comics")
+        check(returned.topic == "comics")
+        returned.reader.read("again")
 
-        check(Hub.create().latest() == null)
+        check(NewsFeed.create().latest() == null)
     }
 }

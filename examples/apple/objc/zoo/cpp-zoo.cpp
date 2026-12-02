@@ -15,7 +15,7 @@ std::string CppKeeper::describe(std::shared_ptr<objc_zoo::Animal> animal) {
     return animal->name() + " has " + std::to_string(animal->legs()) + " legs" + sound;
 }
 
-std::shared_ptr<objc_zoo::Named> CppKeeper::adopt(std::shared_ptr<objc_zoo::Animal> animal) {
+std::shared_ptr<objc_zoo::Resident> CppKeeper::adopt(std::shared_ptr<objc_zoo::Animal> animal) {
     return animal;
 }
 

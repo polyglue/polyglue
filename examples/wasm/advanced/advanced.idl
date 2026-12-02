@@ -1,8 +1,8 @@
-interface Named {
+interface Resident {
     name(): string;
 }
 
-interface Animal : Named {
+interface Animal : Resident {
     legs(): int32;
 }
 
@@ -35,7 +35,7 @@ interface Timer +cpp {
 
 interface Keeper +cpp {
     static create(): Keeper;
-    adopt(): Named;
+    adopt(): Resident;
     describe(animal: Animal): string;
     tags(count: int32): TagPage;
     counts(count: int32): Page<int64>;

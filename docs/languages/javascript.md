@@ -644,22 +644,22 @@ The full example is [greetings/interop-check.mjs](../../examples/wasm/greetings/
 An `async` operation returns a `Promise`. A C++ implementation can finish it right away or later, and the browser and Node never block while it is pending.
 
 ```idl
-interface Scheduler +cpp {
+interface PostOffice +cpp {
     async twice(value: int64): int64;
     async refuse(): void;
 }
 
-interface Worker +js +cpp {
-    async run(job: Job): string;
+interface Courier +js +cpp {
+    async deliver(parcel: Parcel): string;
 }
 ```
 
 ```ts
-const doubled: bigint = await scheduler.twice(21n);
+const doubled: bigint = await postOffice.twice(21n);
 
-ServiceRegistry.set(Worker, {
-    async run(job) {
-        return `${job.name} x${job.size}`;
+ServiceRegistry.set(Courier, {
+    async deliver(parcel) {
+        return `${parcel.name} x${parcel.size}`;
     },
 });
 ```
@@ -687,7 +687,7 @@ interface HttpClient +cpp {
 const response = await HttpClient.shared().fetch("https://example.com");
 ```
 
-The scheduler checks in [tasks/interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs) cover `create()` and `shared()`.
+The post office checks in [tasks/interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs) cover `create()` and `shared()`.
 
 The full example is [tasks/interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs).
 
@@ -698,19 +698,19 @@ A callback is a JavaScript function. Pass a function where an operation takes a 
 ```idl
 callback Progress(done: int32, total: int32): bool;
 
-interface Scheduler +cpp {
+interface PostOffice +cpp {
     count(steps: int32, progress: Progress): int32;
     keep(@ownership("retained") progress: Progress): void;
 }
 
-interface Listener +js +cpp {
+interface Customer +js +cpp {
     watch(progress: Progress): int32;
 }
 ```
 
 ```ts
-const accepted = scheduler.count(5, (done, total) => done < 3);
-scheduler.keep((done) => done % 2 === 0);
+const accepted = postOffice.count(5, (done, total) => done < 3);
+postOffice.keep((done) => done % 2 === 0);
 ```
 
 The ownership of the parameter decides how long a function from C++ works in your implementation:
@@ -724,8 +724,8 @@ The ownership of the parameter decides how long a function from C++ works in you
 A derived interface extends its base in TypeScript, and a proxy of a derived interface also has every inherited operation. A reference of a base interface casts down with the derived interface's `cast`, which returns `null` when the implementation does not advertise that interface. The result is a view of the same reference, so releasing either releases both, and the garbage collector releases it once neither is used. A JavaScript object casts when it implements every operation.
 
 ```js
-const named = keeper.adopt();
-const dog = Dog.cast(named);
+const resident = keeper.adopt();
+const dog = Dog.cast(resident);
 dog?.bark(2);
 keeper.describe({ name: () => "Bo", legs: () => 3, bark: () => "yip" });
 ```

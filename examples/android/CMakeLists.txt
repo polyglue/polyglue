@@ -53,7 +53,7 @@ target_include_directories(greetings-fixture PRIVATE "${POLYGLUE_GREETINGS_CPP_B
 target_link_libraries(greetings-fixture PRIVATE polyglue::cpp)
 target_compile_options(greetings-fixture PRIVATE -Wall -Wextra -Werror)
 
-add_library(subscriptions-fixture OBJECT ../subscriptions/cpp/hub.cpp "${POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE}/subscriptions.cpp")
+add_library(subscriptions-fixture OBJECT ../subscriptions/cpp/news-feed.cpp "${POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE}/subscriptions.cpp")
 target_include_directories(subscriptions-fixture PRIVATE "${POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE}")
 target_link_libraries(subscriptions-fixture PRIVATE polyglue::cpp)
 target_compile_options(subscriptions-fixture PRIVATE -Wall -Wextra -Werror)

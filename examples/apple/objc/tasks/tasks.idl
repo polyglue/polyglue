@@ -1,5 +1,5 @@
-/// A job is a value both languages build.
-record Job {
+/// An order is a value both languages build.
+record Order {
     name: string;
     size: int32;
 }
@@ -10,36 +10,36 @@ callback Progress(done: int32, total: int32): void;
 /// C++ asks an Objective-C block to transform text.
 callback Transform(text: string): string;
 
-/// C++ passes a step block that an Objective-C visitor calls.
+/// C++ passes a step block that an Objective-C taster calls.
 callback Step(index: int32): int32;
 
-/// A handle is a C++ object that an async operation returns.
-interface Handle +cpp {
+/// A receipt is a C++ object that an async operation returns.
+interface Receipt +cpp {
     label(): string;
 }
 
-/// Objective-C implements the worker's async operations, and C++ awaits them.
-interface Worker +cpp +objc {
-    async run(job: Job): int32;
-    async label(job: Job): string;
+/// Objective-C implements the baker's async operations, and C++ awaits them.
+interface Baker +cpp +objc {
+    async bake(order: Order): int32;
+    async label(order: Order): string;
     async maybe(name: string): optional<string>;
     async ready(on: bool): bool;
     async reset(): void;
 }
 
-/// Objective-C implements a visitor that calls the C++ step block it receives.
-interface Visitor +cpp +objc {
-    walk(step: Step, count: int32): int32;
+/// Objective-C implements a taster that calls the C++ step block it receives.
+interface Taster +cpp +objc {
+    taste(step: Step, count: int32): int32;
 }
 
-/// C++ implements the tasks that Objective-C calls with completion blocks and callback blocks. Objective-C reaches the one shared tasks object with shared().
-interface Tasks +cpp {
-    static shared(): Tasks;
-    async count(job: Job): int32;
-    async echo(job: Job): Job;
+/// C++ implements the bakery that Objective-C calls with completion blocks and callback blocks. Objective-C reaches the one shared bakery object with shared().
+interface Bakery +cpp {
+    static shared(): Bakery;
+    async count(order: Order): int32;
+    async repeat(order: Order): Order;
     async reset(): void;
     async find(name: string): optional<string>;
-    async open(name: string): Handle;
+    async open(name: string): Receipt;
     async flag(on: bool): bool;
     async refuse(): int32;
     progress(steps: int32, report: Progress): int32;
@@ -47,6 +47,6 @@ interface Tasks +cpp {
     fire(done: int32): int32;
     once(@ownership("one-shot") report: Progress): int32;
     apply(transform: Transform, text: string): string;
-    visit(visitor: Visitor): int32;
-    drive(): int32;
+    visit(taster: Taster): int32;
+    serve(): int32;
 }

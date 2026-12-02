@@ -100,10 +100,10 @@ An interface marked `+objc` is a protocol that Objective-C implements. Pass your
 An interface can also sit inside a record or an optional, in arguments and results. The objects in a record you pass stay alive until the call returns, and ARC releases the objects in a returned record. This code comes from [examples/subscriptions](../../examples/subscriptions).
 
 ```objc
-SubscriptionsHub *hub = [SubscriptionsHub createWithError:&error];
-SubscriptionsSubscription *subscription = [[SubscriptionsSubscription alloc] initWithTopic:@"news" listener:[[ObjcListener alloc] init]];
+SubscriptionsNewsFeed *feed = [SubscriptionsNewsFeed createWithError:&error];
+SubscriptionsSubscription *subscription = [[SubscriptionsSubscription alloc] initWithTopic:@"news" reader:[[ObjcReader alloc] init]];
 int32_t subscribed = 0;
-[hub subscribe:subscription fallback:nil result:&subscribed error:&error];
+[feed subscribe:subscription fallback:nil result:&subscribed error:&error];
 ```
 
 ## Implement and call an interface
@@ -679,24 +679,24 @@ FOUNDATION_EXPORT NSArray<NSNumber *> *const DemoShelves NS_SWIFT_NAME(shelves);
 An `async` operation takes a completion block as its last argument. The block receives the result or an `NSError`, exactly once, on a global queue, so dispatch to the main queue for UI work. Swift imports these methods as `async` functions.
 
 ```idl
-interface Tasks +cpp {
-    async count(job: Job): int32;
+interface Bakery +cpp {
+    async count(order: Order): int32;
     async find(name: string): optional<string>;
     async reset(): void;
 }
 ```
 
 ```objc
-[tasks count:job completion:^(int32_t result, NSError *error) {
+[bakery count:order completion:^(int32_t result, NSError *error) {
     // error is nil on success.
 }];
-[tasks find:@"key" completion:^(NSString *result, NSError *error) {
+[bakery find:@"key" completion:^(NSString *result, NSError *error) {
     // An absent optional result is nil with a nil error.
 }];
 ```
 
 ```swift
-let count = try await tasks.count(job)
+let count = try await bakery.count(order)
 ```
 
 A static operation can return an interface with async operations that Objective-C only calls. `create` returns a new C++ object, and `shared` returns the one object the C++ code keeps.
@@ -732,7 +732,7 @@ A callback is a block type named after the callback. Like a generated method, th
 ```idl
 callback Progress(done: int32, total: int32): void;
 
-interface Tasks +cpp {
+interface Bakery +cpp {
     progress(steps: int32, report: Progress): int32;
     keep(@ownership("retained") report: Progress): void;
 }
@@ -740,7 +740,7 @@ interface Tasks +cpp {
 
 ```objc
 int32_t steps = 0;
-[tasks progress:3 report:^BOOL(int32_t done, int32_t total, NSError **error) {
+[bakery progress:3 report:^BOOL(int32_t done, int32_t total, NSError **error) {
     NSLog(@"%d of %d", done, total);
     return YES;
 } result:&steps error:&error];

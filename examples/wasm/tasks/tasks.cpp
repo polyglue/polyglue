@@ -3,19 +3,19 @@
 #include <polyglue/service-registry.hpp>
 #include <string>
 
-#include "cpp-scheduler.hpp"
+#include "cpp-post-office.hpp"
 
-std::shared_ptr<app::tasks::Scheduler> app::tasks::Scheduler::create() {
-    return Scheduler::wrap(std::make_shared<CppScheduler>());
+std::shared_ptr<app::tasks::PostOffice> app::tasks::PostOffice::create() {
+    return PostOffice::wrap(std::make_shared<CppPostOffice>());
 }
 
-std::shared_ptr<app::tasks::Scheduler> app::tasks::Scheduler::shared() {
-    static const auto instance = Scheduler::wrap(std::make_shared<CppScheduler>());
+std::shared_ptr<app::tasks::PostOffice> app::tasks::PostOffice::shared() {
+    static const auto instance = PostOffice::wrap(std::make_shared<CppPostOffice>());
     return instance;
 }
 
-int32_t app::tasks::Scheduler::opened() {
-    return CppScheduler::opened();
+int32_t app::tasks::PostOffice::opened() {
+    return CppPostOffice::opened();
 }
 
 int64_t app::tasks::Setup::readClock() {

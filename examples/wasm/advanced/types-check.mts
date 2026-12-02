@@ -1,12 +1,12 @@
 import { Animal, Dog, Keeper, PageInt64, PageTag, PolyGlue, Tag, TagPage, Timer } from "./bundle/advanced.mjs";
-import type { Feed, Named } from "./bundle/advanced.mjs";
+import type { Feed, Resident } from "./bundle/advanced.mjs";
 
 // Inheritance, generic records, AbortSignal parameters and AsyncIterable streams keep their TypeScript types.
 export async function check(): Promise<bigint> {
     await PolyGlue.load();
     const keeper: Keeper = Keeper.create();
-    const named: Named = keeper.adopt();
-    const dog: Dog | null = Dog.cast(named);
+    const resident: Resident = keeper.adopt();
+    const dog: Dog | null = Dog.cast(resident);
     const animal: Animal | null = Animal.cast(dog);
     const local: Dog = { name: () => "Bo", legs: () => 3, bark: (times: number) => "yip".repeat(times) };
     const described: string = keeper.describe(local);

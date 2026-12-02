@@ -661,7 +661,7 @@ Generate both modules, for example from a `polyglue.yaml` project file. The impo
 Build one app binary with the support runtime once and the `<module>-dart.cpp` file of every module. Each module checks its contract on its first call, and the importing module also checks every module it imports. Both packages export a `ServiceRegistry` class, so import one of them with a prefix.
 
 ```dart
-import 'package:app_library/app_library.dart';
+import 'package:app_bookclub/app_bookclub.dart';
 import 'package:app_shelf/app_shelf.dart' as shelf;
 
 final desk = Desk.create();

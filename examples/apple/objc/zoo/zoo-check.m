@@ -12,11 +12,11 @@ static void checkObjcDog(ZooKeeper *keeper) {
     NSString *described = [keeper describe:dog error:&error];
     CHECK(error == nil && [described isEqualToString:@"Rex has 4 legs arfarf"]);
 
-    id<ZooNamed> named = [keeper adopt:dog error:&error];
-    CHECK(error == nil && named != nil);
-    CHECK([[named nameWithError:&error] isEqualToString:@"Rex"]);
+    id<ZooResident> resident = [keeper adopt:dog error:&error];
+    CHECK(error == nil && resident != nil);
+    CHECK([[resident nameWithError:&error] isEqualToString:@"Rex"]);
 
-    id<ZooDog> again = [ZooDogService cast:named error:&error];
+    id<ZooDog> again = [ZooDogService cast:resident error:&error];
     CHECK(error == nil && again != nil);
     CHECK([[again bark:1 error:&error] isEqualToString:@"arf"]);
 

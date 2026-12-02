@@ -202,15 +202,15 @@ std::map<std::string, int32_t> counts = catalog->tags({"new", "sale"});
 A record can list itself, directly or through other records, as in [examples/native-recursive-records](../../examples/native-recursive-records/garden-cpp.cpp). It must reach itself through a list, because an optional or a map value would hold it in place.
 
 ```idl
-record Node {
+record Branch {
     name: string;
-    children: list<Node>;
+    children: list<Branch>;
 }
 ```
 
 ```cpp
-const garden::Node root{"r", {{"m", {{"a", {}}, {"b", {}}}}}};
-const garden::Node copy = garden->echo(root);
+const garden::Branch root{"r", {{"m", {{"a", {}}, {"b", {}}}}}};
+const garden::Branch copy = garden->graft(root);
 ```
 
 ### Variants

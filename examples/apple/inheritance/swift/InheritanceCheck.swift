@@ -30,7 +30,7 @@ enum InheritanceCheck {
         verify(favorite is Dog, "A C++ dog received as a name becomes a dog")
         try verify((favorite as? Dog)?.bark(times: 1) == "woof", "The downcast dog calls its own operation")
 
-        let adopted = try keeper.adopt(named: SwiftCat())
+        let adopted = try keeper.adopt(resident: SwiftCat())
         verify(!(adopted is Dog), "A Swift cat never becomes a dog")
         try verify((adopted as? any Animal)?.legs() == 4, "A Swift cat bound as an animal keeps its animal view")
         try verify(adopted.name() == "tom", "The adopted cat keeps its name")

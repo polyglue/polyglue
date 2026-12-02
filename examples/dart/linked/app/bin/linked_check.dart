@@ -1,4 +1,4 @@
-import 'package:app_library/app_library.dart';
+import 'package:app_bookclub/app_bookclub.dart';
 import 'package:app_shelf/app_shelf.dart' as shelf;
 import 'package:app_stamps/app_stamps.dart' as stamps;
 
@@ -8,7 +8,7 @@ void check(bool condition, String message) {
   }
 }
 
-// A Dart reader of the shelf module, which the library module's C++ desk calls back.
+// A Dart reader of the shelf module, which the book club module's C++ desk calls back.
 final class DartReader implements shelf.Reader {
   @override
   int read(shelf.Book book) => book.pages + book.title.length;

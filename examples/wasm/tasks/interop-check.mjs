@@ -32,35 +32,35 @@ function turn() {
 }
 
 // C++ async operations answer with promises: inline completions, completions after a later call, failures and rejected arguments.
-async function verifyAsync(api, scheduler) {
+async function verifyAsync(api, postOffice) {
     const hasStatus = (status) => (error) => error instanceof api.PolyGlueError && error.status === status;
-    check((await scheduler.twice(21n)) === 42n, "C++ doubles the value asynchronously");
-    check((await scheduler.describe(new api.Job("build", 3))) === "build:3", "C++ describes the job asynchronously");
+    check((await postOffice.twice(21n)) === 42n, "C++ doubles the value asynchronously");
+    check((await postOffice.describe(new api.Parcel("build", 3))) === "build:3", "C++ describes the parcel asynchronously");
 
     let settled = false;
-    const first = scheduler.later(1);
-    const second = scheduler.later(2);
+    const first = postOffice.later(1);
+    const second = postOffice.later(2);
     first.then(() => {
         settled = true;
     });
     await turn();
     check(!settled, "A pending C++ operation keeps its promise pending without blocking the event loop");
-    check(scheduler.flush() === 2, "C++ completes both pending operations");
+    check(postOffice.flush() === 2, "C++ completes both pending operations");
     check((await first) === 2 && (await second) === 3, "Each pending operation settles with its own value");
 
-    await rejects(hasStatus(api.PolyGlueStatus.InvalidState), () => scheduler.refuse(), "A failed C++ operation rejects with its status");
-    await rejects((error) => error instanceof TypeError || error instanceof RangeError, () => scheduler.twice("two"), "An invalid argument rejects before the operation starts");
+    await rejects(hasStatus(api.PolyGlueStatus.InvalidState), () => postOffice.refuse(), "A failed C++ operation rejects with its status");
+    await rejects((error) => error instanceof TypeError || error instanceof RangeError, () => postOffice.twice("two"), "An invalid argument rejects before the operation starts");
 }
 
-// C++ awaits the async operations of a JavaScript worker: a resolved value, a PolyGlue failure, an abort and a value of the wrong type.
-async function verifyWorker(api, services, scheduler) {
+// C++ awaits the async operations of a JavaScript courier: a resolved value, a PolyGlue failure, an abort and a value of the wrong type.
+async function verifyCourier(api, services, postOffice) {
     const hasStatus = (status) => (error) => error instanceof api.PolyGlueError && error.status === status;
     const names = [];
-    services.set(api.Worker, {
-        async run(job) {
-            names.push(job.name);
+    services.set(api.Courier, {
+        async deliver(parcel) {
+            names.push(parcel.name);
             await turn();
-            return `${job.name} x${job.size}`;
+            return `${parcel.name} x${parcel.size}`;
         },
         async check(code) {
             if (code === 1) {
@@ -76,47 +76,47 @@ async function verifyWorker(api, services, scheduler) {
     });
 
     try {
-        scheduler.dispatch(new api.Job("pack", 2), 1);
-        check(names.length === 1 && names[0] === "pack", "C++ starts the JavaScript worker during its call");
-        throws(hasStatus(api.PolyGlueStatus.NotReady), () => scheduler.collect(), "The JavaScript work is still pending");
+        postOffice.send(new api.Parcel("pack", 2), 1);
+        check(names.length === 1 && names[0] === "pack", "C++ starts the JavaScript courier during its call");
+        throws(hasStatus(api.PolyGlueStatus.NotReady), () => postOffice.collect(), "The JavaScript work is still pending");
         await turn();
-        check(scheduler.collect() === "pack x2", "C++ receives the value of the JavaScript promise");
-        check(scheduler.failure() === 9, "A PolyGlue failure of a JavaScript implementation keeps its status");
+        check(postOffice.collect() === "pack x2", "C++ receives the value of the JavaScript promise");
+        check(postOffice.failure() === 9, "A PolyGlue failure of a JavaScript implementation keeps its status");
 
-        scheduler.dispatch(new api.Job("ship", 1), 2);
+        postOffice.send(new api.Parcel("ship", 1), 2);
         await turn();
-        check(scheduler.collect() === "ship x1" && scheduler.failure() === 14, "An abort of a JavaScript implementation is a cancellation");
+        check(postOffice.collect() === "ship x1" && postOffice.failure() === 14, "An abort of a JavaScript implementation is a cancellation");
 
-        scheduler.dispatch(new api.Job("done", 1), 0);
+        postOffice.send(new api.Parcel("done", 1), 0);
         await turn();
-        check(scheduler.collect() === "done x1" && scheduler.failure() === 0, "A resolved void promise completes the operation");
+        check(postOffice.collect() === "done x1" && postOffice.failure() === 0, "A resolved void promise completes the operation");
 
-        services.set(api.Worker, { run: async () => 7, check: async () => undefined });
-        scheduler.dispatch(new api.Job("bad", 1), 0);
+        services.set(api.Courier, { deliver: async () => 7, check: async () => undefined });
+        postOffice.send(new api.Parcel("bad", 1), 0);
         await turn();
-        throws(hasStatus(api.PolyGlueStatus.ProviderFailed), () => scheduler.collect(), "A JavaScript result of the wrong type fails the operation");
+        throws(hasStatus(api.PolyGlueStatus.ProviderFailed), () => postOffice.collect(), "A JavaScript result of the wrong type fails the operation");
     } finally {
-        services.clear(api.Worker);
+        services.clear(api.Courier);
     }
 }
 
 // JavaScript functions are callbacks for C++, and C++ callbacks reach a JavaScript implementation as functions with their declared lifetimes.
-function verifyCallbacks(api, scheduler) {
+function verifyCallbacks(api, postOffice) {
     const steps = [];
-    check(scheduler.count(5, (done, total) => {
+    check(postOffice.count(5, (done, total) => {
         steps.push(`${done}/${total}`);
         return done < 3;
     }) === 2, "C++ stops when the scoped JavaScript callback answers false");
     check(steps.join(",") === "1/5,2/5,3/5", "C++ calls the scoped callback once per step");
 
-    scheduler.keep((done) => done % 2 === 0);
-    check(scheduler.fire(4) && !scheduler.fire(3), "C++ keeps a retained JavaScript callback after the call");
-    check(scheduler.once((text) => text.toUpperCase(), "hey") === "HEY", "C++ calls a one-shot JavaScript callback");
-    throws((error) => error instanceof TypeError, () => scheduler.once("not a function", "hey"), "A callback must be a function");
+    postOffice.keep((done) => done % 2 === 0);
+    check(postOffice.fire(4) && !postOffice.fire(3), "C++ keeps a retained JavaScript callback after the call");
+    check(postOffice.once((text) => text.toUpperCase(), "hey") === "HEY", "C++ calls a one-shot JavaScript callback");
+    throws((error) => error instanceof TypeError, () => postOffice.once("not a function", "hey"), "A callback must be a function");
 
     let scoped;
     let kept;
-    const listener = {
+    const customer = {
         watch(progress) {
             scoped = progress;
             let accepted = 0;
@@ -132,23 +132,23 @@ function verifyCallbacks(api, scheduler) {
         },
     };
 
-    check(scheduler.drive(listener) === 2003, "JavaScript calls the scoped C++ callback during its call");
+    check(postOffice.serve(customer) === 2003, "JavaScript calls the scoped C++ callback during its call");
     throws((error) => error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle, () => scoped(1, 3), "A scoped C++ callback stops working when the call ends");
     check(kept(1, 3) === true && kept(0, 3) === false, "A retained C++ callback works after the call");
     kept.release();
     throws((error) => error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle, () => kept(1, 3), "A released retained callback stops working");
 }
 
-// create() opens a new C++ scheduler each time, and shared() always returns the one shared scheduler, whose async operations JavaScript awaits.
+// create() opens a new C++ post office each time, and shared() always returns the one shared post office, whose async operations JavaScript awaits.
 async function verifyFactories(api) {
-    const shared = api.Scheduler.shared();
-    const opened = api.Scheduler.opened();
-    check((await api.Scheduler.shared().twice(4n)) === 8n, "The shared scheduler answers an async call");
-    check(api.Scheduler.opened() === opened, "shared() returns the scheduler it already opened");
+    const shared = api.PostOffice.shared();
+    const opened = api.PostOffice.opened();
+    check((await api.PostOffice.shared().twice(4n)) === 8n, "The shared post office answers an async call");
+    check(api.PostOffice.opened() === opened, "shared() returns the post office it already opened");
 
-    const created = api.Scheduler.create();
-    check(api.Scheduler.opened() === opened + 1, "create() opens a new scheduler");
-    check((await created.twice(5n)) === 10n, "A created scheduler answers an async call");
+    const created = api.PostOffice.create();
+    check(api.PostOffice.opened() === opened + 1, "create() opens a new post office");
+    check((await created.twice(5n)) === 10n, "A created post office answers an async call");
     check((await shared.twice(6n)) === 12n, "The first shared reference still works");
 }
 
@@ -163,9 +163,9 @@ function verifyCreation(api) {
 
 export async function verifyInterop(api) {
     verifyCreation(api);
-    const scheduler = api.Scheduler.shared();
-    await verifyAsync(api, scheduler);
-    await verifyWorker(api, api.ServiceRegistry, scheduler);
-    verifyCallbacks(api, scheduler);
+    const postOffice = api.PostOffice.shared();
+    await verifyAsync(api, postOffice);
+    await verifyCourier(api, api.ServiceRegistry, postOffice);
+    verifyCallbacks(api, postOffice);
     await verifyFactories(api);
 }

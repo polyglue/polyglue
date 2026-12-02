@@ -1,7 +1,7 @@
-# The linked app: the shelf, library and stamps modules compile into one app binary, linked_native, and share one Dart support package.
+# The linked app: the shelf, bookclub and stamps modules compile into one app binary, linked_native, and share one Dart support package.
 project:
   name: linked
 modules:
   - shelf/module.yaml
-  - library/module.yaml
+  - bookclub/module.yaml
   - stamps/module.yaml

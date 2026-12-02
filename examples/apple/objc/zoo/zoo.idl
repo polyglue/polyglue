@@ -1,14 +1,14 @@
-/// Every animal has a name.
-interface Named {
+/// Everyone who lives at the zoo has a name.
+interface Resident {
     name(): string;
 }
 
-/// An animal is named and has legs.
-interface Animal : Named {
+/// An animal is a resident with legs.
+interface Animal : Resident {
     legs(): int32;
 }
 
-/// Objective-C and C++ implement dogs, and each side reaches a dog through its Animal and Named views.
+/// Objective-C and C++ implement dogs, and each side reaches a dog through its Animal and Resident views.
 interface Dog : Animal {
     bark(times: int32): string;
 }
@@ -28,7 +28,7 @@ interface Square : Shape +cpp {
 interface Keeper +cpp {
     static create(): Keeper;
     describe(animal: Animal): string;
-    adopt(animal: Animal): Named;
+    adopt(animal: Animal): Resident;
     dog(name: string): Animal;
     cat(name: string): Animal;
     measure(shape: Shape): float64;

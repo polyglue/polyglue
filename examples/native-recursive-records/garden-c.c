@@ -18,49 +18,49 @@ static polyglue_bytes_view text(const char* value) {
     return view;
 }
 
-static int32_t count_nodes(garden_node node) {
+static int32_t count_branches(garden_branch branch) {
     int32_t total = 1;
 
-    for (uint64_t index = 0; index < node.children.count; ++index) {
-        total += count_nodes(node.children.items[index]);
+    for (uint64_t index = 0; index < branch.children.count; ++index) {
+        total += count_branches(branch.children.items[index]);
     }
 
     return total;
 }
 
-static int32_t count_owned(const garden_node_owned* node) {
+static int32_t count_owned(const garden_branch_owned* branch) {
     int32_t total = 1;
 
-    for (uint64_t index = 0; index < node->children.count; ++index) {
-        total += count_owned(&node->children.items[index]);
+    for (uint64_t index = 0; index < branch->children.count; ++index) {
+        total += count_owned(&branch->children.items[index]);
     }
 
     return total;
 }
 
-static polyglue_status POLYGLUE_CALL count(void* cookie, garden_node node, int32_t* result, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL count(void* cookie, garden_branch branch, int32_t* result, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
-    *result = count_nodes(node);
+    *result = count_branches(branch);
     return POLYGLUE_OK;
 }
 
-/* A node named "bad" comes back with invalid UTF-8 two levels down, so the copy fails after it has copied part of the tree. */
-static polyglue_status POLYGLUE_CALL echo(void* cookie, garden_node node, garden_garden_echo_submit submit, void* result, polyglue_error_details** details) {
+/* A branch named "bad" comes back with invalid UTF-8 two levels down, so the copy fails after it has copied part of the tree. */
+static polyglue_status POLYGLUE_CALL graft(void* cookie, garden_branch branch, garden_garden_graft_submit submit, void* result, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
     static const uint8_t invalid[] = {0xff};
     const polyglue_bytes_view broken = {invalid, 1};
 
-    if (node.name.size != 3 || memcmp(node.name.data, "bad", 3) != 0) {
-        return submit(result, node);
+    if (branch.name.size != 3 || memcmp(branch.name.data, "bad", 3) != 0) {
+        return submit(result, branch);
     }
 
-    garden_node leaf = {broken, {NULL, 0}};
-    garden_node branches[2] = {{text("fine"), {NULL, 0}}, {text("branch"), {&leaf, 1}}};
-    const garden_node tree = {node.name, {branches, 2}};
+    garden_branch leaf = {broken, {NULL, 0}};
+    garden_branch branches[2] = {{text("fine"), {NULL, 0}}, {text("branch"), {&leaf, 1}}};
+    const garden_branch tree = {branch.name, {branches, 2}};
     return submit(result, tree);
 }
 
@@ -76,29 +76,29 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 }
 
 int main(void) {
-    const garden_garden_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, count, echo, plant};
+    const garden_garden_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, count, graft, plant};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(garden_garden_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
-    garden_node leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};
-    garden_node middle = {text("m"), {leaves, 2}};
-    const garden_node root = {text("r"), {&middle, 1}};
+    garden_branch leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};
+    garden_branch middle = {text("m"), {leaves, 2}};
+    const garden_branch root = {text("r"), {&middle, 1}};
     int32_t total = 0;
     CHECK(garden_garden_count(owner, root, &total, NULL) == POLYGLUE_OK && total == 4);
 
-    garden_node_owned copy = {0};
-    CHECK(garden_garden_echo(owner, root, &copy, NULL) == POLYGLUE_OK);
+    garden_branch_owned copy = {0};
+    CHECK(garden_garden_graft(owner, root, &copy, NULL) == POLYGLUE_OK);
     CHECK(count_owned(&copy) == 4 && copy.children.count == 1 && copy.children.items[0].children.count == 2);
-    garden_node_owned_clear(&copy);
+    garden_branch_owned_clear(&copy);
     CHECK(copy.children.items == NULL && copy.children.count == 0);
 
-    const garden_node bad = {text("bad"), {NULL, 0}};
-    CHECK(garden_garden_echo(owner, bad, &copy, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
+    const garden_branch bad = {text("bad"), {NULL, 0}};
+    CHECK(garden_garden_graft(owner, bad, &copy, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(copy.children.items == NULL && copy.children.count == 0);
 
-    const garden_node missing = {text("x"), {NULL, 1}};
+    const garden_branch missing = {text("x"), {NULL, 1}};
     CHECK(garden_garden_count(owner, missing, &total, NULL) == POLYGLUE_INVALID_ARGUMENT);
 
     garden_tree inner = {root, {NULL, 0}};

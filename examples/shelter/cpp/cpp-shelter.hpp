@@ -42,7 +42,7 @@ class CppDog final : public Dog {
 };
 
 // A C++ object that only offers the root interface, so a cast to a derived interface finds nothing.
-class CppTag final : public Named {
+class CppTag final : public Resident {
    public:
     explicit CppTag(std::string name) : storedName(std::move(name)) {}
 
@@ -89,7 +89,7 @@ class CppShelter final : public Shelter {
         return animal->name() + " has " + std::to_string(animal->legs()) + " legs";
     }
 
-    std::shared_ptr<Named> admit(std::string name, bool dog) override {
+    std::shared_ptr<Resident> admit(std::string name, bool dog) override {
         if (dog) {
             return std::make_shared<CppDog>(std::move(name));
         }
@@ -97,8 +97,8 @@ class CppShelter final : public Shelter {
         return std::make_shared<CppTag>(std::move(name));
     }
 
-    bool isDog(std::shared_ptr<Named> named) override {
-        return Dog::cast(named) != nullptr;
+    bool isDog(std::shared_ptr<Resident> resident) override {
+        return Dog::cast(resident) != nullptr;
     }
 
     VisitPage visits(int32_t count) override {

@@ -1,10 +1,10 @@
 /// Implemented anywhere, so Swift reaches it as a protocol.
-interface Named {
+interface Resident {
     name(): string;
 }
 
-/// Refines Named, so Swift implements it as a refined protocol.
-interface Animal : Named {
+/// Refines Resident, so Swift implements it as a refined protocol.
+interface Animal : Resident {
     legs(): int32;
 }
 
@@ -28,7 +28,7 @@ interface Square : Shape +cpp {
 interface Keeper +cpp {
     static create(): Keeper;
     describe(animal: Animal): string;
-    adopt(named: Named): Named;
-    favorite(): Named;
+    adopt(resident: Resident): Resident;
+    favorite(): Resident;
     dog(): Dog;
 }

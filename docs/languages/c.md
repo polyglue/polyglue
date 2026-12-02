@@ -502,22 +502,22 @@ Read a list of numbers with `polyglue_array_read` and a list kind such as `POLYG
 A record can list itself, directly or through other records. Clearing the owned root clears the whole tree. This example comes from [examples/native-recursive-records](../../examples/native-recursive-records/garden-c.c).
 
 ```idl
-record Node {
+record Branch {
     name: string;
-    children: list<Node>;
+    children: list<Branch>;
 }
 ```
 
 ```c
-garden_node leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};
-const garden_node root = {text("r"), {leaves, 2}};
-garden_node_owned copy = {0};
+garden_branch leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};
+const garden_branch root = {text("r"), {leaves, 2}};
+garden_branch_owned copy = {0};
 
-if (garden_garden_echo(garden, root, &copy) == POLYGLUE_OK) {
+if (garden_garden_graft(garden, root, &copy, NULL) == POLYGLUE_OK) {
     printf("%llu children\n", (unsigned long long)copy.children.count);
 }
 
-garden_node_owned_clear(&copy);
+garden_branch_owned_clear(&copy);
 ```
 
 A record must reach itself through a list. Holding itself through an optional or a map value is rejected.

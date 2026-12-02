@@ -1,6 +1,6 @@
-record Node {
+record Branch {
     name: string;
-    children: list<Node>;
+    children: list<Branch>;
 }
 
 record Forest {
@@ -8,12 +8,12 @@ record Forest {
 }
 
 record Tree {
-    root: Node;
+    root: Branch;
     groves: list<Forest>;
 }
 
 interface Garden {
-    count(node: Node): int32;
-    echo(node: Node): Node;
+    count(branch: Branch): int32;
+    graft(branch: Branch): Branch;
     plant(forest: Forest): Forest;
 }

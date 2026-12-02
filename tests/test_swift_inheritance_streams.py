@@ -25,19 +25,19 @@ def example(tmp_path: Path, name: str) -> str:
 def test_inheritance_refines_protocols_subclasses_call_only_classes_and_adopts_the_most_derived_view(tmp_path):
     source = example(tmp_path, "inheritance")
 
-    assert "public protocol Animal: Named, Swift.Sendable {" in source
+    assert "public protocol Animal: Resident, Swift.Sendable {" in source
     assert "public final class Dog: Animal, PolyGlueSupport.ProviderBacked, Swift.Sendable {" in source
     assert "public class Shape: PolyGlueSupport.ProviderBacked, @unchecked Swift.Sendable {" in source
     assert "public final class Square: Shape, @unchecked Swift.Sendable {" in source
 
     # A received name becomes the deepest interface its provider advertises.
-    adopt = source[source.index("package func polyglueAdopt_zoo_named(") :]
+    adopt = source[source.index("package func polyglueAdopt_zoo_resident(") :]
     assert adopt.index("zoo_dog_contract()") < adopt.index("zoo_animal_contract()")
-    assert "return try polyglueAdopt_zoo_named(PolyGlueSupport.Provider(taking: result))" in source
+    assert "return try polyglueAdopt_zoo_resident(PolyGlueSupport.Provider(taking: result))" in source
 
     # A Swift animal binds a nested table whose inherited entry reads the animal storage.
-    assert "base: zoo_named_table(header: polyglue_abi_header(abiVersion: POLYGLUE_ABI_VERSION, structSize: Swift.UInt32(Swift.MemoryLayout<zoo_named_table>.size)), name: polyglue_swift_zoo_animal_zoo_named_name)" in source
-    assert "package func polyglue_swift_zoo_animal_zoo_named_name(" in source
+    assert "base: zoo_resident_table(header: polyglue_abi_header(abiVersion: POLYGLUE_ABI_VERSION, structSize: Swift.UInt32(Swift.MemoryLayout<zoo_resident_table>.size)), name: polyglue_swift_zoo_animal_zoo_resident_name)" in source
+    assert "package func polyglue_swift_zoo_animal_zoo_resident_name(" in source
     assert "if let derived = value as? any Animal {" in source
     assert "if let backed = value as? any PolyGlueSupport.ProviderBacked {" in source
 
