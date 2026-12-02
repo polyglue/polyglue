@@ -77,11 +77,22 @@ camera.release()
 
 `release()` frees the native reference at once. Calling it again does nothing. A call through a released reference raises `PolyGlueError` with `STALE_HANDLE`.
 
-A `with` block is the same as calling `release()` when the block ends:
+A `with` block can release the object for you. Python releases it as soon as the code leaves the indented block: when the block ends normally, when the code returns from inside it, and when an error is raised inside it. Use it for an object you need only for a short task. After the block, a call through the object raises `PolyGlueError` with `STALE_HANDLE`.
 
 ```python
 with Studio.create("Scoped") as studio:
     print(studio.greet("Ana"))
+```
+
+The `with` block does the same work as calling `release()` in a `finally` block, which runs even after an error:
+
+```python
+studio = Studio.create("Scoped")
+
+try:
+    print(studio.greet("Ana"))
+finally:
+    studio.release()
 ```
 
 ## Implement an interface in Python

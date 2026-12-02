@@ -686,11 +686,11 @@ Console.WriteLine($"{details.Name} costs {details.PriceCents} cents");
 
 A cart lives in C++, and your language holds a reference to it. You do not need to free that reference. When your code stops using the cart, the garbage collector frees the reference, and PolyGlue releases the C++ object behind it. Swift and Objective-C release it when the last reference goes away, and C++ does the same with `std::shared_ptr`.
 
-Sometimes an object holds something heavy, such as a camera, a file or a network connection. Then you may want to free it right now, not at some later moment. That is what `release()` does. It frees the native reference at once. Calling it again does nothing. A call through a released reference fails with a stale handle error. Call it only when timing matters. Most code never needs it.
+Sometimes an object holds something heavy, such as a camera, a file or a network connection. Then you may want to free it right now, not at some later moment. That is what `release()` does. It frees the native reference at once. Calling it again does nothing. A call through a released reference fails with a stale handle error, which C# reports as `ObjectDisposedException`. Call it only when timing matters. Most code never needs it.
+
+C has no collector, so C code releases every reference it gets.
 
 ⚙️ **C · Release a Cart**
-
-C has no collector. Release every reference you get.
 
 ```c
 polyglue_provider_release(cart);
@@ -731,32 +731,68 @@ cart = Cart.create()
 cart.release()
 ```
 
-A `with` block calls `release()` for you when the block ends.
-
-🐍 **Python · Release a Cart With a Block**
-
-```python
-with Cart.create() as cart:
-    print(cart.count())
-```
+In C#, `Dispose()` does what `release()` does in the other languages.
 
 🟪 **C# · Release a Cart**
-
-In C#, `Dispose()` plays the role of `release()`.
 
 ```csharp
 var cart = Cart.Create();
 cart.Dispose();
 ```
 
-A `using` declaration calls `Dispose()` for you at the end of the scope.
+### 📦 Release a Cart When a Block Ends
 
-🟪 **C# · Release a Cart With a Using Declaration**
+Python and C# can also release an object for you. You open a block, use the object inside it, and the language releases the object as soon as the code leaves the block. That happens when the block ends normally, when the code returns from inside it, and when an error is thrown inside it. So the object is always freed right after its work, even when something goes wrong.
+
+Use this form for an object you need only for a short task, such as a cart that adds a few products and prints its total. After the block, a call through the object fails: Python raises `PolyGlueError` with `STALE_HANDLE`, and C# throws `ObjectDisposedException`.
+
+In Python, the `with` block releases the cart when the indented code ends.
+
+🐍 **Python · Release a Cart When the Block Ends**
+
+```python
+with Cart.create() as cart:
+    cart.add(Product(id="apple", name="Apple", price_cents=120), 3)
+    print(f"{cart.count()} items, {cart.total_cents()} cents")
+```
+
+The `with` block does the same work as this code, which calls `release()` in a `finally` block that runs even after an error.
+
+🐍 **Python · Release a Cart in a Finally Block**
+
+```python
+cart = Cart.create()
+
+try:
+    cart.add(Product(id="apple", name="Apple", price_cents=120), 3)
+    print(f"{cart.count()} items, {cart.total_cents()} cents")
+finally:
+    cart.release()
+```
+
+C# has two forms. A `using` declaration releases the cart when the method or block that contains it ends.
+
+🟪 **C# · Release a Cart When the Method Ends**
 
 ```csharp
 using var cart = Cart.Create();
-Console.WriteLine(cart.Count());
+cart.Add(new Product("apple", "Apple", 120), 3);
+Console.WriteLine($"{cart.Count()} items, {cart.TotalCents()} cents");
 ```
+
+A `using` statement releases the cart at its closing brace, so the rest of the method runs after the cart is gone.
+
+🟪 **C# · Release a Cart When the Braces End**
+
+```csharp
+using (var cart = Cart.Create())
+{
+    cart.Add(new Product("apple", "Apple", 120), 3);
+    Console.WriteLine($"{cart.Count()} items, {cart.TotalCents()} cents");
+}
+```
+
+Kotlin, Java, Dart and JavaScript have no block form for PolyGlue objects. Call `release()` in a `finally` block when an error may happen before it.
 
 ## 🪄 Implement an Interface in Another Language
 

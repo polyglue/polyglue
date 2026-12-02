@@ -116,11 +116,24 @@ camera.Add(new Entry("rent", new Amount(150_000, "BRL"), Kind.Expense, Marks.Sta
 camera.Dispose();
 ```
 
-`Dispose()` releases the native reference at once, and calling it again does nothing. A `using` declaration is the same as calling `Dispose()` when the scope ends:
+`Dispose()` releases the native reference at once, and calling it again does nothing. After it, a call through the object throws `ObjectDisposedException`.
+
+C# can also call `Dispose()` for you when a block ends. It does so when the block ends normally, when the code returns from inside it, and when an exception is thrown inside it. Use it for an object you need only for a short task.
+
+A `using` declaration releases the object when the method or block that contains it ends:
 
 ```csharp
 using var ledger = Ledger.Create("Ana");
 ledger.Add(new Entry("rent", new Amount(150_000, "BRL"), Kind.Expense, Marks.Starred, null, null, 0, 0));
+```
+
+A `using` statement releases the object at its closing brace, so the rest of the method runs after the object is gone:
+
+```csharp
+using (var ledger = Ledger.Create("Ana"))
+{
+    ledger.Add(new Entry("rent", new Amount(150_000, "BRL"), Kind.Expense, Marks.Starred, null, null, 0, 0));
+}
 ```
 
 ## Implement in C#

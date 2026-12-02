@@ -350,7 +350,7 @@ You never release `cart` yourself. [Release a Reference Early](#-release-a-refer
 
 A `Cart` you get in Kotlin, Java, Dart, JavaScript, Python or C# is a small object that points to the real cart in C++. When your code stops using it, the garbage collector frees it and tells C++ to free the real cart. Swift, Objective-C and C++ do the same with their last reference. C has no collector, so C code calls `polyglue_provider_release`.
 
-Most apps never call anything. Call `release()` only when an object holds something heavy, such as a camera, a file or a network connection, and you want it freed now instead of whenever the collector runs. After `release()`, a call through that object fails with a stale handle error, and a second `release()` does nothing. The `shared` object lives as long as the app.
+Most apps never call anything. Call `release()` only when an object holds something heavy, such as a camera, a file or a network connection, and you want it freed now instead of whenever the collector runs. After `release()`, a call through that object fails with a stale handle error, which C# reports as `ObjectDisposedException`, and a second `release()` does nothing. The `shared` object lives as long as the app.
 
 🤖 **Kotlin · Release a Cart Now**
 
@@ -400,7 +400,13 @@ cart.Add(new Product("Coffee", 1299, Category.Grocery, Tags.OnSale, null));
 cart.Dispose();
 ```
 
-Python and C# also have a block form that releases the object when the block ends.
+### 📦 Release a Cart When a Block Ends
+
+Python and C# can also release an object for you. You open a block, use the object inside it, and the language releases the object as soon as the code leaves the block. That happens when the block ends normally, when the code returns from inside it, and when an error is thrown inside it. So the object is always freed right after its work, even when something goes wrong.
+
+Use this form for an object you need only for a short task. After the block, a call through the object fails: Python raises `PolyGlueError` with `STALE_HANDLE`, and C# throws `ObjectDisposedException`.
+
+In Python, the `with` block releases the cart when the indented code ends.
 
 🐍 **Python · Release a Cart When the Block Ends**
 
@@ -409,12 +415,40 @@ with Cart.create("Ana") as cart:
     cart.add(Product("Coffee", 1299, Category.GROCERY, Tags.ON_SALE, None))
 ```
 
-🟪 **C# · Release a Cart When the Block Ends**
+The `with` block does the same work as this code, which calls `release()` in a `finally` block that runs even after an error.
+
+🐍 **Python · Release a Cart in a Finally Block**
+
+```python
+cart = Cart.create("Ana")
+
+try:
+    cart.add(Product("Coffee", 1299, Category.GROCERY, Tags.ON_SALE, None))
+finally:
+    cart.release()
+```
+
+C# has two forms. A `using` declaration releases the cart when the method or block that contains it ends.
+
+🟪 **C# · Release a Cart When the Method Ends**
 
 ```csharp
 using var cart = Cart.Create("Ana");
 cart.Add(new Product("Coffee", 1299, Category.Grocery, Tags.OnSale, null));
 ```
+
+A `using` statement releases the cart at its closing brace, so the rest of the method runs after the cart is gone.
+
+🟪 **C# · Release a Cart When the Braces End**
+
+```csharp
+using (var cart = Cart.Create("Ana"))
+{
+    cart.Add(new Product("Coffee", 1299, Category.Grocery, Tags.OnSale, null));
+}
+```
+
+Kotlin, Java, Dart and JavaScript have no block form for PolyGlue objects. Call `release()` in a `finally` block when an error may happen before it.
 
 ## 🎧 Interfaces You Implement
 
