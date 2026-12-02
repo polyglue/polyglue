@@ -30,9 +30,9 @@ Swift.Task {
     }
 
     do {
-        {% if op.result.c_name != "void" %}let value = {% endif %}try await provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_argument }}input{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %})
+        {%+ if op.result.c_name != "void" %}let value = {% endif %}try await provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_argument }}input{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% if op.result.owned_name %}
-        {% if op.result.captures_list or op.result.captures_providers %}try {% endif %}{{ with_view(op.result, "value") }} { native in
+        {%+ if op.result.captures_list or op.result.captures_providers %}try {% endif %}{{ with_view(op.result, "value") }} { native in
             _ = {{ op.async_prefix }}_complete(completion, native)
         }
 {% else %}

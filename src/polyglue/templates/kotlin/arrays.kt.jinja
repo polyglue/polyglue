@@ -48,7 +48,7 @@ internal fun polyglueWrite_{{ array.c_name }}(value: {{ profile.type(array) }}, 
 internal fun polyglueRead_{{ array.c_name }}(value: kotlin.ByteArray?): {{ profile.type(array) }} {
     val buffer = polyglue.support.decodeScalarArray(value, {{ width }})
     return java.util.Collections.unmodifiableList(kotlin.collections.List(buffer.remaining() / {{ width }}) {
-        {% if element == "Boolean" %}polyglue.support.decodeBoolean(buffer.get().toLong()){% else %}buffer.get{{ method }}(){% if element != signed %}.to{{ element }}(){% endif %}{% endif +%}
+        {%+ if element == "Boolean" %}polyglue.support.decodeBoolean(buffer.get().toLong()){% else %}buffer.get{{ method }}(){% if element != signed %}.to{{ element }}(){% endif %}{% endif +%}
     })
 }
 {% else %}

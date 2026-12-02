@@ -66,6 +66,7 @@ def test_dart_callbacks_are_functions_lent_to_native_code_and_closed_after_a_dar
     assert "final owner = exchange.bridge.bindProvider('polyglue_dart_bind_polyglue_courier_callback_progress', dispatchProgress(value));\n    exchange.lent.add(owner);" in callback
     assert "final owner = bridge.borrowOwner(words + offset);\n    exchange.lent.add(owner);\n    return (int _arg1, int _arg2) {" in callback
     assert "final value = polyglueExchange.closeAfter(() => provider.sort(decodeInt(input[0], 32, true), polyglueReadProgress(polyglueExchange, input, 1)));" in sorter
+    assert "    @override\n    int sort(int _arg1, Progress _arg2) {" in sorter
     assert "Progress" not in library
     assert "polyglue_dart_bind_polyglue_courier_callback_progress" in bridge
     assert "polyglue_dart_service_get_polyglue_courier_callback_progress" not in bridge

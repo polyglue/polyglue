@@ -63,7 +63,7 @@ import 'package:polyglue_support/polyglue_error.dart';
 
 {% endfor %}
 {% for operation in interface.operations %}
-    {% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
+    {%+ if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% endfor %}
 {% if not interface.pure_static %}
 
@@ -192,7 +192,7 @@ final class _Proxy implements {{ interface.cpp_name }} {
 
 {% for operation in interface.operations %}
     @override
-    {% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}){% if operation.async_contract and profile.exchanges(operation) %} async{% endif %} {
+    {%+ if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}){% if operation.async_contract and profile.exchanges(operation) %} async{% endif %} {
 {% if operation.async_contract %}
 {% set start %}
 _bridge.invokeAsync(_owner, 'polyglue_dart_start_{{ operation.function }}', 'polyglue_dart_take_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, (input, inputValues) {

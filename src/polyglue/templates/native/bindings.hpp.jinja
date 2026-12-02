@@ -32,7 +32,7 @@ extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ 
         return POLYGLUE_OK;
 {% endif %}
 {% else %}
-        {% if owner %}::{{ plan.namespace }}::{{ owner }}::{% else %}provider.{% endif %}{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
+        {%+ if owner %}::{{ plan.namespace }}::{{ owner }}::{% else %}provider.{% endif %}{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
         return POLYGLUE_OK;
 {% endif %}
     } catch (...) {
